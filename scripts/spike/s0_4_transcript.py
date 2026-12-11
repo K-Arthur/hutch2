@@ -120,7 +120,9 @@ class C3Parser:
             self._approval_request(entry, message, source)
         elif method == "session/prompt" and direction == "out":
             self._run_start(entry, message, source)
-        elif method in {"initialize", "session/new", "session/stop"} and direction == "out":
+        elif method in {
+            "initialize", "session/new", "session/stop", "session/close"
+        } and direction == "out":
             self.pending_requests[message.get("id")] = method
             self._handshake(method, "request", source, ts, message)
         elif direction == "out" and message.get("id") in self.pending_approvals:
@@ -147,7 +149,11 @@ class C3Parser:
     def _handshake(
         self, method: str, direction: str, source: dict, ts: str, raw: dict
     ) -> None:
-        phase = "teardown" if method == "session/stop" else "handshake"
+        phase = (
+            "teardown"
+            if method in {"session/stop", "session/close"}
+            else "handshake"
+        )
         self._unmapped(
             f"{method} {direction}: protocol {phase}; no C3 event type",
             source,
@@ -232,6 +238,10 @@ class C3Parser:
                     "tool": tool,
                     "status": status,
                     "output": output,
+                    "locations": update.get("locations"),
+                    "content": update.get("content"),
+                    "title": update.get("title"),
+                    "kind": update.get("kind"),
                 },
                 self.current_run,
             )
@@ -251,6 +261,10 @@ class C3Parser:
                     "status": status,
                     "embedded": True,
                 },
+                "locations": update.get("locations"),
+                "content": update.get("content"),
+                "title": update.get("title"),
+                "kind": update.get("kind"),
             },
             self.current_run,
         )
