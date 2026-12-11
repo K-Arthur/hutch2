@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Fail when a Cargo dependency is not named in docs/dependencies.md."""
+
+from __future__ import annotations
+
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SKIP_DIRS = {".git", "target", "node_modules", "vendor"}
+DEPENDENCY_TABLES = (
+    "dependencies",
+    "dev-dependencies",
+    "build-dependencies",
+    "workspace.dependencies",
+)
+
+
+def cargo_files() -> list[Path]:
+    files: list[Path] = []
+    for path in ROOT.rglob("Cargo.toml"):
+        if any(part in SKIP_DIRS for part in path.relative_to(ROOT).parts):
+            continue
+        files.append(path)
+    return sorted(files)
+
+
+def collect(document: dict, table: str) -> set[str]:
+    node = document
+    for part in table.split("."):
+        node = node.get(part, {})
+        if not isinstance(node, dict):
+            return set()
+    return {name for name in node if isinstance(name, str)}
+
+
+def main() -> int:
+    declared: set[str] = set()
+    for path in cargo_files():
+        with path.open("rb") as handle:
+            document = tomllib.load(handle)
+        for table in DEPENDENCY_TABLES:
+            declared |= collect(document, table)
+
+    manifest = (ROOT / "docs" / "dependencies.md").read_text(encoding="utf-8")
+    missing = sorted(name for name in declared if f"`{name}`" not in manifest)
+    if missing:
+        for name in missing:
+            print(f"FAIL undeclared dependency: {name}")
+        print("Name each dependency in docs/dependencies.md with what it replaces.")
+        return 1
+    print(f"OK {len(declared)} third-party dependencies declared")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
