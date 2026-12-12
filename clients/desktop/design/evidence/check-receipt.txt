@@ -1,0 +1,92 @@
+== receipt ==
+commit: a57b129
+rust: rustc 1.96.0 (ac68faa20 2026-05-25)
+cargo: cargo 1.96.0 (30a34c682 2026-05-25)
+python: Python 3.14.10
+== format ==
+== lint ==
+    Checking hutch-daemon v0.1.0 (/tmp/commandcode/1000/-home-karthur-CodingProjects-hutch/702a217d-6fe2-40e5-b56c-387807f8e8f6/scratchpad/s21-check/daemon)
+    Checking hutch-policy v0.1.0 (/tmp/commandcode/1000/-home-karthur-CodingProjects-hutch/702a217d-6fe2-40e5-b56c-387807f8e8f6/scratchpad/s21-check/policy)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.30s
+== typecheck ==
+    Checking hutch-daemon v0.1.0 (/tmp/commandcode/1000/-home-karthur-CodingProjects-hutch/702a217d-6fe2-40e5-b56c-387807f8e8f6/scratchpad/s21-check/daemon)
+    Checking hutch-policy v0.1.0 (/tmp/commandcode/1000/-home-karthur-CodingProjects-hutch/702a217d-6fe2-40e5-b56c-387807f8e8f6/scratchpad/s21-check/policy)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.94s
+== unit tests ==
+   Compiling hutch-daemon v0.1.0 (/tmp/commandcode/1000/-home-karthur-CodingProjects-hutch/702a217d-6fe2-40e5-b56c-387807f8e8f6/scratchpad/s21-check/daemon)
+   Compiling hutch-policy v0.1.0 (/tmp/commandcode/1000/-home-karthur-CodingProjects-hutch/702a217d-6fe2-40e5-b56c-387807f8e8f6/scratchpad/s21-check/policy)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.20s
+     Running unittests src/lib.rs (target/debug/deps/hutch_daemon-aed21f6510411b5e)
+
+running 19 tests
+test json::tests::rejects_malformed_input ... ok
+test json::tests::round_trips_through_display ... ok
+test sha256::tests::file_matches_bytes ... ok
+test sha256::tests::known_vectors ... ok
+test json::tests::parses_nested_values ... ok
+test json::tests::surrogate_pair_becomes_one_character ... ok
+test supervisor::acp::tests::builds_newline_framed_requests ... ok
+test supervisor::acp::tests::parses_a_notification ... ok
+test supervisor::acp::tests::parses_a_response_with_an_error ... ok
+test supervisor::logs::tests::writes_and_tails ... ok
+test supervisor::pin::tests::rejects_bad_hashes ... ok
+test supervisor::pin::tests::spike_pin_is_well_formed ... ok
+test supervisor::state::tracker::tests::health_failure_interrupts_the_run ... ok
+test supervisor::state::tracker::tests::intended_stop_produces_no_failure ... ok
+test supervisor::state::tracker::tests::restart_limit_becomes_a_failed_state ... ok
+test supervisor::state::tracker::tests::unintended_exit_produces_failure_and_restart ... ok
+test supervisor::state::tracker::tests::startup_exit_is_not_ready ... ok
+test supervisor::time::tests::known_timestamps ... ok
+test sha256::tests::long_input_is_streamed_in_blocks ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running unittests src/main.rs (target/debug/deps/hutch_daemon-c8f32df7190c4423)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/state_machine.rs (target/debug/deps/state_machine-8c4c0599e794cdb7)
+
+running 6 tests
+test missing_binary_is_a_failure_never_running ... ok
+test startup_failure_keeps_the_last_log_lines ... ok
+test intended_stop_is_clean ... ok
+test unintended_exit_interrupts_run_and_restarts ... ok
+test failed_health_check_is_an_unintended_exit ... ok
+test failed_handshake_is_not_ready ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/update.rs (target/debug/deps/update-c1ead79ea1ceb21c)
+
+running 2 tests
+test update_hash_mismatch_leaves_the_running_daemon_alone ... ok
+test update_rolls_back_when_the_new_binary_never_answers ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+     Running unittests src/lib.rs (target/debug/deps/hutch_policy-824d1d680a16a47d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hutch_daemon
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hutch_policy
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== size limits ==
+OK 105 files checked
+== dependency manifest ==
+OK 0 third-party dependencies declared
+ALL CHECKS PASSED
