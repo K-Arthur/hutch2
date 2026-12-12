@@ -1,0 +1,399 @@
+openapi: 3.1.0
+info:
+  title: Hutch client API
+  version: "1.0.0"
+  description: Daemon-to-client contract; /v1 from day one. Event payloads are defined by C3.
+servers:
+  - url: http://127.0.0.1:8787
+security:
+  - localToken: []
+paths:
+  /v1/runs:
+    get:
+      operationId: listRuns
+      parameters:
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/RunState" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: Runs in creation order, newest first.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Run" } }
+        "400": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createRun
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunCreate" }
+      responses:
+        "201":
+          description: Run accepted. Hutch minted the run id.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/runs/{run_id}:
+    get:
+      operationId: getRun
+      parameters:
+        - $ref: "#/components/parameters/RunId"
+      responses:
+        "200":
+          description: Current run state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/runs/{run_id}/cancel:
+    post:
+      operationId: cancelRun
+      description: 202 means cancelling, not complete; run.ended is terminal.
+      parameters:
+        - $ref: "#/components/parameters/RunId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: Cancellation requested; run is still non-terminal.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/runs/{run_id}/events:
+    get:
+      operationId: streamRunEvents
+      description: SSE keyed by run sequence; chunk boundaries are arbitrary; no approval events.
+      parameters:
+        - $ref: "#/components/parameters/RunId"
+        - name: after
+          in: query
+          description: Last run sequence already applied; the stream resumes after it.
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: SSE stream of TranscriptEvent records (approval types excluded).
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/runs/{run_id}/transcript:
+    get:
+      operationId: getRunTranscript
+      description: Append-only C3 records, including approval events and unmapped entries.
+      parameters:
+        - $ref: "#/components/parameters/RunId"
+        - name: after
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Transcript in store sequence.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transcript" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/approvals:
+    get:
+      operationId: listApprovals
+      parameters:
+        - name: state
+          in: query
+          schema: { $ref: "#/components/schemas/ApprovalState" }
+        - name: run_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Approval queue.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Approval" } }
+        "400": { $ref: "#/components/responses/Problem" }
+  /v1/approvals/{approval_id}:
+    get:
+      operationId: getApproval
+      parameters:
+        - $ref: "#/components/parameters/ApprovalId"
+        - name: wait_seconds
+          in: query
+          description: Long-poll up to this many seconds for a decision.
+          schema: { type: integer, minimum: 0, maximum: 60, default: 0 }
+      responses:
+        "200":
+          description: Approval with current state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Approval" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/approvals/{approval_id}/decision:
+    post:
+      operationId: decideApproval
+      description: Unblocks the parked action; approve_class obeys C2's standing-rule rules.
+      parameters:
+        - $ref: "#/components/parameters/ApprovalId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200":
+          description: Decided approval.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Approval" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/budgets:
+    get:
+      operationId: listBudgets
+      parameters:
+        - name: run_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Hutch-computed spend, not a provider ledger.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Budget" } }
+  /v1/settings:
+    get:
+      operationId: getSettings
+      responses:
+        "200":
+          description: Current settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+    patch:
+      operationId: patchSettings
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettingsPatch" }
+      responses:
+        "200":
+          description: Updated settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "400": { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    localToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: "Bearer <pairing token>; stored in the OS keychain."
+  parameters:
+    RunId: { name: run_id, in: path, required: true, schema: { type: string } }
+    ApprovalId: { name: approval_id, in: path, required: true, schema: { type: string } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8 }
+  responses:
+    Problem:
+      description: Error.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    RunState: { type: string, enum: [queued, starting, running, waiting_approval, cancelling, completed, failed, cancelled] }
+    StopReason: { type: string, enum: [end_turn, cancelled, error, timeout, budget_exhausted, policy_denied] }
+    Cost:
+      type: object
+      required: [known, basis]
+      properties: { amount_usd: { type: [number, "null"], minimum: 0 }, known: { type: boolean }, basis: { type: string, enum: [hutch_computed, provider_reported, unknown] } }
+    Run:
+      type: object
+      additionalProperties: false
+      required: [id, state, terminal, prompt, backend, created_at, event_cursor, cost]
+      properties:
+        id: { type: string }
+        session_id: { type: [string, "null"] }
+        bot_id: { type: string }
+        backend: { type: string, description: "Diagnostic only; clients must not branch on this value." }
+        state: { $ref: "#/components/schemas/RunState" }
+        terminal: { type: boolean, description: "True only for completed, failed or cancelled." }
+        prompt: { type: string }
+        model: { type: [string, "null"] }
+        provider: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, "null"], format: date-time }
+        ended_at: { type: [string, "null"], format: date-time }
+        stop_reason: { type: [string, "null"], enum: [end_turn, cancelled, error, timeout, budget_exhausted, policy_denied, null] }
+        pending_approval_id: { type: [string, "null"] }
+        event_cursor: { type: integer, minimum: 0 }
+        cost: { $ref: "#/components/schemas/Cost" }
+    RunCreate:
+      type: object
+      additionalProperties: false
+      required: [prompt, bot_id]
+      properties:
+        prompt: { type: string, minLength: 1 }
+        bot_id: { type: string }
+        workspace: { type: [string, "null"] }
+        private: { type: boolean, default: false }
+        model_override: { type: [string, "null"] }
+    ApprovalState: { type: string, enum: [pending, approved, denied, expired, withdrawn] }
+    Approval:
+      type: object
+      additionalProperties: false
+      required: [id, run_id, state, action, target, command, summary, summary_truncated, cost_so_far, source, options, requested_at, expires_at]
+      properties:
+        id: { type: string }
+        run_id: { type: string }
+        state: { $ref: "#/components/schemas/ApprovalState" }
+        action:
+          type: object
+          required: [class, tool]
+          properties:
+            class: { type: string }
+            tool: { type: string }
+        target:
+          type: object
+          required: [kind, value]
+          properties:
+            kind: { type: string, enum: [path, url, app, recipient, command, other] }
+            value: { type: string }
+            display: { type: string }
+        command: { type: [string, "null"], description: "Full command or URL when known; never the truncated summary." }
+        summary: { type: string }
+        summary_truncated: { type: boolean }
+        cost_so_far: { $ref: "#/components/schemas/Cost" }
+        source:
+          type: object
+          required: [backend, source_approval_id, correlation]
+          properties:
+            backend: { type: string }
+            source_approval_id: { type: string }
+            correlated_tool_call_id: { type: [string, "null"] }
+            correlation: { type: string, const: sequence }
+        options:
+          type: array
+          items:
+            type: object
+            required: [decision, label]
+            properties:
+              decision: { type: string, enum: [approve_once, approve_class, deny] }
+              label: { type: string }
+        requested_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        decided_at: { type: [string, "null"], format: date-time }
+        decision: { type: [string, "null"], enum: [approve_once, approve_class, deny, null] }
+        standing_rule_id: { type: [string, "null"] }
+    ApprovalDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve_once, approve_class, deny] }
+        note: { type: string, maxLength: 2000 }
+        standing_rule: { $ref: "#/components/schemas/StandingRuleRequest" }
+    StandingRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [scope_kind, scope_value, expires_at, max_uses]
+      properties:
+        scope_kind: { type: string, enum: [app, path, domain, sender, action_class] }
+        scope_value: { type: string }
+        expires_at: { type: string, format: date-time }
+        max_uses: { type: integer, minimum: 1, maximum: 1000 }
+    Budget:
+      type: object
+      required: [scope, scope_id, limit_usd, spent_usd, remaining_usd, priced_tokens, unpriced_tokens, pricing_available, entries]
+      properties:
+        scope: { type: string, enum: [run, day, bot] }
+        scope_id: { type: string }
+        limit_usd: { type: [number, "null"], minimum: 0 }
+        spent_usd: { type: [number, "null"], minimum: 0 }
+        remaining_usd: { type: [number, "null"] }
+        priced_tokens: { type: integer, minimum: 0 }
+        unpriced_tokens: { type: integer, minimum: 0 }
+        pricing_available: { type: boolean }
+        entries: { type: array, items: { $ref: "#/components/schemas/BudgetEntry" } }
+    BudgetEntry:
+      type: object
+      required: [generation_id, serving_endpoint, model, input_tokens, output_tokens, cached_input_tokens, computed_usd, pricing_available, reconciliation]
+      properties:
+        generation_id: { type: [string, "null"] }
+        serving_endpoint: { type: [string, "null"] }
+        model: { type: string }
+        input_tokens: { type: integer, minimum: 0 }
+        output_tokens: { type: integer, minimum: 0 }
+        cached_input_tokens: { type: integer, minimum: 0 }
+        computed_usd: { type: [number, "null"], minimum: 0 }
+        provider_cost_usd: { type: [number, "null"], minimum: 0 }
+        pricing_available: { type: boolean }
+        reconciliation: { type: string, enum: [pending, matched, mismatch, unavailable] }
+    Transcript:
+      type: object
+      required: [run_id, events, unmapped, next_cursor]
+      properties:
+        run_id: { type: string }
+        events: { type: array, items: { $ref: "#/components/schemas/TranscriptEvent" } }
+        unmapped: { type: array, items: { $ref: "#/components/schemas/UnmappedEntry" } }
+        next_cursor: { type: [integer, "null"] }
+    TranscriptEvent:
+      type: object
+      required: [seq, run_seq, run_id, type, occurred_at, payload]
+      properties:
+        seq: { type: integer, minimum: 1 }
+        run_seq: { type: integer, minimum: 1 }
+        run_id: { type: string }
+        type: { type: string, enum: [run.started, tool.proposed, approval.requested, approval.decided, tool.executed, receipt.stored, budget.tick, run.ended] }
+        occurred_at: { type: string, format: date-time }
+        payload: { type: object, additionalProperties: true, description: "C3 payload for this event type." }
+    UnmappedEntry:
+      type: object
+      required: [seq, source, reason, raw]
+      properties:
+        seq: { type: integer, minimum: 1 }
+        source: { type: string }
+        reason: { type: string }
+        raw: { type: object, additionalProperties: true }
+    Settings:
+      type: object
+      required: [budgets, approval_timeout_seconds, event_retention_days, private_mode_default, updated_at]
+      properties:
+        budgets: { type: object, required: [per_run_usd, per_day_usd], properties: { per_run_usd: { type: [number, "null"], minimum: 0 }, per_day_usd: { type: [number, "null"], minimum: 0 } } }
+        approval_timeout_seconds: { type: integer, minimum: 30, maximum: 3600 }
+        event_retention_days: { type: integer, minimum: 1 }
+        private_mode_default: { type: boolean }
+        routing_profile: { type: [string, "null"] }
+        updated_at: { type: string, format: date-time }
+    SettingsPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        budgets: { type: object, additionalProperties: false, properties: { per_run_usd: { type: [number, "null"], minimum: 0 }, per_day_usd: { type: [number, "null"], minimum: 0 } } }
+        approval_timeout_seconds: { type: integer, minimum: 30, maximum: 3600 }
+        event_retention_days: { type: integer, minimum: 1 }
+        private_mode_default: { type: boolean }
+        routing_profile: { type: [string, "null"] }
+    Problem:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        retryable: { type: boolean }
+        details: { type: object, additionalProperties: true }

@@ -1,8 +1,32 @@
 # contracts
 
-The C1–C5 contracts from BUILD-PLAN section 2: the client API, policy decision,
-transcript event, provider capability, and design token shapes, as versioned
-schema files plus prose. S1.2 fills this directory.
+The C1–C5 contracts from BUILD-PLAN section 2. The prose file explains what the
+contract is, why it has that shape, and how it may change. The machine file is
+what code is built against. Not here: implementations.
 
-Not here: implementations. This scaffold leaves the directory empty except for
-this README.
+| Contract | Prose | Machine file | Version |
+|---|---|---|---|
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.0.0` |
+| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.0.0` |
+| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.0.0` |
+| C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.0.0` |
+| C5 Design tokens | [c5-design-tokens.md](./c5-design-tokens.md) | [c5-design-tokens.json](./c5-design-tokens.json) (token values) | `1.0.0` |
+
+C5's machine file is the token value document, not a JSON Schema: the values are
+the artifact every surface consumes, and the shape and rules are fixed in its
+prose. C1, C2, C3 and C4 are validators the code and tests build against.
+
+## Change rules
+
+A contract change after Phase 1 starts needs a note in the pull request, a
+version bump where the contract is versioned, and the board told so every lane
+building against it knows. C1 is `/v1` from day one; it takes `/v2` for a
+breaking change. C2's reason codes, C3's event types, C4's provider/routing
+enums and C5's token names, modes, residents and states are closed lists: adding
+to or changing one is a contract change, not a patch. Additive changes that an
+existing consumer can ignore may stay within the current major version; anything
+else needs a migration note.
+
+The slice that implements a contract owns its tests, not its shape. A test that
+needs a different shape is a signal to bring the change back here, not to edit
+the schema in the implementation lane.
