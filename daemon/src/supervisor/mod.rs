@@ -14,7 +14,6 @@ mod logs;
 mod pin;
 mod runtime;
 mod state;
-mod time;
 
 pub mod paths;
 
@@ -81,6 +80,35 @@ impl SupervisorConfig {
 }
 
 #[derive(Clone, Debug)]
+pub struct PromptTurn {
+    pub prompt: String,
+    pub bot_id: String,
+    pub turn: u32,
+    pub provider: String,
+    pub model: String,
+    pub routing_chain: Vec<String>,
+    pub routing_index: u32,
+}
+
+impl PromptTurn {
+    pub fn new(prompt: impl Into<String>) -> Self {
+        Self {
+            prompt: prompt.into(),
+            bot_id: "default".to_string(),
+            turn: 1,
+            provider: "unconfigured".to_string(),
+            model: "unconfigured".to_string(),
+            routing_chain: Vec::new(),
+            routing_index: 0,
+        }
+    }
+
+    pub fn probe() -> Self {
+        Self::new("probe: no prompt sent (S1.3 readiness check)")
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct StartReceipt {
     pub pid: u32,
     pub start_to_ready_ms: u64,
@@ -127,6 +155,7 @@ pub enum SupervisorError {
     Acp {
         message: String,
     },
+    Store(String),
     StopFailed {
         message: String,
     },
@@ -175,6 +204,7 @@ impl fmt::Display for SupervisorError {
             Self::Install(message) => write!(formatter, "install failed: {message}"),
             Self::State(message) => write!(formatter, "supervisor state error: {message}"),
             Self::Acp { message } => write!(formatter, "ACP error: {message}"),
+            Self::Store(message) => write!(formatter, "transcript store: {message}"),
             Self::StopFailed { message } => write!(formatter, "stop failed: {message}"),
             Self::Config(message) => write!(formatter, "invalid supervisor config: {message}"),
         }
@@ -236,7 +266,9 @@ impl Supervisor {
         })?;
         let installed = install::read_installed(&config.app_data)?;
         let tracker = Tracker::new(config.max_restarts, installed);
-        let shared = Arc::new(runtime::Shared::new(config, tracker, log));
+        let store = crate::store::Store::open(paths::transcript_path(&config.app_data))
+            .map_err(|error| SupervisorError::Store(error.to_string()))?;
+        let shared = Arc::new(runtime::Shared::new(config, tracker, log, Arc::new(store)));
         {
             let mut state = runtime::lock(&shared.inner);
             runtime::persist_locked(&shared, &mut state);
@@ -304,9 +336,9 @@ impl Supervisor {
         lifecycle::health_check_locked(&self.shared)
     }
 
-    pub fn begin_run(&mut self) -> Result<RunRecord, SupervisorError> {
+    pub fn begin_run(&mut self, turn: PromptTurn) -> Result<RunRecord, SupervisorError> {
         let _guard = runtime::lock(&self.shared.operation);
-        lifecycle::begin_run_locked(&self.shared)
+        lifecycle::begin_run_locked(&self.shared, turn)
     }
 
     pub fn update(&mut self, source: &Path, pin: &Pin) -> Result<UpdateReceipt, SupervisorError> {

@@ -90,11 +90,20 @@ pub fn config_dir(app_data: &Path) -> PathBuf {
     app_data.join("zeroclaw")
 }
 
+pub fn transcript_dir(app_data: &Path) -> PathBuf {
+    app_data.join("transcript")
+}
+
+pub fn transcript_path(app_data: &Path) -> PathBuf {
+    transcript_dir(app_data).join("events.jsonl")
+}
+
 pub fn ensure_dirs(app_data: &Path) -> io::Result<()> {
     fs::create_dir_all(binaries_dir(app_data))?;
     fs::create_dir_all(logs_dir(app_data))?;
     fs::create_dir_all(state_dir(app_data))?;
     fs::create_dir_all(config_dir(app_data))?;
+    fs::create_dir_all(transcript_dir(app_data))?;
     Ok(())
 }
 

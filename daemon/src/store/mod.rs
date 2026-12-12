@@ -1,0 +1,313 @@
+//! The append-only C3 transcript store. One JSON record per line, never
+//! rewritten; `store_seq` is monotonic and assigned here.
+
+mod cost;
+mod index;
+mod join;
+pub mod payload;
+mod read;
+mod record;
+mod replay;
+mod rollup;
+mod validate;
+
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
+
+use crate::json::{Json, JsonError};
+
+pub use cost::{
+    CostInput, Reconciliation, Total, UnitPrices, pico_to_usd, rounded_usd, usd_to_pico,
+};
+pub use join::{ApprovalJoin, ReceiptJoin, ToolCallJoin};
+pub use payload::{CostSummary, Money, Receipt};
+pub use read::{RunDetail, RunView};
+pub use record::{Direction, EventType, RecordDraft, Source, SourceKind};
+pub use replay::{ReplayReport, replay_s0_4};
+pub use rollup::{Rollup, RollupSet, rollups, run_total};
+
+#[derive(Debug)]
+pub enum StoreError {
+    Io { context: String, source: io::Error },
+    Json { context: String, source: JsonError },
+    Invalid(String),
+    DuplicateRunStart(String),
+    AlreadyEnded(String),
+    UnknownRun(String),
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io { context, source } => write!(formatter, "{context}: {source}"),
+            Self::Json { context, source } => write!(formatter, "{context}: {source}"),
+            Self::Invalid(message) => write!(formatter, "invalid transcript record: {message}"),
+            Self::DuplicateRunStart(run_id) => {
+                write!(formatter, "run {run_id} has already started")
+            }
+            Self::AlreadyEnded(run_id) => write!(formatter, "run {run_id} has already ended"),
+            Self::UnknownRun(run_id) => write!(formatter, "run {run_id} has not started"),
+        }
+    }
+}
+
+impl std::error::Error for StoreError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            Self::Json { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+impl From<JsonError> for StoreError {
+    fn from(error: JsonError) -> Self {
+        Self::Json {
+            context: "parse transcript record".to_string(),
+            source: error,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TerminalState {
+    Interrupted,
+    Cancelled,
+    Failed,
+    Completed,
+}
+
+impl TerminalState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Interrupted => "interrupted",
+            Self::Cancelled => "cancelled",
+            Self::Failed => "failed",
+            Self::Completed => "completed",
+        }
+    }
+
+    fn stop_reason(self) -> &'static str {
+        match self {
+            Self::Interrupted | Self::Failed => "error",
+            Self::Cancelled => "cancelled",
+            Self::Completed => "end_turn",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct TerminalRun {
+    pub run_id: String,
+    pub state: TerminalState,
+    pub detail: String,
+    pub ended_at: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct RunStart {
+    pub run_id: String,
+    pub session_id: Option<String>,
+    pub prompt: String,
+    pub bot_id: String,
+    pub backend: String,
+    pub provider: String,
+    pub model: String,
+    pub routing_chain: Vec<String>,
+    pub routing_index: u32,
+    pub turn: u32,
+    pub occurred_at: String,
+}
+
+pub struct Store {
+    path: PathBuf,
+    inner: Mutex<Inner>,
+}
+
+struct Inner {
+    file: fs::File,
+    seq: u64,
+    run_seq: HashMap<String, u32>,
+    started: HashSet<String>,
+    ended: HashSet<String>,
+    totals: HashMap<String, Total>,
+    failed: Option<String>,
+}
+
+impl Store {
+    pub fn open(path: impl Into<PathBuf>) -> Result<Self, StoreError> {
+        let path = path.into();
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|source| StoreError::Io {
+                context: format!("create {}", parent.display()),
+                source,
+            })?;
+        }
+        let mut file = OpenOptions::new()
+            .create(true)
+            .read(true)
+            .append(true)
+            .open(&path)
+            .map_err(|source| StoreError::Io {
+                context: format!("open {}", path.display()),
+                source,
+            })?;
+        let mut text = String::new();
+        file.seek(SeekFrom::Start(0))
+            .and_then(|_| file.read_to_string(&mut text))
+            .map_err(|source| StoreError::Io {
+                context: format!("read {}", path.display()),
+                source,
+            })?;
+        let mut inner = Inner {
+            file,
+            seq: 0,
+            run_seq: HashMap::new(),
+            started: HashSet::new(),
+            ended: HashSet::new(),
+            totals: HashMap::new(),
+            failed: None,
+        };
+        index::index_text(&mut inner, &text)?;
+        Ok(Self {
+            path,
+            inner: Mutex::new(inner),
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn append(&self, draft: RecordDraft) -> Result<Json, StoreError> {
+        let mut inner = self.lock();
+        index::append_locked(&mut inner, draft)
+    }
+
+    pub fn append_unmapped(
+        &self,
+        run_id: &str,
+        source: &str,
+        reason: &str,
+        raw: Json,
+    ) -> Result<Json, StoreError> {
+        let mut inner = self.lock();
+        index::append_unmapped_locked(&mut inner, run_id, source, reason, raw)
+    }
+
+    pub fn start_run(&self, start: RunStart) -> Result<Json, StoreError> {
+        let payload = payload::run_started(&payload::RunStarted {
+            prompt: start.prompt,
+            bot_id: start.bot_id,
+            backend: start.backend,
+            provider: start.provider,
+            model: start.model,
+            routing_chain: start.routing_chain,
+            routing_index: start.routing_index,
+            routing_variant: None,
+            request_id: format!("req-{}", start.run_id),
+            turn: start.turn,
+        });
+        let mut draft = RecordDraft::new(
+            EventType::RunStarted,
+            start.run_id,
+            start.occurred_at,
+            Source::hutch("supervisor"),
+            payload,
+        );
+        draft.session_id = start.session_id;
+        self.append(draft)
+    }
+
+    pub fn end_run(&self, terminal: &TerminalRun) -> Result<bool, StoreError> {
+        let mut inner = self.lock();
+        if inner.ended.contains(&terminal.run_id) {
+            return Ok(false);
+        }
+        if !inner.started.contains(&terminal.run_id) {
+            return Err(StoreError::UnknownRun(terminal.run_id.clone()));
+        }
+        let total = inner
+            .totals
+            .get(&terminal.run_id)
+            .copied()
+            .unwrap_or_else(Total::new);
+        let reason = format!(
+            "supervisor state {}: {}",
+            terminal.state.as_str(),
+            terminal.detail
+        );
+        let raw = Json::object(vec![
+            ("state", Json::string(terminal.state.as_str())),
+            ("detail", Json::string(&terminal.detail)),
+            ("ended_at", Json::string(&terminal.ended_at)),
+        ]);
+        index::append_unmapped_locked(&mut inner, &terminal.run_id, "supervisor", &reason, raw)?;
+        let payload = payload::run_ended(
+            terminal.state.stop_reason(),
+            "",
+            0,
+            true,
+            &terminal.ended_at,
+            CostSummary::from_total(&total),
+        );
+        let source = Source::hutch(format!("supervisor:{}", terminal.state.as_str()));
+        let draft = RecordDraft::new(
+            EventType::RunEnded,
+            terminal.run_id.clone(),
+            terminal.ended_at.clone(),
+            source,
+            payload,
+        );
+        index::append_locked(&mut inner, draft)?;
+        Ok(true)
+    }
+
+    pub fn records(&self) -> Result<Vec<Json>, StoreError> {
+        let mut inner = self.lock();
+        let mut text = String::new();
+        inner
+            .file
+            .seek(SeekFrom::Start(0))
+            .and_then(|_| inner.file.read_to_string(&mut text))
+            .map_err(|source| StoreError::Io {
+                context: format!("read {}", self.path.display()),
+                source,
+            })?;
+        index::parse_records(&text)
+    }
+
+    pub fn runs(&self) -> Result<Vec<RunView>, StoreError> {
+        let mut runs = read::project_runs(&self.records()?);
+        runs.reverse();
+        Ok(runs)
+    }
+
+    pub fn run(&self, run_id: &str) -> Result<Option<RunDetail>, StoreError> {
+        Ok(read::project_run(&self.records()?, run_id))
+    }
+
+    pub fn rollups(&self) -> Result<RollupSet, StoreError> {
+        Ok(rollups(&self.records()?))
+    }
+
+    pub fn rollup_for_run(&self, run_id: &str) -> Result<Option<Rollup>, StoreError> {
+        Ok(self
+            .rollups()?
+            .runs
+            .into_iter()
+            .find(|rollup| rollup.scope_id == run_id))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        match self.inner.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+}

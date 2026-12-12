@@ -11,8 +11,8 @@ use super::runtime::{
     wait_for_child_gone,
 };
 use super::state::{DaemonState, FailureKind, IntendedState, RunRecord};
-use super::time::unix_millis;
-use super::{Pin, StopReceipt, SupervisorError};
+use super::{Pin, PromptTurn, StopReceipt, SupervisorError};
+use crate::time::unix_millis;
 
 pub(crate) fn spawn_health_thread(shared: Arc<Shared>) {
     thread::spawn(move || {
@@ -167,7 +167,10 @@ fn finish_stopped(shared: &Arc<Shared>) {
     shared.log.note("stopped");
 }
 
-pub(crate) fn begin_run_locked(shared: &Arc<Shared>) -> Result<RunRecord, SupervisorError> {
+pub(crate) fn begin_run_locked(
+    shared: &Arc<Shared>,
+    turn: PromptTurn,
+) -> Result<RunRecord, SupervisorError> {
     let ready = {
         let state = lock(&shared.inner);
         state.daemon == DaemonState::Ready && state.intended == IntendedState::Running
@@ -181,49 +184,81 @@ pub(crate) fn begin_run_locked(shared: &Arc<Shared>) -> Result<RunRecord, Superv
         unix_millis(),
         shared.run_counter.fetch_add(1, Ordering::SeqCst)
     );
+    let occurred_at = crate::time::now_rfc3339();
     let index = {
         let mut state = lock(&shared.inner);
-        state.begin_run(run_id);
+        state.begin_run(run_id.clone());
         persist_locked(shared, &mut state);
         state.runs.len() - 1
     };
-    match request(
+    let result = request(
         shared,
         "session/new",
         acp::session_new_params("default"),
         shared.config.start_timeout,
-    ) {
-        Ok(result) => {
-            let Some(session) = acp::session_id(&result) else {
-                let message = "session/new returned no sessionId".to_string();
-                {
-                    let mut state = lock(&shared.inner);
-                    state.run_failed(index, message.clone());
-                    persist_locked(shared, &mut state);
-                }
-                shared.changed.notify_all();
-                return Err(SupervisorError::Acp { message });
-            };
-            let record = {
-                let mut state = lock(&shared.inner);
-                state.run_opened(index, session);
-                persist_locked(shared, &mut state);
-                state.runs.get(index).cloned()
-            };
-            shared.changed.notify_all();
-            record.ok_or_else(|| SupervisorError::State("run disappeared".to_string()))
-        }
+    );
+    let session = match result {
+        Ok(result) => acp::session_id(&result),
         Err(error) => {
             let message = format!("session/new failed: {error}");
-            {
-                let mut state = lock(&shared.inner);
-                state.run_failed(index, message.clone());
-                persist_locked(shared, &mut state);
+            if let Err(store) = store_start(shared, &run_id, &turn, None, &occurred_at) {
+                eprintln!("hutch supervisor: {store}");
             }
-            shared.changed.notify_all();
-            Err(SupervisorError::Acp { message })
+            fail_run(shared, index, message.clone());
+            return Err(SupervisorError::Acp { message });
         }
+    };
+    if let Err(error) = store_start(shared, &run_id, &turn, session.clone(), &occurred_at) {
+        fail_run(shared, index, error.to_string());
+        return Err(error);
     }
+    let Some(session) = session else {
+        let message = "session/new returned no sessionId".to_string();
+        fail_run(shared, index, message.clone());
+        return Err(SupervisorError::Acp { message });
+    };
+    let record = {
+        let mut state = lock(&shared.inner);
+        state.run_opened(index, session);
+        persist_locked(shared, &mut state);
+        state.runs.get(index).cloned()
+    };
+    shared.changed.notify_all();
+    record.ok_or_else(|| SupervisorError::State("run disappeared".to_string()))
+}
+
+fn store_start(
+    shared: &Arc<Shared>,
+    run_id: &str,
+    turn: &PromptTurn,
+    session_id: Option<String>,
+    occurred_at: &str,
+) -> Result<(), SupervisorError> {
+    shared
+        .store
+        .start_run(crate::store::RunStart {
+            run_id: run_id.to_string(),
+            session_id,
+            prompt: turn.prompt.clone(),
+            bot_id: turn.bot_id.clone(),
+            backend: "zeroclaw".to_string(),
+            provider: turn.provider.clone(),
+            model: turn.model.clone(),
+            routing_chain: turn.routing_chain.clone(),
+            routing_index: turn.routing_index,
+            turn: turn.turn,
+            occurred_at: occurred_at.to_string(),
+        })
+        .map(|_| ())
+        .map_err(|error| SupervisorError::Store(error.to_string()))
+}
+
+fn fail_run(shared: &Arc<Shared>, index: usize, message: String) {
+    let mut state = lock(&shared.inner);
+    state.run_failed(index, message);
+    persist_locked(shared, &mut state);
+    drop(state);
+    shared.changed.notify_all();
 }
 
 pub(crate) fn update_locked(

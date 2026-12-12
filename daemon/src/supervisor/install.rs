@@ -5,8 +5,8 @@ use std::process::{Command, Stdio};
 use crate::json::{self, Json};
 
 use super::pin::{Pin, PinError};
-use super::time::now_rfc3339;
 use super::{SupervisorError, paths};
+use crate::time::now_rfc3339;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InstalledRecord {
