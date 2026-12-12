@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hutch.dev/contracts/c4-provider-capability.json",
+  "title": "Hutch provider capability contract v1",
+  "description": "One provider account's declared models, live metadata, pricing source, caching, tool formats, routing defaults, fallbacks, variants, ZDR flags and per-bot provisioning keys. Routing and cost display read this file; they never hardcode a provider.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "provider", "fetched_at", "models", "routing", "fallbacks", "variants", "zdr", "bot_keys"],
+  "properties": {
+    "contract_version": { "type": "string", "const": "1.0.0" },
+    "provider": { "$ref": "#/$defs/Provider" },
+    "fetched_at": { "type": "string", "format": "date-time" },
+    "models": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Model" } },
+    "routing": { "$ref": "#/$defs/Routing" },
+    "fallbacks": { "type": "array", "items": { "$ref": "#/$defs/Fallback" } },
+    "variants": { "$ref": "#/$defs/Variants" },
+    "zdr": { "$ref": "#/$defs/Zdr" },
+    "bot_keys": { "type": "array", "items": { "$ref": "#/$defs/BotKey" } }
+  },
+  "x-invariants": [
+    "Hosted models use metadata_source live and a fetched_at time; hand-set context windows are invalid.",
+    "Routing defaults deny data collection and require parameters, so a run never lands on an endpoint missing a needed feature.",
+    "ZDR covers inference routing only; plugins and web search are excluded."
+  ],
+  "$defs": {
+    "Provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "display_name", "api_base", "auth"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["anthropic", "openai", "openrouter", "ollama", "lmstudio", "local", "other"] },
+        "display_name": { "type": "string" },
+        "api_base": { "type": "string", "format": "uri" },
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "credential_ref"],
+          "properties": {
+            "method": { "type": "string", "enum": ["api_key", "oauth", "none"] },
+            "credential_ref": { "type": "string", "pattern": "^(keychain|env):" }
+          }
+        }
+      }
+    },
+    "Pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currency", "source", "fetched_at", "prompt_per_token", "completion_per_token", "cache_read_per_token", "model_level"],
+      "properties": {
+        "currency": { "type": "string", "const": "USD" },
+        "source": { "type": "string", "enum": ["provider_models_api", "provider_rate_sheet", "pinned"] },
+        "fetched_at": { "type": "string", "format": "date-time" },
+        "prompt_per_token": { "type": "number", "minimum": 0 },
+        "completion_per_token": { "type": "number", "minimum": 0 },
+        "cache_read_per_token": { "type": ["number", "null"], "minimum": 0 },
+        "endpoint": { "type": ["string", "null"] },
+        "model_level": { "type": "boolean" }
+      }
+    },
+    "Caching": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported", "modes", "cache_read_priced"],
+      "properties": {
+        "supported": { "type": "boolean" },
+        "modes": { "type": "array", "items": { "type": "string", "enum": ["implicit", "explicit"] } },
+        "min_tokens": { "type": ["integer", "null"], "minimum": 0 },
+        "cache_read_priced": { "type": "boolean" }
+      }
+    },
+    "Model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "display_name", "metadata_source", "fetched_at", "context_length", "max_output_tokens", "tier", "pricing", "supported_parameters", "modalities", "caching", "tool_formats"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "display_name": { "type": "string" },
+        "metadata_source": { "type": "string", "enum": ["live", "pinned"] },
+        "fetched_at": { "type": ["string", "null"], "format": "date-time" },
+        "context_length": { "type": "integer", "minimum": 1 },
+        "max_output_tokens": { "type": "integer", "minimum": 1 },
+        "tier": { "type": "string", "enum": ["frontier", "balanced", "cheap", "local"] },
+        "pricing": { "$ref": "#/$defs/Pricing" },
+        "supported_parameters": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["tools", "structured_outputs", "reasoning", "temperature", "top_p", "seed", "logprobs", "vision", "audio", "streaming"] }
+        },
+        "modalities": { "type": "array", "items": { "type": "string", "enum": ["text", "image", "audio", "video"] } },
+        "caching": { "$ref": "#/$defs/Caching" },
+        "tool_formats": { "type": "array", "items": { "type": "string", "enum": ["openai_functions", "anthropic_tools", "openrouter_tools", "mcp", "none"] } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "metadata_source": { "const": "live" } }, "required": ["metadata_source"] },
+          "then": { "properties": { "fetched_at": { "type": "string" } } }
+        }
+      ]
+    },
+    "Routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order", "only", "ignore", "sort", "max_price", "data_collection", "require_parameters", "allow_fallbacks"],
+      "properties": {
+        "order": { "type": "array", "items": { "type": "string" } },
+        "only": { "type": "array", "items": { "type": "string" } },
+        "ignore": { "type": "array", "items": { "type": "string" } },
+        "sort": { "type": "string", "enum": ["price", "throughput", "latency"] },
+        "max_price": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["prompt", "completion", "request"],
+          "properties": {
+            "prompt": { "type": ["number", "null"], "minimum": 0 },
+            "completion": { "type": ["number", "null"], "minimum": 0 },
+            "request": { "type": ["number", "null"], "minimum": 0 }
+          }
+        },
+        "data_collection": { "type": "string", "const": "deny" },
+        "require_parameters": { "type": "boolean", "const": true },
+        "allow_fallbacks": { "type": "boolean" }
+      }
+    },
+    "Fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bot_id", "models", "triggers", "visible_in_transcript"],
+      "properties": {
+        "bot_id": { "type": "string", "minLength": 1 },
+        "models": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "triggers": { "type": "array", "items": { "type": "string", "enum": ["outage", "rate_limit", "context_error"] } },
+        "visible_in_transcript": { "type": "boolean", "const": true }
+      }
+    },
+    "Variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "shorthand", "use_for", "constraints"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "shorthand": { "type": "string", "enum": [":floor", ":nitro", ":exacto", ":free"] },
+        "use_for": { "type": "string" },
+        "constraints": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Variants": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["floor", "nitro", "exacto", "free"],
+      "properties": {
+        "floor": { "$ref": "#/$defs/Variant" },
+        "nitro": { "$ref": "#/$defs/Variant" },
+        "exacto": { "$ref": "#/$defs/Variant" },
+        "free": { "$ref": "#/$defs/Variant" }
+      }
+    },
+    "Zdr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "scope", "excludes", "enforcement", "note"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "scope": { "type": "string", "const": "inference_routing_only" },
+        "excludes": { "type": "array", "const": ["plugins", "web_search"] },
+        "enforcement": { "type": "string", "enum": ["per_request", "per_bot"] },
+        "provider_flag": { "type": ["string", "null"] },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "BotKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bot_id", "key_ref", "provider_spend_limit_usd", "limit_enforced_by", "hutch_cap_usd"],
+      "properties": {
+        "bot_id": { "type": "string", "minLength": 1 },
+        "key_ref": { "type": "string", "pattern": "^(keychain|env):" },
+        "provider_spend_limit_usd": { "type": "number", "minimum": 0 },
+        "limit_enforced_by": { "type": "string", "const": "provider" },
+        "hutch_cap_usd": { "type": ["number", "null"], "minimum": 0 }
+      }
+    }
+  }
+}

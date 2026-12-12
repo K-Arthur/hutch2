@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hutch.dev/contracts/c2-policy-decision.json",
+  "title": "Hutch policy decision contract v1",
+  "description": "One policy check: a proposed action, actor and context in; allow, deny or park with a closed reason code out. Reason codes, barred classes and the four permission tiers extend only by a contract change.",
+  "oneOf": [
+    { "$ref": "#/$defs/PolicyRequest" },
+    { "$ref": "#/$defs/PolicyDecision" }
+  ],
+  "$defs": {
+    "ActionClass": {
+      "type": "string",
+      "enum": ["read", "write", "send", "pay", "sign", "delete", "network", "execute", "install", "configure", "other"]
+    },
+    "Decision": {
+      "type": "string",
+      "enum": ["allow", "deny", "park"]
+    },
+    "ReasonCode": {
+      "type": "string",
+      "enum": [
+        "allowed_by_permission_profile",
+        "allowed_by_standing_rule",
+        "allowed_by_allowlist",
+        "allowed_read_only",
+        "allowed_within_cap",
+        "park_new_consequential_action",
+        "park_outside_standing_scope",
+        "park_scope_mismatch",
+        "park_cost_unknown",
+        "park_intent_mismatch",
+        "park_requires_user_choice",
+        "park_policy_unavailable",
+        "denied_barred_class",
+        "denied_permission_tier",
+        "denied_cap_exceeded",
+        "denied_standing_rule_expired",
+        "denied_standing_rule_exhausted",
+        "denied_standing_rule_revoked",
+        "denied_outside_workspace",
+        "denied_unknown_cost",
+        "denied_policy_unavailable",
+        "denied_invalid_request",
+        "denied_send_not_reply",
+        "denied_attachment_in_reply"
+      ]
+    },
+    "Scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "value"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["app", "path", "domain", "sender", "action_class", "bot", "run"] },
+        "value": { "type": "string", "minLength": 1 }
+      }
+    },
+    "Money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["known", "basis"],
+      "properties": {
+        "known": { "type": "boolean" },
+        "amount_usd": { "type": ["number", "null"], "minimum": 0 },
+        "basis": { "type": "string", "enum": ["hutch_computed", "provider_reported", "unknown"] }
+      }
+    },
+    "Actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["user", "bot", "scheduler", "channel", "relay"] },
+        "id": { "type": "string", "minLength": 1 },
+        "bot_id": { "type": ["string", "null"] },
+        "profile_id": { "type": ["string", "null"] },
+        "display": { "type": "string" }
+      }
+    },
+    "Target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "value"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["path", "url", "app", "domain", "recipient", "command", "other"] },
+        "value": { "type": "string", "minLength": 1 },
+        "display": { "type": "string" }
+      }
+    },
+    "Attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "size_bytes"],
+      "properties": {
+        "name": { "type": "string" },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "content_type": { "type": ["string", "null"] }
+      }
+    },
+    "Thread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "user_participated", "same_recipients", "attachment_count"],
+      "properties": {
+        "id": { "type": "string" },
+        "user_participated": { "type": "boolean" },
+        "same_recipients": { "type": "boolean" },
+        "attachment_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class", "tool", "target", "intent", "reversible"],
+      "properties": {
+        "class": { "$ref": "#/$defs/ActionClass" },
+        "tool": { "type": "string", "minLength": 1 },
+        "target": { "$ref": "#/$defs/Target" },
+        "intent": { "type": "string", "minLength": 1 },
+        "content_summary": { "type": "string" },
+        "recipients": { "type": "array", "items": { "type": "string" } },
+        "attachments": { "type": "array", "items": { "$ref": "#/$defs/Attachment" } },
+        "amount": { "oneOf": [{ "$ref": "#/$defs/Money" }, { "type": "null" }] },
+        "reversible": { "type": "boolean" }
+      }
+    },
+    "Context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "workspace", "policy_version", "cost_so_far"],
+      "properties": {
+        "run_id": { "type": "string", "minLength": 1 },
+        "session_id": { "type": ["string", "null"] },
+        "backend": { "type": ["string", "null"] },
+        "workspace": { "type": "string", "minLength": 1 },
+        "provider": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"] },
+        "standing_rule_id": { "type": ["string", "null"] },
+        "thread": { "oneOf": [{ "$ref": "#/$defs/Thread" }, { "type": "null" }] },
+        "cost_so_far": { "$ref": "#/$defs/Money" },
+        "policy_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      }
+    },
+    "PolicyRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_id", "requested_at", "actor", "action", "context"],
+      "properties": {
+        "request_id": { "type": "string", "minLength": 1 },
+        "requested_at": { "type": "string", "format": "date-time" },
+        "actor": { "$ref": "#/$defs/Actor" },
+        "action": { "$ref": "#/$defs/Action" },
+        "context": { "$ref": "#/$defs/Context" }
+      }
+    },
+    "MatchedRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["permission_profile", "standing_rule", "allowlist", "cap", "barred_class", "fail_closed"] },
+        "id": { "type": ["string", "null"] },
+        "scope": { "oneOf": [{ "$ref": "#/$defs/Scope" }, { "type": "null" }] }
+      }
+    },
+    "ApprovalRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "options", "expires_at", "park_ttl_seconds"],
+      "properties": {
+        "required": { "type": "boolean" },
+        "options": { "type": "array", "items": { "type": "string", "enum": ["approve_once", "approve_class", "deny"] } },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "park_ttl_seconds": { "type": "integer", "minimum": 30, "maximum": 3600 }
+      }
+    },
+    "EffectiveProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "narrows_only"],
+      "properties": {
+        "tier": { "type": "string", "enum": ["reads_freely", "writes_with_approval", "always_parked", "never_allowed"] },
+        "narrows_only": { "type": "boolean", "const": true }
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recorded"],
+      "properties": {
+        "recorded": { "type": "boolean" },
+        "event_id": { "type": ["string", "null"] }
+      }
+    },
+    "PolicyDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision_id", "request_id", "decision", "reason_code", "explanation", "decided_at", "policy_version", "matched_rule", "receipt"],
+      "properties": {
+        "decision_id": { "type": "string", "minLength": 1 },
+        "request_id": { "type": "string", "minLength": 1 },
+        "decision": { "$ref": "#/$defs/Decision" },
+        "reason_code": { "$ref": "#/$defs/ReasonCode" },
+        "explanation": { "type": "string", "minLength": 1 },
+        "decided_at": { "type": "string", "format": "date-time" },
+        "policy_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "matched_rule": { "$ref": "#/$defs/MatchedRule" },
+        "approval": { "oneOf": [{ "$ref": "#/$defs/ApprovalRequirement" }, { "type": "null" }] },
+        "effective_profile": { "oneOf": [{ "$ref": "#/$defs/EffectiveProfile" }, { "type": "null" }] },
+        "receipt": { "$ref": "#/$defs/Receipt" }
+      }
+    },
+    "SendException": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["thread_id", "user_participated", "same_recipients", "attachment_count"],
+      "properties": {
+        "thread_id": { "type": "string" },
+        "user_participated": { "type": "boolean", "const": true },
+        "same_recipients": { "type": "boolean", "const": true },
+        "attachment_count": { "type": "integer", "const": 0 }
+      }
+    },
+    "StandingRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "created_from_approval_id", "action_class", "scope", "expires_at", "max_uses", "uses_used", "state", "created_by", "created_at"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "created_from_approval_id": { "type": "string", "minLength": 1 },
+        "action_class": { "type": "string", "enum": ["read", "write", "send", "network", "execute", "install", "configure", "other"] },
+        "scope": { "$ref": "#/$defs/Scope" },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "max_uses": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "uses_used": { "type": "integer", "minimum": 0 },
+        "state": { "type": "string", "enum": ["active", "revoked", "expired", "exhausted"] },
+        "created_by": { "type": "string", "minLength": 1 },
+        "created_at": { "type": "string", "format": "date-time" },
+        "revoked_at": { "type": ["string", "null"], "format": "date-time" },
+        "revoke_reason": { "type": ["string", "null"] },
+        "send_exception": { "oneOf": [{ "$ref": "#/$defs/SendException" }, { "type": "null" }] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action_class": { "const": "send" } }, "required": ["action_class"] },
+          "then": { "properties": { "send_exception": { "$ref": "#/$defs/SendException" } } }
+        }
+      ]
+    },
+    "PermissionProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "bot_id", "tiers", "narrows_only", "source", "approved_at"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "bot_id": { "type": "string", "minLength": 1 },
+        "tiers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reads_freely", "writes_with_approval", "always_parked", "never_allowed"],
+          "properties": {
+            "reads_freely": { "type": "array", "items": { "$ref": "#/$defs/ActionClass" } },
+            "writes_with_approval": { "type": "array", "items": { "$ref": "#/$defs/ActionClass" } },
+            "always_parked": { "type": "array", "items": { "$ref": "#/$defs/ActionClass" } },
+            "never_allowed": { "type": "array", "items": { "$ref": "#/$defs/ActionClass" } }
+          }
+        },
+        "narrows_only": { "type": "boolean", "const": true },
+        "source": { "type": "string" },
+        "approved_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
