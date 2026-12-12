@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use hutch_daemon::json::Json;
 use hutch_daemon::supervisor::{
-    DaemonState, Failure, Pin, RunRecord, RunState, StartReceipt, Status, Supervisor,
+    DaemonState, Failure, Pin, PromptTurn, RunRecord, RunState, StartReceipt, Status, Supervisor,
     SupervisorConfig, installed_record,
 };
 
@@ -101,7 +101,9 @@ fn start_run(
     output: Output,
     seen: &mut HashMap<String, RunState>,
 ) -> Result<(), String> {
-    let run = supervisor.begin_run().map_err(|error| error.to_string())?;
+    let run = supervisor
+        .begin_run(PromptTurn::probe())
+        .map_err(|error| error.to_string())?;
     emit_run(output, &run);
     seen.insert(run.run_id.clone(), run.state);
     Ok(())

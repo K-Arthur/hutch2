@@ -3,7 +3,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::time::now_rfc3339;
+use crate::time::now_rfc3339;
 
 pub struct LogFile {
     path: PathBuf,
@@ -80,7 +80,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!(
             "hutch-log-{}-{}.log",
             std::process::id(),
-            super::super::time::unix_millis()
+            crate::time::unix_millis()
         ));
         let log = LogFile::open(&path).expect("open");
         log.note("start");

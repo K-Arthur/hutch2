@@ -7,12 +7,13 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use crate::json::Json;
+use crate::store::{Store, TerminalRun, TerminalState};
 
 use super::acp::{self, AcpMessage, RpcError};
 use super::logs::LogFile;
 use super::paths;
 use super::pin::PinError;
-use super::state::{FailureKind, Tracker};
+use super::state::{FailureKind, RunState, Tracker};
 use super::{Pin, SupervisorConfig, SupervisorError};
 
 mod barrier;
@@ -32,11 +33,17 @@ pub(crate) struct Shared {
     pub current: Mutex<Option<CurrentChild>>,
     pub operation: Mutex<()>,
     pub log: LogFile,
+    pub store: Arc<Store>,
     pub shutdown: AtomicBool,
 }
 
 impl Shared {
-    pub fn new(config: SupervisorConfig, tracker: Tracker, log: LogFile) -> Self {
+    pub fn new(
+        config: SupervisorConfig,
+        tracker: Tracker,
+        log: LogFile,
+        store: Arc<Store>,
+    ) -> Self {
         Self {
             config,
             inner: Mutex::new(tracker),
@@ -48,6 +55,7 @@ impl Shared {
             current: Mutex::new(None),
             operation: Mutex::new(()),
             log,
+            store,
             shutdown: AtomicBool::new(false),
         }
     }
@@ -91,7 +99,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
-    state.state_error = None;
+    state.state_error = sync_terminal_runs(shared, state);
     let text = state
         .status(shared.log.path().to_path_buf())
         .to_json()
@@ -101,6 +109,34 @@ pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
         eprintln!("hutch supervisor: {message}");
         state.state_error = Some(message);
     }
+}
+
+fn sync_terminal_runs(shared: &Arc<Shared>, state: &Tracker) -> Option<String> {
+    let mut failure = None;
+    for run in &state.runs {
+        let terminal = match run.state {
+            RunState::Interrupted => TerminalState::Interrupted,
+            RunState::Cancelled => TerminalState::Cancelled,
+            RunState::Failed => TerminalState::Failed,
+            RunState::Completed => TerminalState::Completed,
+            RunState::Starting | RunState::Running => continue,
+        };
+        let record = TerminalRun {
+            run_id: run.run_id.clone(),
+            state: terminal,
+            detail: run.detail.clone().unwrap_or_default(),
+            ended_at: run
+                .ended_at
+                .clone()
+                .unwrap_or_else(crate::time::now_rfc3339),
+        };
+        if let Err(error) = shared.store.end_run(&record) {
+            let message = format!("transcript store: {error}");
+            eprintln!("hutch supervisor: {message}");
+            failure.get_or_insert(message);
+        }
+    }
+    failure
 }
 
 fn resolve_binary(shared: &Arc<Shared>) -> Result<(PathBuf, Pin), SupervisorError> {

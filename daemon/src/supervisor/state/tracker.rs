@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::supervisor::install::InstalledRecord;
-use crate::supervisor::time::now_rfc3339;
+use crate::time::now_rfc3339;
 
 use super::{DaemonState, Failure, FailureKind, IntendedState, RunRecord, RunState, Status};
 

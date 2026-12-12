@@ -1,0 +1,190 @@
+{
+  "counts": {
+    "raw_entries": 35,
+    "trace_entries": 31,
+    "ledger_entries": 4,
+    "parsed_events": 16,
+    "unmapped_entries": 19,
+    "parsed_plus_unmapped": 35,
+    "equal": true
+  },
+  "checks": {
+    "counts_reconcile": true,
+    "content_reassembly": true,
+    "approval_order": true
+  },
+  "excluded_ledger": [],
+  "unmapped": [
+    {
+      "order": 1,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 1,
+        "direction": "out"
+      },
+      "reason": "initialize request: protocol handshake; no C3 event type"
+    },
+    {
+      "order": 2,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 2,
+        "direction": "in"
+      },
+      "reason": "initialize response: protocol handshake; no C3 event type"
+    },
+    {
+      "order": 3,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 3,
+        "direction": "out"
+      },
+      "reason": "session/new request: protocol handshake; no C3 event type"
+    },
+    {
+      "order": 4,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 4,
+        "direction": "in"
+      },
+      "reason": "session/new response: protocol handshake; no C3 event type"
+    },
+    {
+      "order": 6,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 6,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 7,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 7,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 8,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 8,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 9,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 9,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 10,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 10,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 11,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 11,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 12,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 12,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 13,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 13,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 19,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 18,
+        "direction": "in"
+      },
+      "reason": "agent_message_chunk streaming delta: reassembled into run.ended.content; no standalone C3 event type"
+    },
+    {
+      "order": 20,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 19,
+        "direction": "in"
+      },
+      "reason": "agent_message_chunk streaming delta: reassembled into run.ended.content; no standalone C3 event type"
+    },
+    {
+      "order": 24,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 22,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 25,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 23,
+        "direction": "in"
+      },
+      "reason": "agent_thought_chunk reasoning delta: no C3 thought event type"
+    },
+    {
+      "order": 31,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 28,
+        "direction": "in"
+      },
+      "reason": "agent_message_chunk streaming delta: reassembled into run.ended.content; no standalone C3 event type"
+    },
+    {
+      "order": 34,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 30,
+        "direction": "out"
+      },
+      "reason": "session/stop request: protocol teardown; no C3 event type"
+    },
+    {
+      "order": 35,
+      "source": {
+        "stream": "acp.trace",
+        "seq": 31,
+        "direction": "in"
+      },
+      "reason": "session/stop response: protocol teardown; no C3 event type"
+    }
+  ]
+}

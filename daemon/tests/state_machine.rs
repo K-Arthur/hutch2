@@ -4,7 +4,11 @@ mod support;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use hutch_daemon::supervisor::{DaemonState, FailureKind, IntendedState, RunState, Supervisor};
+use hutch_daemon::json::Json;
+use hutch_daemon::store::Store;
+use hutch_daemon::supervisor::{
+    DaemonState, FailureKind, IntendedState, PromptTurn, RunState, Supervisor,
+};
 
 use support::{
     FAKE_ACP, ONE_INIT_ACP, SILENT_ACP, STDERR_ACP, TestDir, config, kill_child, pin_for,
@@ -157,9 +161,10 @@ fn unintended_exit_interrupts_run_and_restarts() {
         Duration::from_secs(2),
     ))
     .expect("supervisor");
-
     supervisor.start().expect("start");
-    let first = supervisor.begin_run().expect("first run");
+    let first = supervisor
+        .begin_run(PromptTurn::new("crash test first turn"))
+        .expect("first run");
     assert_eq!(first.state, RunState::Running);
     let first_session = first.session_id.clone().expect("session");
     let first_pid = supervisor.status().pid.expect("pid");
@@ -177,7 +182,6 @@ fn unintended_exit_interrupts_run_and_restarts() {
         "supervisor did not restart: {:?}",
         supervisor.status()
     );
-
     let status = supervisor.status();
     let interrupted = status
         .runs
@@ -185,8 +189,11 @@ fn unintended_exit_interrupts_run_and_restarts() {
         .find(|run| run.run_id == first.run_id)
         .expect("first run recorded");
     assert_eq!(interrupted.state, RunState::Interrupted);
+    assert_interrupted_in_store(&dir.app_data(), &first.run_id);
 
-    let second = supervisor.begin_run().expect("second run");
+    let second = supervisor
+        .begin_run(PromptTurn::new("crash test second turn"))
+        .expect("second run");
     assert_eq!(second.state, RunState::Running);
     assert_ne!(second.session_id.as_deref(), Some(first_session.as_str()));
 
@@ -200,4 +207,41 @@ fn unintended_exit_interrupts_run_and_restarts() {
         .expect("second run recorded");
     assert_eq!(second.state, RunState::Cancelled);
     assert!(status.failure.is_none(), "{:?}", status.failure);
+    assert_cancelled_in_store(&dir.app_data(), &second.run_id);
+}
+
+fn assert_interrupted_in_store(app_data: &std::path::Path, run_id: &str) {
+    let store = Store::open(hutch_daemon::supervisor::paths::transcript_path(app_data))
+        .expect("open transcript store");
+    let stored = store
+        .runs()
+        .expect("stored runs")
+        .into_iter()
+        .find(|run| run.run_id == run_id)
+        .expect("interrupted run is in the store");
+    assert_eq!(stored.state, "interrupted");
+    assert!(stored.terminal);
+    let detail = store
+        .run(run_id)
+        .expect("stored run detail")
+        .expect("stored run");
+    let ended = detail
+        .events
+        .iter()
+        .filter(|event| event.get("type").and_then(Json::as_str) == Some("run.ended"))
+        .count();
+    assert_eq!(ended, 1, "one terminal event for the interrupted run");
+}
+
+fn assert_cancelled_in_store(app_data: &std::path::Path, run_id: &str) {
+    let store = Store::open(hutch_daemon::supervisor::paths::transcript_path(app_data))
+        .expect("open transcript store");
+    let stored = store
+        .runs()
+        .expect("stored runs")
+        .into_iter()
+        .find(|run| run.run_id == run_id)
+        .expect("second run is in the store");
+    assert_eq!(stored.state, "cancelled");
+    assert!(stored.terminal);
 }

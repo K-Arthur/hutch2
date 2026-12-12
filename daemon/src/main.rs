@@ -18,6 +18,10 @@ fn run(args: &[String]) -> Result<(), String> {
         "install" => cli::commands::install(rest),
         "update" => cli::commands::update(rest),
         "probe" => cli::probe::run(rest),
+        "runs" => cli::store::runs(rest),
+        "run" => cli::store::run(rest),
+        "rollups" => cli::store::rollups(rest),
+        "replay" => cli::store::replay(rest),
         "status" => cli::commands::status(rest),
         "logs" => cli::commands::logs(rest),
         "version" => {
@@ -52,6 +56,15 @@ Commands:
       Start, open one ACP session, watch state, then stop. The S1.3 surface.
   update --source PATH [pin flags] [--app-data PATH]
       Install a new pin, restart, verify readiness, and roll back on failure.
+  runs [--app-data PATH] [--state STATE] [--limit N] [--json]
+      List runs from the transcript store, newest first.
+  run --run-id ID [--app-data PATH] [--json]
+      Show a run with its events, unmapped records and joined tool calls.
+  rollups [--run-id ID | --day YYYY-MM-DD | --bot ID] [--app-data PATH] [--json]
+      Hutch-computed cost rollups by run, day and bot.
+  replay --fixture PATH [--app-data PATH] [--json]
+      Replay the S0.4 parsed transcript through a fresh store and report.
+      With --app-data the replayed store is kept there for runs/run/rollups.
   status [--app-data PATH] [--json]
       Print the supervisor state file.
   logs [--app-data PATH] [--lines N]
