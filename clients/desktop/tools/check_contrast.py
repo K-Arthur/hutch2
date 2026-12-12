@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 DESKTOP = Path(__file__).resolve().parents[1]
-TOKENS = DESKTOP / "src" / "tokens" / "tokens.json"
+TOKENS = DESKTOP / "web" / "src" / "tokens" / "tokens.json"
 SPEC = DESKTOP / "design" / "accessibility-spec.json"
 EVIDENCE = DESKTOP / "design" / "evidence" / "contrast.md"
 

@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-12 04:32:55 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "gallery": {
+    "steps": [
+      "gallery loaded inside the shell iframe"
+    ],
+    "details": {
+      "src": "index.html?view=all&mode=dark"
+    }
+  },
+  "theme": {
+    "steps": [
+      "light rgb(236, 238, 230) vs dark rgb(9, 9, 11)"
+    ],
+    "details": {
+      "dark": "rgb(9, 9, 11)",
+      "light": "rgb(236, 238, 230)"
+    }
+  }
+}

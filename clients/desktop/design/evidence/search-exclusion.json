@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-12 04:32:55 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "job_chat": {
+    "chat_id": "job-find-me-standing-desks",
+    "routes": [
+      "card",
+      "chat list",
+      "Activity",
+      "assistant page"
+    ],
+    "steps": [
+      "main chat rendered",
+      "sent the ask from the main chat",
+      "created one job chat job-find-me-standing-desks",
+      "chat list row found",
+      "Activity row found",
+      "assistant page row found",
+      "all four routes landed: card, chat list, Activity, assistant page"
+    ],
+    "probe_ready": {
+      "event": "ready",
+      "pid": 3603707,
+      "start_to_ready_ms": 28,
+      "restart": false
+    }
+  },
+  "search": {
+    "private_id": "private-salary",
+    "private_title": "Salary negotiation notes",
+    "queries_checked": [
+      {
+        "query": "Salary negotiation notes",
+        "total": 0
+      },
+      {
+        "query": "Salary",
+        "total": 0
+      },
+      {
+        "query": "negotiation",
+        "total": 0
+      },
+      {
+        "query": "notes",
+        "total": 0
+      },
+      {
+        "query": "invoice",
+        "total": 5
+      }
+    ],
+    "ui_steps": [
+      "private chat absent for 5 queries",
+      "all four result groups rendered for invoice",
+      "file result opens the file",
+      "assistant and memory results open their targets"
+    ]
+  },
+  "survivors": []
+}

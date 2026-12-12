@@ -58,4 +58,14 @@
   --update-card-width: 358px;
   --reading-measure: 68ch;
   --shadow-card: 0 8px 12px rgba(0, 0, 0, 0.45);
+
+  --shell-topbar-height: 56px;
+  --shell-sidebar-collapsed: 64px;
+  --shell-content-max: 880px;
+  --shell-chat-width: 720px;
+  --shell-search-column: 545px;
+  --shell-feed-column: 620px;
+  --shell-rail-width: 300px;
+  --shell-files-width: 900px;
+  --shell-pad: var(--space-24);
 }

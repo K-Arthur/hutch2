@@ -70,6 +70,7 @@ class HutchFeedCard extends HutchElement {
       <h3>${escapeHtml(title)}</h3>
       ${body ? `<p>${escapeHtml(body)}</p>` : ""}
       ${media ? '<slot name="media"><div class="media" role="img" aria-label="Media preview"><hutch-icon name="file" size="lg"></hutch-icon></div></slot>' : ""}
+      <slot name="details"></slot>
       <div class="foot">
         ${source ? `<span class="source">${escapeHtml(source)}</span>` : ""}
         ${why ? `<button class="why" type="button" aria-expanded="false">Why this</button>` : ""}

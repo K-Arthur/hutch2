@@ -1,0 +1,143 @@
+.shell[data-folded="true"] .wordmark,
+.shell[data-folded="true"] .new-chat-label,
+.shell[data-folded="true"] .new-chat-kbd,
+.shell[data-folded="true"] .new-chat-more,
+.shell[data-folded="true"] .chat-group-label,
+.shell[data-folded="true"] .chat-row-title,
+.shell[data-folded="true"] .chat-row-meta,
+.shell[data-folded="true"] .spend-label,
+.shell[data-folded="true"] .spend-value,
+.shell[data-folded="true"] .user-avatar,
+.shell[data-folded="true"] .user-name,
+.shell[data-folded="true"] .engine-badge [data-engine-word] {
+  display: none;
+}
+
+.shell[data-folded="true"] .sidebar {
+  align-items: center;
+}
+
+.shell[data-folded="true"] .sidebar-brand {
+  justify-content: center;
+  padding: var(--space-4) 0 var(--space-6);
+}
+
+.shell[data-folded="true"] .sidebar-brand hutch-avatar {
+  display: none;
+}
+
+.shell[data-folded="true"] .new-chat-row,
+.shell[data-folded="true"] .primary-nav {
+  align-items: center;
+  width: 100%;
+}
+
+.shell[data-folded="true"] .new-chat {
+  justify-content: center;
+  padding: 0;
+}
+
+.shell[data-folded="true"] .chat-row {
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.shell[data-folded="true"] .chat-scroll,
+.shell[data-folded="true"] .sidebar-foot {
+  width: 100%;
+}
+
+.shell[data-folded="true"] .user-row {
+  display: flex;
+  justify-content: center;
+  padding: 0;
+}
+
+.shell[data-folded="true"] .engine-badge {
+  justify-content: center;
+}
+
+.fatal {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: var(--space-40);
+}
+
+.fatal-card {
+  max-width: 560px;
+  padding: var(--space-32);
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-panel);
+}
+
+.fatal-card h1 {
+  margin: 0 0 var(--space-12);
+  font: var(--font-title-screen);
+}
+
+.fatal-card p {
+  margin: 0 0 var(--space-8);
+  color: var(--color-text-secondary);
+  font: var(--font-body);
+}
+
+.form-error {
+  margin: 0 0 var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  border: var(--border-width) solid var(--color-error-wash);
+  border-radius: var(--radius-control);
+  background: var(--color-error-wash);
+  color: var(--color-error);
+  font: var(--font-body-small);
+}
+
+.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--space-24);
+  padding: 0 var(--space-8);
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font: var(--font-meta-strong);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.row-action:hover {
+  border-color: var(--color-edge);
+}
+
+.row-action[disabled],
+.row-action.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.text-link {
+  color: var(--color-focus);
+  text-decoration: none;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
+.muted {
+  color: var(--color-text-tertiary);
+}
+
+.mono {
+  font: var(--font-mono-meta);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state-mark {
+    animation: none;
+  }
+}

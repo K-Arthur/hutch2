@@ -1,0 +1,211 @@
+const DELAY = 50;
+
+function wait(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function waitFor(check, timeout = 8000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    const value = check();
+    if (value) return value;
+    await wait(DELAY);
+  }
+  throw new Error("Timed out waiting for the screen.");
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function goto(hash) {
+  window.location.hash = hash;
+  await wait(120);
+}
+
+function hrefOf(node) {
+  return node?.getAttribute("href") || "";
+}
+
+async function jobChat(api, ctx, steps) {
+  const data = await api.selftestData();
+  await waitFor(() => document.querySelector('.chat-view[data-chat-id="main"]'));
+  steps.push("main chat rendered");
+  const composer = document.querySelector("hutch-composer");
+  assert(composer, "the main composer is missing");
+  const area = composer.shadowRoot.querySelector("textarea");
+  area.value = data.ask;
+  composer.send();
+  steps.push("sent the ask from the main chat");
+  const card = await waitFor(() =>
+    [...document.querySelectorAll("[data-job-link]")].find((node) =>
+      node.textContent.includes("Find me standing desks"),
+    ),
+  );
+  const id = card.dataset.chatId;
+  const expected = `#/chat/${id}`;
+  const cards = [...document.querySelectorAll("[data-job-link]")].filter(
+    (node) => node.dataset.chatId === id,
+  );
+  assert(cards.length === 1, "exactly one job chat was created");
+  steps.push(`created one job chat ${id}`);
+  const cardHref = card.querySelector("a.row-action")?.getAttribute("href");
+  assert(cardHref === expected, `the linking card points at ${cardHref}`);
+  const sidebar = await waitFor(() => document.querySelector(`a.chat-row[data-chat-id="${id}"]`));
+  assert(hrefOf(sidebar) === expected, "the chat list row points at the chat");
+  steps.push("chat list row found");
+
+  await goto("#/activity?tab=tasks");
+  const activity = await waitFor(() => document.querySelector(`a.activity-row[data-chat-id="${id}"]`));
+  assert(hrefOf(activity) === expected, "the Activity row points at the chat");
+  steps.push("Activity row found");
+
+  await goto("#/assistants/research");
+  const assistant = await waitFor(() => document.querySelector(`a.activity-row[data-chat-id="${id}"]`));
+  assert(hrefOf(assistant) === expected, "the assistant page row points at the chat");
+  steps.push("assistant page row found");
+
+  const routes = [];
+  await goto("#/chat/main");
+  const cardAgain = await waitFor(() => document.querySelector(`[data-job-link][data-chat-id="${id}"] a.row-action`));
+  cardAgain.click();
+  await waitFor(() => document.querySelector(`.chat-view[data-chat-id="${id}"]`));
+  routes.push("card");
+  await goto("#/chat/main");
+  const sidebarAgain = await waitFor(() => document.querySelector(`a.chat-row[data-chat-id="${id}"]`));
+  sidebarAgain.click();
+  await waitFor(() => document.querySelector(`.chat-view[data-chat-id="${id}"]`));
+  routes.push("chat list");
+  await goto("#/activity?tab=tasks");
+  const activityAgain = await waitFor(() => document.querySelector(`a.activity-row[data-chat-id="${id}"]`));
+  activityAgain.click();
+  await waitFor(() => document.querySelector(`.chat-view[data-chat-id="${id}"]`));
+  routes.push("Activity");
+  await goto("#/assistants/research");
+  const assistantAgain = await waitFor(() => document.querySelector(`a.activity-row[data-chat-id="${id}"]`));
+  assistantAgain.click();
+  await waitFor(() => document.querySelector(`.chat-view[data-chat-id="${id}"]`));
+  routes.push("assistant page");
+  assert(window.location.hash === expected, "all four routes land on the same chat");
+  steps.push(`all four routes landed: ${routes.join(", ")}`);
+  return { chat_id: id, routes };
+}
+
+async function search(api, ctx, steps) {
+  const data = await api.selftestData();
+  await goto("#/search");
+  const input = await waitFor(() => document.querySelector("[data-search-input]"));
+  for (const query of data.queries) {
+    input.value = query;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(350);
+    const results = document.querySelector("[data-search-results]");
+    const html = results?.innerHTML || "";
+    assert(!html.includes(data.private_id), `private id leaked for ${query}`);
+    assert(!html.includes(data.private_title), `private title leaked for ${query}`);
+    assert(
+      !document.querySelector(`[data-result-id="${data.private_id}"]`),
+      `private row rendered for ${query}`,
+    );
+  }
+  steps.push(`private chat absent for ${data.queries.length} queries`);
+
+  await goto("#/search?q=invoice");
+  const result = await waitFor(() => document.querySelector('[data-result-kind="chat"]'));
+  for (const kind of ["chat", "assistant", "file", "memory"]) {
+    await waitFor(() => document.querySelector(`[data-result-kind="${kind}"]`));
+  }
+  steps.push("all four result groups rendered for invoice");
+  result.click();
+  await waitFor(() => document.querySelector(".chat-view"));
+  assert(window.location.hash.startsWith("#/chat/"), "a chat result opens its chat");
+
+  await goto("#/search?q=invoice");
+  const file = await waitFor(() => document.querySelector('[data-result-kind="file"]'));
+  file.click();
+  await waitFor(() => document.querySelector(".file-title"));
+  assert(window.location.hash.startsWith("#/files/"), "a file result opens its file");
+  steps.push("file result opens the file");
+
+  await goto("#/search?q=invoice");
+  const assistant = await waitFor(() => document.querySelector('[data-result-kind="assistant"]'));
+  assistant.click();
+  await waitFor(() => document.querySelector(".assistant-page"));
+  assert(window.location.hash.startsWith("#/assistants/"), "an assistant result opens its page");
+
+  await goto("#/search?q=invoice");
+  const memory = await waitFor(() => document.querySelector('[data-result-kind="memory"]'));
+  memory.click();
+  await waitFor(() => document.querySelector(".memory-lines"));
+  assert(window.location.hash.startsWith("#/memory/"), "a memory result opens its file");
+  steps.push("assistant and memory results open their targets");
+  return { private_id: data.private_id };
+}
+
+async function galleryMode(steps) {
+  await goto("#/gallery");
+  const frame = await waitFor(() => document.querySelector(".gallery-frame"));
+  const ready = await waitFor(() => {
+    const doc = frame.contentDocument;
+    return doc?.querySelector("#app[data-gallery-ready='true']");
+  }, 10000);
+  assert(ready, "the gallery did not mark itself ready in the shell");
+  steps.push("gallery loaded inside the shell iframe");
+  return { src: frame.getAttribute("src") };
+}
+
+async function themeMode(steps) {
+  await goto("#/settings");
+  const light = await waitFor(() => document.querySelector('[data-theme-choice="light"]'));
+  light.click();
+  await waitFor(() => document.documentElement.dataset.theme === "light");
+  const lightBackground = window.getComputedStyle(document.body).backgroundColor;
+  const dark = await waitFor(() => document.querySelector('[data-theme-choice="dark"]'));
+  dark.click();
+  await waitFor(() => document.documentElement.dataset.theme === "dark");
+  const darkBackground = window.getComputedStyle(document.body).backgroundColor;
+  assert(lightBackground !== darkBackground, "the shell background did not change between modes");
+  steps.push(`light ${lightBackground} vs dark ${darkBackground}`);
+  document.querySelector('[data-theme-choice="system"]')?.click();
+  return { light: lightBackground, dark: darkBackground };
+}
+
+async function daemon(mode, steps) {
+  const expected = mode.expect_daemon_state || "stopped";
+  const badge = await waitFor(() => document.querySelector("[data-engine-badge]"));
+  await waitFor(() => badge.dataset.daemonState === expected, 10000);
+  const word = badge.querySelector("[data-engine-word]")?.textContent || "";
+  assert(word.length > 0, "the engine word is empty");
+  steps.push(`engine badge shows ${expected} (${word})`);
+  if (["stopped", "crashed", "unreachable"].includes(expected)) {
+    await waitFor(() => document.querySelector("[data-engine-panel]"), 6000);
+    const composer = document.querySelector("hutch-composer");
+    assert(composer?.hasAttribute("disabled"), "the composer is not disabled while the engine is down");
+    steps.push("engine panel rendered and the composer is disabled");
+  }
+  return { state: expected, word };
+}
+
+export async function runSelftest(mode, ctx) {
+  const steps = [];
+  let passed = false;
+  let details = {};
+  try {
+    if (mode.name === "job-chat") details = await jobChat(ctx.api, ctx, steps);
+    else if (mode.name === "search") details = await search(ctx.api, ctx, steps);
+    else if (mode.name === "gallery") details = await galleryMode(steps);
+    else if (mode.name === "theme") details = await themeMode(steps);
+    else if (mode.name === "daemon") details = await daemon(mode, steps);
+    else throw new Error(`Unknown selftest ${mode.name}`);
+    passed = true;
+  } catch (error) {
+    steps.push(`failed: ${error.message}`);
+    details = { error: error.message, hash: window.location.hash };
+  }
+  try {
+    await ctx.api.report({ name: mode.name, passed, steps, details });
+  } catch (error) {
+    document.title = `selftest failed: ${error.message}`;
+    console.error(error);
+  }
+}

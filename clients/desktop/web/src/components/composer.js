@@ -59,12 +59,15 @@ const styles = `
     color: var(--color-text-primary);
   }
   .send:hover { filter: brightness(1.08); }
+  .send:disabled, .menu-btn:disabled, .icon-btn:disabled { opacity: 0.45; cursor: default; }
+  .send:disabled:hover { filter: none; }
+  textarea:disabled { color: var(--color-text-tertiary); cursor: default; }
   .dot { width: var(--mode-dot-size); height: var(--mode-dot-size); border-radius: 50%; background: var(--color-success); flex: none; }
 `;
 
 class HutchComposer extends HutchElement {
   static sheet = makeSheet(styles);
-  static observedAttributes = ["assistant", "model", "mode", "cap", "resident", "state"];
+  static observedAttributes = ["assistant", "model", "mode", "cap", "resident", "state", "placeholder", "disabled"];
 
   connectedCallback() {
     super.connectedCallback();
@@ -82,6 +85,7 @@ class HutchComposer extends HutchElement {
   }
 
   send() {
+    if (this.hasAttribute("disabled")) return;
     const area = this.shadowRoot.querySelector("textarea");
     const text = area.value.trim();
     if (!text) return;
@@ -100,29 +104,32 @@ class HutchComposer extends HutchElement {
     const cap = this.getAttribute("cap") || "$0.50 cap";
     const resident = this.getAttribute("resident") || "capsule";
     const state = this.getAttribute("state") || "idle";
+    const placeholder = this.getAttribute("placeholder") || `Ask ${assistant} for something, or reply…`;
+    const disabled = this.hasAttribute("disabled");
+    const off = disabled ? "disabled" : "";
     const label = escapeHtml(`Message ${assistant}`);
     this.shadowRoot.innerHTML = `
       <form class="composer" aria-label="Composer">
         <label class="sr-only" for="composer-input">${label}</label>
-        <textarea id="composer-input" rows="1" placeholder="Ask ${escapeHtml(assistant)} for something, or reply…"
-          aria-label="${label}"></textarea>
+        <textarea id="composer-input" rows="1" placeholder="${escapeHtml(placeholder)}"
+          aria-label="${label}" ${off}></textarea>
         <div class="controls">
-          <button class="icon-btn" type="button" aria-label="Attach a file"><hutch-icon name="paperclip" size="sm"></hutch-icon></button>
+          <button class="icon-btn" type="button" aria-label="Attach a file" ${off}><hutch-icon name="paperclip" size="sm"></hutch-icon></button>
           <span class="sep" aria-hidden="true"></span>
-          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Assistant: ${escapeHtml(assistant)}">
+          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Assistant: ${escapeHtml(assistant)}" ${off}>
             <hutch-avatar resident="${escapeHtml(resident)}" state="${escapeHtml(state)}" size="xs" compact></hutch-avatar>
             ${escapeHtml(assistant)}<hutch-icon name="chev" size="xs"></hutch-icon>
           </button>
-          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Model: ${escapeHtml(model)}">
+          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Model: ${escapeHtml(model)}" ${off}>
             <hutch-icon name="cloud" size="xs"></hutch-icon>${escapeHtml(model)}<hutch-icon name="chev" size="xs"></hutch-icon>
           </button>
-          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Mode: ${escapeHtml(mode)}">
+          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Mode: ${escapeHtml(mode)}" ${off}>
             <span class="dot" aria-hidden="true"></span>${escapeHtml(mode)}<hutch-icon name="chev" size="xs"></hutch-icon>
           </button>
           <span class="spacer"></span>
           <span class="cap" id="composer-cap">${escapeHtml(cap)}</span>
-          <button class="icon-btn" type="button" aria-label="Voice input"><hutch-icon name="mic" size="sm"></hutch-icon></button>
-          <button class="send" type="button" aria-label="Send message" aria-describedby="composer-cap">
+          <button class="icon-btn" type="button" aria-label="Voice input" ${off}><hutch-icon name="mic" size="sm"></hutch-icon></button>
+          <button class="send" type="button" aria-label="Send message" aria-describedby="composer-cap" ${off}>
             <hutch-icon name="arrowUp" size="sm"></hutch-icon>
           </button>
         </div>

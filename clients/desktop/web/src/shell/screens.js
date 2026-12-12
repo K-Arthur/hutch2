@@ -1,0 +1,65 @@
+import { resolvedTheme } from "./theme.js";
+import { renderChat } from "./views/chat.js";
+import { renderFeed } from "./views/feed.js";
+import { renderActivity } from "./views/activity.js";
+import { renderAssistants, renderAssistant } from "./views/assistants.js";
+import { renderRoutines } from "./views/routines.js";
+import { renderFiles, renderFile } from "./views/files.js";
+import { renderMemory } from "./views/memory.js";
+import { renderSearch } from "./views/search.js";
+import { renderSettings } from "./views/settings.js";
+import { renderGallery } from "./views/gallery.js";
+import { renderNotFound } from "./views/not-found.js";
+
+export async function loadScreen(route, state, api) {
+  switch (route.name) {
+    case "chat": {
+      const chat = await api.getChat(route.id);
+      return { data: { chat, chats: state.chats, daemon: state.daemon }, html: renderChat({ chat, chats: state.chats, daemon: state.daemon }) };
+    }
+    case "feed": {
+      const feed = await api.feed();
+      return { data: { feed }, html: renderFeed(feed) };
+    }
+    case "activity": {
+      const activity = await api.activity();
+      return { data: { activity }, html: renderActivity(activity, route) };
+    }
+    case "assistants": {
+      const list = state.assistants;
+      const preview = list.length ? await api.getAssistant(list[0].id) : null;
+      return { data: { list, preview }, html: renderAssistants(list, preview) };
+    }
+    case "assistant": {
+      const view = await api.getAssistant(route.id);
+      return { data: { assistant: view }, html: renderAssistant(view) };
+    }
+    case "routines": {
+      const routines = await api.routines();
+      return { data: { routines }, html: renderRoutines(routines, state.assistants) };
+    }
+    case "files": {
+      const files = await api.files("all", "");
+      return { data: { files }, html: renderFiles(files, "all", "", state.assistants) };
+    }
+    case "file": {
+      const view = await api.file(route.id);
+      return { data: { file: view }, html: renderFile(view, state.assistants) };
+    }
+    case "memory": {
+      const item = await api.memory(route.id);
+      return { data: { memory: item }, html: renderMemory(item) };
+    }
+    case "search": {
+      const query = (route.query.get("q") || "").trim();
+      const response = await api.search(query);
+      return { data: { search: response, query }, html: renderSearch(response, query) };
+    }
+    case "settings":
+      return { data: {}, html: renderSettings(state.info, state.daemon, state.theme) };
+    case "gallery":
+      return { data: {}, html: renderGallery(resolvedTheme()) };
+    default:
+      return { data: {}, html: renderNotFound() };
+  }
+}

@@ -15,8 +15,8 @@ from pathlib import Path
 
 DESKTOP = Path(__file__).resolve().parents[1]
 REPO = DESKTOP.parents[1]
-TOKENS = DESKTOP / "src" / "tokens"
-COMPONENTS = DESKTOP / "src" / "components"
+TOKENS = DESKTOP / "web" / "src" / "tokens"
+COMPONENTS = DESKTOP / "web" / "src" / "components"
 GENERATED = [
     TOKENS / "tokens.json",
     TOKENS / "tokens.colors.generated.css",

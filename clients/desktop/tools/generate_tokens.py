@@ -6,9 +6,9 @@ Input:  clients/desktop/design/figma-export.json
         clients/desktop/design/accessibility-spec.json
         contracts/c5-design-tokens.json (read-only, for the diff)
 
-Output: clients/desktop/src/tokens/*.generated.css
-        clients/desktop/src/tokens/assets.generated.css
-        clients/desktop/src/tokens/tokens.json
+Output: clients/desktop/web/src/tokens/*.generated.css
+        clients/desktop/web/src/tokens/assets.generated.css
+        clients/desktop/web/src/tokens/tokens.json
         clients/desktop/design/evidence/token-diff.md
 
 The output is generated. Never edit it by hand; change the Figma file, re-export,
