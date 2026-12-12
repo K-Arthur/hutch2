@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>S2.1 design gate — gallery beside Figma</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+  body { margin: 0; padding: 32px; background: #09090b; color: #ededf0; }
+  h1 { font-size: 28px; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  p, li, td, th { line-height: 1.5; color: #c9c9d1; }
+  a { color: #60a5fa; }
+  table { border-collapse: collapse; width: 100%; max-width: 1100px; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #2a2a30; vertical-align: top; }
+  th { color: #8e8e99; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .pass { color: #34d399; font-weight: 600; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 16px 0 32px; align-items: start; }
+  .images { display: grid; gap: 12px; }
+  figure { margin: 0; border: 1px solid #2a2a30; border-radius: 12px; overflow: hidden; background: #101013; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { padding: 8px 10px; font: 12px ui-monospace, monospace; color: #8e8e99; }
+  .small { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .note { max-width: 1100px; color: #a3a3ae; }
+  code { font-family: ui-monospace, monospace; color: #ededf0; }
+  @media (max-width: 900px) { .pair, .small { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>S2.1 design gate — gallery beside Figma</h1>
+<p class="note">Source: Hutch — Design Foundation, file <code>lqUxHTLyVIWyqEMw2Fwo1G</code>.
+Gallery screenshots are from <code>clients/desktop</code> at the generated tokens; Figma frames were
+exported from the finished file. The full checklist is <a href="design-gate.md">design-gate.md</a>;
+the contrast numbers are <a href="contrast.md">contrast.md</a>.</p>
+
+<table>
+  <thead><tr><th>Check</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Contrast, both modes</td><td class="pass">11/11, all matching the Figma table</td></tr>
+    <tr><td>Targets, desktop</td><td class="pass">31/31 at least 24 px</td></tr>
+    <tr><td>Target, phone</td><td class="pass">112.8 × 44.0 px</td></tr>
+    <tr><td>Focus</td><td class="pass">3 px ring; 31/31 programmatic; solid 3px demo</td></tr>
+    <tr><td>Keyboard order</td><td class="pass">nine-step order matches; extras named</td></tr>
+    <tr><td>Screen reader labels</td><td class="pass">4/4 actions; group and live region present; 43/43 avatar names</td></tr>
+    <tr><td>Never colour alone</td><td class="pass">5 legend items; 40 avatar cells; 1 status badge</td></tr>
+    <tr><td>Reduced motion</td><td class="pass">turn → none</td></tr>
+  </tbody>
+</table>
+
+<h2>Colour</h2>
+<div class="pair">
+  <figure><img src="gallery/colors-dark.png" alt="Gallery colour view, dark"><figcaption>Gallery · colors-dark.png</figcaption></figure>
+  <div class="images">
+    <figure><img src="figma/foundation-dark.png" alt="Figma foundation colour, dark"><figcaption>Figma · foundation-dark.png</figcaption></figure>
+    <figure><img src="figma/foundation-light.png" alt="Figma foundation colour, light"><figcaption>Figma · foundation-light.png</figcaption></figure>
+  </div>
+</div>
+<figure><img src="gallery/colors-light.png" alt="Gallery colour view, light"><figcaption>Gallery · colors-light.png</figcaption></figure>
+
+<h2>Type</h2>
+<div class="pair">
+  <figure><img src="gallery/type-dark.png" alt="Gallery type view"><figcaption>Gallery · type-dark.png</figcaption></figure>
+  <figure><img src="figma/type-specimen.png" alt="Figma type specimen"><figcaption>Figma · type-specimen.png</figcaption></figure>
+</div>
+
+<h2>Radius and spacing</h2>
+<div class="pair">
+  <figure><img src="gallery/scales-dark.png" alt="Gallery scales view"><figcaption>Gallery · scales-dark.png</figcaption></figure>
+  <figure><img src="figma/scales.png" alt="Figma radius and spacing"><figcaption>Figma · scales.png</figcaption></figure>
+</div>
+
+<h2>Controls and surfaces</h2>
+<div class="pair">
+  <figure><img src="gallery/controls-dark.png" alt="Gallery controls, dark"><figcaption>Gallery · controls-dark.png</figcaption></figure>
+  <figure><img src="figma/desktop-components.png" alt="Figma desktop components"><figcaption>Figma · desktop-components.png</figcaption></figure>
+</div>
+<figure><img src="gallery/controls-light.png" alt="Gallery controls, light"><figcaption>Gallery · controls-light.png</figcaption></figure>
+<div class="small">
+  <figure><img src="figma/button.png" alt="Figma Button"><figcaption>Figma · button.png</figcaption></figure>
+  <figure><img src="figma/icons.png" alt="Figma Icons"><figcaption>Figma · icons.png</figcaption></figure>
+  <figure><img src="figma/nav-item.png" alt="Figma Nav item"><figcaption>Figma · nav-item.png</figcaption></figure>
+  <figure><img src="figma/sidebar.png" alt="Figma Sidebar"><figcaption>Figma · sidebar.png</figcaption></figure>
+  <figure><img src="figma/tag.png" alt="Figma Tag"><figcaption>Figma · tag.png</figcaption></figure>
+  <figure><img src="figma/mode-route.png" alt="Figma Mode and route"><figcaption>Figma · mode-route.png</figcaption></figure>
+</div>
+
+<h2>Chat and approval</h2>
+<div class="pair">
+  <figure><img src="gallery/chat-dark.png" alt="Gallery chat, dark"><figcaption>Gallery · chat-dark.png</figcaption></figure>
+  <div class="images">
+    <figure><img src="figma/permission-prompt.png" alt="Figma permission prompt"><figcaption>Figma · permission-prompt.png</figcaption></figure>
+    <figure><img src="figma/message-user.png" alt="Figma user message"><figcaption>Figma · message-user.png</figcaption></figure>
+    <figure><img src="figma/message-assistant.png" alt="Figma assistant message"><figcaption>Figma · message-assistant.png</figcaption></figure>
+    <figure><img src="figma/composer.png" alt="Figma composer"><figcaption>Figma · composer.png</figcaption></figure>
+  </div>
+</div>
+<figure><img src="gallery/chat-light.png" alt="Gallery chat, light"><figcaption>Gallery · chat-light.png</figcaption></figure>
+
+<h2>Cards</h2>
+<div class="pair">
+  <figure><img src="gallery/cards-dark.png" alt="Gallery cards, dark"><figcaption>Gallery · cards-dark.png</figcaption></figure>
+  <div class="images">
+    <figure><img src="figma/update-card.png" alt="Figma update card"><figcaption>Figma · update-card.png</figcaption></figure>
+    <figure><img src="figma/feed-card.png" alt="Figma feed card"><figcaption>Figma · feed-card.png</figcaption></figure>
+  </div>
+</div>
+<figure><img src="gallery/cards-light.png" alt="Gallery cards, light"><figcaption>Gallery · cards-light.png</figcaption></figure>
+
+<h2>Avatars and status</h2>
+<div class="pair">
+  <figure><img src="gallery/avatars-dark.png" alt="Gallery avatars, dark"><figcaption>Gallery · avatars-dark.png</figcaption></figure>
+  <div class="images">
+    <figure><img src="figma/avatar-frame.png" alt="Figma avatar variants"><figcaption>Figma · avatar-frame.png</figcaption></figure>
+    <figure><img src="figma/status-legend.png" alt="Figma status legend"><figcaption>Figma · status-legend.png</figcaption></figure>
+  </div>
+</div>
+<figure><img src="gallery/avatars-light.png" alt="Gallery avatars, light"><figcaption>Gallery · avatars-light.png</figcaption></figure>
+
+<h2>Accessibility and gate</h2>
+<div class="pair">
+  <figure><img src="gallery/accessibility-dark.png" alt="Gallery accessibility, dark"><figcaption>Gallery · accessibility-dark.png</figcaption></figure>
+  <div class="images">
+    <figure><img src="figma/contrast-table.png" alt="Figma contrast table"><figcaption>Figma · contrast-table.png</figcaption></figure>
+    <figure><img src="figma/targets-focus.png" alt="Figma targets and focus"><figcaption>Figma · targets-focus.png</figcaption></figure>
+    <figure><img src="figma/screen-reader.png" alt="Figma screen reader spec"><figcaption>Figma · screen-reader.png</figcaption></figure>
+    <figure><img src="figma/keyboard-order.png" alt="Figma keyboard order"><figcaption>Figma · keyboard-order.png</figcaption></figure>
+  </div>
+</div>
+<figure><img src="gallery/accessibility-light.png" alt="Gallery accessibility, light"><figcaption>Gallery · accessibility-light.png</figcaption></figure>
+<div class="pair">
+  <figure><img src="gallery/gate-dark.png" alt="Gallery gate report, dark"><figcaption>Gallery · gate-dark.png</figcaption></figure>
+  <figure><img src="gallery/gate-light.png" alt="Gallery gate report, light"><figcaption>Gallery · gate-light.png</figcaption></figure>
+</div>
+
+<h2>Deliberate differences</h2>
+<ul class="note">
+  <li>The approval card adds the C1/S2.4 cost-so-far and expiry row; the rest of the permission prompt matches the frame. Unknown cost is shown as “Cost unknown”.</li>
+  <li>The finished Button component is dark-only; the light warn button flips its ink to <code>primary-ink</code> so the amber fill stays legible. The dark ink remains <code>#1f1503</code>.</li>
+  <li>The sidebar composition is static; S2.2 owns the shell and live daemon state.</li>
+  <li>Website and canvas styles use Barlow Semi Condensed in the file; the desktop app bundles Geist, and the website track owns Barlow.</li>
+  <li>The approval card’s details disclosure is an extra keyboard stop not listed in the Figma order; the specified nine-step order is a subsequence of the measured order.</li>
+</ul>
+</body>
+</html>

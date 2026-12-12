@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Measure the gallery probe's spawn-to-first-frame on this machine.
+
+The probe is the scratch S0.6 Tauri shell pointed at the gallery build. It
+reports from the page's first requestAnimationFrame after the gallery marks
+itself ready, over the probe's IPC hook. The harness records the epoch before
+spawn, so the number is shell launch to first frame, the same method as S0.6.
+
+This is an early tracking number, not the launch judgement. The launch gate is
+measured on reference hardware later in Phase 1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DEFAULT_BINARY = (
+    Path.home()
+    / ".cache/hutch-spike/s0.6/tauri-probe/src-tauri/target/release/hutch-s06-probe"
+)
+DEFAULT_OUT = Path(__file__).resolve().parents[1] / "design" / "evidence" / "first-frame.md"
+FRAME_RE = re.compile(r"first_frame at=(\d+) received=(\d+)")
+SETUP_RE = re.compile(r"^(\d+) app: setup$")
+
+
+def run_command(command: list[str]) -> str:
+    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    return completed.stdout.strip() if completed.returncode == 0 else "unavailable"
+
+
+def hardware() -> dict[str, str]:
+    return {
+        "kernel": run_command(["uname", "-srm"]),
+        "cpu": run_command(["bash", "-lc", "lscpu | sed -n 's/^Model name: *//p' | head -1"]),
+        "memory": run_command(["bash", "-lc", "free -h | sed -n '2p' | awk '{print $2}'"]),
+        "session": os.environ.get("XDG_SESSION_TYPE", "unknown"),
+    }
+
+
+def cache_drop() -> bool:
+    completed = subprocess.run(
+        ["sudo", "-n", "sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return completed.returncode == 0
+
+
+def parse_log(path: Path) -> dict[str, int | None]:
+    setup = None
+    frame = None
+    if path.exists():
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            match = SETUP_RE.match(line)
+            if match:
+                setup = int(match.group(1))
+            match = FRAME_RE.search(line)
+            if match:
+                frame = (int(match.group(1)), int(match.group(2)))
+    if frame is None:
+        return {"setup": setup, "at": None, "received": None}
+    return {"setup": setup, "at": frame[0], "received": frame[1]}
+
+
+def one_run(binary: Path, log_dir: Path, label: str) -> dict:
+    log = log_dir / f"{label}.log"
+    if log.exists():
+        log.unlink()
+    env = os.environ.copy()
+    env["HUTCH_PROBE_LOG"] = str(log)
+    env["HUTCH_PROBE_EXIT_AFTER_FRAME_MS"] = "300"
+    env.pop("HUTCH_PROBE_AUTOSTART", None)
+    spawn = int(time.time() * 1000)
+    process = subprocess.Popen(
+        [str(binary)],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        process.wait(timeout=25)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+        raise SystemExit(f"{label}: probe did not exit after first frame; see {log}")
+    parsed = parse_log(log)
+    if parsed["at"] is None or parsed["received"] is None:
+        raise SystemExit(f"{label}: no first_frame line in {log}")
+    return {
+        "label": label,
+        "spawn": spawn,
+        "setup_ms": parsed["setup"] - spawn if parsed["setup"] else None,
+        "first_frame_ms": parsed["at"] - spawn,
+        "received_ms": parsed["received"] - spawn,
+        "ipc_ms": parsed["received"] - parsed["at"],
+    }
+
+
+def tauri_version(src_tauri: Path) -> str:
+    lock = src_tauri / "Cargo.lock"
+    if not lock.exists():
+        return "unknown"
+    text = lock.read_text(encoding="utf-8", errors="replace")
+    match = re.search(r'name = "tauri"\nversion = "([^"]+)"', text)
+    return match.group(1) if match else "unknown"
+
+
+def markdown(rows: list[dict], cold_dropped: bool, binary: Path,
+             hw: dict[str, str], version: str, route: str) -> str:
+    lines = ["# S2.1 first-frame measurement", "",
+             f"- Date: {time.strftime('%Y-%m-%d %H:%M:%S %z')}",
+             f"- CPU: {hw['cpu']}",
+             f"- Memory: {hw['memory']}",
+             f"- Kernel: {hw['kernel']}",
+             f"- Session: {hw['session']}",
+             f"- Probe: S0.6 Tauri shell, Tauri {version}",
+             f"- Binary: `{binary}`",
+             f"- Route: {route}",
+             f"- Cold method: {'page cache dropped with sudo -n' if cold_dropped else 'first launch after build; page cache not explicitly dropped'}",
+             "- Budget: 1,000 ms (S0.6 tracking number; launch gate on reference hardware later)",
+             "",
+             "| Run | Kind | Spawn to first frame | First frame received | IPC delay | Setup |",
+             "|---|---|---:|---:|---:|---:|"]
+    for row in rows:
+        kind = "cold" if row["label"].startswith("cold") else "warm"
+        lines.append(
+            f"| {row['label']} | {kind} | {row['first_frame_ms']} ms | "
+            f"{row['received_ms']} ms | {row['ipc_ms']} ms | "
+            f"{row['setup_ms'] if row['setup_ms'] is not None else 'n/a'} ms |"
+        )
+    cold = [row["first_frame_ms"] for row in rows if row["label"].startswith("cold")]
+    warm = [row["first_frame_ms"] for row in rows if row["label"].startswith("warm")]
+    lines.extend(["", "## Result", ""])
+    lines.append(f"- Cold: {', '.join(f'{value} ms' for value in cold)}; "
+                 f"budget 1,000 ms: {'pass' if cold and max(cold) < 1000 else 'over'}.")
+    lines.append(f"- Warm: {', '.join(f'{value} ms' for value in warm)}; "
+                 f"budget 1,000 ms: {'pass' if warm and max(warm) < 1000 else 'over'}.")
+    lines.extend([
+        "",
+        "## Context and caveats",
+        "",
+        "- S0.6 measured the empty shell at 546-592 ms warm and 1,640-2,807 ms cold on this laptop.",
+        "- This measurement loads the full gallery route, which is intentionally heavier than a real screen.",
+        "- The cold sample is the first launch after the build; without a page-cache drop it is a lower bound, not a reboot-cold number.",
+        "- The launch gate is judged on reference hardware later in Phase 1, as S0.8 obligation 3 states.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--binary", type=Path, default=DEFAULT_BINARY)
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--warm-runs", type=int, default=3)
+    parser.add_argument("--spacing", type=float, default=2.0)
+    parser.add_argument("--route", default="gallery default (all)")
+    args = parser.parse_args()
+    if not args.binary.exists():
+        raise SystemExit(f"probe binary not found: {args.binary}")
+    log_dir = args.out.parent / "first-frame-logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    hw = hardware()
+    version = tauri_version(args.binary.parents[2])
+    cold_dropped = cache_drop()
+    rows = [one_run(args.binary, log_dir, "cold-1")]
+    for index in range(1, args.warm_runs + 1):
+        time.sleep(args.spacing)
+        rows.append(one_run(args.binary, log_dir, f"warm-{index}"))
+    report = markdown(rows, cold_dropped, args.binary, hw, version, args.route)
+    args.out.write_text(report, encoding="utf-8")
+    print(report)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

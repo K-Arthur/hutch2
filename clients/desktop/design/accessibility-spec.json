@@ -1,0 +1,266 @@
+{
+  "source": {
+    "page": "07 Accessibility",
+    "sections": [
+      "A · Contrast you can measure",
+      "B · Never colour alone",
+      "C · Room to tap, a ring to follow",
+      "D · What a screen reader hears",
+      "E · Keyboard order on a job chat"
+    ],
+    "nodes": ["109:7", "111:6", "111:36", "111:63", "111:185"]
+  },
+  "thresholds": {
+    "normalText": 4.5,
+    "largeText": 3.0,
+    "ui": 3.0
+  },
+  "targets": {
+    "desktop": 24,
+    "phone": 44,
+    "note": "Targets are at least 24 pixels on the computer and 44 on the phone. The icon can be smaller than the pressable area. Sidebar rows are 32 tall, buttons 32 to 40, phone rows and tab items at least 44."
+  },
+  "focus": {
+    "ringWidth": 3,
+    "ringOffset": 2,
+    "minContrast": 3.0,
+    "note": "A 3 pixel ring in focus blue around everything reachable with Tab. It never relies on a shadow."
+  },
+  "contrastPairs": [
+    {
+      "id": "body-text-ground",
+      "label": "Body text",
+      "usedFor": "Messages, titles",
+      "foreground": "text-primary",
+      "background": "surface-ground",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 17.0, "light": 14.8 }
+    },
+    {
+      "id": "body-text-panel",
+      "label": "Body text on cards",
+      "usedFor": "Rows, cards, sheets",
+      "foreground": "text-primary",
+      "background": "surface-panel",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 16.3, "light": 16.0 }
+    },
+    {
+      "id": "secondary-text",
+      "label": "Secondary text",
+      "usedFor": "Lines under a title",
+      "foreground": "text-secondary",
+      "background": "surface-panel",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 7.6, "light": 7.7 }
+    },
+    {
+      "id": "quiet-text",
+      "label": "Quiet text",
+      "usedFor": "Times, counts",
+      "foreground": "text-tertiary",
+      "background": "surface-panel",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 5.9, "light": 5.4 }
+    },
+    {
+      "id": "quiet-text-sidebar",
+      "label": "Quiet text in the sidebar",
+      "usedFor": "Group names, Main chat",
+      "foreground": "text-tertiary",
+      "background": "surface-sidebar",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 6.2, "light": 4.6 }
+    },
+    {
+      "id": "primary-button",
+      "label": "Primary button",
+      "usedFor": "Allow once, Start",
+      "foreground": "primary-ink",
+      "background": "primary",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 7.7, "light": 6.3 }
+    },
+    {
+      "id": "emerald-text",
+      "label": "Emerald as text",
+      "usedFor": "Working, links",
+      "foreground": "success",
+      "background": "surface-ground",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 10.3, "light": 5.7 }
+    },
+    {
+      "id": "needs-you",
+      "label": "Needs you",
+      "usedFor": "Only when a person must act",
+      "foreground": "warning",
+      "background": "surface-panel",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 11.4, "light": 5.8 }
+    },
+    {
+      "id": "failed",
+      "label": "Failed",
+      "usedFor": "Failed runs, Delete",
+      "foreground": "error",
+      "background": "surface-panel",
+      "threshold": 4.5,
+      "figmaRatios": { "dark": 6.9, "light": 5.9 }
+    },
+    {
+      "id": "focus-ring",
+      "label": "Focus ring",
+      "usedFor": "Keyboard focus on every control",
+      "foreground": "focus",
+      "background": "surface-ground",
+      "threshold": 3.0,
+      "figmaRatios": { "dark": 7.8, "light": 5.7 }
+    },
+    {
+      "id": "control-edge",
+      "label": "Control edge",
+      "usedFor": "Inputs, radios, toggles off",
+      "foreground": "edge",
+      "background": "surface-panel",
+      "threshold": 3.0,
+      "figmaRatios": { "dark": 3.6, "light": 3.8 }
+    }
+  ],
+  "decorative": [
+    {
+      "label": "Dividers and tracks",
+      "usedFor": "Lines between rows",
+      "result": "Decorative; not used to show state"
+    }
+  ],
+  "statusLegend": [
+    {
+      "id": "needs-you",
+      "label": "Needs you",
+      "shape": "filled amber dot",
+      "colour": "warning",
+      "note": "Amber means only this: a person must act."
+    },
+    {
+      "id": "running",
+      "label": "Running",
+      "shape": "three-quarter ring that turns",
+      "colour": "success",
+      "note": "Three-quarter ring that turns while work happens. Reduced motion holds it still."
+    },
+    {
+      "id": "failed",
+      "label": "Failed",
+      "shape": "rose diamond",
+      "colour": "error",
+      "note": "Errors never look like waiting."
+    },
+    {
+      "id": "ready",
+      "label": "Ready or allowed",
+      "shape": "full emerald dot",
+      "colour": "success",
+      "note": "Full emerald dot for things that are on and fine."
+    },
+    {
+      "id": "finished",
+      "label": "Finished or paused",
+      "shape": "grey dot",
+      "colour": "text-tertiary",
+      "note": "Grey dot, with the word beside it."
+    }
+  ],
+  "screenReader": [
+    {
+      "part": "App shell",
+      "role": "header, nav “Chats”, main, complementary “Run details”",
+      "announced": "A skip link “Skip to chat” comes first",
+      "keyboard": "Cmd 1 to 3 jumps between sidebar, chat and details"
+    },
+    {
+      "part": "Sidebar",
+      "role": "nav “Chats”; current chat has aria-current=page",
+      "announced": "Each row reads “Lisbon workshop venue, Mail, needs you”",
+      "keyboard": "Up and Down move, Enter opens"
+    },
+    {
+      "part": "Main chat",
+      "role": "The pinned row is named “Hutch, main chat”",
+      "announced": "The ring is decoration; the name says main chat",
+      "keyboard": "Always the first row"
+    },
+    {
+      "part": "Run steps",
+      "role": "list “Steps”, each step a listitem with its time and cost",
+      "announced": "A finished step is read politely: “Step 2 of 4 done, 0.4 seconds”",
+      "keyboard": "Show steps is a disclosure button with aria-expanded"
+    },
+    {
+      "part": "Progress",
+      "role": "progressbar with aria-valuenow, valuemax and a text value",
+      "announced": "“Step 3 of 4, 31 cents of a 50 cent cap”",
+      "keyboard": "Not focusable"
+    },
+    {
+      "part": "Approval gate",
+      "role": "region named by its title, “Mail wants to send an email”",
+      "announced": "Read assertively when it arrives: “Mail needs your yes”. Focus does not move by itself.",
+      "keyboard": "Enter allows once, Cmd Enter always allows, Esc denies"
+    },
+    {
+      "part": "Decided gate",
+      "role": "listitem in the transcript",
+      "announced": "“You allowed Mail to send … once, 16:20”",
+      "keyboard": "Read in order with the rest"
+    },
+    {
+      "part": "Undo toast",
+      "role": "status, polite",
+      "announced": "“Sent. Undo for 10 seconds”",
+      "keyboard": "Cmd Z undoes while it shows"
+    },
+    {
+      "part": "Composer",
+      "role": "textbox named “Message Mail”, model and mode are menu buttons",
+      "announced": "The cap beside it is read with the button: “50 cent cap”",
+      "keyboard": "Enter sends, Shift Enter adds a line"
+    },
+    {
+      "part": "Private chat",
+      "role": "The “Not saved” label is part of the chat’s name",
+      "announced": "“Private chat, not saved”",
+      "keyboard": "Same as any chat"
+    },
+    {
+      "part": "Phone tab bar",
+      "role": "tablist with three tabs; badge is part of the name",
+      "announced": "“Feed, tab, 2 need you”",
+      "keyboard": "Swipe or tap; each tab is 44 tall"
+    },
+    {
+      "part": "Phone approval",
+      "role": "dialog named by the gate title",
+      "announced": "Opens with focus on the title; Allow once then asks for Face ID",
+      "keyboard": "Large buttons, Deny is never the default"
+    }
+  ],
+  "keyboardOrder": [
+    { "step": 1, "label": "Skip link, then New chat" },
+    { "step": 2, "label": "Chat list" },
+    { "step": 3, "label": "Run details" },
+    { "step": 4, "label": "Show steps" },
+    { "step": 5, "label": "Allow once" },
+    { "step": 6, "label": "Always allow" },
+    { "step": 7, "label": "Deny" },
+    { "step": 8, "label": "Edit draft" },
+    { "step": 9, "label": "Message box" }
+  ],
+  "shortcuts": [
+    "Enter allows once",
+    "Cmd Enter always allows",
+    "Esc denies"
+  ],
+  "neverColourAlone": "Every state has a shape and a word as well as a colour, so it reads in greyscale, for colour blindness and on a dim screen.",
+  "reducedMotion": "With Reduce motion on, faces hold still, rings stop turning and progress jumps to its value. Every state also has a word, so nothing is shown only by movement."
+}

@@ -1,0 +1,61 @@
+/*
+ * Component geometry from the finished Figma components.
+ * These are named tokens so components never hard-code a visual size.
+ * Source: 02 Desktop app / 0 Components and 07 Accessibility.
+ */
+
+:root {
+  --control-height-md: 34px;
+  --control-height-sm: 28px;
+  --control-padding-md: var(--space-14);
+  --control-padding-sm: var(--space-10);
+  --control-gap: var(--space-6);
+  --control-radius: var(--radius-8);
+
+  --avatar-xs: 16px;
+  --avatar-sm: 24px;
+  --avatar-md: 32px;
+  --avatar-lg: 52px;
+  --avatar-xl: 64px;
+  --avatar-hero: 72px;
+  --status-dot: 8px;
+  --status-shape-size: 18px;
+  --status-shape-border: 3px;
+  --diamond-size: 15px;
+  --diamond-margin: 1.5px;
+  --diamond-radius: 2px;
+  --signal-ring-border: 2px;
+  --signal-diamond-size: 7px;
+  --signal-diamond-radius: 1px;
+  --mode-dot-size: 7px;
+  --composer-max-height: 180px;
+  --media-min-height: 96px;
+  --icon-size-xs: 14px;
+  --icon-size-sm: 16px;
+  --icon-size-md: 18px;
+  --icon-size-lg: 24px;
+  --icon-size-xl: 32px;
+  --spinner-size: 12px;
+  --spinner-border: 2px;
+  --spinner-duration: 800ms;
+
+  --panel-padding: var(--space-16);
+  --surface-radius: var(--radius-16);
+  --tag-height: 20px;
+  --tag-radius: var(--radius-6);
+  --tag-padding-x: var(--space-6);
+  --tag-padding-y: var(--space-2);
+  --kbd-height: 22px;
+  --kbd-radius: var(--radius-4);
+
+  --chat-column: 720px;
+  --bubble-measure: 560px;
+  --composer-height: 95px;
+  --approval-width: 720px;
+  --sidebar-width: 248px;
+  --nav-row-height: 32px;
+  --feed-card-width: 358px;
+  --update-card-width: 358px;
+  --reading-measure: 68ch;
+  --shadow-card: 0 8px 12px rgba(0, 0, 0, 0.45);
+}
