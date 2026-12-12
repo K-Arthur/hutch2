@@ -1,0 +1,306 @@
+import "../components/index.js";
+import { api, hasBridge } from "./state.js";
+import { applyTheme, setTheme, themeChoice, watchSystem } from "./theme.js";
+import { navigate, navForRoute, parseHash } from "./router.js";
+import { renderSidebar, renderTopbar, shellSkeleton } from "./layout.js";
+import { loadScreen } from "./screens.js";
+import { bindScreen } from "./bindings.js";
+import { emptyState } from "./rows.js";
+import { escapeHtml } from "./util.js";
+
+const state = {
+  info: null,
+  chats: [],
+  assistants: [],
+  daemon: { state: "stopped", word: "Engine stopped", detail: "" },
+  route: parseHash(),
+  priorNav: "",
+  folded: false,
+  theme: "system",
+  data: null,
+};
+
+let firstFrameSent = false;
+
+function foldSaved() {
+  try {
+    return localStorage.getItem("hutch.sidebar") === "folded";
+  } catch {
+    return false;
+  }
+}
+
+function saveFold(value) {
+  try {
+    localStorage.setItem("hutch.sidebar", value ? "folded" : "open");
+  } catch {
+    // The fold still applies for this session when storage is unavailable.
+  }
+}
+
+function root() {
+  return document.getElementById("shell");
+}
+
+function main() {
+  return document.getElementById("shell-main");
+}
+
+function refreshSidebar() {
+  const slot = document.getElementById("sidebar-slot");
+  if (slot) slot.innerHTML = renderSidebar(state);
+}
+
+function refreshTopbar() {
+  const slot = document.getElementById("topbar-slot");
+  if (slot) slot.innerHTML = renderTopbar(state);
+}
+
+async function refreshAll() {
+  try {
+    state.chats = await api.listChats();
+    state.assistants = await api.listAssistants();
+    state.info = await api.appInfo();
+    refreshSidebar();
+    await renderRoute();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function renderRoute() {
+  state.route = parseHash();
+  try {
+    const { data, html } = await loadScreen(state.route, state, api);
+    state.data = data;
+    const outlet = main();
+    if (!outlet) return;
+    outlet.innerHTML = html;
+    refreshTopbar();
+    outlet.scrollTop = 0;
+    focusScreen();
+    bindScreen({ route: state.route, state, data, api, refreshAll, navigate, showError });
+  } catch (error) {
+    showRouteError(error);
+  }
+}
+
+function focusScreen() {
+  const outlet = main();
+  if (!outlet) return;
+  if (state.route.name === "search") {
+    const input = outlet.querySelector("[data-search-input]");
+    if (input) {
+      input.focus();
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+      return;
+    }
+  }
+  const heading = outlet.querySelector("h1[tabindex='-1'], .view-title[tabindex='-1'], .search-query[tabindex='-1']");
+  (heading || outlet).focus({ preventScroll: true });
+}
+
+function updatePriorNav() {
+  const nav = navForRoute(state.route, state.priorNav);
+  if (state.route.name !== "search" && nav) state.priorNav = nav;
+}
+
+async function onHashChange() {
+  state.route = parseHash();
+  updatePriorNav();
+  refreshSidebar();
+  refreshTopbar();
+  await renderRoute();
+}
+
+function toggleFold() {
+  state.folded = !state.folded;
+  saveFold(state.folded);
+  const outlet = root();
+  if (outlet) outlet.dataset.folded = String(state.folded);
+  refreshSidebar();
+  refreshTopbar();
+}
+
+async function newChat() {
+  try {
+    const chat = await api.createChat("hutch");
+    state.chats = await api.listChats();
+    refreshSidebar();
+    navigate(chat.href);
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function chatWith(assistantId) {
+  try {
+    const chat = await api.createChat(assistantId);
+    state.chats = await api.listChats();
+    refreshSidebar();
+    navigate(chat.href);
+  } catch (error) {
+    showError(error);
+  }
+}
+
+function applyDaemon(view) {
+  state.daemon = view;
+  document.querySelectorAll("[data-engine-badge]").forEach((badge) => {
+    badge.dataset.daemonState = view.state;
+    const word = badge.querySelector("[data-engine-word]");
+    if (word) word.textContent = view.word;
+  });
+  document.querySelectorAll("[data-engine-word]").forEach((node) => {
+    if (!node.closest("[data-engine-badge]")) node.textContent = view.word;
+  });
+  if (state.route.name === "chat" || state.route.name === "settings") renderRoute();
+}
+
+function showError(error) {
+  const outlet = main();
+  const message = error?.message || String(error);
+  if (!outlet) return;
+  const node = document.createElement("p");
+  node.className = "form-error";
+  node.setAttribute("role", "alert");
+  node.textContent = message;
+  outlet.prepend(node);
+  window.setTimeout(() => node.remove(), 7000);
+}
+
+function showRouteError(error) {
+  const outlet = main();
+  const message = error?.message || String(error);
+  if (!outlet) return;
+  outlet.innerHTML = `<div class="view-narrow">${emptyState("That screen could not load", message)}</div>`;
+}
+
+function bindGlobalClicks() {
+  document.addEventListener("click", (event) => {
+    const node = event.composedPath().find((item) => item?.dataset?.action);
+    if (!node) return;
+    const action = node.dataset.action;
+    if (action === "search") navigate("#/search");
+    else if (action === "new-chat") newChat();
+    else if (action === "settings") navigate("#/settings");
+    else if (action === "fold") toggleFold();
+    else if (action === "chat-with") chatWith(node.dataset.assistantId);
+    else if (action === "why-engine") {
+      const dialog = main()?.querySelector("[data-engine-dialog]");
+      if (dialog?.showModal) dialog.showModal();
+    }
+  });
+}
+
+function bindKeyboard() {
+  document.addEventListener("keydown", (event) => {
+    if (!event.metaKey && !event.ctrlKey) return;
+    const editable = event.composedPath().some(
+      (node) => node?.tagName === "INPUT" || node?.tagName === "TEXTAREA" || node?.isContentEditable,
+    );
+    const key = event.key;
+    if (key.toLowerCase() === "k") {
+      event.preventDefault();
+      navigate("#/search");
+      return;
+    }
+    if (key.toLowerCase() === "n") {
+      event.preventDefault();
+      newChat();
+      return;
+    }
+    if (key === "\\") {
+      event.preventDefault();
+      toggleFold();
+      return;
+    }
+    if (key === ",") {
+      event.preventDefault();
+      navigate("#/settings");
+      return;
+    }
+    if (editable) return;
+    const routes = {
+      1: "#/feed",
+      2: "#/activity",
+      3: "#/assistants",
+      4: "#/routines",
+      5: "#/files",
+    };
+    if (routes[key]) {
+      event.preventDefault();
+      navigate(routes[key]);
+    }
+  });
+}
+
+function sendFirstFrame() {
+  if (firstFrameSent) return;
+  firstFrameSent = true;
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => {
+      api.firstFrame(performance.timeOrigin + performance.now()).catch(() => {});
+    }),
+  );
+}
+
+function renderFatal(message) {
+  const outlet = root();
+  if (!outlet) return;
+  outlet.innerHTML = `<main class="fatal"><div class="fatal-card"><h1>Hutch could not open</h1><p>${escapeHtml(
+    message,
+  )}</p><p class="view-note">The design gallery is still available at <code>web/index.html</code>.</p></div></main>`;
+}
+
+async function boot() {
+  if (!hasBridge()) {
+    renderFatal("This build must run inside the Hutch app.");
+    return;
+  }
+  applyTheme();
+  state.theme = themeChoice();
+  state.folded = foldSaved();
+  try {
+    const [info, chats, assistants, daemon] = await Promise.all([
+      api.appInfo(),
+      api.listChats(),
+      api.listAssistants(),
+      api.daemonStatus(),
+    ]);
+    Object.assign(state, { info, chats, assistants, daemon });
+  } catch (error) {
+    renderFatal(error?.message || String(error));
+    return;
+  }
+  if (!window.location.hash) window.history.replaceState(null, "", "#/chat/main");
+  state.route = parseHash();
+  updatePriorNav();
+  const outlet = root();
+  outlet.innerHTML = shellSkeleton();
+  outlet.dataset.folded = String(state.folded);
+  refreshSidebar();
+  refreshTopbar();
+  await renderRoute();
+  bindGlobalClicks();
+  bindKeyboard();
+  watchSystem(() => {
+    if (state.route.name === "gallery") renderRoute();
+  });
+  api.onDaemon((view) => applyDaemon(view)).catch((error) => showError(error));
+  sendFirstFrame();
+  window.addEventListener("hashchange", onHashChange);
+  try {
+    const mode = await api.selftestMode();
+    if (mode?.active) {
+      const { runSelftest } = await import("./selftest.js");
+      runSelftest(mode, { state, api, navigate, refreshAll, renderRoute });
+    }
+  } catch (error) {
+    showError(error);
+  }
+  window.hutch = { state, api, setTheme, navigate };
+}
+
+boot();

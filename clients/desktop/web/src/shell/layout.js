@@ -1,0 +1,134 @@
+import { navForRoute } from "./router.js";
+import { avatar, escapeHtml, icon, kbd, shortcut } from "./util.js";
+import { chatRow, engineBadge } from "./rows.js";
+
+const NAV = [
+  ["feed", "bell", "Feed", "#/feed"],
+  ["activity", "activity", "Activity", "#/activity"],
+  ["assistants", "users", "Assistants", "#/assistants"],
+  ["routines", "clock", "Routines", "#/routines"],
+  ["files", "folder", "Files", "#/files"],
+];
+
+export function shellSkeleton() {
+  return `<aside class="sidebar" id="sidebar-slot" aria-label="Chats and navigation"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+      <main class="shell-main" id="shell-main" tabindex="-1"></main>
+    </div>`;
+}
+
+export function renderSidebar(state) {
+  const { chats, info, daemon, folded, route } = state;
+  const current = navForRoute(route, state.priorNav);
+  const main = chats.find((chat) => chat.kind === "main");
+  const today = chats.filter((chat) => chat.kind !== "main" && chat.group === "today");
+  const yesterday = chats.filter((chat) => chat.kind !== "main" && chat.group === "yesterday");
+  const rows = NAV.map(
+    ([key, iconName, label, href]) => `<hutch-nav-item icon="${iconName}" href="${href}"${
+      current === key ? " current" : ""
+    }${folded ? ` compact label="${label}"` : ""}>${label}</hutch-nav-item>`,
+  ).join("");
+  const chatCurrent = (chat) => route.name === "chat" && route.id === chat.id;
+  const list = [
+    `<div class="chat-group-label">Pinned</div>`,
+    main ? chatRow(main, { current: chatCurrent(main), folded }) : "",
+    today.length ? `<div class="chat-group-label">Today</div>` : "",
+    ...today.map((chat) => chatRow(chat, { current: chatCurrent(chat), folded })),
+    yesterday.length ? `<div class="chat-group-label">Yesterday</div>` : "",
+    ...yesterday.map((chat) => chatRow(chat, { current: chatCurrent(chat), folded })),
+  ].join("");
+  const spend = info?.spend || { today: "$0.00", cap: "$5.00", used_ratio: 0 };
+  const user = info?.user || { name: "Sam", initial: "S" };
+  return `<div class="sidebar-brand">
+      ${avatar("capsule", "working", "sm", true, "Hutch")}
+      <span class="wordmark">Hutch</span>
+      <button class="icon-button" type="button" data-action="search" aria-label="Search everything (${shortcut("K")})">${icon("search", "md")}</button>
+    </div>
+    <div class="new-chat-row">
+      <button class="new-chat" type="button" data-action="new-chat">
+        ${icon("plus", "sm")}<span class="new-chat-label">New chat</span><span class="new-chat-kbd">${kbd(shortcut("N"))}</span>
+      </button>
+      <details class="new-chat-more">
+        <summary class="icon-button" aria-label="New chat options">${icon("chev", "xs")}</summary>
+        <div class="menu-panel">
+          <button class="menu-item" type="button" data-action="new-chat">New chat</button>
+          <span class="menu-item disabled" aria-disabled="true">Private chat - arrives with S2.11</span>
+        </div>
+      </details>
+    </div>
+    <nav class="primary-nav" aria-label="Chats" data-nav>${rows}</nav>
+    <div class="chat-scroll" data-chat-list>${list}</div>
+    <div class="sidebar-foot">
+      <div class="spend-block">
+        <div class="spend-row">${icon("coins", "sm")}<span class="spend-label">Spend today</span><span class="spend-value">${escapeHtml(
+          spend.today,
+        )} <span class="spend-cap">/ ${escapeHtml(spend.cap)}</span></span></div>
+        <div class="spend-track" role="img" aria-label="Spend ${escapeHtml(spend.today)} of ${escapeHtml(
+          spend.cap,
+        )} today"><div class="spend-fill" style="width: ${Math.round(
+          Math.max(0, Math.min(1, Number(spend.used_ratio) || 0)) * 100,
+        )}%"></div></div>
+      </div>
+      <div class="user-row">
+        <span class="user-avatar" aria-hidden="true">${escapeHtml(user.initial || user.name?.slice(0, 1) || "?")}</span>
+        <div class="user-main">
+          <span class="user-name">${escapeHtml(user.name || "You")}</span>
+          ${engineBadge(daemon)}
+        </div>
+        <button class="icon-button" type="button" data-action="settings" aria-label="Settings">${icon(
+          "settings",
+          "sm",
+        )}</button>
+      </div>
+    </div>`;
+}
+
+export function renderTopbar(state) {
+  const { route, data, folded } = state;
+  let title = "";
+  let chip = "";
+  let link = "";
+  if (route.name === "chat") {
+    const chat = data?.chat?.summary;
+    const main = route.id === "main";
+    title = main ? "Hutch" : escapeHtml(chat?.title || "Chat");
+    if (main) {
+      chip = `<span class="topbar-chip">Main chat</span>`;
+    } else if (chat) {
+      chip = `<span class="topbar-chip">${avatar(chat.resident, "idle", "xs", true)}<span>${escapeHtml(
+        chat.assistant_name,
+      )}</span></span>`;
+      link = `<a class="topbar-link" href="#/chat/main">Opened from your main chat</a>`;
+    }
+  } else if (route.name === "file") {
+    title = `Files <span class="crumb-sep">/</span> ${escapeHtml(data?.file?.file?.name || "File")}`;
+  } else if (route.name === "memory") {
+    title = `Memory <span class="crumb-sep">/</span> ${escapeHtml(data?.memory?.title || "File")}`;
+  } else if (route.name === "search") {
+    title = "Search";
+  } else if (route.name === "gallery") {
+    title = "Design gallery";
+  } else if (route.name === "assistant") {
+    title = "Assistants";
+  } else if (route.name === "assistants") {
+    title = "Assistants";
+  } else if (route.name === "not-found") {
+    title = "Not found";
+  } else {
+    title = route.name.charAt(0).toUpperCase() + route.name.slice(1);
+  }
+  return `<button class="icon-button" type="button" data-action="fold" aria-label="${
+    folded ? "Unfold sidebar" : "Fold sidebar"
+  }">${icon(folded ? "panelRight" : "panelLeft", "sm")}</button>
+    <span class="topbar-title">${title}</span>${chip}${link}
+    <div class="topbar-actions">
+      <details class="menu">
+        <summary class="icon-button" aria-label="More">${icon("more", "sm")}</summary>
+        <div class="menu-panel">
+          <a href="#/gallery">Design gallery</a>
+          <a href="#/settings">About this build</a>
+        </div>
+      </details>
+    </div>`;
+}

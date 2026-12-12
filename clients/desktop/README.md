@@ -1,14 +1,30 @@
-# Desktop design system
+# Desktop app
 
-S2.1's design-system frontend: C5 tokens regenerated from the finished Figma
-file, the reusable Web Components, the gallery, and the design-gate evidence.
-There is no Tauri shell here yet; S2.2 adds the window, routing and live daemon
-state around these components.
+S2.1's design-system frontend (C5 tokens regenerated from the finished Figma
+file, the reusable Web Components, the gallery, and the design-gate evidence)
+and S2.2's Tauri shell around it: the window, hash routing, navigation, screens
+and the live daemon status indicator.
+
+## Run the shell
+
+```sh
+cargo run -p hutch-desktop --release
+# or: HUTCH_APP_DATA=/tmp/hutch-demo cargo run -p hutch-desktop
+```
+
+The shell loads `web/shell.html`. Its chats, Activity, Feed, Files, assistants,
+routines, memory and spend are fixtures in `src-tauri/fixtures/seed.json`; only
+the daemon state is live, read from S1.3's `<app-data>/state/supervisor.json`
+with a pid liveness check. The design gallery is reachable from the shell's
+overflow menu or `#/gallery`, and remains a static page at `web/index.html`.
+
+Set `HUTCH_FIXTURES=empty` to exercise the designed empty states for Feed,
+Activity updates, Files and Routines.
 
 ## Run the gallery
 
 ```sh
-python3 -m http.server 8765 --directory clients/desktop
+python3 -m http.server 8765 --directory clients/desktop/web
 # open http://127.0.0.1:8765/
 ```
 
@@ -36,13 +52,13 @@ with the SIL OFL licence and provenance.
 
 The generator reads the explicit role mapping in `design/token-mapping.json`
 and the accessibility requirements in `design/accessibility-spec.json`. It
-writes the marked generated files under `src/tokens/`, `tokens.json`, and the
+writes the marked generated files under `web/src/tokens/`, `tokens.json`, and the
 C5 diff at `design/evidence/token-diff.md`. Never edit a generated file by hand;
 change the Figma file and re-run.
 
 The exporter also includes the avatar and icon SVG maps in the JSON. The runtime
-copies are committed under `src/assets/avatars/` and `src/assets/icons/`; refresh
-those files from the export if the Figma art changes.
+copies are committed under `web/src/assets/avatars/` and `web/src/assets/icons/`;
+refresh those files from the export if the Figma art changes.
 
 ## Checks
 
@@ -52,12 +68,23 @@ those files from the export if the Figma art changes.
 
 This re-runs the generator and confirms the generated files are byte-identical,
 then fails if a component contains a raw colour or a raw visual pixel size
-(outside the reviewed `src/tokens/metrics.css`). It then writes and prints the
+(outside the reviewed `web/src/tokens/metrics.css`). It then writes and prints the
 WCAG contrast table. The repository gate is separate:
 
 ```sh
 ./scripts/check.sh
 ```
+
+S2.2's scripted evidence, against the real pinned ZeroClaw binary:
+
+```sh
+python3 clients/desktop/tools/check_daemon_states.py  # running, crashed, stopped, unreachable
+python3 clients/desktop/tools/check_shell.py          # job-chat four routes + search exclusion
+python3 clients/desktop/tools/measure_shell_first_frame.py
+```
+
+The checks leave no probe or daemon process running; they kill every pid they
+recorded and report whether any survived.
 
 ## Design gate evidence
 
@@ -72,19 +99,29 @@ The gate passes 11/11 contrast pairs, 31/31 desktop targets, the Figma keyboard
 order, 4/4 approval action labels, 40/40 avatar cells and reduced motion. See the
 checklist for the exact numbers and the deliberate differences.
 
+## Evidence
+
+- `design/evidence/daemon-states.json` — the real-binary running, crashed,
+  stopped and unreachable cases, with the mapped state and the UI selftest.
+- `design/evidence/job-chat.json` — the job-chat pass and its four routes.
+- `design/evidence/search-exclusion.json` — the private-chat exclusion and the
+  four search flows.
+- `design/evidence/first-frame-s2.2.md` — the shell's cold and warm first frame.
+
 ## First frame
 
-`design/evidence/first-frame.md` records the S0.6-probe measurement of the full
-gallery and the chat surface on this machine. Both are over the 1,000 ms tracking
-budget; that is the S0.8 obligation 3 risk, reported rather than waived. The
-launch gate is measured on reference hardware later in Phase 1.
+`design/evidence/first-frame.md` records the S2.1 gallery measurement on this
+machine. `design/evidence/first-frame-s2.2.md` records the shell's main-chat
+route. Both are over the 1,000 ms tracking budget; that is the S0.8 obligation 3
+risk, reported rather than waived. The launch gate is measured on reference
+hardware later in Phase 1.
 
-The harness is `tools/measure_first_frame.py`; it expects the S0.6 scratch Tauri
-probe rebuilt with this gallery as its frontend and a first-frame hook that waits
-for the gallery's ready flag. The PR records the probe path and setup.
+The shell harness is `tools/measure_shell_first_frame.py`; it builds the release
+binary, records the spawn epoch, and parses the shell's first-frame log hook.
 
 ## Dependencies
 
-No npm packages and no Cargo dependencies are added by this slice. The fonts are
-assets under the SIL OFL. The reusable components are native custom elements;
-the gallery is plain ES modules and CSS.
+The shell adds `tauri`, `tauri-build`, `serde` and `serde_json`, named in
+`docs/dependencies.md` with what they replace. There is no npm project. Fonts
+are assets under the SIL OFL; the reusable components are native custom
+elements; the gallery is plain ES modules and CSS.
