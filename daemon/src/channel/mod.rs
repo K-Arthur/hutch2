@@ -1,0 +1,141 @@
+//! The loopback client channel: HTTP/JSON for control and queries, SSE for
+//! live run records. The transcript store is the source of truth; the live
+//! stream only carries records already appended to it.
+
+mod http;
+mod hub;
+mod ingest;
+mod problem;
+mod routes;
+mod server;
+mod sse;
+mod status;
+mod token;
+
+use std::collections::HashMap;
+use std::io;
+use std::net::SocketAddr;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+use crate::supervisor::Supervisor;
+
+pub fn resolve_token(explicit: Option<&str>, app_data: &Path) -> io::Result<String> {
+    token::resolve(explicit, app_data)
+}
+
+pub struct ChannelConfig {
+    pub port: u16,
+    pub token: String,
+    pub provider: String,
+    pub model: String,
+}
+
+pub struct Channel {
+    state: Arc<ChannelState>,
+    addr: SocketAddr,
+    server: Option<JoinHandle<()>>,
+    hub: Option<JoinHandle<()>>,
+}
+
+pub(crate) struct ChannelState {
+    pub supervisor: Arc<Mutex<Supervisor>>,
+    pub ingest: Arc<ingest::Ingest>,
+    pub hub: Arc<hub::Hub>,
+    pub token: String,
+    pub provider: String,
+    pub model: String,
+    pub active_run: Mutex<Option<String>>,
+    pub idempotency: Mutex<HashMap<String, String>>,
+    pub stop: AtomicBool,
+}
+
+impl Channel {
+    pub fn start(supervisor: Supervisor, config: ChannelConfig) -> io::Result<Self> {
+        let store = supervisor.store();
+        let hub = Arc::new(hub::Hub::new(Arc::clone(&store)));
+        let ingest = Arc::new(ingest::Ingest::new(Arc::clone(&store)));
+        let ingress = Arc::clone(&ingest);
+        supervisor.set_inbound_observer(Some(Arc::new(move |line| ingress.observe_line(line))));
+        let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
+        let addr = listener.local_addr()?;
+        let state = Arc::new(ChannelState {
+            supervisor: Arc::new(Mutex::new(supervisor)),
+            ingest,
+            hub: Arc::clone(&hub),
+            token: config.token,
+            provider: config.provider,
+            model: config.model,
+            active_run: Mutex::new(None),
+            idempotency: Mutex::new(HashMap::new()),
+            stop: AtomicBool::new(false),
+        });
+        let hub_thread = hub.start();
+        let server_thread = server::spawn(Arc::clone(&state), listener);
+        Ok(Self {
+            state,
+            addr,
+            server: Some(server_thread),
+            hub: Some(hub_thread),
+        })
+    }
+
+    pub fn port(&self) -> u16 {
+        self.addr.port()
+    }
+
+    pub fn shutdown(&self) {
+        self.state.stop.store(true, Ordering::SeqCst);
+        self.state.hub.stop();
+    }
+
+    pub fn wait(mut self) {
+        if let Some(handle) = self.server.take() {
+            let _ = handle.join();
+        }
+        self.state.hub.stop();
+        if let Some(handle) = self.hub.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+impl ChannelState {
+    pub fn active_run(&self) -> Option<String> {
+        let mut active = lock(&self.active_run);
+        let run_id = active.clone()?;
+        if let Ok(store) = self.supervisor.lock().map(|supervisor| supervisor.store()) {
+            let terminal = store
+                .run(&run_id)
+                .ok()
+                .flatten()
+                .map(|detail| detail.run.terminal)
+                .unwrap_or(true);
+            if terminal {
+                *active = None;
+                return None;
+            }
+        }
+        Some(run_id)
+    }
+
+    pub fn set_active(&self, run_id: &str) {
+        *lock(&self.active_run) = Some(run_id.to_string());
+    }
+
+    pub fn clear_active(&self, run_id: &str) {
+        let mut active = lock(&self.active_run);
+        if active.as_deref() == Some(run_id) {
+            *active = None;
+        }
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    match mutex.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}

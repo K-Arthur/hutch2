@@ -1,3 +1,5 @@
+import { detailTest, engineTest, replayTest, runViewTest } from "./selftest-run.js";
+
 const DELAY = 50;
 
 function wait(ms) {
@@ -31,12 +33,9 @@ async function jobChat(api, ctx, steps) {
   const data = await api.selftestData();
   await waitFor(() => document.querySelector('.chat-view[data-chat-id="main"]'));
   steps.push("main chat rendered");
-  const composer = document.querySelector("hutch-composer");
-  assert(composer, "the main composer is missing");
-  const area = composer.shadowRoot.querySelector("textarea");
-  area.value = data.ask;
-  composer.send();
-  steps.push("sent the ask from the main chat");
+  await api.sendMessage("main", data.ask);
+  await ctx.refreshAll();
+  steps.push("sent the fixture ask through the job-chat API");
   const card = await waitFor(() =>
     [...document.querySelectorAll("[data-job-link]")].find((node) =>
       node.textContent.includes("Find me standing desks"),
@@ -196,6 +195,10 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "gallery") details = await galleryMode(steps);
     else if (mode.name === "theme") details = await themeMode(steps);
     else if (mode.name === "daemon") details = await daemon(mode, steps);
+    else if (mode.name === "run-view") details = await runViewTest(ctx.api, steps);
+    else if (mode.name === "engine") details = await engineTest(ctx.api, steps);
+    else if (mode.name === "replay") details = await replayTest(ctx.api, steps);
+    else if (mode.name === "run-detail") details = await detailTest(ctx.api, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {

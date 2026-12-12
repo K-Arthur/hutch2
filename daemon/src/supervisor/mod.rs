@@ -14,11 +14,14 @@ mod logs;
 mod pin;
 mod runtime;
 mod state;
+mod turn;
 
 pub mod paths;
 
 pub use install::{InstalledRecord, UpdateReceipt, install_binary, installed_record};
 pub use pin::Pin;
+
+pub type InboundObserver = Arc<dyn Fn(&str) + Send + Sync>;
 pub use state::{DaemonState, Failure, FailureKind, IntendedState, RunRecord, RunState, Status};
 
 use logs::LogFile;

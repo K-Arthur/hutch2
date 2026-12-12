@@ -1,0 +1,173 @@
+{
+  "date": "2026-12-12 14:35:20 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "cases": {
+    "ui_restart_stop": {
+      "steps": [
+        "Restart reached running",
+        "Stop through the engine menu reached stopped",
+        "Restart from the stopped screen reached running"
+      ],
+      "details": {
+        "final": "running"
+      }
+    },
+    "channel_controls": {
+      "stopped": {
+        "state": "stopped",
+        "word": "Engine stopped",
+        "detail": "The engine was stopped deliberately. Your chats, files and rules are safe.",
+        "intended": "stopped",
+        "pid": null,
+        "failure": null,
+        "log_path": "/tmp/hutch-s23-engine-3830170-1797111309436/logs/zeroclaw.log",
+        "restart_count": 0
+      },
+      "started": {
+        "state": "running",
+        "word": "Hutch is running",
+        "detail": "The engine answered its initialize handshake in 32 ms.",
+        "intended": "running",
+        "pid": 3830536,
+        "failure": null,
+        "log_path": "/tmp/hutch-s23-engine-3830170-1797111309436/logs/zeroclaw.log",
+        "restart_count": 0
+      }
+    },
+    "crash": {
+      "run_id": "run-1797111338378-1",
+      "killed_pid": 3830536,
+      "store_state": "interrupted",
+      "restarted": {
+        "state": "running",
+        "word": "Hutch is running",
+        "detail": "The engine answered its initialize handshake in 26 ms.",
+        "intended": "running",
+        "pid": 3830649,
+        "failure": {
+          "kind": "unexpected_exit",
+          "message": "daemon exited unexpectedly from signal 9",
+          "log_tail": [
+            "2026-12-12T21:35:20Z supervisor | installed ZeroClaw 0.9.0 (6c78ba59bce6) sha256=665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982",
+            "2026-12-12T21:35:21Z supervisor | start requested",
+            "2026-12-12T21:35:26Z supervisor | copied ZeroClaw config from /home/karthur/.zeroclaw/config.toml",
+            "2026-12-12T21:35:26Z supervisor | starting pid=3830447 binary=/tmp/hutch-s23-engine-3830170-1797111309436/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-12T21:35:26Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":1}",
+            "2026-12-12T21:35:26Z supervisor | ready pid=3830447 after 28 ms",
+            "2026-12-12T21:35:26Z supervisor | stopping",
+            "2026-12-12T21:35:26Z supervisor | stopped",
+            "2026-12-12T21:35:27Z supervisor | start requested",
+            "2026-12-12T21:35:32Z supervisor | starting pid=3830482 binary=/tmp/hutch-s23-engine-3830170-1797111309436/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-12T21:35:32Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":2}",
+            "2026-12-12T21:35:32Z supervisor | ready pid=3830482 after 23 ms",
+            "2026-12-12T21:35:33Z supervisor | stopping",
+            "2026-12-12T21:35:33Z supervisor | stopped",
+            "2026-12-12T21:35:33Z supervisor | start requested",
+            "2026-12-12T21:35:38Z supervisor | starting pid=3830536 binary=/tmp/hutch-s23-engine-3830170-1797111309436/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-12T21:35:38Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":3}",
+            "2026-12-12T21:35:38Z supervisor | ready pid=3830536 after 32 ms",
+            "2026-12-12T21:35:38Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"sessionId\":\"69d35ae1-ff6d-4a9f-be0a-d642509f84b4\",\"workspaceDir\":\"/tmp/hutch-s23-engine-3830170-1797111309436/zeroclaw/agents/default/workspace\"},\"id\":4}"
+          ],
+          "at": "2026-12-12T21:35:38Z"
+        },
+        "log_path": "/tmp/hutch-s23-engine-3830170-1797111309436/logs/zeroclaw.log",
+        "restart_count": 1
+      },
+      "ui_steps": [
+        "run run-1797111338378-1 rendered as interrupted (store interrupted)"
+      ],
+      "ui_details": {
+        "run_id": "run-1797111338378-1",
+        "state": "interrupted",
+        "store_state": "interrupted",
+        "systems": [],
+        "text": ""
+      }
+    },
+    "final_stop": {
+      "state": "stopped",
+      "word": "Engine stopped",
+      "detail": "The engine was stopped deliberately. Your chats, files and rules are safe.",
+      "intended": "stopped",
+      "pid": null,
+      "failure": null,
+      "log_path": "/tmp/hutch-s23-engine-3830170-1797111309436/logs/zeroclaw.log",
+      "restart_count": 1
+    }
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "the UI Restart and Stop pass"
+    },
+    {
+      "passed": true,
+      "message": "the engine ends the UI pass in running"
+    },
+    {
+      "passed": true,
+      "message": "the channel Stop reports stopped"
+    },
+    {
+      "passed": true,
+      "message": "an intended stop records no failure"
+    },
+    {
+      "passed": true,
+      "message": "the intended state is stopped"
+    },
+    {
+      "passed": true,
+      "message": "the channel Restart reports running"
+    },
+    {
+      "passed": true,
+      "message": "the running state names the engine pid"
+    },
+    {
+      "passed": true,
+      "message": "the crash run reached running"
+    },
+    {
+      "passed": true,
+      "message": "the engine pid is recorded before the kill"
+    },
+    {
+      "passed": true,
+      "message": "the store marks the run interrupted after the engine died"
+    },
+    {
+      "passed": true,
+      "message": "the supervisor restarted to running"
+    },
+    {
+      "passed": true,
+      "message": "the interrupted run renders in the shell"
+    },
+    {
+      "passed": true,
+      "message": "the view shows interrupted"
+    },
+    {
+      "passed": true,
+      "message": "the final Stop reports stopped"
+    },
+    {
+      "passed": true,
+      "message": "the final stop leaves no failure"
+    },
+    {
+      "passed": true,
+      "message": "no channel or engine process is left running"
+    }
+  ],
+  "survivors": []
+}

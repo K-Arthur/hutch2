@@ -18,6 +18,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "install" => cli::commands::install(rest),
         "update" => cli::commands::update(rest),
         "probe" => cli::probe::run(rest),
+        "serve" => cli::serve::run(rest),
         "runs" => cli::store::runs(rest),
         "run" => cli::store::run(rest),
         "rollups" => cli::store::rollups(rest),
@@ -54,6 +55,9 @@ Commands:
   probe [--source PATH] [--reinstall] [--app-data PATH] [--config-dir PATH]
         [--hold-ms N] [--memory-after-ms N] [--no-run] [--no-health] [--json]
       Start, open one ACP session, watch state, then stop. The S1.3 surface.
+  serve [--source PATH] [--reinstall] [--app-data PATH] [--config-dir PATH]
+        [--port N] [--token TOKEN] [--provider P] [--model M] [--no-health]
+      Serve the loopback client channel until POST /v1/daemon/shutdown.
   update --source PATH [pin flags] [--app-data PATH]
       Install a new pin, restart, verify readiness, and roll back on failure.
   runs [--app-data PATH] [--state STATE] [--limit N] [--json]

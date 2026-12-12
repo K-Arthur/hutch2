@@ -2,6 +2,20 @@ import { navForRoute } from "./router.js";
 import { avatar, escapeHtml, icon, kbd, shortcut } from "./util.js";
 import { chatRow, engineBadge } from "./rows.js";
 
+function engineControl(daemon) {
+  if (daemon?.channel === false) {
+    return `<button class="menu-item" type="button" disabled>Engine service unreachable</button>`;
+  }
+  const state = daemon?.state || "stopped";
+  if (["running", "starting", "restarting", "stopping"].includes(state)) {
+    return `<button class="menu-item" type="button" data-action="engine-stop">Stop the engine</button>`;
+  }
+  if (state === "stopped" || state === "crashed") {
+    return `<button class="menu-item" type="button" data-action="engine-restart">Restart the engine</button>`;
+  }
+  return "";
+}
+
 const NAV = [
   ["feed", "bell", "Feed", "#/feed"],
   ["activity", "activity", "Activity", "#/activity"],
@@ -85,7 +99,7 @@ export function renderSidebar(state) {
 }
 
 export function renderTopbar(state) {
-  const { route, data, folded } = state;
+  const { route, data, folded, daemon } = state;
   let title = "";
   let chip = "";
   let link = "";
@@ -126,6 +140,7 @@ export function renderTopbar(state) {
       <details class="menu">
         <summary class="icon-button" aria-label="More">${icon("more", "sm")}</summary>
         <div class="menu-panel">
+          ${engineControl(daemon)}
           <a href="#/gallery">Design gallery</a>
           <a href="#/settings">About this build</a>
         </div>

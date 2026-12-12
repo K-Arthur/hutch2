@@ -1,0 +1,57 @@
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use hutch_daemon::channel::{self, Channel, ChannelConfig};
+use hutch_daemon::supervisor::{Supervisor, SupervisorConfig, installed_record};
+
+use super::options::Options;
+
+pub fn run(args: &[String]) -> Result<(), String> {
+    let options = Options::parse(args)?;
+    let app_data = options.app_data()?;
+    let pin = options.pin()?;
+    let mut config = SupervisorConfig::new(app_data.clone());
+    config.pin = pin.clone();
+    if let Some(directory) = options.value("config-dir") {
+        config.config_dir = Some(PathBuf::from(directory));
+    }
+    if options.flag("no-health") {
+        config.health_interval = Duration::from_secs(3_600);
+    }
+    let mut supervisor = Supervisor::new(config).map_err(|error| error.to_string())?;
+    if let Some(source) = options.value("source") {
+        let installed = installed_record(&app_data).map_err(|error| error.to_string())?;
+        if options.flag("reinstall") || installed.is_none() {
+            supervisor
+                .install(Path::new(source), &pin)
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    let token = channel::resolve_token(options.value("token"), &app_data)
+        .map_err(|error| format!("cannot resolve the channel token: {error}"))?;
+    let port = options.u64("port", 8787)?;
+    let port = u16::try_from(port).map_err(|_| "--port must be between 0 and 65535".to_string())?;
+    let provider = options
+        .value("provider")
+        .unwrap_or("openrouter")
+        .to_string();
+    let model = options
+        .value("model")
+        .unwrap_or("deepseek/deepseek-v4.1-flash-1017")
+        .to_string();
+    let channel = Channel::start(
+        supervisor,
+        ChannelConfig {
+            port,
+            token,
+            provider,
+            model,
+        },
+    )
+    .map_err(|error| format!("cannot start the channel: {error}"))?;
+    println!("{{\"event\":\"listening\",\"port\":{}}}", channel.port());
+    let _ = std::io::stdout().flush();
+    channel.wait();
+    Ok(())
+}

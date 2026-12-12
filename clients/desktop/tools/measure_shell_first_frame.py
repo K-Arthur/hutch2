@@ -83,6 +83,7 @@ def one_run(binary: Path, log_dir: Path, app_data: Path, label: str) -> dict:
     env["HUTCH_SHELL_LOG"] = str(log)
     env["HUTCH_SHELL_EXIT_AFTER_FRAME_MS"] = "300"
     env["HUTCH_APP_DATA"] = str(app_data)
+    env.setdefault("HUTCH_NO_DAEMON_SPAWN", "1")
     env.pop("HUTCH_SHELL_SELFTEST_VISIBLE", None)
     spawn = int(time.time() * 1000)
     process = subprocess.Popen(

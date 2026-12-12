@@ -62,6 +62,120 @@ for line in sys.stdin:
         print(json.dumps({"jsonrpc": "2.0", "id": message.get("id"), "result": {}}), flush=True)
 "#;
 
+pub const STREAM_ACP: &str = r#"#!/usr/bin/env python3
+import json
+import sys
+
+def emit(value):
+    print(json.dumps(value), flush=True)
+
+session = None
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        message = json.loads(line)
+    except json.JSONDecodeError:
+        continue
+    method = message.get("method")
+    request_id = message.get("id")
+    if method == "initialize":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"agentCapabilities": {}}})
+    elif method == "session/new":
+        session = "sess-%s" % request_id
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"sessionId": session}})
+    elif method == "session/prompt":
+        sid = message.get("params", {}).get("sessionId", session)
+        def update(body):
+            emit({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": sid, "update": body}})
+        update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Hello "}})
+        update({"sessionUpdate": "tool_call", "toolCallId": "call-1", "name": "shell", "title": "echo hi", "rawInput": {}, "status": "pending", "kind": "execute"})
+        update({"sessionUpdate": "tool_call_update", "toolCallId": "call-1", "status": "in_progress", "rawInput": {"command": "echo hi"}})
+        update({"sessionUpdate": "tool_call_update", "toolCallId": "call-1", "status": "completed", "name": "shell", "rawOutput": "hi"})
+        update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "world"}})
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"sessionId": sid, "stopReason": "end_turn", "content": "Hello world"}})
+    elif method == "session/stop":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"stopped": True}})
+"#;
+
+pub const CANCEL_ACP: &str = r#"#!/usr/bin/env python3
+import json
+import sys
+
+def emit(value):
+    print(json.dumps(value), flush=True)
+
+session = None
+prompt_id = None
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        message = json.loads(line)
+    except json.JSONDecodeError:
+        continue
+    method = message.get("method")
+    request_id = message.get("id")
+    if method == "initialize":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"agentCapabilities": {}}})
+    elif method == "session/new":
+        session = "sess-%s" % request_id
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"sessionId": session}})
+    elif method == "session/prompt":
+        prompt_id = request_id
+        sid = message.get("params", {}).get("sessionId", session)
+        emit({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": sid, "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "The lamp"}}}})
+    elif method == "session/cancel":
+        sid = message.get("params", {}).get("sessionId", session)
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {}})
+        emit({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": sid, "update": {"sessionUpdate": "tool_call", "name": "turn-cancelled", "kind": "think", "status": "completed", "title": "turn-cancelled", "toolCallId": "turn-cancelled-" + str(sid), "content": [{"type": "content", "content": {"type": "text", "text": "[turn cancelled via client]"}}]}}})
+        if prompt_id is not None:
+            emit({"jsonrpc": "2.0", "id": prompt_id, "result": {"sessionId": sid, "stopReason": "cancelled", "content": "The lamp\n\n[turn cancelled via client]"}})
+            prompt_id = None
+    elif method == "session/stop":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"stopped": True}})
+"#;
+
+pub const PERMISSION_ACP: &str = r#"#!/usr/bin/env python3
+import json
+import sys
+
+def emit(value):
+    print(json.dumps(value), flush=True)
+
+session = None
+prompt_id = None
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        message = json.loads(line)
+    except json.JSONDecodeError:
+        continue
+    method = message.get("method")
+    request_id = message.get("id")
+    if method == "initialize":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"agentCapabilities": {}}})
+    elif method == "session/new":
+        session = "sess-%s" % request_id
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"sessionId": session}})
+    elif method == "session/prompt":
+        prompt_id = request_id
+        sid = message.get("params", {}).get("sessionId", session)
+        emit({"jsonrpc": "2.0", "id": "zc-out-0", "method": "session/request_permission", "params": {"sessionId": sid, "options": [{"optionId": "allow-once"}, {"optionId": "allow-always"}, {"optionId": "reject-once"}], "toolCall": {"toolCallId": "approval-uuid", "name": "shell", "title": "Approve shell?", "kind": "execute", "status": "pending", "rawInput": {"tool": "shell"}, "content": [{"type": "content", "content": {"type": "text", "text": "command: echo hi"}}]}}})
+    elif method == "session/cancel":
+        sid = message.get("params", {}).get("sessionId", session)
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {}})
+        if prompt_id is not None:
+            emit({"jsonrpc": "2.0", "id": prompt_id, "result": {"sessionId": sid, "stopReason": "cancelled", "content": "stopped"}})
+            prompt_id = None
+    elif method == "session/stop":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"stopped": True}})
+"#;
+
 pub struct TestDir {
     path: PathBuf,
 }

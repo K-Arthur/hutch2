@@ -1,0 +1,182 @@
+{
+  "date": "2026-12-12 14:36:01 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "replay_run": "run-5fb1628f-acff-4dbf-b885-1078d05d6704-t2",
+  "live": {
+    "run_id": "run-1797111367517-1",
+    "applied": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "store": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "text": "1. A lamp glows softly against the evening dark.\n2. Its shade holds light like a warm secret.\n3. Flick the switch and shadows retreat politely.\n4. Dust drifts through the beam, slow and golden.\n5. Night leans in, but the lamp keeps watch.",
+    "tools": [],
+    "saw_streaming": true,
+    "steps": [
+      "Restart reached running",
+      "sent a real prompt from the composer",
+      "run started run-1797111367517-1",
+      "dropped the live stream after the run started",
+      "partial text was visible before the drop",
+      "the view sequence matches the store exactly (8 records)",
+      "0 tool cards match the store join in order",
+      "the cancel acknowledgement did not finish the run",
+      "turn-cancelled rendered as a system event, never a tool card",
+      "replayed run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t2 rendered 1 tool cards"
+    ],
+    "store_detail": {
+      "state": "completed",
+      "sequence": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "content_matches": true,
+      "tool_calls": []
+    }
+  },
+  "cancel": {
+    "run_id": "run-1797111371210-2",
+    "state": "stopped",
+    "store_state": "cancelled",
+    "systems": [
+      "turn-cancelled",
+      "content-mismatch"
+    ],
+    "unmapped_names": [
+      "turn-cancelled"
+    ],
+    "steps": [
+      "Restart reached running",
+      "sent a real prompt from the composer",
+      "run started run-1797111367517-1",
+      "dropped the live stream after the run started",
+      "partial text was visible before the drop",
+      "the view sequence matches the store exactly (8 records)",
+      "0 tool cards match the store join in order",
+      "the cancel acknowledgement did not finish the run",
+      "turn-cancelled rendered as a system event, never a tool card",
+      "replayed run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t2 rendered 1 tool cards"
+    ]
+  },
+  "replay": {
+    "run_id": "run-5fb1628f-acff-4dbf-b885-1078d05d6704-t2",
+    "store_tools": [
+      "shell"
+    ],
+    "view_tools": [
+      "shell"
+    ]
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "the live run view pass"
+    },
+    {
+      "passed": true,
+      "message": "the view sequence equals the store sequence"
+    },
+    {
+      "passed": true,
+      "message": "partial text was visible before the drop"
+    },
+    {
+      "passed": true,
+      "message": "the streamed answer is visible"
+    },
+    {
+      "passed": true,
+      "message": "an independent store read matches the view sequence"
+    },
+    {
+      "passed": true,
+      "message": "the live run is terminal"
+    },
+    {
+      "passed": true,
+      "message": "the live run completed"
+    },
+    {
+      "passed": true,
+      "message": "the streamed text matched the transcript"
+    },
+    {
+      "passed": true,
+      "message": "the streamed text equals the terminal transcript content"
+    },
+    {
+      "passed": true,
+      "message": "the live tool cards match the store join in order"
+    },
+    {
+      "passed": true,
+      "message": "the cancelled run ends cancelled"
+    },
+    {
+      "passed": true,
+      "message": "the cancelled run is terminal"
+    },
+    {
+      "passed": true,
+      "message": "the view shows stopped by you"
+    },
+    {
+      "passed": true,
+      "message": "turn-cancelled is a system event"
+    },
+    {
+      "passed": true,
+      "message": "the store preserves turn-cancelled as an unmapped system record"
+    },
+    {
+      "passed": true,
+      "message": "turn-cancelled is never a tool call in the store"
+    },
+    {
+      "passed": true,
+      "message": "the cancel mismatch is visible"
+    },
+    {
+      "passed": true,
+      "message": "the replayed S0.4 run rendered tool cards"
+    },
+    {
+      "passed": true,
+      "message": "the replay tool cards match the store join in order"
+    },
+    {
+      "passed": true,
+      "message": "no channel or engine process is left running"
+    }
+  ],
+  "survivors": []
+}

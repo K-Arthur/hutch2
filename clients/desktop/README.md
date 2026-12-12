@@ -60,6 +60,29 @@ The exporter also includes the avatar and icon SVG maps in the JSON. The runtime
 copies are committed under `web/src/assets/avatars/` and `web/src/assets/icons/`;
 refresh those files from the export if the Figma art changes.
 
+## Live channel and run view (S2.3)
+
+`hutch-daemon serve` serves the loopback channel: HTTP/JSON for control and
+queries, SSE for stored run records. The shell spawns the service as its child;
+set `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN` to attach to one started
+elsewhere, or `HUTCH_NO_DAEMON_SPAWN=1` to keep S2.2's status-file fallback.
+Restart and Stop on the engine screens go through the channel to S1.3's
+supervisor. The chat composer starts a real run; the run view renders the store's
+`RunDetail` and `tool_calls` join, with partial text from stored chunk records,
+tool cards in order, a system event for `turn-cancelled`, and a waiting state for
+a parked approval. Approvals never travel on the SSE stream.
+
+Run-view evidence against the real pinned binary:
+
+```sh
+python3 clients/desktop/tools/check_run_view.py   # disconnect/reconnect, cancel, tool cards
+python3 clients/desktop/tools/check_engine_control.py  # Restart, Stop, interrupted
+python3 clients/desktop/tools/measure_chat_first_frame.py
+```
+
+The S2.3 evidence lives in `design/evidence/run-view.json`,
+`design/evidence/engine-control.json` and `design/evidence/first-frame-s2.3.md`.
+
 ## Checks
 
 ```sh

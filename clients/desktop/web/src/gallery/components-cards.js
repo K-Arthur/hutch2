@@ -20,6 +20,13 @@ function updateCards() {
     .join("")}</div>`;
 }
 
+function toolCards() {
+  return `<div class="demo-grid cols-2">
+    <div class="demo"><hutch-tool-card tool="shell" status="executed" command="rg -n &quot;approval&quot; daemon/src" args="{&quot;command&quot;: &quot;rg -n \\&quot;approval\\&quot; daemon/src&quot;}" output="daemon/src/store/join.rs:100: join_tool_calls" approval="Approval: approve_once"></hutch-tool-card></div>
+    <div class="demo"><hutch-tool-card tool="http_request" status="waiting" command="POST https://example.test/send" args="{&quot;method&quot;: &quot;POST&quot;, &quot;url&quot;: &quot;https://example.test/send&quot;}" approval="Waiting on you. Decisions arrive with the approvals inbox."></hutch-tool-card></div>
+  </div>`;
+}
+
 function feedCards() {
   const cards = [
     ["waiting", "09:41", "Venue needs your yes", "Mail drafted a reply to Dana; it is parked.", "Harbour Lane · email", "Because you asked about the workshop"],
@@ -50,6 +57,11 @@ export function renderCards(tokens, mode) {
       <p class="section-note">Six types, including the why-this control. No outside content is baked in; the Feed rules live in S2.10.</p>
     </div>
     ${feedCards()}
+    <div class="section-head">
+      <h3 class="section-title">Run tool cards</h3>
+      <p class="section-note">The live run view renders one card per store tool call: the merged arguments, the receipt, and the approval state. Deciding stays with S2.4.</p>
+    </div>
+    ${toolCards()}
   </div>`;
   return section(
     "components-cards",
