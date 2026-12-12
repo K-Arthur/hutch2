@@ -1,9 +1,16 @@
 # clients
 
-The desktop and mobile client shells. `clients/desktop/` is the Tauri app and
-Lane B; it does not start before the contract pack in S1.2. Clients speak only
-the versioned C1 client API and never call a provider, a tool, or daemon
-internals directly.
+The desktop and mobile client shells. Clients speak only the versioned C1 client
+API and never call a provider, a tool, or daemon internals directly.
 
-Not here: daemon, policy, or contract code. This scaffold intentionally contains
-no client code.
+## Desktop design system (S2.1)
+
+`clients/desktop/` now holds the design system: generated C5 tokens, the
+reusable Web Components, and the gallery. It is the frontend the S2.2 shell will
+mount; S2.2 owns the Tauri window, routing, navigation and live daemon state.
+See [desktop/README.md](./desktop/README.md) for the gallery, token
+regeneration, checks and evidence.
+
+Not here: daemon, policy, or contract code. `contracts/` remains the frozen C5
+contract; the generated values live under `clients/desktop/src/tokens/` and are
+regenerated from the finished Figma file.

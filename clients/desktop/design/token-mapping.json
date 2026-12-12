@@ -1,0 +1,92 @@
+{
+  "note": "Explicit C5 role -> finished-Figma-name mapping. The generator fails on a missing role; it never guesses. Roles with a null Figma name are contract-only values and are marked c5-snapshot in the generated output.",
+  "color": {
+    "collection": "color",
+    "roles": {
+      "primary": "primary",
+      "primary-ink": "primary-ink",
+      "primary-deep": "primary-deep",
+      "surface-ground": "surface-ground",
+      "surface-panel": "surface-panel",
+      "surface-raised": "surface-raised",
+      "surface-sidebar": "surface-sidebar",
+      "surface-sunken": "surface-sunken",
+      "bubble-user": "bubble-user",
+      "selection": "selection",
+      "line": "line",
+      "line-strong": "line-strong",
+      "edge": "edge",
+      "border-emphasis": "border-emphasis",
+      "hairline-top": "hairline-top",
+      "track": "track",
+      "text-primary": "text-primary",
+      "text-secondary": "text-secondary",
+      "text-tertiary": "text-tertiary",
+      "focus": "focus",
+      "focus-ink": "focus-ink",
+      "success": "success",
+      "warning": "warning",
+      "error": "error"
+    },
+    "extras": [
+      "primary-bright",
+      "primary-wash",
+      "warning-wash",
+      "warning-line",
+      "error-wash",
+      "focus-wash",
+      "overlay"
+    ],
+    "webCollection": "web"
+  },
+  "typography": {
+    "roles": {
+      "display": "type/title/display",
+      "page-title": "type/title/screen",
+      "section-title": "type/title/section",
+      "body": "type/body",
+      "reading": "type/body/reading",
+      "label": "type/label",
+      "caption": "type/meta",
+      "brand": null,
+      "mono": "type/mono/data"
+    },
+    "contractOnlyNote": "brand is the wordmark/brand surface, not app UI; the finished file has no brand text style. It keeps the C5 snapshot and is marked c5-snapshot."
+  },
+  "spacing": {
+    "roles": {
+      "xs": "space/4",
+      "sm": "space/8",
+      "snug": "space/12",
+      "md": "space/16",
+      "lg": "space/24",
+      "xl": "space/32",
+      "xxl": "space/40",
+      "section": "space/56"
+    }
+  },
+  "radius": {
+    "roles": {
+      "micro": "radius/4",
+      "control": "radius/8",
+      "panel": "radius/12",
+      "chat": "radius/20",
+      "chip": "radius/full",
+      "circle": null
+    },
+    "contractOnlyNote": "circle is a shape value (50%), not a Figma radius variable; it keeps the C5 snapshot."
+  },
+  "avatar": {
+    "residents": {
+      "orb": "ghost-bell",
+      "capsule": "gable-hutch",
+      "bean": "hopper-hare",
+      "drop": "lantern-cowl",
+      "pebble": "transceiver-pod",
+      "shield": "bastion-keep",
+      "triangle": "beacon-spire",
+      "hex": "mecha-chassis"
+    },
+    "states": ["idle", "working", "waiting", "blocked", "asleep"]
+  }
+}
