@@ -1,0 +1,63 @@
+mod cli;
+mod proc;
+
+use hutch_daemon::supervisor::Pin;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Err(message) = run(&args) {
+        eprintln!("hutch-daemon: {message}");
+        std::process::exit(1);
+    }
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    let command = args.first().map(String::as_str).unwrap_or("help");
+    let rest = if args.is_empty() { &[][..] } else { &args[1..] };
+    match command {
+        "install" => cli::commands::install(rest),
+        "update" => cli::commands::update(rest),
+        "probe" => cli::probe::run(rest),
+        "status" => cli::commands::status(rest),
+        "logs" => cli::commands::logs(rest),
+        "version" => {
+            print_version();
+            Ok(())
+        }
+        "help" | "--help" | "-h" => {
+            println!("{}", help_text());
+            Ok(())
+        }
+        other => Err(format!("unknown command: {other}\n\n{}", help_text())),
+    }
+}
+
+fn print_version() {
+    let pin = Pin::zeroclaw_spike();
+    println!("hutch-daemon {}", env!("CARGO_PKG_VERSION"));
+    println!(
+        "zeroclaw pin {} commit {} size {} sha256 {}",
+        pin.version, pin.commit, pin.size, pin.sha256
+    );
+}
+
+fn help_text() -> &'static str {
+    "hutch-daemon <command>
+
+Commands:
+  install --source PATH [--app-data PATH] [pin flags]
+      Copy and hash-verify the pinned ZeroClaw binary into Hutch app-data.
+  probe [--source PATH] [--reinstall] [--app-data PATH] [--config-dir PATH]
+        [--hold-ms N] [--memory-after-ms N] [--no-run] [--no-health] [--json]
+      Start, open one ACP session, watch state, then stop. The S1.3 surface.
+  update --source PATH [pin flags] [--app-data PATH]
+      Install a new pin, restart, verify readiness, and roll back on failure.
+  status [--app-data PATH] [--json]
+      Print the supervisor state file.
+  logs [--app-data PATH] [--lines N]
+      Print the tail of the ZeroClaw daemon log.
+  version
+      Print the built-in ZeroClaw pin.
+
+Pin flags: --version V --commit C --size N --sha256 H"
+}

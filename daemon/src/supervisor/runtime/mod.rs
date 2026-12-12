@@ -1,0 +1,189 @@
+use std::collections::HashMap;
+use std::fmt;
+use std::path::PathBuf;
+use std::process::Child;
+use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+
+use crate::json::Json;
+
+use super::acp::{self, AcpMessage, RpcError};
+use super::logs::LogFile;
+use super::paths;
+use super::pin::PinError;
+use super::state::{FailureKind, Tracker};
+use super::{Pin, SupervisorConfig, SupervisorError};
+
+mod barrier;
+pub(crate) mod child;
+mod config;
+
+pub(crate) use child::{kill_current, spawn_child_locked, wait_for_child_gone};
+
+pub(crate) struct Shared {
+    pub config: SupervisorConfig,
+    pub inner: Mutex<Tracker>,
+    pub changed: Condvar,
+    pub pending: Mutex<HashMap<u64, Sender<Result<Json, AcpError>>>>,
+    pub next_id: AtomicU64,
+    pub run_counter: AtomicU64,
+    pub generation: AtomicU64,
+    pub current: Mutex<Option<CurrentChild>>,
+    pub operation: Mutex<()>,
+    pub log: LogFile,
+    pub shutdown: AtomicBool,
+}
+
+impl Shared {
+    pub fn new(config: SupervisorConfig, tracker: Tracker, log: LogFile) -> Self {
+        Self {
+            config,
+            inner: Mutex::new(tracker),
+            changed: Condvar::new(),
+            pending: Mutex::new(HashMap::new()),
+            next_id: AtomicU64::new(1),
+            run_counter: AtomicU64::new(1),
+            generation: AtomicU64::new(0),
+            current: Mutex::new(None),
+            operation: Mutex::new(()),
+            log,
+            shutdown: AtomicBool::new(false),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct CurrentChild {
+    pub generation: u64,
+    pub pid: u32,
+    pub child: Arc<Mutex<Child>>,
+    pub writer: Sender<WriterCommand>,
+}
+
+pub(crate) enum WriterCommand {
+    Line(String),
+    Close,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum AcpError {
+    Disconnected,
+    Timeout,
+    Rpc(RpcError),
+}
+
+impl fmt::Display for AcpError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Disconnected => formatter.write_str("ACP channel closed"),
+            Self::Timeout => formatter.write_str("ACP request timed out"),
+            Self::Rpc(error) => write!(formatter, "ACP error {}: {}", error.code, error.message),
+        }
+    }
+}
+
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    match mutex.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
+    state.state_error = None;
+    let text = state
+        .status(shared.log.path().to_path_buf())
+        .to_json()
+        .to_string();
+    if let Err(error) = paths::write_atomic(&paths::state_path(&shared.config.app_data), &text) {
+        let message = format!("cannot write supervisor state: {error}");
+        eprintln!("hutch supervisor: {message}");
+        state.state_error = Some(message);
+    }
+}
+
+fn resolve_binary(shared: &Arc<Shared>) -> Result<(PathBuf, Pin), SupervisorError> {
+    if let Some(binary) = &shared.config.binary {
+        return Ok((binary.clone(), shared.config.pin.clone()));
+    }
+    let state = lock(&shared.inner);
+    if let Some(installed) = &state.installed {
+        return Ok((installed.active_path.clone(), installed.active.clone()));
+    }
+    let expected = shared.config.pin.binary_path(&shared.config.app_data);
+    Err(SupervisorError::MissingBinary { path: expected })
+}
+
+fn failure_kind(error: &PinError) -> FailureKind {
+    match error {
+        PinError::Missing(_) => FailureKind::MissingBinary,
+        PinError::SizeMismatch { .. } | PinError::HashMismatch { .. } => FailureKind::HashMismatch,
+        _ => FailureKind::SpawnFailed,
+    }
+}
+
+fn record_failure(shared: &Arc<Shared>, kind: FailureKind, message: String) {
+    let tail = shared.log.tail(shared.config.log_tail_lines);
+    {
+        let mut state = lock(&shared.inner);
+        state.fail(kind, message.clone(), tail);
+        persist_locked(shared, &mut state);
+    }
+    shared.changed.notify_all();
+    shared.log.note(&message);
+}
+
+pub(crate) fn request(
+    shared: &Arc<Shared>,
+    method: &str,
+    params: Json,
+    timeout: std::time::Duration,
+) -> Result<Json, AcpError> {
+    let id = shared
+        .next_id
+        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let (sender, receiver) = std::sync::mpsc::channel();
+    lock(&shared.pending).insert(id, sender);
+    let line = acp::request(id, method, params);
+    let sent = {
+        let current = lock(&shared.current);
+        match current.as_ref() {
+            Some(child) => child.writer.send(WriterCommand::Line(line)).is_ok(),
+            None => false,
+        }
+    };
+    if !sent {
+        lock(&shared.pending).remove(&id);
+        return Err(AcpError::Disconnected);
+    }
+    match receiver.recv_timeout(timeout) {
+        Ok(outcome) => outcome,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            lock(&shared.pending).remove(&id);
+            Err(AcpError::Timeout)
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(AcpError::Disconnected),
+    }
+}
+
+fn deliver(shared: &Arc<Shared>, id: u64, result: Option<Json>, error: Option<RpcError>) {
+    let sender = lock(&shared.pending).remove(&id);
+    if let Some(sender) = sender {
+        let outcome = match error {
+            Some(error) => Err(AcpError::Rpc(error)),
+            None => Ok(result.unwrap_or(Json::Null)),
+        };
+        let _ = sender.send(outcome);
+    }
+}
+
+pub(crate) fn handle_incoming(shared: &Arc<Shared>, line: &str) {
+    match acp::parse_message(line) {
+        Ok(AcpMessage::Response { id, result, error }) => deliver(shared, id, result, error),
+        Ok(_) => {}
+        Err(error) => shared
+            .log
+            .line("supervisor", &format!("malformed ACP output: {error}")),
+    }
+}
