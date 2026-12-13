@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Fail when a Cargo dependency is not named in docs/dependencies.md."""
+"""Fail when a third-party Cargo dependency is not named in docs/dependencies.md.
+
+Workspace members are first-party crates. A path dependency on one of them is
+not a new third-party dependency and is not part of the footprint budget.
+"""
 
 from __future__ import annotations
 
@@ -26,6 +30,23 @@ def cargo_files() -> list[Path]:
     return sorted(files)
 
 
+def workspace_members() -> set[str]:
+    with (ROOT / "Cargo.toml").open("rb") as handle:
+        workspace = tomllib.load(handle)
+    members = workspace.get("workspace", {}).get("members", [])
+    names: set[str] = set()
+    for member in members:
+        manifest = ROOT / member / "Cargo.toml"
+        if not manifest.is_file():
+            continue
+        with manifest.open("rb") as handle:
+            document = tomllib.load(handle)
+        name = document.get("package", {}).get("name")
+        if isinstance(name, str):
+            names.add(name)
+    return names
+
+
 def collect(document: dict, table: str) -> set[str]:
     node = document
     for part in table.split("."):
@@ -42,6 +63,7 @@ def main() -> int:
             document = tomllib.load(handle)
         for table in DEPENDENCY_TABLES:
             declared |= collect(document, table)
+    declared -= workspace_members()
 
     manifest = (ROOT / "docs" / "dependencies.md").read_text(encoding="utf-8")
     missing = sorted(name for name in declared if f"`{name}`" not in manifest)

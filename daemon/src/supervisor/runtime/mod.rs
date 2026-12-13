@@ -5,8 +5,10 @@ use std::process::Child;
 use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread;
 
 use crate::json::Json;
+use crate::policy::PolicyGate;
 use crate::store::{Store, TerminalRun, TerminalState};
 
 use super::acp::{self, AcpMessage, RpcError};
@@ -19,6 +21,7 @@ use super::{Pin, SupervisorConfig, SupervisorError};
 mod barrier;
 pub(crate) mod child;
 mod config;
+mod permission;
 
 pub(crate) use child::{kill_current, spawn_child_locked, wait_for_child_gone};
 
@@ -37,6 +40,7 @@ pub(crate) struct Shared {
     pub log: LogFile,
     pub store: Arc<Store>,
     pub inbound: Mutex<Option<InboundObserver>>,
+    pub policy: Arc<PolicyGate>,
     pub shutdown: AtomicBool,
 }
 
@@ -46,6 +50,7 @@ impl Shared {
         tracker: Tracker,
         log: LogFile,
         store: Arc<Store>,
+        policy: Arc<PolicyGate>,
     ) -> Self {
         Self {
             config,
@@ -60,6 +65,7 @@ impl Shared {
             log,
             store,
             inbound: Mutex::new(None),
+            policy,
             shutdown: AtomicBool::new(false),
         }
     }
@@ -218,7 +224,13 @@ pub(crate) fn request(
     }
 }
 
-fn deliver(shared: &Arc<Shared>, id: u64, result: Option<Json>, error: Option<RpcError>) {
+fn deliver(shared: &Arc<Shared>, id: &Json, result: Option<Json>, error: Option<RpcError>) {
+    let Some(id) = id.as_u64() else {
+        shared
+            .log
+            .line("supervisor", "ACP response has a non-numeric id");
+        return;
+    };
     let sender = lock(&shared.pending).remove(&id);
     if let Some(sender) = sender {
         let outcome = match error {
@@ -232,10 +244,35 @@ fn deliver(shared: &Arc<Shared>, id: u64, result: Option<Json>, error: Option<Rp
 pub(crate) fn handle_incoming(shared: &Arc<Shared>, line: &str) {
     shared.observe_inbound(line);
     match acp::parse_message(line) {
-        Ok(AcpMessage::Response { id, result, error }) => deliver(shared, id, result, error),
+        Ok(AcpMessage::Response { id, result, error }) => deliver(shared, &id, result, error),
+        Ok(AcpMessage::Request { id, method, params }) => {
+            if method == "session/request_permission" {
+                let shared = Arc::clone(shared);
+                thread::spawn(move || permission::handle_permission(&shared, id, params));
+            } else {
+                let message = format!("unsupported client request {method}");
+                shared.log.line("supervisor", &message);
+                send_line(shared, acp::error_response(&id, -32601, &message));
+            }
+        }
         Ok(_) => {}
         Err(error) => shared
             .log
             .line("supervisor", &format!("malformed ACP output: {error}")),
+    }
+}
+
+pub(crate) fn send_line(shared: &Arc<Shared>, line: String) {
+    let current = lock(&shared.current);
+    let Some(current) = current.as_ref() else {
+        shared
+            .log
+            .line("supervisor", "no ACP child to receive a response");
+        return;
+    };
+    if current.writer.send(WriterCommand::Line(line)).is_err() {
+        shared
+            .log
+            .line("supervisor", "ACP writer closed before a response was sent");
     }
 }

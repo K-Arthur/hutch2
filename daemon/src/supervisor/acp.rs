@@ -9,9 +9,14 @@ pub struct RpcError {
 #[derive(Clone, Debug)]
 pub enum AcpMessage {
     Response {
-        id: u64,
+        id: Json,
         result: Option<Json>,
         error: Option<RpcError>,
+    },
+    Request {
+        id: Json,
+        method: String,
+        params: Json,
     },
     Notification,
     Other,
@@ -19,18 +24,29 @@ pub enum AcpMessage {
 
 pub fn parse_message(line: &str) -> Result<AcpMessage, JsonError> {
     let value = json::parse(line)?;
-    let Some(_entries) = value.as_object() else {
+    if value.as_object().is_none() {
         return Ok(AcpMessage::Other);
-    };
-    let Some(id) = value.get("id").and_then(Json::as_u64) else {
-        if value.get("method").and_then(Json::as_str).is_some() {
-            return Ok(AcpMessage::Notification);
+    }
+    if let Some(method) = value.get("method").and_then(Json::as_str) {
+        if let Some(id) = value.get("id").filter(|id| **id != Json::Null) {
+            return Ok(AcpMessage::Request {
+                id: id.clone(),
+                method: method.to_string(),
+                params: value.get("params").cloned().unwrap_or(Json::Null),
+            });
         }
-        return Ok(AcpMessage::Other);
-    };
-    let result = value.get("result").cloned();
-    let error = value.get("error").and_then(parse_rpc_error);
-    Ok(AcpMessage::Response { id, result, error })
+        return Ok(AcpMessage::Notification);
+    }
+    if let Some(id) = value.get("id") {
+        let result = value.get("result").cloned();
+        let error = value.get("error").and_then(parse_rpc_error);
+        return Ok(AcpMessage::Response {
+            id: id.clone(),
+            result,
+            error,
+        });
+    }
+    Ok(AcpMessage::Other)
 }
 
 fn parse_rpc_error(value: &Json) -> Option<RpcError> {
@@ -45,6 +61,30 @@ pub fn request(id: u64, method: &str, params: Json) -> String {
         ("id", Json::from(id)),
         ("method", Json::string(method)),
         ("params", params),
+    ])
+    .to_string()
+}
+
+pub fn response(id: &Json, result: Json) -> String {
+    Json::object(vec![
+        ("jsonrpc", Json::string("2.0")),
+        ("id", id.clone()),
+        ("result", result),
+    ])
+    .to_string()
+}
+
+pub fn error_response(id: &Json, code: i64, message: &str) -> String {
+    Json::object(vec![
+        ("jsonrpc", Json::string("2.0")),
+        ("id", id.clone()),
+        (
+            "error",
+            Json::object(vec![
+                ("code", Json::from(code)),
+                ("message", Json::string(message)),
+            ]),
+        ),
     ])
     .to_string()
 }
@@ -82,7 +122,7 @@ mod tests {
                 .expect("parse");
         match message {
             AcpMessage::Response { id, error, .. } => {
-                assert_eq!(id, 7);
+                assert_eq!(id.as_u64(), Some(7));
                 let error = error.expect("error");
                 assert_eq!(error.code, -32602);
                 assert_eq!(error.message, "bad");
@@ -103,6 +143,22 @@ mod tests {
     }
 
     #[test]
+    fn parses_a_server_request_with_a_string_id() {
+        let message = parse_message(
+            r#"{"jsonrpc":"2.0","id":"zc-out-0","method":"session/request_permission","params":{"x":1}}"#,
+        )
+        .expect("parse");
+        match message {
+            AcpMessage::Request { id, method, params } => {
+                assert_eq!(id.as_str(), Some("zc-out-0"));
+                assert_eq!(method, "session/request_permission");
+                assert_eq!(params.get("x").and_then(Json::as_u64), Some(1));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
     fn builds_newline_framed_requests() {
         let text = request(3, "initialize", initialize_params());
         assert!(!text.contains('\n'));
@@ -111,6 +167,21 @@ mod tests {
         assert_eq!(
             parsed.get("method").and_then(Json::as_str),
             Some("initialize")
+        );
+    }
+
+    #[test]
+    fn echoes_request_ids_in_responses() {
+        let id = Json::string("zc-out-7");
+        let text = response(&id, Json::object(vec![("ok", Json::from(true))]));
+        let parsed = json::parse(&text).expect("parse response");
+        assert_eq!(parsed.get("id").and_then(Json::as_str), Some("zc-out-7"));
+        assert_eq!(
+            parsed
+                .get("result")
+                .and_then(|result| result.get("ok"))
+                .and_then(Json::as_bool),
+            Some(true)
         );
     }
 }
