@@ -1,0 +1,209 @@
+.receipts-view {
+  width: min(calc(100% - 2 * var(--shell-pad)), var(--shell-content-max));
+  margin: 0 auto;
+  padding: var(--space-24) 0 var(--space-40);
+}
+
+.receipts-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-16);
+  margin-bottom: var(--space-20);
+}
+
+.receipts-head-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.receipts-eyebrow {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--font-mono-meta);
+  letter-spacing: var(--track-mono-meta);
+}
+
+.receipts-head .view-title {
+  margin: var(--space-4) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.receipts-head-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+  margin-top: var(--space-8);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+  letter-spacing: var(--track-meta);
+}
+
+.receipts-head-actions {
+  display: flex;
+  gap: var(--space-8);
+  flex: none;
+}
+
+.receipts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-24);
+  align-items: start;
+}
+
+.receipts-thread {
+  display: grid;
+  gap: var(--space-16);
+  min-width: 0;
+}
+
+.receipts-prompt {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.receipt-replay {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+  padding: var(--space-10) var(--space-12);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-panel);
+}
+
+.receipt-replay .receipt-note {
+  flex-basis: 100%;
+}
+
+.receipt-replay-status {
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+  letter-spacing: var(--track-meta);
+}
+
+.receipt-steps {
+  display: grid;
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 56px 24px minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+.receipt-step[hidden] {
+  display: none;
+}
+
+.receipt-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 24px;
+  bottom: calc(-1 * var(--space-12));
+  left: calc(56px + var(--space-8) + 11px);
+  width: var(--border-width);
+  background: var(--color-line);
+}
+
+.receipt-step-seq {
+  padding-top: var(--space-4);
+  color: var(--color-text-tertiary);
+  font: var(--font-mono-meta);
+  letter-spacing: var(--track-mono-meta);
+  text-align: right;
+}
+
+.receipt-step-icon {
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: 50%;
+  background: var(--color-surface-panel);
+  color: var(--color-text-tertiary);
+}
+
+.receipt-step-icon[data-status="done"] {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.receipt-step-icon[data-status="denied"] {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.receipt-step-icon[data-status="failed"] {
+  border-color: var(--color-error);
+  background: var(--color-error-wash);
+  color: var(--color-error);
+}
+
+.receipt-step-icon[data-status="waiting"] {
+  border-color: var(--color-warning-line);
+  background: var(--color-warning-wash);
+  color: var(--color-warning);
+}
+
+.receipt-step-icon[data-status="unknown"] {
+  border-color: var(--color-warning-line);
+  background: var(--color-warning-wash);
+  color: var(--color-warning);
+}
+
+.receipt-step-body {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .receipts-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .receipts-panel {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .receipts-head {
+    flex-direction: column;
+  }
+
+  .receipt-step {
+    grid-template-columns: 44px 24px minmax(0, 1fr);
+  }
+
+  .receipt-step:not(:last-child)::before {
+    left: calc(44px + var(--space-8) + 11px);
+  }
+
+  .receipt-run {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .receipt-run-cost,
+  .receipt-run .row-action {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt-run {
+    transition: none;
+  }
+}

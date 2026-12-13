@@ -5,6 +5,7 @@ function tabs(active) {
   return `<nav class="tabs" aria-label="Activity views">
     <a class="tab" href="#/activity?tab=updates"${active === "updates" ? ' aria-current="page"' : ""}>Updates</a>
     <a class="tab" href="#/activity?tab=tasks"${active === "tasks" ? ' aria-current="page"' : ""}>Tasks</a>
+    <a class="tab" href="#/runs">Receipts</a>
   </nav>`;
 }
 

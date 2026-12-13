@@ -2,6 +2,8 @@ import { resolvedTheme } from "./theme.js";
 import { renderChat } from "./views/chat.js";
 import { renderFeed } from "./views/feed.js";
 import { renderActivity } from "./views/activity.js";
+import { renderReceipts, renderRunList } from "./views/receipts.js";
+import { buildReceipts } from "./run-receipts.js";
 import { renderAssistants, renderAssistant } from "./views/assistants.js";
 import { renderRoutines } from "./views/routines.js";
 import { renderFiles, renderFile } from "./views/files.js";
@@ -24,6 +26,25 @@ export async function loadScreen(route, state, api) {
     case "activity": {
       const activity = await api.activity();
       return { data: { activity }, html: renderActivity(activity, route) };
+    }
+    case "runs": {
+      try {
+        const runs = await api.listRuns();
+        return { data: { runs }, html: renderRunList(runs) };
+      } catch (error) {
+        const message = error?.message || String(error);
+        return { data: { runs: [], error: message }, html: renderRunList([], message) };
+      }
+    }
+    case "run": {
+      try {
+        const detail = await api.runDetail(route.id);
+        const receipts = buildReceipts(detail);
+        return { data: { detail, receipts }, html: renderReceipts(receipts) };
+      } catch (error) {
+        const message = error?.message || String(error);
+        return { data: { error: message }, html: renderRunList([], message) };
+      }
     }
     case "assistants": {
       const list = state.assistants;

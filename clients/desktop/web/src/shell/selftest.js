@@ -1,4 +1,4 @@
-import { detailTest, engineTest, replayTest, runViewTest } from "./selftest-run.js";
+import { detailTest, engineTest, receiptsTest, replayTest, runViewTest } from "./selftest-run.js";
 
 const DELAY = 50;
 
@@ -197,6 +197,7 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "daemon") details = await daemon(mode, steps);
     else if (mode.name === "run-view") details = await runViewTest(ctx.api, steps);
     else if (mode.name === "engine") details = await engineTest(ctx.api, steps);
+    else if (mode.name === "receipts") details = await receiptsTest(ctx.api, steps);
     else if (mode.name === "replay") details = await replayTest(ctx.api, steps);
     else if (mode.name === "run-detail") details = await detailTest(ctx.api, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);

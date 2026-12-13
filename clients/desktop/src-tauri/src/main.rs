@@ -106,6 +106,7 @@ fn run_app(state: AppState, app_data: PathBuf) {
             commands_run::create_run,
             commands_run::cancel_run,
             commands_run::run_detail,
+            commands_run::list_runs,
             commands_run::subscribe_run,
             commands_run::unsubscribe_run,
             commands_run::selftest_drop_run_stream,

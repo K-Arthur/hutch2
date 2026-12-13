@@ -279,7 +279,11 @@ async function boot() {
     renderFatal(error?.message || String(error));
     return;
   }
-  if (!window.location.hash) window.history.replaceState(null, "", "#/chat/main");
+  if (!window.location.hash) {
+    const initial = state.info?.initial_route;
+    const route = typeof initial === "string" && initial.startsWith("#/") ? initial : "#/chat/main";
+    window.history.replaceState(null, "", route);
+  }
   state.route = parseHash();
   updatePriorNav();
   const outlet = root();

@@ -97,8 +97,15 @@ pub fn cancel_run(run_id: String, state: State<'_, AppState>) -> Result<Value, S
 
 #[tauri::command]
 pub fn run_detail(run_id: String, state: State<'_, AppState>) -> Result<Value, String> {
-    let client = client(&state)?;
+    let client = client_wait(&state, Duration::from_secs(2))?;
     client.get(&format!("/v1/runs/{run_id}/detail"), Duration::from_secs(5))
+}
+
+#[tauri::command]
+pub fn list_runs(limit: Option<u32>, state: State<'_, AppState>) -> Result<Value, String> {
+    let client = client_wait(&state, Duration::from_secs(2))?;
+    let path = format!("/v1/runs?limit={}", limit.unwrap_or(50).clamp(1, 200));
+    client.get(&path, Duration::from_secs(5))
 }
 
 #[tauri::command]
@@ -165,6 +172,21 @@ fn client(state: &AppState) -> Result<DaemonClient, String> {
         .map_err(|error| format!("the channel is unavailable: {error}"))?
         .clone()
         .ok_or_else(|| "the Hutch engine service is not connected.".to_string())
+}
+
+fn client_wait(state: &AppState, timeout: Duration) -> Result<DaemonClient, String> {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match client(state) {
+            Ok(client) => return Ok(client),
+            Err(error) => {
+                if std::time::Instant::now() >= deadline {
+                    return Err(error);
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
 }
 
 fn fallback(state: &AppState, connected: bool) -> Value {

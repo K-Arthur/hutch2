@@ -29,6 +29,7 @@ pub fn get_app_info(state: State<'_, AppState>) -> Result<Value, String> {
         "app_data": state.app_data.to_string_lossy(),
         "preview_data": true,
         "fixtures": "clients/desktop/src-tauri/fixtures/seed.json",
+        "initial_route": std::env::var("HUTCH_INITIAL_ROUTE").ok(),
         "user": store.user(),
         "spend": store.spend(),
     }))
