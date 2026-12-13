@@ -12,6 +12,8 @@ export function parseHash(hash = window.location.hash) {
       return { name: "feed", query };
     case "activity":
       return { name: "activity", query };
+    case "runs":
+      return rest[0] ? { name: "run", id: rest[0], query } : { name: "runs", query };
     case "assistants":
       return rest[0] ? { name: "assistant", id: rest[0], query } : { name: "assistants", query };
     case "routines":
@@ -45,6 +47,8 @@ export function navForRoute(route, priorNav) {
   switch (route.name) {
     case "feed":
     case "activity":
+    case "runs":
+    case "run":
     case "assistants":
     case "assistant":
     case "routines":
@@ -65,6 +69,9 @@ export function routeLabel(route, data) {
       return "Feed";
     case "activity":
       return "Activity";
+    case "runs":
+    case "run":
+      return "Receipts";
     case "assistants":
     case "assistant":
       return "Assistants";

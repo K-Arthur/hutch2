@@ -119,6 +119,8 @@ export function renderTopbar(state) {
     title = `Files <span class="crumb-sep">/</span> ${escapeHtml(data?.file?.file?.name || "File")}`;
   } else if (route.name === "memory") {
     title = `Memory <span class="crumb-sep">/</span> ${escapeHtml(data?.memory?.title || "File")}`;
+  } else if (route.name === "runs" || route.name === "run") {
+    title = "Receipts";
   } else if (route.name === "search") {
     title = "Search";
   } else if (route.name === "gallery") {

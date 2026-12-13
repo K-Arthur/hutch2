@@ -83,6 +83,30 @@ python3 clients/desktop/tools/measure_chat_first_frame.py
 The S2.3 evidence lives in `design/evidence/run-view.json`,
 `design/evidence/engine-control.json` and `design/evidence/first-frame-s2.3.md`.
 
+## Receipts and replay (S2.5)
+
+`#/runs` lists the store's runs; `#/runs/<id>` renders the after-the-fact
+timeline. Every mapped and unmapped record appears in `run_seq` order: tool
+calls with their merged arguments, approvals and decisions joined by sequence,
+policy decisions as the unmapped records the store still holds, the store's
+unified receipt on the action that carries one, and cost records with unknown
+cost kept unknown next to the run total. A finished run in a chat links to its
+Receipts screen; Activity's Receipts tab reaches the index.
+
+Replay steps through the recorded events at the reader's pace. It never calls
+the engine or re-executes anything, and the screen says so.
+
+The honesty check compares the rendered timeline against an independent store
+read for the S0.4 replay runs, the S1.5 S0.3 scenario and an interrupted run:
+
+```sh
+python3 clients/desktop/tools/check_receipts.py
+python3 clients/desktop/tools/measure_receipts_first_frame.py
+```
+
+Evidence: `design/evidence/receipts.json` and
+`design/evidence/first-frame-s2.5.md`.
+
 ## Checks
 
 ```sh

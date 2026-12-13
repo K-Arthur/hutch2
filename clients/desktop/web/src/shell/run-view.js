@@ -237,7 +237,11 @@ class RunView {
         <span class="run-model">${escapeHtml(model)}</span>
         <span class="run-cost${costClass}" data-run-cost>${escapeHtml(cost)}</span>
         <span class="run-spacer"></span>
-        ${this.isActive() ? `<button class="row-action" type="button" data-action="stop-run" aria-label="Stop this run">Stop run</button>` : ""}
+        ${
+          this.isActive()
+            ? `<button class="row-action" type="button" data-action="stop-run" aria-label="Stop this run">Stop run</button>`
+            : `<a class="row-action" href="#/runs/${encodeURIComponent(this.run.id)}" data-run-receipts>Receipts</a>`
+        }
       </div>
       ${this.error ? `<p class="run-error" role="status">${escapeHtml(this.error)}</p>` : ""}
       ${waiting ? `<p class="run-waiting" data-run-waiting>Waiting on you: ${escapeHtml(

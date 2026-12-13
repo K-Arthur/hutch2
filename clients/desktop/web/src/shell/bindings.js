@@ -102,6 +102,62 @@ function bindSearch(main, ctx) {
   input.setSelectionRange(end, end);
 }
 
+function bindReceipts(main) {
+  const view = main.querySelector("[data-receipts-view]");
+  if (!view) return;
+  const items = [...view.querySelectorAll("[data-receipt-item]")];
+  const status = view.querySelector("[data-replay-status]");
+  const back = view.querySelector('[data-action="replay-back"]');
+  const step = view.querySelector('[data-action="replay-step"]');
+  const all = view.querySelector('[data-action="replay-all"]');
+  let active = false;
+  let cursor = items.length;
+  const apply = () => {
+    items.forEach((item, index) => {
+      item.hidden = active && index >= cursor;
+    });
+    if (status) {
+      status.textContent = active
+        ? cursor === items.length
+          ? `Replay: all ${items.length} steps shown.`
+          : `Replay: step ${cursor} of ${items.length}. Nothing has been re-executed.`
+        : "Showing the whole record.";
+    }
+    if (back) back.disabled = !active || cursor === 0;
+    if (step) step.disabled = !active || cursor >= items.length;
+    if (all) all.disabled = !active || cursor >= items.length;
+  };
+  const start = (value) => {
+    active = true;
+    cursor = value;
+    apply();
+    step?.focus();
+  };
+  view.addEventListener("click", (event) => {
+    const button = event.composedPath().find((node) => node?.dataset?.action);
+    if (!button) return;
+    if (button.dataset.action === "replay-start") start(0);
+    else if (button.dataset.action === "replay-back") {
+      cursor = Math.max(0, cursor - 1);
+      apply();
+    } else if (button.dataset.action === "replay-step") {
+      cursor = Math.min(items.length, cursor + 1);
+      apply();
+    } else if (button.dataset.action === "replay-all") {
+      cursor = items.length;
+      apply();
+    }
+  });
+  view.addEventListener("keydown", (event) => {
+    if (!active || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return;
+    event.preventDefault();
+    if (event.key === "ArrowRight") cursor = Math.min(items.length, cursor + 1);
+    else cursor = Math.max(0, cursor - 1);
+    apply();
+  });
+  apply();
+}
+
 function bindSettings(main, ctx) {
   main.querySelectorAll("[data-theme-choice]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -121,6 +177,9 @@ export function bindScreen(ctx) {
   switch (ctx.route.name) {
     case "chat":
       bindChat(main, ctx);
+      break;
+    case "run":
+      bindReceipts(main);
       break;
     case "files":
       bindFiles(main, ctx);

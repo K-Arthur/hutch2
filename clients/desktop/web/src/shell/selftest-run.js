@@ -1,3 +1,5 @@
+import { buildReceipts } from "./run-receipts.js";
+
 const DELAY = 50;
 
 function wait(ms) {
@@ -175,6 +177,172 @@ export async function replayTest(api, steps) {
     tools: view.tools,
     systems: view.systems,
     cards: names,
+  };
+}
+
+export async function receiptsTest(api, steps) {
+  const data = await api.selftestData();
+  assert(data.run_id, "HUTCH_SELFTEST_RUN_ID is required for the receipts selftest");
+  const target = `#/runs/${data.run_id}`;
+  if (window.location.hash !== target) window.location.hash = target;
+  const node = await waitFor(
+    () => document.querySelector(`[data-receipts-view][data-run-id="${data.run_id}"]`),
+    15000,
+  );
+  const receipts = await waitFor(() => {
+    const value = window.hutch?.state?.data?.receipts;
+    return value?.run?.id === data.run_id ? value : null;
+  }, 15000);
+  const detail = await api.runDetail(data.run_id);
+  const store = sequence(detail);
+  const view = receipts.items.flatMap((item) => item.seqs);
+  assert(
+    JSON.stringify(view) === JSON.stringify(store),
+    `the receipts sequence ${view} does not match the store ${store}`,
+  );
+  const domItems = [...node.querySelectorAll("[data-receipt-item]")];
+  const dom = domItems.flatMap((item) => item.dataset.seqs.split(",").map(Number));
+  assert(
+    JSON.stringify(dom) === JSON.stringify(store),
+    `the rendered sequence ${dom} does not match the store ${store}`,
+  );
+  assert(
+    domItems.length === receipts.items.length,
+    `the page rendered ${domItems.length} items for ${receipts.items.length} timeline entries`,
+  );
+  steps.push(`receipts for ${data.run_id}: ${store.length} records in ${domItems.length} steps`);
+  steps.push(
+    `${receipts.summary.receipts} receipts, ${receipts.summary.missingReceipts} missing, ${receipts.summary.costRecords} cost records`,
+  );
+
+  const start = await waitFor(() => node.querySelector('[data-action="replay-start"]'));
+  start.click();
+  await wait(DELAY);
+  assert(domItems.every((item) => item.hidden), "replay did not hide the record");
+  steps.push("replay started with the whole record hidden");
+  const step = node.querySelector('[data-action="replay-step"]');
+  step.click();
+  step.click();
+  await wait(DELAY);
+  const visible = domItems.filter((item) => !item.hidden).length;
+  assert(visible === 2, `replay revealed ${visible} steps after two presses`);
+  const status = node.querySelector("[data-replay-status]")?.textContent || "";
+  assert(status.includes("step 2 of"), `replay status was "${status}"`);
+  assert(status.includes("re-executed"), "replay does not say that nothing was re-executed");
+  const stepStatus = status;
+  steps.push(`replay stepped to ${visible} of ${domItems.length} without re-executing`);
+  const all = node.querySelector('[data-action="replay-all"]');
+  all.click();
+  await wait(DELAY);
+  assert(domItems.every((item) => !item.hidden), "Show all did not restore the record");
+  steps.push("Show all restored the whole record");
+
+  window.location.hash = "#/runs";
+  await waitFor(() => node.ownerDocument.querySelector("[data-run-list]"), 10000);
+  assert(
+    document.querySelector(`a[data-run-id="${data.run_id}"]`),
+    "the run is missing from the Receipts index",
+  );
+  steps.push("the run appears in the Receipts index");
+
+  const synthetic = buildReceipts({
+    run: {
+      id: "synthetic-run",
+      state: "completed",
+      terminal: true,
+      prompt: "synthetic",
+      model: "m",
+      provider: "p",
+      backend: "b",
+      bot_id: "bot",
+      created_at: "2026-12-13T00:00:00Z",
+      ended_at: "2026-12-13T00:00:01Z",
+      stop_reason: "end_turn",
+      cost: { known: false, amount_usd: null, basis: "unknown" },
+    },
+    events: [
+      {
+        type: "run.started",
+        run_seq: 1,
+        occurred_at: "2026-12-13T00:00:00Z",
+        payload: { model: "m", provider: "p", bot_id: "bot", request_id: "req" },
+      },
+      {
+        type: "tool.proposed",
+        run_seq: 2,
+        occurred_at: "2026-12-13T00:00:00Z",
+        payload: { tool_call_id: "call-1", tool_name: "shell", raw_input: { command: "rm x" } },
+      },
+      {
+        type: "budget.tick",
+        run_seq: 3,
+        occurred_at: "2026-12-13T00:00:00Z",
+        payload: {
+          cost: {
+            pricing_available: false,
+            computed_usd: null,
+            unpriced_tokens: 10,
+            priced_tokens: 0,
+            model: "m",
+            provider: "p",
+          },
+        },
+      },
+      {
+        type: "run.ended",
+        run_seq: 4,
+        occurred_at: "2026-12-13T00:00:01Z",
+        payload: {
+          stop_reason: "end_turn",
+          ended_at: "2026-12-13T00:00:01Z",
+          content: "Done",
+          content_matches: true,
+          cost_summary: { pricing_available: false, run_total_usd: null, unpriced_tokens: 10 },
+        },
+      },
+    ],
+    unmapped: [],
+    tool_calls: [],
+  });
+  const missing = synthetic.items.find((item) => item.kind === "tool-proposed");
+  assert(missing?.receiptRef === null, "the missing-receipt action invented a receipt");
+  assert(synthetic.summary.missingReceipts === 1, "the missing receipt was not counted");
+  assert(synthetic.summary.unknownCostRecords === 1, "the unpriced cost was not counted");
+  assert(
+    synthetic.summary.totalNote.includes("unknown, not zero"),
+    `the unknown total note was "${synthetic.summary.totalNote}"`,
+  );
+  steps.push("synthetic: a missing receipt stays missing and an unpriced cost stays unknown, not zero");
+
+  return {
+    run_id: data.run_id,
+    state: receipts.summary.state,
+    terminal: receipts.summary.terminal,
+    stop_reason: receipts.summary.stopReason,
+    store_sequence: store,
+    view_sequence: view,
+    dom_sequence: dom,
+    items: receipts.items.map((item) => ({
+      seqs: item.seqs,
+      kind: item.kind,
+      type: item.type,
+      status: item.status,
+      receipt: item.receipt || null,
+      receipt_ref: item.receiptRef || null,
+      cost: item.cost || null,
+      terminal_cost: item.terminalCost || null,
+      policy: item.policy || null,
+      approval: item.approval
+        ? { request: item.approval.request, decision: item.approval.decision }
+        : null,
+    })),
+    summary: receipts.summary,
+    replay: { steps: domItems.length, visible, status: stepStatus },
+    synthetic: {
+      missing_receipts: synthetic.summary.missingReceipts,
+      unknown_cost_records: synthetic.summary.unknownCostRecords,
+      total_note: synthetic.summary.totalNote,
+    },
   };
 }
 
