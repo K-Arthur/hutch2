@@ -229,6 +229,7 @@ def status(app_data: str | Path) -> dict:
 def ui_selftest(app_data: str | Path, name: str, expect: str | None = None, timeout: float = 90.0) -> dict:
     env = os.environ.copy()
     env["HUTCH_APP_DATA"] = str(app_data)
+    env.setdefault("HUTCH_NO_DAEMON_SPAWN", "1")
     args = [str(SHELL), "--selftest", name, "--app-data", str(app_data)]
     if expect:
         args.extend(["--expect-daemon-state", expect])

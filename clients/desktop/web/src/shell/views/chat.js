@@ -1,5 +1,6 @@
 import { escapeHtml, stateMark } from "../util.js";
 import { jobLinkCard, needsPanel, statusLine } from "../rows.js";
+import { runView } from "../run-view.js";
 
 const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
@@ -56,7 +57,9 @@ function enginePanel(daemon) {
     <div class="engine-head">${stateMark("needs-you", "Needs you")}<strong>Needs you</strong></div>
     <p class="engine-copy">${escapeHtml(engineCopy(daemon))}</p>
     <div class="engine-row">
-      <button class="row-action" type="button" disabled title="Engine control arrives with the daemon service">Restart</button>
+      <button class="row-action" type="button" data-action="engine-restart"${
+        daemon.channel === false ? " disabled" : ""
+      }>Restart</button>
       <div class="engine-row-main">
         <span class="engine-title">Restart the engine</span>
         <span class="engine-subtitle">${escapeHtml(daemon.detail)}</span>
@@ -69,7 +72,11 @@ function enginePanel(daemon) {
         <span class="engine-subtitle">The last recorded reason is kept, with its log tail.</span>
       </div>
     </div>
-    <p class="engine-note">This build reports engine state only. Engine control arrives with the daemon service.</p>
+    <p class="engine-note">${
+      daemon.channel === false
+        ? "The engine service is unreachable. Start the Hutch service to control the engine."
+        : "Restarting starts the local engine through the Hutch service. Your chats, files and rules stay on this computer."
+    }</p>
     <dialog class="engine-dialog" data-engine-dialog>
       <h2>Why did it stop?</h2>
       ${why}
@@ -81,17 +88,19 @@ function enginePanel(daemon) {
   </section>`;
 }
 
-function composer(chat, daemon, down) {
+function composer(chat, daemon, down, busy) {
   const assistant = chat.assistant;
   const placeholder = down
     ? "The engine is stopped. Restart it to keep going."
-    : chat.summary.kind === "main"
-      ? "Ask Hutch anything, or hand it a job"
-      : `Ask ${assistant.name} for something, or reply…`;
+    : busy
+      ? "Hutch is working. Stop the run above to ask again."
+      : chat.summary.kind === "main"
+        ? "Ask Hutch anything"
+        : `Ask ${assistant.name} for something, or reply…`;
   return `<hutch-composer assistant="${escapeHtml(assistant.name)}" resident="${escapeHtml(
     assistant.resident,
   )}" state="${escapeHtml(assistant.state)}" model="GPT-5" mode="Hybrid" cap="$0.50 cap"
-    placeholder="${escapeHtml(placeholder)}"${down ? " disabled" : ""}></hutch-composer>`;
+    placeholder="${escapeHtml(placeholder)}"${down || busy ? " disabled" : ""}></hutch-composer>`;
 }
 
 export function renderChat(data) {
@@ -99,14 +108,16 @@ export function renderChat(data) {
   const messages = chat.messages.map((message) => renderMessage(message, chat, chats, daemon)).join("");
   const down = ENGINE_DOWN.has(daemon.state);
   const main = chat.summary.kind === "main";
+  const busy = runView.isActive() && runView.chatId === chat.summary.id;
   return `<section class="chat-view" data-chat-id="${escapeHtml(chat.summary.id)}">
     <div class="chat-thread">
       <div class="chat-column">
         <div class="chat-date">Today</div>
         ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
+        <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
         ${main && down ? `<div data-engine-slot>${enginePanel(daemon)}</div>` : ""}
       </div>
     </div>
-    <div class="composer-wrap">${composer(chat, daemon, down)}</div>
+    <div class="composer-wrap">${composer(chat, daemon, down, busy)}</div>
   </section>`;
 }

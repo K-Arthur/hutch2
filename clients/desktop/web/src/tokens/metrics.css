@@ -68,4 +68,5 @@
   --shell-rail-width: 300px;
   --shell-files-width: 900px;
   --shell-pad: var(--space-24);
+  --tool-output-max-height: 180px;
 }

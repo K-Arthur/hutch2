@@ -1,4 +1,7 @@
+mod channel;
 mod commands;
+mod commands_run;
+mod daemon_service;
 mod fixtures;
 mod frame;
 mod paths;
@@ -9,7 +12,7 @@ mod status;
 use fixtures::FixtureStore;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub struct AppState {
@@ -17,6 +20,9 @@ pub struct AppState {
     pub app_data: PathBuf,
     pub selftest: Option<String>,
     pub expect_daemon_state: Option<String>,
+    pub channel: Mutex<Option<channel::DaemonClient>>,
+    pub service: Mutex<Option<daemon_service::DaemonService>>,
+    pub run_stream: Mutex<Option<commands_run::RunStream>>,
 }
 
 fn main() {
@@ -65,12 +71,15 @@ fn build_state(args: &[String], app_data: &Path) -> AppState {
         app_data: app_data.to_path_buf(),
         selftest: arg_value(args, "--selftest"),
         expect_daemon_state: arg_value(args, "--expect-daemon-state"),
+        channel: Mutex::new(None),
+        service: Mutex::new(None),
+        run_stream: Mutex::new(None),
     }
 }
 
 fn run_app(state: AppState, app_data: PathBuf) {
     let selftest = state.selftest.clone();
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::daemon_status,
@@ -92,6 +101,14 @@ fn run_app(state: AppState, app_data: PathBuf) {
             commands::selftest_data,
             commands::selftest_report,
             commands::shell_first_frame,
+            commands_run::daemon_start,
+            commands_run::daemon_stop,
+            commands_run::create_run,
+            commands_run::cancel_run,
+            commands_run::run_detail,
+            commands_run::subscribe_run,
+            commands_run::unsubscribe_run,
+            commands_run::selftest_drop_run_stream,
         ])
         .setup(move |app| {
             frame::log("app: setup");
@@ -101,18 +118,28 @@ fn run_app(state: AppState, app_data: PathBuf) {
             {
                 let _ = window.hide();
             }
-            spawn_status_poll(app.handle().clone(), app_data.clone());
+            spawn_status_poll(app.handle().clone());
+            start_channel(app.handle().clone(), app_data.clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Hutch");
+        .build(tauri::generate_context!())
+        .expect("error while building Hutch");
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            let state = handle.state::<AppState>();
+            commands_run::shutdown(&state);
+        }
+    });
 }
 
-fn spawn_status_poll(handle: AppHandle, app_data: PathBuf) {
+fn spawn_status_poll(handle: AppHandle) {
     std::thread::spawn(move || {
         let mut last: Option<String> = None;
         loop {
-            let view = status::read_status(&app_data);
+            let view = {
+                let state = handle.state::<AppState>();
+                commands_run::daemon_view(&state)
+            };
             let encoded = serde_json::to_string(&view).unwrap_or_default();
             if last.as_deref() != Some(encoded.as_str()) {
                 let _ = handle.emit("daemon-status", &view);
@@ -121,6 +148,58 @@ fn spawn_status_poll(handle: AppHandle, app_data: PathBuf) {
             std::thread::sleep(Duration::from_secs(1));
         }
     });
+}
+
+fn start_channel(app: AppHandle, app_data: PathBuf) {
+    std::thread::spawn(move || {
+        if let Ok(url) = std::env::var("HUTCH_DAEMON_URL") {
+            let token = std::env::var("HUTCH_CHANNEL_TOKEN").unwrap_or_default();
+            attach_client(&app, channel::DaemonClient::new(url, token));
+            return;
+        }
+        if std::env::var("HUTCH_NO_DAEMON_SPAWN").is_ok() {
+            return;
+        }
+        match daemon_service::DaemonService::start(&app_data) {
+            Ok(service) => {
+                let client = service.client();
+                {
+                    let state = app.state::<AppState>();
+                    if let Ok(mut slot) = state.service.lock() {
+                        *slot = Some(service);
+                    }
+                }
+                attach_client(&app, client);
+            }
+            Err(error) => eprintln!("hutch desktop: {error}"),
+        }
+    });
+}
+
+fn attach_client(app: &AppHandle, client: channel::DaemonClient) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        match client.status() {
+            Ok(_) => {
+                let view = {
+                    let state = app.state::<AppState>();
+                    if let Ok(mut slot) = state.channel.lock() {
+                        *slot = Some(client);
+                    }
+                    commands_run::daemon_view(&state)
+                };
+                let _ = app.emit("daemon-status", &view);
+                return;
+            }
+            Err(error) => {
+                if Instant::now() >= deadline {
+                    eprintln!("hutch desktop: the engine service did not answer: {error}");
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
 }
 
 fn arg_value(args: &[String], flag: &str) -> Option<String> {
@@ -137,4 +216,6 @@ fn print_help() {
     println!("  hutch-desktop --selftest NAME [--expect-daemon-state STATE] [--app-data PATH]");
     println!();
     println!("Fixture modes: HUTCH_FIXTURES=empty clears feed, updates, files and routines.");
+    println!("Channel: HUTCH_DAEMON_URL + HUTCH_CHANNEL_TOKEN attach to a running service;");
+    println!("         HUTCH_NO_DAEMON_SPAWN=1 keeps the status-file fallback.");
 }

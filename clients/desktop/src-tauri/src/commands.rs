@@ -4,7 +4,6 @@ use crate::fixtures::{
 };
 use crate::search as search_engine;
 use crate::selftest;
-use crate::status::{self, DaemonView};
 use serde_json::{Value, json};
 use std::sync::{MutexGuard, PoisonError};
 use tauri::{AppHandle, State};
@@ -17,8 +16,8 @@ fn store(state: &AppState) -> Result<MutexGuard<'_, FixtureStore>, String> {
 }
 
 #[tauri::command]
-pub fn daemon_status(state: State<'_, AppState>) -> DaemonView {
-    status::read_status(&state.app_data)
+pub fn daemon_status(state: State<'_, AppState>) -> Value {
+    crate::commands_run::daemon_view(&state)
 }
 
 #[tauri::command]
@@ -155,6 +154,7 @@ pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
         "private_title": private_title,
         "queries": queries,
         "ask": store.selftest_ask(),
+        "run_id": std::env::var("HUTCH_SELFTEST_RUN_ID").ok(),
     }))
 }
 

@@ -22,6 +22,8 @@ mod config;
 
 pub(crate) use child::{kill_current, spawn_child_locked, wait_for_child_gone};
 
+pub(crate) type InboundObserver = Arc<dyn Fn(&str) + Send + Sync>;
+
 pub(crate) struct Shared {
     pub config: SupervisorConfig,
     pub inner: Mutex<Tracker>,
@@ -34,6 +36,7 @@ pub(crate) struct Shared {
     pub operation: Mutex<()>,
     pub log: LogFile,
     pub store: Arc<Store>,
+    pub inbound: Mutex<Option<InboundObserver>>,
     pub shutdown: AtomicBool,
 }
 
@@ -56,7 +59,19 @@ impl Shared {
             operation: Mutex::new(()),
             log,
             store,
+            inbound: Mutex::new(None),
             shutdown: AtomicBool::new(false),
+        }
+    }
+
+    pub fn set_inbound_observer(&self, observer: Option<InboundObserver>) {
+        *lock(&self.inbound) = observer;
+    }
+
+    pub fn observe_inbound(&self, line: &str) {
+        let observer = lock(&self.inbound).clone();
+        if let Some(observer) = observer {
+            observer(line);
         }
     }
 }
@@ -215,6 +230,7 @@ fn deliver(shared: &Arc<Shared>, id: u64, result: Option<Json>, error: Option<Rp
 }
 
 pub(crate) fn handle_incoming(shared: &Arc<Shared>, line: &str) {
+    shared.observe_inbound(line);
     match acp::parse_message(line) {
         Ok(AcpMessage::Response { id, result, error }) => deliver(shared, id, result, error),
         Ok(_) => {}

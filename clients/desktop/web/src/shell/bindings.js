@@ -1,6 +1,9 @@
 import { setTheme } from "./theme.js";
 import { renderFileResults } from "./views/files.js";
 import { searchBody } from "./views/search.js";
+import { runView } from "./run-view.js";
+
+const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
 function debounce(callback, wait) {
   let timer = 0;
@@ -12,13 +15,31 @@ function debounce(callback, wait) {
 
 function bindChat(main, ctx) {
   const composer = main.querySelector("hutch-composer");
+  const chat = ctx.data.chat;
+  runView.bind({
+    api: ctx.api,
+    chat,
+    assistant: chat.assistant,
+    onUpdate: (html, active) => {
+      const slot = main.querySelector("[data-run-slot]");
+      if (slot) slot.innerHTML = html;
+      if (!composer) return;
+      const down = ENGINE_DOWN.has(ctx.data.daemon.state);
+      if (active || down) composer.setAttribute("disabled", "");
+      else composer.removeAttribute("disabled");
+    },
+  });
   composer?.addEventListener("hutch-composer-send", async (event) => {
     try {
-      await ctx.api.sendMessage(ctx.data.chat.summary.id, event.detail.text);
-      await ctx.refreshAll();
+      const run = await ctx.api.createRun(chat.assistant.id, event.detail.text);
+      await runView.begin(run, event.detail.text);
     } catch (error) {
       ctx.showError(error);
     }
+  });
+  main.addEventListener("click", (event) => {
+    const node = event.composedPath().find((item) => item?.dataset?.action === "stop-run");
+    if (node) runView.cancel();
   });
 }
 

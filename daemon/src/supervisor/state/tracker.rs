@@ -127,6 +127,21 @@ impl Tracker {
         }
     }
 
+    pub fn run_finished(&mut self, run_id: &str, state: RunState) {
+        let Some(index) = self.runs.iter().position(|run| run.run_id == run_id) else {
+            return;
+        };
+        if let Some(run) = self.runs.get_mut(index)
+            && !run.state.is_terminal()
+        {
+            run.state = state;
+            run.ended_at = Some(now_rfc3339());
+        }
+        if self.active_run == Some(index) {
+            self.active_run = None;
+        }
+    }
+
     pub fn active_run(&self) -> Option<&RunRecord> {
         self.active_run.and_then(|index| self.runs.get(index))
     }

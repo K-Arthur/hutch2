@@ -6,6 +6,7 @@ import { renderSidebar, renderTopbar, shellSkeleton } from "./layout.js";
 import { loadScreen } from "./screens.js";
 import { bindScreen } from "./bindings.js";
 import { emptyState } from "./rows.js";
+import { runView } from "./run-view.js";
 import { escapeHtml } from "./util.js";
 
 const state = {
@@ -190,6 +191,10 @@ function bindGlobalClicks() {
     else if (action === "why-engine") {
       const dialog = main()?.querySelector("[data-engine-dialog]");
       if (dialog?.showModal) dialog.showModal();
+    } else if (action === "engine-restart") {
+      api.daemonStart().then((view) => applyDaemon(view)).catch(showError);
+    } else if (action === "engine-stop") {
+      api.daemonStop().then((view) => applyDaemon(view)).catch(showError);
     }
   });
 }
@@ -289,6 +294,9 @@ async function boot() {
     if (state.route.name === "gallery") renderRoute();
   });
   api.onDaemon((view) => applyDaemon(view)).catch((error) => showError(error));
+  api.onRunRecord((record) => runView.onRecord(record)).catch((error) => showError(error));
+  api.onRunState((state) => runView.onState(state)).catch((error) => showError(error));
+  api.onRunError((error) => runView.onError(error)).catch((error) => showError(error));
   sendFirstFrame();
   window.addEventListener("hashchange", onHashChange);
   try {
@@ -300,7 +308,7 @@ async function boot() {
   } catch (error) {
     showError(error);
   }
-  window.hutch = { state, api, setTheme, navigate };
+  window.hutch = { state, api, runView, setTheme, navigate };
 }
 
 boot();
