@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 mod acp;
+mod approvals;
 mod install;
 mod lifecycle;
 mod logs;
@@ -23,6 +24,8 @@ pub use pin::Pin;
 
 pub type InboundObserver = Arc<dyn Fn(&str) + Send + Sync>;
 pub use state::{DaemonState, Failure, FailureKind, IntendedState, RunRecord, RunState, Status};
+
+use crate::policy::PolicyGate;
 
 use logs::LogFile;
 use pin::PinError;
@@ -159,6 +162,7 @@ pub enum SupervisorError {
         message: String,
     },
     Store(String),
+    Policy(String),
     StopFailed {
         message: String,
     },
@@ -208,6 +212,7 @@ impl fmt::Display for SupervisorError {
             Self::State(message) => write!(formatter, "supervisor state error: {message}"),
             Self::Acp { message } => write!(formatter, "ACP error: {message}"),
             Self::Store(message) => write!(formatter, "transcript store: {message}"),
+            Self::Policy(message) => write!(formatter, "policy: {message}"),
             Self::StopFailed { message } => write!(formatter, "stop failed: {message}"),
             Self::Config(message) => write!(formatter, "invalid supervisor config: {message}"),
         }
@@ -269,9 +274,12 @@ impl Supervisor {
         })?;
         let installed = install::read_installed(&config.app_data)?;
         let tracker = Tracker::new(config.max_restarts, installed);
-        let store = crate::store::Store::open(paths::transcript_path(&config.app_data))
-            .map_err(|error| SupervisorError::Store(error.to_string()))?;
-        let shared = Arc::new(runtime::Shared::new(config, tracker, log, Arc::new(store)));
+        let store = Arc::new(
+            crate::store::Store::open(paths::transcript_path(&config.app_data))
+                .map_err(|error| SupervisorError::Store(error.to_string()))?,
+        );
+        let policy = Arc::new(PolicyGate::open(&config.app_data, Arc::clone(&store)));
+        let shared = Arc::new(runtime::Shared::new(config, tracker, log, store, policy));
         {
             let mut state = runtime::lock(&shared.inner);
             runtime::persist_locked(&shared, &mut state);

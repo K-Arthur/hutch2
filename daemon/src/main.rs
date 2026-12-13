@@ -23,6 +23,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "run" => cli::store::run(rest),
         "rollups" => cli::store::rollups(rest),
         "replay" => cli::store::replay(rest),
+        "policy" => cli::policy::run(rest),
         "status" => cli::commands::status(rest),
         "logs" => cli::commands::logs(rest),
         "version" => {
@@ -69,6 +70,9 @@ Commands:
   replay --fixture PATH [--app-data PATH] [--json]
       Replay the S0.4 parsed transcript through a fresh store and report.
       With --app-data the replayed store is kept there for runs/run/rollups.
+  policy <check|decide|queue> [...]
+      Evaluate ACP permission requests through the real C2 engine, apply a
+      decision to a parked approval, or print the approval queue.
   status [--app-data PATH] [--json]
       Print the supervisor state file.
   logs [--app-data PATH] [--lines N]

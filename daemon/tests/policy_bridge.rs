@@ -1,0 +1,118 @@
+use hutch_daemon::json::{self, Json};
+use hutch_daemon::policy::bridge::{acp_response, action_from_permission, parse_permission};
+use hutch_policy::{ActionClass, Decision, TargetKind};
+
+fn permission(summary: &str) -> Json {
+    Json::object(vec![
+        ("sessionId", Json::string("sess-1")),
+        (
+            "options",
+            Json::Array(vec![
+                Json::object(vec![
+                    ("kind", Json::string("allow_once")),
+                    ("optionId", Json::string("allow-once")),
+                ]),
+                Json::object(vec![
+                    ("kind", Json::string("allow_always")),
+                    ("optionId", Json::string("allow-always")),
+                ]),
+                Json::object(vec![
+                    ("kind", Json::string("reject_once")),
+                    ("optionId", Json::string("reject-once")),
+                ]),
+            ]),
+        ),
+        (
+            "toolCall",
+            Json::object(vec![
+                ("toolCallId", Json::string("approval-1")),
+                (
+                    "rawInput",
+                    Json::object(vec![("tool", Json::string("http_request"))]),
+                ),
+                (
+                    "content",
+                    Json::Array(vec![Json::object(vec![(
+                        "content",
+                        Json::object(vec![("text", Json::string(summary))]),
+                    )])]),
+                ),
+            ]),
+        ),
+    ])
+}
+
+#[test]
+fn reads_the_thin_acp_payload() {
+    let parsed = parse_permission(&permission("method: POST, url: http://127.0.0.1:8080/send"))
+        .expect("permission");
+    assert_eq!(parsed.tool, "http_request");
+    assert_eq!(parsed.source_approval_id, "approval-1");
+    assert_eq!(
+        parsed.summary,
+        "method: POST, url: http://127.0.0.1:8080/send"
+    );
+    assert!(!parsed.summary_truncated);
+    assert_eq!(parsed.option_ids[0], "allow-once");
+}
+
+#[test]
+fn a_posting_http_request_is_a_send() {
+    let parsed = parse_permission(&permission("method: POST, url: http://127.0.0.1:8080/send"))
+        .expect("permission");
+    let action = action_from_permission(&parsed, "send a note");
+    assert_eq!(action.class, ActionClass::Send);
+    assert_eq!(action.target.kind, TargetKind::Url);
+    assert_eq!(action.target.value, "http://127.0.0.1:8080/send");
+}
+
+#[test]
+fn responses_use_the_acp_option_ids() {
+    let parsed = parse_permission(&permission("method: POST, url: http://127.0.0.1:8080/send"))
+        .expect("permission");
+    let response =
+        acp_response(Decision::Allow, &parsed.option_ids, &parsed.option_kinds).expect("response");
+    assert_eq!(
+        response
+            .get("outcome")
+            .and_then(|value| value.get("optionId"))
+            .and_then(Json::as_str),
+        Some("allow-once")
+    );
+    let denied =
+        acp_response(Decision::Deny, &parsed.option_ids, &parsed.option_kinds).expect("denied");
+    assert_eq!(
+        denied
+            .get("outcome")
+            .and_then(|value| value.get("optionId"))
+            .and_then(Json::as_str),
+        Some("reject-once")
+    );
+}
+
+#[test]
+fn truncated_summaries_are_flagged() {
+    let summary = "x".repeat(80);
+    let parsed = parse_permission(&permission(&summary)).expect("permission");
+    assert!(parsed.summary_truncated);
+}
+
+#[test]
+fn a_shell_summary_is_a_command_target() {
+    let parsed = parse_permission(&json::parse(
+        r#"{
+          "options": [{"kind": "allow_once", "optionId": "allow-once"}, {"kind": "reject_once", "optionId": "reject-once"}],
+          "toolCall": {
+            "toolCallId": "approval-2",
+            "rawInput": {"tool": "shell"},
+            "content": [{"content": {"text": "approved: false, command: rm -f disposable.txt"}}]
+          }
+        }"#,
+    )
+    .expect("json"))
+    .expect("permission");
+    let action = action_from_permission(&parsed, "delete a file");
+    assert_eq!(action.class, ActionClass::Delete);
+    assert_eq!(action.target.kind, TargetKind::Command);
+    assert_eq!(action.target.value, "rm -f disposable.txt");
+}
