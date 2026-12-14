@@ -1,12 +1,12 @@
 {
-  "contract_version": "1.0.0",
+  "contract_version": "1.1.0",
   "generated_from": "figma",
   "source": {
     "file": "Hutch — Design Foundation",
-    "token_source": "DESIGN.md v1 snapshot",
+    "token_source": "Figma frozen v1 export (S2.1)",
     "regenerated_by": "S2.1"
   },
-  "snapshot_note": "Values are the DESIGN.md v1 snapshot the Figma foundation was built from. The Figma export was not available to S1.2, so light-mode values are provisional. S2.1 regenerates values from the finished Figma file; names, modes, resident keys and state names do not change.",
+  "snapshot_note": "Values are the frozen Figma v1 set S2.1 generated the code tokens from (evidence: clients/desktop/design/evidence/token-diff.md), recorded here by the C5 v1.1 amendment. Names, modes, resident keys and state names are unchanged.",
   "modes": ["dark", "light"],
   "color": {
     "dark": {
@@ -36,83 +36,84 @@
       "error": "#f87171"
     },
     "light": {
-      "primary": "#047857",
-      "primary-ink": "#ffffff",
-      "primary-deep": "#065f46",
-      "surface-ground": "#f4f4f5",
-      "surface-panel": "#ffffff",
-      "surface-raised": "#fafafa",
-      "surface-sidebar": "#ebebed",
-      "surface-sunken": "#e4e4e7",
-      "bubble-user": "#e4e4e7",
+      "primary": "#066a4b",
+      "primary-ink": "#f7faf5",
+      "primary-deep": "#04553b",
+      "surface-ground": "#eceee6",
+      "surface-panel": "#f5f6f0",
+      "surface-raised": "#fafbf6",
+      "surface-sidebar": "#e3e6dc",
+      "surface-sunken": "#e1e4da",
+      "bubble-user": "#dfe4d6",
       "selection": "rgba(37, 99, 235, 0.18)",
-      "line": "rgba(0, 0, 0, 0.08)",
-      "line-strong": "rgba(0, 0, 0, 0.14)",
-      "edge": "rgba(0, 0, 0, 0.38)",
-      "border-emphasis": "rgba(0, 0, 0, 0.22)",
-      "hairline-top": "rgba(0, 0, 0, 0.06)",
-      "track": "rgba(0, 0, 0, 0.10)",
-      "text-primary": "#18181b",
-      "text-secondary": "#52525b",
-      "text-tertiary": "#71717a",
-      "focus": "#2563eb",
+      "line": "rgba(22,33,28,0.10)",
+      "line-strong": "rgba(22,33,28,0.17)",
+      "edge": "rgba(22,33,28,0.56)",
+      "border-emphasis": "rgba(22,33,28,0.26)",
+      "hairline-top": "rgba(255,255,255,0.60)",
+      "track": "rgba(22,33,28,0.10)",
+      "text-primary": "#141c18",
+      "text-secondary": "#46504a",
+      "text-tertiary": "#5d6761",
+      "focus": "#1d4ed8",
       "focus-ink": "#ffffff",
-      "success": "#047857",
-      "warning": "#b45309",
-      "error": "#b91c1c"
+      "success": "#066a4b",
+      "warning": "#9a4a04",
+      "error": "#b42341"
     }
   },
   "typography": {
     "fonts": {
       "sans": "Geist",
-      "mono": "Geist Mono"
+      "mono": "Geist Mono",
+      "site": "Barlow Semi Condensed"
     },
     "styles": {
       "display": {
         "fontFamily": "Geist",
-        "fontSize": "clamp(1.75rem, 3vw, 2.25rem)",
+        "fontSize": "40px",
         "fontWeight": 700,
-        "lineHeight": 1.12,
-        "letterSpacing": "-0.035em"
+        "lineHeight": 1.15,
+        "letterSpacing": "-0.02em"
       },
       "page-title": {
         "fontFamily": "Geist",
-        "fontSize": "1.5rem",
+        "fontSize": "28px",
         "fontWeight": 700,
-        "lineHeight": 1.25,
+        "lineHeight": 1.2,
         "letterSpacing": "-0.02em"
       },
       "section-title": {
         "fontFamily": "Geist",
-        "fontSize": "1.125rem",
-        "fontWeight": 650,
-        "lineHeight": 1.25,
-        "letterSpacing": "-0.02em"
+        "fontSize": "20px",
+        "fontWeight": 600,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.01em"
       },
       "body": {
         "fontFamily": "Geist",
-        "fontSize": "1rem",
+        "fontSize": "14px",
         "fontWeight": 400,
-        "lineHeight": 1.55,
+        "lineHeight": 1.5,
         "letterSpacing": "normal"
       },
       "reading": {
         "fontFamily": "Geist",
-        "fontSize": "1.0625rem",
+        "fontSize": "16px",
         "fontWeight": 400,
-        "lineHeight": 1.65,
+        "lineHeight": 1.5,
         "letterSpacing": "normal"
       },
       "label": {
         "fontFamily": "Geist",
-        "fontSize": "0.875rem",
-        "fontWeight": 650,
+        "fontSize": "14px",
+        "fontWeight": 500,
         "lineHeight": 1.4,
         "letterSpacing": "normal"
       },
       "caption": {
         "fontFamily": "Geist",
-        "fontSize": "0.75rem",
+        "fontSize": "12px",
         "fontWeight": 400,
         "lineHeight": 1.45,
         "letterSpacing": "normal"
@@ -126,9 +127,9 @@
       },
       "mono": {
         "fontFamily": "Geist Mono",
-        "fontSize": "0.8125rem",
+        "fontSize": "12px",
         "fontWeight": 400,
-        "lineHeight": 1.5,
+        "lineHeight": 1.45,
         "letterSpacing": "normal"
       }
     }
@@ -148,7 +149,7 @@
     "control": "8px",
     "panel": "12px",
     "chat": "20px",
-    "chip": "100px",
+    "chip": "999px",
     "circle": "50%"
   },
   "motion": {
@@ -256,7 +257,6 @@
       "width": "2px",
       "offset": "2px",
       "shape": "circle",
-      "track": "line-strong",
       "text_label_required": true,
       "driven_by": "transcript_run_state",
       "rules": [

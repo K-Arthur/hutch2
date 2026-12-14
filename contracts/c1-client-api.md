@@ -1,6 +1,6 @@
-# C1 — Client API contract (v1)
+# C1 — Client API contract (v1.1)
 
-Status: v1, frozen for Phase 1. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
+Status: v1.1, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
 
 ## What this contract is
@@ -56,6 +56,11 @@ on creation.
 | `completed` | terminal prompt response, `stop_reason: end_turn` | yes |
 | `failed` | terminal error or backend failure | yes |
 | `cancelled` | terminal prompt response after a cancel | yes |
+| `interrupted` | daemon process ended before the prompt response: `stop_reason: error` and `source.ref: supervisor:interrupted` | yes |
+
+`interrupted` is derived from the terminal `run.ended` record, not a new stop
+reason: S1.4 stores that pair and S2.3 renders it. An intended stop is
+`cancelled`; a crash, failed health check or unexpected exit is `interrupted`.
 
 The prompt response is the run's terminal signal. A cancel acknowledgement is not
 completion: `POST /v1/runs/{run_id}/cancel` returns `202` with state `cancelling`
@@ -82,6 +87,28 @@ source (S0.3, S0.4), so C1 gives approvals their own queue and decision
 endpoints. A pending approval changes the run to `waiting_approval`; the run event
 stream does not carry `approval.requested` or `approval.decided`. The transcript
 endpoint does carry them after the fact, because C3 stores them.
+
+## Daemon control
+
+The desktop shell also drives the engine through four additive control routes.
+They are contracted surface now, not daemon internals.
+
+| Route | Meaning | Success |
+|---|---|---|
+| `GET /v1/daemon/status` | supervisor state, intended state, pid, failure and restart count | `200` `DaemonStatus` |
+| `POST /v1/daemon/start` | start the engine; a restart is this route while stopped or crashed | `200` `DaemonStatus`; `409` `already_running`; `502` `start_failed` |
+| `POST /v1/daemon/stop` | request an intended stop | `200` `DaemonStatus`; `502` `stop_failed` |
+| `POST /v1/daemon/shutdown` | stop and end the channel process, used on shell exit | `200` `{stopped: true}` |
+
+There is no separate `restart` route in v1: the desktop Restart action calls
+`POST /v1/daemon/start`, and a running engine answers `already_running`.
+`DaemonStatus.state` is one of `running`, `starting`, `unreachable`, `stopping`,
+`crashed` or `stopped`; `intended` is `running` or `stopped`. A failed stop is
+never hidden: the supervisor records the `stop_failed` failure and the next
+status reports it. Every route requires the same bearer token; `status` has no
+body. Clients send the `Idempotency-Key` on the mutating control routes as the
+common rule requires, but supervisor state is the authority: a repeated `start`
+while running returns `already_running`, not a cached first response.
 
 ## Approvals
 
@@ -112,6 +139,12 @@ a standing rule only through C2's rules: scope, expiry, use counter, and no
 standing rule for the barred classes. The decision response returns the approval
 with its new state; the run resumes only after the decision is recorded.
 
+C3's `approval.requested` now also carries the policy reason and decision id, and
+its park time is explicit. The C1 `Approval` object already carries
+`requested_at` but does not yet expose the two policy fields. This amendment does
+not silently add them; S2.4's approvals inbox needs them and the follow-up is
+named in the PR.
+
 ## Budgets and cost
 
 `GET /v1/budgets` and the budget fields on a run expose costs Hutch computes
@@ -128,11 +161,23 @@ state is `mismatch`.
 
 ## Transcripts
 
-`GET /v1/runs/{run_id}/transcript` returns the append-only C3 records for the run:
-mapped events and explicit `unmapped` entries, in store sequence. The live event
+`GET /v1/runs/{run_id}/transcript` returns the C1 projection of the append-only
+C3 records for the run: mapped events as `TranscriptEvent` (`seq` is the store
+sequence) and explicit `unmapped` entries, in store sequence. The live event
 stream is a convenience view of the same records minus approval events; the
 transcript endpoint is the audit view. An event that cannot be mapped is never
 dropped (S0.4), and a client must render the unmapped count rather than hide it.
+
+`GET /v1/runs/{run_id}/detail` returns the joined shape S1.4 exposes and S2.3
+and S2.5 consume: `run`, the full `events` and `unmapped` C3 records,
+`tool_calls` joined to their approvals and receipts by sequence, and
+`next_cursor`. The join is `run_id` + sequence + tool name; `correlation` is
+`sequence`, and approval ids are never compared to tool-call ids (S0.4). The
+receipt on the join is an association summary: its `run_seq` points at the full
+unified receipt in the events array, where command, target, output and recorded
+time are read. `run_cap_usd` is the per-run cap in force when known; S2.5 found
+the daemon does not expose it yet, so it is optional until S2.6's spend work
+wires it.
 
 ## Settings
 
@@ -157,9 +202,11 @@ never writes a policy or provider shape directly.
 
 ## Change rules
 
-C1 is `/v1` from day one. After Phase 1 starts, a change needs a note in the PR, a
-version bump where the version is visible to clients, and the board told so every
-client and relay lane knows. Additive fields may land in `/v1` only when an old
-client can ignore them and remain correct; anything else takes `/v2` and a
+C1 is `/v1` from day one; the contract document is version `1.1.0`. The v1.1
+amendment is additive: the `interrupted` state, the joined run-detail route and
+the daemon control routes. After Phase 1 starts, a change needs a note in the
+PR, a version bump where the version is visible to clients, and the board told so
+every client and relay lane knows. Additive fields may land in `/v1` only when an
+old client can ignore them and remain correct; anything else takes `/v2` and a
 migration note. The approval field set is not additive-by-accident: dropping
 `command`, `summary_truncated` or `cost_so_far` is a breaking change.

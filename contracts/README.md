@@ -6,15 +6,26 @@ what code is built against. Not here: implementations.
 
 | Contract | Prose | Machine file | Version |
 |---|---|---|---|
-| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.0.0` |
-| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.0.0` |
-| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.0.0` |
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.1.0` |
+| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.1.0` |
+| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.1.0` |
 | C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.0.0` |
-| C5 Design tokens | [c5-design-tokens.md](./c5-design-tokens.md) | [c5-design-tokens.json](./c5-design-tokens.json) (token values) | `1.0.0` |
+| C5 Design tokens | [c5-design-tokens.md](./c5-design-tokens.md) | [c5-design-tokens.json](./c5-design-tokens.json) (token values) | `1.1.0` |
 
 C5's machine file is the token value document, not a JSON Schema: the values are
 the artifact every surface consumes, and the shape and rules are fixed in its
 prose. C1, C2, C3 and C4 are validators the code and tests build against.
+
+## v1.1 amendment (December 13, 2026)
+
+C1, C2, C3 and C5 were amended to v1.1 before S1.6, ratifying what S1.4, S1.5,
+S2.3 and S2.5 shipped. C1 gains the interrupted state, the joined run detail and
+the daemon control routes. C3 gains four event types (interruption, policy
+decision, approval expiry and withdrawal), the policy fields on
+`approval.requested`, tool argument provenance, session-scoped unmapped records
+and a settled `expires_at` source. C2 gains day and class spend and the tier
+coverage rule. C5 refreshes to the frozen Figma v1 values. C4 is untouched. The
+changes are additive for readers: existing records remain valid.
 
 ## Change rules
 

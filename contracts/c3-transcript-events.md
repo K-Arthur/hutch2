@@ -1,6 +1,6 @@
-# C3 — Transcript event contract (v1)
+# C3 — Transcript event contract (v1.1)
 
-Status: v1, frozen for Phase 1. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
+Status: v1.1, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
 Owner: Lane A. Consumers: transcript store (S1.4), policy engine, approvals
 service, clients, spend rollups.
 
@@ -13,9 +13,11 @@ has required fields; a record that cannot be mapped is written as an explicit
 
 The event types are fixed: `run.started`, `tool.proposed`, `approval.requested`,
 `approval.decided`, `tool.executed`, `receipt.stored`, `budget.tick`,
-`run.ended`. Adding an event type, or a required field to one, is a contract
-change. Migrations are additive: a new field is optional with a documented
-default, and a reader must ignore fields it does not know.
+`run.ended`, and the v1.1 additions `run.interrupted`, `policy.decision`,
+`approval.expired` and `approval.withdrawn`. Adding an event type, or a required
+field to one, is a contract change. Migrations are additive: a new field is
+optional with a documented default, and a reader must ignore fields it does not
+know. A `1.0.0` record remains valid; new writers write `schema_version: 1.1.0`.
 
 ## Why JSON Schema
 
@@ -29,11 +31,12 @@ event or one explicit unmapped record.
 Every event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0` for this contract.
+- `schema_version`: `1.0.0` on records written before the v1.1 amendment and
+  `1.1.0` on new records; a reader accepts both.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
-- `type`: one of the eight event types.
+- `type`: one of the twelve event types.
 - `occurred_at` and `recorded_at`: source time and store time.
 - `source`: `kind` (`acp`, `zeroclaw_ledger`, `hutch`, `client`, `provider`),
   a source `ref`, and the source sequence or direction when known.
@@ -50,13 +53,17 @@ vs `session/close`) are mapped by the daemon, not encoded in C3.
 | Type | Required payload fields |
 |---|---|
 | `run.started` | prompt, bot_id, backend, provider, model, routing (fallback chain and index), request_id, turn |
-| `tool.proposed` | tool_call_id, tool_name, raw_input (full arguments), status, proposed_at |
-| `approval.requested` | approval_id, source_approval_id, correlated_tool_call_id, action, target, command, summary, summary_truncated, cost_so_far, options, expires_at |
+| `tool.proposed` | tool_call_id, tool_name, raw_input (full arguments), status, approval_id, proposed_at; optional args_source, args_source_seq when the source split the proposal |
+| `approval.requested` | approval_id, source_approval_id, correlated_tool_call_id, action, target, command, summary, summary_truncated, cost_so_far, options, expires_at; optional policy_reason, decision_id, requested_at |
 | `approval.decided` | approval_id, decision, option_id, decided_by, decided_at, standing_rule_id |
 | `tool.executed` | tool_call_id, tool_name, status, started_at, ended_at, result, embedded receipt |
 | `receipt.stored` | receipt (standalone denial receipt) |
 | `budget.tick` | cost record, run total, session total |
 | `run.ended` | stop_reason, content, chunk_count, content_matches, ended_at, cost summary, terminal |
+| `run.interrupted` | detail, ended_at |
+| `policy.decision` | decision (the C2 `PolicyDecision`, embedded verbatim), approval_id |
+| `approval.expired` | approval_id, state (`expired`), reason |
+| `approval.withdrawn` | approval_id, state (`withdrawn`), reason |
 
 `run.ended` is the terminal event. A cancel acknowledgement is not completion:
 the run ends only when the original prompt response is stored (S0.2). The
@@ -84,7 +91,46 @@ An approval is a blocking request in the source, not a notification (S0.3), so
 `approval.requested` and `approval.decided` are written from the request channel
 trace, ordered into the same run sequence as the event stream. A client that
 only reads the live event stream still gets the approval through C1's approval
-queue.
+queue. `policy.decision`, `approval.expired` and `approval.withdrawn` join the
+same way: by `run_id`, sequence and the C2 decision id or approval id as a
+reference, never by assuming any two ids are equal.
+
+## Interruptions
+
+`run.interrupted` is the record that a run ended because the daemon process
+stopped, crashed or failed a health check, before the prompt response. Its
+payload carries the supervisor's `detail` and the `ended_at` time. The
+`run.ended` terminal record still follows with `stop_reason: error` and
+`source.ref: supervisor:interrupted`; C1 derives the `interrupted` run state
+from that pair (S1.4). Before v1.1 the detail lived only in an unmapped record;
+those records remain valid, and a rewritten store maps them to this event.
+
+## Policy decisions
+
+`policy.decision` makes a C2 decision a first-class record. The payload embeds
+the C2 `PolicyDecision` verbatim, including its closed reason code, decision id,
+request id, matched rule and receipt marker, plus the `approval_id` when the
+decision parked. A denial produces no approval; a park produces the matching
+`approval.requested` in the same run sequence (S1.5). Before v1.1 these were
+`hutch:policy` unmapped records; those remain valid.
+
+## Approval expiry and withdrawal
+
+`approval.expired` is written when the bounded approval timeout elapses with no
+decision, and `approval.withdrawn` when the daemon stops or the request is
+withdrawn. Both carry the approval id, the terminal approval state and the
+engine's reason. They fail closed: a later decision attempt is refused. S1.6
+owns the bounded timeout that produces them.
+
+## Approval expiry source
+
+`expires_at` is always present. A live approval takes it from C2's
+`ApprovalRequirement.expires_at`, which is the park time plus the configured
+`park_ttl_seconds` (30 to 3600 seconds; S1.5's default is 300). A replayed or
+imported record whose source carried no expiry uses the replay context's
+`approval_timeout_seconds` added to `occurred_at`; the S0.4 fixture's value is
+3600 seconds. C1's rule stands: that 3600 s source bound is a replay
+reconstruction, not the product approval timeout.
 
 ## One receipt shape, two source forms
 
@@ -102,21 +148,40 @@ The receipt carries the tool call id, the approval id when known, the outcome,
 the command or target, the output, an `output_truncated` flag, and when it was
 recorded. A successful call does not get a second `receipt.stored` event: that
 would either duplicate the execution or force a synthetic raw entry and break
-one-raw-entry-to-one-record reconciliation (S0.4).
+one-raw-entry-to-one-record reconciliation (S0.4). C1's joined `ToolCallJoin`
+receipt is deliberately an association summary; it names the receipt id and its
+`run_seq`, and the full unified receipt is read from
+`tool.executed.payload.receipt` or `receipt.stored.payload.receipt` at that
+sequence. No reader infers command, target, output or recorded time from the
+summary.
+
+## Tool argument provenance
+
+A source may split a proposal across entries: ACP's `tool_call` is name-only and
+the real `rawInput` arrives on the first `tool_call_update` (S0.5). The parser
+merges them into one `tool.proposed` and records `args_source` and
+`args_source_seq`; both fields are absent on a single-entry proposal. The
+`raw_input` is the full merged argument object, never a truncated summary.
 
 ## Unmapped records
 
-A raw source entry that does not fit an event type is stored as:
+A raw source entry that does not fit an event type is stored with the full
+`raw` entry and `mapped: false`, plus `schema_version`, `store_seq`,
+`record_kind: unmapped`, `source`, `reason` and `recorded_at`.
 
-- `store_seq`, `source`, `reason`, and the full `raw` entry.
-- `mapped: false`.
+An unmapped record is run-scoped or session-scoped:
+
+- a run-scoped record carries `run_id` and `run_seq`;
+- a session-scoped record carries `session_id` and may omit both. Protocol
+  handshakes and teardown entries are the typical case. The S1.4 replay buckets
+  such records under the synthetic run id `session:<session_id>`; that form
+  remains valid, and a later writer may use the session form directly.
 
 It is never dropped and never silently folded into a neighbour. S0.4 reconciled
 35 raw entries as 16 events plus 19 explicit unmapped records; the same
-accounting is the store's acceptance test in S1.4. Protocol handshakes, reasoning
-deltas and teardown entries are typical unmapped records; content deltas are
-unmapped as standalone events but are not lost, because they reassemble into
-`run.ended.content`.
+accounting is the store's acceptance test in S1.4. Reasoning deltas and teardown
+entries are typical unmapped records; content deltas are unmapped as standalone
+events but are not lost, because they reassemble into `run.ended.content`.
 
 ## Cost is a Hutch-computed record
 
@@ -148,7 +213,10 @@ field, remove a required field, or reorder existing `store_seq` values.
 
 ## Change rules
 
-C3 is versioned `1.0.0`. After Phase 1 starts, a change needs a PR note, a
-version bump and the board told. The event-type set, the receipt shape, the
-sequence join and the cost record's required fields are the parts a reader may
-rely on; changing any of them is a major change with a migration note.
+C3 is versioned `1.1.0`. The v1.1 amendment is additive: four new event types,
+three optional approval fields, two optional tool-argument fields and the
+session-scoped unmapped form. Existing `1.0.0` records remain valid. A further
+change needs a PR note, a version bump and the board told. The event-type set,
+the receipt shape, the sequence join and the cost record's required fields are
+the parts a reader may rely on; changing any of them is a major change with a
+migration note.

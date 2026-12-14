@@ -1,8 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c2-policy-decision.json",
-  "title": "Hutch policy decision contract v1",
+  "title": "Hutch policy decision contract v1.1",
   "description": "One policy check: a proposed action, actor and context in; allow, deny or park with a closed reason code out. Reason codes, barred classes and the four permission tiers extend only by a contract change.",
+  "x-contract-version": "1.1.0",
+  "x-invariants": [
+    "The four permission-profile tiers are disjoint and cover every action class; an overlap or a gap fails closed as deny with denied_policy_unavailable.",
+    "Spend is attributed to an action class by the most recent approval.requested in that run; a budget.tick with no preceding request is class other.",
+    "An allowlist miss is denied_outside_workspace; a consequential action with no matching rule is park_new_consequential_action.",
+    "Unknown cost is never zero cost: an unknown action amount or cap figure parks or denies, never allows for free."
+  ],
   "oneOf": [
     { "$ref": "#/$defs/PolicyRequest" },
     { "$ref": "#/$defs/PolicyDecision" }
@@ -137,6 +144,13 @@
         "standing_rule_id": { "type": ["string", "null"] },
         "thread": { "oneOf": [{ "$ref": "#/$defs/Thread" }, { "type": "null" }] },
         "cost_so_far": { "$ref": "#/$defs/Money" },
+        "day_spend": { "$ref": "#/$defs/Money", "description": "Hutch-computed spend for the current UTC day when supplied; missing or unknown is never zero." },
+        "spend_by_class": {
+          "type": "object",
+          "description": "Hutch-computed spend attributed to each action class; missing classes are unknown, never zero.",
+          "additionalProperties": { "$ref": "#/$defs/Money" },
+          "propertyNames": { "$ref": "#/$defs/ActionClass" }
+        },
         "policy_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
       }
     },

@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Contract v1.1 slice evidence.
+
+Meta-validates C2, C3 and C4 against the JSON Schema 2020-12 metaschema,
+meta-validates every C1 component schema and the OpenAPI document, validates the
+committed conformance records against C3 (and their C2 decisions), and compares
+C5 with the generated desktop tokens.
+
+This is not wired into scripts/check.sh: it needs jsonschema, PyYAML and
+openapi-spec-validator, which the repo gate does not declare. Run it in a
+temporary venv; the amendment PR records the receipt.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import yaml
+from jsonschema import Draft202012Validator
+from openapi_spec_validator import validate as validate_openapi
+
+ROOT = Path(__file__).resolve().parent.parent
+CONTRACTS = ROOT / "contracts"
+TOKENS = ROOT / "clients/desktop/web/src/tokens/tokens.json"
+FAILURES: list[str] = []
+HEX = re.compile(r"#([0-9a-fA-F]{6})")
+RGBA = re.compile(r"rgba?\(([^)]+)\)")
+
+
+def fail(message: str) -> None:
+    FAILURES.append(message)
+    print(f"FAIL {message}")
+
+
+def load_json(path: Path) -> dict:
+    with path.open(encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def meta_validate(path: Path) -> None:
+    schema = load_json(path)
+    try:
+        Draft202012Validator.check_schema(schema)
+    except Exception as error:  # noqa: BLE001 - report the validator message
+        fail(f"{path.name}: {error}")
+        return
+    print(f"OK meta-schema {path.name}")
+
+
+def check_openapi(path: Path) -> None:
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    try:
+        validate_openapi(document)
+    except Exception as error:  # noqa: BLE001 - report the validator message
+        fail(f"{path.name}: {error}")
+        return
+    for name, schema in document.get("components", {}).get("schemas", {}).items():
+        try:
+            Draft202012Validator.check_schema(schema)
+        except Exception as error:  # noqa: BLE001
+            fail(f"{path.name}#{name}: {error}")
+    print(f"OK OpenAPI {path.name}")
+
+
+def check_records() -> None:
+    c3 = load_json(CONTRACTS / "c3-transcript-events.json")
+    c2 = load_json(CONTRACTS / "c2-policy-decision.json")
+    records = CONTRACTS / "conformance/v1.1-records.jsonl"
+    validator = Draft202012Validator(c3)
+    decision_schema = {"$schema": c2["$schema"], "$defs": c2["$defs"], "$ref": "#/$defs/PolicyDecision"}
+    decision_validator = Draft202012Validator(decision_schema)
+    count = 0
+    for number, line in enumerate(records.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        count += 1
+        record = json.loads(line)
+        errors = sorted(validator.iter_errors(record), key=str)
+        if errors:
+            fail(f"{records.name}:{number}: {errors[0].message}")
+        if record.get("type") == "policy.decision":
+            errors = sorted(decision_validator.iter_errors(record["payload"]["decision"]), key=str)
+            if errors:
+                fail(f"{records.name}:{number} policy.decision: {errors[0].message}")
+    print(f"OK conformance {count} C3 records")
+
+
+def color_tuple(value: str) -> tuple[int, int, int, float]:
+    value = value.strip()
+    match = HEX.fullmatch(value)
+    if match:
+        digits = match.group(1)
+        return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16), 1.0
+    match = RGBA.fullmatch(value)
+    if not match:
+        raise ValueError(f"unsupported colour {value!r}")
+    parts = [part.strip() for part in match.group(1).split(",")]
+    if len(parts) == 3:
+        parts.append("1")
+    return int(float(parts[0])), int(float(parts[1])), int(float(parts[2])), float(parts[3])
+
+
+def same_value(label: str, expected, actual) -> None:
+    if expected != actual:
+        fail(f"C5 {label}: contract {expected!r} != generated {actual!r}")
+
+
+def same_color(label: str, expected: str, actual: str) -> None:
+    if color_tuple(expected) != color_tuple(actual):
+        fail(f"C5 {label}: contract {expected!r} != generated {actual!r}")
+
+
+def check_c5_colors(contract: dict, tokens: dict) -> None:
+    for mode in contract["modes"]:
+        for role, value in contract["color"][mode].items():
+            generated = tokens.get("color", {}).get(mode, {}).get(role)
+            if generated is None:
+                fail(f"C5 color.{mode}.{role}: missing from generated tokens")
+            else:
+                same_color(f"color.{mode}.{role}", value, generated)
+
+
+def check_c5_typography(contract: dict, tokens: dict) -> None:
+    for face, value in contract["typography"]["fonts"].items():
+        same_value(f"typography.fonts.{face}", value, tokens.get("typography", {}).get("fonts", {}).get(face))
+    for role, style in contract["typography"]["styles"].items():
+        generated = tokens.get("typography", {}).get("styles", {}).get(role)
+        if generated is None:
+            fail(f"C5 typography.{role}: missing from generated tokens")
+            continue
+        for field in ("fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing"):
+            same_value(f"typography.{role}.{field}", style[field], generated.get(field))
+
+
+def check_c5_scales(contract: dict, tokens: dict) -> None:
+    for role, value in contract["spacing"].items():
+        same_value(f"spacing.{role}", value, tokens.get("spacing", {}).get("roles", {}).get(role))
+    for role, value in contract["radius"].items():
+        same_value(f"radius.{role}", value, tokens.get("radius", {}).get("roles", {}).get(role))
+
+
+def check_c5_motion(contract: dict, tokens: dict) -> None:
+    generated = tokens.get("motion", {})
+    for key in ("durations", "easings", "states", "reduced_motion"):
+        same_value(f"motion.{key}", contract["motion"][key], generated.get(key))
+
+
+def check_c5_avatar(contract: dict, tokens: dict) -> None:
+    generated_avatar = tokens.get("avatar", {})
+    for resident in contract["avatar"]["residents"]:
+        generated = next(
+            (item for item in generated_avatar.get("residents", []) if item.get("key") == resident["key"]),
+            None,
+        )
+        if generated is None:
+            fail(f"C5 avatar.{resident['key']}: missing from generated tokens")
+            continue
+        same_value(f"avatar.{resident['key']}.name", resident["name"], generated.get("name"))
+        same_color(f"avatar.{resident['key']}.identity_color", resident["identity_color"], generated["identity_color"])
+    for state, values in contract["avatar"]["states"].items():
+        generated = generated_avatar.get("states", {}).get(state)
+        if generated is None:
+            fail(f"C5 avatar.states.{state}: missing from generated tokens")
+            continue
+        for field, value in values.items():
+            same_value(f"avatar.states.{state}.{field}", value, generated.get(field))
+    for field, value in contract["avatar"]["ring"].items():
+        same_value(f"avatar.ring.{field}", value, generated_avatar.get("ring", {}).get(field))
+
+
+def check_c5() -> None:
+    contract = load_json(CONTRACTS / "c5-design-tokens.json")
+    tokens = load_json(TOKENS)
+    same_value("modes", contract["modes"], tokens.get("modes"))
+    check_c5_colors(contract, tokens)
+    check_c5_typography(contract, tokens)
+    check_c5_scales(contract, tokens)
+    check_c5_motion(contract, tokens)
+    check_c5_avatar(contract, tokens)
+    print("OK C5 matches the generated desktop tokens")
+
+
+def main() -> int:
+    for name in ("c2-policy-decision.json", "c3-transcript-events.json", "c4-provider-capability.json"):
+        meta_validate(CONTRACTS / name)
+    check_openapi(CONTRACTS / "c1-client-api.yaml")
+    check_records()
+    check_c5()
+    if FAILURES:
+        print(f"FAIL {len(FAILURES)} contract check(s)")
+        return 1
+    print("ALL CONTRACT CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,8 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c3-transcript-events.json",
-  "title": "Hutch transcript event contract v1",
-  "description": "Append-only transcript records: eight event types plus explicit unmapped records. Approvals join to tool calls by sequence, never by id. Cost is Hutch-computed and unknown is never zero.",
+  "title": "Hutch transcript event contract v1.1",
+  "description": "Append-only transcript records: twelve event types plus explicit unmapped records. Approvals join to tool calls by sequence, never by id. Cost is Hutch-computed and unknown is never zero.",
+  "x-contract-version": "1.1.0",
   "$ref": "#/$defs/Record",
   "$defs": {
     "Source": {
@@ -116,6 +117,8 @@
         "raw_input": { "type": "object", "additionalProperties": true },
         "status": { "type": "string", "enum": ["pending", "running", "completed", "failed"] },
         "approval_id": { "type": ["string", "null"] },
+        "args_source": { "type": "string", "enum": ["tool_call", "tool_call_update", "tool_call+tool_call_update"], "description": "Where raw_input came from when a source splits a proposal across entries; absent on a single-entry proposal (S0.5)." },
+        "args_source_seq": { "type": ["integer", "null"], "minimum": 0, "description": "Source sequence of the entry that carried the merged arguments (S0.5)." },
         "proposed_at": { "type": "string", "format": "date-time" }
       }
     },
@@ -144,7 +147,44 @@
         "summary_truncated": { "type": "boolean" },
         "cost_so_far": { "$ref": "#/$defs/Money" },
         "options": { "type": "array", "items": { "type": "string", "enum": ["approve_once", "approve_class", "deny"] } },
-        "expires_at": { "type": "string", "format": "date-time" }
+        "expires_at": { "type": "string", "format": "date-time" },
+        "policy_reason": { "type": ["string", "null"], "description": "C2 reason code that produced the park; null when the record predates policy decisions." },
+        "decision_id": { "type": ["string", "null"], "description": "C2 decision id; null when the record predates policy decisions." },
+        "requested_at": { "type": ["string", "null"], "format": "date-time", "description": "Park time; null means the envelope occurred_at is the park time." }
+      }
+    },
+    "RunInterruptedPayload": {
+      "type": "object", "additionalProperties": false,
+      "required": ["detail", "ended_at"],
+      "properties": {
+        "detail": { "type": "string", "minLength": 1 },
+        "ended_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PolicyDecisionPayload": {
+      "type": "object", "additionalProperties": false,
+      "required": ["decision", "approval_id"],
+      "properties": {
+        "decision": { "type": "object", "additionalProperties": true, "description": "C2 PolicyDecision (c2-policy-decision.json#/$defs/PolicyDecision), embedded verbatim." },
+        "approval_id": { "type": ["string", "null"] }
+      }
+    },
+    "ApprovalExpiredPayload": {
+      "type": "object", "additionalProperties": false,
+      "required": ["approval_id", "state", "reason"],
+      "properties": {
+        "approval_id": { "type": "string" },
+        "state": { "type": "string", "const": "expired" },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ApprovalWithdrawnPayload": {
+      "type": "object", "additionalProperties": false,
+      "required": ["approval_id", "state", "reason"],
+      "properties": {
+        "approval_id": { "type": "string" },
+        "state": { "type": "string", "const": "withdrawn" },
+        "reason": { "type": "string", "minLength": 1 }
       }
     },
     "ApprovalDecidedPayload": {
@@ -228,12 +268,12 @@
       "required": ["event_id", "schema_version", "store_seq", "run_id", "run_seq", "session_id", "type", "occurred_at", "recorded_at", "source", "payload"],
       "properties": {
         "event_id": { "type": "string", "minLength": 1 },
-        "schema_version": { "type": "string", "const": "1.0.0" },
+        "schema_version": { "type": "string", "enum": ["1.0.0", "1.1.0"], "description": "1.0.0 records predate the v1.1 amendment and remain valid; new records are written 1.1.0." },
         "store_seq": { "type": "integer", "minimum": 1 },
         "run_id": { "type": "string" },
         "run_seq": { "type": "integer", "minimum": 1 },
         "session_id": { "type": ["string", "null"] },
-        "type": { "type": "string", "enum": ["run.started", "tool.proposed", "approval.requested", "approval.decided", "tool.executed", "receipt.stored", "budget.tick", "run.ended"] },
+        "type": { "type": "string", "enum": ["run.started", "tool.proposed", "approval.requested", "approval.decided", "tool.executed", "receipt.stored", "budget.tick", "run.ended", "run.interrupted", "policy.decision", "approval.expired", "approval.withdrawn"] },
         "occurred_at": { "type": "string", "format": "date-time" },
         "recorded_at": { "type": "string", "format": "date-time" },
         "source": { "$ref": "#/$defs/Source" },
@@ -288,22 +328,54 @@
         { "properties": { "type": { "const": "run.ended" }, "payload": { "$ref": "#/$defs/RunEndedPayload" } } }
       ]
     },
+    "RunInterruptedEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/Envelope" },
+        { "properties": { "type": { "const": "run.interrupted" }, "payload": { "$ref": "#/$defs/RunInterruptedPayload" } } }
+      ]
+    },
+    "PolicyDecisionEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/Envelope" },
+        { "properties": { "type": { "const": "policy.decision" }, "payload": { "$ref": "#/$defs/PolicyDecisionPayload" } } }
+      ]
+    },
+    "ApprovalExpiredEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/Envelope" },
+        { "properties": { "type": { "const": "approval.expired" }, "payload": { "$ref": "#/$defs/ApprovalExpiredPayload" } } }
+      ]
+    },
+    "ApprovalWithdrawnEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/Envelope" },
+        { "properties": { "type": { "const": "approval.withdrawn" }, "payload": { "$ref": "#/$defs/ApprovalWithdrawnPayload" } } }
+      ]
+    },
     "UnmappedRecord": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "store_seq", "run_id", "run_seq", "record_kind", "source", "reason", "raw", "mapped", "recorded_at"],
+      "required": ["schema_version", "store_seq", "record_kind", "source", "reason", "raw", "mapped", "recorded_at"],
       "properties": {
-        "schema_version": { "type": "string", "const": "1.0.0" },
+        "schema_version": { "type": "string", "enum": ["1.0.0", "1.1.0"], "description": "1.0.0 records predate the v1.1 amendment and remain valid; new records are written 1.1.0." },
         "store_seq": { "type": "integer", "minimum": 1 },
         "run_id": { "type": "string" },
         "run_seq": { "type": "integer", "minimum": 1 },
+        "session_id": { "type": ["string", "null"] },
         "record_kind": { "type": "string", "const": "unmapped" },
         "source": { "type": "string" },
         "reason": { "type": "string", "minLength": 1 },
         "raw": { "type": "object", "additionalProperties": true },
         "mapped": { "type": "boolean", "const": false },
         "recorded_at": { "type": "string", "format": "date-time" }
-      }
+      },
+      "anyOf": [
+        { "required": ["run_id", "run_seq"] },
+        { "required": ["session_id"], "properties": { "session_id": { "type": "string", "minLength": 1 } } }
+      ],
+      "allOf": [
+        { "if": { "required": ["run_id"] }, "then": { "required": ["run_seq"] } }
+      ]
     },
     "Record": {
       "oneOf": [
@@ -315,6 +387,10 @@
         { "$ref": "#/$defs/ReceiptStoredEvent" },
         { "$ref": "#/$defs/BudgetTickEvent" },
         { "$ref": "#/$defs/RunEndedEvent" },
+        { "$ref": "#/$defs/RunInterruptedEvent" },
+        { "$ref": "#/$defs/PolicyDecisionEvent" },
+        { "$ref": "#/$defs/ApprovalExpiredEvent" },
+        { "$ref": "#/$defs/ApprovalWithdrawnEvent" },
         { "$ref": "#/$defs/UnmappedRecord" }
       ]
     }
