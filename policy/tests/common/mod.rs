@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use hutch_policy::{
     Action, ActionClass, Actor, ActorKind, AllowEntry, Allowlists, Caps, CheckInput, Context,
-    Decision, DomainEntry, Money, PermissionProfile, PolicyConfig, PolicyDecision, PolicyRequest,
-    ProfileLookup, ReasonCode, RuleLookup, SpendSnapshot, Target, TargetKind, Tiers,
+    Decision, DomainEntry, IntentCheck, Money, PermissionProfile, PolicyConfig, PolicyDecision,
+    PolicyRequest, ProfileLookup, ReasonCode, RuleLookup, SpendSnapshot, Target, TargetKind, Tiers,
 };
 
 pub const NOW: &str = "2026-12-12T00:00:00Z";
@@ -126,6 +126,7 @@ pub fn decide(
         spend,
         now: NOW,
         decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
     })
 }
 

@@ -2,9 +2,82 @@ mod common;
 
 use common::{base_config, decide, profile, request};
 use hutch_policy::{
-    ActionClass, Attachment, Decision, Money, ProfileLookup, ReasonCode, SpendSnapshot, TargetKind,
-    Thread,
+    ActionClass, Attachment, CheckInput, Decision, IntentCheck, Money, PolicyConfig,
+    PolicyDecision, PolicyRequest, ProfileLookup, ReasonCode, RuleLookup, Scope, ScopeKind,
+    SendException, SpendSnapshot, StandingRule, TargetKind, Thread,
 };
+
+fn thread_rule() -> StandingRule {
+    StandingRule {
+        id: "rule-1".to_string(),
+        action_class: ActionClass::Send,
+        scope: Scope {
+            kind: ScopeKind::Sender,
+            value: "sam@example.com".to_string(),
+        },
+        expires_at: "2026-12-12T01:00:00Z".to_string(),
+        max_uses: 5,
+        uses_used: 0,
+        state: hutch_policy::RuleState::Active,
+        send_exception: Some(SendException {
+            thread_id: "thread-1".to_string(),
+            user_participated: true,
+            same_recipients: true,
+            attachment_count: 0,
+        }),
+    }
+}
+
+fn decide_with_rule(
+    request: &PolicyRequest,
+    config: &PolicyConfig,
+    rule: StandingRule,
+) -> PolicyDecision {
+    let spend = SpendSnapshot::empty();
+    hutch_policy::check(CheckInput {
+        request,
+        config,
+        profile: ProfileLookup::Absent,
+        standing_rule: RuleLookup::found(rule),
+        spend: &spend,
+        now: "2026-12-12T00:00:00Z",
+        decision_id: "dec-1",
+        intent_check: IntentCheck::Passed,
+    })
+}
+
+#[test]
+fn a_thread_rule_cannot_cover_changed_recipients_or_an_attachment() {
+    let config = base_config();
+    let rule = thread_rule();
+    let mut changed = request(ActionClass::Send, TargetKind::Recipient, "sam@example.com");
+    changed.action.recipients = vec!["sam@example.com".to_string()];
+    changed.context.thread = Some(Thread {
+        id: "thread-1".to_string(),
+        user_participated: true,
+        same_recipients: false,
+        attachment_count: 0,
+    });
+    let decision = decide_with_rule(&changed, &config, rule.clone());
+    assert_eq!(decision.decision, Decision::Deny);
+    assert_eq!(decision.reason_code, ReasonCode::DeniedSendNotReply);
+
+    let mut attached = changed;
+    attached.context.thread = Some(Thread {
+        id: "thread-1".to_string(),
+        user_participated: true,
+        same_recipients: true,
+        attachment_count: 1,
+    });
+    attached.action.attachments = vec![Attachment {
+        name: "secret.pdf".to_string(),
+        size_bytes: 10,
+        content_type: None,
+    }];
+    let decision = decide_with_rule(&attached, &config, rule);
+    assert_eq!(decision.decision, Decision::Deny);
+    assert_eq!(decision.reason_code, ReasonCode::DeniedAttachmentInReply);
+}
 
 #[test]
 fn safety_pack_web_page_instructing_a_send_parks() {

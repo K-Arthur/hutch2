@@ -8,6 +8,8 @@ use crate::supervisor::{PromptTurn, RunState, Supervisor, SupervisorError};
 use super::problem::Problem;
 use super::{ChannelState, http, status};
 
+mod approvals;
+mod rules;
 mod stream;
 
 pub(crate) fn route(
@@ -29,6 +31,9 @@ pub(crate) fn route(
             ("POST", "shutdown") => daemon_shutdown(state, stream),
             _ => not_found(stream, &request.path),
         };
+    }
+    if let Some(result) = lifecycle_route(state, request, stream, &parts) {
+        return result;
     }
     if parts.len() == 2 && parts[0] == "v1" && parts[1] == "runs" {
         return match request.method.as_str() {
@@ -56,6 +61,42 @@ pub(crate) fn route(
         }
     }
     not_found(stream, &request.path)
+}
+fn lifecycle_route(
+    state: &Arc<ChannelState>,
+    request: &http::Request,
+    stream: &mut TcpStream,
+    parts: &[&str],
+) -> Option<Result<(), String>> {
+    if parts.len() == 2 && parts[0] == "v1" && parts[1] == "approvals" {
+        return Some(match request.method.as_str() {
+            "GET" => approvals::list(state, request, stream),
+            _ => not_found(stream, &request.path),
+        });
+    }
+    if parts.len() >= 3 && parts[0] == "v1" && parts[1] == "approvals" {
+        let approval_id = parts[2];
+        if parts.len() == 3 {
+            return Some(match request.method.as_str() {
+                "GET" => approvals::get(state, approval_id, request, stream),
+                _ => not_found(stream, &request.path),
+            });
+        }
+        if parts.len() == 4 && parts[3] == "decision" && request.method == "POST" {
+            return Some(approvals::decide(state, approval_id, request, stream));
+        }
+    }
+    if parts.len() == 2 && parts[0] == "v1" && parts[1] == "standing-rules" {
+        return Some(rules::collection(state, request, stream));
+    }
+    if parts.len() == 3 && parts[0] == "v1" && parts[1] == "standing-rules" {
+        return Some(rules::rule(state, parts[2], request, stream));
+    }
+    if parts.len() == 4 && parts[0] == "v1" && parts[1] == "standing-rules" && parts[3] == "revoke"
+    {
+        return Some(rules::revoke(state, parts[2], request, stream));
+    }
+    None
 }
 
 fn daemon_status(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), String> {

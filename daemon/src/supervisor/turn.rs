@@ -26,10 +26,13 @@ impl Supervisor {
     }
 
     pub fn finish_run(&self, run_id: &str, state: RunState) {
-        let mut inner = lock(&self.shared.inner);
-        inner.run_finished(run_id, state);
-        persist_locked(&self.shared, &mut inner);
+        {
+            let mut inner = lock(&self.shared.inner);
+            inner.run_finished(run_id, state);
+            persist_locked(&self.shared, &mut inner);
+        }
         self.shared.changed.notify_all();
+        withdraw_for_run(&self.shared, run_id);
     }
 }
 
@@ -65,8 +68,20 @@ pub(crate) fn start(
             persist_locked(&shared, &mut inner);
         }
         shared.changed.notify_all();
+        withdraw_for_run(&shared, &run_id);
     });
     Ok(())
+}
+
+fn withdraw_for_run(shared: &Arc<Shared>, run_id: &str) {
+    if let Err(error) = shared
+        .policy
+        .withdraw_run(run_id, "run ended before a decision")
+    {
+        shared
+            .log
+            .note(&format!("approval withdrawal for {run_id}: {error}"));
+    }
 }
 
 pub(crate) fn cancel(shared: &Arc<Shared>, run_id: &str) -> Result<(), SupervisorError> {

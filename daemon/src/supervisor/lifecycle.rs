@@ -82,6 +82,11 @@ pub(crate) fn health_check_locked(shared: &Arc<Shared>) -> Result<Duration, Supe
 }
 
 pub(crate) fn stop_locked(shared: &Arc<Shared>) -> Result<StopReceipt, SupervisorError> {
+    if let Err(error) = shared.policy.withdraw_all("daemon stopped") {
+        shared
+            .log
+            .note(&format!("approval withdrawal on stop: {error}"));
+    }
     let daemon = lock(&shared.inner).daemon;
     let has_child = lock(&shared.current).is_some();
     if daemon == DaemonState::Stopped && !has_child {

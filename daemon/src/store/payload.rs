@@ -106,6 +106,9 @@ pub struct ApprovalRequested<'a> {
     pub cost_so_far: Money,
     pub options: Vec<&'a str>,
     pub expires_at: &'a str,
+    pub policy_reason: Option<&'a str>,
+    pub decision_id: Option<&'a str>,
+    pub requested_at: Option<&'a str>,
 }
 
 pub fn approval_requested(input: &ApprovalRequested<'_>) -> Json {
@@ -145,6 +148,24 @@ pub fn approval_requested(input: &ApprovalRequested<'_>) -> Json {
             ),
         ),
         ("expires_at", Json::string(input.expires_at)),
+        ("policy_reason", Json::from(input.policy_reason)),
+        ("decision_id", Json::from(input.decision_id)),
+        ("requested_at", Json::from(input.requested_at)),
+    ])
+}
+
+pub fn policy_decision(decision: Json, approval_id: Option<&str>) -> Json {
+    Json::object(vec![
+        ("decision", decision),
+        ("approval_id", Json::from(approval_id)),
+    ])
+}
+
+pub fn approval_terminal_state(approval_id: &str, state: &str, reason: &str) -> Json {
+    Json::object(vec![
+        ("approval_id", Json::string(approval_id)),
+        ("state", Json::string(state)),
+        ("reason", Json::string(reason)),
     ])
 }
 

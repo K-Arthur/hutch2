@@ -40,7 +40,7 @@ fn check(args: &[String]) -> Result<(), String> {
     );
     let now = hutch_daemon::time::now_rfc3339();
     ensure_run(&store, &options, run_id, &now)?;
-    let gate = PolicyGate::open(&app_data, Arc::clone(&store));
+    let gate = PolicyGate::open(&app_data, Arc::clone(&store))?;
     let text = std::fs::read_to_string(Path::new(request_path))
         .map_err(|error| format!("cannot read {request_path}: {error}"))?;
     let params =
@@ -113,7 +113,7 @@ fn decide(args: &[String]) -> Result<(), String> {
     let store = Arc::new(
         Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())?,
     );
-    let gate = PolicyGate::open(&app_data, store);
+    let gate = PolicyGate::open(&app_data, store)?;
     let approval = gate.decide(approval_id, decision, decided_by)?;
     println!("{}", approval.to_json());
     Ok(())
@@ -131,7 +131,7 @@ fn queue(args: &[String]) -> Result<(), String> {
     let store = Arc::new(
         Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())?,
     );
-    let gate = PolicyGate::open(&app_data, store);
+    let gate = PolicyGate::open(&app_data, store)?;
     let approvals = gate.approvals(state)?;
     let value = Json::Array(
         approvals

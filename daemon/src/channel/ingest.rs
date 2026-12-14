@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -7,7 +7,6 @@ use crate::store::payload::{CostSummary, Receipt};
 use crate::store::{Direction, EventType, RecordDraft, Source, SourceKind, Store, StoreError};
 use crate::time::now_rfc3339;
 
-mod approval;
 mod tools;
 
 pub(crate) struct Ingest {
@@ -25,7 +24,7 @@ pub(crate) struct RunBuffer {
     pub session_id: String,
     pub chunks: Vec<String>,
     pub proposals: HashMap<String, Proposal>,
-    pub approvals: Vec<ApprovalInfo>,
+    pub consumed_approvals: HashSet<String>,
     pub ended: bool,
 }
 
@@ -37,12 +36,6 @@ pub(crate) struct Proposal {
     pub merged: bool,
     pub occurred_at: String,
     pub approval_id: Option<String>,
-}
-
-pub(crate) struct ApprovalInfo {
-    pub approval_id: String,
-    pub tool: String,
-    pub consumed: bool,
 }
 
 impl Ingest {
@@ -64,7 +57,7 @@ impl Ingest {
                 session_id: session_id.to_string(),
                 chunks: Vec::new(),
                 proposals: HashMap::new(),
-                approvals: Vec::new(),
+                consumed_approvals: HashSet::new(),
                 ended: false,
             },
         );
@@ -79,10 +72,8 @@ impl Ingest {
 
     fn observe(&self, message: &Json) {
         if let Some(method) = message.get("method").and_then(Json::as_str) {
-            match method {
-                "session/update" => self.update(message),
-                "session/request_permission" => self.permission(message),
-                _ => {}
+            if method == "session/update" {
+                self.update(message);
             }
             return;
         }
@@ -133,20 +124,6 @@ impl Ingest {
                 self.unmapped(&run.run_id, &reason, message);
             }
         }
-    }
-
-    fn permission(&self, message: &Json) {
-        let Some(params) = message.get("params") else {
-            return;
-        };
-        let Some(session) = params.get("sessionId").and_then(Json::as_str) else {
-            return;
-        };
-        let mut state = self.lock();
-        let Some(run) = state.runs.get_mut(session) else {
-            return;
-        };
-        approval::approval(self, run, message, params);
     }
 
     fn response(&self, message: &Json) {
@@ -252,20 +229,8 @@ impl Ingest {
         }
     }
 
-    pub(crate) fn cost_so_far(&self, run_id: &str) -> crate::store::payload::Money {
-        let Some(total) = self
-            .store
-            .run(run_id)
-            .ok()
-            .flatten()
-            .map(|detail| detail.run.cost)
-        else {
-            return crate::store::payload::Money::unknown();
-        };
-        match total.spent_usd() {
-            Some(amount) => crate::store::payload::Money::hutch(amount),
-            None => crate::store::payload::Money::unknown(),
-        }
+    pub(crate) fn store(&self) -> &Arc<Store> {
+        &self.store
     }
 
     fn lock(&self) -> MutexGuard<'_, IngestState> {

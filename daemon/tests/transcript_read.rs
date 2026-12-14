@@ -90,6 +90,9 @@ fn request_approval(store: &Store, approval_id: &str, source_id: &str, tool: &st
             cost_so_far: Money::unknown(),
             options: vec!["approve_once", "deny"],
             expires_at: "2026-12-11T01:00:00Z",
+            policy_reason: None,
+            decision_id: None,
+            requested_at: None,
         }),
     );
 }

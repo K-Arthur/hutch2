@@ -1,6 +1,5 @@
 #[path = "support/mod.rs"]
 mod support;
-
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
@@ -22,6 +21,7 @@ struct Harness {
 impl Harness {
     fn new(name: &str, script: &str) -> Self {
         let dir = TestDir::new(name);
+        support::write_policy(&dir.app_data(), &dir.path().join("workspace"), 60);
         let fake = write_fake(dir.path(), "acp", script);
         let pin = pin_for(&fake, "0.9.0", name);
         let settings = config(dir.app_data(), Some(fake), pin, Duration::from_secs(2));

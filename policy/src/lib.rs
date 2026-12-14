@@ -32,8 +32,10 @@ pub use decision::{
     PolicyDecision, ProfileTier, ReasonCode, Receipt, Scope, ScopeKind,
 };
 pub use engine::check;
-pub use input::{CheckInput, SpendSnapshot};
+pub use input::{CheckInput, IntentCheck, SpendSnapshot};
 pub use money::{Money, MoneyBasis, pico_to_usd};
 pub use profile::{PermissionProfile, ProfileLookup, Tiers};
-pub use standing::{RuleLookup, RuleState, SendException, StandingRule};
+pub use standing::{
+    RuleLookup, RuleState, SendException, StandingRule, class_can_have_standing_rule, scope_covers,
+};
 pub use time::is_expired;

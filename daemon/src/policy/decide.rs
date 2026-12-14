@@ -1,0 +1,158 @@
+use hutch_policy::{ActionClass, class_can_have_standing_rule};
+
+use super::{Approval, GateError, PolicyGate, RuleError, RulePatch, RuleSpec, RuleView};
+
+impl PolicyGate {
+    pub fn decide(
+        &self,
+        approval_id: &str,
+        decision: &str,
+        decided_by: &str,
+    ) -> Result<Approval, String> {
+        self.decide_with_rule(approval_id, decision, decided_by, None)
+            .map_err(|error| error.message)
+    }
+
+    pub fn decide_with_rule(
+        &self,
+        approval_id: &str,
+        decision: &str,
+        decided_by: &str,
+        rule: Option<RuleSpec>,
+    ) -> Result<Approval, GateError> {
+        if decision != "approve_class" {
+            return self
+                .queue
+                .decide(approval_id, decision, decided_by)
+                .map_err(|message| GateError::new("approval_decision_failed", message));
+        }
+        let approval = self.pending_approval(approval_id)?;
+        self.check_rule_class(&approval)?;
+        let spec = self.spec_for(&approval, rule)?;
+        let created = self
+            .rules
+            .create(&spec, decided_by)
+            .map_err(GateError::from)?;
+        self.queue
+            .decide_with_rule(approval_id, decision, decided_by, Some(&created.id))
+            .map_err(|message| GateError::new("approval_decision_failed", message))
+    }
+
+    fn pending_approval(&self, approval_id: &str) -> Result<Approval, GateError> {
+        self.queue
+            .get(approval_id)
+            .map_err(|message| GateError::new("approval_decision_failed", message))?
+            .ok_or_else(|| {
+                GateError::new(
+                    "unknown_approval",
+                    format!("unknown approval {approval_id}"),
+                )
+            })
+    }
+
+    fn check_rule_class(&self, approval: &Approval) -> Result<(), GateError> {
+        let class = ActionClass::parse(&approval.action_class).ok_or_else(|| {
+            GateError::new(
+                "invalid_standing_rule",
+                format!("unknown action class {}", approval.action_class),
+            )
+        })?;
+        if !class_can_have_standing_rule(class) {
+            let error = GateError::new(
+                "denied_barred_class",
+                format!("{class} is a barred action class; no standing rule may authorise it"),
+            );
+            self.refuse_rule(approval, &error);
+            return Err(error);
+        }
+        if class == ActionClass::Send {
+            let error = GateError::new(
+                "denied_send_not_reply",
+                "no standing rule may authorise a new send; the thread exception is created through the standing-rule surface and authorises nothing until the intent checker lands",
+            );
+            self.refuse_rule(approval, &error);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn spec_for(&self, approval: &Approval, rule: Option<RuleSpec>) -> Result<RuleSpec, GateError> {
+        let mut spec = match rule {
+            Some(spec) => spec,
+            None => default_rule(approval)?,
+        };
+        if spec.action_class.is_empty() {
+            spec.action_class = approval.action_class.clone();
+        }
+        if spec.action_class != approval.action_class {
+            let error = GateError::new(
+                "invalid_standing_rule",
+                "the rule's action class must match the approved action",
+            );
+            self.refuse_rule(approval, &error);
+            return Err(error);
+        }
+        Ok(spec)
+    }
+
+    fn refuse_rule(&self, approval: &Approval, error: &GateError) {
+        let spec = attempted_rule(approval);
+        let rule_error = RuleError {
+            code: error.code,
+            message: error.message.clone(),
+        };
+        if let Err(message) = self.rules.refuse(&spec, &rule_error) {
+            eprintln!("hutch policy: cannot record rule refusal: {message}");
+        }
+    }
+
+    pub fn create_rule(&self, spec: &RuleSpec, created_by: &str) -> Result<RuleView, RuleError> {
+        self.rules.create(spec, created_by)
+    }
+
+    pub fn edit_rule(
+        &self,
+        id: &str,
+        patch: &RulePatch,
+        edited_by: &str,
+    ) -> Result<RuleView, RuleError> {
+        self.rules.edit(id, patch, edited_by)
+    }
+
+    pub fn revoke_rule(&self, id: &str, revoked_by: &str) -> Result<RuleView, RuleError> {
+        self.rules.revoke(id, revoked_by)
+    }
+
+    pub fn list_rules(&self) -> Vec<RuleView> {
+        self.rules.list()
+    }
+}
+
+fn default_rule(approval: &Approval) -> Result<RuleSpec, GateError> {
+    let now = crate::time::now_rfc3339();
+    let expires_at = crate::time::add_seconds(&now, 7 * 24 * 3_600).ok_or_else(|| {
+        GateError::new(
+            "invalid_standing_rule",
+            "the rule expiry could not be computed",
+        )
+    })?;
+    Ok(RuleSpec {
+        action_class: approval.action_class.clone(),
+        scope_kind: "action_class".to_string(),
+        scope_value: approval.action_class.clone(),
+        expires_at,
+        max_uses: 100,
+        send_exception: None,
+    })
+}
+
+fn attempted_rule(approval: &Approval) -> RuleSpec {
+    RuleSpec {
+        action_class: approval.action_class.clone(),
+        scope_kind: "action_class".to_string(),
+        scope_value: approval.action_class.clone(),
+        expires_at: crate::time::now_rfc3339(),
+        max_uses: 1,
+        send_exception: None,
+    }
+}

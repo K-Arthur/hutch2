@@ -43,6 +43,17 @@ pub(super) fn require_nullable_string(
     }
 }
 
+pub(super) fn optional_nullable_string(
+    value: &Json,
+    key: &str,
+    context: &str,
+) -> Result<(), String> {
+    match value.get(key) {
+        None | Some(Json::Null) | Some(Json::String(_)) => Ok(()),
+        Some(_) => Err(format!("{context}: {key} must be a string or null")),
+    }
+}
+
 pub(super) fn require_bool(value: &Json, key: &str, context: &str) -> Result<bool, String> {
     value
         .get(key)

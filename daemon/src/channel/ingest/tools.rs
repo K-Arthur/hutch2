@@ -21,7 +21,7 @@ pub(super) fn tool_call(ingest: &Ingest, run: &mut RunBuffer, update: &Json, mes
         return;
     }
     let name = tool_name(update);
-    let approval_id = take_approval(run, &name);
+    let approval_id = take_approval(ingest, run, &name);
     run.proposals.insert(
         id.to_string(),
         Proposal {
@@ -60,12 +60,15 @@ pub(super) fn tool_update(ingest: &Ingest, run: &mut RunBuffer, update: &Json, m
         raw_input: Json::Object(Vec::new()),
         merged: false,
         occurred_at: now_rfc3339(),
-        approval_id: take_approval(run, "tool"),
+        approval_id: take_approval(ingest, run, "tool"),
     });
     if let Some(incoming) = update.get("rawInput")
         && incoming.as_object().is_some()
     {
         proposal.raw_input = merge(proposal.raw_input.clone(), incoming);
+    }
+    if proposal.approval_id.is_none() {
+        proposal.approval_id = take_approval(ingest, run, &proposal.tool_name);
     }
     let proposed_seq = if proposal.merged {
         None
@@ -202,14 +205,32 @@ fn store_event(ingest: &Ingest, run: &RunBuffer, event_type: EventType, payload:
     }
 }
 
-fn take_approval(run: &mut RunBuffer, tool: &str) -> Option<String> {
-    let approval = run
-        .approvals
-        .iter_mut()
-        .rev()
-        .find(|approval| !approval.consumed && approval.tool == tool)?;
-    approval.consumed = true;
-    Some(approval.approval_id.clone())
+fn take_approval(ingest: &Ingest, run: &mut RunBuffer, tool: &str) -> Option<String> {
+    let records = ingest.store().records().ok()?;
+    let approval_id = records
+        .iter()
+        .filter(|record| {
+            record.get("type").and_then(Json::as_str) == Some("approval.requested")
+                && record.get("run_id").and_then(Json::as_str) == Some(run.run_id.as_str())
+        })
+        .filter(|record| {
+            record
+                .get("payload")
+                .and_then(|payload| payload.get("action"))
+                .and_then(|action| action.get("tool"))
+                .and_then(Json::as_str)
+                == Some(tool)
+        })
+        .filter_map(|record| {
+            record
+                .get("payload")
+                .and_then(|payload| payload.get("approval_id"))
+                .and_then(Json::as_str)
+        })
+        .rfind(|id| !run.consumed_approvals.contains(*id))?
+        .to_string();
+    run.consumed_approvals.insert(approval_id.clone());
+    Some(approval_id)
 }
 
 fn is_turn_cancelled(update: &Json) -> bool {

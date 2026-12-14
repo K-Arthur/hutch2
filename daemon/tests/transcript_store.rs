@@ -112,6 +112,9 @@ fn append_approval_flow(store: &Store) {
             cost_so_far: Money::unknown(),
             options: vec!["approve_once", "deny"],
             expires_at: "2026-12-11T01:00:00Z",
+            policy_reason: None,
+            decision_id: None,
+            requested_at: None,
         }),
     );
     append(

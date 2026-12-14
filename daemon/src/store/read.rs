@@ -129,6 +129,7 @@ struct RunScan {
     event_cursor: u32,
     requested: Vec<(u32, String)>,
     decided: HashSet<String>,
+    resolved: HashSet<String>,
     ended: Option<(String, String, String)>,
 }
 
@@ -137,6 +138,7 @@ fn scan_run(records: &[Json], run_id: &str) -> RunScan {
         event_cursor: 0,
         requested: Vec::new(),
         decided: HashSet::new(),
+        resolved: HashSet::new(),
         ended: None,
     };
     for record in records {
@@ -156,6 +158,11 @@ fn scan_run(records: &[Json], run_id: &str) -> RunScan {
                     scan.decided.insert(approval_id.to_string());
                 }
             }
+            Some("approval.expired") | Some("approval.withdrawn") => {
+                if let Some(approval_id) = payload_field(record, "approval_id") {
+                    scan.resolved.insert(approval_id.to_string());
+                }
+            }
             Some("run.ended") => {
                 let stop_reason = payload_field(record, "stop_reason").unwrap_or("error");
                 let source = record
@@ -170,10 +177,28 @@ fn scan_run(records: &[Json], run_id: &str) -> RunScan {
                     ended_at.to_string(),
                 ));
             }
-            _ => {}
+            _ => legacy_resolution(record, &mut scan.resolved),
         }
     }
     scan
+}
+
+fn legacy_resolution(record: &Json, resolved: &mut HashSet<String>) {
+    if record.get("record_kind").and_then(Json::as_str) != Some("unmapped")
+        || record.get("source").and_then(Json::as_str) != Some("hutch:policy")
+    {
+        return;
+    }
+    let Some(raw) = record.get("raw") else {
+        return;
+    };
+    let state = raw.get("state").and_then(Json::as_str);
+    if state != Some("expired") && state != Some("withdrawn") {
+        return;
+    }
+    if let Some(approval_id) = raw.get("approval_id").and_then(Json::as_str) {
+        resolved.insert(approval_id.to_string());
+    }
 }
 
 fn payload_field<'a>(record: &'a Json, key: &str) -> Option<&'a str> {
@@ -200,7 +225,9 @@ fn view_from_start(records: &[Json], start: &Json) -> Option<RunView> {
         .requested
         .iter()
         .rev()
-        .find(|(_, approval_id)| !scan.decided.contains(approval_id))
+        .find(|(_, approval_id)| {
+            !scan.decided.contains(approval_id) && !scan.resolved.contains(approval_id)
+        })
         .map(|(_, approval_id)| approval_id.clone());
     let (state, terminal, stop_reason, ended_at) = match &scan.ended {
         Some((stop_reason, source, ended_at)) => (

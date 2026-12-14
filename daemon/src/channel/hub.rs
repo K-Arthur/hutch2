@@ -193,7 +193,10 @@ impl Hub {
 fn is_approval(record: &Json) -> bool {
     matches!(
         record.get("type").and_then(Json::as_str),
-        Some("approval.requested") | Some("approval.decided")
+        Some("approval.requested")
+            | Some("approval.decided")
+            | Some("approval.expired")
+            | Some("approval.withdrawn")
     )
 }
 
