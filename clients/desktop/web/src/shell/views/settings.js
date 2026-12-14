@@ -25,7 +25,7 @@ export function renderSettings(info, daemon, choice) {
       <span slot="header" class="panel-title">About this build</span>
       <div class="limit-row"><span>Version</span><span>${escapeHtml(info?.version || "0.1.0")}</span></div>
       <div class="limit-row"><span>App data</span><span class="mono">${escapeHtml(info?.app_data || "")}</span></div>
-      <div class="limit-row"><span>Preview data</span><span>Chats, Activity, Feed, Files, assistants, routines and spend are fixtures in this build. Only the engine state is live.</span></div>
+      <div class="limit-row"><span>Preview data</span><span>Chats, Activity, Feed, Files, assistants and routines are fixtures in this build. Engine state and spend are live from the transcript store.</span></div>
       <div class="limit-row"><span>Fixtures</span><span class="mono">${escapeHtml(info?.fixtures || "")}</span></div>
       <div class="setting-row">
         <div class="setting-copy"><span class="setting-name">Design gallery</span><span class="setting-note">The S2.1 component gallery, in the current mode.</span></div>

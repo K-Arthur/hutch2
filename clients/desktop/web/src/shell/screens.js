@@ -10,6 +10,7 @@ import { renderFiles, renderFile } from "./views/files.js";
 import { renderMemory } from "./views/memory.js";
 import { renderSearch } from "./views/search.js";
 import { renderSettings } from "./views/settings.js";
+import { renderSpend } from "./views/spend.js";
 import { renderGallery } from "./views/gallery.js";
 import { renderNotFound } from "./views/not-found.js";
 
@@ -75,6 +76,15 @@ export async function loadScreen(route, state, api) {
       const query = (route.query.get("q") || "").trim();
       const response = await api.search(query);
       return { data: { search: response, query }, html: renderSearch(response, query) };
+    }
+    case "spend": {
+      try {
+        const spend = await api.spendView();
+        return { data: { spend }, html: renderSpend(spend) };
+      } catch (error) {
+        const message = error?.message || String(error);
+        return { data: { spend: null, error: message }, html: renderSpend(null, message) };
+      }
     }
     case "settings":
       return { data: {}, html: renderSettings(state.info, state.daemon, state.theme) };

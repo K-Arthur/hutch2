@@ -1,0 +1,737 @@
+{
+  "date": "2026-12-14 18:57:05 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "scenarios": {
+    "spend": {
+      "counts": {
+        "runs": 2,
+        "days": 1,
+        "bots": 1,
+        "providers": 1
+      },
+      "cli_rollups_checked": 4,
+      "run_usd": 0.0001240772,
+      "day_usd": 0.000159042,
+      "categories": {
+        "totals": {
+          "scope": "total",
+          "scope_id": "all",
+          "limit_usd": null,
+          "spent_usd": 0.000159042,
+          "remaining_usd": null,
+          "priced_tokens": 18729,
+          "unpriced_tokens": 0,
+          "pricing_available": true,
+          "cost_records": 4,
+          "unpriced_records": 0
+        },
+        "runs": [
+          {
+            "scope": "run",
+            "scope_id": "run-5fb1628f-acff-4dbf-b885-1078d05d6704-t1",
+            "limit_usd": null,
+            "spent_usd": 0.0001240772,
+            "remaining_usd": null,
+            "priced_tokens": 9178,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "cost_records": 2,
+            "unpriced_records": 0
+          },
+          {
+            "scope": "run",
+            "scope_id": "run-5fb1628f-acff-4dbf-b885-1078d05d6704-t2",
+            "limit_usd": null,
+            "spent_usd": 3.49648e-05,
+            "remaining_usd": null,
+            "priced_tokens": 9551,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "cost_records": 2,
+            "unpriced_records": 0
+          }
+        ],
+        "days": [
+          {
+            "scope": "day",
+            "scope_id": "2026-12-11",
+            "limit_usd": null,
+            "spent_usd": 0.000159042,
+            "remaining_usd": null,
+            "priced_tokens": 18729,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "cost_records": 4,
+            "unpriced_records": 0
+          }
+        ],
+        "bots": [
+          {
+            "scope": "bot",
+            "scope_id": "default",
+            "limit_usd": null,
+            "spent_usd": 0.000159042,
+            "remaining_usd": null,
+            "priced_tokens": 18729,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "cost_records": 4,
+            "unpriced_records": 0
+          }
+        ],
+        "providers": [
+          {
+            "scope": "provider",
+            "scope_id": "Sail Research",
+            "limit_usd": null,
+            "spent_usd": 0.000159042,
+            "remaining_usd": null,
+            "priced_tokens": 18729,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "cost_records": 4,
+            "unpriced_records": 0,
+            "provider_fields": [
+              "openrouter.default"
+            ]
+          }
+        ],
+        "action_classes": {
+          "read": {
+            "scope": "action_class",
+            "scope_id": "read",
+            "limit_usd": null,
+            "spent_usd": null,
+            "remaining_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "write": {
+            "scope": "action_class",
+            "scope_id": "write",
+            "limit_usd": null,
+            "spent_usd": null,
+            "remaining_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "send": {
+            "scope": "action_class",
+            "scope_id": "send",
+            "limit_usd": null,
+            "spent_usd": 1.80076e-05,
+            "remaining_usd": null,
+            "priced_tokens": 4629,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "cost_records": 1,
+            "unpriced_records": 0
+          },
+          "pay": {
+            "scope": "action_class",
+            "scope_id": "pay",
+            "limit_usd": null,
+            "spent_usd": null,
+            "remaining_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "sign": {
+            "scope": "action_class",
+            "scope_id": "sign",
+            "limit_usd": null,
+            "spent_usd": null,
+            "remaining_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "delete": {
+            "scope": "action_class",
+            "scope_id": "delete",
+            "limit_usd": null,
+            "spent_usd": 1.15024e-05,
+            "remaining_usd": null,
+            "priced_tokens": 4784,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "cost_records": 1,
+            "unpriced_records": 0
+          },
+          "network": {
+            "scope": "action_class",
+            "scope_id": "network",
+            "limit_usd": null,
+            "spent_usd": null,
+            "remaining_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "execute": {
+            "scope": "action_class",
+            "scope_id": "execute",
+            "limit_usd": null,
+            "spent_usd": null,
+            "remaining_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "install": {
+            "scope": "action_class",
+            "scope_id": "install",
+            "limit_usd": null,
+            "spent_usd": null,
+            "remaining_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "configure": {
+            "scope": "action_class",
+            "scope_id": "configure",
+            "limit_usd": null,
+            "spent_usd": null,
+            "remaining_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "other": {
+            "scope": "action_class",
+            "scope_id": "other",
+            "limit_usd": null,
+            "spent_usd": 0.000129532,
+            "remaining_usd": null,
+            "priced_tokens": 9316,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "cost_records": 2,
+            "unpriced_records": 0
+          }
+        }
+      },
+      "governed_texts": {
+        "class:configure": "No spend recorded",
+        "class:delete": "$0.00001150",
+        "class:execute": "No spend recorded",
+        "class:install": "No spend recorded",
+        "class:network": "No spend recorded",
+        "class:other": "$0.00012953",
+        "class:pay": "No spend recorded",
+        "class:read": "No spend recorded",
+        "class:send": "$0.00001801",
+        "class:sign": "No spend recorded",
+        "class:write": "No spend recorded",
+        "per_day_usd": "2026-12-11: $0.00015904",
+        "per_run_usd": "Highest run: $0.00012408"
+      },
+      "failed_edit": {
+        "error": "Cap edit failed: Enter a non-negative number in USD, or leave blank for no cap. The cap was not saved.",
+        "saved_unchanged": true
+      },
+      "reconciliation": {
+        "fixtures": {
+          "exact-matched": "matched",
+          "exact-mismatch": "mismatch",
+          "matched": "matched",
+          "mismatch": "mismatch",
+          "pending": "pending"
+        },
+        "live_text": "Inactive until S1.7. S1.7 has not landed: no live provider usage is read or simulated.\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed.",
+        "mismatch_row": {
+          "difference": "+$0.00007607",
+          "fixture": "true",
+          "hutch": "$0.00015904",
+          "id": "Settled differing pair (fixture)",
+          "provider": "$0.00023511",
+          "status": "mismatch"
+        },
+        "dom": [
+          {
+            "difference": "$0.00000000",
+            "fixture": "true",
+            "hutch": "$0.00015904",
+            "id": "Settled matching pair (fixture)",
+            "provider": "$0.00015904",
+            "status": "matched"
+          },
+          {
+            "difference": "+$0.00007607",
+            "fixture": "true",
+            "hutch": "$0.00015904",
+            "id": "Settled differing pair (fixture)",
+            "provider": "$0.00023511",
+            "status": "mismatch"
+          },
+          {
+            "difference": "Not compared yet \u2014 waiting for a 45 s stable window. Stable for 15 s.",
+            "fixture": "true",
+            "hutch": "$0.00015904",
+            "id": "Unsettled provider figure (fixture)",
+            "provider": "$0.00012345",
+            "status": "pending"
+          },
+          {
+            "difference": "$0.00000000",
+            "fixture": "true",
+            "hutch": "$0.00015904",
+            "id": "Exact generation records matching (fixture)",
+            "provider": "$0.00015904",
+            "status": "matched"
+          },
+          {
+            "difference": "+$0.00015184",
+            "fixture": "true",
+            "hutch": "$0.00049632",
+            "id": "Exact generation records differing (fixture)",
+            "provider": "$0.00064816",
+            "status": "mismatch"
+          }
+        ]
+      },
+      "key_limits": {
+        "fixture_text": "Fixture key limit \u2014 not live\n    \n    \n        default\n        keychain:hutch/openrouter/default\n        Provider limit $2.00000000\n        Enforced by provider\n        Hutch cap $0.50000000\n      \n    Fixture data \u2014 not live. The key reference is visible; the key itself never appears here. Shaped like C4 bot_keys.",
+        "live_text": "No per-bot provisioning key limits recorded. S1.7 has not landed: no per-bot provisioning key records exist yet. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement."
+      },
+      "synthetic": {
+        "empty": "No cost records",
+        "known": "$0.00015904",
+        "mixed": "Unknown \u00b7 1 unpriced record (40 unpriced tokens)",
+        "unknown_day": "Unknown \u00b7 1 unpriced record (12 unpriced tokens)"
+      },
+      "selftest_steps": [
+        "the sidebar spend entry opened #/spend",
+        "bot: 1 grouping match the store view",
+        "provider: 1 grouping match the store view",
+        "day: 1 grouping match the store view",
+        "run: 2 groupings match the store view",
+        "cap inputs and governed spend are rendered beside each other",
+        "a failed cap edit is shown as failed and leaves the saved cap unchanged",
+        "fixture logic: matched, mismatch and pending all behave as specced",
+        "unpriced and empty totals stay truthful, never zero-filled"
+      ]
+    },
+    "cap_loop": {
+      "baseline": {
+        "decision_id": "policy-decision-1797299837263-2",
+        "request_id": "policy-request-1797299837263-1",
+        "decision": "allow",
+        "reason_code": "allowed_by_allowlist",
+        "explanation": "allowlisted path /tmp/hutch-s26-scratch-392203-1797299825313",
+        "decided_at": "2026-12-15T01:57:17Z",
+        "policy_version": "1.0.0",
+        "matched_rule": {
+          "kind": "allowlist",
+          "id": "ws",
+          "scope": {
+            "kind": "path",
+            "value": "/tmp/hutch-s26-scratch-392203-1797299825313"
+          }
+        },
+        "approval": null,
+        "effective_profile": null,
+        "receipt": {
+          "recorded": true,
+          "event_id": "store-36"
+        }
+      },
+      "edit": {
+        "before": "0.5",
+        "caps": {
+          "per_action_class_usd": {},
+          "per_day_usd": 0.5,
+          "per_run_usd": 0.0001
+        },
+        "input_value": "0.0001",
+        "requested": 0.0001,
+        "saved_cap": 0.0001,
+        "screen_state": "saved",
+        "status": "Saved. The policy engine reads these caps on its next check; no daemon restart is needed."
+      },
+      "denied": {
+        "decision_id": "policy-decision-1797299838454-2",
+        "request_id": "policy-request-1797299838454-1",
+        "decision": "deny",
+        "reason_code": "denied_cap_exceeded",
+        "explanation": "per_run_usd cap 0.0001 USD would be exceeded by a projected 0.0001240772 USD",
+        "decided_at": "2026-12-15T01:57:18Z",
+        "policy_version": "1.0.0",
+        "matched_rule": {
+          "kind": "cap",
+          "id": "per_run_usd",
+          "scope": {
+            "kind": "action_class",
+            "value": "write"
+          }
+        },
+        "approval": null,
+        "effective_profile": null,
+        "receipt": {
+          "recorded": true,
+          "event_id": "store-37"
+        }
+      },
+      "denial_record": {
+        "seq": 37,
+        "run_seq": 20,
+        "decision": {
+          "decision_id": "policy-decision-1797299838454-2",
+          "request_id": "policy-request-1797299838454-1",
+          "decision": "deny",
+          "reason_code": "denied_cap_exceeded",
+          "explanation": "per_run_usd cap 0.0001 USD would be exceeded by a projected 0.0001240772 USD",
+          "decided_at": "2026-12-15T01:57:18Z",
+          "policy_version": "1.0.0",
+          "matched_rule": {
+            "kind": "cap",
+            "id": "per_run_usd",
+            "scope": {
+              "kind": "action_class",
+              "value": "write"
+            }
+          },
+          "approval": null,
+          "effective_profile": null,
+          "receipt": {
+            "recorded": true,
+            "event_id": null
+          }
+        }
+      },
+      "restore": {
+        "before": "0.0001",
+        "caps": {
+          "per_action_class_usd": {},
+          "per_day_usd": 0.5,
+          "per_run_usd": 0.5
+        },
+        "input_value": "0.5",
+        "requested": 0.5,
+        "saved_cap": 0.5,
+        "screen_state": "saved",
+        "status": "Saved. The policy engine reads these caps on its next check; no daemon restart is needed."
+      },
+      "restored": {
+        "decision_id": "policy-decision-1797299839660-2",
+        "request_id": "policy-request-1797299839660-1",
+        "decision": "allow",
+        "reason_code": "allowed_by_allowlist",
+        "explanation": "allowlisted path /tmp/hutch-s26-scratch-392203-1797299825313",
+        "decided_at": "2026-12-15T01:57:19Z",
+        "policy_version": "1.0.0",
+        "matched_rule": {
+          "kind": "allowlist",
+          "id": "ws",
+          "scope": {
+            "kind": "path",
+            "value": "/tmp/hutch-s26-scratch-392203-1797299825313"
+          }
+        },
+        "approval": null,
+        "effective_profile": null,
+        "receipt": {
+          "recorded": true,
+          "event_id": "store-38"
+        }
+      },
+      "restored_record": {
+        "seq": 38,
+        "run_seq": 21,
+        "decision": {
+          "decision_id": "policy-decision-1797299839660-2",
+          "request_id": "policy-request-1797299839660-1",
+          "decision": "allow",
+          "reason_code": "allowed_by_allowlist",
+          "explanation": "allowlisted path /tmp/hutch-s26-scratch-392203-1797299825313",
+          "decided_at": "2026-12-15T01:57:19Z",
+          "policy_version": "1.0.0",
+          "matched_rule": {
+            "kind": "allowlist",
+            "id": "ws",
+            "scope": {
+              "kind": "path",
+              "value": "/tmp/hutch-s26-scratch-392203-1797299825313"
+            }
+          },
+          "approval": null,
+          "effective_profile": null,
+          "receipt": {
+            "recorded": true,
+            "event_id": null
+          }
+        }
+      },
+      "no_restart": {
+        "pid": 393021,
+        "alive": true
+      },
+      "policy_after": {
+        "per_run_usd": 0.0001,
+        "per_day_usd": 0.5,
+        "per_action_class_usd": {}
+      }
+    },
+    "cap_route": {
+      "accepted": {
+        "per_run_usd": 0.5,
+        "per_day_usd": 0.25,
+        "per_action_class_usd": {
+          "write": 0.0002
+        }
+      },
+      "on_disk": {
+        "per_run_usd": 0.5,
+        "per_day_usd": 0.25,
+        "per_action_class_usd": {
+          "write": 0.0002
+        }
+      },
+      "negative_status": 400,
+      "unknown_class_status": 400
+    }
+  },
+  "survivors": [],
+  "assertions": [
+    {
+      "passed": true,
+      "message": "the spend dashboard selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "the sidebar spend entry opened #/spend"
+    },
+    {
+      "passed": true,
+      "message": "spend is sourced from the transcript store"
+    },
+    {
+      "passed": true,
+      "message": "the rendered total text matches the store's computed total"
+    },
+    {
+      "passed": true,
+      "message": "every cap's governed spend text matches the store"
+    },
+    {
+      "passed": true,
+      "message": "the CLI run, day and bot rollups match the screen"
+    },
+    {
+      "passed": true,
+      "message": "the S0.4 first run is 0.00012408"
+    },
+    {
+      "passed": true,
+      "message": "the S0.4 day rollup is 0.00015904"
+    },
+    {
+      "passed": true,
+      "message": "per-run cap shows the highest run spend"
+    },
+    {
+      "passed": true,
+      "message": "per-day cap shows the latest day spend"
+    },
+    {
+      "passed": true,
+      "message": "settled matching fixture reads matched"
+    },
+    {
+      "passed": true,
+      "message": "settled differing fixture reads mismatch"
+    },
+    {
+      "passed": true,
+      "message": "the mismatch fixture shows the exact difference"
+    },
+    {
+      "passed": true,
+      "message": "unsettled fixture is pending"
+    },
+    {
+      "passed": true,
+      "message": "exact generation records settle without the stable window"
+    },
+    {
+      "passed": true,
+      "message": "the matched fixture rendered in the reconciliation surface"
+    },
+    {
+      "passed": true,
+      "message": "the mismatch fixture rendered in the reconciliation surface"
+    },
+    {
+      "passed": true,
+      "message": "the pending fixture rendered in the reconciliation surface"
+    },
+    {
+      "passed": true,
+      "message": "the mismatch fixture shows both figures and the difference"
+    },
+    {
+      "passed": true,
+      "message": "live reconciliation is visibly inactive"
+    },
+    {
+      "passed": true,
+      "message": "live reconciliation shows no simulated provider figure"
+    },
+    {
+      "passed": true,
+      "message": "key limits are plainly empty"
+    },
+    {
+      "passed": true,
+      "message": "the live key-limit area invents no limit"
+    },
+    {
+      "passed": true,
+      "message": "the key-limit fixture is named fixture data"
+    },
+    {
+      "passed": true,
+      "message": "mixed unpriced total says unknown with count"
+    },
+    {
+      "passed": true,
+      "message": "mixed unpriced total is never zeroed"
+    },
+    {
+      "passed": true,
+      "message": "an entirely unpriced day shows unknown"
+    },
+    {
+      "passed": true,
+      "message": "an empty grouping shows empty, not zero"
+    },
+    {
+      "passed": true,
+      "message": "the old cap allows the action (got allow)"
+    },
+    {
+      "passed": true,
+      "message": "the cap edit selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "the screen read the old per-run cap 0.5"
+    },
+    {
+      "passed": true,
+      "message": "the screen saved the new per-run cap 0.0001"
+    },
+    {
+      "passed": true,
+      "message": "policy.json holds the new cap"
+    },
+    {
+      "passed": true,
+      "message": "the cap write preserved the rest of policy.json"
+    },
+    {
+      "passed": true,
+      "message": "the new cap denies the action (got deny)"
+    },
+    {
+      "passed": true,
+      "message": "the denial reason is denied_cap_exceeded"
+    },
+    {
+      "passed": true,
+      "message": "the denied rule is per_run_usd"
+    },
+    {
+      "passed": true,
+      "message": "the engine's denial record is in the store"
+    },
+    {
+      "passed": true,
+      "message": "the cap restore selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "the screen read the tightened cap 0.0001"
+    },
+    {
+      "passed": true,
+      "message": "the screen restored the cap to 0.5"
+    },
+    {
+      "passed": true,
+      "message": "the restored cap allows the action again (got allow)"
+    },
+    {
+      "passed": true,
+      "message": "the restored action is not cap-denied"
+    },
+    {
+      "passed": true,
+      "message": "the engine's restored allow record is in the store"
+    },
+    {
+      "passed": true,
+      "message": "the daemon service was not restarted"
+    },
+    {
+      "passed": true,
+      "message": "the same channel service is still answering"
+    },
+    {
+      "passed": true,
+      "message": "the cap route accepts per-day and per-class caps"
+    },
+    {
+      "passed": true,
+      "message": "the cap route returns the per-day cap"
+    },
+    {
+      "passed": true,
+      "message": "the cap route returns the per-class cap"
+    },
+    {
+      "passed": true,
+      "message": "policy.json holds the per-class cap"
+    },
+    {
+      "passed": true,
+      "message": "the cap route rejects a negative cap"
+    },
+    {
+      "passed": true,
+      "message": "the cap route rejects an unknown action class"
+    },
+    {
+      "passed": true,
+      "message": "a rejected cap write leaves the file unchanged"
+    }
+  ]
+}

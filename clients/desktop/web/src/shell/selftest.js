@@ -1,4 +1,5 @@
 import { detailTest, engineTest, receiptsTest, replayTest, runViewTest } from "./selftest-run.js";
+import { spendCapTest, spendTest } from "./selftest-spend.js";
 
 const DELAY = 50;
 
@@ -200,6 +201,8 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "receipts") details = await receiptsTest(ctx.api, steps);
     else if (mode.name === "replay") details = await replayTest(ctx.api, steps);
     else if (mode.name === "run-detail") details = await detailTest(ctx.api, steps);
+    else if (mode.name === "spend") details = await spendTest(ctx.api, ctx, steps);
+    else if (mode.name === "spend-cap") details = await spendCapTest(ctx.api, ctx, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {

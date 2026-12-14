@@ -13,10 +13,11 @@ cargo run -p hutch-desktop --release
 ```
 
 The shell loads `web/shell.html`. Its chats, Activity, Feed, Files, assistants,
-routines, memory and spend are fixtures in `src-tauri/fixtures/seed.json`; only
-the daemon state is live, read from S1.3's `<app-data>/state/supervisor.json`
-with a pid liveness check. The design gallery is reachable from the shell's
-overflow menu or `#/gallery`, and remains a static page at `web/index.html`.
+routines and memory are fixtures in `src-tauri/fixtures/seed.json`; the daemon
+state and spend are live, read from S1.3's `<app-data>/state/supervisor.json`
+and the S1.4 transcript store through the S2.3 channel. The design gallery is
+reachable from the shell's overflow menu or `#/gallery`, and remains a static
+page at `web/index.html`.
 
 Set `HUTCH_FIXTURES=empty` to exercise the designed empty states for Feed,
 Activity updates, Files and Routines.
@@ -106,6 +107,43 @@ python3 clients/desktop/tools/measure_receipts_first_frame.py
 
 Evidence: `design/evidence/receipts.json` and
 `design/evidence/first-frame-s2.5.md`.
+
+## Spend dashboard, caps and reconciliation (S2.6)
+
+`#/spend`, opened from the sidebar's spend entry, renders spend by bot,
+provider, day and run from the store's cost records. Provider grouping uses
+each cost record's `serving_endpoint` (URL host when it is a URL, otherwise the
+recorded endpoint label), falling back to its `provider` field, then `unknown`.
+Unknown cost is never zero: totals that include unpriced records say so with the
+unpriced count, a day or bot with only unpriced records shows unknown, and an
+empty grouping stays empty rather than zero-filled.
+
+The per-run, per-day and per-action-class caps are read and edited in the
+screen, beside the current spend each cap governs. Saves go through the
+channel's `GET`/`PUT /v1/policy/caps` route in the S2.3 channel module; the
+route validates through the policy crate and atomically rewrites only `caps` in
+`<app-data>/policy/policy.json`, preserving the rest of the policy document. A
+failed save is shown as failed and never as saved. The policy engine reads the
+file when a check opens and recomputes spend from the store; S1.5's long-lived
+supervisor caches its gate at startup (Lane A wiring, untouched here).
+
+OpenRouter reconciliation and per-bot provisioning key limits are visibly
+inactive until S1.7 lands. The comparison logic is proven against fixtures
+shaped like S1.7's provider usage observations, exact generation records and
+C4 `bot_keys`: a 45-second stable window is required for snapshots (exact
+generation records settle immediately), a settled matching pair reads matched,
+a settled differing pair reads mismatch with both figures and the difference,
+and an unsettled figure reads pending, never mismatch. Every fixture surface is
+labelled "Fixture data — not live"; the live areas show no simulated provider
+figure and no invented key limit.
+
+```sh
+python3 clients/desktop/tools/check_spend.py
+python3 clients/desktop/tools/measure_spend_first_frame.py
+```
+
+Evidence: `design/evidence/spend.json` and
+`design/evidence/first-frame-s2.6.md`.
 
 ## Checks
 

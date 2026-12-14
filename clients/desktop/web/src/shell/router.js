@@ -24,6 +24,8 @@ export function parseHash(hash = window.location.hash) {
       return rest[0] ? { name: "memory", id: rest[0], query } : { name: "not-found", query };
     case "search":
       return { name: "search", query };
+    case "spend":
+      return { name: "spend", query };
     case "settings":
       return { name: "settings", query };
     case "gallery":
@@ -54,6 +56,7 @@ export function navForRoute(route, priorNav) {
     case "routines":
     case "files":
     case "file":
+    case "spend":
     case "settings":
       return route.name === "assistant" ? "assistants" : route.name === "file" ? "files" : route.name;
     default:
@@ -84,6 +87,8 @@ export function routeLabel(route, data) {
       return "Memory";
     case "search":
       return "Search";
+    case "spend":
+      return "Spend";
     case "settings":
       return "Settings";
     case "gallery":

@@ -36,30 +36,30 @@ Figma file wins; this table records every difference the build found.
 
 ### Light
 
-| primary | `#047857` | `#066a4b` | **changed** |
-| primary-ink | `#ffffff` | `#f7faf5` | **changed** |
-| primary-deep | `#065f46` | `#04553b` | **changed** |
-| surface-ground | `#f4f4f5` | `#eceee6` | **changed** |
-| surface-panel | `#ffffff` | `#f5f6f0` | **changed** |
-| surface-raised | `#fafafa` | `#fafbf6` | **changed** |
-| surface-sidebar | `#ebebed` | `#e3e6dc` | **changed** |
-| surface-sunken | `#e4e4e7` | `#e1e4da` | **changed** |
-| bubble-user | `#e4e4e7` | `#dfe4d6` | **changed** |
+| primary | `#066a4b` | `#066a4b` | same |
+| primary-ink | `#f7faf5` | `#f7faf5` | same |
+| primary-deep | `#04553b` | `#04553b` | same |
+| surface-ground | `#eceee6` | `#eceee6` | same |
+| surface-panel | `#f5f6f0` | `#f5f6f0` | same |
+| surface-raised | `#fafbf6` | `#fafbf6` | same |
+| surface-sidebar | `#e3e6dc` | `#e3e6dc` | same |
+| surface-sunken | `#e1e4da` | `#e1e4da` | same |
+| bubble-user | `#dfe4d6` | `#dfe4d6` | same |
 | selection | `rgba(37, 99, 235, 0.18)` | `rgba(37,99,235,0.18)` | same |
-| line | `rgba(0, 0, 0, 0.08)` | `rgba(22,33,28,0.10)` | **changed** |
-| line-strong | `rgba(0, 0, 0, 0.14)` | `rgba(22,33,28,0.17)` | **changed** |
-| edge | `rgba(0, 0, 0, 0.38)` | `rgba(22,33,28,0.56)` | **changed** |
-| border-emphasis | `rgba(0, 0, 0, 0.22)` | `rgba(22,33,28,0.26)` | **changed** |
-| hairline-top | `rgba(0, 0, 0, 0.06)` | `rgba(255,255,255,0.60)` | **changed** |
-| track | `rgba(0, 0, 0, 0.10)` | `rgba(22,33,28,0.10)` | **changed** |
-| text-primary | `#18181b` | `#141c18` | **changed** |
-| text-secondary | `#52525b` | `#46504a` | **changed** |
-| text-tertiary | `#71717a` | `#5d6761` | **changed** |
-| focus | `#2563eb` | `#1d4ed8` | **changed** |
+| line | `rgba(22,33,28,0.10)` | `rgba(22,33,28,0.10)` | same |
+| line-strong | `rgba(22,33,28,0.17)` | `rgba(22,33,28,0.17)` | same |
+| edge | `rgba(22,33,28,0.56)` | `rgba(22,33,28,0.56)` | same |
+| border-emphasis | `rgba(22,33,28,0.26)` | `rgba(22,33,28,0.26)` | same |
+| hairline-top | `rgba(255,255,255,0.60)` | `rgba(255,255,255,0.60)` | same |
+| track | `rgba(22,33,28,0.10)` | `rgba(22,33,28,0.10)` | same |
+| text-primary | `#141c18` | `#141c18` | same |
+| text-secondary | `#46504a` | `#46504a` | same |
+| text-tertiary | `#5d6761` | `#5d6761` | same |
+| focus | `#1d4ed8` | `#1d4ed8` | same |
 | focus-ink | `#ffffff` | `#ffffff` | same |
-| success | `#047857` | `#066a4b` | **changed** |
-| warning | `#b45309` | `#9a4a04` | **changed** |
-| error | `#b91c1c` | `#b42341` | **changed** |
+| success | `#066a4b` | `#066a4b` | same |
+| warning | `#9a4a04` | `#9a4a04` | same |
+| error | `#b42341` | `#b42341` | same |
 
 ## Colour variables not in C5
 
@@ -77,15 +77,15 @@ Figma file wins; this table records every difference the build found.
 
 | Role | C5 snapshot | Finished file | Result |
 |---|---|---|---|
-| display | `clamp(1.75rem, 3vw, 2.25rem) / 700 / 1.12 / -0.035em` | `40px / 700 / 1.15 / -0.02em` | **changed** |
-| page-title | `1.5rem / 700 / 1.25 / -0.02em` | `28px / 700 / 1.2 / -0.02em` | **changed** |
-| section-title | `1.125rem / 650 / 1.25 / -0.02em` | `20px / 600 / 1.3 / -0.01em` | **changed** |
-| body | `1rem / 400 / 1.55 / normal` | `14px / 400 / 1.5 / normal` | **changed** |
-| reading | `1.0625rem / 400 / 1.65 / normal` | `16px / 400 / 1.5 / normal` | **changed** |
-| label | `0.875rem / 650 / 1.4 / normal` | `14px / 500 / 1.4 / normal` | **changed** |
-| caption | `0.75rem / 400 / 1.45 / normal` | `12px / 400 / 1.45 / normal` | **changed** |
+| display | `40px / 700 / 1.15 / -0.02em` | `40px / 700 / 1.15 / -0.02em` | same |
+| page-title | `28px / 700 / 1.2 / -0.02em` | `28px / 700 / 1.2 / -0.02em` | same |
+| section-title | `20px / 600 / 1.3 / -0.01em` | `20px / 600 / 1.3 / -0.01em` | same |
+| body | `14px / 400 / 1.5 / normal` | `14px / 400 / 1.5 / normal` | same |
+| reading | `16px / 400 / 1.5 / normal` | `16px / 400 / 1.5 / normal` | same |
+| label | `14px / 500 / 1.4 / normal` | `14px / 500 / 1.4 / normal` | same |
+| caption | `12px / 400 / 1.45 / normal` | `12px / 400 / 1.45 / normal` | same |
 | brand | `1.25rem / 700 / 1 / -0.02em` | `1.25rem / 700 / 1 / -0.02em` | C5 snapshot kept (no Figma style) |
-| mono | `0.8125rem / 400 / 1.5 / normal` | `12px / 400 / 1.45 / normal` | **changed** |
+| mono | `12px / 400 / 1.45 / normal` | `12px / 400 / 1.45 / normal` | same |
 
 ## Spacing and radius roles
 
@@ -103,7 +103,7 @@ Figma file wins; this table records every difference the build found.
 | control | `8px` | `8px` | same |
 | panel | `12px` | `12px` | same |
 | chat | `20px` | `20px` | same |
-| chip | `100px` | `999px` | **changed** |
+| chip | `999px` | `999px` | same |
 | circle | `50%` | `50%` | same |
 
 ## Counts

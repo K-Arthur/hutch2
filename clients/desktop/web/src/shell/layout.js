@@ -1,6 +1,7 @@
 import { navForRoute } from "./router.js";
 import { avatar, escapeHtml, icon, kbd, shortcut } from "./util.js";
 import { chatRow, engineBadge } from "./rows.js";
+import { todaySummary } from "./spend-model.js";
 
 function engineControl(daemon) {
   if (daemon?.channel === false) {
@@ -52,7 +53,9 @@ export function renderSidebar(state) {
     yesterday.length ? `<div class="chat-group-label">Yesterday</div>` : "",
     ...yesterday.map((chat) => chatRow(chat, { current: chatCurrent(chat), folded })),
   ].join("");
-  const spend = info?.spend || { today: "$0.00", cap: "$5.00", used_ratio: 0 };
+  const todayDate = new Date().toISOString().slice(0, 10);
+  const summary = todaySummary(state.spend, todayDate);
+  const capAmount = summary.capText ? summary.capText.replace(/^ \/ /, "") : "";
   const user = info?.user || { name: "Sam", initial: "S" };
   return `<div class="sidebar-brand">
       ${avatar("capsule", "working", "sm", true, "Hutch")}
@@ -74,16 +77,14 @@ export function renderSidebar(state) {
     <nav class="primary-nav" aria-label="Chats" data-nav>${rows}</nav>
     <div class="chat-scroll" data-chat-list>${list}</div>
     <div class="sidebar-foot">
-      <div class="spend-block">
+      <a class="spend-block" href="#/spend" data-spend-link data-spend-kind="${escapeHtml(summary.kind)}" aria-label="Spend today ${escapeHtml(summary.text)}${capAmount ? ` of ${escapeHtml(capAmount)}` : ""}. Open the spend dashboard.">
         <div class="spend-row">${icon("coins", "sm")}<span class="spend-label">Spend today</span><span class="spend-value">${escapeHtml(
-          spend.today,
-        )} <span class="spend-cap">/ ${escapeHtml(spend.cap)}</span></span></div>
-        <div class="spend-track" role="img" aria-label="Spend ${escapeHtml(spend.today)} of ${escapeHtml(
-          spend.cap,
-        )} today"><div class="spend-fill" style="width: ${Math.round(
-          Math.max(0, Math.min(1, Number(spend.used_ratio) || 0)) * 100,
-        )}%"></div></div>
-      </div>
+          summary.text,
+        )}${summary.capText ? ` <span class="spend-cap">${escapeHtml(summary.capText)}</span>` : ""}</span></div>
+        <div class="spend-track" role="img" aria-label="Spend today ${escapeHtml(summary.text)}${
+          capAmount ? ` of ${escapeHtml(capAmount)}` : " with no day cap"
+        }"><div class="spend-fill" style="width: ${Math.round(summary.ratio * 100)}%"></div></div>
+      </a>
       <div class="user-row">
         <span class="user-avatar" aria-hidden="true">${escapeHtml(user.initial || user.name?.slice(0, 1) || "?")}</span>
         <div class="user-main">

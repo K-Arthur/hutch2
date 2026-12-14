@@ -19,6 +19,8 @@ const state = {
   folded: false,
   theme: "system",
   data: null,
+  spend: null,
+  spendRequest: null,
 };
 
 let firstFrameSent = false;
@@ -74,6 +76,10 @@ async function renderRoute() {
   try {
     const { data, html } = await loadScreen(state.route, state, api);
     state.data = data;
+    if (state.route.name === "spend" && data.spend) {
+      state.spend = data.spend;
+      refreshSidebar();
+    }
     const outlet = main();
     if (!outlet) return;
     outlet.innerHTML = html;
@@ -84,6 +90,24 @@ async function renderRoute() {
   } catch (error) {
     showRouteError(error);
   }
+}
+
+function loadSpendSummary() {
+  if (state.spend || state.spendRequest) return state.spendRequest;
+  state.spendRequest = api
+    .spendView()
+    .then((view) => {
+      state.spend = view;
+      state.spendRequest = null;
+      refreshSidebar();
+      if (state.route.name === "spend" && state.data) state.data.spend = view;
+    })
+    .catch((error) => {
+      state.spend = { available: false, unavailable_reason: error?.message || String(error) };
+      state.spendRequest = null;
+      refreshSidebar();
+    });
+  return state.spendRequest;
 }
 
 function focusScreen() {
@@ -302,6 +326,9 @@ async function boot() {
   api.onRunState((state) => runView.onState(state)).catch((error) => showError(error));
   api.onRunError((error) => runView.onError(error)).catch((error) => showError(error));
   sendFirstFrame();
+  if (!state.spend && state.route.name !== "spend") {
+    window.setTimeout(() => loadSpendSummary(), 0);
+  }
   window.addEventListener("hashchange", onHashChange);
   try {
     const mode = await api.selftestMode();
