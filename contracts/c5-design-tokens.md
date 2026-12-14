@@ -1,6 +1,6 @@
-# C5 — Design token contract (v1)
+# C5 — Design token contract (v1.1)
 
-Status: v1, frozen for Phase 1. Machine shape: [c5-design-tokens.json](./c5-design-tokens.json).
+Status: v1.1, value refresh of the Phase 1 v1 pack. Machine shape: [c5-design-tokens.json](./c5-design-tokens.json).
 Owner: Lane D feeds it, Lane B consumes it. Consumers: desktop, mobile, web,
 the approval card, the roster and run views.
 
@@ -12,11 +12,10 @@ rules. It is the build artifact every surface consumes, so a screen cannot
 quietly invent a colour, a corner or a state signal.
 
 Figma is the source of the values. The file "Hutch — Design Foundation" is the
-source of design truth, and Claude's design run there is not yet declared done by
-Kevin. This v1 pack therefore freezes the names, types, mode structure, residents
-and ring rules, and carries a snapshot of the values. S2.1 regenerates the values
-from the finished Figma file and builds the components; the names and structure
-in this contract stay fixed.
+source of design truth; Kevin declared the Figma work done on December 11, 2026.
+S2.1 generated the code tokens from the frozen Figma v1 export, and the v1.1
+amendment records those values here. The names, types, mode structure, residents
+and ring rules stay fixed; only values moved.
 
 ## Why one JSON artifact
 
@@ -55,9 +54,9 @@ The role rules are part of the contract, not styling advice:
 ## Typography
 
 Geist is the interface, display and wordmark face; Geist Mono is for code,
-commands, paths, ids, durations, tokens, budgets and tabular numbers. Both are
-bundled locally, never fetched from a remote font service. Prose never uses
-mono (the Mono Rule).
+commands, paths, ids, durations, tokens, budgets and tabular numbers; Barlow
+Semi Condensed is the website face. All three are bundled locally, never fetched
+from a remote font service. Prose never uses mono (the Mono Rule).
 
 The scale is fixed at the documented roles: display, page title, section title,
 body, reading, label, caption, brand and mono. Sizes, weights, line heights and
@@ -75,7 +74,7 @@ pick the step. The radius scale has five steps plus the circle:
 | `control` | 8px | buttons, fields, selects, small rows |
 | `panel` | 12px | cards, menus, modals, approval cards |
 | `chat` | 20px | conversation bubbles, composer |
-| `chip` | 100px | chips, badges, counts, pills |
+| `chip` | 999px | chips, badges, counts, pills |
 | `circle` | 50% | avatars, status dots, spinners |
 
 Nesting steps down, never up: chat → panel → control → micro.
@@ -145,18 +144,20 @@ Ring rules, all binding:
 
 ## Snapshot provenance
 
-The values in the schema are the v1 snapshot. They come from DESIGN.md, the
-system the Figma foundation was built from; the Figma export was not available to
-the S1.2 session, so the file records `generated_from: figma` and a
-`snapshot_note` saying the values are the DESIGN.md snapshot and that the
-light-mode values are provisional. S2.1 replaces the values from the finished
-Figma file. Names, types, mode keys, the eight resident keys and the five state
-names do not change in that regeneration; only values may.
+The values in the schema are the frozen Figma v1 set: S2.1 generated the code
+tokens from the finished Figma file, and its `token-diff.md` compared them with
+the earlier DESIGN.md snapshot (22 of 24 light-mode colours, eight typography
+roles and the chip radius changed). The v1.1 amendment records those values,
+and the same evidence is the reconciliation receipt. Names, types, mode keys,
+the eight resident keys and the five state names did not change; only values
+moved. The generated tokens and this contract now describe the same values.
 
 ## Change rules
 
-C5 is versioned `1.0.0`. After Phase 1 starts, a change to a token name, a mode
-key, a resident key or a state name needs a PR note, a version bump and the board
-told, because three clients and the design gate consume them. A value-only
-regeneration from Figma is not a contract change; it is the S2.1 job. Adding a
-new resident or a sixth state is a major change, not a patch.
+C5 is versioned `1.1.0`. The v1.1 amendment is a value refresh from the frozen
+Figma v1 export; the names, modes, resident keys and state names are unchanged.
+A change to a token name, a mode key, a resident key or a state name still needs
+a PR note, a version bump and the board told, because three clients and the
+design gate consume them. A value-only regeneration from Figma is not a
+structural contract change; it is the S2.1 job, and this pack records its
+result. Adding a new resident or a sixth state is a major change, not a patch.

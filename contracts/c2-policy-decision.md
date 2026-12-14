@@ -1,6 +1,6 @@
-# C2 — Policy decision contract (v1)
+# C2 — Policy decision contract (v1.1)
 
-Status: v1, frozen for Phase 1. Machine shape: [c2-policy-decision.json](./c2-policy-decision.json).
+Status: v1.1, additive amendment of the Phase 1 v1 pack. Machine shape: [c2-policy-decision.json](./c2-policy-decision.json).
 Owner: Lane A. Consumers: policy engine (S1.5), approvals service (S1.6), daemon,
 scheduler, channel surfaces, test clients.
 
@@ -34,9 +34,13 @@ A request has three parts:
   bot, the permission profile it runs under. The actor is the thing that would
   cause the action; it is never inferred from the tool name.
 - **Context.** Run id, backend session id, workspace, provider, model, cost so
-  far, the active standing rule if any, the thread for a send, and the policy
-  version. Missing context is not filled with a default: the request is invalid
-  and the decision is `deny` / `denied_invalid_request`.
+  far, day spend, spend by action class, the active standing rule if any, the
+  thread for a send, and the policy version. Day and class spend are
+  Hutch-computed and non-zero when known: a `budget.tick` counts toward the
+  class of the most recent `approval.requested` in that run, and a tick with no
+  preceding request is class `other`. A missing or unknown figure is unknown,
+  never zero. Missing context is not filled with a default: the request is
+  invalid and the decision is `deny` / `denied_invalid_request`.
 
 The action's `target` is a typed value (path, URL, app, domain, recipient,
 command), not a display string. The policy engine matches on the typed value; the
@@ -77,6 +81,17 @@ closed enum.
   `denied_invalid_request`, `denied_send_not_reply`,
   `denied_attachment_in_reply`.
 
+This is the set the S1.5 engine emits; the v1.1 amendment ratifies it rather
+than widening it. Two cases are easy to misread, so the mapping is part of the
+contract:
+
+| Situation | Code |
+|---|---|
+| a path, domain, app, host or command misses the allowlist | `denied_outside_workspace` |
+| a consequential action matches no rule and does not fail closed | `park_new_consequential_action` |
+| a cap cannot be evaluated because spend is unknown | `park_cost_unknown` |
+| a pay action has no known amount | `denied_unknown_cost` |
+
 Adding, renaming or removing a code is a contract change: PR note, version bump
 and the board told. A caller may not treat an unknown code as allow; an unknown
 code is an error, because it means the caller and the policy layer disagree
@@ -114,6 +129,11 @@ A specialist or bot may carry a permission profile with four tiers:
 | `always_parked` | every action in this list parks, even if an allowlist would allow it |
 | `never_allowed` | the action is denied; no approval option can override it |
 
+The four tiers are disjoint and must cover every action class. A profile that
+places one class in two tiers, or leaves a class uncovered, is malformed and
+fails closed: the engine returns `deny` with `denied_policy_unavailable`, even
+for a read. There is no default tier and no silent widening.
+
 The profile can only narrow what the global policy allows. The effective
 decision is the intersection of the profile and policy, never the union: a
 profile's `reads_freely` cannot add a domain the global policy blocks, and its
@@ -143,7 +163,9 @@ report whether the record landed, without inventing a second decision shape.
 
 ## Change rules
 
-C2 is versioned `1.0.0`. After Phase 1 starts, a change needs a PR note, a
-version bump and the board told. The reason-code enum, the barred classes, the
-four tiers and `narrows_only` are the parts a client may rely on; widening any of
-them is a major change, not a patch.
+C2 is versioned `1.1.0`. The v1.1 amendment added optional `day_spend` and
+`spend_by_class` to the context and wrote down the tier-coverage rule; both are
+additive. A further change needs a PR note, a version bump and the board told.
+The reason-code enum, the barred classes, the four tiers and `narrows_only` are
+the parts a client may rely on; widening any of them is a major change, not a
+patch.
