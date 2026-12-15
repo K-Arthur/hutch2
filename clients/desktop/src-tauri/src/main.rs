@@ -1,12 +1,14 @@
 mod channel;
 mod commands;
 mod commands_run;
+mod commands_spend;
 mod daemon_service;
 mod fixtures;
 mod frame;
 mod paths;
 mod search;
 mod selftest;
+mod spend;
 mod status;
 
 use fixtures::FixtureStore;
@@ -110,6 +112,8 @@ fn run_app(state: AppState, app_data: PathBuf) {
             commands_run::subscribe_run,
             commands_run::unsubscribe_run,
             commands_run::selftest_drop_run_stream,
+            commands_spend::spend_view,
+            commands_spend::set_caps,
         ])
         .setup(move |app| {
             frame::log("app: setup");

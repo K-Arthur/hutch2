@@ -2,6 +2,7 @@ import { setTheme } from "./theme.js";
 import { renderFileResults } from "./views/files.js";
 import { searchBody } from "./views/search.js";
 import { runView } from "./run-view.js";
+import { bindSpend } from "./spend-bindings.js";
 
 const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
@@ -186,6 +187,9 @@ export function bindScreen(ctx) {
       break;
     case "search":
       bindSearch(main, ctx);
+      break;
+    case "spend":
+      bindSpend(main, ctx);
       break;
     case "settings":
       bindSettings(main, ctx);

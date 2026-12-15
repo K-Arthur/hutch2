@@ -40,6 +40,8 @@ export const api = {
   cancelRun: (runId) => invoke("cancel_run", { runId }),
   runDetail: (runId) => invoke("run_detail", { runId }),
   listRuns: (limit = 50) => invoke("list_runs", { limit }),
+  spendView: () => invoke("spend_view"),
+  setCaps: (caps) => invoke("set_caps", { caps }),
   subscribeRun: (runId, after) => invoke("subscribe_run", { runId, after }),
   unsubscribeRun: () => invoke("unsubscribe_run"),
   dropRunStream: () => invoke("selftest_drop_run_stream"),
