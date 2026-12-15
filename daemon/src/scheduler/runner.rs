@@ -8,6 +8,7 @@ use crate::channel::ChannelState;
 use crate::json::Json;
 use crate::store::Store;
 
+use super::brief_runner;
 use super::clock::{format_utc, parse_utc};
 use super::cron::Cron;
 use super::digest_runner;
@@ -16,6 +17,7 @@ use super::report::{event as report_event, event_with_seq as report_event_with_s
 use super::run_bridge;
 use super::timezone::Timezone;
 use super::triggers;
+use super::watch_runner;
 
 const MAX_MISSED: usize = 10_000;
 
@@ -59,8 +61,14 @@ pub(crate) fn tick(state: &Arc<ChannelState>, now: &str) -> Result<Json, String>
         }
     }
     events.extend(triggers::poll(state, &store, &mut records, &bots, now)?);
+    events.extend(watch_runner::process(state, &store, &mut records, now)?);
     if let Some(event) =
         digest_runner::process(&state.app_data, &store, &mut records, now, now_epoch)?
+    {
+        events.push(event);
+    }
+    if let Some(event) =
+        brief_runner::process(&state.app_data, &store, &mut records, now, now_epoch)?
     {
         events.push(event);
     }

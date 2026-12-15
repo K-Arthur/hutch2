@@ -20,6 +20,15 @@ pub struct RuleStore {
     inner: Mutex<Inner>,
 }
 
+pub(super) fn snapshot_rules(records: &[Json]) -> Result<BTreeMap<String, RuleView>, String> {
+    let mut inner = Inner {
+        rules: BTreeMap::new(),
+        counter: 1,
+    };
+    replay(records, &mut inner)?;
+    Ok(inner.rules)
+}
+
 pub(super) struct Inner {
     pub(super) rules: BTreeMap<String, RuleView>,
     pub(super) counter: u64,
