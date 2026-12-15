@@ -29,6 +29,7 @@ const state = {
   spend: null,
   spendRequest: null,
   presence: null,
+  approvalNotices: {},
 };
 
 let firstFrameSent = false;
@@ -95,7 +96,7 @@ async function renderRoute() {
     refreshTopbar();
     outlet.scrollTop = 0;
     focusScreen();
-    bindScreen({ route: state.route, state, data, api, refreshAll, navigate, showError });
+    bindScreen({ route: state.route, state, data, api, refreshAll, refreshRoute: renderRoute, navigate, showError });
   } catch (error) {
     showRouteError(error);
   }
@@ -266,6 +267,7 @@ function bindKeyboard() {
       3: "#/assistants",
       4: "#/routines",
       5: "#/files",
+      6: "#/approvals",
     };
     if (routes[key]) {
       event.preventDefault();

@@ -11,18 +11,44 @@ import { renderMemory } from "./views/memory.js";
 import { renderSearch } from "./views/search.js";
 import { renderSettings } from "./views/settings.js";
 import { renderSpend } from "./views/spend.js";
+import { renderApprovals } from "./views/approvals.js";
 import { renderGallery } from "./views/gallery.js";
 import { renderNotFound } from "./views/not-found.js";
+
+async function loadApprovals(api) {
+  try {
+    return await api.approvalsView();
+  } catch (error) {
+    return {
+      available: false,
+      reason: error?.message || String(error),
+      cards: [],
+      settings: { batch_low_risk: true },
+      regret: null,
+    };
+  }
+}
 
 export async function loadScreen(route, state, api) {
   switch (route.name) {
     case "chat": {
-      const chat = await api.getChat(route.id);
-      return { data: { chat, chats: state.chats, daemon: state.daemon }, html: renderChat({ chat, chats: state.chats, daemon: state.daemon }) };
+      const requests = [api.getChat(route.id)];
+      if (route.id === "main") requests.push(loadApprovals(api));
+      const [chat, approvals] = await Promise.all(requests);
+      return { data: { chat, chats: state.chats, daemon: state.daemon, approvals }, html: renderChat({ chat, chats: state.chats, daemon: state.daemon, approvals }) };
     }
     case "feed": {
-      const feed = await api.feed();
-      return { data: { feed }, html: renderFeed(feed) };
+      const [feed, approvals] = await Promise.all([api.feed(), loadApprovals(api)]);
+      return { data: { feed, approvals }, html: renderFeed(feed, approvals) };
+    }
+    case "approvals": {
+      try {
+        const approvals = await api.approvalsView();
+        return { data: { approvals }, html: renderApprovals(approvals, route, state.approvalNotices || {}) };
+      } catch (error) {
+        const message = error?.message || String(error);
+        return { data: { approvals: null, error: message }, html: renderApprovals(null, route, state.approvalNotices || {}, message) };
+      }
     }
     case "activity": {
       const activity = await api.activity();

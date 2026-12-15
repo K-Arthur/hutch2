@@ -1,3 +1,4 @@
+mod approvals;
 mod channel;
 mod commands;
 mod commands_run;
@@ -119,20 +120,11 @@ fn run_app(state: AppState, app_data: PathBuf) {
             presence::presence_snapshot,
             commands_spend::spend_view,
             commands_spend::set_caps,
+            approvals::approvals_view,
+            approvals::set_approval_settings,
+            approvals::approval_decide,
         ])
-        .setup(move |app| {
-            frame::log("app: setup");
-            if selftest.is_some()
-                && std::env::var("HUTCH_SHELL_SELFTEST_VISIBLE").is_err()
-                && let Some(window) = app.get_webview_window("main")
-            {
-                let _ = window.hide();
-            }
-            spawn_status_poll(app.handle().clone());
-            start_channel(app.handle().clone(), app_data.clone());
-            presence::start_monitor(app.handle().clone());
-            Ok(())
-        })
+        .setup(move |app| setup_app(app, selftest.as_deref(), &app_data))
         .build(tauri::generate_context!())
         .expect("error while building Hutch");
     app.run(|handle, event| {
@@ -141,6 +133,24 @@ fn run_app(state: AppState, app_data: PathBuf) {
             commands_run::shutdown(&state);
         }
     });
+}
+
+fn setup_app(
+    app: &mut tauri::App,
+    selftest: Option<&str>,
+    app_data: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    frame::log("app: setup");
+    if selftest.is_some()
+        && std::env::var("HUTCH_SHELL_SELFTEST_VISIBLE").is_err()
+        && let Some(window) = app.get_webview_window("main")
+    {
+        let _ = window.hide();
+    }
+    spawn_status_poll(app.handle().clone());
+    start_channel(app.handle().clone(), app_data.to_path_buf());
+    presence::start_monitor(app.handle().clone());
+    Ok(())
 }
 
 fn spawn_status_poll(handle: AppHandle) {

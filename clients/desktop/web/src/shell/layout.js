@@ -20,6 +20,7 @@ function engineControl(daemon) {
 
 const NAV = [
   ["feed", "bell", "Feed", "#/feed"],
+  ["approvals", "shield", "Approvals", "#/approvals"],
   ["activity", "activity", "Activity", "#/activity"],
   ["assistants", "users", "Assistants", "#/assistants"],
   ["routines", "clock", "Routines", "#/routines"],

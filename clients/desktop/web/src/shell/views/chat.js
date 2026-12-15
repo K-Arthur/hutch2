@@ -2,6 +2,7 @@ import { escapeHtml, stateMark } from "../util.js";
 import { jobLinkCard, needsPanel, statusLine } from "../rows.js";
 import { presenceFor } from "../presence.js";
 import { runView } from "../run-view.js";
+import { briefApprovalsHtml } from "../approval-view.js";
 
 const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
@@ -12,7 +13,7 @@ function avatarAttrs(assistant) {
   )}" state="${escapeHtml(value.avatar || "idle")}" state-label="${escapeHtml(value.label)}"`;
 }
 
-function renderMessage(message, chat, chats, daemon) {
+function renderMessage(message, chat, chats, daemon, approvals) {
   const assistant = chat.assistant;
   const avatar = avatarAttrs(assistant);
   if (message.kind === "brief") {
@@ -20,6 +21,7 @@ function renderMessage(message, chat, chats, daemon) {
       message.time,
     )}" resident="${escapeHtml(assistant.resident)}" ${avatar}>
       <span class="bubble-text">${escapeHtml(message.text)}</span>
+      ${briefApprovalsHtml(approvals)}
       <div slot="status" class="bubble-status">${needsPanel(chat.needs_you)}${statusLine(chat.status_line)}</div>
     </hutch-bubble>`;
   }
@@ -113,8 +115,10 @@ function composer(chat, daemon, down, busy) {
 }
 
 export function renderChat(data) {
-  const { chat, chats, daemon } = data;
-  const messages = chat.messages.map((message) => renderMessage(message, chat, chats, daemon)).join("");
+  const { chat, chats, daemon, approvals } = data;
+  const messages = chat.messages
+    .map((message) => renderMessage(message, chat, chats, daemon, approvals))
+    .join("");
   const down = ENGINE_DOWN.has(daemon.state);
   const main = chat.summary.kind === "main";
   const busy = runView.isActive() && runView.chatId === chat.summary.id;
