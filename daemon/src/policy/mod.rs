@@ -41,6 +41,15 @@ pub enum GateOutcome {
 }
 
 #[derive(Clone, Debug)]
+pub struct ActionProposal {
+    pub action: hutch_policy::Action,
+    pub summary: String,
+    pub summary_truncated: bool,
+    pub source_approval_id: String,
+    pub correlated_tool_call_id: Option<String>,
+}
+
+#[derive(Clone, Debug)]
 pub struct GateError {
     pub code: &'static str,
     pub message: String,

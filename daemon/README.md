@@ -53,3 +53,47 @@ any client UI (`clients/`).
   rollup at the serving endpoint: `$0.00015904`.
 - No third-party dependency. The store uses the existing `src/json` parser and
   writer.
+
+## Skills and MCP host (S1.10)
+
+- Skills live in `<app-data>/skills/<skill-id>/` (default
+  `~/.local/share/hutch/skills`): a `SKILL.md` with frontmatter (`name`,
+  `description`, declared `allowed-tools` — a declaration, never a grant) plus
+  instructions, scripts under `scripts/` (or listed in an optional `skill.json`),
+  and optional `skill.json` config (`web_search` defaults to `false`; script
+  `class`/`interpreter` declarations default to `execute`). The folder digest
+  covers every file.
+- The first-use gate is per skill and recorded in the append-only store as a
+  session-scoped `unmapped` record (`source: hutch:skills`, session
+  `skill-gate:<id>`) keyed by digest. Changing any file changes the digest and
+  re-arms the gate. The UI test-client channel serves full contents before use:
+  `GET /v1/skills`, `GET /v1/skills/{id}`, and `POST /v1/skills/{id}/gate` with
+  the shown digest.
+- Gated skills whose `skill.<id>.<script>` (or `skill.<id>`) tool is in a bot's
+  S1.9 `tools` list enter the run's `skills` layer after system and memory.
+  Script invocation is tool `skill.<id>.<script>`: `tool.proposed`, a C2
+  decision through `PolicyGate::evaluate_action` with the bot tool set,
+  allowlists, caps, profiles and approval lifecycle, then `tool.executed` with a
+  receipt naming skill and script (or a standalone denial receipt).
+- MCP servers are configured in `<app-data>/mcp/servers/<name>.json` with
+  `transport: "stdio"`, `command`/`args`/`env`/`cwd`, a per-server bare-tool
+  `allowlist`, optional `tool_classes` (default `other`, which parks) and
+  optional `prices`. The host speaks newline-delimited JSON-RPC over stdio:
+  `initialize`, `notifications/initialized`, `tools/list`, `tools/call`.
+  Non-allowlisted tools are never offered and refusals are recorded (`hutch:mcp`
+  unmapped records). Canonical tool names are `mcp.<server>.<tool>`; receipts
+  name both (`mcp:<server>:<tool>`). A bot's S1.9 `tools` list must contain the
+  exact name, and policy denies outside it.
+- `web_search` wraps OpenRouter's `openrouter:web_search` server tool behind the
+  same allowlist and C2 Network policy check. It is off by default per skill and
+  enabled only where `skill.json` sets `web_search: true` and the bot's tools
+  include `web_search`. The proposal card and transcript state plainly that web
+  search sits outside Zero Data Retention routing. Search cost is written as its
+  own `budget.tick` (`model: "openrouter:web_search"`) separate from model token
+  cost, with per-result cost detail in a run-scoped `hutch:web_search` unmapped
+  record; unknown price stays unknown (`pricing_available: false`,
+  `computed_usd: null`) and parks `park_cost_unknown` under caps.
+- CLI: `hutch-daemon skills <list|show|gate|run>`, `hutch-daemon mcp
+  <list|tools|call|config>`, `hutch-daemon websearch ...`.
+- Evidence: `cargo test -p hutch-daemon --test skills_view --test skills_task
+  --test mcp --test web_search`.

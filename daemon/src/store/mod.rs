@@ -21,8 +21,8 @@ use std::sync::{Mutex, MutexGuard};
 use crate::json::{Json, JsonError};
 
 pub use cost::{
-    CostInput, Reconciliation, Total, UnitPrices, pico_to_usd, rounded_usd, stored_input_cost_usd,
-    usd_to_pico,
+    CostInput, NonTokenCostInput, Reconciliation, Total, UnitPrices, pico_to_usd, rounded_usd,
+    stored_input_cost_usd, usd_to_pico,
 };
 pub use join::{ApprovalJoin, ReceiptJoin, ToolCallJoin};
 pub use payload::{CostSummary, Money, Receipt};
@@ -199,6 +199,17 @@ impl Store {
     ) -> Result<Json, StoreError> {
         let mut inner = self.lock();
         index::append_unmapped_locked(&mut inner, run_id, source, reason, raw)
+    }
+
+    pub fn append_session_unmapped(
+        &self,
+        session_id: &str,
+        source: &str,
+        reason: &str,
+        raw: Json,
+    ) -> Result<Json, StoreError> {
+        let mut inner = self.lock();
+        index::append_session_unmapped_locked(&mut inner, session_id, source, reason, raw)
     }
 
     pub fn start_run(&self, start: RunStart) -> Result<Json, StoreError> {

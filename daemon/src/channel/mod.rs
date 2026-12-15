@@ -11,6 +11,7 @@ mod problem;
 mod provider;
 mod routes;
 mod server;
+mod skills;
 mod sse;
 mod status;
 mod token;

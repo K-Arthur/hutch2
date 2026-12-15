@@ -202,6 +202,11 @@ impl Router {
                     .map_err(RouterError::new)?;
             }
         }
+        if request.skills.is_empty() {
+            request.skills =
+                crate::skills::layer_for_bot(&self.app_data, &self.store, &request.bot_id)
+                    .map_err(RouterError::new)?;
+        }
         Ok(request)
     }
 
