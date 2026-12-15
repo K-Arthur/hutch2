@@ -228,10 +228,20 @@ body {
   animation: none;
 }
 
-.state-mark[data-state="finished"],
+.state-mark[data-state="finished"] {
+  background: var(--color-text-tertiary);
+  animation: none;
+}
+
 .state-mark[data-state="ready"] {
   background: var(--color-success);
   animation: none;
+}
+
+.presence-mark-slot {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
 }
 
 @keyframes shell-turn {

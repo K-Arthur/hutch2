@@ -145,6 +145,40 @@ python3 clients/desktop/tools/measure_spend_first_frame.py
 Evidence: `design/evidence/spend.json` and
 `design/evidence/first-frame-s2.6.md`.
 
+## Mascot and roster presence (S2.9)
+
+Per-bot presence is derived from the channel's store records, never from a
+timer or the fixture states: `GET /v1/runs?limit=200` and
+`GET /v1/approvals?state=pending` are read into one snapshot, and the monitor
+follows the active run's SSE stream (`state` events and records) plus a
+record refresh on timeout. The event-to-state mapping is: `idle` (no active
+run, or the newest run ended `cancelled`), `working` (a non-terminal run,
+including after a decision), `waiting on you` (a pending approval for a run of
+that bot), `done` (newest run terminal `completed`), `failed` (newest run
+terminal `failed` or `interrupted`). C5 has no dwell rule for done/failed, so
+the record-based rule is: they persist while that run is the bot's newest run
+and clear when a newer run for the bot starts (working) or ends cancelled
+(idle); there is no countdown.
+
+The assistant roster (`#/assistants`), the assistant page (`#/assistants/<id>`
+and the roster preview), the sidebar and chat list rows, the sidebar brand,
+chat bubbles/composer, topbar chip and job link all read the same presence
+state. C5 avatar mapping: `idle`→`idle`, `working`→`working`,
+`waiting`→`waiting`, `done`→`asleep` with the word **Done**, `failed`→`blocked`
+with the word **Failed**; every surface carries the state word or accessible
+name, never colour alone.
+
+```sh
+python3 clients/desktop/tools/check_presence.py
+python3 clients/desktop/tools/measure_presence_first_frame.py
+```
+
+`check_presence.py` drives a real run through idle, working, a real parked
+approval, back to working and done against the pinned engine and store, then
+interrupts a second real run to prove failed; fresh shell processes prove the
+terminal states on first paint. Evidence: `design/evidence/presence.json` and
+`design/evidence/first-frame-s2.9.md`.
+
 ## Checks
 
 ```sh

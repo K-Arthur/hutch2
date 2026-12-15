@@ -1,15 +1,24 @@
 import { escapeHtml, stateMark } from "../util.js";
 import { jobLinkCard, needsPanel, statusLine } from "../rows.js";
+import { presenceFor } from "../presence.js";
 import { runView } from "../run-view.js";
 
 const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
+function avatarAttrs(assistant) {
+  const value = presenceFor(assistant.id);
+  return `data-presence-avatar="${escapeHtml(assistant.id || "")}" data-presence="${escapeHtml(
+    value.state || "unavailable",
+  )}" state="${escapeHtml(value.avatar || "idle")}" state-label="${escapeHtml(value.label)}"`;
+}
+
 function renderMessage(message, chat, chats, daemon) {
   const assistant = chat.assistant;
+  const avatar = avatarAttrs(assistant);
   if (message.kind === "brief") {
     return `<hutch-bubble kind="assistant" author="${escapeHtml(assistant.name)}" time="${escapeHtml(
       message.time,
-    )}" resident="${escapeHtml(assistant.resident)}" state="${escapeHtml(assistant.state)}">
+    )}" resident="${escapeHtml(assistant.resident)}" ${avatar}>
       <span class="bubble-text">${escapeHtml(message.text)}</span>
       <div slot="status" class="bubble-status">${needsPanel(chat.needs_you)}${statusLine(chat.status_line)}</div>
     </hutch-bubble>`;
@@ -28,7 +37,7 @@ function renderMessage(message, chat, chats, daemon) {
   }
   return `<hutch-bubble kind="assistant" author="${escapeHtml(assistant.name)}" time="${escapeHtml(
     message.time,
-  )}" resident="${escapeHtml(assistant.resident)}" state="${escapeHtml(assistant.state)}">
+  )}" resident="${escapeHtml(assistant.resident)}" ${avatar}>
     <span class="bubble-text">${escapeHtml(message.text)}</span>
   </hutch-bubble>`;
 }
@@ -99,7 +108,7 @@ function composer(chat, daemon, down, busy) {
         : `Ask ${assistant.name} for something, or reply…`;
   return `<hutch-composer assistant="${escapeHtml(assistant.name)}" resident="${escapeHtml(
     assistant.resident,
-  )}" state="${escapeHtml(assistant.state)}" model="GPT-5" mode="Hybrid" cap="$0.50 cap"
+  )}" ${avatarAttrs(assistant)} model="GPT-5" mode="Hybrid" cap="$0.50 cap"
     placeholder="${escapeHtml(placeholder)}"${down || busy ? " disabled" : ""}></hutch-composer>`;
 }
 

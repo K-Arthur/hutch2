@@ -11,6 +11,7 @@ struct SearchResult {
     href: String,
     resident: String,
     state: String,
+    bot_id: String,
 }
 
 pub fn search(store: &FixtureStore, query: &str) -> Value {
@@ -73,6 +74,7 @@ fn search_chats(store: &FixtureStore, needle: &str) -> Vec<SearchResult> {
                     .map(|assistant| assistant.resident.clone())
                     .unwrap_or_else(|| "capsule".to_string()),
                 state: chat.state.clone(),
+                bot_id: chat.assistant_id.clone(),
             })
         })
         .collect()
@@ -98,6 +100,7 @@ fn search_assistants(store: &FixtureStore, needle: &str) -> Vec<SearchResult> {
             href: format!("#/assistants/{}", assistant.id),
             resident: assistant.resident.clone(),
             state: assistant.status.clone(),
+            bot_id: assistant.id.clone(),
         })
         .collect()
 }
@@ -122,6 +125,7 @@ fn search_files(store: &FixtureStore, needle: &str) -> Vec<SearchResult> {
             href: format!("#/files/{}", file.id),
             resident: String::new(),
             state: file.status.clone(),
+            bot_id: file.made_by.clone(),
         })
         .collect()
 }
@@ -143,6 +147,7 @@ fn search_memory(store: &FixtureStore, needle: &str) -> Vec<SearchResult> {
             href: format!("#/memory/{}", item.id),
             resident: String::new(),
             state: String::new(),
+            bot_id: String::new(),
         })
         .collect()
 }

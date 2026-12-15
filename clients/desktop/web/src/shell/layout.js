@@ -1,6 +1,7 @@
 import { navForRoute } from "./router.js";
-import { avatar, escapeHtml, icon, kbd, shortcut } from "./util.js";
+import { escapeHtml, icon, kbd, shortcut } from "./util.js";
 import { chatRow, engineBadge } from "./rows.js";
+import { presenceAvatar } from "./presence.js";
 import { todaySummary } from "./spend-model.js";
 
 function engineControl(daemon) {
@@ -58,7 +59,7 @@ export function renderSidebar(state) {
   const capAmount = summary.capText ? summary.capText.replace(/^ \/ /, "") : "";
   const user = info?.user || { name: "Sam", initial: "S" };
   return `<div class="sidebar-brand">
-      ${avatar("capsule", "working", "sm", true, "Hutch")}
+      ${presenceAvatar("hutch", "capsule", "sm", true, "Hutch")}
       <span class="wordmark">Hutch</span>
       <button class="icon-button" type="button" data-action="search" aria-label="Search everything (${shortcut("K")})">${icon("search", "md")}</button>
     </div>
@@ -111,9 +112,13 @@ export function renderTopbar(state) {
     if (main) {
       chip = `<span class="topbar-chip">Main chat</span>`;
     } else if (chat) {
-      chip = `<span class="topbar-chip">${avatar(chat.resident, "idle", "xs", true)}<span>${escapeHtml(
+      chip = `<span class="topbar-chip">${presenceAvatar(
+        chat.assistant_id || "",
+        chat.resident,
+        "xs",
+        true,
         chat.assistant_name,
-      )}</span></span>`;
+      )}<span>${escapeHtml(chat.assistant_name)}</span></span>`;
       link = `<a class="topbar-link" href="#/chat/main">Opened from your main chat</a>`;
     }
   } else if (route.name === "file") {

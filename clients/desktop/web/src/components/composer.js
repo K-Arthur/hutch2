@@ -67,7 +67,7 @@ const styles = `
 
 class HutchComposer extends HutchElement {
   static sheet = makeSheet(styles);
-  static observedAttributes = ["assistant", "model", "mode", "cap", "resident", "state", "placeholder", "disabled"];
+  static observedAttributes = ["assistant", "model", "mode", "cap", "resident", "state", "state-label", "placeholder", "disabled"];
 
   connectedCallback() {
     super.connectedCallback();
@@ -104,6 +104,7 @@ class HutchComposer extends HutchElement {
     const cap = this.getAttribute("cap") || "$0.50 cap";
     const resident = this.getAttribute("resident") || "capsule";
     const state = this.getAttribute("state") || "idle";
+    const stateLabel = this.getAttribute("state-label") || "";
     const placeholder = this.getAttribute("placeholder") || `Ask ${assistant} for something, or reply…`;
     const disabled = this.hasAttribute("disabled");
     const off = disabled ? "disabled" : "";
@@ -117,7 +118,9 @@ class HutchComposer extends HutchElement {
           <button class="icon-btn" type="button" aria-label="Attach a file" ${off}><hutch-icon name="paperclip" size="sm"></hutch-icon></button>
           <span class="sep" aria-hidden="true"></span>
           <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Assistant: ${escapeHtml(assistant)}" ${off}>
-            <hutch-avatar resident="${escapeHtml(resident)}" state="${escapeHtml(state)}" size="xs" compact></hutch-avatar>
+            <hutch-avatar resident="${escapeHtml(resident)}" state="${escapeHtml(state)}"${
+              stateLabel ? ` state-label="${escapeHtml(stateLabel)}"` : ""
+            } size="xs" compact label="${escapeHtml(assistant)}"></hutch-avatar>
             ${escapeHtml(assistant)}<hutch-icon name="chev" size="xs"></hutch-icon>
           </button>
           <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Model: ${escapeHtml(model)}" ${off}>

@@ -1,4 +1,5 @@
-import { avatar, escapeHtml, icon, stateBadge } from "../util.js";
+import { escapeHtml, icon, stateBadge } from "../util.js";
+import { presenceAvatar } from "../presence.js";
 import { emptyState, pageHeader } from "../rows.js";
 
 const KIND_ICONS = { Draft: "pencil", Report: "file", Code: "terminal", Table: "list", PDF: "file" };
@@ -25,11 +26,12 @@ function person(file, assistants) {
   if (file.made_by === "you") {
     return `<span class="inline-person"><span class="mini-avatar" aria-hidden="true">Y</span><span>You</span></span>`;
   }
-  return `<span class="inline-person">${avatar(
+  return `<span class="inline-person">${presenceAvatar(
+    file.made_by,
     residentFor(file.made_by, assistants),
-    "idle",
     "xs",
     true,
+    file.made_by_name,
   )}<span>${escapeHtml(file.made_by_name)}</span></span>`;
 }
 
@@ -109,7 +111,7 @@ export function renderFile(view, assistants = []) {
       <div class="file-made">${
         file.made_by === "you"
           ? `<span class="mini-avatar" aria-hidden="true">Y</span>`
-          : avatar(residentFor(file.made_by, assistants), "idle", "xs", true)
+          : presenceAvatar(file.made_by, residentFor(file.made_by, assistants), "xs", true, file.made_by_name)
       }<span>Made by ${escapeHtml(file.made_by_name)}${file.from_chat_href ? ` in <a class="text-link" href="${escapeHtml(file.from_chat_href)}">${escapeHtml(file.from_chat_title)}</a>` : ""} · ${escapeHtml(file.when)}</span></div>
       <h1 class="file-title" tabindex="-1">${escapeHtml(file.name.split(".")[0])}</h1>
       <p class="file-summary">${escapeHtml(file.summary)}</p>

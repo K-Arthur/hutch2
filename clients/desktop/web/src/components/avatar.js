@@ -60,14 +60,14 @@ const styles = `
 
 class HutchAvatar extends HutchElement {
   static sheet = makeSheet(styles);
-  static observedAttributes = ["resident", "state", "size", "label", "compact"];
+  static observedAttributes = ["resident", "state", "size", "label", "compact", "state-label"];
 
   render() {
     const resident = this.getAttribute("resident") || "orb";
     const state = this.getAttribute("state") || "idle";
     const size = this.getAttribute("size") || "md";
     const displayName = this.getAttribute("label") || residentNames[resident];
-    const stateLabel = stateLabels[state];
+    const stateLabel = this.getAttribute("state-label") || stateLabels[state];
     const asset = avatarAssets[`${resident}-${state}`];
     if (!asset || !displayName || !stateLabel) {
       this.shadowRoot.innerHTML = `<span class="missing" role="img" aria-label="${escapeHtml(

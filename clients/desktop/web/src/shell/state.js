@@ -38,8 +38,11 @@ export const api = {
   daemonStop: () => invoke("daemon_stop"),
   createRun: (assistantId, prompt) => invoke("create_run", { assistantId, prompt }),
   cancelRun: (runId) => invoke("cancel_run", { runId }),
+  decideApproval: (approvalId, decision) =>
+    invoke("decide_approval", { approvalId, decision }),
   runDetail: (runId) => invoke("run_detail", { runId }),
   listRuns: (limit = 50) => invoke("list_runs", { limit }),
+  presenceSnapshot: () => invoke("presence_snapshot"),
   spendView: () => invoke("spend_view"),
   setCaps: (caps) => invoke("set_caps", { caps }),
   subscribeRun: (runId, after) => invoke("subscribe_run", { runId, after }),
@@ -53,4 +56,6 @@ export const api = {
     window.__TAURI__.event.listen("run-state", (event) => handler(event.payload)),
   onRunError: (handler) =>
     window.__TAURI__.event.listen("run-error", (event) => handler(event.payload)),
+  onPresence: (handler) =>
+    window.__TAURI__.event.listen("presence", (event) => handler(event.payload)),
 };

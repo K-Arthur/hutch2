@@ -1,4 +1,9 @@
 import { detailTest, engineTest, receiptsTest, replayTest, runViewTest } from "./selftest-run.js";
+import {
+  presenceFailedTest,
+  presenceFreshTest,
+  presenceTest,
+} from "./selftest-presence.js";
 import { spendCapTest, spendTest } from "./selftest-spend.js";
 
 const DELAY = 50;
@@ -203,6 +208,9 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "run-detail") details = await detailTest(ctx.api, steps);
     else if (mode.name === "spend") details = await spendTest(ctx.api, ctx, steps);
     else if (mode.name === "spend-cap") details = await spendCapTest(ctx.api, ctx, steps);
+    else if (mode.name === "presence") details = await presenceTest(ctx.api, steps);
+    else if (mode.name === "presence-failed") details = await presenceFailedTest(ctx.api, steps);
+    else if (mode.name === "presence-fresh") details = await presenceFreshTest(ctx.api, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {

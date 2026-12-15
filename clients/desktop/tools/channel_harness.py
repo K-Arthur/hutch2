@@ -108,25 +108,36 @@ def run_with_tools(app_data: Path) -> str:
 
 
 class Serve:
-    def __init__(self, app_data: Path, require_key: bool = True):
+    def __init__(
+        self,
+        app_data: Path,
+        require_key: bool = True,
+        config_dir: Path | None = None,
+        extra_env: dict[str, str] | None = None,
+    ):
         self.app_data = app_data
         self.token = f"hutch-s23-{os.getpid()}-{int(time.time() * 1000)}"
         self.lines: list[str] = []
         env = os.environ.copy()
         env["HUTCH_CHANNEL_TOKEN"] = self.token
+        if extra_env:
+            env.update(extra_env)
         if require_key:
             env["ZEROCLAW_providers__models__openrouter__default__api_key"] = provider_key()
+        args = [
+            str(DAEMON),
+            "serve",
+            "--app-data",
+            str(app_data),
+            "--source",
+            str(BINARY),
+            "--port",
+            "0",
+        ]
+        if config_dir is not None:
+            args.extend(["--config-dir", str(config_dir)])
         self.process = subprocess.Popen(
-            [
-                str(DAEMON),
-                "serve",
-                "--app-data",
-                str(app_data),
-                "--source",
-                str(BINARY),
-                "--port",
-                "0",
-            ],
+            args,
             cwd=ROOT,
             env=env,
             stdout=subprocess.PIPE,
@@ -251,12 +262,15 @@ def run_selftest(
     name: str,
     run_id: str | None = None,
     timeout: float = 180,
+    extra_env: dict[str, str] | None = None,
 ) -> dict:
     env = os.environ.copy()
     env["HUTCH_APP_DATA"] = str(app_data)
     env["HUTCH_DAEMON_URL"] = f"http://127.0.0.1:{service.port}"
     env["HUTCH_CHANNEL_TOKEN"] = service.token
     env.setdefault("HUTCH_NO_DAEMON_SPAWN", "1")
+    if extra_env:
+        env.update(extra_env)
     if run_id:
         env["HUTCH_SELFTEST_RUN_ID"] = run_id
     else:

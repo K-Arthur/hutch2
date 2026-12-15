@@ -157,6 +157,7 @@ pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
         "ask": store.selftest_ask(),
         "run_id": std::env::var("HUTCH_SELFTEST_RUN_ID").ok(),
         "spend_per_run_cap": std::env::var("HUTCH_SELFTEST_PER_RUN_CAP").ok(),
+        "presence_state": std::env::var("HUTCH_SELFTEST_PRESENCE_STATE").ok(),
     }))
 }
 

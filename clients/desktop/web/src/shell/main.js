@@ -7,6 +7,13 @@ import { loadScreen } from "./screens.js";
 import { bindScreen } from "./bindings.js";
 import { emptyState } from "./rows.js";
 import { runView } from "./run-view.js";
+import {
+  applyPresenceDom,
+  applySnapshot,
+  onPresenceChange,
+  presenceFor,
+  snapshotState,
+} from "./presence.js";
 import { escapeHtml } from "./util.js";
 
 const state = {
@@ -21,6 +28,7 @@ const state = {
   data: null,
   spend: null,
   spendRequest: null,
+  presence: null,
 };
 
 let firstFrameSent = false;
@@ -83,6 +91,7 @@ async function renderRoute() {
     const outlet = main();
     if (!outlet) return;
     outlet.innerHTML = html;
+    applyPresenceDom(outlet);
     refreshTopbar();
     outlet.scrollTop = 0;
     focusScreen();
@@ -283,6 +292,13 @@ function renderFatal(message) {
   )}</p><p class="view-note">The design gallery is still available at <code>web/index.html</code>.</p></div></main>`;
 }
 
+function updatePresenceView() {
+  state.presence = snapshotState();
+  refreshSidebar();
+  refreshTopbar();
+  applyPresenceDom(main());
+}
+
 async function boot() {
   if (!hasBridge()) {
     renderFatal("This build must run inside the Hutch app.");
@@ -292,13 +308,21 @@ async function boot() {
   state.theme = themeChoice();
   state.folded = foldSaved();
   try {
-    const [info, chats, assistants, daemon] = await Promise.all([
+    const [info, chats, assistants, daemon, presence] = await Promise.all([
       api.appInfo(),
       api.listChats(),
       api.listAssistants(),
       api.daemonStatus(),
+      api.presenceSnapshot().catch((error) => ({
+        available: false,
+        reason: error?.message || String(error),
+        runs: [],
+        approvals: [],
+      })),
     ]);
     Object.assign(state, { info, chats, assistants, daemon });
+    applySnapshot(presence);
+    state.presence = snapshotState();
   } catch (error) {
     renderFatal(error?.message || String(error));
     return;
@@ -325,6 +349,10 @@ async function boot() {
   api.onRunRecord((record) => runView.onRecord(record)).catch((error) => showError(error));
   api.onRunState((state) => runView.onState(state)).catch((error) => showError(error));
   api.onRunError((error) => runView.onError(error)).catch((error) => showError(error));
+  api
+    .onPresence((payload) => applySnapshot(payload))
+    .catch((error) => showError(error));
+  onPresenceChange(updatePresenceView);
   sendFirstFrame();
   if (!state.spend && state.route.name !== "spend") {
     window.setTimeout(() => loadSpendSummary(), 0);
@@ -339,7 +367,14 @@ async function boot() {
   } catch (error) {
     showError(error);
   }
-  window.hutch = { state, api, runView, setTheme, navigate };
+  window.hutch = {
+    state,
+    api,
+    runView,
+    setTheme,
+    navigate,
+    presence: { snapshot: snapshotState, forBot: presenceFor },
+  };
 }
 
 boot();
