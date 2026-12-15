@@ -278,7 +278,10 @@ impl Supervisor {
             crate::store::Store::open(paths::transcript_path(&config.app_data))
                 .map_err(|error| SupervisorError::Store(error.to_string()))?,
         );
-        let policy = Arc::new(PolicyGate::open(&config.app_data, Arc::clone(&store)));
+        let policy = Arc::new(
+            PolicyGate::open(&config.app_data, Arc::clone(&store))
+                .map_err(SupervisorError::Policy)?,
+        );
         let shared = Arc::new(runtime::Shared::new(config, tracker, log, store, policy));
         {
             let mut state = runtime::lock(&shared.inner);

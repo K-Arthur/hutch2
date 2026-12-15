@@ -49,6 +49,8 @@ pub(crate) struct ChannelState {
     pub model: String,
     pub active_run: Mutex<Option<String>>,
     pub idempotency: Mutex<HashMap<String, String>>,
+    pub approval_keys: Mutex<HashMap<String, String>>,
+    pub rule_keys: Mutex<HashMap<String, String>>,
     pub stop: AtomicBool,
 }
 
@@ -70,6 +72,8 @@ impl Channel {
             model: config.model,
             active_run: Mutex::new(None),
             idempotency: Mutex::new(HashMap::new()),
+            approval_keys: Mutex::new(HashMap::new()),
+            rule_keys: Mutex::new(HashMap::new()),
             stop: AtomicBool::new(false),
         });
         let hub_thread = hub.start();

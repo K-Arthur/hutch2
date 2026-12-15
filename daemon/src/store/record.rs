@@ -10,6 +10,10 @@ pub enum EventType {
     ReceiptStored,
     BudgetTick,
     RunEnded,
+    RunInterrupted,
+    PolicyDecision,
+    ApprovalExpired,
+    ApprovalWithdrawn,
 }
 
 impl EventType {
@@ -23,6 +27,10 @@ impl EventType {
             Self::ReceiptStored => "receipt.stored",
             Self::BudgetTick => "budget.tick",
             Self::RunEnded => "run.ended",
+            Self::RunInterrupted => "run.interrupted",
+            Self::PolicyDecision => "policy.decision",
+            Self::ApprovalExpired => "approval.expired",
+            Self::ApprovalWithdrawn => "approval.withdrawn",
         }
     }
 }
@@ -132,7 +140,7 @@ impl RecordDraft {
     pub fn to_json(&self, store_seq: u64, run_seq: u32, event_id: &str, recorded_at: &str) -> Json {
         Json::object(vec![
             ("event_id", Json::string(event_id)),
-            ("schema_version", Json::string("1.0.0")),
+            ("schema_version", Json::string("1.1.0")),
             ("store_seq", Json::from(store_seq)),
             ("run_id", Json::string(&self.run_id)),
             ("run_seq", Json::from(run_seq)),

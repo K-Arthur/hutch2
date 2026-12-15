@@ -47,7 +47,7 @@ fn gate(dir: &TestDir, store: Arc<Store>, caps: &str) -> PolicyGate {
         workspace.display()
     );
     std::fs::write(policy_dir.join("policy.json"), policy).expect("policy file");
-    PolicyGate::open(&dir.app_data(), store)
+    PolicyGate::open(&dir.app_data(), store).expect("policy gate")
 }
 
 fn permission(session: &str, tool: &str, summary: &str) -> Json {

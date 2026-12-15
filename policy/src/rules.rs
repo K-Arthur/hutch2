@@ -1,8 +1,9 @@
-use crate::input::CheckInput;
-use crate::matching::{path_within, target_host};
-use crate::model::{ActionClass, Decision, MatchedRule, MatchedRuleKind, ReasonCode, ScopeKind};
+use crate::input::{CheckInput, IntentCheck};
+use crate::model::{ActionClass, Decision, MatchedRule, MatchedRuleKind, ReasonCode};
 use crate::outcome::{Outcome, allow, deny, park};
-use crate::standing::{RuleLookup, RuleState, StandingRule};
+use crate::standing::{
+    RuleLookup, RuleState, StandingRule, class_can_have_standing_rule, scope_covers,
+};
 use crate::targets::{
     command_outcome, domain_outcome, path_outcome, pay_outcome, read_outcome, scoped_outcome,
     send_outcome,
@@ -12,6 +13,7 @@ pub(crate) enum RuleAssessment<'a> {
     NotRequested,
     Allows(&'a StandingRule),
     Mismatch(&'a StandingRule),
+    IntentPending(&'a StandingRule),
     Deny(ReasonCode, String),
 }
 
@@ -50,56 +52,23 @@ pub(crate) fn assess_rule<'a>(input: &'a CheckInput<'_>) -> RuleAssessment<'a> {
     if rule.action_class != input.request.action.class {
         return RuleAssessment::Mismatch(rule);
     }
-    if matches!(
-        rule.action_class,
-        ActionClass::Pay | ActionClass::Sign | ActionClass::Delete
-    ) {
+    if !class_can_have_standing_rule(rule.action_class) {
         return RuleAssessment::Mismatch(rule);
     }
     if rule.action_class == ActionClass::Send {
         let Some(thread) = &input.request.context.thread else {
             return RuleAssessment::Mismatch(rule);
         };
-        if !rule.send_exception_matches(thread) || !scope_matches(rule, input) {
+        if !rule.send_exception_matches(thread) || !scope_covers(&rule.scope, input.request) {
             return RuleAssessment::Mismatch(rule);
         }
-    } else if !scope_matches(rule, input) {
+        if input.intent_check != IntentCheck::Passed {
+            return RuleAssessment::IntentPending(rule);
+        }
+    } else if !scope_covers(&rule.scope, input.request) {
         return RuleAssessment::Mismatch(rule);
     }
     RuleAssessment::Allows(rule)
-}
-
-fn scope_matches(rule: &StandingRule, input: &CheckInput<'_>) -> bool {
-    let action = &input.request.action;
-    let scope = &rule.scope;
-    match scope.kind {
-        ScopeKind::App => {
-            action.target.kind == crate::model::TargetKind::App
-                && action.target.value == scope.value
-        }
-        ScopeKind::Path => {
-            action.target.kind == crate::model::TargetKind::Path
-                && path_within(
-                    &action.target.value,
-                    &scope.value,
-                    &input.request.context.workspace,
-                )
-        }
-        ScopeKind::Domain => target_host(action).is_some_and(|url| {
-            url.host == scope.value.to_ascii_lowercase()
-                || url
-                    .host
-                    .ends_with(&format!(".{}", scope.value.to_ascii_lowercase()))
-        }),
-        ScopeKind::Sender => {
-            action.recipients.iter().any(|value| value == &scope.value)
-                || (action.target.kind == crate::model::TargetKind::Recipient
-                    && action.target.value == scope.value)
-        }
-        ScopeKind::ActionClass => action.class.as_str() == scope.value,
-        ScopeKind::Bot => input.request.actor.bot_id.as_deref() == Some(scope.value.as_str()),
-        ScopeKind::Run => input.request.context.run_id == scope.value,
-    }
 }
 
 fn hard_denial(input: &CheckInput<'_>) -> Option<Outcome> {
@@ -146,7 +115,9 @@ pub(crate) fn base_outcome(input: &CheckInput<'_>, assessment: &RuleAssessment<'
                 format!("standing rule {} covers this action", rule.id),
             );
         }
-        RuleAssessment::NotRequested | RuleAssessment::Mismatch(_) => {}
+        RuleAssessment::NotRequested
+        | RuleAssessment::Mismatch(_)
+        | RuleAssessment::IntentPending(_) => {}
     }
     let outcome = match action.class {
         ActionClass::Read => read_outcome(input),
@@ -167,6 +138,14 @@ pub(crate) fn base_outcome(input: &CheckInput<'_>, assessment: &RuleAssessment<'
         ),
     };
     match assessment {
+        RuleAssessment::IntentPending(rule) if outcome.decision != Decision::Deny => park(
+            ReasonCode::ParkIntentMismatch,
+            MatchedRule::new(MatchedRuleKind::StandingRule).with_id(&rule.id),
+            format!(
+                "standing rule {} covers the thread, but the intent checker has not cleared this send",
+                rule.id
+            ),
+        ),
         RuleAssessment::Mismatch(rule) if outcome.decision != Decision::Deny => park(
             ReasonCode::ParkScopeMismatch,
             MatchedRule::new(MatchedRuleKind::StandingRule).with_id(&rule.id),

@@ -5,6 +5,13 @@ use crate::model::{ActionClass, Money, PolicyRequest};
 use crate::profile::ProfileLookup;
 use crate::standing::RuleLookup;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IntentCheck {
+    NotRun,
+    Passed,
+    Flagged,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpendSnapshot {
     pub run: Money,
@@ -40,4 +47,5 @@ pub struct CheckInput<'a> {
     pub spend: &'a SpendSnapshot,
     pub now: &'a str,
     pub decision_id: &'a str,
+    pub intent_check: IntentCheck,
 }

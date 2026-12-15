@@ -6,6 +6,7 @@ use crate::model::{
 };
 use crate::profile::{PermissionProfile, ProfileLookup};
 use crate::rules::{assess_rule, base_outcome};
+use crate::standing::class_can_have_standing_rule;
 use crate::time::add_seconds;
 
 pub fn check(input: CheckInput<'_>) -> PolicyDecision {
@@ -279,11 +280,7 @@ fn build(
 fn approval_options(input: &CheckInput<'_>) -> Vec<ApprovalOption> {
     let class = input.request.action.class;
     let new_send = class == ActionClass::Send && input.request.context.thread.is_none();
-    if matches!(
-        class,
-        ActionClass::Pay | ActionClass::Sign | ActionClass::Delete
-    ) || new_send
-    {
+    if !class_can_have_standing_rule(class) || new_send {
         vec![ApprovalOption::ApproveOnce, ApprovalOption::Deny]
     } else {
         vec![

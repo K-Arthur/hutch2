@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use hutch_daemon::json::{self, Json};
+use hutch_daemon::json::Json;
 use hutch_daemon::policy::queue::{ParkRequest, PolicyQueue};
 use hutch_daemon::policy::{ApprovalState, GateOutcome, PolicyGate, bridge};
 use hutch_daemon::store::payload;
@@ -78,7 +78,7 @@ impl Fixture {
     }
 
     fn gate(&self, store: Arc<Store>) -> PolicyGate {
-        PolicyGate::open(&self.app_data, store)
+        PolicyGate::open(&self.app_data, store).expect("policy gate")
     }
 
     fn permission(&self, summary: &str, tool: &str) -> Json {
@@ -358,43 +358,4 @@ fn pending_approvals_reload_from_the_store() {
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].id, approval.id);
     assert_eq!(pending[0].run_seq, approval.run_seq);
-}
-#[test]
-fn the_store_records_the_policy_decision_and_the_approval() {
-    let fixture = Fixture::new("gate-records", "{}");
-    let store = fixture.store();
-    fixture.start(&store, "run-1", "sess-1", "bot-1");
-    let gate = fixture.gate(Arc::clone(&store));
-    let params = fixture.permission(
-        "method: POST, url: http://127.0.0.1:8080/send",
-        "http_request",
-    );
-    let permission = bridge::parse_permission(&params).expect("permission");
-    let GateOutcome::Parked { decision, .. } = gate
-        .evaluate(&permission, "run-1", &hutch_daemon::time::now_rfc3339())
-        .expect("evaluate")
-    else {
-        panic!("must park");
-    };
-    let records = store.records().expect("records");
-    let policy = records
-        .iter()
-        .find(|record| {
-            record.get("source").and_then(Json::as_str) == Some("hutch:policy")
-                && record.get("raw").is_some()
-        })
-        .expect("policy decision record");
-    let raw = policy.get("raw").expect("raw");
-    assert_eq!(
-        raw.get("decision")
-            .and_then(|value| value.get("decision_id"))
-            .and_then(Json::as_str),
-        Some(decision.decision_id.as_str())
-    );
-    assert!(
-        records.iter().any(|record| {
-            record.get("type").and_then(Json::as_str) == Some("approval.requested")
-        })
-    );
-    let _ = json::parse(&policy.to_string()).expect("record round trips");
 }

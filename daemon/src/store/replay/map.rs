@@ -134,6 +134,9 @@ fn approval_requested(
         cost_so_far: state.current_money(run_id(record)?),
         options: options.iter().map(String::as_str).collect(),
         expires_at: &expires_at,
+        policy_reason: None,
+        decision_id: None,
+        requested_at: None,
     };
     append(
         state,

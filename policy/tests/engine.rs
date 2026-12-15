@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use hutch_policy::{
     Action, ActionClass, Actor, ActorKind, AllowEntry, Allowlists, Caps, CheckInput, Context,
-    Decision, DomainEntry, Money, MoneyBasis, PermissionProfile, PolicyConfig, PolicyDecision,
-    PolicyRequest, ProfileLookup, ReasonCode, RuleLookup, Scope, ScopeKind, SpendSnapshot, Target,
-    TargetKind, Thread, Tiers,
+    Decision, DomainEntry, IntentCheck, Money, MoneyBasis, PermissionProfile, PolicyConfig,
+    PolicyDecision, PolicyRequest, ProfileLookup, ReasonCode, RuleLookup, Scope, ScopeKind,
+    SpendSnapshot, Target, TargetKind, Thread, Tiers,
 };
 
 fn base_config() -> PolicyConfig {
@@ -92,6 +92,7 @@ fn decide(request: PolicyRequest, config: &PolicyConfig) -> PolicyDecision {
         spend: &spend,
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
     })
 }
 
@@ -198,6 +199,7 @@ fn a_barred_class_denies_even_when_the_profile_says_reads_freely() {
         spend: &spend,
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
     });
     assert_eq!(decision.decision, Decision::Deny);
     assert_eq!(decision.reason_code, ReasonCode::DeniedBarredClass);
@@ -216,6 +218,7 @@ fn a_malformed_profile_fails_closed() {
         spend: &spend,
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
     });
     assert_eq!(decision.decision, Decision::Deny);
     assert_eq!(decision.reason_code, ReasonCode::DeniedPolicyUnavailable);
@@ -253,6 +256,7 @@ fn an_always_parked_tier_parks_a_read() {
         spend: &spend,
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
     });
     assert_eq!(decision.decision, Decision::Park);
     assert_eq!(decision.reason_code, ReasonCode::ParkRequiresUserChoice);
@@ -264,10 +268,7 @@ fn an_always_parked_tier_parks_a_read() {
     );
 }
 
-#[test]
-fn a_valid_send_exception_rule_allows_a_reply() {
-    use hutch_policy::{RuleLookup, SendException, StandingRule};
-    let config = base_config();
+fn thread_send_request() -> PolicyRequest {
     let mut request = request(ActionClass::Send, TargetKind::Recipient, "sam@example.com");
     request.context.thread = Some(Thread {
         id: "thread-1".to_string(),
@@ -275,7 +276,12 @@ fn a_valid_send_exception_rule_allows_a_reply() {
         same_recipients: true,
         attachment_count: 0,
     });
-    let rule = StandingRule {
+    request
+}
+
+fn thread_send_rule() -> hutch_policy::StandingRule {
+    use hutch_policy::{RuleState, SendException, StandingRule};
+    StandingRule {
         id: "rule-1".to_string(),
         action_class: ActionClass::Send,
         scope: Scope {
@@ -285,23 +291,49 @@ fn a_valid_send_exception_rule_allows_a_reply() {
         expires_at: "2026-12-12T01:00:00Z".to_string(),
         max_uses: 5,
         uses_used: 0,
-        state: hutch_policy::RuleState::Active,
+        state: RuleState::Active,
         send_exception: Some(SendException {
             thread_id: "thread-1".to_string(),
             user_participated: true,
             same_recipients: true,
             attachment_count: 0,
         }),
-    };
+    }
+}
+
+#[test]
+fn a_thread_rule_parks_until_the_intent_checker_votes() {
+    let config = base_config();
+    let request = thread_send_request();
     let spend = SpendSnapshot::empty();
     let decision = hutch_policy::check(CheckInput {
         request: &request,
         config: &config,
         profile: ProfileLookup::Absent,
-        standing_rule: RuleLookup::found(rule),
+        standing_rule: RuleLookup::found(thread_send_rule()),
         spend: &spend,
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
+    });
+    assert_eq!(decision.decision, Decision::Park);
+    assert_eq!(decision.reason_code, ReasonCode::ParkIntentMismatch);
+}
+
+#[test]
+fn a_thread_rule_allows_after_the_intent_checker_passes() {
+    let config = base_config();
+    let request = thread_send_request();
+    let spend = SpendSnapshot::empty();
+    let decision = hutch_policy::check(CheckInput {
+        request: &request,
+        config: &config,
+        profile: ProfileLookup::Absent,
+        standing_rule: RuleLookup::found(thread_send_rule()),
+        spend: &spend,
+        now: "2026-12-12T00:00:00Z",
+        decision_id: "dec-1",
+        intent_check: IntentCheck::Passed,
     });
     assert_eq!(decision.decision, Decision::Allow);
     assert_eq!(decision.reason_code, ReasonCode::AllowedByStandingRule);
@@ -339,6 +371,7 @@ fn a_new_send_with_a_rule_still_parks() {
         spend: &spend,
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
     });
     assert_eq!(decision.decision, Decision::Park);
 }

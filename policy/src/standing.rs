@@ -1,4 +1,5 @@
-use crate::model::{ActionClass, Scope, Thread};
+use crate::matching::{path_within, target_host};
+use crate::model::{ActionClass, PolicyRequest, Scope, ScopeKind, TargetKind, Thread};
 use crate::time::is_expired;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,6 +66,65 @@ impl StandingRule {
             && thread.user_participated
             && thread.same_recipients
             && thread.attachment_count == 0
+    }
+
+    pub fn covers(&self, request: &PolicyRequest, now: &str) -> bool {
+        if self.effective_state(now) != RuleState::Active {
+            return false;
+        }
+        if self.action_class != request.action.class {
+            return false;
+        }
+        if !class_can_have_standing_rule(self.action_class) {
+            return false;
+        }
+        if self.action_class == ActionClass::Send {
+            let Some(thread) = &request.context.thread else {
+                return false;
+            };
+            if !self.send_exception_matches(thread) {
+                return false;
+            }
+        }
+        scope_covers(&self.scope, request)
+    }
+}
+
+pub fn class_can_have_standing_rule(class: ActionClass) -> bool {
+    !matches!(
+        class,
+        ActionClass::Pay | ActionClass::Sign | ActionClass::Delete
+    )
+}
+
+pub fn scope_covers(scope: &Scope, request: &PolicyRequest) -> bool {
+    let action = &request.action;
+    match scope.kind {
+        ScopeKind::App => {
+            action.target.kind == TargetKind::App && action.target.value == scope.value
+        }
+        ScopeKind::Path => {
+            action.target.kind == TargetKind::Path
+                && path_within(
+                    &action.target.value,
+                    &scope.value,
+                    &request.context.workspace,
+                )
+        }
+        ScopeKind::Domain => target_host(action).is_some_and(|url| {
+            url.host == scope.value.to_ascii_lowercase()
+                || url
+                    .host
+                    .ends_with(&format!(".{}", scope.value.to_ascii_lowercase()))
+        }),
+        ScopeKind::Sender => {
+            action.recipients.iter().any(|value| value == &scope.value)
+                || (action.target.kind == TargetKind::Recipient
+                    && action.target.value == scope.value)
+        }
+        ScopeKind::ActionClass => action.class.as_str() == scope.value,
+        ScopeKind::Bot => request.actor.bot_id.as_deref() == Some(scope.value.as_str()),
+        ScopeKind::Run => request.context.run_id == scope.value,
     }
 }
 

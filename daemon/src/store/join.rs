@@ -163,12 +163,8 @@ fn match_request(
 ) -> Option<ApprovalJoin> {
     let request = requests
         .iter_mut()
-        .filter(|request| {
-            !request.consumed
-                && request.run_seq < proposed_run_seq
-                && request.tool_name == tool_name
-        })
-        .max_by_key(|request| request.run_seq)?;
+        .filter(|request| !request.consumed && request.tool_name == tool_name)
+        .min_by_key(|request| request.run_seq.abs_diff(proposed_run_seq))?;
     request.consumed = true;
     let decision = decisions.get(&request.approval_id);
     Some(ApprovalJoin {

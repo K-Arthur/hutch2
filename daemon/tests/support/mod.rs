@@ -233,6 +233,32 @@ pub fn pin_for(path: &Path, version: &str, commit: &str) -> Pin {
     Pin::new(version, commit, size, &digest).expect("valid pin")
 }
 
+pub fn write_policy(app_data: &Path, workspace: &Path, ttl: u32) {
+    std::fs::create_dir_all(workspace).expect("workspace");
+    std::fs::create_dir_all(app_data.join("policy")).expect("policy dir");
+    let policy = format!(
+        r#"{{
+          "policy_version": "1.1.0",
+          "workspace": "{}",
+          "park_ttl_seconds": {ttl},
+          "barred_classes": ["sign"],
+          "allowlists": {{
+            "paths": [{{"id": "ws", "value": "{}", "auto_allow": false}}],
+            "commands": [
+              {{"id": "rm", "value": "rm", "auto_allow": false}},
+              {{"id": "echo", "value": "echo", "auto_allow": false}}
+            ],
+            "domains": [{{"id": "loopback", "value": "127.0.0.1", "private": true, "auto_allow": false}}]
+          }},
+          "caps": {{}},
+          "profile_by_bot": {{}}
+        }}"#,
+        workspace.display(),
+        workspace.display()
+    );
+    std::fs::write(app_data.join("policy/policy.json"), policy).expect("policy file");
+}
+
 pub fn config(
     app_data: PathBuf,
     binary: Option<PathBuf>,

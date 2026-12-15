@@ -5,9 +5,9 @@ mod shape;
 
 use money::{validate_cost_record, validate_cost_summary, validate_money, validate_receipt};
 use shape::{
-    require, require_bool, require_const, require_enum, require_enum_array, require_integer,
-    require_nonempty, require_nullable_integer, require_nullable_number, require_nullable_string,
-    require_object, require_string,
+    optional_nullable_string, require, require_bool, require_const, require_enum,
+    require_enum_array, require_integer, require_nonempty, require_nullable_integer,
+    require_nullable_number, require_nullable_string, require_object, require_string,
 };
 
 const EVENT_TYPES: &[&str] = &[
@@ -19,11 +19,15 @@ const EVENT_TYPES: &[&str] = &[
     "receipt.stored",
     "budget.tick",
     "run.ended",
+    "run.interrupted",
+    "policy.decision",
+    "approval.expired",
+    "approval.withdrawn",
 ];
 
 pub fn validate_event(event: &Json) -> Result<(), String> {
     require_nonempty(event, "event_id", "envelope")?;
-    require_const(event, "schema_version", "1.0.0", "envelope")?;
+    require_schema_version(event, "envelope")?;
     require_integer(event, "store_seq", 1, "envelope")?;
     require_nonempty(event, "run_id", "envelope")?;
     require_integer(event, "run_seq", 1, "envelope")?;
@@ -43,7 +47,19 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
         Some("receipt.stored") => validate_receipt(require(payload, "receipt", "receipt.stored")?),
         Some("budget.tick") => validate_budget_tick(payload),
         Some("run.ended") => validate_run_ended(payload),
+        Some("run.interrupted") => validate_run_interrupted(payload),
+        Some("policy.decision") => validate_policy_decision(payload),
+        Some("approval.expired") => validate_approval_terminal(payload, "expired"),
+        Some("approval.withdrawn") => validate_approval_terminal(payload, "withdrawn"),
         _ => Err("event has no known type".to_string()),
+    }
+}
+
+fn require_schema_version(record: &Json, context: &str) -> Result<(), String> {
+    match record.get("schema_version").and_then(Json::as_str) {
+        Some("1.0.0") | Some("1.1.0") => Ok(()),
+        Some(_) => Err(format!("{context}: schema_version must be 1.0.0 or 1.1.0")),
+        None => Err(format!("{context}: missing schema_version")),
     }
 }
 
@@ -129,6 +145,51 @@ fn validate_approval_requested(payload: &Json) -> Result<(), String> {
         context,
     )?;
     require_string(payload, "expires_at", context)?;
+    optional_nullable_string(payload, "policy_reason", context)?;
+    optional_nullable_string(payload, "decision_id", context)?;
+    optional_nullable_string(payload, "requested_at", context)?;
+    Ok(())
+}
+
+fn validate_run_interrupted(payload: &Json) -> Result<(), String> {
+    let context = "run.interrupted";
+    require_nonempty(payload, "detail", context)?;
+    require_string(payload, "ended_at", context)?;
+    Ok(())
+}
+
+fn validate_policy_decision(payload: &Json) -> Result<(), String> {
+    let context = "policy.decision";
+    let decision = require(payload, "decision", context)?;
+    require_object(decision, "decision")?;
+    require_nonempty(decision, "decision_id", "decision")?;
+    require_nonempty(decision, "request_id", "decision")?;
+    require_enum(decision, "decision", &["allow", "deny", "park"], "decision")?;
+    require_nonempty(decision, "reason_code", "decision")?;
+    require_string(decision, "explanation", "decision")?;
+    require_string(decision, "decided_at", "decision")?;
+    require_string(decision, "policy_version", "decision")?;
+    require_object(
+        require(decision, "matched_rule", "decision")?,
+        "matched_rule",
+    )?;
+    require_nullable_string(payload, "approval_id", context)?;
+    Ok(())
+}
+
+fn validate_approval_terminal(payload: &Json, state: &str) -> Result<(), String> {
+    let context = if state == "expired" {
+        "approval.expired"
+    } else {
+        "approval.withdrawn"
+    };
+    require_nonempty(payload, "approval_id", context)?;
+    match payload.get("state").and_then(Json::as_str) {
+        Some(actual) if actual == state => {}
+        Some(_) => return Err(format!("{context}: state must be {state}")),
+        None => return Err(format!("{context}: missing state")),
+    }
+    require_nonempty(payload, "reason", context)?;
     Ok(())
 }
 
@@ -198,7 +259,7 @@ fn validate_run_ended(payload: &Json) -> Result<(), String> {
 
 pub fn validate_unmapped(record: &Json) -> Result<(), String> {
     let context = "unmapped";
-    require_const(record, "schema_version", "1.0.0", context)?;
+    require_schema_version(record, context)?;
     require_integer(record, "store_seq", 1, context)?;
     require_nonempty(record, "run_id", context)?;
     require_integer(record, "run_seq", 1, context)?;

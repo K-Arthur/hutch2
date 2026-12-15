@@ -1,0 +1,139 @@
+use hutch_policy::Money;
+
+use crate::json::Json;
+
+use super::super::bridge;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ApprovalState {
+    Pending,
+    Approved,
+    Denied,
+    Expired,
+    Withdrawn,
+}
+
+impl ApprovalState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Denied => "denied",
+            Self::Expired => "expired",
+            Self::Withdrawn => "withdrawn",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "pending" => Some(Self::Pending),
+            "approved" => Some(Self::Approved),
+            "denied" => Some(Self::Denied),
+            "expired" => Some(Self::Expired),
+            "withdrawn" => Some(Self::Withdrawn),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Approval {
+    pub id: String,
+    pub run_id: String,
+    pub session_id: Option<String>,
+    pub state: ApprovalState,
+    pub action_class: String,
+    pub action_tool: String,
+    pub target_kind: String,
+    pub target_value: String,
+    pub command: Option<String>,
+    pub summary: String,
+    pub summary_truncated: bool,
+    pub cost_so_far: Money,
+    pub backend: String,
+    pub source_approval_id: String,
+    pub correlated_tool_call_id: Option<String>,
+    pub options: Vec<String>,
+    pub requested_at: String,
+    pub expires_at: String,
+    pub decided_at: Option<String>,
+    pub decided_by: Option<String>,
+    pub decision: Option<String>,
+    pub standing_rule_id: Option<String>,
+    pub policy_reason: Option<String>,
+    pub decision_id: Option<String>,
+    pub run_seq: u32,
+    pub store_seq: u64,
+}
+
+impl Approval {
+    pub fn is_pending(&self) -> bool {
+        self.state == ApprovalState::Pending
+    }
+
+    pub fn to_json(&self) -> Json {
+        let options = self
+            .options
+            .iter()
+            .map(|option| {
+                Json::object(vec![
+                    ("decision", Json::string(option)),
+                    ("label", Json::string(option_label(option))),
+                ])
+            })
+            .collect();
+        Json::object(vec![
+            ("id", Json::string(&self.id)),
+            ("run_id", Json::string(&self.run_id)),
+            ("state", Json::string(self.state.as_str())),
+            (
+                "action",
+                Json::object(vec![
+                    ("class", Json::string(&self.action_class)),
+                    ("tool", Json::string(&self.action_tool)),
+                ]),
+            ),
+            (
+                "target",
+                Json::object(vec![
+                    ("kind", Json::string(&self.target_kind)),
+                    ("value", Json::string(&self.target_value)),
+                ]),
+            ),
+            ("command", Json::from(self.command.clone())),
+            ("summary", Json::string(&self.summary)),
+            ("summary_truncated", Json::from(self.summary_truncated)),
+            ("cost_so_far", bridge::money_json(self.cost_so_far)),
+            (
+                "source",
+                Json::object(vec![
+                    ("backend", Json::string(&self.backend)),
+                    ("source_approval_id", Json::string(&self.source_approval_id)),
+                    (
+                        "correlated_tool_call_id",
+                        Json::from(self.correlated_tool_call_id.clone()),
+                    ),
+                    ("correlation", Json::string("sequence")),
+                ]),
+            ),
+            ("options", Json::Array(options)),
+            ("requested_at", Json::string(&self.requested_at)),
+            ("expires_at", Json::string(&self.expires_at)),
+            ("decided_at", Json::from(self.decided_at.clone())),
+            ("decision", Json::from(self.decision.clone())),
+            (
+                "standing_rule_id",
+                Json::from(self.standing_rule_id.clone()),
+            ),
+        ])
+    }
+}
+
+fn option_label(option: &str) -> &'static str {
+    match option {
+        "approve_once" => "Approve once",
+        "approve_class" => "Always allow this class",
+        "deny" => "Deny",
+        _ => "Unknown",
+    }
+}
