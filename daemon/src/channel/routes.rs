@@ -32,6 +32,9 @@ pub(crate) fn route(
             _ => not_found(stream, &request.path),
         };
     }
+    if let Some(result) = super::automation::route(state, request, stream, &parts) {
+        return result;
+    }
     if let Some(result) = lifecycle_route(state, request, stream, &parts) {
         return result;
     }
@@ -266,7 +269,9 @@ fn start_run(
             prompt,
             bot_id,
             origin_channel: None,
+            origin_ref: None,
             channel_record: None,
+            run_record: None,
         },
     )
     .map_err(|(status, code, message)| {

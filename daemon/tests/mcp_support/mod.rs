@@ -25,6 +25,7 @@ fn bot(id: &str, tools: &[&str]) -> BotConfig {
         tools: tools.iter().map(|tool| tool.to_string()).collect(),
         workspace: format!("work/{id}"),
         schedule: Schedule::Manual,
+        triggers: Vec::new(),
         memory: MemoryConfig::default(),
     }
 }

@@ -2,6 +2,7 @@
 //! live run records. The transcript store is the source of truth; the live
 //! stream only carries records already appended to it.
 
+mod automation;
 mod bots;
 mod caps;
 mod http;
@@ -27,7 +28,7 @@ use std::thread::JoinHandle;
 
 use crate::supervisor::Supervisor;
 
-pub(crate) use run::{StartRequest, start_run};
+pub(crate) use run::{RunRecordSpec, StartRequest, start_run};
 
 pub fn resolve_token(explicit: Option<&str>, app_data: &Path) -> io::Result<String> {
     token::resolve(explicit, app_data)
@@ -45,6 +46,7 @@ pub struct Channel {
     addr: SocketAddr,
     server: Option<JoinHandle<()>>,
     hub: Option<JoinHandle<()>>,
+    scheduler: Option<JoinHandle<()>>,
     workers: Vec<JoinHandle<()>>,
 }
 
@@ -52,6 +54,8 @@ pub(crate) struct ChannelState {
     pub supervisor: Arc<Mutex<Supervisor>>,
     pub ingest: Arc<ingest::Ingest>,
     pub hub: Arc<hub::Hub>,
+    pub app_data: std::path::PathBuf,
+    pub scheduler_lock: Mutex<()>,
     pub token: String,
     pub provider: String,
     pub model: String,
@@ -78,6 +82,8 @@ impl Channel {
             supervisor: Arc::new(Mutex::new(supervisor)),
             ingest,
             hub: Arc::clone(&hub),
+            app_data: app_data.to_path_buf(),
+            scheduler_lock: Mutex::new(()),
             token: config.token,
             provider: config.provider,
             model: config.model,
@@ -97,8 +103,40 @@ impl Channel {
             addr,
             server: Some(server_thread),
             hub: Some(hub_thread),
+            scheduler: None,
             workers,
         })
+    }
+
+    pub fn start_scheduler(&mut self) -> io::Result<()> {
+        if self.scheduler.is_some() {
+            return Ok(());
+        }
+        self.scheduler = Some(crate::scheduler::spawn(Arc::clone(&self.state)));
+        Ok(())
+    }
+
+    pub fn scheduler_tick(&self, now: &str) -> Result<crate::json::Json, String> {
+        crate::scheduler::tick(&self.state, now)
+    }
+
+    pub fn scheduler_email(
+        &self,
+        sender: &str,
+        subject: &str,
+        message_id: &str,
+        now: &str,
+    ) -> Result<crate::json::Json, String> {
+        crate::scheduler::email_arrived(&self.state, sender, subject, message_id, now)
+    }
+
+    pub fn store(&self) -> Result<Arc<crate::store::Store>, String> {
+        let supervisor = self
+            .state
+            .supervisor
+            .lock()
+            .map_err(|error| format!("the supervisor is unavailable: {error}"))?;
+        Ok(supervisor.store())
     }
 
     pub fn port(&self) -> u16 {
@@ -119,6 +157,9 @@ impl Channel {
             let _ = handle.join();
         }
         for handle in self.workers.drain(..) {
+            let _ = handle.join();
+        }
+        if let Some(handle) = self.scheduler.take() {
             let _ = handle.join();
         }
     }
@@ -152,6 +193,10 @@ impl ChannelState {
         if active.as_deref() == Some(run_id) {
             *active = None;
         }
+    }
+
+    pub(crate) fn scheduler_guard(&self) -> std::sync::MutexGuard<'_, ()> {
+        lock(&self.scheduler_lock)
     }
 }
 

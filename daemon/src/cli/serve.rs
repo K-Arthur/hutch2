@@ -40,7 +40,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .value("model")
         .unwrap_or("deepseek/deepseek-v4.1-flash-1017")
         .to_string();
-    let channel = Channel::start(
+    let mut channel = Channel::start(
         supervisor,
         ChannelConfig {
             port,
@@ -50,6 +50,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         },
     )
     .map_err(|error| format!("cannot start the channel: {error}"))?;
+    channel
+        .start_scheduler()
+        .map_err(|error| format!("cannot start the scheduler: {error}"))?;
     println!("{{\"event\":\"listening\",\"port\":{}}}", channel.port());
     let _ = std::io::stdout().flush();
     channel.wait();

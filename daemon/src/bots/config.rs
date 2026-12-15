@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use crate::json::{self, Json};
 use crate::supervisor::paths;
 
+use super::triggers::{self, EventTrigger};
+
 pub const MAIN_BOT_ID: &str = "default";
 pub const CONTRACT_VERSION: &str = "1.0.0";
 
@@ -30,6 +32,7 @@ pub struct BotConfig {
     pub tools: Vec<String>,
     pub workspace: String,
     pub schedule: Schedule,
+    pub triggers: Vec<EventTrigger>,
     pub memory: MemoryConfig,
 }
 
@@ -150,6 +153,7 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
             "tools",
             "workspace",
             "schedule",
+            "triggers",
             "memory",
         ],
     )?;
@@ -171,6 +175,7 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
         tools: parse_tools(value.get("tools"))?,
         workspace: required_string(value, "workspace")?,
         schedule: parse_schedule(value.get("schedule"))?,
+        triggers: triggers::parse_list(value.get("triggers"))?,
         memory: parse_memory(value.get("memory"))?,
     };
     validate_config(&config)?;
@@ -191,6 +196,7 @@ pub fn config_to_json(config: &BotConfig) -> Json {
         ),
         ("workspace", Json::string(&config.workspace)),
         ("schedule", schedule_json(&config.schedule)),
+        ("triggers", triggers::list_json(&config.triggers)),
         (
             "memory",
             Json::object(vec![(
@@ -233,6 +239,9 @@ pub fn validate_config(config: &BotConfig) -> Result<(), String> {
         if timezone.trim().is_empty() {
             return Err(format!("bot {} cron timezone must not be empty", config.id));
         }
+    }
+    for trigger in &config.triggers {
+        trigger.validate()?;
     }
     if config.memory.shared_with.len() != distinct_count(&config.memory.shared_with) {
         return Err(format!("bot {} repeats a memory grant", config.id));

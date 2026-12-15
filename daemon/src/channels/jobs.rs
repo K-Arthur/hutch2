@@ -131,7 +131,9 @@ fn start_or_steer(
             prompt: &prompt,
             bot_id: "hutch",
             origin_channel: Some(&incoming.channel),
+            origin_ref: None,
             channel_record: Some(raw),
+            run_record: None,
         },
     ) {
         Ok(_) => Ok(vec![acknowledgement(existing, &title)]),

@@ -10,7 +10,15 @@ pub(crate) struct StartRequest<'a> {
     pub prompt: &'a str,
     pub bot_id: &'a str,
     pub origin_channel: Option<&'a str>,
+    pub origin_ref: Option<String>,
     pub channel_record: Option<Json>,
+    pub run_record: Option<RunRecordSpec>,
+}
+
+pub(crate) struct RunRecordSpec {
+    pub source: &'static str,
+    pub reason: &'static str,
+    pub raw: Json,
 }
 
 pub(crate) type StartError = (u16, &'static str, String);
@@ -35,6 +43,20 @@ pub(crate) fn start_run(
             state,
             &run.run_id,
             format!("cannot record channel message: {error}"),
+        ));
+    }
+    if let Some(record) = request.run_record
+        && let Err(error) = state.ingest.store().append_unmapped(
+            &run.run_id,
+            record.source,
+            record.reason,
+            record.raw,
+        )
+    {
+        return Err(fail_run(
+            state,
+            &run.run_id,
+            format!("cannot record run origin: {error}"),
         ));
     }
     let Some(session) = run.session_id.clone() else {
@@ -63,6 +85,7 @@ fn begin(state: &Arc<ChannelState>, request: &StartRequest<'_>) -> Result<RunRec
     turn.provider = state.provider.clone();
     turn.model = state.model.clone();
     turn.origin_channel = request.origin_channel.map(str::to_string);
+    turn.origin_ref = request.origin_ref.clone();
     let mut supervisor = supervisor(state).map_err(backend)?;
     match supervisor.begin_run(turn) {
         Ok(run) => Ok(run),

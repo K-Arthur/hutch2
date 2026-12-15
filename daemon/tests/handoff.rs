@@ -55,6 +55,7 @@ fn router_env(name: &str, captured: Arc<Mutex<Vec<Json>>>) -> (TestDir, MockServ
         tools: vec!["shell".to_string()],
         workspace: "work/worker".to_string(),
         schedule: Schedule::Manual,
+        triggers: Vec::new(),
         memory: MemoryConfig::default(),
     };
     config::save(&dir.app_data(), &bot).expect("save bot");

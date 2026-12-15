@@ -115,6 +115,7 @@ impl EmailWorker {
         if !identity::subject_allowed(self.settings.subject_marker.as_deref(), &header.subject) {
             return refuse_metadata(&store, &sender, &message_id, "subject marker did not match");
         }
+        self.notify_arrival(&sender, &header.subject, &message_id);
         let body = mail::fetch_body(&self.settings, &self.password, uid)?;
         let message = body.trim().to_string();
         if message.is_empty() {
@@ -152,6 +153,18 @@ impl EmailWorker {
             self.send_reply(&target, &reply)?;
         }
         Ok(())
+    }
+
+    fn notify_arrival(&self, sender: &str, subject: &str, message_id: &str) {
+        if let Err(error) = crate::scheduler::email_arrived(
+            &self.state,
+            sender,
+            subject,
+            message_id,
+            &crate::time::now_rfc3339(),
+        ) {
+            eprintln!("hutch email channel: trigger dispatch failed: {error}");
+        }
     }
 
     fn mark_processed(&mut self, key: String) -> Result<(), String> {

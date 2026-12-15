@@ -23,6 +23,10 @@ use crate::time::unix_millis;
 pub use queue::{Approval, ApprovalState, PolicyQueue};
 pub use rules::{RuleError, RulePatch, RuleSpec, RuleStore, RuleView, SendExceptionSpec};
 
+pub(crate) fn project_approvals(records: &[crate::json::Json], now: &str) -> Vec<Approval> {
+    projection::project_approvals(records, now)
+}
+
 pub struct PolicyGate {
     app_data: PathBuf,
     store: Arc<Store>,
