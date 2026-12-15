@@ -64,6 +64,7 @@ impl FixtureStore {
             cost: chat.cost.clone(),
             elapsed: chat.elapsed.clone(),
             href: format!("#/chat/{}", chat.id),
+            origin_channel: String::new(),
         }
     }
 

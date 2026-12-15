@@ -239,21 +239,26 @@ fn store_start(
     session_id: Option<String>,
     occurred_at: &str,
 ) -> Result<(), SupervisorError> {
-    shared
-        .store
-        .start_run(crate::store::RunStart {
-            run_id: run_id.to_string(),
-            session_id,
-            prompt: turn.prompt.clone(),
-            bot_id: turn.bot_id.clone(),
-            backend: "zeroclaw".to_string(),
-            provider: turn.provider.clone(),
-            model: turn.model.clone(),
-            routing_chain: turn.routing_chain.clone(),
-            routing_index: turn.routing_index,
-            turn: turn.turn,
-            occurred_at: occurred_at.to_string(),
-        })
+    let start = crate::store::RunStart {
+        run_id: run_id.to_string(),
+        session_id,
+        prompt: turn.prompt.clone(),
+        bot_id: turn.bot_id.clone(),
+        backend: "zeroclaw".to_string(),
+        provider: turn.provider.clone(),
+        model: turn.model.clone(),
+        routing_chain: turn.routing_chain.clone(),
+        routing_index: turn.routing_index,
+        turn: turn.turn,
+        occurred_at: occurred_at.to_string(),
+    };
+    let stored = match &turn.origin_channel {
+        Some(channel) => shared
+            .store
+            .start_run_from(start, &format!("channel:{channel}")),
+        None => shared.store.start_run(start),
+    };
+    stored
         .map(|_| ())
         .map_err(|error| SupervisorError::Store(error.to_string()))
 }

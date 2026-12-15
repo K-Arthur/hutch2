@@ -1,4 +1,5 @@
 pub mod bot;
+pub mod channel;
 pub mod commands;
 pub mod handoff;
 pub mod mcp;

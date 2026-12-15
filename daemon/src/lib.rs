@@ -1,5 +1,6 @@
 pub mod bots;
 pub mod channel;
+pub mod channels;
 pub mod json;
 pub mod mcp;
 pub mod policy;

@@ -1,5 +1,6 @@
 mod approvals;
 mod channel;
+mod channel_jobs;
 mod commands;
 mod commands_run;
 mod commands_settings;

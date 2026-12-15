@@ -10,6 +10,7 @@ mod ingest;
 mod problem;
 mod provider;
 mod routes;
+mod run;
 mod server;
 mod skills;
 mod sse;
@@ -25,6 +26,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use crate::supervisor::Supervisor;
+
+pub(crate) use run::{StartRequest, start_run};
 
 pub fn resolve_token(explicit: Option<&str>, app_data: &Path) -> io::Result<String> {
     token::resolve(explicit, app_data)
@@ -42,6 +45,7 @@ pub struct Channel {
     addr: SocketAddr,
     server: Option<JoinHandle<()>>,
     hub: Option<JoinHandle<()>>,
+    workers: Vec<JoinHandle<()>>,
 }
 
 pub(crate) struct ChannelState {
@@ -62,6 +66,7 @@ pub(crate) struct ChannelState {
 
 impl Channel {
     pub fn start(supervisor: Supervisor, config: ChannelConfig) -> io::Result<Self> {
+        let app_data = supervisor.app_data();
         let store = supervisor.store();
         let hub = Arc::new(hub::Hub::new(Arc::clone(&store)));
         let ingest = Arc::new(ingest::Ingest::new(Arc::clone(&store)));
@@ -84,6 +89,7 @@ impl Channel {
             cap_writes: Mutex::new(HashMap::new()),
             stop: AtomicBool::new(false),
         });
+        let workers = crate::channels::spawn(Arc::clone(&state), &app_data)?;
         let hub_thread = hub.start();
         let server_thread = server::spawn(Arc::clone(&state), listener);
         Ok(Self {
@@ -91,6 +97,7 @@ impl Channel {
             addr,
             server: Some(server_thread),
             hub: Some(hub_thread),
+            workers,
         })
     }
 
@@ -109,6 +116,9 @@ impl Channel {
         }
         self.state.hub.stop();
         if let Some(handle) = self.hub.take() {
+            let _ = handle.join();
+        }
+        for handle in self.workers.drain(..) {
             let _ = handle.join();
         }
     }

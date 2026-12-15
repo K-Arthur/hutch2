@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use crate::json::Json;
-use crate::supervisor::{PromptTurn, RunState, Supervisor, SupervisorError};
+use crate::supervisor::{Supervisor, SupervisorError};
 
 use super::problem::Problem;
 use super::{ChannelState, http, status};
@@ -260,56 +260,18 @@ fn start_run(
     prompt: &str,
     bot_id: &str,
 ) -> Result<String, (u16, Problem)> {
-    if let Some(active) = state.active_run() {
-        return Err((
-            409,
-            Problem::new("run_active", format!("run {active} is still active")),
-        ));
-    }
-    let mut turn = PromptTurn::new(prompt);
-    turn.bot_id = bot_id.to_string();
-    turn.provider = state.provider.clone();
-    turn.model = state.model.clone();
-    let run = {
-        let mut supervisor = supervisor(state).map_err(backend)?;
-        match supervisor.begin_run(turn) {
-            Ok(run) => run,
-            Err(SupervisorError::NotReady { state: daemon }) => {
-                return Err((
-                    409,
-                    Problem::new(
-                        "engine_not_ready",
-                        format!("the engine is {}", daemon.as_str()),
-                    ),
-                ));
-            }
-            Err(error) => return Err(backend(error.to_string())),
-        }
-    };
-    let Some(session) = run.session_id.clone() else {
-        if let Ok(supervisor) = supervisor(state) {
-            supervisor.finish_run(&run.run_id, RunState::Failed);
-        }
-        return Err(backend("session/new returned no sessionId".to_string()));
-    };
-    state.ingest.register(&run.run_id, &session);
-    state.set_active(&run.run_id);
-    let started = {
-        let supervisor = supervisor(state).map_err(backend)?;
-        supervisor.prompt(&run.run_id, prompt)
-    };
-    if let Err(error) = started {
-        if let Ok(supervisor) = supervisor(state) {
-            supervisor.finish_run(&run.run_id, RunState::Failed);
-        }
-        state.clear_active(&run.run_id);
-        return Err(backend(error.to_string()));
-    }
-    Ok(run.run_id)
-}
-
-fn backend(message: String) -> (u16, Problem) {
-    (502, Problem::new("backend_error", message).retryable(true))
+    super::start_run(
+        state,
+        super::StartRequest {
+            prompt,
+            bot_id,
+            origin_channel: None,
+            channel_record: None,
+        },
+    )
+    .map_err(|(status, code, message)| {
+        (status, Problem::new(code, message).retryable(status == 502))
+    })
 }
 
 fn runs_cancel(

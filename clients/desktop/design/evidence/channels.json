@@ -1,0 +1,261 @@
+{
+  "date": "2026-12-15 12:29:18 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "scope": {
+    "source": "/tmp/hutch-s212-source-882837-1797362957913/scripted-acp",
+    "source_kind": "scripted ACP source with real supervisor, policy gate, transcript store, desktop shell and channel workers",
+    "telegram_fixture": "real Telegram Bot API HTTP getUpdates/sendMessage fixture",
+    "mail_fixture": "real IMAP/SMTP protocol fixture",
+    "workspace": "/tmp/hutch-s212-workspace-882837-1797362957913"
+  },
+  "telegram": {
+    "job_chat_id": "job-channel-1",
+    "run_id": "run-1797362958227-1",
+    "steer_run_id": "run-1797362958336-2"
+  },
+  "email": {
+    "job_chat_id": "job-channel-2",
+    "run_id": "run-1797362958540-3",
+    "steer_run_id": "run-1797362958911-4",
+    "allowed_uid": 1,
+    "stranger_uid": 2
+  },
+  "approval": {
+    "run_id": "run-1797362959057-5",
+    "approval_id": "hutch-approval-1797362959064-3"
+  },
+  "desktop": {
+    "steps": [
+      "main chat linking card names Telegram for job-channel-1",
+      "main chat linking card names Email for job-channel-2",
+      "linking card opened the Telegram job chat",
+      "desktop approval surface shows hutch-approval-1797362959064-3 still pending"
+    ],
+    "details": {
+      "approval": {
+        "id": "hutch-approval-1797362959064-3",
+        "state": "pending",
+        "text": "Interrupts now \u2014 not in the low-risk set"
+      },
+      "cards": {
+        "email": {
+          "id": "job-channel-2",
+          "text": "Hutch via Email Find me standing desks under $600 and compare warranties. via Email \u00b7 Finished Open chat"
+        },
+        "telegram": {
+          "id": "job-channel-1",
+          "text": "Hutch via Telegram Find me standing desks under $600 via Telegram \u00b7 Waiting for approval Open chat"
+        }
+      },
+      "email_chat": "job-channel-2",
+      "telegram_chat": "job-channel-1"
+    }
+  },
+  "channel_notices": {
+    "telegram_sent": 8,
+    "smtp_sent": 4
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "telegram run.started names the origin channel"
+    },
+    {
+      "passed": true,
+      "message": "telegram run uses the default Hutch bot"
+    },
+    {
+      "passed": true,
+      "message": "telegram job records its reply target"
+    },
+    {
+      "passed": true,
+      "message": "telegram job chat run ended with its answer"
+    },
+    {
+      "passed": true,
+      "message": "telegram message was acknowledged"
+    },
+    {
+      "passed": true,
+      "message": "telegram job reply was delivered through the adapter"
+    },
+    {
+      "passed": true,
+      "message": "telegram follow-up steered the same job chat"
+    },
+    {
+      "passed": true,
+      "message": "telegram steered run records its origin channel"
+    },
+    {
+      "passed": true,
+      "message": "run run-1797362958336-2 has a run.started record"
+    },
+    {
+      "passed": true,
+      "message": "run run-1797362958336-2 prompt carries prior job context"
+    },
+    {
+      "passed": true,
+      "message": "run run-1797362958336-2 prompt marks the new channel message"
+    },
+    {
+      "passed": true,
+      "message": "telegram conversation keeps one job chat across steering"
+    },
+    {
+      "passed": true,
+      "message": "unpaired telegram refusal records the message id"
+    },
+    {
+      "passed": true,
+      "message": "unpaired telegram sender never started a run"
+    },
+    {
+      "passed": true,
+      "message": "unpaired telegram sender was refused"
+    },
+    {
+      "passed": true,
+      "message": "email run.started names the origin channel"
+    },
+    {
+      "passed": true,
+      "message": "email job keys on the thread root"
+    },
+    {
+      "passed": true,
+      "message": "email job replies to the paired sender"
+    },
+    {
+      "passed": true,
+      "message": "email replies carried the thread subject"
+    },
+    {
+      "passed": true,
+      "message": "email job reply was delivered through SMTP"
+    },
+    {
+      "passed": true,
+      "message": "email replies thread on the original message"
+    },
+    {
+      "passed": true,
+      "message": "unpaired email fetched headers only, never the body"
+    },
+    {
+      "passed": true,
+      "message": "unpaired email body never entered the transcript store"
+    },
+    {
+      "passed": true,
+      "message": "unpaired email sender never started a run"
+    },
+    {
+      "passed": true,
+      "message": "email thread reply steered the same job chat"
+    },
+    {
+      "passed": true,
+      "message": "run run-1797362958911-4 has a run.started record"
+    },
+    {
+      "passed": true,
+      "message": "run run-1797362958911-4 prompt carries prior job context"
+    },
+    {
+      "passed": true,
+      "message": "run run-1797362958911-4 prompt marks the new channel message"
+    },
+    {
+      "passed": true,
+      "message": "channel action ran inside the Telegram job chat"
+    },
+    {
+      "passed": true,
+      "message": "consequential channel action parked for approval"
+    },
+    {
+      "passed": true,
+      "message": "channel run waits on its parked approval"
+    },
+    {
+      "passed": true,
+      "message": "channel was told an action is waiting and where to decide it"
+    },
+    {
+      "passed": true,
+      "message": "approval notice is recorded on the channel run"
+    },
+    {
+      "passed": true,
+      "message": "approval-shaped reply refusal is recorded on the run"
+    },
+    {
+      "passed": true,
+      "message": "yes in the channel did not approve the parked action"
+    },
+    {
+      "passed": true,
+      "message": "run stays parked after yes in the channel"
+    },
+    {
+      "passed": true,
+      "message": "no approval.decided record was written"
+    },
+    {
+      "passed": true,
+      "message": "parked action never executed"
+    },
+    {
+      "passed": true,
+      "message": "parked run did not end"
+    },
+    {
+      "passed": true,
+      "message": "approval-shaped reply did not start another job chat run"
+    },
+    {
+      "passed": true,
+      "message": "the desktop channel selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "desktop selftest checked the Telegram job chat"
+    },
+    {
+      "passed": true,
+      "message": "desktop selftest checked the email job chat"
+    },
+    {
+      "passed": true,
+      "message": "desktop approval surface still shows the parked action pending"
+    },
+    {
+      "passed": true,
+      "message": "Telegram linking card names its origin"
+    },
+    {
+      "passed": true,
+      "message": "email linking card names its origin"
+    },
+    {
+      "passed": true,
+      "message": "parked delete never touched the workspace"
+    },
+    {
+      "passed": true,
+      "message": "no daemon, engine or adapter process is left running"
+    }
+  ],
+  "survivors": []
+}

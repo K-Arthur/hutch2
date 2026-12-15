@@ -1,0 +1,133 @@
+//! Local messaging channel surfaces: the user's own Telegram bot and mailbox
+//! as request surfaces over Hutch's existing run, policy and approval path.
+
+mod compose;
+pub mod config;
+mod email;
+mod identity;
+mod jobs;
+mod mail;
+mod mime;
+mod records;
+mod state;
+mod telegram;
+#[cfg(test)]
+mod tests;
+
+use std::io;
+use std::path::Path;
+use std::sync::Arc;
+use std::thread::JoinHandle;
+
+use crate::channel::ChannelState;
+
+pub use config::{
+    ChannelsConfig, EmailSettings, TelegramSettings, clear_credential, load_config,
+    resolve_credential, save_config,
+};
+
+pub(crate) fn spawn(state: Arc<ChannelState>, app_data: &Path) -> io::Result<Vec<JoinHandle<()>>> {
+    let config = load_config(app_data).map_err(io::Error::other)?;
+    let telegram = config
+        .telegram
+        .as_ref()
+        .filter(|item| item.enabled)
+        .map(|item| {
+            resolve_credential(&item.credential_ref)
+                .map_err(|error| io::Error::other(format!("telegram channel: {error}")))
+                .map(|token| (item.clone(), token))
+        })
+        .transpose()?;
+    let email = config
+        .email
+        .as_ref()
+        .filter(|item| item.enabled)
+        .map(|item| -> io::Result<_> {
+            let password = resolve_credential(&item.password_ref)
+                .map_err(|error| io::Error::other(format!("email channel: {error}")))?;
+            let smtp_password = match &item.smtp_password_ref {
+                Some(reference) => Some(
+                    resolve_credential(reference)
+                        .map_err(|error| io::Error::other(format!("email smtp: {error}")))?,
+                ),
+                None => None,
+            };
+            Ok((item.clone(), password, smtp_password))
+        })
+        .transpose()?;
+    let mut handles = Vec::new();
+    if let Some((settings, token)) = telegram {
+        handles.push(telegram::spawn(
+            Arc::clone(&state),
+            app_data.to_path_buf(),
+            settings,
+            token,
+        ));
+    }
+    if let Some((settings, password, smtp_password)) = email {
+        handles.push(email::spawn(
+            Arc::clone(&state),
+            app_data.to_path_buf(),
+            settings,
+            password,
+            smtp_password,
+        ));
+    }
+    Ok(handles)
+}
+
+pub fn status_json(app_data: &Path) -> Result<crate::json::Json, String> {
+    let config = load_config(app_data)?;
+    let mut entries = Vec::new();
+    entries.push((
+        "telegram".to_string(),
+        config
+            .telegram
+            .as_ref()
+            .map(|item| {
+                crate::json::Json::object(vec![
+                    ("enabled", crate::json::Json::from(item.enabled)),
+                    (
+                        "paired_user_id",
+                        crate::json::Json::string(&item.paired_user_id),
+                    ),
+                    (
+                        "api_base_url",
+                        crate::json::Json::string(&item.api_base_url),
+                    ),
+                    (
+                        "credential_ref",
+                        crate::json::Json::string(&item.credential_ref),
+                    ),
+                ])
+            })
+            .unwrap_or(crate::json::Json::Null),
+    ));
+    entries.push((
+        "email".to_string(),
+        config
+            .email
+            .as_ref()
+            .map(|item| {
+                crate::json::Json::object(vec![
+                    ("enabled", crate::json::Json::from(item.enabled)),
+                    ("imap_host", crate::json::Json::string(&item.imap_host)),
+                    (
+                        "imap_port",
+                        crate::json::Json::from(u32::from(item.imap_port)),
+                    ),
+                    ("folder", crate::json::Json::string(&item.folder)),
+                    (
+                        "paired_address",
+                        crate::json::Json::string(&item.paired_address),
+                    ),
+                    (
+                        "password_ref",
+                        crate::json::Json::string(&item.password_ref),
+                    ),
+                ])
+            })
+            .unwrap_or(crate::json::Json::Null),
+    ));
+    Ok(crate::json::Json::Object(entries))
+}

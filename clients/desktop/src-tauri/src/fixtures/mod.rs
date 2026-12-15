@@ -87,6 +87,8 @@ pub struct ChatSummary {
     pub cost: String,
     pub elapsed: String,
     pub href: String,
+    #[serde(default)]
+    pub origin_channel: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
