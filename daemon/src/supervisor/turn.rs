@@ -13,6 +13,10 @@ impl Supervisor {
         Arc::clone(&self.shared.store)
     }
 
+    pub fn app_data(&self) -> std::path::PathBuf {
+        self.shared.config.app_data.clone()
+    }
+
     pub fn set_inbound_observer(&self, observer: Option<InboundObserver>) {
         self.shared.set_inbound_observer(observer);
     }

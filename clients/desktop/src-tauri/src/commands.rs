@@ -1,4 +1,6 @@
 use crate::AppState;
+use crate::channel::DaemonClient;
+use crate::channel_jobs;
 use crate::fixtures::{
     AssistantSummary, AssistantView, ChatSummary, ChatView, FixtureStore, MemoryItem, SendResult,
 };
@@ -13,6 +15,10 @@ fn store(state: &AppState) -> Result<MutexGuard<'_, FixtureStore>, String> {
         .store
         .lock()
         .map_err(|error: PoisonError<_>| format!("The fixture store is unavailable: {error}"))
+}
+
+fn daemon_client(state: &AppState) -> Option<DaemonClient> {
+    state.channel.lock().ok().and_then(|slot| slot.clone())
 }
 
 #[tauri::command]
@@ -39,13 +45,26 @@ pub fn get_app_info(state: State<'_, AppState>) -> Result<Value, String> {
 
 #[tauri::command]
 pub fn list_chats(state: State<'_, AppState>) -> Result<Vec<ChatSummary>, String> {
-    Ok(store(&state)?.list_chats())
+    let fixture = { store(&state)?.list_chats() };
+    let client = daemon_client(&state);
+    let jobs = channel_jobs::summaries(client.as_ref());
+    Ok(channel_jobs::merge(fixture, jobs))
 }
 
 #[tauri::command]
 pub fn get_chat(chat_id: String, state: State<'_, AppState>) -> Result<ChatView, String> {
-    store(&state)?
-        .get_chat(&chat_id)
+    let fixture_view = { store(&state)?.get_chat(&chat_id) };
+    if let Some(mut view) = fixture_view {
+        if view.summary.kind == "main" {
+            let client = daemon_client(&state);
+            let jobs = channel_jobs::summaries(client.as_ref());
+            channel_jobs::attach_main_links(&mut view, &jobs);
+        }
+        return Ok(view);
+    }
+    let client = daemon_client(&state);
+    let assistants = { store(&state)?.assistant_slice().to_vec() };
+    channel_jobs::view(client.as_ref(), &chat_id, &assistants)
         .ok_or_else(|| "That chat is not available.".to_string())
 }
 
@@ -83,7 +102,11 @@ pub fn get_assistant(
 
 #[tauri::command]
 pub fn list_activity(state: State<'_, AppState>) -> Result<Value, String> {
-    Ok(store(&state)?.list_activity())
+    let mut activity = { store(&state)?.list_activity() };
+    let client = daemon_client(&state);
+    let jobs = channel_jobs::summaries(client.as_ref());
+    channel_jobs::merge_activity(&mut activity, &jobs);
+    Ok(activity)
 }
 
 #[tauri::command]
@@ -164,6 +187,9 @@ pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
         "provider_id": std::env::var("HUTCH_SELFTEST_PROVIDER").ok(),
         "provider_model": std::env::var("HUTCH_SELFTEST_PROVIDER_MODEL").ok(),
         "workspace": std::env::var("HUTCH_SELFTEST_WORKSPACE").ok(),
+        "telegram_chat": std::env::var("HUTCH_SELFTEST_TELEGRAM_CHAT").ok(),
+        "email_chat": std::env::var("HUTCH_SELFTEST_EMAIL_CHAT").ok(),
+        "approval_id": std::env::var("HUTCH_SELFTEST_APPROVAL_ID").ok(),
     }))
 }
 

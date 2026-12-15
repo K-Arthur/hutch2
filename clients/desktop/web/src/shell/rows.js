@@ -54,11 +54,23 @@ export function chatRow(chat, { current = false, folded = false, variant = "side
   </a>`;
 }
 
+function originLabel(channel) {
+  if (!channel) return "";
+  if (channel === "telegram") return "Telegram";
+  if (channel === "email") return "Email";
+  return channel.charAt(0).toUpperCase() + channel.slice(1);
+}
+
 export function jobLinkCard(chat, daemon) {
   if (!chat) return "";
   const botId = chat.assistant_id || "";
   const state = presenceFor(botId).state || "unavailable";
   const detail = chat.detail || chat.summary;
+  const origin = chat.origin_channel
+    ? `<span class="job-link-origin" data-origin-channel="${escapeHtml(
+        chat.origin_channel,
+      )}">via ${escapeHtml(originLabel(chat.origin_channel))}</span>`
+    : "";
   return `<article class="job-link" data-job-link data-chat-id="${escapeHtml(
     chat.id,
   )}" data-presence-bot="${escapeHtml(botId)}" data-presence="${escapeHtml(state)}">
@@ -67,6 +79,7 @@ export function jobLinkCard(chat, daemon) {
       <div class="job-link-head">
         <span class="job-link-assistant">${escapeHtml(chat.assistant_name)}</span>
         ${presenceBadge(botId)}
+        ${origin}
       </div>
       <a class="job-link-title" href="${escapeHtml(chat.href)}">${escapeHtml(chat.title)}</a>
       <span class="job-link-detail">${escapeHtml(detail)}</span>

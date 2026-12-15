@@ -216,6 +216,10 @@ impl Store {
         self.append_run_start(start, None, "supervisor")
     }
 
+    pub fn start_run_from(&self, start: RunStart, source: &str) -> Result<Json, StoreError> {
+        self.append_run_start(start, None, source)
+    }
+
     pub fn start_run_routed(
         &self,
         start: RunStart,

@@ -28,6 +28,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "bot" => cli::bot::run(rest),
         "memory" => cli::memory::run(rest),
         "handoff" => cli::handoff::run(rest),
+        "channel" => cli::channel::run(rest),
         "skills" => cli::skills::run(rest),
         "mcp" => cli::mcp::run(rest),
         "websearch" => cli::websearch::run(rest),
@@ -89,6 +90,8 @@ Commands:
       Show a bot's memory files or record a run's memory write as transcript events.
   handoff --chat FILE --bot ID --task TEXT --item ID [...]
       Run a job-chat hand-off carrying only its declared items and show what passed.
+  channel <status|pair|add|remove> [...]
+      Configure Telegram and email as request surfaces (secrets stay in the OS keychain).
   skills <list|show|gate|run> [...]
       View full skill contents, pass the recorded first-use gate, or run a script
       as a policy-gated tool proposal.

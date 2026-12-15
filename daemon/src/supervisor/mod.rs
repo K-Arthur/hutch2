@@ -94,6 +94,7 @@ pub struct PromptTurn {
     pub model: String,
     pub routing_chain: Vec<String>,
     pub routing_index: u32,
+    pub origin_channel: Option<String>,
 }
 
 impl PromptTurn {
@@ -106,6 +107,7 @@ impl PromptTurn {
             model: "unconfigured".to_string(),
             routing_chain: Vec::new(),
             routing_index: 0,
+            origin_channel: None,
         }
     }
 
