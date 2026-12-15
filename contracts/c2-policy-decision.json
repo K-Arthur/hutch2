@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c2-policy-decision.json",
-  "title": "Hutch policy decision contract v1.1",
+  "title": "Hutch policy decision contract v1.2",
   "description": "One policy check: a proposed action, actor and context in; allow, deny or park with a closed reason code out. Reason codes, barred classes and the four permission tiers extend only by a contract change.",
-  "x-contract-version": "1.1.0",
+  "x-contract-version": "1.2.0",
   "x-invariants": [
     "The four permission-profile tiers are disjoint and cover every action class; an overlap or a gap fails closed as deny with denied_policy_unavailable.",
     "Spend is attributed to an action class by the most recent approval.requested in that run; a budget.tick with no preceding request is class other.",
@@ -256,7 +256,7 @@
       "allOf": [
         {
           "if": { "properties": { "action_class": { "const": "send" } }, "required": ["action_class"] },
-          "then": { "properties": { "send_exception": { "$ref": "#/$defs/SendException" } } }
+          "then": { "required": ["send_exception"], "properties": { "send_exception": { "$ref": "#/$defs/SendException" } } }
         }
       ]
     },

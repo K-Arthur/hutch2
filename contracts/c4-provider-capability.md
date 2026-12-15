@@ -40,8 +40,8 @@ Each model declares:
   pick a cost class without knowing the provider.
 - Pricing: prompt, completion and cache-read price per token, the currency, the
   source and the fetch time.
-- Supported parameters (tools, structured outputs, reasoning, temperature, seed,
-  vision, audio, streaming).
+- Supported parameters (`tools`, `structured_outputs`, `reasoning`,
+  `temperature`, `top_p`, `seed`, `logprobs`, `vision`, `audio`, `streaming`).
 - Caching support and mode (implicit or explicit), and whether cache reads have
   their own price.
 - Tool formats (`openai_functions`, `anthropic_tools`, `openrouter_tools`, `mcp`,
@@ -50,8 +50,10 @@ Each model declares:
 Hosted providers must use `metadata_source: live` with a `fetched_at` time from
 the provider's models API. Hand-set values are not a capability declaration.
 This retires the S0.1 friction where `context_window` was hand-set and could
-drift from the provider. A local or offline model may use `pinned` values with a
-stated reason, but pinned metadata never supplies a price for a hosted model.
+drift from the provider. A local or offline model may use `pinned` values; its
+pinned note lives in the router configuration (`pinned_notes` in `router.json`),
+not as a C4 model field, and pinned metadata never supplies a price for a hosted
+model.
 
 Pricing has a source. Provider model-level prices, provider rate-sheet prices and
 pinned local prices are different claims, and the record says which one it is.

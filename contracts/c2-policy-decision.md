@@ -1,6 +1,6 @@
-# C2 — Policy decision contract (v1.1)
+# C2 — Policy decision contract (v1.2)
 
-Status: v1.1, additive amendment of the Phase 1 v1 pack. Machine shape: [c2-policy-decision.json](./c2-policy-decision.json).
+Status: v1.2, additive amendment of the Phase 1 v1 pack. Machine shape: [c2-policy-decision.json](./c2-policy-decision.json).
 Owner: Lane A. Consumers: policy engine (S1.5), approvals service (S1.6), daemon,
 scheduler, channel surfaces, test clients.
 
@@ -36,15 +36,15 @@ A request has three parts:
 - **Context.** Run id, backend session id, workspace, provider, model, cost so
   far, day spend, spend by action class, the active standing rule if any, the
   thread for a send, and the policy version. Day and class spend are
-  Hutch-computed and non-zero when known: a `budget.tick` counts toward the
-  class of the most recent `approval.requested` in that run, and a tick with no
-  preceding request is class `other`. A missing or unknown figure is unknown,
-  never zero. Missing context is not filled with a default: the request is
-  invalid and the decision is `deny` / `denied_invalid_request`.
+  Hutch-computed when supplied: a `budget.tick` counts toward the class of the
+  most recent `approval.requested` in that run, and a tick with no preceding
+  request is class `other`. A missing or unknown figure is unknown, never zero.
+  Missing context is not filled with a default: the request is invalid and the
+  decision is `deny` / `denied_invalid_request`.
 
 The action's `target` is a typed value (path, URL, app, domain, recipient,
-command), not a display string. The policy engine matches on the typed value; the
-display string is for the approval card only.
+command or other), not a display string. The policy engine matches on the typed
+value; the display string is for the approval card only.
 
 ## Output
 
@@ -82,8 +82,8 @@ closed enum.
   `denied_attachment_in_reply`.
 
 This is the set the S1.5 engine emits; the v1.1 amendment ratifies it rather
-than widening it. Two cases are easy to misread, so the mapping is part of the
-contract:
+than widening it. Four situations are easy to misread, so the mapping is part of
+the contract:
 
 | Situation | Code |
 |---|---|
@@ -99,7 +99,8 @@ about the contract.
 
 ## Standing rules
 
-`approve_always` creates a standing rule. It is deliberately narrow:
+`approve_class` (the approval decision "always allow this class") creates a
+standing rule. It is deliberately narrow:
 
 - **Scope.** One app, path, domain, sender, action class, bot or run. A rule
   never applies across scopes because the user clicked once in another context.
@@ -112,7 +113,7 @@ about the contract.
   `delete` at all. No standing rule may authorise a new `send` either. The one
   send exception is a reply inside a thread the user already sent in or approved,
   with the same recipients and no attachment. The schema encodes it as a
-  `send_exception`; it is not a general send rule.
+  required `send_exception` on a `send` rule; it is not a general send rule.
 
 A scripted attempt to create a standing rule for a barred class is refused with
 `denied_barred_class` and leaves no rule behind. This is the S1.6 acceptance
@@ -146,9 +147,9 @@ grant, and C2 never treats it as one.
 
 ## Cost and caps
 
-The request carries cost `known`, `amount_usd` and `basis`. A model with no price
-is unknown-cost, never zero-cost: ZeroClaw's own ledger priced a real run at
-`$0.00` with every token unpriced (S0.4). Spend caps are enforced on costs Hutch
+The request carries cost `known`, `basis`, and `amount_usd` when known. A model
+with no price is unknown-cost, never zero-cost: ZeroClaw's own ledger priced a
+real run at `$0.00` with every token unpriced (S0.4). Spend caps are enforced on costs Hutch
 computes itself (C3's budget ticks), and an unknown-cost action that would cross
 a cap parks rather than being admitted for free. A provider's reported figure is
 evidence for reconciliation, not the basis for an allow.
@@ -163,9 +164,12 @@ report whether the record landed, without inventing a second decision shape.
 
 ## Change rules
 
-C2 is versioned `1.1.0`. The v1.1 amendment added optional `day_spend` and
+C2 is versioned `1.2.0`. The v1.1 amendment added optional `day_spend` and
 `spend_by_class` to the context and wrote down the tier-coverage rule; both are
-additive. A further change needs a PR note, a version bump and the board told.
-The reason-code enum, the barred classes, the four tiers and `narrows_only` are
-the parts a client may rely on; widening any of them is a major change, not a
-patch.
+additive. The v1.2 amendment reconciles prose with the schema and makes the
+`send_exception` requirement on a `send` `StandingRule` explicit in the schema
+(matching the prose and shipped S1.6 rule validation); no reason code, action
+class, tier or `narrows_only` changes. A further change needs a PR note, a
+version bump and the board told. The reason-code enum, the barred classes, the
+four tiers and `narrows_only` are the parts a client may rely on; widening any of
+them is a major change, not a patch.

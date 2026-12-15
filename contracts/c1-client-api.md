@@ -1,6 +1,6 @@
-# C1 — Client API contract (v1.1)
+# C1 — Client API contract (v1.2)
 
-Status: v1.1, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
+Status: v1.2, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
 
 ## What this contract is
@@ -118,10 +118,14 @@ truncated. ACP's approval `rawInput` carries only a tool name, and its summary
 truncates values at about 80 characters (S0.3). The client therefore never
 reconstructs an approval from ACP fields; it reads C1's approval object.
 
-Required approval fields:
+Required approval fields are `id`, `run_id`, `state`, `action`, `target`,
+`command`, `summary`, `summary_truncated`, `cost_so_far`, `source`, `options`,
+`requested_at` and `expires_at`. The fields that matter to the card are:
 
 - `action`: the class and tool name, e.g. `send` / `http_request`.
-- `target`: what the action reaches (path, URL, app, recipient, command).
+- `target`: what the action reaches (path, URL, app, domain, recipient, command
+  or another typed target). The policy target vocabulary defines the valid
+  kinds; a client displays `value` rather than inventing a missing one.
 - `command`: the full command or URL when the source provides one, otherwise
   `null`. This is the field the UI shows in mono, not the truncated summary.
 - `summary` and `summary_truncated`: the source text and an explicit flag when it
@@ -131,19 +135,68 @@ Required approval fields:
 - `source`: backend, source approval id, and the correlated tool-call id when
   known. Approval ids never equal tool-call ids (S0.4), so `correlation` is
   `sequence` and both ids are stored.
-- `expires_at`: approvals fail closed on a bounded timeout. The source's 3600 s
-  session timeout is not a product approval timeout (S0.3).
+- `options`: the choices offered (`approve_once`, `approve_class`, `deny`).
+- `requested_at` and `expires_at`: park time and fail-closed bounded expiry. The
+  source's 3600 s session timeout is not a product approval timeout (S0.3).
+
+`policy_reason` and `decision_id` are optional nullable fields with default
+`null`: C2's reason code and decision id that produced the park, matching
+`approval.requested` in C3. Existing responses and the pre-policy records remain
+valid without them, and S2.4's direct store read keeps working. The daemon's
+`Approval` projection already reads both values; emitting them in the C1
+response is a named Lane A follow-up in this amendment's PR.
 
 A decision is `approve_once`, `approve_class` or `deny`. `approve_class` creates
 a standing rule only through C2's rules: scope, expiry, use counter, and no
 standing rule for the barred classes. The decision response returns the approval
-with its new state; the run resumes only after the decision is recorded.
+with its new state; the run resumes only after the decision is recorded. When
+`approve_class` omits `standing_rule`, the shipped daemon defaults to
+`action_class` scope on the approved action's class, a 7-day expiry and
+`max_uses: 100`; clients should send explicit scope, expiry and max uses.
 
-C3's `approval.requested` now also carries the policy reason and decision id, and
-its park time is explicit. The C1 `Approval` object already carries
-`requested_at` but does not yet expose the two policy fields. This amendment does
-not silently add them; S2.4's approvals inbox needs them and the follow-up is
-named in the PR.
+## Standing rules
+
+The `/v1/standing-rules` surface shipped in S1.6 is contracted surface here. A
+rule is a scoped, expiring, counted allowance created by `approve_class` or by
+the create route. No rule may authorise `pay`, `sign` or `delete`, and no rule
+may authorise a new send; only the thread-bound reply exception described in C2
+is accepted.
+
+| Route | Meaning | Success |
+|---|---|---|
+| `GET /v1/standing-rules` | list rules in id order; `state` is the effective state at response time | `200` `[StandingRule]` |
+| `POST /v1/standing-rules` | create from `StandingRuleCreateRequest` | `201` `StandingRule`; replayed key `200` |
+| `PATCH /v1/standing-rules/{rule_id}` | edit scope, expiry or `max_uses` from a non-empty `StandingRulePatch` | `200` `StandingRule` |
+| `POST /v1/standing-rules/{rule_id}/revoke` | revoke a rule; repeating returns the same revoked view without a second event | `200` `StandingRule` |
+
+Every mutating route requires `Idempotency-Key` (at least 8 characters) and
+replaying a key returns the existing rule with `200`; a missing or short key is
+`400 idempotency_key_required`. Malformed JSON, unknown fields and an empty
+patch are `400` (`invalid_json`, `unknown_field`, `empty_patch`); parse-time
+missing or malformed rule fields are `400 invalid_standing_rule`; an unknown
+rule is `404 unknown_standing_rule`; method mismatches return `405
+method_not_allowed`. `GET /v1/standing-rules/{rule_id}` is not provided. Rule
+semantic failures are `409`: barred classes return `denied_barred_class`; new
+sends, changed recipients, bulk sends and scope mismatches return
+`denied_send_not_reply`; an attachment returns `denied_attachment_in_reply`;
+other invalid rule values return `invalid_standing_rule`; editing a revoked
+rule returns `denied_standing_rule_revoked`.
+
+Create requires `action_class`. In `approve_class`, `action_class` is optional;
+omitted or empty means the approved action's class, and a present value must
+match it. `send_exception` carries `thread_id`, `user_participated`,
+`same_recipients`, `attachment_count` and optional `recipients`; it is accepted
+only for a `send` rule scoped to the single existing thread recipient, with
+`user_participated: true`, `same_recipients: true`, no attachment and exactly one
+recipient. A rule edit keeps a send rule bound to its sender scope.
+
+`StandingRule` is the shipped response shape: `id`, `action_class`, `scope`
+(`kind`, `value`), `state` (`active`, `revoked`, `expired`, `exhausted`),
+`expires_at`, `max_uses`, `uses_used`, `send_exception` (the four validated
+thread fields, or `null`), `created_at`, `updated_at` and `revoked_at`. It omits
+C2's policy-side `created_from_approval_id`, `created_by` and `revoke_reason`;
+C2's `StandingRule` remains the policy-layer shape and C1 does not invent fields
+the daemon does not ship.
 
 ## Budgets and cost
 
@@ -163,7 +216,11 @@ state is `mismatch`.
 
 `GET /v1/runs/{run_id}/transcript` returns the C1 projection of the append-only
 C3 records for the run: mapped events as `TranscriptEvent` (`seq` is the store
-sequence) and explicit `unmapped` entries, in store sequence. The live event
+sequence) and explicit `unmapped` entries, in store sequence. `TranscriptEvent.type`
+mirrors C3's event-type enum, including the v1.2 additions (`standing_rule`,
+`routing.decision`, `routing.fallback`, `routing.fallback_served`,
+`cache.measurement`); store-scoped standing-rule events have no run transcript
+entry. The live event
 stream is a convenience view of the same records minus approval events; the
 transcript endpoint is the audit view. An event that cannot be mapped is never
 dropped (S0.4), and a client must render the unmapped count rather than hide it.
@@ -202,11 +259,15 @@ never writes a policy or provider shape directly.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.1.0`. The v1.1
-amendment is additive: the `interrupted` state, the joined run-detail route and
-the daemon control routes. After Phase 1 starts, a change needs a note in the
-PR, a version bump where the version is visible to clients, and the board told so
-every client and relay lane knows. Additive fields may land in `/v1` only when an
-old client can ignore them and remain correct; anything else takes `/v2` and a
-migration note. The approval field set is not additive-by-accident: dropping
-`command`, `summary_truncated` or `cost_so_far` is a breaking change.
+C1 is `/v1` from day one; the contract document is version `1.2.0`. The v1.1
+amendment added the `interrupted` state, the joined run-detail route and the
+daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
+and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
+and schemas (list, create, edit, revoke, refusals and response shape), plus
+reconciliation of prose with the schema and the C3 event enum. After Phase 1
+starts, a change needs a note in the PR, a version bump where the version is
+visible to clients, and the board told so every client and relay lane knows.
+Additive fields may land in `/v1` only when an old client can ignore them and
+remain correct; anything else takes `/v2` and a migration note. The approval
+field set is not additive-by-accident: dropping `command`, `summary_truncated`
+or `cost_so_far` is a breaking change.
