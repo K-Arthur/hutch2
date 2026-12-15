@@ -3,6 +3,7 @@ import { renderFileResults } from "./views/files.js";
 import { searchBody } from "./views/search.js";
 import { runView } from "./run-view.js";
 import { bindSpend } from "./spend-bindings.js";
+import { bindOnboarding } from "./onboarding-bindings.js";
 
 const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
@@ -17,6 +18,8 @@ function debounce(callback, wait) {
 function bindChat(main, ctx) {
   const composer = main.querySelector("hutch-composer");
   const chat = ctx.data.chat;
+  const needsSetup =
+    !ctx.state.info?.selftest_active && ctx.state.info?.onboarding?.connected !== true;
   runView.bind({
     api: ctx.api,
     chat,
@@ -26,11 +29,19 @@ function bindChat(main, ctx) {
       if (slot) slot.innerHTML = html;
       if (!composer) return;
       const down = ENGINE_DOWN.has(ctx.data.daemon.state);
-      if (active || down) composer.setAttribute("disabled", "");
+      if (active || down || needsSetup) composer.setAttribute("disabled", "");
       else composer.removeAttribute("disabled");
     },
   });
+  if (needsSetup && composer) {
+    composer.setAttribute("disabled", "");
+    composer.setAttribute("placeholder", "Finish setup to connect a provider");
+  }
   composer?.addEventListener("hutch-composer-send", async (event) => {
+    if (needsSetup) {
+      ctx.showError(new Error("Setup is not finished. Connect a provider or choose a local model first."));
+      return;
+    }
     try {
       const run = await ctx.api.createRun(chat.assistant.id, event.detail.text);
       await runView.begin(run, event.detail.text);
@@ -175,6 +186,7 @@ function bindSettings(main, ctx) {
 function bindApprovals(main, ctx) {
   const view = main.querySelector("[data-approvals-view]");
   if (!view) return;
+  const practice = ctx.route.query.get("practice") === "1";
   let busy = false;
   view.addEventListener("click", async (event) => {
     const choice = event.composedPath().find((node) => node?.dataset?.batchSetting);
@@ -195,7 +207,7 @@ function bindApprovals(main, ctx) {
     if (!approvalId || !decision || busy) return;
     busy = true;
     try {
-      const result = await ctx.api.decideApprovalResult(approvalId, decision);
+      const result = await ctx.api.decideApprovalResult(approvalId, decision, practice);
       const notices = (ctx.state.approvalNotices ||= {});
       if (result?.ok) {
         delete notices[approvalId];
@@ -241,6 +253,9 @@ export function bindScreen(ctx) {
       break;
     case "settings":
       bindSettings(main, ctx);
+      break;
+    case "onboarding":
+      bindOnboarding(main, ctx);
       break;
     default:
       break;

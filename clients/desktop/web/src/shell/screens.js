@@ -12,12 +12,13 @@ import { renderSearch } from "./views/search.js";
 import { renderSettings } from "./views/settings.js";
 import { renderSpend } from "./views/spend.js";
 import { renderApprovals } from "./views/approvals.js";
+import { renderOnboarding } from "./views/onboarding.js";
 import { renderGallery } from "./views/gallery.js";
 import { renderNotFound } from "./views/not-found.js";
 
-async function loadApprovals(api) {
+async function loadApprovals(api, practice = false) {
   try {
-    return await api.approvalsView();
+    return await api.approvalsView(practice);
   } catch (error) {
     return {
       available: false,
@@ -42,12 +43,19 @@ export async function loadScreen(route, state, api) {
       return { data: { feed, approvals }, html: renderFeed(feed, approvals) };
     }
     case "approvals": {
+      const practice = route.query.get("practice") === "1";
       try {
-        const approvals = await api.approvalsView();
-        return { data: { approvals }, html: renderApprovals(approvals, route, state.approvalNotices || {}) };
+        const approvals = await api.approvalsView(practice);
+        return {
+          data: { approvals, practice },
+          html: renderApprovals(approvals, route, state.approvalNotices || {}, "", practice),
+        };
       } catch (error) {
         const message = error?.message || String(error);
-        return { data: { approvals: null, error: message }, html: renderApprovals(null, route, state.approvalNotices || {}, message) };
+        return {
+          data: { approvals: null, error: message, practice },
+          html: renderApprovals(null, route, state.approvalNotices || {}, message, practice),
+        };
       }
     }
     case "activity": {
@@ -114,6 +122,17 @@ export async function loadScreen(route, state, api) {
     }
     case "settings":
       return { data: {}, html: renderSettings(state.info, state.daemon, state.theme) };
+    case "onboarding": {
+      const [status, options, practice] = await Promise.all([
+        api.onboardingStatus(),
+        api.onboardingOptions(),
+        api.practiceStatus().catch(() => null),
+      ]);
+      return {
+        data: { status, options, practice },
+        html: renderOnboarding(status, options, state.onboardingUi || {}, practice),
+      };
+    }
     case "gallery":
       return { data: {}, html: renderGallery(resolvedTheme()) };
     default:

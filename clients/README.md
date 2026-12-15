@@ -8,6 +8,8 @@ API and never call a provider, a tool, or daemon internals directly.
 `clients/desktop/` now holds the design system: generated C5 tokens, the
 reusable Web Components, and the gallery. It is the frontend the S2.2 shell will
 mount; S2.2 owns the Tauri window, routing, navigation and live daemon state.
+S2.7 adds the first-run onboarding route, the keychain-backed provider connect,
+the workspace policy, the practice approval and the honest skip state.
 See [desktop/README.md](./desktop/README.md) for the gallery, token
 regeneration, checks and evidence.
 

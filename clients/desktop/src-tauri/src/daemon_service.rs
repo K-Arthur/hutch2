@@ -10,6 +10,15 @@ use serde_json::Value;
 
 use crate::channel::DaemonClient;
 
+#[derive(Clone, Debug, Default)]
+pub struct LaunchOptions {
+    pub source: Option<PathBuf>,
+    pub provider: Option<String>,
+    pub model: Option<String>,
+    pub pin_args: Vec<String>,
+    pub env: Vec<(String, String)>,
+}
+
 pub struct DaemonService {
     child: Child,
     port: u16,
@@ -18,9 +27,19 @@ pub struct DaemonService {
 
 impl DaemonService {
     pub fn start(app_data: &Path) -> Result<Self, String> {
+        let mut options = LaunchOptions::default();
+        if let Some(source) = env::var_os("HUTCH_ZEROCLAW_BIN") {
+            options.source = Some(PathBuf::from(source));
+        }
+        options.provider = env::var("HUTCH_PROVIDER").ok();
+        options.model = env::var("HUTCH_MODEL").ok();
+        Self::start_with(app_data, options)
+    }
+
+    pub fn start_with(app_data: &Path, options: LaunchOptions) -> Result<Self, String> {
         let binary = find_binary();
         let token = local_token();
-        let mut child = spawn(&binary, app_data, &token)?;
+        let mut child = spawn(&binary, app_data, &token, &options)?;
         let port = match listen_port(&mut child) {
             Ok(port) => port,
             Err(error) => {
@@ -36,6 +55,10 @@ impl DaemonService {
             format!("http://127.0.0.1:{}", self.port),
             self.token.clone(),
         )
+    }
+
+    pub fn pid(&self) -> u32 {
+        self.child.id()
     }
 
     pub fn shutdown(&mut self) {
@@ -55,7 +78,12 @@ impl DaemonService {
     }
 }
 
-fn spawn(binary: &Path, app_data: &Path, token: &str) -> Result<Child, String> {
+fn spawn(
+    binary: &Path,
+    app_data: &Path,
+    token: &str,
+    options: &LaunchOptions,
+) -> Result<Child, String> {
     let mut command = Command::new(binary);
     command
         .arg("serve")
@@ -66,14 +94,18 @@ fn spawn(binary: &Path, app_data: &Path, token: &str) -> Result<Child, String> {
         .env("HUTCH_CHANNEL_TOKEN", token)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
-    if let Some(source) = env::var_os("HUTCH_ZEROCLAW_BIN") {
+    if let Some(source) = options.source.as_deref() {
         command.arg("--source").arg(source);
     }
-    if let Some(provider) = env::var_os("HUTCH_PROVIDER") {
+    if let Some(provider) = options.provider.as_deref() {
         command.arg("--provider").arg(provider);
     }
-    if let Some(model) = env::var_os("HUTCH_MODEL") {
+    if let Some(model) = options.model.as_deref() {
         command.arg("--model").arg(model);
+    }
+    command.args(&options.pin_args);
+    for (name, value) in &options.env {
+        command.env(name, value);
     }
     command
         .spawn()
@@ -92,12 +124,12 @@ fn listen_port(child: &mut Child) -> Result<u16, String> {
         let result = reader.read_line(&mut line).map(|_| line);
         let _ = sender.send(result);
     });
-    let line = match receiver.recv_timeout(Duration::from_secs(5)) {
+    let line = match receiver.recv_timeout(Duration::from_secs(30)) {
         Ok(Ok(line)) => line,
         Ok(Err(error)) => {
             return Err(format!("cannot read the daemon service handshake: {error}"));
         }
-        Err(_) => return Err("the daemon service did not start within 5 s".to_string()),
+        Err(_) => return Err("the daemon service did not start within 30 s".to_string()),
     };
     let value: Value = serde_json::from_str(line.trim())
         .map_err(|error| format!("the daemon service sent no listening line: {error}"))?;
@@ -121,7 +153,7 @@ impl Drop for DaemonService {
     }
 }
 
-fn find_binary() -> PathBuf {
+pub(crate) fn find_binary() -> PathBuf {
     if let Some(path) = env::var_os("HUTCH_DAEMON_BIN") {
         return PathBuf::from(path);
     }

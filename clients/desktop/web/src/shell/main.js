@@ -15,6 +15,7 @@ import {
   snapshotState,
 } from "./presence.js";
 import { escapeHtml } from "./util.js";
+import { setupBanner } from "./setup-banner.js";
 
 const state = {
   info: null,
@@ -30,6 +31,17 @@ const state = {
   spendRequest: null,
   presence: null,
   approvalNotices: {},
+  onboardingUi: {
+    step: null,
+    path: "key",
+    provider: "openrouter",
+    model: "",
+    local: null,
+    size: null,
+    download: null,
+    busy: false,
+    firstRun: null,
+  },
 };
 
 let firstFrameSent = false;
@@ -91,7 +103,7 @@ async function renderRoute() {
     }
     const outlet = main();
     if (!outlet) return;
-    outlet.innerHTML = html;
+    outlet.innerHTML = setupBanner(state) + html;
     applyPresenceDom(outlet);
     refreshTopbar();
     outlet.scrollTop = 0;
@@ -331,7 +343,11 @@ async function boot() {
   }
   if (!window.location.hash) {
     const initial = state.info?.initial_route;
-    const route = typeof initial === "string" && initial.startsWith("#/") ? initial : "#/chat/main";
+    const fallback =
+      state.info?.onboarding?.show_onboarding && !state.info?.selftest_active
+        ? "#/onboarding"
+        : "#/chat/main";
+    const route = typeof initial === "string" && initial.startsWith("#/") ? initial : fallback;
     window.history.replaceState(null, "", route);
   }
   state.route = parseHash();

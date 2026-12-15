@@ -41,6 +41,7 @@ pub fn daemon_view(state: &AppState) -> Value {
 
 pub fn shutdown(state: &AppState) {
     let _ = stop_stream(state);
+    crate::onboarding::stop_practice(state);
     let service = state
         .service
         .lock()

@@ -136,6 +136,8 @@ export function renderTopbar(state) {
     title = "Assistants";
   } else if (route.name === "assistants") {
     title = "Assistants";
+  } else if (route.name === "onboarding") {
+    title = "Setup";
   } else if (route.name === "not-found") {
     title = "Not found";
   } else {

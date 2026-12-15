@@ -6,16 +6,25 @@ mod commands_spend;
 mod daemon_service;
 mod fixtures;
 mod frame;
+mod keychain;
+mod local_models;
+mod onboarding;
 mod paths;
+mod platform;
+mod practice;
+mod practice_acp;
 mod presence;
+mod provider_setup;
 mod search;
 mod selftest;
+mod service;
+mod setup;
 mod spend;
 mod status;
 
 use fixtures::FixtureStore;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -28,10 +37,15 @@ pub struct AppState {
     pub service: Mutex<Option<daemon_service::DaemonService>>,
     pub run_stream: Mutex<Option<commands_run::RunStream>>,
     pub presence_wake: presence::Wake,
+    pub practice: Mutex<Option<practice::PracticeSession>>,
+    pub download: Arc<Mutex<local_models::DownloadState>>,
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("acp") {
+        practice_acp::run();
+    }
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         print_help();
         return;
@@ -80,53 +94,79 @@ fn build_state(args: &[String], app_data: &Path) -> AppState {
         service: Mutex::new(None),
         run_stream: Mutex::new(None),
         presence_wake: presence::Wake::new(),
+        practice: Mutex::new(None),
+        download: Arc::new(Mutex::new(local_models::DownloadState::default())),
     }
+}
+
+macro_rules! build_hutch_app {
+    ($state:expr, $selftest:expr, $app_data:expr) => {
+        tauri::Builder::default()
+            .manage($state)
+            .invoke_handler(tauri::generate_handler![
+                commands::daemon_status,
+                commands::get_app_info,
+                commands::list_chats,
+                commands::get_chat,
+                commands::send_message,
+                commands::create_chat,
+                commands::list_assistants,
+                commands::get_assistant,
+                commands::list_activity,
+                commands::list_feed,
+                commands::list_files,
+                commands::get_file,
+                commands::get_memory,
+                commands::list_routines,
+                commands::search,
+                commands::selftest_mode,
+                commands::selftest_data,
+                commands::selftest_report,
+                commands::shell_first_frame,
+                commands_run::daemon_start,
+                commands_run::daemon_stop,
+                commands_run::create_run,
+                commands_run::cancel_run,
+                commands_run::decide_approval,
+                commands_run::run_detail,
+                commands_run::list_runs,
+                commands_run::subscribe_run,
+                commands_run::unsubscribe_run,
+                commands_run::selftest_drop_run_stream,
+                presence::presence_snapshot,
+                commands_spend::spend_view,
+                commands_spend::set_caps,
+                approvals::approvals_view,
+                approvals::set_approval_settings,
+                approvals::approval_decide,
+                onboarding::onboarding_status,
+                onboarding::onboarding_options,
+                onboarding::onboarding_connect_own_key,
+                onboarding::onboarding_connect_local,
+                onboarding::onboarding_local_detect,
+                onboarding::onboarding_local_size,
+                onboarding::onboarding_local_download,
+                onboarding::onboarding_download_status,
+                onboarding::onboarding_workspace_default,
+                onboarding::onboarding_choose_workspace,
+                onboarding::onboarding_set_workspace,
+                onboarding::onboarding_permissions,
+                onboarding::onboarding_practice_start,
+                onboarding::onboarding_practice_status,
+                onboarding::onboarding_skip,
+                onboarding::onboarding_engine_start,
+                onboarding::onboarding_first_run,
+                onboarding::onboarding_complete,
+            ])
+            .setup(move |app| setup_app(app, $selftest.as_deref(), &$app_data))
+            .build(tauri::generate_context!())
+            .expect("error while building Hutch")
+    };
 }
 
 fn run_app(state: AppState, app_data: PathBuf) {
     let selftest = state.selftest.clone();
-    let app = tauri::Builder::default()
-        .manage(state)
-        .invoke_handler(tauri::generate_handler![
-            commands::daemon_status,
-            commands::get_app_info,
-            commands::list_chats,
-            commands::get_chat,
-            commands::send_message,
-            commands::create_chat,
-            commands::list_assistants,
-            commands::get_assistant,
-            commands::list_activity,
-            commands::list_feed,
-            commands::list_files,
-            commands::get_file,
-            commands::get_memory,
-            commands::list_routines,
-            commands::search,
-            commands::selftest_mode,
-            commands::selftest_data,
-            commands::selftest_report,
-            commands::shell_first_frame,
-            commands_run::daemon_start,
-            commands_run::daemon_stop,
-            commands_run::create_run,
-            commands_run::cancel_run,
-            commands_run::decide_approval,
-            commands_run::run_detail,
-            commands_run::list_runs,
-            commands_run::subscribe_run,
-            commands_run::unsubscribe_run,
-            commands_run::selftest_drop_run_stream,
-            presence::presence_snapshot,
-            commands_spend::spend_view,
-            commands_spend::set_caps,
-            approvals::approvals_view,
-            approvals::set_approval_settings,
-            approvals::approval_decide,
-        ])
-        .setup(move |app| setup_app(app, selftest.as_deref(), &app_data))
-        .build(tauri::generate_context!())
-        .expect("error while building Hutch");
+    let app = build_hutch_app!(state, selftest, app_data);
     app.run(|handle, event| {
         if let tauri::RunEvent::Exit = event {
             let state = handle.state::<AppState>();
@@ -181,7 +221,17 @@ fn start_channel(app: AppHandle, app_data: PathBuf) {
         if std::env::var("HUTCH_NO_DAEMON_SPAWN").is_ok() {
             return;
         }
-        match daemon_service::DaemonService::start(&app_data) {
+        if !setup::provider_configured(&app_data) {
+            return;
+        }
+        let options = match service::launch_options(&app_data) {
+            Ok(options) => options,
+            Err(error) => {
+                eprintln!("hutch desktop: {error}");
+                return;
+            }
+        };
+        match daemon_service::DaemonService::start_with(&app_data, options) {
             Ok(service) => {
                 let client = service.client();
                 {
