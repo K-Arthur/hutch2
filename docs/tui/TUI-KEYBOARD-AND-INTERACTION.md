@@ -151,6 +151,7 @@ The model the TUI shows, in the product's own terms:
 - A **bot** (agent) is a named assistant with its own job, model, tools, schedule and memory. Bots are listed in the sidebar and on the Assistants screen (TUI/BotCard), each with a presence state read from its runs: working, waiting on you, done, failed, idle. Presence is never set by a timer; it comes from the store.
 - A **chat** belongs to one bot. Kinds: the main chat, job chats (one per job, often started from the main chat or a Feed card), and private chats. The switcher (ctrl+p, TUI/ChatSwitcher) groups chats by bot and shows each chat's live state; a private chat appears only as "Private chat · not saved" with no preview, and private chats never appear in search or the palette results.
 - A **session** is a chat's live connection to the daemon. The conversation header (TUI/ConversationHeader) states the chat kind, where it started, its session state and its run count, so a resumed chat never silently pretends to be fresh.
+- The **start screen** (Screen 14) shows the daemon's state in the channel's own words (running, starting, stopped, crashed) with its state glyph. When the state is stopped or crashed, the Start action is focused and Enter starts the daemon; there is no global start key, and Enter does this only while that action is focused on the start screen.
 - A **run** is one piece of work inside a chat. The runs list (TUI/RunList) shows every run with its state and cost; an interrupted run is marked interrupted and can be reviewed, never quietly shown as done. Receipts (r) belong to runs, not chats.
 - A **hand-off** starts a job chat: Hutch passes only the declared items and the job chat opens with the hand-off card (TUI/HandoffCard) listing exactly what was passed. Nothing else from the source chat is visible to the job's bot unless the user allows it, and that allowance is configuration, shown on the bot card's memory line.
 - Several bots can work at once. The all-bots Activity view (Screen 13) is the manager view: one row per active run across bots, parked items called out, failures and interruptions stated plainly.
@@ -160,7 +161,7 @@ The model the TUI shows, in the product's own terms:
 
 - Mouse is optional: click focuses a block, the wheel scrolls, selection copies. Nothing requires it.
 - The TUI restores the terminal on exit (alternate screen, cursor, bracketed paste on).
-- Resize redraws to the new cell grid; below 80 by 24 the layout switches to compact (sidebar hidden, status bar condensed) and says so once.
+- Resize redraws to the new cell grid. Below 100 columns the layout condenses: the sidebar hides and the status bar becomes one line. Below 80 by 24 the client shows a one-time minimum-size notice instead of the layout, and returns to the layout when the terminal grows back.
 - No animation. A working state is a glyph and a word; the only motion is text arriving.
 
 ## Composer states (added Dec 15, 2026, review round)
