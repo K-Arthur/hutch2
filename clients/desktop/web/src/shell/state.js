@@ -27,6 +27,12 @@ export const api = {
   feed: () => invoke("list_feed"),
   files: (filter = "all", query = "") => invoke("list_files", { filter, query }),
   file: (fileId) => invoke("get_file", { fileId }),
+  exportFile: (fileId, destination = null) => invoke("export_file", { fileId, destination }),
+  chooseAttachment: () => invoke("choose_attachment"),
+  checkAttachment: (path) => invoke("check_attachment", { path }),
+  allowAttachment: (path, chatId, chatTitle) =>
+    invoke("allow_attachment", { path, chatId, chatTitle }),
+  openHutchFolder: (fileId = null) => invoke("open_hutch_folder", { fileId }),
   memory: (memoryId) => invoke("get_memory", { memoryId }),
   routines: () => invoke("list_routines"),
   search: (query) => invoke("search", { query }),

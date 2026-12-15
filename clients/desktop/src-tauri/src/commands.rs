@@ -1,11 +1,16 @@
 use crate::AppState;
+use crate::attachments;
 use crate::channel::DaemonClient;
 use crate::channel_jobs;
+use crate::deliverables;
+use crate::files_view;
 use crate::fixtures::{
     AssistantSummary, AssistantView, ChatSummary, ChatView, FixtureStore, MemoryItem, SendResult,
 };
+use crate::platform;
 use crate::search as search_engine;
 use crate::selftest;
+use crate::tasks;
 use serde_json::{Value, json};
 use std::sync::{MutexGuard, PoisonError};
 use tauri::{AppHandle, State};
@@ -45,10 +50,13 @@ pub fn get_app_info(state: State<'_, AppState>) -> Result<Value, String> {
 
 #[tauri::command]
 pub fn list_chats(state: State<'_, AppState>) -> Result<Vec<ChatSummary>, String> {
-    let fixture = { store(&state)?.list_chats() };
+    let (fixture, assistants) = {
+        let store = store(&state)?;
+        (store.list_chats(), store.assistant_slice().to_vec())
+    };
     let client = daemon_client(&state);
-    let jobs = channel_jobs::summaries(client.as_ref());
-    Ok(channel_jobs::merge(fixture, jobs))
+    let jobs = tasks::summaries(client.as_ref(), &assistants);
+    Ok(tasks::merge(fixture, jobs))
 }
 
 #[tauri::command]
@@ -56,15 +64,16 @@ pub fn get_chat(chat_id: String, state: State<'_, AppState>) -> Result<ChatView,
     let fixture_view = { store(&state)?.get_chat(&chat_id) };
     if let Some(mut view) = fixture_view {
         if view.summary.kind == "main" {
+            let assistants = { store(&state)?.assistant_slice().to_vec() };
             let client = daemon_client(&state);
-            let jobs = channel_jobs::summaries(client.as_ref());
+            let jobs = tasks::summaries(client.as_ref(), &assistants);
             channel_jobs::attach_main_links(&mut view, &jobs);
         }
         return Ok(view);
     }
     let client = daemon_client(&state);
     let assistants = { store(&state)?.assistant_slice().to_vec() };
-    channel_jobs::view(client.as_ref(), &chat_id, &assistants)
+    tasks::view(client.as_ref(), &chat_id, &assistants, &state.app_data)
         .ok_or_else(|| "That chat is not available.".to_string())
 }
 
@@ -102,9 +111,12 @@ pub fn get_assistant(
 
 #[tauri::command]
 pub fn list_activity(state: State<'_, AppState>) -> Result<Value, String> {
-    let mut activity = { store(&state)?.list_activity() };
+    let (mut activity, assistants) = {
+        let store = store(&state)?;
+        (store.list_activity(), store.assistant_slice().to_vec())
+    };
     let client = daemon_client(&state);
-    let jobs = channel_jobs::summaries(client.as_ref());
+    let jobs = tasks::summaries(client.as_ref(), &assistants);
     channel_jobs::merge_activity(&mut activity, &jobs);
     Ok(activity)
 }
@@ -120,15 +132,76 @@ pub fn list_files(
     query: String,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
-    Ok(json!(store(&state)?.list_files(&filter, &query)))
+    let store = store(&state)?;
+    let client = daemon_client(&state);
+    let files = files_view::list(&store, client.as_ref(), &state.app_data, &filter, &query)?;
+    Ok(json!(files))
 }
 
 #[tauri::command]
 pub fn get_file(file_id: String, state: State<'_, AppState>) -> Result<Value, String> {
-    store(&state)?
-        .get_file(&file_id)
+    let store = store(&state)?;
+    let client = daemon_client(&state);
+    files_view::get(&store, client.as_ref(), &state.app_data, &file_id)?
         .map(|view| json!(view))
         .ok_or_else(|| "That file is not available.".to_string())
+}
+
+#[tauri::command]
+pub fn export_file(
+    file_id: String,
+    destination: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let store = store(&state)?;
+    let client = daemon_client(&state);
+    files_view::export(
+        &store,
+        client.as_ref(),
+        &state.app_data,
+        &file_id,
+        destination.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub fn choose_attachment(state: State<'_, AppState>) -> Result<Value, String> {
+    let path = attachments::choose(&state.app_data)?;
+    Ok(json!({ "path": path }))
+}
+
+#[tauri::command]
+pub fn check_attachment(path: String, state: State<'_, AppState>) -> Result<Value, String> {
+    attachments::check(&state.app_data, &path)
+}
+
+#[tauri::command]
+pub fn allow_attachment(
+    path: String,
+    chat_id: String,
+    chat_title: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let file = attachments::allow(&state.app_data, &path, &chat_id, &chat_title)?;
+    Ok(json!(files_view::view_of(file)))
+}
+
+#[tauri::command]
+pub fn open_hutch_folder(
+    file_id: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let folder = file_id
+        .as_deref()
+        .and_then(|id| attachments::path_for(&state.app_data, id))
+        .and_then(|path| {
+            std::path::PathBuf::from(path)
+                .parent()
+                .map(|parent| parent.to_path_buf())
+        })
+        .unwrap_or_else(|| deliverables::drafts_dir(&state.app_data));
+    platform::open_folder(&folder)?;
+    Ok(json!({ "path": folder.to_string_lossy() }))
 }
 
 #[tauri::command]
@@ -190,6 +263,8 @@ pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
         "telegram_chat": std::env::var("HUTCH_SELFTEST_TELEGRAM_CHAT").ok(),
         "email_chat": std::env::var("HUTCH_SELFTEST_EMAIL_CHAT").ok(),
         "approval_id": std::env::var("HUTCH_SELFTEST_APPROVAL_ID").ok(),
+        "file_id": std::env::var("HUTCH_SELFTEST_FILE_ID").ok(),
+        "attach_path": std::env::var("HUTCH_SELFTEST_ATTACH_PATH").ok(),
     }))
 }
 

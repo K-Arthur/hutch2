@@ -1,4 +1,5 @@
 mod approvals;
+mod attachments;
 mod channel;
 mod channel_jobs;
 mod commands;
@@ -6,6 +7,8 @@ mod commands_run;
 mod commands_settings;
 mod commands_spend;
 mod daemon_service;
+mod deliverables;
+mod files_view;
 mod fixtures;
 mod frame;
 mod keychain;
@@ -31,6 +34,7 @@ mod settings_providers_store;
 mod setup;
 mod spend;
 mod status;
+mod tasks;
 
 use fixtures::FixtureStore;
 use std::path::{Path, PathBuf};
@@ -126,6 +130,11 @@ macro_rules! build_hutch_app {
                 commands::list_feed,
                 commands::list_files,
                 commands::get_file,
+                commands::export_file,
+                commands::choose_attachment,
+                commands::check_attachment,
+                commands::allow_attachment,
+                commands::open_hutch_folder,
                 commands::get_memory,
                 commands::list_routines,
                 commands::search,

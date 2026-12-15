@@ -1,6 +1,7 @@
 import { renderFileResults } from "./views/files.js";
 import { searchBody } from "./views/search.js";
 import { runView } from "./run-view.js";
+import { setupAttachments } from "./attachment-view.js";
 import { bindSpend } from "./spend-bindings.js";
 import { bindOnboarding } from "./onboarding-bindings.js";
 import { bindSettings } from "./settings-bindings.js";
@@ -18,6 +19,7 @@ function debounce(callback, wait) {
 function bindChat(main, ctx) {
   const composer = main.querySelector("hutch-composer");
   const chat = ctx.data.chat;
+  const attachments = setupAttachments({ main, composer, chat, api: ctx.api, showError: ctx.showError });
   const needsSetup =
     !ctx.state.info?.selftest_active && ctx.state.info?.onboarding?.connected !== true;
   runView.bind({
@@ -43,10 +45,36 @@ function bindChat(main, ctx) {
       return;
     }
     try {
-      const run = await ctx.api.createRun(chat.assistant.id, event.detail.text);
-      await runView.begin(run, event.detail.text);
+      const prompt = attachments.promptWith(event.detail.text);
+      const run = await ctx.api.createRun(chat.assistant.id, prompt);
+      attachments.clear();
+      await runView.begin(run, prompt);
     } catch (error) {
       ctx.showError(error);
+    }
+  });
+  let deciding = false;
+  main.addEventListener("hutch-approval", async (event) => {
+    const { approvalId, decision } = event.detail || {};
+    if (!approvalId || !decision || deciding) return;
+    deciding = true;
+    try {
+      const result = await ctx.api.decideApprovalResult(approvalId, decision, false);
+      const notices = (ctx.state.approvalNotices ||= {});
+      if (result?.ok) {
+        delete notices[approvalId];
+      } else {
+        const error = result?.error || {};
+        notices[approvalId] = {
+          code: error.code || "refused",
+          message: error.message || "The decision was refused.",
+        };
+      }
+      await ctx.refreshAll();
+    } catch (error) {
+      ctx.showError(error);
+    } finally {
+      deciding = false;
     }
   });
   main.addEventListener("click", (event) => {
@@ -82,6 +110,45 @@ function bindFiles(main, ctx) {
   search?.addEventListener("input", () => {
     query = search.value.trim();
     debounced();
+  });
+  main.querySelector('[data-action="open-hutch-folder"]')?.addEventListener("click", async () => {
+    try {
+      const result = await ctx.api.openHutchFolder();
+      const notice = main.querySelector("[data-files-notice]");
+      if (notice) notice.textContent = `Opened the draft folder: ${result.path}`;
+    } catch (error) {
+      ctx.showError(error);
+    }
+  });
+}
+
+function bindFile(main, ctx) {
+  const topbar = document.getElementById("topbar-slot");
+  const notice = main.querySelector("[data-file-notice]");
+  const show = (text, data = {}) => {
+    if (!notice) return;
+    notice.textContent = text;
+    Object.entries(data).forEach(([key, value]) => {
+      notice.dataset[key] = value;
+    });
+  };
+  topbar?.addEventListener("click", async (event) => {
+    const node = event.composedPath().find((item) => item?.dataset?.action);
+    if (!node) return;
+    const fileId = node.dataset.fileId || ctx.data?.file?.file?.id || "";
+    try {
+      if (node.dataset.action === "export-file") {
+        const result = await ctx.api.exportFile(fileId);
+        show(`Exported to ${result.path}`, { exportPath: result.path });
+      } else if (node.dataset.action === "share-file") {
+        show("Share links are not live in this build. They arrive with the relay in S4.7; nothing has left this computer.");
+      } else if (node.dataset.action === "open-file-folder") {
+        const result = await ctx.api.openHutchFolder(fileId);
+        show(`Opened ${result.path}`, { folderPath: result.path });
+      }
+    } catch (error) {
+      ctx.showError(error);
+    }
   });
 }
 
@@ -231,6 +298,9 @@ export function bindScreen(ctx) {
       break;
     case "files":
       bindFiles(main, ctx);
+      break;
+    case "file":
+      bindFile(main, ctx);
       break;
     case "search":
       bindSearch(main, ctx);

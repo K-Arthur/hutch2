@@ -99,6 +99,8 @@ pub struct ChatView {
     pub opened_from: String,
     pub needs_you: Value,
     pub status_line: String,
+    #[serde(default)]
+    pub task: Value,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -143,6 +145,20 @@ pub struct FileExport {
     pub note: String,
 }
 
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub struct FileSource {
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub detail: String,
+    #[serde(default)]
+    pub seq: Option<u64>,
+    #[serde(default)]
+    pub href: String,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct FileItem {
     pub id: String,
@@ -179,6 +195,14 @@ pub struct FileItem {
     pub versions: Vec<FileVersion>,
     #[serde(default)]
     pub exports: Vec<FileExport>,
+    #[serde(default)]
+    pub prompt: String,
+    #[serde(default)]
+    pub source_items: Vec<FileSource>,
+    #[serde(default)]
+    pub run_id: String,
+    #[serde(default)]
+    pub chat_id: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -186,6 +210,8 @@ pub struct FileView {
     pub file: FileItem,
     pub href: String,
     pub from_chat_href: String,
+    #[serde(default)]
+    pub run_href: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

@@ -40,6 +40,15 @@ function eventKind(type) {
       return "budget-tick";
     case "run.ended":
       return "run-ended";
+    case "policy.decision":
+      return "policy";
+    case "standing_rule":
+      return "standing-rule";
+    case "approval.expired":
+    case "approval.withdrawn":
+      return "approval-terminal";
+    case "run.interrupted":
+      return "run-interrupted";
     default:
       return "record";
   }
@@ -222,6 +231,41 @@ function eventItem(record, indexes) {
       endedAt: payload.ended_at || "",
     };
   }
+  if (record.type === "policy.decision") {
+    const decision = payload.decision || {};
+    const word = decision.decision === "deny" ? "denied" : decision.decision === "park" ? "parked" : "allowed";
+    const rule = decision.matched_rule?.kind ? `${decision.matched_rule.kind.replace(/_/g, " ")}` : "";
+    return {
+      ...base,
+      status: decision.decision === "deny" ? "denied" : decision.decision === "park" ? "waiting" : "done",
+      title: `Policy decision: ${word}`,
+      text: [decision.explanation, rule ? `Matched rule kind: ${rule}` : ""].filter(Boolean).join(" · "),
+      policy: decision,
+      approvalId: payload.approval_id || null,
+    };
+  }
+  if (record.type === "standing_rule") {
+    const event = payload.event || "event";
+    return {
+      ...base,
+      status: event === "refused" || event === "revoked" ? "denied" : "done",
+      title: `Standing rule ${event}`,
+      text: [payload.action_class, payload.scope?.kind ? `${payload.scope.kind} ${payload.scope.value || ""}` : ""]
+        .filter(Boolean)
+        .join(" · "),
+      ruleId: payload.rule_id || null,
+    };
+  }
+  if (record.type === "approval.expired" || record.type === "approval.withdrawn") {
+    return {
+      ...base,
+      title: record.type === "approval.expired" ? "Approval expired" : "Approval withdrawn",
+      text: payload.reason || "",
+    };
+  }
+  if (record.type === "run.interrupted") {
+    return { ...base, status: "failed", title: "Run interrupted", text: payload.detail || "" };
+  }
   return { ...base, title: `Record · ${record.type}`, text: record.reason || "" };
 }
 
@@ -259,6 +303,22 @@ function policyItem(record) {
 
 function unmappedItem(record) {
   if (record.source === "hutch:policy") return policyItem(record);
+  if (record.source === "hutch:scheduler") {
+    const raw = record.raw || {};
+    const schedule = raw.schedule || {};
+    const seq = nextSeq(record);
+    const reason = record.reason === "schedule run" ? "Scheduled run" : "Triggered run";
+    const text =
+      record.reason === "schedule run"
+        ? `Scheduled for ${raw.scheduled_for_local || raw.scheduled_for || "an unrecorded time"} · ${schedule.expression || ""} (${schedule.timezone || "UTC"})`
+        : `${raw.trigger_kind || "trigger"} · ${raw.fired_at || ""}`;
+    return { seq, seqs: [seq], kind: "record", type: "unmapped", source: "hutch:scheduler", at: record.recorded_at || "", status: "info", title: reason, text };
+  }
+  if (record.source === "supervisor") {
+    const raw = record.raw || {};
+    const seq = nextSeq(record);
+    return { seq, seqs: [seq], kind: "record", type: "unmapped", source: "supervisor", at: record.recorded_at || "", status: raw.state === "failed" || raw.state === "interrupted" ? "failed" : "info", title: `Engine ${raw.state || "state"}`, text: raw.detail || record.reason || "" };
+  }
   const update = record.raw?.params?.update;
   const seq = nextSeq(record);
   if (!update) {

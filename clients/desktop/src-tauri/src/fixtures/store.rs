@@ -109,6 +109,7 @@ impl FixtureStore {
             } else {
                 String::new()
             },
+            task: json!(null),
         })
     }
 

@@ -14,6 +14,7 @@ import {
   settingsTest,
 } from "./selftest-settings.js";
 import { channelsTest } from "./selftest-channels.js";
+import { tasksTest, deliverableExportTest } from "./selftest-tasks.js";
 
 const DELAY = 50;
 
@@ -230,6 +231,8 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "settings-clean") details = await settingsCleanTest(ctx.api, ctx, steps);
     else if (mode.name === "settings-keys") details = await settingsKeysTest(ctx.api, ctx, steps);
     else if (mode.name === "channels") details = await channelsTest(ctx.api, ctx, steps);
+    else if (mode.name === "tasks") details = await tasksTest(ctx.api, ctx, steps);
+    else if (mode.name === "deliverable-export") details = await deliverableExportTest(ctx.api, ctx, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {

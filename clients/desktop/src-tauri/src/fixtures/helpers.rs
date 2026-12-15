@@ -9,6 +9,11 @@ pub(super) fn file_view(file: &FileItem) -> FileView {
         } else {
             format!("#/chat/{}", file.from_chat_id)
         },
+        run_href: if file.run_id.is_empty() {
+            String::new()
+        } else {
+            format!("#/runs/{}", file.run_id)
+        },
     }
 }
 

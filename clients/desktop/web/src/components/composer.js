@@ -73,6 +73,13 @@ class HutchComposer extends HutchElement {
     super.connectedCallback();
     this.addEventListener("click", (event) => {
       const path = event.composedPath();
+      const attach = path.find((node) => node?.dataset?.attach !== undefined);
+      if (attach) {
+        this.dispatchEvent(new CustomEvent("hutch-composer-attach", {
+          bubbles: true, composed: true,
+        }));
+        return;
+      }
       const send = path.find((node) => node?.classList?.contains("send"));
       if (send) this.send();
     });
@@ -111,11 +118,12 @@ class HutchComposer extends HutchElement {
     const label = escapeHtml(`Message ${assistant}`);
     this.shadowRoot.innerHTML = `
       <form class="composer" aria-label="Composer">
+        <slot></slot>
         <label class="sr-only" for="composer-input">${label}</label>
         <textarea id="composer-input" rows="1" placeholder="${escapeHtml(placeholder)}"
           aria-label="${label}" ${off}></textarea>
         <div class="controls">
-          <button class="icon-btn" type="button" aria-label="Attach a file" ${off}><hutch-icon name="paperclip" size="sm"></hutch-icon></button>
+          <button class="icon-btn" type="button" data-attach aria-label="Attach a file" ${off}><hutch-icon name="paperclip" size="sm"></hutch-icon></button>
           <span class="sep" aria-hidden="true"></span>
           <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Assistant: ${escapeHtml(assistant)}" ${off}>
             <hutch-avatar resident="${escapeHtml(resident)}" state="${escapeHtml(state)}"${
