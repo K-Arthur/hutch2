@@ -13,6 +13,9 @@ pub(super) fn route(
     if parts.len() == 2 && parts[0] == "v1" && parts[1] == "digest" {
         return Some(digest(state, request, stream));
     }
+    if parts.len() == 2 && parts[0] == "v1" && parts[1] == "brief" {
+        return Some(brief(state, request, stream));
+    }
     if parts.len() >= 3 && parts[0] == "v1" && parts[1] == "triggers" && parts[2] == "webhook" {
         return Some(webhook(state, request, stream, parts));
     }
@@ -51,6 +54,40 @@ fn digest(
         }
         Err(error) => {
             routes::respond_problem(stream, 502, Problem::new("digest_unavailable", error));
+            Ok(())
+        }
+    }
+}
+
+fn brief(
+    state: &Arc<ChannelState>,
+    request: &http::Request,
+    stream: &mut TcpStream,
+) -> Result<(), String> {
+    if request.method != "GET" {
+        routes::respond_problem(
+            stream,
+            405,
+            Problem::new("method_not_allowed", "use GET for /v1/brief"),
+        );
+        return Ok(());
+    }
+    let store = routes::store(state)?;
+    match crate::scheduler::latest_brief(&store) {
+        Ok(Some(brief)) => {
+            routes::respond(stream, 200, &brief);
+            Ok(())
+        }
+        Ok(None) => {
+            routes::respond_problem(
+                stream,
+                404,
+                Problem::new("brief_not_ready", "no morning brief has been produced yet"),
+            );
+            Ok(())
+        }
+        Err(error) => {
+            routes::respond_problem(stream, 502, Problem::new("brief_unavailable", error));
             Ok(())
         }
     }

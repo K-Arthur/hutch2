@@ -5,6 +5,7 @@ use crate::bots::triggers::EventTrigger;
 use crate::channel::ChannelState;
 use crate::json::Json;
 use crate::store::Store;
+use crate::watchers::WatchWake;
 
 use super::records::{self, SCHEDULER_SESSION, SCHEDULER_SOURCE};
 use super::run_bridge;
@@ -20,34 +21,57 @@ pub(super) struct PendingEvent<'a> {
 
 struct Fired<'a> {
     bot: &'a BotConfig,
-    index: usize,
-    trigger: &'a EventTrigger,
     key: String,
     fingerprint: String,
-    firing_id: String,
+    trigger_kind: String,
+    trigger: Json,
     event: &'a Json,
     observed: Option<Json>,
+    firing_id: String,
+    origin_ref: String,
     now: &'a str,
 }
 
 impl<'a> Fired<'a> {
-    fn new(
-        bot: &'a BotConfig,
-        index: usize,
-        trigger: &'a EventTrigger,
-        event: &'a Json,
-        observed: Option<Json>,
-        now: &'a str,
-    ) -> Self {
+    fn from_pending(pending: PendingEvent<'a>) -> Self {
+        let trigger = pending.trigger.to_json();
+        Self {
+            bot: pending.bot,
+            key: format!("{}:{}", pending.bot.id, pending.index),
+            fingerprint: trigger.to_string(),
+            trigger_kind: pending.trigger.kind().to_string(),
+            trigger,
+            event: pending.event,
+            observed: pending.observed,
+            firing_id: records::next_firing_id(
+                "trigger",
+                &format!("{}-{}", pending.bot.id, pending.index),
+            ),
+            origin_ref: format!("trigger:{}:{}", pending.bot.id, pending.index),
+            now: pending.now,
+        }
+    }
+
+    fn from_watch(bot: &'a BotConfig, wake: &WatchWake, event: &'a Json, now: &'a str) -> Self {
         Self {
             bot,
-            index,
-            trigger,
-            key: format!("{}:{}", bot.id, index),
-            fingerprint: trigger.to_json().to_string(),
-            firing_id: records::next_firing_id("trigger", &format!("{}-{}", bot.id, index)),
+            key: format!("watch:{}:{}", bot.id, wake.source_id),
+            fingerprint: wake.source_fingerprint.clone(),
+            trigger_kind: "watch".to_string(),
+            trigger: Json::object(vec![
+                ("kind", Json::string("watch")),
+                ("watcher_id", Json::string(&wake.source_id)),
+            ]),
             event,
-            observed,
+            observed: Some(Json::object(vec![
+                ("changed_count", Json::from(wake.changes.len())),
+                ("changes", Json::Array(wake.changes.clone())),
+            ])),
+            firing_id: records::next_firing_id(
+                "trigger",
+                &format!("watch-{}-{}", bot.id, wake.source_id),
+            ),
+            origin_ref: format!("trigger:watch:{}:{}", bot.id, wake.source_id),
             now,
         }
     }
@@ -57,8 +81,8 @@ impl<'a> Fired<'a> {
             ("bot_id", Json::string(&self.bot.id)),
             ("trigger_key", Json::string(&self.key)),
             ("trigger_fingerprint", Json::string(&self.fingerprint)),
-            ("trigger_kind", Json::string(self.trigger.kind())),
-            ("trigger", self.trigger.to_json()),
+            ("trigger_kind", Json::string(&self.trigger_kind)),
+            ("trigger", self.trigger.clone()),
             ("event", self.event.clone()),
             ("firing_id", Json::string(&self.firing_id)),
             ("fired_at", Json::string(self.now)),
@@ -77,15 +101,42 @@ pub(super) fn dispatch(
     records: &mut Vec<Json>,
     pending: PendingEvent<'_>,
 ) -> Result<Json, String> {
-    let fired = Fired::new(
-        pending.bot,
-        pending.index,
-        pending.trigger,
-        pending.event,
-        pending.observed,
-        pending.now,
-    );
-    if let Some(run) = run_bridge::busy_run(store, &pending.bot.id)? {
+    let fired = Fired::from_pending(pending);
+    dispatch_fired(state, store, records, fired)
+}
+
+pub(super) fn dispatch_watch(
+    state: &Arc<ChannelState>,
+    store: &Store,
+    records: &mut Vec<Json>,
+    bot: &BotConfig,
+    wake: &WatchWake,
+    now: &str,
+) -> Result<Json, String> {
+    let event = watch_event(wake);
+    let fired = Fired::from_watch(bot, wake, &event, now);
+    dispatch_fired(state, store, records, fired)
+}
+
+fn watch_event(wake: &WatchWake) -> Json {
+    Json::object(vec![
+        ("kind", Json::string("watch")),
+        ("watcher_id", Json::string(&wake.source_id)),
+        ("source_kind", Json::string(&wake.source_kind)),
+        ("diff_id", Json::string(&wake.diff_id)),
+        ("diff_record", Json::from(wake.diff_record)),
+        ("changed_count", Json::from(wake.changes.len())),
+        ("changes", Json::Array(wake.changes.clone())),
+    ])
+}
+
+fn dispatch_fired(
+    state: &Arc<ChannelState>,
+    store: &Store,
+    records: &mut Vec<Json>,
+    fired: Fired<'_>,
+) -> Result<Json, String> {
+    if let Some(run) = run_bridge::busy_run(store, &fired.bot.id)? {
         return record_skip(
             store,
             records,
@@ -128,12 +179,11 @@ fn run_attempt(
     fired: &Fired<'_>,
 ) -> Result<Json, String> {
     let prompt = trigger_prompt(fired.bot, fired.event);
-    let origin_ref = format!("trigger:{}:{}", fired.bot.id, fired.index);
     let run_record = Json::object(vec![
         ("bot_id", Json::string(&fired.bot.id)),
         ("trigger_key", Json::string(&fired.key)),
-        ("trigger_kind", Json::string(fired.trigger.kind())),
-        ("trigger", fired.trigger.to_json()),
+        ("trigger_kind", Json::string(&fired.trigger_kind)),
+        ("trigger", fired.trigger.clone()),
         ("event", fired.event.clone()),
         ("fired_at", Json::string(fired.now)),
         ("firing_id", Json::string(&fired.firing_id)),
@@ -142,7 +192,7 @@ fn run_attempt(
         state,
         &fired.bot.id,
         &prompt,
-        origin_ref,
+        fired.origin_ref.clone(),
         "trigger run",
         run_record,
     ) {
@@ -212,7 +262,7 @@ fn record_outcome(
         ("bot_id", Json::string(&fired.bot.id)),
         ("trigger_key", Json::string(&fired.key)),
         ("trigger_fingerprint", Json::string(&fired.fingerprint)),
-        ("trigger_kind", Json::string(fired.trigger.kind())),
+        ("trigger_kind", Json::string(&fired.trigger_kind)),
         ("firing_id", Json::string(&fired.firing_id)),
         ("fired_at", Json::string(fired.now)),
         ("status", Json::string(status)),
@@ -249,7 +299,7 @@ fn report_json(fired: &Fired<'_>, status: &str, detail: Option<&str>, seq: u64) 
         ("kind", Json::string("trigger")),
         ("bot_id", Json::string(&fired.bot.id)),
         ("trigger_key", Json::string(&fired.key)),
-        ("trigger_kind", Json::string(fired.trigger.kind())),
+        ("trigger_kind", Json::string(&fired.trigger_kind)),
         ("status", Json::string(status)),
         ("detail", Json::from(detail.map(str::to_string))),
         ("store_seq", Json::from(seq)),

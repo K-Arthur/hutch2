@@ -8,6 +8,7 @@ mod decide;
 mod evaluate;
 mod projection;
 pub mod queue;
+mod rule_audit;
 pub mod rules;
 mod spend;
 
@@ -21,6 +22,7 @@ use crate::store::Store;
 use crate::time::unix_millis;
 
 pub use queue::{Approval, ApprovalState, PolicyQueue};
+pub use rule_audit::{RuleAudit, audit_standing_rules};
 pub use rules::{RuleError, RulePatch, RuleSpec, RuleStore, RuleView, SendExceptionSpec};
 
 pub(crate) fn project_approvals(records: &[crate::json::Json], now: &str) -> Vec<Approval> {

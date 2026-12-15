@@ -1,4 +1,5 @@
 pub mod bots;
+pub mod brief;
 pub mod channel;
 pub mod channels;
 pub mod json;
@@ -12,4 +13,5 @@ pub mod store;
 pub mod supervisor;
 pub mod time;
 pub mod tools;
+pub mod watchers;
 pub mod websearch;

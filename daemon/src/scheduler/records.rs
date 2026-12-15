@@ -23,6 +23,10 @@ pub const TRIGGER_FAILED: &str = "trigger failed";
 pub const TRIGGER_INTERRUPTED: &str = "trigger interrupted";
 pub const DIGEST_ARMED: &str = "digest armed";
 pub const DIGEST_PRODUCED: &str = "morning digest";
+pub const BRIEF_SOURCE: &str = "hutch:brief";
+pub const BRIEF_SESSION: &str = "brief";
+pub const BRIEF_ARMED: &str = "brief armed";
+pub const BRIEF_PRODUCED: &str = "morning brief";
 
 static FIRING_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -137,6 +141,43 @@ pub fn digest_cursor(records: &[Json]) -> Option<i64> {
         }
         if let Some(stamp) = raw
             .get("armed_at")
+            .and_then(Json::as_str)
+            .and_then(|value| parse_utc(value).ok())
+        {
+            cursor = Some(cursor.map_or(stamp, |current| current.max(stamp)));
+        }
+    }
+    cursor
+}
+
+pub fn brief_records(records: &[Json]) -> Vec<&Json> {
+    records
+        .iter()
+        .filter(|record| {
+            record.get("record_kind").and_then(Json::as_str) == Some("unmapped")
+                && record.get("source").and_then(Json::as_str) == Some(BRIEF_SOURCE)
+                && record.get("reason").and_then(Json::as_str) == Some(BRIEF_PRODUCED)
+        })
+        .collect()
+}
+
+pub fn brief_cursor(records: &[Json]) -> Option<i64> {
+    let mut cursor: Option<i64> = None;
+    for record in brief_records(records) {
+        let scheduled = raw(record)
+            .and_then(|raw| raw.get("scheduled_for"))
+            .and_then(Json::as_str)
+            .and_then(|value| parse_utc(value).ok());
+        if let Some(stamp) = scheduled {
+            cursor = Some(cursor.map_or(stamp, |current| current.max(stamp)));
+        }
+    }
+    for record in scheduler_records(records) {
+        if record.get("reason").and_then(Json::as_str) != Some(BRIEF_ARMED) {
+            continue;
+        }
+        if let Some(stamp) = raw(record)
+            .and_then(|raw| raw.get("armed_at"))
             .and_then(Json::as_str)
             .and_then(|value| parse_utc(value).ok())
         {
