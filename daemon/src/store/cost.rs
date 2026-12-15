@@ -104,13 +104,37 @@ impl CostInput {
     }
 
     fn computed_pico(&self, prices: UnitPrices) -> i64 {
-        let cached = self.cached_input_tokens.min(self.input_tokens);
-        let uncached = self.input_tokens - cached;
-        let prompt = usd_to_pico(prices.prompt).saturating_mul(uncached as i64);
-        let cache = usd_to_pico(prices.cache_read).saturating_mul(cached as i64);
+        let input = input_pico(self.input_tokens, self.cached_input_tokens, prices);
         let completion = usd_to_pico(prices.completion).saturating_mul(self.output_tokens as i64);
-        prompt.saturating_add(cache).saturating_add(completion)
+        input.saturating_add(completion)
     }
+}
+
+pub fn input_pico(input_tokens: u64, cached_input_tokens: u64, prices: UnitPrices) -> i64 {
+    let cached = cached_input_tokens.min(input_tokens);
+    let uncached = input_tokens - cached;
+    let prompt = usd_to_pico(prices.prompt).saturating_mul(uncached as i64);
+    let cache = usd_to_pico(prices.cache_read).saturating_mul(cached as i64);
+    prompt.saturating_add(cache)
+}
+
+pub fn stored_input_cost_usd(cost: &Json) -> Option<f64> {
+    let prices = stored_unit_prices(cost)?;
+    let input = cost.get("input_tokens").and_then(Json::as_u64)?;
+    let cached = cost.get("cached_input_tokens").and_then(Json::as_u64)?;
+    Some(pico_to_usd(input_pico(input, cached, prices)))
+}
+
+fn stored_unit_prices(cost: &Json) -> Option<UnitPrices> {
+    let prices = cost.get("unit_prices")?;
+    if matches!(prices, Json::Null) {
+        return None;
+    }
+    Some(UnitPrices {
+        prompt: prices.get("prompt")?.as_f64()?,
+        completion: prices.get("completion")?.as_f64()?,
+        cache_read: prices.get("cache_read")?.as_f64()?,
+    })
 }
 
 fn unit_prices_json(prices: Option<UnitPrices>) -> Json {

@@ -267,6 +267,16 @@ fn run_prompt(args: &[String]) -> Result<(), String> {
             outcome.generation_id.as_deref().unwrap_or("-"),
             outcome.fallback_used
         );
+        println!(
+            "tokens={}/{} cache_reads={} cache_mechanism={}",
+            outcome.input_tokens,
+            outcome.output_tokens,
+            outcome
+                .cached_input_tokens
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "unavailable".to_string()),
+            outcome.cache_mechanism.as_str()
+        );
         println!("reason: {}", outcome.reason);
         println!("content: {}", outcome.content);
     }
@@ -280,6 +290,14 @@ fn run_request(options: &Options) -> Result<RunRequest, String> {
         .to_string();
     let mut request = RunRequest::new(prompt);
     request.bot_id = options.value("bot").unwrap_or("default").to_string();
+    request.system = options.value("system").unwrap_or("").to_string();
+    request.memory = options.value("memory").unwrap_or("").to_string();
+    request.skills = options.value("skills").unwrap_or("").to_string();
+    request.volatile_context = options
+        .values("context")
+        .into_iter()
+        .map(str::to_string)
+        .collect();
     request.difficulty = match options.value("difficulty") {
         Some(value) => Difficulty::parse(value)?,
         None => Difficulty::Standard,

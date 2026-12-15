@@ -2,6 +2,7 @@
 //! routing, request-time cost records, OpenRouter variants/ZDR/keys and the
 //! ZeroClaw config renderer.
 
+mod cache;
 pub mod credentials;
 mod decision;
 mod encode;
@@ -13,12 +14,15 @@ mod parse;
 mod parse_json;
 mod policy_caps;
 mod pricing;
+mod prompt;
 pub mod provision;
 mod request;
+mod request_body;
 mod router_config;
 pub mod routing;
 mod selection;
 pub mod store_config;
+pub use prompt::CacheMechanism;
 pub mod types;
 pub mod validate;
 mod validate_router;

@@ -2,6 +2,8 @@ use crate::json::{self, Json};
 
 use super::metadata::{auth_headers, provider_http_error};
 use super::pricing;
+use super::prompt::{self, PromptAssembly};
+use super::request_body;
 use super::routing::{EffectiveRouting, RunRequest};
 use super::types::{ModelMetadata, ProviderInfo, ProviderKind};
 
@@ -14,7 +16,8 @@ pub struct ProviderAnswer {
     pub service_tier: Option<String>,
     pub input_tokens: u64,
     pub output_tokens: u64,
-    pub cached_input_tokens: u64,
+    pub cached_input_tokens: Option<u64>,
+    pub cache_read_source: Option<&'static str>,
     pub provider_cost_usd: Option<f64>,
 }
 
@@ -56,17 +59,21 @@ pub fn build_request(
     request: &RunRequest,
     variant: Option<&str>,
     routing: &EffectiveRouting,
-    _zdr: bool,
     secret: Option<&str>,
+    assembly: &PromptAssembly,
 ) -> Result<super::http::HttpRequest, String> {
     let model_id = pricing::request_model(&model.id, variant);
     let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
     headers.extend(auth_headers(provider, secret));
-    let body = match provider.kind {
-        ProviderKind::Anthropic => anthropic_body(&model_id, request),
-        ProviderKind::OpenRouter => openrouter_body(&model_id, request, routing),
-        _ => chat_body(&model_id, request, provider.kind),
-    };
+    let mechanism = prompt::cache_mechanism(provider.kind, model);
+    let body = request_body::body(
+        provider.kind,
+        &model_id,
+        request,
+        routing,
+        assembly,
+        mechanism,
+    );
     let path = match provider.kind {
         ProviderKind::Anthropic => "messages",
         _ => "chat/completions",
@@ -77,62 +84,6 @@ pub fn build_request(
         headers,
         body: Some(body.to_string()),
     })
-}
-
-fn chat_body(model: &str, request: &RunRequest, kind: ProviderKind) -> Json {
-    let mut entries = vec![
-        ("model".to_string(), Json::string(model)),
-        ("messages".to_string(), messages(&request.prompt)),
-        ("max_tokens".to_string(), Json::from(request.max_tokens)),
-    ];
-    if kind == ProviderKind::OpenAi && request.needs.structured_outputs {
-        entries.push((
-            "response_format".to_string(),
-            Json::object(vec![("type", Json::string("json_object"))]),
-        ));
-    }
-    Json::Object(entries)
-}
-
-fn openrouter_body(model: &str, request: &RunRequest, routing: &EffectiveRouting) -> Json {
-    let mut entries = vec![
-        ("model".to_string(), Json::string(model)),
-        ("messages".to_string(), messages(&request.prompt)),
-        ("max_tokens".to_string(), Json::from(request.max_tokens)),
-        (
-            "usage".to_string(),
-            Json::object(vec![("include", Json::from(true))]),
-        ),
-        ("provider".to_string(), routing.provider_object()),
-    ];
-    if request.needs.structured_outputs {
-        entries.push((
-            "response_format".to_string(),
-            Json::object(vec![("type", Json::string("json_object"))]),
-        ));
-    }
-    if let Some(effort) = &request.reasoning_effort {
-        entries.push((
-            "reasoning".to_string(),
-            Json::object(vec![("effort", Json::string(effort))]),
-        ));
-    }
-    Json::Object(entries)
-}
-
-fn anthropic_body(model: &str, request: &RunRequest) -> Json {
-    Json::object(vec![
-        ("model", Json::string(model)),
-        ("max_tokens", Json::from(request.max_tokens)),
-        ("messages", messages(&request.prompt)),
-    ])
-}
-
-fn messages(prompt: &str) -> Json {
-    Json::Array(vec![Json::object(vec![
-        ("role", Json::string("user")),
-        ("content", Json::string(prompt)),
-    ])])
 }
 
 pub fn send_attempt(
@@ -209,15 +160,12 @@ fn parse_anthropic(provider: &ProviderInfo, value: &Json) -> Result<ProviderAnsw
         })
         .unwrap_or_default();
     let usage = value.get("usage").unwrap_or(&Json::Null);
-    let cache_read = usage
-        .get("cache_read_input_tokens")
-        .and_then(Json::as_u64)
-        .unwrap_or(0);
+    let (cache_read, cache_read_source) = anthropic_cache_read(usage);
     let input_tokens = usage
         .get("input_tokens")
         .and_then(Json::as_u64)
         .unwrap_or(0)
-        .saturating_add(cache_read);
+        .saturating_add(cache_read.unwrap_or(0));
     Ok(ProviderAnswer {
         content,
         model: value
@@ -234,8 +182,33 @@ fn parse_anthropic(provider: &ProviderInfo, value: &Json) -> Result<ProviderAnsw
             .and_then(Json::as_u64)
             .unwrap_or(0),
         cached_input_tokens: cache_read,
+        cache_read_source,
         provider_cost_usd: None,
     })
+}
+
+fn anthropic_cache_read(usage: &Json) -> (Option<u64>, Option<&'static str>) {
+    match usage.get("cache_read_input_tokens").and_then(Json::as_u64) {
+        Some(value) => (Some(value), Some("usage.cache_read_input_tokens")),
+        None => (None, None),
+    }
+}
+
+fn chat_cache_read(usage: &Json) -> (Option<u64>, Option<&'static str>) {
+    if let Some(value) = usage
+        .get("prompt_tokens_details")
+        .and_then(|details| details.get("cached_tokens"))
+        .and_then(Json::as_u64)
+    {
+        return (
+            Some(value),
+            Some("usage.prompt_tokens_details.cached_tokens"),
+        );
+    }
+    if let Some(value) = usage.get("prompt_cache_hit_tokens").and_then(Json::as_u64) {
+        return (Some(value), Some("usage.prompt_cache_hit_tokens"));
+    }
+    (None, None)
 }
 
 fn parse_chat(provider: &ProviderInfo, value: &Json) -> Result<ProviderAnswer, String> {
@@ -254,6 +227,7 @@ fn parse_chat(provider: &ProviderInfo, value: &Json) -> Result<ProviderAnswer, S
     } else {
         Some(provider.api_base.clone())
     };
+    let (cached_input_tokens, cache_read_source) = chat_cache_read(usage);
     Ok(ProviderAnswer {
         content: message_content(message),
         model: value
@@ -277,11 +251,8 @@ fn parse_chat(provider: &ProviderInfo, value: &Json) -> Result<ProviderAnswer, S
             .and_then(Json::as_u64)
             .or_else(|| usage.get("output_tokens").and_then(Json::as_u64))
             .unwrap_or(0),
-        cached_input_tokens: usage
-            .get("prompt_tokens_details")
-            .and_then(|details| details.get("cached_tokens"))
-            .and_then(Json::as_u64)
-            .unwrap_or(0),
+        cached_input_tokens,
+        cache_read_source,
         provider_cost_usd: usage.get("cost").and_then(Json::as_f64),
     })
 }
@@ -349,7 +320,11 @@ mod tests {
         assert_eq!(answer.generation_id.as_deref(), Some("gen-1"));
         assert_eq!(answer.serving_endpoint.as_deref(), Some("Relace"));
         assert_eq!(answer.input_tokens, 10);
-        assert_eq!(answer.cached_input_tokens, 1);
+        assert_eq!(answer.cached_input_tokens, Some(1));
+        assert_eq!(
+            answer.cache_read_source,
+            Some("usage.prompt_tokens_details.cached_tokens")
+        );
         assert_eq!(answer.provider_cost_usd, Some(0.000001));
     }
 
@@ -362,6 +337,28 @@ mod tests {
         .expect("answer");
         assert_eq!(answer.content, "PING");
         assert_eq!(answer.input_tokens, 11);
-        assert_eq!(answer.cached_input_tokens, 2);
+        assert_eq!(answer.cached_input_tokens, Some(2));
+        assert_eq!(
+            answer.cache_read_source,
+            Some("usage.cache_read_input_tokens")
+        );
+    }
+
+    #[test]
+    fn absent_cache_fields_are_unavailable_not_zero() {
+        let chat = parse_answer(
+            &provider(ProviderKind::OpenAi),
+            r#"{"id":"chat-1","model":"gpt","choices":[{"message":{"content":"PING"}}],"usage":{"prompt_tokens":9,"completion_tokens":1}}"#,
+        )
+        .expect("answer");
+        assert_eq!(chat.cached_input_tokens, None);
+        assert_eq!(chat.cache_read_source, None);
+        let anthropic = parse_answer(
+            &provider(ProviderKind::Anthropic),
+            r#"{"id":"msg-1","model":"claude","content":[{"type":"text","text":"PING"}],"usage":{"input_tokens":9,"output_tokens":1}}"#,
+        )
+        .expect("answer");
+        assert_eq!(anthropic.cached_input_tokens, None);
+        assert_eq!(anthropic.cache_read_source, None);
     }
 }

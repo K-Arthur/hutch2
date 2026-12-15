@@ -168,20 +168,29 @@ fn write_response(stream: &TcpStream, response: MockResponse) -> std::io::Result
 }
 
 pub fn endpoints_body(provider: &str, prompt: f64, completion: f64, cache: f64) -> Json {
+    endpoints_body_optional(provider, prompt, completion, Some(cache))
+}
+
+pub fn endpoints_body_optional(
+    provider: &str,
+    prompt: f64,
+    completion: f64,
+    cache: Option<f64>,
+) -> Json {
+    let mut pricing = vec![
+        ("prompt".to_string(), Json::from(prompt)),
+        ("completion".to_string(), Json::from(completion)),
+    ];
+    if let Some(cache) = cache {
+        pricing.push(("input_cache_read".to_string(), Json::from(cache)));
+    }
     Json::object(vec![(
         "data",
         Json::object(vec![(
             "endpoints",
             Json::Array(vec![Json::object(vec![
                 ("provider_name", Json::string(provider)),
-                (
-                    "pricing",
-                    Json::object(vec![
-                        ("prompt", Json::from(prompt)),
-                        ("completion", Json::from(completion)),
-                        ("input_cache_read", Json::from(cache)),
-                    ]),
-                ),
+                ("pricing", Json::Object(pricing)),
                 ("supports_implicit_caching", Json::from(true)),
             ])]),
         )]),
@@ -199,14 +208,39 @@ pub fn chat_body(
     cached: u64,
     cost: Option<f64>,
 ) -> Json {
+    chat_body_optional_cache(
+        id,
+        model,
+        provider,
+        content,
+        input,
+        output,
+        Some(cached),
+        cost,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn chat_body_optional_cache(
+    id: &str,
+    model: &str,
+    provider: Option<&str>,
+    content: &str,
+    input: u64,
+    output: u64,
+    cached: Option<u64>,
+    cost: Option<f64>,
+) -> Json {
     let mut usage = vec![
         ("prompt_tokens".to_string(), Json::from(input)),
         ("completion_tokens".to_string(), Json::from(output)),
-        (
+    ];
+    if let Some(cached) = cached {
+        usage.push((
             "prompt_tokens_details".to_string(),
             Json::object(vec![("cached_tokens", Json::from(cached))]),
-        ),
-    ];
+        ));
+    }
     if let Some(cost) = cost {
         usage.push(("cost".to_string(), Json::from(cost)));
     }
@@ -229,6 +263,27 @@ pub fn chat_body(
 }
 
 pub fn anthropic_body(id: &str, model: &str, content: &str, input: u64, output: u64) -> Json {
+    anthropic_body_with_cache(id, model, content, input, output, None)
+}
+
+pub fn anthropic_body_with_cache(
+    id: &str,
+    model: &str,
+    content: &str,
+    input: u64,
+    output: u64,
+    cache_read: Option<u64>,
+) -> Json {
+    let mut usage = vec![
+        ("input_tokens".to_string(), Json::from(input)),
+        ("output_tokens".to_string(), Json::from(output)),
+    ];
+    if let Some(cache_read) = cache_read {
+        usage.push((
+            "cache_read_input_tokens".to_string(),
+            Json::from(cache_read),
+        ));
+    }
     Json::object(vec![
         ("id", Json::string(id)),
         ("model", Json::string(model)),
@@ -239,13 +294,7 @@ pub fn anthropic_body(id: &str, model: &str, content: &str, input: u64, output: 
                 ("text", Json::string(content)),
             ])]),
         ),
-        (
-            "usage",
-            Json::object(vec![
-                ("input_tokens", Json::from(input)),
-                ("output_tokens", Json::from(output)),
-            ]),
-        ),
+        ("usage", Json::Object(usage)),
     ])
 }
 

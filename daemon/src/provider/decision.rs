@@ -10,11 +10,32 @@ pub fn decision_json(decision: &RouteDecision, request: &RunRequest) -> Json {
     entries.push(("routing_object".to_string(), routing_object(decision)));
     entries.push(("needs".to_string(), needs_json(request)));
     entries.extend(price_entries(decision));
+    entries.push(("assembly".to_string(), assembly_json(request)));
     entries.push((
         "reasoning_effort".to_string(),
         Json::from(request.reasoning_effort.clone()),
     ));
     Json::Object(entries)
+}
+
+fn assembly_json(request: &RunRequest) -> Json {
+    let assembly = super::prompt::assemble(request);
+    Json::object(vec![
+        (
+            "stable_layers",
+            Json::Array(
+                assembly
+                    .stable_layers
+                    .iter()
+                    .map(|name| Json::string(*name))
+                    .collect(),
+            ),
+        ),
+        (
+            "volatile_context_layers",
+            Json::from(request.volatile_context.len()),
+        ),
+    ])
 }
 
 fn base_entries(decision: &RouteDecision, request: &RunRequest) -> Vec<(String, Json)> {
