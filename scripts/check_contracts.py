@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Contract v1.1 slice evidence.
+"""Contract v1.2 slice evidence.
 
 Meta-validates C2, C3 and C4 against the JSON Schema 2020-12 metaschema,
 meta-validates every C1 component schema and the OpenAPI document, validates the
-committed conformance records against C3 (and their C2 decisions), and compares
-C5 with the generated desktop tokens.
+committed v1.1 and v1.2 conformance records against C3 (and their C2 decisions),
+validates the v1.2 C1 Approval records against the C1 component schema, and
+compares C5 with the generated desktop tokens.
 
 This is not wired into scripts/check.sh: it needs jsonschema, PyYAML and
 openapi-spec-validator, which the repo gate does not declare. Run it in a
@@ -63,29 +64,46 @@ def check_openapi(path: Path) -> None:
         except Exception as error:  # noqa: BLE001
             fail(f"{path.name}#{name}: {error}")
     print(f"OK OpenAPI {path.name}")
+    return document
 
 
 def check_records() -> None:
     c3 = load_json(CONTRACTS / "c3-transcript-events.json")
     c2 = load_json(CONTRACTS / "c2-policy-decision.json")
-    records = CONTRACTS / "conformance/v1.1-records.jsonl"
-    validator = Draft202012Validator(c3)
     decision_schema = {"$schema": c2["$schema"], "$defs": c2["$defs"], "$ref": "#/$defs/PolicyDecision"}
     decision_validator = Draft202012Validator(decision_schema)
-    count = 0
-    for number, line in enumerate(records.read_text(encoding="utf-8").splitlines(), start=1):
-        if not line.strip():
-            continue
-        count += 1
-        record = json.loads(line)
-        errors = sorted(validator.iter_errors(record), key=str)
-        if errors:
-            fail(f"{records.name}:{number}: {errors[0].message}")
-        if record.get("type") == "policy.decision":
-            errors = sorted(decision_validator.iter_errors(record["payload"]["decision"]), key=str)
+    validator = Draft202012Validator(c3)
+    for name in ("v1.1-records.jsonl", "v1.2-records.jsonl"):
+        records = CONTRACTS / "conformance" / name
+        count = 0
+        for number, line in enumerate(records.read_text(encoding="utf-8").splitlines(), start=1):
+            if not line.strip():
+                continue
+            count += 1
+            record = json.loads(line)
+            errors = sorted(validator.iter_errors(record), key=str)
             if errors:
-                fail(f"{records.name}:{number} policy.decision: {errors[0].message}")
-    print(f"OK conformance {count} C3 records")
+                fail(f"{records.name}:{number}: {errors[0].message}")
+            if record.get("type") == "policy.decision":
+                errors = sorted(decision_validator.iter_errors(record["payload"]["decision"]), key=str)
+                if errors:
+                    fail(f"{records.name}:{number} policy.decision: {errors[0].message}")
+        print(f"OK conformance {name}: {count} C3 records")
+
+
+def check_c1_approvals(document: dict) -> None:
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "components": document["components"],
+        "$ref": "#/components/schemas/Approval",
+    }
+    validator = Draft202012Validator(schema)
+    items = load_json(CONTRACTS / "conformance/v1.2-approval.json")
+    for number, item in enumerate(items, start=1):
+        errors = sorted(validator.iter_errors(item), key=str)
+        if errors:
+            fail(f"v1.2-approval.json:{number}: {errors[0].message}")
+    print(f"OK conformance v1.2-approval.json: {len(items)} C1 Approval records")
 
 
 def color_tuple(value: str) -> tuple[int, int, int, float]:
@@ -186,8 +204,10 @@ def check_c5() -> None:
 def main() -> int:
     for name in ("c2-policy-decision.json", "c3-transcript-events.json", "c4-provider-capability.json"):
         meta_validate(CONTRACTS / name)
-    check_openapi(CONTRACTS / "c1-client-api.yaml")
+    openapi = check_openapi(CONTRACTS / "c1-client-api.yaml")
     check_records()
+    if openapi is not None:
+        check_c1_approvals(openapi)
     check_c5()
     if FAILURES:
         print(f"FAIL {len(FAILURES)} contract check(s)")

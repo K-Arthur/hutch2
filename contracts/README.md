@@ -6,9 +6,9 @@ what code is built against. Not here: implementations.
 
 | Contract | Prose | Machine file | Version |
 |---|---|---|---|
-| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.1.0` |
-| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.1.0` |
-| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.1.0` |
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.2.0` |
+| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.2.0` |
+| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.2.0` |
 | C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.0.0` |
 | C5 Design tokens | [c5-design-tokens.md](./c5-design-tokens.md) | [c5-design-tokens.json](./c5-design-tokens.json) (token values) | `1.1.0` |
 
@@ -26,6 +26,21 @@ decision, approval expiry and withdrawal), the policy fields on
 and a settled `expires_at` source. C2 gains day and class spend and the tier
 coverage rule. C5 refreshes to the frozen Figma v1 values. C4 is untouched. The
 changes are additive for readers: existing records remain valid.
+
+## v1.2 amendment (December 14, 2026)
+
+C1, C2 and C3 were amended to v1.2, ratifying what S1.6, S1.7 and S1.8 shipped
+and reconciling prose with the machine shapes. C1 adds optional `policy_reason`
+and `decision_id` on `Approval`, and contracts the `/v1/standing-rules` routes
+and schemas (list, create, edit, revoke, refusals and response shape). C3 adds
+the `standing_rule` lifecycle event and the `routing.decision`, `routing.fallback`,
+`routing.fallback_served` and `cache.measurement` events, with `1.2.0` as the
+new write version while `1.0.0` and `1.1.0` records remain valid; `routing.decision`
+also carries S1.8's prompt-assembly summary. C2's `send` `StandingRule`
+conditional now requires `send_exception`, matching the prose and shipped rule
+validation. C4 and C5 prose is reconciled with unchanged machine values (their
+versions do not move). Changes are additive for readers; see
+`contracts/conformance` for the v1.2 evidence.
 
 ## Change rules
 

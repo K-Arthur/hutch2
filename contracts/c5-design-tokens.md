@@ -28,7 +28,7 @@ so the same file feeds web, Tauri and mobile without a second conversion table.
 
 ## Modes
 
-`colour` has exactly two modes: `dark` and `light`. Dark is the flagship look;
+`color` has exactly two modes: `dark` and `light`. Dark is the flagship look;
 Light is kept (Kevin's decision, December 11, 2026) and is a first-class mode,
 not a filter or an afterthought. A token name exists in both modes; a client
 reads the active mode by name and never falls back to a dark value for a light
@@ -138,7 +138,8 @@ Ring rules, all binding:
 - The ring colour comes only from the state token.
 - The ring is always paired with a text label; it is never the sole signal.
 - The ring is driven by the transcript/run state, never by a timer or a guess.
-- The identity colour never changes with state; state never recolours the face.
+- The identity colour never encodes state and never changes with state; state
+  never recolours the face.
 - Reduced motion keeps the ring and the static expression.
 - `idle` has no ring, so an idle assistant is not decorated as active.
 

@@ -1,48 +1,29 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c3-transcript-events.json",
-  "title": "Hutch transcript event contract v1.1",
-  "description": "Append-only transcript records: twelve event types plus explicit unmapped records. Approvals join to tool calls by sequence, never by id. Cost is Hutch-computed and unknown is never zero.",
-  "x-contract-version": "1.1.0",
+  "title": "Hutch transcript event contract v1.2",
+  "description": "Append-only transcript records: seventeen event types plus explicit unmapped records. Approvals join to tool calls by sequence, never by id. Cost is Hutch-computed and unknown is never zero.",
+  "x-contract-version": "1.2.0",
   "$ref": "#/$defs/Record",
   "$defs": {
-    "Source": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["kind", "ref"],
-      "properties": {
-        "kind": { "type": "string", "enum": ["acp", "zeroclaw_ledger", "hutch", "client", "provider"] },
-        "ref": { "type": "string", "minLength": 1 },
-        "seq": { "type": ["integer", "null"] },
-        "direction": { "type": ["string", "null"], "enum": ["in", "out", null] }
-      }
-    },
-    "Money": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["known", "basis"],
-      "properties": {
-        "known": { "type": "boolean" },
-        "amount_usd": { "type": ["number", "null"], "minimum": 0 },
-        "basis": { "type": "string", "enum": ["hutch_computed", "provider_reported", "unknown"] }
-      }
-    },
+    "Source": {"type": "object", "additionalProperties": false, "required": ["kind", "ref"], "properties": {"kind": {"type": "string", "enum": ["acp", "zeroclaw_ledger", "hutch", "client", "provider"]}, "ref": {"type": "string", "minLength": 1}, "seq": {"type": ["integer", "null"]}, "direction": {"type": ["string", "null"], "enum": ["in", "out", null]}}},
+    "Money": {"type": "object", "additionalProperties": false, "required": ["known", "basis"], "properties": {"known": {"type": "boolean"}, "amount_usd": {"type": ["number", "null"], "minimum": 0}, "basis": {"type": "string", "enum": ["hutch_computed", "provider_reported", "unknown"]}}},
     "Receipt": {
       "type": "object",
       "additionalProperties": false,
       "required": ["receipt_id", "kind", "tool_call_id", "approval_id", "outcome", "command", "target", "output", "output_truncated", "recorded_at", "source_form"],
       "properties": {
-        "receipt_id": { "type": "string", "minLength": 1 },
-        "kind": { "type": "string", "enum": ["denial", "execution"] },
-        "tool_call_id": { "type": "string" },
-        "approval_id": { "type": ["string", "null"] },
-        "outcome": { "type": "string", "enum": ["executed", "denied", "failed"] },
-        "command": { "type": ["string", "null"] },
-        "target": { "type": ["string", "null"] },
-        "output": { "type": ["string", "null"] },
-        "output_truncated": { "type": "boolean" },
-        "recorded_at": { "type": "string", "format": "date-time" },
-        "source_form": { "type": "string", "enum": ["standalone", "embedded"] }
+        "receipt_id": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "enum": ["denial", "execution"]},
+        "tool_call_id": {"type": "string"},
+        "approval_id": {"type": ["string", "null"]},
+        "outcome": {"type": "string", "enum": ["executed", "denied", "failed"]},
+        "command": {"type": ["string", "null"]},
+        "target": {"type": ["string", "null"]},
+        "output": {"type": ["string", "null"]},
+        "output_truncated": {"type": "boolean"},
+        "recorded_at": {"type": "string", "format": "date-time"},
+        "source_form": {"type": "string", "enum": ["standalone", "embedded"]}
       }
     },
     "CostRecord": {
@@ -50,37 +31,23 @@
       "additionalProperties": false,
       "required": ["cost_id", "basis", "generation_id", "serving_endpoint", "model", "provider", "input_tokens", "output_tokens", "cached_input_tokens", "total_tokens", "priced_tokens", "unpriced_tokens", "pricing_available", "unit_prices", "computed_usd", "provider_cost_usd", "reconciliation"],
       "properties": {
-        "cost_id": { "type": "string", "minLength": 1 },
-        "basis": { "type": "string", "const": "hutch_computed" },
-        "generation_id": { "type": ["string", "null"] },
-        "serving_endpoint": { "type": ["string", "null"] },
-        "model": { "type": "string" },
-        "provider": { "type": "string" },
-        "input_tokens": { "type": "integer", "minimum": 0 },
-        "output_tokens": { "type": "integer", "minimum": 0 },
-        "cached_input_tokens": { "type": "integer", "minimum": 0 },
-        "total_tokens": { "type": "integer", "minimum": 0 },
-        "priced_tokens": { "type": "integer", "minimum": 0 },
-        "unpriced_tokens": { "type": "integer", "minimum": 0 },
-        "pricing_available": { "type": "boolean" },
-        "unit_prices": {
-          "oneOf": [
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["prompt", "completion", "cache_read"],
-              "properties": {
-                "prompt": { "type": "number", "minimum": 0 },
-                "completion": { "type": "number", "minimum": 0 },
-                "cache_read": { "type": "number", "minimum": 0 }
-              }
-            },
-            { "type": "null" }
-          ]
-        },
-        "computed_usd": { "type": ["number", "null"], "minimum": 0 },
-        "provider_cost_usd": { "type": ["number", "null"], "minimum": 0 },
-        "reconciliation": { "type": "string", "enum": ["pending", "matched", "mismatch", "unavailable"] }
+        "cost_id": {"type": "string", "minLength": 1},
+        "basis": {"type": "string", "const": "hutch_computed"},
+        "generation_id": {"type": ["string", "null"]},
+        "serving_endpoint": {"type": ["string", "null"]},
+        "model": {"type": "string"},
+        "provider": {"type": "string"},
+        "input_tokens": {"type": "integer", "minimum": 0},
+        "output_tokens": {"type": "integer", "minimum": 0},
+        "cached_input_tokens": {"type": "integer", "minimum": 0},
+        "total_tokens": {"type": "integer", "minimum": 0},
+        "priced_tokens": {"type": "integer", "minimum": 0},
+        "unpriced_tokens": {"type": "integer", "minimum": 0},
+        "pricing_available": {"type": "boolean"},
+        "unit_prices": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["prompt", "completion", "cache_read"], "properties": {"prompt": {"type": "number", "minimum": 0}, "completion": {"type": "number", "minimum": 0}, "cache_read": {"type": "number", "minimum": 0}}}, {"type": "null"}]},
+        "computed_usd": {"type": ["number", "null"], "minimum": 0},
+        "provider_cost_usd": {"type": ["number", "null"], "minimum": 0},
+        "reconciliation": {"type": "string", "enum": ["pending", "matched", "mismatch", "unavailable"]}
       }
     },
     "RunStartedPayload": {
@@ -88,23 +55,14 @@
       "additionalProperties": false,
       "required": ["prompt", "bot_id", "backend", "provider", "model", "routing", "request_id", "turn"],
       "properties": {
-        "prompt": { "type": "string" },
-        "bot_id": { "type": "string" },
-        "backend": { "type": "string" },
-        "provider": { "type": "string" },
-        "model": { "type": "string" },
-        "routing": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["fallback_chain", "fallback_index"],
-          "properties": {
-            "fallback_chain": { "type": "array", "items": { "type": "string" } },
-            "fallback_index": { "type": "integer", "minimum": 0 },
-            "variant": { "type": ["string", "null"] }
-          }
-        },
-        "request_id": { "type": "string" },
-        "turn": { "type": "integer", "minimum": 1 }
+        "prompt": {"type": "string"},
+        "bot_id": {"type": "string"},
+        "backend": {"type": "string"},
+        "provider": {"type": "string"},
+        "model": {"type": "string"},
+        "routing": {"type": "object", "additionalProperties": false, "required": ["fallback_chain", "fallback_index"], "properties": {"fallback_chain": {"type": "array", "items": {"type": "string"}}, "fallback_index": {"type": "integer", "minimum": 0}, "variant": {"type": ["string", "null"]}}},
+        "request_id": {"type": "string"},
+        "turn": {"type": "integer", "minimum": 1}
       }
     },
     "ToolProposedPayload": {
@@ -112,14 +70,14 @@
       "additionalProperties": false,
       "required": ["tool_call_id", "tool_name", "raw_input", "status", "approval_id", "proposed_at"],
       "properties": {
-        "tool_call_id": { "type": "string" },
-        "tool_name": { "type": "string" },
-        "raw_input": { "type": "object", "additionalProperties": true },
-        "status": { "type": "string", "enum": ["pending", "running", "completed", "failed"] },
-        "approval_id": { "type": ["string", "null"] },
-        "args_source": { "type": "string", "enum": ["tool_call", "tool_call_update", "tool_call+tool_call_update"], "description": "Where raw_input came from when a source splits a proposal across entries; absent on a single-entry proposal (S0.5)." },
-        "args_source_seq": { "type": ["integer", "null"], "minimum": 0, "description": "Source sequence of the entry that carried the merged arguments (S0.5)." },
-        "proposed_at": { "type": "string", "format": "date-time" }
+        "tool_call_id": {"type": "string"},
+        "tool_name": {"type": "string"},
+        "raw_input": {"type": "object", "additionalProperties": true},
+        "status": {"type": "string", "enum": ["pending", "running", "completed", "failed"]},
+        "approval_id": {"type": ["string", "null"]},
+        "args_source": {"type": "string", "enum": ["tool_call", "tool_call_update", "tool_call+tool_call_update"], "description": "Where raw_input came from when a source splits a proposal across entries; absent on a single-entry proposal (S0.5)."},
+        "args_source_seq": {"type": ["integer", "null"], "minimum": 0, "description": "Source sequence of the entry that carried the merged arguments (S0.5)."},
+        "proposed_at": {"type": "string", "format": "date-time"}
       }
     },
     "ApprovalRequestedPayload": {
@@ -127,272 +85,277 @@
       "additionalProperties": false,
       "required": ["approval_id", "source_approval_id", "correlated_tool_call_id", "action", "target", "command", "summary", "summary_truncated", "cost_so_far", "options", "expires_at"],
       "properties": {
-        "approval_id": { "type": "string" },
-        "source_approval_id": { "type": "string" },
-        "correlated_tool_call_id": { "type": ["string", "null"] },
-        "action": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["class", "tool"],
-          "properties": { "class": { "type": "string" }, "tool": { "type": "string" } }
-        },
-        "target": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "value"],
-          "properties": { "kind": { "type": "string" }, "value": { "type": "string" } }
-        },
-        "command": { "type": ["string", "null"] },
-        "summary": { "type": "string" },
-        "summary_truncated": { "type": "boolean" },
-        "cost_so_far": { "$ref": "#/$defs/Money" },
-        "options": { "type": "array", "items": { "type": "string", "enum": ["approve_once", "approve_class", "deny"] } },
-        "expires_at": { "type": "string", "format": "date-time" },
-        "policy_reason": { "type": ["string", "null"], "description": "C2 reason code that produced the park; null when the record predates policy decisions." },
-        "decision_id": { "type": ["string", "null"], "description": "C2 decision id; null when the record predates policy decisions." },
-        "requested_at": { "type": ["string", "null"], "format": "date-time", "description": "Park time; null means the envelope occurred_at is the park time." }
+        "approval_id": {"type": "string"},
+        "source_approval_id": {"type": "string"},
+        "correlated_tool_call_id": {"type": ["string", "null"]},
+        "action": {"type": "object", "additionalProperties": false, "required": ["class", "tool"], "properties": {"class": {"type": "string"}, "tool": {"type": "string"}}},
+        "target": {"type": "object", "additionalProperties": false, "required": ["kind", "value"], "properties": {"kind": {"type": "string"}, "value": {"type": "string"}}},
+        "command": {"type": ["string", "null"]},
+        "summary": {"type": "string"},
+        "summary_truncated": {"type": "boolean"},
+        "cost_so_far": {"$ref": "#/$defs/Money"},
+        "options": {"type": "array", "items": {"type": "string", "enum": ["approve_once", "approve_class", "deny"]}},
+        "expires_at": {"type": "string", "format": "date-time"},
+        "policy_reason": {"type": ["string", "null"], "description": "C2 reason code that produced the park; null when the record predates policy decisions."},
+        "decision_id": {"type": ["string", "null"], "description": "C2 decision id; null when the record predates policy decisions."},
+        "requested_at": {"type": ["string", "null"], "format": "date-time", "description": "Park time; null means the envelope occurred_at is the park time."}
       }
     },
-    "RunInterruptedPayload": {
-      "type": "object", "additionalProperties": false,
-      "required": ["detail", "ended_at"],
-      "properties": {
-        "detail": { "type": "string", "minLength": 1 },
-        "ended_at": { "type": "string", "format": "date-time" }
-      }
-    },
-    "PolicyDecisionPayload": {
-      "type": "object", "additionalProperties": false,
-      "required": ["decision", "approval_id"],
-      "properties": {
-        "decision": { "type": "object", "additionalProperties": true, "description": "C2 PolicyDecision (c2-policy-decision.json#/$defs/PolicyDecision), embedded verbatim." },
-        "approval_id": { "type": ["string", "null"] }
-      }
-    },
-    "ApprovalExpiredPayload": {
-      "type": "object", "additionalProperties": false,
-      "required": ["approval_id", "state", "reason"],
-      "properties": {
-        "approval_id": { "type": "string" },
-        "state": { "type": "string", "const": "expired" },
-        "reason": { "type": "string", "minLength": 1 }
-      }
-    },
-    "ApprovalWithdrawnPayload": {
-      "type": "object", "additionalProperties": false,
-      "required": ["approval_id", "state", "reason"],
-      "properties": {
-        "approval_id": { "type": "string" },
-        "state": { "type": "string", "const": "withdrawn" },
-        "reason": { "type": "string", "minLength": 1 }
-      }
-    },
+    "RunInterruptedPayload": {"type": "object", "additionalProperties": false, "required": ["detail", "ended_at"], "properties": {"detail": {"type": "string", "minLength": 1}, "ended_at": {"type": "string", "format": "date-time"}}},
+    "PolicyDecisionPayload": {"type": "object", "additionalProperties": false, "required": ["decision", "approval_id"], "properties": {"decision": {"type": "object", "additionalProperties": true, "description": "C2 PolicyDecision (c2-policy-decision.json#/$defs/PolicyDecision), embedded verbatim."}, "approval_id": {"type": ["string", "null"]}}},
+    "ApprovalExpiredPayload": {"type": "object", "additionalProperties": false, "required": ["approval_id", "state", "reason"], "properties": {"approval_id": {"type": "string"}, "state": {"type": "string", "const": "expired"}, "reason": {"type": "string", "minLength": 1}}},
+    "ApprovalWithdrawnPayload": {"type": "object", "additionalProperties": false, "required": ["approval_id", "state", "reason"], "properties": {"approval_id": {"type": "string"}, "state": {"type": "string", "const": "withdrawn"}, "reason": {"type": "string", "minLength": 1}}},
     "ApprovalDecidedPayload": {
       "type": "object",
       "additionalProperties": false,
       "required": ["approval_id", "decision", "option_id", "decided_by", "decided_at", "standing_rule_id"],
-      "properties": {
-        "approval_id": { "type": "string" },
-        "decision": { "type": "string", "enum": ["approve_once", "approve_class", "deny"] },
-        "option_id": { "type": "string" },
-        "decided_by": { "type": "string" },
-        "decided_at": { "type": "string", "format": "date-time" },
-        "standing_rule_id": { "type": ["string", "null"] }
-      }
+      "properties": {"approval_id": {"type": "string"}, "decision": {"type": "string", "enum": ["approve_once", "approve_class", "deny"]}, "option_id": {"type": "string"}, "decided_by": {"type": "string"}, "decided_at": {"type": "string", "format": "date-time"}, "standing_rule_id": {"type": ["string", "null"]}}
     },
     "ToolExecutedPayload": {
       "type": "object",
       "additionalProperties": false,
       "required": ["tool_call_id", "tool_name", "status", "started_at", "ended_at", "result", "receipt"],
       "properties": {
-        "tool_call_id": { "type": "string" },
-        "tool_name": { "type": "string" },
-        "status": { "type": "string", "enum": ["completed", "failed"] },
-        "started_at": { "type": "string", "format": "date-time" },
-        "ended_at": { "type": "string", "format": "date-time" },
-        "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["output", "truncated"],
-          "properties": {
-            "output": { "type": ["string", "null"] },
-            "truncated": { "type": "boolean" }
-          }
-        },
-        "receipt": { "$ref": "#/$defs/Receipt" }
+        "tool_call_id": {"type": "string"},
+        "tool_name": {"type": "string"},
+        "status": {"type": "string", "enum": ["completed", "failed"]},
+        "started_at": {"type": "string", "format": "date-time"},
+        "ended_at": {"type": "string", "format": "date-time"},
+        "result": {"type": "object", "additionalProperties": false, "required": ["output", "truncated"], "properties": {"output": {"type": ["string", "null"]}, "truncated": {"type": "boolean"}}},
+        "receipt": {"$ref": "#/$defs/Receipt"}
       }
     },
-    "ReceiptStoredPayload": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["receipt"],
-      "properties": { "receipt": { "$ref": "#/$defs/Receipt" } }
-    },
-    "BudgetTickPayload": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["cost", "run_total_usd", "session_total_usd"],
-      "properties": {
-        "cost": { "$ref": "#/$defs/CostRecord" },
-        "run_total_usd": { "type": ["number", "null"], "minimum": 0 },
-        "session_total_usd": { "type": ["number", "null"], "minimum": 0 }
-      }
-    },
+    "ReceiptStoredPayload": {"type": "object", "additionalProperties": false, "required": ["receipt"], "properties": {"receipt": {"$ref": "#/$defs/Receipt"}}},
+    "BudgetTickPayload": {"type": "object", "additionalProperties": false, "required": ["cost", "run_total_usd", "session_total_usd"], "properties": {"cost": {"$ref": "#/$defs/CostRecord"}, "run_total_usd": {"type": ["number", "null"], "minimum": 0}, "session_total_usd": {"type": ["number", "null"], "minimum": 0}}},
     "RunEndedPayload": {
       "type": "object",
       "additionalProperties": false,
       "required": ["stop_reason", "content", "chunk_count", "content_matches", "ended_at", "cost_summary", "terminal"],
       "properties": {
-        "stop_reason": { "type": "string", "enum": ["end_turn", "cancelled", "error", "timeout", "budget_exhausted", "policy_denied"] },
-        "content": { "type": "string" },
-        "chunk_count": { "type": "integer", "minimum": 0 },
-        "content_matches": { "type": "boolean" },
-        "ended_at": { "type": "string", "format": "date-time" },
+        "stop_reason": {"type": "string", "enum": ["end_turn", "cancelled", "error", "timeout", "budget_exhausted", "policy_denied"]},
+        "content": {"type": "string"},
+        "chunk_count": {"type": "integer", "minimum": 0},
+        "content_matches": {"type": "boolean"},
+        "ended_at": {"type": "string", "format": "date-time"},
         "cost_summary": {
           "type": "object",
           "additionalProperties": false,
           "required": ["run_total_usd", "priced_tokens", "unpriced_tokens", "pricing_available"],
-          "properties": {
-            "run_total_usd": { "type": ["number", "null"], "minimum": 0 },
-            "priced_tokens": { "type": "integer", "minimum": 0 },
-            "unpriced_tokens": { "type": "integer", "minimum": 0 },
-            "pricing_available": { "type": "boolean" }
-          }
+          "properties": {"run_total_usd": {"type": ["number", "null"], "minimum": 0}, "priced_tokens": {"type": "integer", "minimum": 0}, "unpriced_tokens": {"type": "integer", "minimum": 0}, "pricing_available": {"type": "boolean"}}
         },
-        "terminal": { "type": "boolean", "const": true }
+        "terminal": {"type": "boolean", "const": true}
       }
+    },
+    "StandingRuleScope": {"type": "object", "additionalProperties": false, "required": ["kind", "value"], "properties": {"kind": {"type": "string", "enum": ["app", "path", "domain", "sender", "action_class"]}, "value": {"type": "string", "minLength": 1}}},
+    "StandingRuleSendException": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["thread_id", "user_participated", "same_recipients", "attachment_count"],
+      "properties": {"thread_id": {"type": "string", "minLength": 1}, "user_participated": {"type": "boolean"}, "same_recipients": {"type": "boolean"}, "attachment_count": {"type": "integer", "minimum": 0}, "recipients": {"type": "array", "items": {"type": "string"}}}
+    },
+    "StandingRulePatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"scope_kind": {"oneOf": [{"type": "string", "enum": ["app", "path", "domain", "sender", "action_class"]}, {"type": "null"}]}, "scope_value": {"type": ["string", "null"]}, "expires_at": {"type": ["string", "null"], "format": "date-time"}, "max_uses": {"type": ["integer", "null"], "minimum": 1, "maximum": 1000}}
+    },
+    "StandingRulePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "rule_id", "uses_delta"],
+      "properties": {
+        "event": {"type": "string", "enum": ["created", "edited", "used", "revoked", "refused"]},
+        "rule_id": {"type": ["string", "null"]},
+        "action_class": {"type": ["string", "null"], "enum": ["read", "write", "send", "pay", "sign", "delete", "network", "execute", "install", "configure", "other", null]},
+        "scope": {"oneOf": [{"$ref": "#/$defs/StandingRuleScope"}, {"type": "null"}]},
+        "expires_at": {"type": ["string", "null"], "format": "date-time"},
+        "max_uses": {"type": ["integer", "null"], "minimum": 1, "maximum": 1000},
+        "uses_delta": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Use-count effect of this record: 1 on a use, 0 on every other rule event; replay sums deltas into uses_used."},
+        "send_exception": {"oneOf": [{"$ref": "#/$defs/StandingRuleSendException"}, {"type": "null"}]},
+        "actor": {"type": ["string", "null"], "description": "created_by, edited_by or revoked_by from the rules log."},
+        "decision_id": {"type": ["string", "null"]},
+        "patch": {"oneOf": [{"$ref": "#/$defs/StandingRulePatch"}, {"type": "null"}]},
+        "reason_code": {"type": ["string", "null"]},
+        "message": {"type": ["string", "null"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"event": {"const": "created"}}, "required": ["event"]},
+          "then": {"required": ["action_class", "scope", "expires_at", "max_uses"], "properties": {"rule_id": {"type": "string", "minLength": 1}, "action_class": {"type": "string"}, "scope": {"$ref": "#/$defs/StandingRuleScope"}, "expires_at": {"type": "string"}, "max_uses": {"type": "integer"}, "uses_delta": {"const": 0}}}
+        },
+        {
+          "if": {"properties": {"event": {"const": "edited"}}, "required": ["event"]},
+          "then": {"required": ["scope", "expires_at", "max_uses", "patch"], "properties": {"rule_id": {"type": "string", "minLength": 1}, "scope": {"$ref": "#/$defs/StandingRuleScope"}, "expires_at": {"type": "string"}, "max_uses": {"type": "integer"}, "patch": {"$ref": "#/$defs/StandingRulePatch"}, "uses_delta": {"const": 0}}}
+        },
+        {"if": {"properties": {"event": {"const": "used"}}, "required": ["event"]}, "then": {"required": ["decision_id"], "properties": {"rule_id": {"type": "string", "minLength": 1}, "decision_id": {"type": "string", "minLength": 1}, "uses_delta": {"const": 1}}}},
+        {"if": {"properties": {"event": {"const": "revoked"}}, "required": ["event"]}, "then": {"properties": {"rule_id": {"type": "string", "minLength": 1}, "uses_delta": {"const": 0}}}},
+        {"if": {"properties": {"event": {"const": "refused"}}, "required": ["event"]}, "then": {"required": ["reason_code", "message"], "properties": {"rule_id": {"type": "null"}, "reason_code": {"type": "string"}, "message": {"type": "string"}, "uses_delta": {"const": 0}}}}
+      ]
+    },
+    "RoutingNeeds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tools", "structured_outputs", "min_context", "modality", "streaming"],
+      "properties": {"tools": {"type": "boolean"}, "structured_outputs": {"type": "boolean"}, "min_context": {"type": ["integer", "null"], "minimum": 0}, "modality": {"type": ["string", "null"]}, "streaming": {"type": "boolean"}}
+    },
+    "RoutingDecisionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision", "rule_id", "reason", "difficulty", "tier", "sticky", "provider", "provider_kind", "model", "variant", "zdr", "zdr_scope", "zdr_excludes", "zdr_note", "fallback_chain", "fallback_triggers", "fallback_skipped", "routing_object", "needs", "price_source", "metadata_source", "model_fetched_at", "pinned_note", "reasoning_effort", "assembly"],
+      "properties": {
+        "decision": {"type": "string", "const": "routed"},
+        "rule_id": {"type": "string"},
+        "reason": {"type": "string"},
+        "difficulty": {"type": "string", "enum": ["trivial", "standard", "hard"]},
+        "tier": {"type": "string", "enum": ["frontier", "balanced", "cheap", "local"]},
+        "sticky": {"type": "boolean"},
+        "provider": {"type": "string"},
+        "provider_kind": {"type": "string", "enum": ["anthropic", "openai", "openrouter", "ollama", "lmstudio", "local", "other"]},
+        "model": {"type": "string"},
+        "variant": {"type": ["string", "null"]},
+        "zdr": {"type": "boolean"},
+        "zdr_scope": {"type": ["string", "null"]},
+        "zdr_excludes": {"type": ["array", "null"], "items": {"type": "string"}},
+        "zdr_note": {"type": ["string", "null"]},
+        "fallback_chain": {"type": "array", "items": {"type": "string"}},
+        "fallback_triggers": {"type": "array", "items": {"type": "string", "enum": ["outage", "rate_limit", "context_error"]}},
+        "fallback_skipped": {"type": "array", "items": {"type": "string"}},
+        "routing_object": {"oneOf": [{"type": "object", "additionalProperties": true}, {"type": "null"}]},
+        "needs": {"$ref": "#/$defs/RoutingNeeds"},
+        "price_source": {"type": "string", "enum": ["provider_models_api", "provider_rate_sheet", "pinned"]},
+        "metadata_source": {"type": "string", "enum": ["live", "pinned"]},
+        "model_fetched_at": {"type": ["string", "null"], "format": "date-time"},
+        "pinned_note": {"type": ["string", "null"]},
+        "reasoning_effort": {"type": ["string", "null"]},
+        "assembly": {"$ref": "#/$defs/RoutingAssembly"}
+      }
+    },
+    "RoutingFallbackPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "trigger", "fallback_index", "first_choice", "from_model", "to_model"],
+      "properties": {"reason": {"type": "string"}, "trigger": {"type": "string", "enum": ["outage", "rate_limit", "context_error", "other"]}, "fallback_index": {"type": "integer", "minimum": 1}, "first_choice": {"type": "string"}, "from_model": {"type": "string"}, "to_model": {"type": "string"}}
+    },
+    "RoutingFallbackServedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fallback_index", "first_choice", "model", "served_model", "serving_endpoint", "generation_id"],
+      "properties": {"fallback_index": {"type": "integer", "minimum": 1}, "first_choice": {"type": "string"}, "model": {"type": "string"}, "served_model": {"type": "string"}, "serving_endpoint": {"type": ["string", "null"]}, "generation_id": {"type": ["string", "null"]}}
+    },
+    "StandingRuleEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event_id", "schema_version", "store_seq", "type", "occurred_at", "recorded_at", "source", "payload"],
+      "properties": {
+        "event_id": {"type": "string", "minLength": 1},
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0"], "description": "1.0.0 and 1.1.0 records predate the v1.2 amendment and remain valid; new records are written 1.2.0."},
+        "store_seq": {"type": "integer", "minimum": 1},
+        "run_id": {"type": "string", "minLength": 1},
+        "run_seq": {"type": "integer", "minimum": 1},
+        "session_id": {"type": ["string", "null"]},
+        "type": {"const": "standing_rule"},
+        "occurred_at": {"type": "string", "format": "date-time"},
+        "recorded_at": {"type": "string", "format": "date-time"},
+        "source": {"$ref": "#/$defs/Source"},
+        "payload": {"$ref": "#/$defs/StandingRulePayload"}
+      },
+      "allOf": [{"if": {"required": ["run_id"]}, "then": {"required": ["run_seq"]}}, {"if": {"required": ["run_seq"]}, "then": {"required": ["run_id"]}}, {"if": {"properties": {"payload": {"properties": {"event": {"const": "used"}}, "required": ["event"]}}, "required": ["payload"]}, "then": {"required": ["run_id", "run_seq"]}}]
     },
     "Envelope": {
       "type": "object",
       "additionalProperties": false,
       "required": ["event_id", "schema_version", "store_seq", "run_id", "run_seq", "session_id", "type", "occurred_at", "recorded_at", "source", "payload"],
       "properties": {
-        "event_id": { "type": "string", "minLength": 1 },
-        "schema_version": { "type": "string", "enum": ["1.0.0", "1.1.0"], "description": "1.0.0 records predate the v1.1 amendment and remain valid; new records are written 1.1.0." },
-        "store_seq": { "type": "integer", "minimum": 1 },
-        "run_id": { "type": "string" },
-        "run_seq": { "type": "integer", "minimum": 1 },
-        "session_id": { "type": ["string", "null"] },
-        "type": { "type": "string", "enum": ["run.started", "tool.proposed", "approval.requested", "approval.decided", "tool.executed", "receipt.stored", "budget.tick", "run.ended", "run.interrupted", "policy.decision", "approval.expired", "approval.withdrawn"] },
-        "occurred_at": { "type": "string", "format": "date-time" },
-        "recorded_at": { "type": "string", "format": "date-time" },
-        "source": { "$ref": "#/$defs/Source" },
-        "payload": { "type": "object", "additionalProperties": true }
+        "event_id": {"type": "string", "minLength": 1},
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0"], "description": "1.0.0 and 1.1.0 records predate the v1.2 amendment and remain valid; new records are written 1.2.0."},
+        "store_seq": {"type": "integer", "minimum": 1},
+        "run_id": {"type": "string"},
+        "run_seq": {"type": "integer", "minimum": 1},
+        "session_id": {"type": ["string", "null"]},
+        "type": {"type": "string", "enum": ["run.started", "tool.proposed", "approval.requested", "approval.decided", "tool.executed", "receipt.stored", "budget.tick", "run.ended", "run.interrupted", "policy.decision", "approval.expired", "approval.withdrawn", "standing_rule", "routing.decision", "routing.fallback", "routing.fallback_served", "cache.measurement"]},
+        "occurred_at": {"type": "string", "format": "date-time"},
+        "recorded_at": {"type": "string", "format": "date-time"},
+        "source": {"$ref": "#/$defs/Source"},
+        "payload": {"type": "object", "additionalProperties": true}
       }
     },
-    "RunStartedEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "run.started" }, "payload": { "$ref": "#/$defs/RunStartedPayload" } } }
-      ]
-    },
-    "ToolProposedEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "tool.proposed" }, "payload": { "$ref": "#/$defs/ToolProposedPayload" } } }
-      ]
-    },
-    "ApprovalRequestedEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "approval.requested" }, "payload": { "$ref": "#/$defs/ApprovalRequestedPayload" } } }
-      ]
-    },
-    "ApprovalDecidedEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "approval.decided" }, "payload": { "$ref": "#/$defs/ApprovalDecidedPayload" } } }
-      ]
-    },
-    "ToolExecutedEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "tool.executed" }, "payload": { "$ref": "#/$defs/ToolExecutedPayload" } } }
-      ]
-    },
-    "ReceiptStoredEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "receipt.stored" }, "payload": { "$ref": "#/$defs/ReceiptStoredPayload" } } }
-      ]
-    },
-    "BudgetTickEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "budget.tick" }, "payload": { "$ref": "#/$defs/BudgetTickPayload" } } }
-      ]
-    },
-    "RunEndedEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "run.ended" }, "payload": { "$ref": "#/$defs/RunEndedPayload" } } }
-      ]
-    },
-    "RunInterruptedEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "run.interrupted" }, "payload": { "$ref": "#/$defs/RunInterruptedPayload" } } }
-      ]
-    },
-    "PolicyDecisionEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "policy.decision" }, "payload": { "$ref": "#/$defs/PolicyDecisionPayload" } } }
-      ]
-    },
-    "ApprovalExpiredEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "approval.expired" }, "payload": { "$ref": "#/$defs/ApprovalExpiredPayload" } } }
-      ]
-    },
-    "ApprovalWithdrawnEvent": {
-      "allOf": [
-        { "$ref": "#/$defs/Envelope" },
-        { "properties": { "type": { "const": "approval.withdrawn" }, "payload": { "$ref": "#/$defs/ApprovalWithdrawnPayload" } } }
-      ]
-    },
+    "RunStartedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "run.started"}, "payload": {"$ref": "#/$defs/RunStartedPayload"}}}]},
+    "ToolProposedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "tool.proposed"}, "payload": {"$ref": "#/$defs/ToolProposedPayload"}}}]},
+    "ApprovalRequestedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "approval.requested"}, "payload": {"$ref": "#/$defs/ApprovalRequestedPayload"}}}]},
+    "ApprovalDecidedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "approval.decided"}, "payload": {"$ref": "#/$defs/ApprovalDecidedPayload"}}}]},
+    "ToolExecutedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "tool.executed"}, "payload": {"$ref": "#/$defs/ToolExecutedPayload"}}}]},
+    "ReceiptStoredEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "receipt.stored"}, "payload": {"$ref": "#/$defs/ReceiptStoredPayload"}}}]},
+    "BudgetTickEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "budget.tick"}, "payload": {"$ref": "#/$defs/BudgetTickPayload"}}}]},
+    "RunEndedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "run.ended"}, "payload": {"$ref": "#/$defs/RunEndedPayload"}}}]},
+    "RunInterruptedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "run.interrupted"}, "payload": {"$ref": "#/$defs/RunInterruptedPayload"}}}]},
+    "PolicyDecisionEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "policy.decision"}, "payload": {"$ref": "#/$defs/PolicyDecisionPayload"}}}]},
+    "ApprovalExpiredEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "approval.expired"}, "payload": {"$ref": "#/$defs/ApprovalExpiredPayload"}}}]},
+    "ApprovalWithdrawnEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "approval.withdrawn"}, "payload": {"$ref": "#/$defs/ApprovalWithdrawnPayload"}}}]},
+    "RoutingDecisionEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "routing.decision"}, "payload": {"$ref": "#/$defs/RoutingDecisionPayload"}}}]},
+    "RoutingFallbackEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "routing.fallback"}, "payload": {"$ref": "#/$defs/RoutingFallbackPayload"}}}]},
+    "RoutingFallbackServedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "routing.fallback_served"}, "payload": {"$ref": "#/$defs/RoutingFallbackServedPayload"}}}]},
     "UnmappedRecord": {
       "type": "object",
       "additionalProperties": false,
       "required": ["schema_version", "store_seq", "record_kind", "source", "reason", "raw", "mapped", "recorded_at"],
       "properties": {
-        "schema_version": { "type": "string", "enum": ["1.0.0", "1.1.0"], "description": "1.0.0 records predate the v1.1 amendment and remain valid; new records are written 1.1.0." },
-        "store_seq": { "type": "integer", "minimum": 1 },
-        "run_id": { "type": "string" },
-        "run_seq": { "type": "integer", "minimum": 1 },
-        "session_id": { "type": ["string", "null"] },
-        "record_kind": { "type": "string", "const": "unmapped" },
-        "source": { "type": "string" },
-        "reason": { "type": "string", "minLength": 1 },
-        "raw": { "type": "object", "additionalProperties": true },
-        "mapped": { "type": "boolean", "const": false },
-        "recorded_at": { "type": "string", "format": "date-time" }
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0"], "description": "1.0.0 and 1.1.0 records predate the v1.2 amendment and remain valid; new records are written 1.2.0."},
+        "store_seq": {"type": "integer", "minimum": 1},
+        "run_id": {"type": "string"},
+        "run_seq": {"type": "integer", "minimum": 1},
+        "session_id": {"type": ["string", "null"]},
+        "record_kind": {"type": "string", "const": "unmapped"},
+        "source": {"type": "string"},
+        "reason": {"type": "string", "minLength": 1},
+        "raw": {"type": "object", "additionalProperties": true},
+        "mapped": {"type": "boolean", "const": false},
+        "recorded_at": {"type": "string", "format": "date-time"}
       },
-      "anyOf": [
-        { "required": ["run_id", "run_seq"] },
-        { "required": ["session_id"], "properties": { "session_id": { "type": "string", "minLength": 1 } } }
-      ],
-      "allOf": [
-        { "if": { "required": ["run_id"] }, "then": { "required": ["run_seq"] } }
-      ]
+      "anyOf": [{"required": ["run_id", "run_seq"]}, {"required": ["session_id"], "properties": {"session_id": {"type": "string", "minLength": 1}}}],
+      "allOf": [{"if": {"required": ["run_id"]}, "then": {"required": ["run_seq"]}}]
     },
     "Record": {
       "oneOf": [
-        { "$ref": "#/$defs/RunStartedEvent" },
-        { "$ref": "#/$defs/ToolProposedEvent" },
-        { "$ref": "#/$defs/ApprovalRequestedEvent" },
-        { "$ref": "#/$defs/ApprovalDecidedEvent" },
-        { "$ref": "#/$defs/ToolExecutedEvent" },
-        { "$ref": "#/$defs/ReceiptStoredEvent" },
-        { "$ref": "#/$defs/BudgetTickEvent" },
-        { "$ref": "#/$defs/RunEndedEvent" },
-        { "$ref": "#/$defs/RunInterruptedEvent" },
-        { "$ref": "#/$defs/PolicyDecisionEvent" },
-        { "$ref": "#/$defs/ApprovalExpiredEvent" },
-        { "$ref": "#/$defs/ApprovalWithdrawnEvent" },
-        { "$ref": "#/$defs/UnmappedRecord" }
+        {"$ref": "#/$defs/RunStartedEvent"},
+        {"$ref": "#/$defs/ToolProposedEvent"},
+        {"$ref": "#/$defs/ApprovalRequestedEvent"},
+        {"$ref": "#/$defs/ApprovalDecidedEvent"},
+        {"$ref": "#/$defs/ToolExecutedEvent"},
+        {"$ref": "#/$defs/ReceiptStoredEvent"},
+        {"$ref": "#/$defs/BudgetTickEvent"},
+        {"$ref": "#/$defs/RunEndedEvent"},
+        {"$ref": "#/$defs/RunInterruptedEvent"},
+        {"$ref": "#/$defs/PolicyDecisionEvent"},
+        {"$ref": "#/$defs/ApprovalExpiredEvent"},
+        {"$ref": "#/$defs/ApprovalWithdrawnEvent"},
+        {"$ref": "#/$defs/StandingRuleEvent"},
+        {"$ref": "#/$defs/RoutingDecisionEvent"},
+        {"$ref": "#/$defs/RoutingFallbackEvent"},
+        {"$ref": "#/$defs/RoutingFallbackServedEvent"},
+        {"$ref": "#/$defs/CacheMeasurementEvent"},
+        {"$ref": "#/$defs/UnmappedRecord"}
       ]
-    }
+    },
+    "RoutingAssembly": {"type": "object", "additionalProperties": false, "required": ["stable_layers", "volatile_context_layers"], "properties": {"stable_layers": {"type": "array", "items": {"type": "string", "enum": ["system", "memory", "skills"]}}, "volatile_context_layers": {"type": "integer", "minimum": 0}}},
+    "CacheMeasurementPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model", "generation_id", "serving_endpoint", "mechanism", "prefix_layers", "prefix_bytes", "prefix_sha256", "cache_read_state", "cache_read_tokens", "cache_read_field", "cache_rate_per_token", "unpriced_cache_tokens"],
+      "properties": {
+        "provider": {"type": "string"},
+        "model": {"type": "string"},
+        "generation_id": {"type": ["string", "null"]},
+        "serving_endpoint": {"type": ["string", "null"]},
+        "mechanism": {"type": "string", "enum": ["explicit", "implicit", "pass_through", "none"]},
+        "prefix_layers": {"type": "array", "items": {"type": "string", "enum": ["system", "memory", "skills"]}},
+        "prefix_bytes": {"type": "integer", "minimum": 0},
+        "prefix_sha256": {"type": "string", "minLength": 64, "maxLength": 64},
+        "cache_read_state": {"type": "string", "enum": ["measured", "unavailable"]},
+        "cache_read_tokens": {"type": ["integer", "null"], "minimum": 0},
+        "cache_read_field": {"type": ["string", "null"]},
+        "cache_rate_per_token": {"type": ["number", "null"], "minimum": 0},
+        "unpriced_cache_tokens": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "CacheMeasurementEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "cache.measurement"}, "payload": {"$ref": "#/$defs/CacheMeasurementPayload"}}}]}
   }
 }

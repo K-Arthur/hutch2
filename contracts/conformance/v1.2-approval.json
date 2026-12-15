@@ -1,0 +1,51 @@
+[
+  {
+    "id": "hutch-approval-send",
+    "run_id": "run-s0.3-send",
+    "state": "pending",
+    "action": { "class": "send", "tool": "http_request" },
+    "target": { "kind": "url", "value": "http://127.0.0.1:8080/send" },
+    "command": "POST http://127.0.0.1:8080/send",
+    "summary": "send a message",
+    "summary_truncated": false,
+    "cost_so_far": { "known": true, "amount_usd": 0.0001240772, "basis": "hutch_computed" },
+    "source": {
+      "backend": "zeroclaw",
+      "source_approval_id": "approval-send",
+      "correlated_tool_call_id": null,
+      "correlation": "sequence"
+    },
+    "options": [
+      { "decision": "approve_once", "label": "Approve once" },
+      { "decision": "approve_class", "label": "Always allow this class" },
+      { "decision": "deny", "label": "Deny" }
+    ],
+    "requested_at": "2026-12-13T12:00:01.000Z",
+    "expires_at": "2026-12-13T12:05:01.000Z",
+    "policy_reason": "park_new_consequential_action",
+    "decision_id": "policy-decision-send"
+  },
+  {
+    "id": "approval-legacy",
+    "run_id": "run-s0.4-t2",
+    "state": "pending",
+    "action": { "class": "network", "tool": "http_request" },
+    "target": { "kind": "url", "value": "http://127.0.0.1:8080/legacy" },
+    "command": null,
+    "summary": "legacy record",
+    "summary_truncated": false,
+    "cost_so_far": { "known": true, "amount_usd": 0.0001240772, "basis": "hutch_computed" },
+    "source": {
+      "backend": "zeroclaw",
+      "source_approval_id": "approval-legacy",
+      "correlated_tool_call_id": null,
+      "correlation": "sequence"
+    },
+    "options": [
+      { "decision": "approve_once", "label": "Approve once" },
+      { "decision": "deny", "label": "Deny" }
+    ],
+    "requested_at": "2026-12-11T13:15:38.000Z",
+    "expires_at": "2026-12-11T14:15:38.000Z"
+  }
+]

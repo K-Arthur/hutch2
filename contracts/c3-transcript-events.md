@@ -1,6 +1,6 @@
-# C3 — Transcript event contract (v1.1)
+# C3 — Transcript event contract (v1.2)
 
-Status: v1.1, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
+Status: v1.2, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
 Owner: Lane A. Consumers: transcript store (S1.4), policy engine, approvals
 service, clients, spend rollups.
 
@@ -13,11 +13,13 @@ has required fields; a record that cannot be mapped is written as an explicit
 
 The event types are fixed: `run.started`, `tool.proposed`, `approval.requested`,
 `approval.decided`, `tool.executed`, `receipt.stored`, `budget.tick`,
-`run.ended`, and the v1.1 additions `run.interrupted`, `policy.decision`,
-`approval.expired` and `approval.withdrawn`. Adding an event type, or a required
-field to one, is a contract change. Migrations are additive: a new field is
-optional with a documented default, and a reader must ignore fields it does not
-know. A `1.0.0` record remains valid; new writers write `schema_version: 1.1.0`.
+`run.ended`, the v1.1 additions `run.interrupted`, `policy.decision`,
+`approval.expired` and `approval.withdrawn`, and the v1.2 additions
+`standing_rule`, `routing.decision`, `routing.fallback`,
+`routing.fallback_served` and `cache.measurement`. Adding an event type, or a required field to one, is
+a contract change. Migrations are additive: a new field is optional with a
+documented default, and a reader must ignore fields it does not know. `1.0.0`
+and `1.1.0` records remain valid; new writers write `schema_version: 1.2.0`.
 
 ## Why JSON Schema
 
@@ -28,19 +30,23 @@ event or one explicit unmapped record.
 
 ## The envelope
 
-Every event carries:
+Every run-scoped event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0` on records written before the v1.1 amendment and
-  `1.1.0` on new records; a reader accepts both.
+- `schema_version`: `1.0.0` or `1.1.0` on records written before the v1.2
+  amendment and `1.2.0` on new records; a reader accepts all three.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
-- `type`: one of the twelve event types.
+- `type`: one of the seventeen event types.
 - `occurred_at` and `recorded_at`: source time and store time.
 - `source`: `kind` (`acp`, `zeroclaw_ledger`, `hutch`, `client`, `provider`),
   a source `ref`, and the source sequence or direction when known.
 - `payload`: the type-specific shape below.
+
+Store-scoped `standing_rule` events carry the same fields except `run_id`,
+`run_seq` and `session_id`, which are present only when the rule change belongs
+to a run; a `used` record always carries `run_id` and `run_seq`.
 
 Hutch mints the run id. ACP has no run object, so the daemon binds the run to the
 backend session id plus turn number (S0.2, S0.5). The store never invents a
@@ -64,6 +70,11 @@ vs `session/close`) are mapped by the daemon, not encoded in C3.
 | `policy.decision` | decision (the C2 `PolicyDecision`, embedded verbatim), approval_id |
 | `approval.expired` | approval_id, state (`expired`), reason |
 | `approval.withdrawn` | approval_id, state (`withdrawn`), reason |
+| `standing_rule` | event (`created`, `edited`, `used`, `revoked`, `refused`), rule_id, uses_delta; created/edited carry action_class, scope, expires_at, max_uses and send_exception, used carries decision_id, edited carries patch, revoked carries actor, refused carries reason_code and message |
+| `routing.decision` | decision (`routed`), rule_id, reason, difficulty, tier, sticky, provider, provider_kind, model, variant, zdr, zdr_scope, zdr_excludes, zdr_note, fallback_chain, fallback_triggers, fallback_skipped, routing_object, needs, price_source, metadata_source, model_fetched_at, pinned_note, assembly (stable layers, volatile context count), reasoning_effort |
+| `routing.fallback` | reason, trigger, fallback_index, first_choice, from_model, to_model |
+| `routing.fallback_served` | fallback_index, first_choice, model, served_model, serving_endpoint, generation_id |
+| `cache.measurement` | provider, model, generation_id, serving_endpoint, mechanism, prefix_layers, prefix_bytes, prefix_sha256, cache_read_state, cache_read_tokens, cache_read_field, cache_rate_per_token, unpriced_cache_tokens |
 
 `run.ended` is the terminal event. A cancel acknowledgement is not completion:
 the run ends only when the original prompt response is stored (S0.2). The
@@ -131,6 +142,62 @@ imported record whose source carried no expiry uses the replay context's
 `approval_timeout_seconds` added to `occurred_at`; the S0.4 fixture's value is
 3600 seconds. C1's rule stands: that 3600 s source bound is a replay
 reconstruction, not the product approval timeout.
+
+## Standing-rule records
+
+`standing_rule` makes the S1.6 rule lifecycle a first-class record instead of
+state living only in the append-only `standing_rules.jsonl` file. It mirrors the
+five rule-log events: `created`, `edited`, `used`, `revoked` and `refused`. The
+payload carries the rule id, `action_class`, scope, `expires_at`, `max_uses`,
+the `send_exception` where one exists, the actor (`created_by`, `edited_by` or
+`revoked_by`), and the use-count effect (`uses_delta`: `1` on a use, `0` on
+every other event; replay sums deltas into `uses_used`). An `edited` record also
+carries the resulting scope/expiry/max uses and the patch that produced them; a
+`used` record carries the run-scoped `decision_id`; a `refused` record has a
+`null` `rule_id`, the attempted spec fields and its `reason_code` and
+`message`. A rule-allowed action still records its `policy.decision`
+(`allowed_by_standing_rule`, matched rule id); the `used` record is the
+lifecycle count beside it, not a replacement.
+
+Creation and use may be tied to a run (`run_id` and `run_seq` present; `used`
+always is); edits, revocations and refusals happen outside a run and are
+store-scoped. Before v1.2, rule state lives in S1.6's rules file; existing rules
+file state is not rewritten by this amendment. The daemon follow-up named in the
+amendment PR owns writing these records from landing and any later backfill.
+
+## Routing and fallback records
+
+S1.7 records routing decisions and fallback servings as explicit `hutch:router`
+unmapped records because v1.1 had no types for them. `routing.decision` now
+carries the chosen route: provider, model, rule id and reason, difficulty, tier,
+sticky pin, variant, ZDR scope/excludes/note, fallback chain/triggers/skipped,
+the effective routing object, capability needs, pricing and metadata source,
+pinned note, the prompt-assembly summary (stable layers in order and volatile
+context count) and reasoning effort. `routing.fallback` carries the fallback
+trigger (`outage`, `rate_limit`, `context_error`, or `other`), index, first
+choice, the failing model and the next model. `routing.fallback_served` carries
+the serving model (`served_model`) and `serving_endpoint` plus the attempted
+model, fallback index, first choice and generation id. `budget.tick.cost.model`
+continues to name the actual serving model while `run.started.model` stays the
+first choice. The `hutch:router` unmapped records written before this amendment
+remain valid history; new writes are governed by these event types.
+
+## Cache measurement records
+
+S1.8 records prompt-cache measurement as a `hutch:router` unmapped record
+(`prompt cache measurement`) because v1.1 had no event type for it.
+`cache.measurement` carries the same fields: provider and serving model,
+generation id and serving endpoint, mechanism (`explicit`, `implicit`,
+`pass_through`, `none`), the stable prefix layer names, byte size and SHA-256,
+and the measurement itself. `cache_read_state` is `measured` or `unavailable`;
+`cache_read_tokens`, `cache_read_field`, `cache_rate_per_token` and
+`unpriced_cache_tokens` are nullable, so a missing provider field or missing
+cache rate stays unknown, never a fabricated zero. `budget.tick.cost` keeps its
+integer `cached_input_tokens` (measured zero is `0`; when the provider omitted
+the field S1.8 stores `0` and the measurement record names `unavailable`) while
+cache pricing stays in the cost record. Pre-v1.2 unmapped cache measurement
+records remain valid history; the S1.8 follow-up named in the amendment PR
+writes the first-class event.
 
 ## One receipt shape, two source forms
 
@@ -213,10 +280,12 @@ field, remove a required field, or reorder existing `store_seq` values.
 
 ## Change rules
 
-C3 is versioned `1.1.0`. The v1.1 amendment is additive: four new event types,
+C3 is versioned `1.2.0`. The v1.1 amendment is additive: four new event types,
 three optional approval fields, two optional tool-argument fields and the
-session-scoped unmapped form. Existing `1.0.0` records remain valid. A further
-change needs a PR note, a version bump and the board told. The event-type set,
-the receipt shape, the sequence join and the cost record's required fields are
-the parts a reader may rely on; changing any of them is a major change with a
-migration note.
+session-scoped unmapped form. The v1.2 amendment adds `standing_rule`,
+`routing.decision`, `routing.fallback`, `routing.fallback_served` and
+`cache.measurement`, extends the accepted `schema_version` enum to `1.2.0` for
+new writes, and leaves `1.0.0` and `1.1.0` records valid. A further change needs a PR note, a version
+bump and the board told. The event-type set, the receipt shape, the sequence
+join and the cost record's required fields are the parts a reader may rely on;
+changing any of them is a major change with a migration note.
