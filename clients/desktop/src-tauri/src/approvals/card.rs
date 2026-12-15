@@ -18,7 +18,7 @@ pub fn build_card(approval: &Value, detail: &Value, settings: &Settings) -> Resu
     let policy = policy_decision(policy_event);
     let options = options(payload, policy);
     let options_present = options_present(payload, policy);
-    let policy_reason = policy_reason_for(&fields, policy);
+    let policy_reason = policy_reason_for(&fields);
     let cost = cost::summarize(detail);
     let tool_proposed = records::find_tool_proposed(detail, approval_id, request_event);
     let run_started = records::find_run_started(detail);
@@ -73,11 +73,8 @@ fn state_of(approval: &Value) -> &str {
         .unwrap_or("pending")
 }
 
-fn policy_reason_for(fields: &Fields, policy: Option<&Value>) -> Option<String> {
-    fields
-        .policy_reason
-        .clone()
-        .or_else(|| policy.and_then(|decision| records::text(decision, "reason_code")))
+fn policy_reason_for(fields: &Fields) -> Option<String> {
+    fields.policy_reason.clone()
 }
 
 fn build_what(
@@ -196,8 +193,8 @@ impl Fields {
                 .get("summary_truncated")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
-            policy_reason: records::text(payload, "policy_reason"),
-            decision_id: records::text(payload, "decision_id"),
+            policy_reason: records::text(approval, "policy_reason"),
+            decision_id: records::text(approval, "decision_id"),
             requested_at: approval.get("requested_at").cloned().unwrap_or(Value::Null),
             expires_at: approval.get("expires_at").cloned().unwrap_or(Value::Null),
         }

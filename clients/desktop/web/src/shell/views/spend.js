@@ -204,7 +204,7 @@ function reconcileRow(label, result, fixture) {
 function renderReconciliation(spend) {
   const live = spend?.provider_reconciliation || {
     active: false,
-    reason: "S1.7 has not landed: no live provider usage is read or simulated.",
+    reason: "Live OpenRouter usage comparison is not wired in this build. The fixture preview below proves matched, mismatch and pending behaviour only.",
   };
   let liveBody;
   if (live.active === true && Array.isArray(live.records) && live.records.length) {
@@ -216,9 +216,9 @@ function renderReconciliation(spend) {
       .join("");
   } else {
     liveBody = `<div class="spend-inactive" data-reconcile-live="inactive">
-      <hutch-badge tone="neutral" label="Inactive until S1.7"></hutch-badge>
-      <p>Inactive until S1.7. ${escapeHtml(live.reason || "No live provider usage is read.")}</p>
-      <p class="spend-trace-note">Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed.</p>
+      <hutch-badge tone="neutral" label="Not live — fixture-proven only"></hutch-badge>
+      <p>Live comparison: not live. ${escapeHtml(live.reason || "No live provider usage is read.")}</p>
+      <p class="spend-trace-note">Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed. The fixture preview below is labelled fixture data, not live usage.</p>
     </div>`;
   }
   const fixtures = [...RECONCILIATION_FIXTURES, ...EXACT_RECONCILIATION_FIXTURES]
@@ -269,14 +269,22 @@ function renderKeyLimits(spend) {
   const live = spend?.provider_key_limits || {
     active: false,
     records: [],
-    reason: "S1.7 has not landed: no per-bot provisioning key records exist yet.",
+    reason: "The provider key limits route is unavailable.",
   };
   const records = Array.isArray(live.records) ? live.records : [];
-  const liveBody = records.length
-    ? keyLimitTable(records, false)
-    : `<p class="spend-inactive" data-key-limits-live="empty">No per-bot provisioning key limits recorded. ${escapeHtml(
-        live.reason || "S1.7 has not landed.",
-      )} Provider-side limits sit beside Hutch's caps as a backstop, never a replacement.</p>`;
+  let liveBody;
+  if (live.active === true && records.length) {
+    liveBody = `${keyLimitTable(records, false)}
+      <p class="spend-trace-note">From provider configuration records (${escapeHtml(
+        live.source || "/v1/providers/keys",
+      )}). A provider-side limit is a configured backstop beside Hutch's caps, not live usage.</p>`;
+  } else if (live.active === true) {
+    liveBody = `<p class="spend-inactive" data-key-limits-live="empty">No per-bot provisioning keys are configured. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement.</p>`;
+  } else {
+    liveBody = `<p class="spend-inactive" data-key-limits-live="unavailable">${escapeHtml(
+      live.reason || "The provider key limits route is unavailable.",
+    )}</p>`;
+  }
   const fixtureBody = `<div class="spend-fixture-preview" data-key-limit-fixtures data-fixture="true" data-fixture-note="${escapeHtml(
     FIXTURE_NOTE,
   )}">
@@ -287,7 +295,7 @@ function renderKeyLimits(spend) {
     ${keyLimitTable(KEY_LIMIT_FIXTURES, true)}
     <p class="spend-trace-note">Fixture data — not live. The key reference is visible; the key itself never appears here. Shaped like C4 bot_keys.</p>
   </div>`;
-  return panel("Provider key limits (S1.7)", `${liveBody}${fixtureBody}`);
+  return panel("Provider key limits", `${liveBody}${fixtureBody}`);
 }
 
 export function renderSpend(spend, error = "") {

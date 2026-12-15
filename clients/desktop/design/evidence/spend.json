@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-14 18:57:05 -0700",
+  "date": "2026-12-15 03:56:41 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
@@ -266,7 +266,8 @@
           "mismatch": "mismatch",
           "pending": "pending"
         },
-        "live_text": "Inactive until S1.7. S1.7 has not landed: no live provider usage is read or simulated.\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed.",
+        "live_text": "Live comparison: not live. Live OpenRouter usage comparison is not wired in this build. The fixture preview proves matched, mismatch and pending behaviour only.\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed. The fixture preview below is labelled fixture data, not live usage.",
+        "live_badge": "Not live \u2014 fixture-proven only",
         "mismatch_row": {
           "difference": "+$0.00007607",
           "fixture": "true",
@@ -320,7 +321,7 @@
       },
       "key_limits": {
         "fixture_text": "Fixture key limit \u2014 not live\n    \n    \n        default\n        keychain:hutch/openrouter/default\n        Provider limit $2.00000000\n        Enforced by provider\n        Hutch cap $0.50000000\n      \n    Fixture data \u2014 not live. The key reference is visible; the key itself never appears here. Shaped like C4 bot_keys.",
-        "live_text": "No per-bot provisioning key limits recorded. S1.7 has not landed: no per-bot provisioning key records exist yet. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement."
+        "live_text": "No per-bot provisioning keys are configured. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement."
       },
       "synthetic": {
         "empty": "No cost records",
@@ -342,19 +343,19 @@
     },
     "cap_loop": {
       "baseline": {
-        "decision_id": "policy-decision-1797299837263-2",
-        "request_id": "policy-request-1797299837263-1",
+        "decision_id": "policy-decision-1797332241155-2",
+        "request_id": "policy-request-1797332241155-1",
         "decision": "allow",
         "reason_code": "allowed_by_allowlist",
-        "explanation": "allowlisted path /tmp/hutch-s26-scratch-392203-1797299825313",
-        "decided_at": "2026-12-15T01:57:17Z",
+        "explanation": "allowlisted path /tmp/hutch-s26-scratch-740748-1797332200905",
+        "decided_at": "2026-12-15T10:57:21Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "allowlist",
           "id": "ws",
           "scope": {
             "kind": "path",
-            "value": "/tmp/hutch-s26-scratch-392203-1797299825313"
+            "value": "/tmp/hutch-s26-scratch-740748-1797332200905"
           }
         },
         "approval": null,
@@ -378,12 +379,12 @@
         "status": "Saved. The policy engine reads these caps on its next check; no daemon restart is needed."
       },
       "denied": {
-        "decision_id": "policy-decision-1797299838454-2",
-        "request_id": "policy-request-1797299838454-1",
+        "decision_id": "policy-decision-1797332242758-2",
+        "request_id": "policy-request-1797332242758-1",
         "decision": "deny",
         "reason_code": "denied_cap_exceeded",
         "explanation": "per_run_usd cap 0.0001 USD would be exceeded by a projected 0.0001240772 USD",
-        "decided_at": "2026-12-15T01:57:18Z",
+        "decided_at": "2026-12-15T10:57:22Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "cap",
@@ -404,12 +405,12 @@
         "seq": 37,
         "run_seq": 20,
         "decision": {
-          "decision_id": "policy-decision-1797299838454-2",
-          "request_id": "policy-request-1797299838454-1",
+          "decision_id": "policy-decision-1797332242758-2",
+          "request_id": "policy-request-1797332242758-1",
           "decision": "deny",
           "reason_code": "denied_cap_exceeded",
           "explanation": "per_run_usd cap 0.0001 USD would be exceeded by a projected 0.0001240772 USD",
-          "decided_at": "2026-12-15T01:57:18Z",
+          "decided_at": "2026-12-15T10:57:22Z",
           "policy_version": "1.0.0",
           "matched_rule": {
             "kind": "cap",
@@ -441,19 +442,19 @@
         "status": "Saved. The policy engine reads these caps on its next check; no daemon restart is needed."
       },
       "restored": {
-        "decision_id": "policy-decision-1797299839660-2",
-        "request_id": "policy-request-1797299839660-1",
+        "decision_id": "policy-decision-1797332244271-2",
+        "request_id": "policy-request-1797332244271-1",
         "decision": "allow",
         "reason_code": "allowed_by_allowlist",
-        "explanation": "allowlisted path /tmp/hutch-s26-scratch-392203-1797299825313",
-        "decided_at": "2026-12-15T01:57:19Z",
+        "explanation": "allowlisted path /tmp/hutch-s26-scratch-740748-1797332200905",
+        "decided_at": "2026-12-15T10:57:24Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "allowlist",
           "id": "ws",
           "scope": {
             "kind": "path",
-            "value": "/tmp/hutch-s26-scratch-392203-1797299825313"
+            "value": "/tmp/hutch-s26-scratch-740748-1797332200905"
           }
         },
         "approval": null,
@@ -467,19 +468,19 @@
         "seq": 38,
         "run_seq": 21,
         "decision": {
-          "decision_id": "policy-decision-1797299839660-2",
-          "request_id": "policy-request-1797299839660-1",
+          "decision_id": "policy-decision-1797332244271-2",
+          "request_id": "policy-request-1797332244271-1",
           "decision": "allow",
           "reason_code": "allowed_by_allowlist",
-          "explanation": "allowlisted path /tmp/hutch-s26-scratch-392203-1797299825313",
-          "decided_at": "2026-12-15T01:57:19Z",
+          "explanation": "allowlisted path /tmp/hutch-s26-scratch-740748-1797332200905",
+          "decided_at": "2026-12-15T10:57:24Z",
           "policy_version": "1.0.0",
           "matched_rule": {
             "kind": "allowlist",
             "id": "ws",
             "scope": {
               "kind": "path",
-              "value": "/tmp/hutch-s26-scratch-392203-1797299825313"
+              "value": "/tmp/hutch-s26-scratch-740748-1797332200905"
             }
           },
           "approval": null,
@@ -491,7 +492,7 @@
         }
       },
       "no_restart": {
-        "pid": 393021,
+        "pid": 740820,
         "alive": true
       },
       "policy_after": {
@@ -599,7 +600,15 @@
     },
     {
       "passed": true,
-      "message": "live reconciliation is visibly inactive"
+      "message": "live reconciliation is labelled fixture-proven only"
+    },
+    {
+      "passed": true,
+      "message": "live reconciliation says it is not live"
+    },
+    {
+      "passed": true,
+      "message": "live reconciliation has no stale S1.7 label"
     },
     {
       "passed": true,
@@ -611,11 +620,23 @@
     },
     {
       "passed": true,
+      "message": "key limits have no stale S1.7 label"
+    },
+    {
+      "passed": true,
       "message": "the live key-limit area invents no limit"
     },
     {
       "passed": true,
       "message": "the key-limit fixture is named fixture data"
+    },
+    {
+      "passed": true,
+      "message": "reconciliation payload has no stale S1.7 reason"
+    },
+    {
+      "passed": true,
+      "message": "reconciliation states that live comparison is not wired"
     },
     {
       "passed": true,

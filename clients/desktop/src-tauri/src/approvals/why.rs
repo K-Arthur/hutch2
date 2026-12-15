@@ -8,9 +8,9 @@ pub fn build(
     decision_id: Option<&str>,
     policy_event: Option<&Value>,
 ) -> Value {
-    let reason_code = policy
-        .and_then(|decision| records::text(decision, "reason_code"))
-        .or_else(|| policy_reason.map(str::to_string));
+    let reason_code = policy_reason
+        .map(str::to_string)
+        .or_else(|| policy.and_then(|decision| records::text(decision, "reason_code")));
     let explanation = policy.and_then(|decision| records::text(decision, "explanation"));
     let matched_rule = policy
         .and_then(|decision| decision.get("matched_rule"))
@@ -28,9 +28,9 @@ pub fn build(
         "effective_profile": effective_profile,
         "text": text,
         "missing": missing,
-        "policy_decision_id": policy
-            .and_then(|decision| records::text(decision, "decision_id"))
-            .or_else(|| decision_id.map(str::to_string)),
+        "policy_decision_id": decision_id.map(str::to_string).or_else(|| {
+            policy.and_then(|decision| records::text(decision, "decision_id"))
+        }),
         "source_record": policy_event.map(records::trace_ref).unwrap_or(Value::Null),
     })
 }

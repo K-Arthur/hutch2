@@ -1,0 +1,296 @@
+.settings-view hutch-panel {
+  display: block;
+  margin-bottom: var(--space-16);
+}
+
+.settings-section-copy,
+.settings-hint,
+.settings-status {
+  margin: var(--space-6) 0 0;
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.settings-hint {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.settings-status {
+  font: var(--font-meta);
+}
+
+.settings-status.error {
+  color: var(--color-error);
+}
+
+.settings-notice,
+.settings-result {
+  margin-top: var(--space-12);
+  padding: var(--space-10);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+  overflow-wrap: anywhere;
+}
+
+.settings-result {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.settings-provider-list {
+  display: grid;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
+}
+
+.settings-provider,
+.settings-memory-bot,
+.settings-memory-about {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-12);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised);
+}
+
+.settings-provider-head,
+.settings-memory-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.settings-memory-head {
+  justify-content: flex-start;
+}
+
+.settings-provider-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-provider-name {
+  color: var(--color-text-primary);
+  font: var(--font-label);
+}
+
+.settings-provider-kind {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.settings-kv {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+  gap: var(--space-8) var(--space-12);
+  align-items: start;
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+}
+
+.settings-kv > span:first-child {
+  color: var(--color-text-tertiary);
+}
+
+.settings-kv > span:last-child {
+  overflow-wrap: anywhere;
+}
+
+.settings-kv-list {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-12);
+}
+
+.settings-key-form {
+  display: grid;
+  gap: var(--space-10);
+  padding-top: var(--space-10);
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.settings-field {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.settings-field-inline {
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+  align-items: center;
+}
+
+.settings-field-label {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.settings-input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-8);
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--control-radius);
+  background: var(--color-surface-panel);
+  color: var(--color-text-primary);
+  font: var(--font-mono-meta);
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.settings-subscription {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+  margin-top: var(--space-12);
+  padding: var(--space-10);
+  border: var(--border-width) dashed var(--color-line-strong);
+  border-radius: var(--radius-8);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+}
+
+.settings-subscription > div {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.settings-subblock {
+  display: grid;
+  gap: var(--space-4);
+  font: var(--font-meta);
+}
+
+.settings-subtitle {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta-strong);
+}
+
+.settings-path-block {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-10);
+}
+
+.settings-path {
+  display: block;
+  padding: var(--space-8);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font: var(--font-mono-meta);
+  overflow-wrap: anywhere;
+}
+
+.settings-danger-copy {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-10);
+  padding: var(--space-10);
+  border: var(--border-width) solid var(--color-error);
+  border-radius: var(--radius-8);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+}
+
+.settings-danger-copy p {
+  margin: 0;
+}
+
+.settings-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
+}
+
+.settings-confirm-row .settings-field {
+  flex: 1 1 280px;
+}
+
+.settings-permission-list {
+  display: grid;
+  gap: var(--space-10);
+  margin: var(--space-12) 0 0;
+}
+
+.settings-permission-tier {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--space-10) var(--space-16);
+  padding-top: var(--space-10);
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.settings-permission-term {
+  color: var(--color-text-primary);
+  font: var(--font-label);
+}
+
+.settings-permission-detail {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.settings-permission-prose {
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-14);
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.settings-permission-prose p {
+  margin: 0;
+}
+
+.settings-memory-bots {
+  display: grid;
+  gap: var(--space-10);
+  margin-top: var(--space-10);
+}
+
+.settings-memory-about {
+  margin-top: var(--space-12);
+}
+
+.settings-private-chat {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-12);
+  padding: var(--space-10);
+  border: var(--border-width) dashed var(--color-line-strong);
+  border-radius: var(--radius-8);
+  color: var(--color-text-primary);
+  font: var(--font-meta);
+}
+
+.settings-private-chat p {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .settings-kv,
+  .settings-permission-tier,
+  .settings-field-inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

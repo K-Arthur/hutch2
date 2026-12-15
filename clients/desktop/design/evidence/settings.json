@@ -1,0 +1,1666 @@
+{
+  "date": "2026-12-15 04:05:42 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "scope": {
+    "app_data": "/tmp/hutch-s28-settings-756523-1797332742462/app-data",
+    "workspace": "/tmp/hutch-s28-workspace-756523-1797332742462",
+    "keychain_service": "hutch-s28-settings-756523-1797332742462",
+    "key_source": "existing OS keychain entry passed only through the process environment for the provider keys proof",
+    "export_read_back": "exported folder opened with Python stdlib only; no Hutch process or library"
+  },
+  "phases": {
+    "one": {
+      "details": {
+        "data_location": {
+          "app_data": "/tmp/hutch-s28-settings-756523-1797332742462/app-data",
+          "entries": [
+            {
+              "exists": true,
+              "key": "app_data",
+              "label": "Hutch app data",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data"
+            },
+            {
+              "exists": true,
+              "key": "transcript",
+              "label": "Transcripts",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/transcript"
+            },
+            {
+              "exists": true,
+              "key": "memory",
+              "label": "Memory",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory"
+            },
+            {
+              "exists": true,
+              "key": "bots",
+              "label": "Assistant configuration",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/bots"
+            },
+            {
+              "exists": true,
+              "key": "policy",
+              "label": "Policy and workspace",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/policy"
+            },
+            {
+              "exists": true,
+              "key": "providers",
+              "label": "Provider configuration",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/providers"
+            },
+            {
+              "exists": true,
+              "key": "desktop",
+              "label": "App settings",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/desktop"
+            },
+            {
+              "exists": false,
+              "key": "state",
+              "label": "Engine state",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/state"
+            },
+            {
+              "exists": false,
+              "key": "logs",
+              "label": "Logs",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/logs"
+            },
+            {
+              "exists": false,
+              "key": "zeroclaw",
+              "label": "Engine data",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/zeroclaw"
+            }
+          ],
+          "exists": true,
+          "workspace": "/tmp/hutch-s28-workspace-756523-1797332742462"
+        },
+        "delete_confirmation": "DELETE EVERYTHING",
+        "export": {
+          "count": 15,
+          "files": "README.txt, manifest.json, memory/README.txt, memory/about-you.md, memory/bots/mail.md, memory/bots/research.md, settings/bots/mail.json, settings/bots/research.json, settings/desktop/approvals-settings.json, settings/desktop/onboarding.json, settings/policy.json, settings/providers/openrouter.json, settings/router.json, transcripts/events.jsonl, transcripts/runs.md",
+          "path": "/tmp/hutch-s28-settings-756523-1797332742462/export-one/hutch-export-20261215-110544"
+        },
+        "keychain_service": "hutch-s28-settings-756523-1797332742462",
+        "memory": {
+          "about_you": {
+            "exists": true,
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/about-you.md",
+            "relative": "memory/about-you.md"
+          },
+          "bots": [
+            {
+              "bot_id": "default",
+              "bot_name": "Hutch",
+              "configured": false,
+              "exists": false,
+              "readers": [
+                "default"
+              ],
+              "relative": "memory/bots/default.md",
+              "shared_with": [],
+              "text": "Hutch default Own memory filememory/bots/default.md Who may read itRead by only this assistant (default; no shared_with grants) shared_with grantsnone"
+            },
+            {
+              "bot_id": "mail",
+              "bot_name": "Mail",
+              "configured": true,
+              "exists": true,
+              "readers": [
+                "mail"
+              ],
+              "relative": "memory/bots/mail.md",
+              "shared_with": [],
+              "text": "Mail mail Own memory filememory/bots/mail.md Who may read itRead by only this assistant (default; no shared_with grants) shared_with grantsnone"
+            },
+            {
+              "bot_id": "research",
+              "bot_name": "Research",
+              "configured": true,
+              "exists": true,
+              "readers": [
+                "research",
+                "mail"
+              ],
+              "relative": "memory/bots/research.md",
+              "shared_with": [
+                "mail"
+              ],
+              "text": "Research research Own memory filememory/bots/research.md Who may read itRead by this assistant and mail shared_with grantsmail"
+            }
+          ],
+          "intro": "The memory split is a privacy rule, not a filing preference: per-assistant memory is unread by other assistants unless you grant it. These are local files you can open and edit.",
+          "private_chat": {
+            "rule": "Private chats keep cost only, no content.",
+            "text": "Private chats keep cost only, no content. The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface."
+          }
+        },
+        "permissions": {
+          "barred": "Some classes never become a standing rule: pay, sign, delete, and any new send. A single action can still be approved. The class cannot be waved through.",
+          "barred_classes": [
+            "pay",
+            "sign",
+            "delete"
+          ],
+          "batching": "Low-risk parked items can be batched instead of interrupting. Each one keeps its full card one tap away.",
+          "intent_checker": "The intent checker is not built. The thread-reply exception above is designed but not cleared by it, so those sends still park.",
+          "intro": "Hutch sorts permissions into four tiers. They are enforced at run time. A permission profile can only narrow what the policy allows; it can never widen it.",
+          "thread_reply": "The one narrow exception is a reply inside a thread you have already sent in or approved a send in, to the same recipients only, with no attachment. It is still receipted and counted, and every such send still has to pass the intent checker. That checker is not built yet, so today these replies still park. If the recipients change or an attachment appears, the action parks as a new send.",
+          "tiers": [
+            {
+              "detail": "A read-only action in the profile\u2019s scope needs no approval. It still cannot cross a policy deny.",
+              "id": "reads_freely",
+              "term": "Reads freely",
+              "text": "Reads freely A read-only action in the profile\u2019s scope needs no approval. It still cannot cross a policy deny."
+            },
+            {
+              "detail": "A write parks for your decision unless a scoped standing rule already covers that class.",
+              "id": "writes_with_approval",
+              "term": "Writes with approval",
+              "text": "Writes with approval A write parks for your decision unless a scoped standing rule already covers that class."
+            },
+            {
+              "detail": "The action parks every time, even if an allowlist would allow it.",
+              "id": "always_parked",
+              "term": "Always parked",
+              "text": "Always parked The action parks every time, even if an allowlist would allow it."
+            },
+            {
+              "detail": "The action is denied outright. No approval and no rule can authorise it.",
+              "id": "never_allowed",
+              "term": "Never allowed",
+              "text": "Never allowed The action is denied outright. No approval and no rule can authorise it."
+            }
+          ]
+        },
+        "view_memory": {
+          "about_you": {
+            "bytes": 53,
+            "exists": true,
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/about-you.md",
+            "relative": "memory/about-you.md"
+          },
+          "available": true,
+          "bots": [
+            {
+              "bot_id": "default",
+              "bot_name": "Hutch",
+              "bytes": 0,
+              "configured": false,
+              "exists": false,
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/bots/default.md",
+              "readers": [
+                "default"
+              ],
+              "relative": "memory/bots/default.md",
+              "shared_with": []
+            },
+            {
+              "bot_id": "mail",
+              "bot_name": "Mail",
+              "bytes": 34,
+              "configured": true,
+              "exists": true,
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/bots/mail.md",
+              "readers": [
+                "mail"
+              ],
+              "relative": "memory/bots/mail.md",
+              "shared_with": []
+            },
+            {
+              "bot_id": "research",
+              "bot_name": "Research",
+              "bytes": 45,
+              "configured": true,
+              "exists": true,
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/bots/research.md",
+              "readers": [
+                "research",
+                "mail"
+              ],
+              "relative": "memory/bots/research.md",
+              "shared_with": [
+                "mail"
+              ]
+            }
+          ],
+          "memory_root": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory",
+          "private_chat": {
+            "availability": "The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface.",
+            "rule": "Private chats keep cost only, no content."
+          }
+        }
+      },
+      "export": {
+        "path": "/tmp/hutch-s28-settings-756523-1797332742462/export-one/hutch-export-20261215-110544",
+        "file_count": 15,
+        "files": [
+          "README.txt",
+          "manifest.json",
+          "memory/README.txt",
+          "memory/about-you.md",
+          "memory/bots/mail.md",
+          "memory/bots/research.md",
+          "settings/bots/mail.json",
+          "settings/bots/research.json",
+          "settings/desktop/approvals-settings.json",
+          "settings/desktop/onboarding.json",
+          "settings/policy.json",
+          "settings/providers/openrouter.json",
+          "settings/router.json",
+          "transcripts/events.jsonl",
+          "transcripts/runs.md"
+        ],
+        "counts": {
+          "files": 15,
+          "transcript_records": 35
+        },
+        "transcripts": {
+          "records": 35,
+          "runs": 3
+        },
+        "opened_by": "Python stdlib only; no Hutch process or library involved"
+      }
+    },
+    "two": {
+      "details": {
+        "data_location": {
+          "app_data": "/tmp/hutch-s28-settings-756523-1797332742462/app-data",
+          "entries": [
+            {
+              "exists": true,
+              "key": "app_data",
+              "label": "Hutch app data",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data"
+            },
+            {
+              "exists": true,
+              "key": "transcript",
+              "label": "Transcripts",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/transcript"
+            },
+            {
+              "exists": true,
+              "key": "memory",
+              "label": "Memory",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory"
+            },
+            {
+              "exists": true,
+              "key": "bots",
+              "label": "Assistant configuration",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/bots"
+            },
+            {
+              "exists": true,
+              "key": "policy",
+              "label": "Policy and workspace",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/policy"
+            },
+            {
+              "exists": true,
+              "key": "providers",
+              "label": "Provider configuration",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/providers"
+            },
+            {
+              "exists": true,
+              "key": "desktop",
+              "label": "App settings",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/desktop"
+            },
+            {
+              "exists": false,
+              "key": "state",
+              "label": "Engine state",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/state"
+            },
+            {
+              "exists": false,
+              "key": "logs",
+              "label": "Logs",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/logs"
+            },
+            {
+              "exists": false,
+              "key": "zeroclaw",
+              "label": "Engine data",
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/zeroclaw"
+            }
+          ],
+          "exists": true,
+          "workspace": "/tmp/hutch-s28-workspace-756523-1797332742462"
+        },
+        "delete_confirmation": "DELETE EVERYTHING",
+        "export": {
+          "count": 15,
+          "files": "README.txt, manifest.json, memory/README.txt, memory/about-you.md, memory/bots/mail.md, memory/bots/research.md, settings/bots/mail.json, settings/bots/research.json, settings/desktop/approvals-settings.json, settings/desktop/onboarding.json, settings/policy.json, settings/providers/openrouter.json, settings/router.json, transcripts/events.jsonl, transcripts/runs.md",
+          "path": "/tmp/hutch-s28-settings-756523-1797332742462/export-two/hutch-export-20261215-110545"
+        },
+        "keychain_service": "hutch-s28-settings-756523-1797332742462",
+        "memory": {
+          "about_you": {
+            "exists": true,
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/about-you.md",
+            "relative": "memory/about-you.md"
+          },
+          "bots": [
+            {
+              "bot_id": "default",
+              "bot_name": "Hutch",
+              "configured": false,
+              "exists": false,
+              "readers": [
+                "default"
+              ],
+              "relative": "memory/bots/default.md",
+              "shared_with": [],
+              "text": "Hutch default Own memory filememory/bots/default.md Who may read itRead by only this assistant (default; no shared_with grants) shared_with grantsnone"
+            },
+            {
+              "bot_id": "mail",
+              "bot_name": "Mail",
+              "configured": true,
+              "exists": true,
+              "readers": [
+                "mail",
+                "research"
+              ],
+              "relative": "memory/bots/mail.md",
+              "shared_with": [
+                "research"
+              ],
+              "text": "Mail mail Own memory filememory/bots/mail.md Who may read itRead by this assistant and research shared_with grantsresearch"
+            },
+            {
+              "bot_id": "research",
+              "bot_name": "Research",
+              "configured": true,
+              "exists": true,
+              "readers": [
+                "research"
+              ],
+              "relative": "memory/bots/research.md",
+              "shared_with": [],
+              "text": "Research research Own memory filememory/bots/research.md Who may read itRead by only this assistant (default; no shared_with grants) shared_with grantsnone"
+            }
+          ],
+          "intro": "The memory split is a privacy rule, not a filing preference: per-assistant memory is unread by other assistants unless you grant it. These are local files you can open and edit.",
+          "private_chat": {
+            "rule": "Private chats keep cost only, no content.",
+            "text": "Private chats keep cost only, no content. The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface."
+          }
+        },
+        "permissions": {
+          "barred": "Some classes never become a standing rule: pay, sign, delete, and any new send. A single action can still be approved. The class cannot be waved through.",
+          "barred_classes": [
+            "pay",
+            "sign",
+            "delete"
+          ],
+          "batching": "Low-risk parked items can be batched instead of interrupting. Each one keeps its full card one tap away.",
+          "intent_checker": "The intent checker is not built. The thread-reply exception above is designed but not cleared by it, so those sends still park.",
+          "intro": "Hutch sorts permissions into four tiers. They are enforced at run time. A permission profile can only narrow what the policy allows; it can never widen it.",
+          "thread_reply": "The one narrow exception is a reply inside a thread you have already sent in or approved a send in, to the same recipients only, with no attachment. It is still receipted and counted, and every such send still has to pass the intent checker. That checker is not built yet, so today these replies still park. If the recipients change or an attachment appears, the action parks as a new send.",
+          "tiers": [
+            {
+              "detail": "A read-only action in the profile\u2019s scope needs no approval. It still cannot cross a policy deny.",
+              "id": "reads_freely",
+              "term": "Reads freely",
+              "text": "Reads freely A read-only action in the profile\u2019s scope needs no approval. It still cannot cross a policy deny."
+            },
+            {
+              "detail": "A write parks for your decision unless a scoped standing rule already covers that class.",
+              "id": "writes_with_approval",
+              "term": "Writes with approval",
+              "text": "Writes with approval A write parks for your decision unless a scoped standing rule already covers that class."
+            },
+            {
+              "detail": "The action parks every time, even if an allowlist would allow it.",
+              "id": "always_parked",
+              "term": "Always parked",
+              "text": "Always parked The action parks every time, even if an allowlist would allow it."
+            },
+            {
+              "detail": "The action is denied outright. No approval and no rule can authorise it.",
+              "id": "never_allowed",
+              "term": "Never allowed",
+              "text": "Never allowed The action is denied outright. No approval and no rule can authorise it."
+            }
+          ]
+        },
+        "view_memory": {
+          "about_you": {
+            "bytes": 53,
+            "exists": true,
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/about-you.md",
+            "relative": "memory/about-you.md"
+          },
+          "available": true,
+          "bots": [
+            {
+              "bot_id": "default",
+              "bot_name": "Hutch",
+              "bytes": 0,
+              "configured": false,
+              "exists": false,
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/bots/default.md",
+              "readers": [
+                "default"
+              ],
+              "relative": "memory/bots/default.md",
+              "shared_with": []
+            },
+            {
+              "bot_id": "mail",
+              "bot_name": "Mail",
+              "bytes": 34,
+              "configured": true,
+              "exists": true,
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/bots/mail.md",
+              "readers": [
+                "mail",
+                "research"
+              ],
+              "relative": "memory/bots/mail.md",
+              "shared_with": [
+                "research"
+              ]
+            },
+            {
+              "bot_id": "research",
+              "bot_name": "Research",
+              "bytes": 56,
+              "configured": true,
+              "exists": true,
+              "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/bots/research.md",
+              "readers": [
+                "research"
+              ],
+              "relative": "memory/bots/research.md",
+              "shared_with": []
+            }
+          ],
+          "memory_root": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory",
+          "private_chat": {
+            "availability": "The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface.",
+            "rule": "Private chats keep cost only, no content."
+          }
+        }
+      },
+      "export": {
+        "path": "/tmp/hutch-s28-settings-756523-1797332742462/export-two/hutch-export-20261215-110545",
+        "file_count": 15,
+        "files": [
+          "README.txt",
+          "manifest.json",
+          "memory/README.txt",
+          "memory/about-you.md",
+          "memory/bots/mail.md",
+          "memory/bots/research.md",
+          "settings/bots/mail.json",
+          "settings/bots/research.json",
+          "settings/desktop/approvals-settings.json",
+          "settings/desktop/onboarding.json",
+          "settings/policy.json",
+          "settings/providers/openrouter.json",
+          "settings/router.json",
+          "transcripts/events.jsonl",
+          "transcripts/runs.md"
+        ],
+        "counts": {
+          "files": 15,
+          "transcript_records": 35
+        },
+        "transcripts": {
+          "records": 35,
+          "runs": 3
+        },
+        "opened_by": "Python stdlib only; no Hutch process or library involved"
+      }
+    }
+  },
+  "memory_grant_check": {
+    "phase_one": {
+      "about_you": {
+        "exists": true,
+        "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/about-you.md",
+        "relative": "memory/about-you.md"
+      },
+      "bots": [
+        {
+          "bot_id": "default",
+          "bot_name": "Hutch",
+          "configured": false,
+          "exists": false,
+          "readers": [
+            "default"
+          ],
+          "relative": "memory/bots/default.md",
+          "shared_with": [],
+          "text": "Hutch default Own memory filememory/bots/default.md Who may read itRead by only this assistant (default; no shared_with grants) shared_with grantsnone"
+        },
+        {
+          "bot_id": "mail",
+          "bot_name": "Mail",
+          "configured": true,
+          "exists": true,
+          "readers": [
+            "mail"
+          ],
+          "relative": "memory/bots/mail.md",
+          "shared_with": [],
+          "text": "Mail mail Own memory filememory/bots/mail.md Who may read itRead by only this assistant (default; no shared_with grants) shared_with grantsnone"
+        },
+        {
+          "bot_id": "research",
+          "bot_name": "Research",
+          "configured": true,
+          "exists": true,
+          "readers": [
+            "research",
+            "mail"
+          ],
+          "relative": "memory/bots/research.md",
+          "shared_with": [
+            "mail"
+          ],
+          "text": "Research research Own memory filememory/bots/research.md Who may read itRead by this assistant and mail shared_with grantsmail"
+        }
+      ],
+      "intro": "The memory split is a privacy rule, not a filing preference: per-assistant memory is unread by other assistants unless you grant it. These are local files you can open and edit.",
+      "private_chat": {
+        "rule": "Private chats keep cost only, no content.",
+        "text": "Private chats keep cost only, no content. The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface."
+      }
+    },
+    "phase_two": {
+      "about_you": {
+        "exists": true,
+        "path": "/tmp/hutch-s28-settings-756523-1797332742462/app-data/memory/about-you.md",
+        "relative": "memory/about-you.md"
+      },
+      "bots": [
+        {
+          "bot_id": "default",
+          "bot_name": "Hutch",
+          "configured": false,
+          "exists": false,
+          "readers": [
+            "default"
+          ],
+          "relative": "memory/bots/default.md",
+          "shared_with": [],
+          "text": "Hutch default Own memory filememory/bots/default.md Who may read itRead by only this assistant (default; no shared_with grants) shared_with grantsnone"
+        },
+        {
+          "bot_id": "mail",
+          "bot_name": "Mail",
+          "configured": true,
+          "exists": true,
+          "readers": [
+            "mail",
+            "research"
+          ],
+          "relative": "memory/bots/mail.md",
+          "shared_with": [
+            "research"
+          ],
+          "text": "Mail mail Own memory filememory/bots/mail.md Who may read itRead by this assistant and research shared_with grantsresearch"
+        },
+        {
+          "bot_id": "research",
+          "bot_name": "Research",
+          "configured": true,
+          "exists": true,
+          "readers": [
+            "research"
+          ],
+          "relative": "memory/bots/research.md",
+          "shared_with": [],
+          "text": "Research research Own memory filememory/bots/research.md Who may read itRead by only this assistant (default; no shared_with grants) shared_with grantsnone"
+        }
+      ],
+      "intro": "The memory split is a privacy rule, not a filing preference: per-assistant memory is unread by other assistants unless you grant it. These are local files you can open and edit.",
+      "private_chat": {
+        "rule": "Private chats keep cost only, no content.",
+        "text": "Private chats keep cost only, no content. The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface."
+      }
+    },
+    "no_grant_default": "default renders shared_with [] and readers [default]"
+  },
+  "permissions": {
+    "w4": {
+      "page": "/home/karthur/CodingProjects/hutch-website-w4/src/pages/security.astro",
+      "checked": true,
+      "missing": [],
+      "friction": [
+        "W4 security/capabilities pages still say per-assistant memory is in flight; S1.9 landed (PR #25). Not edited from Lane B."
+      ]
+    },
+    "engine_truth": {
+      "standing_rule_barred": true,
+      "send_exception_conditional": true,
+      "intent_checker_pending_parks": true,
+      "four_tiers": true
+    },
+    "rendered": {
+      "barred": "Some classes never become a standing rule: pay, sign, delete, and any new send. A single action can still be approved. The class cannot be waved through.",
+      "barred_classes": [
+        "pay",
+        "sign",
+        "delete"
+      ],
+      "batching": "Low-risk parked items can be batched instead of interrupting. Each one keeps its full card one tap away.",
+      "intent_checker": "The intent checker is not built. The thread-reply exception above is designed but not cleared by it, so those sends still park.",
+      "intro": "Hutch sorts permissions into four tiers. They are enforced at run time. A permission profile can only narrow what the policy allows; it can never widen it.",
+      "thread_reply": "The one narrow exception is a reply inside a thread you have already sent in or approved a send in, to the same recipients only, with no attachment. It is still receipted and counted, and every such send still has to pass the intent checker. That checker is not built yet, so today these replies still park. If the recipients change or an attachment appears, the action parks as a new send.",
+      "tiers": [
+        {
+          "detail": "A read-only action in the profile\u2019s scope needs no approval. It still cannot cross a policy deny.",
+          "id": "reads_freely",
+          "term": "Reads freely",
+          "text": "Reads freely A read-only action in the profile\u2019s scope needs no approval. It still cannot cross a policy deny."
+        },
+        {
+          "detail": "A write parks for your decision unless a scoped standing rule already covers that class.",
+          "id": "writes_with_approval",
+          "term": "Writes with approval",
+          "text": "Writes with approval A write parks for your decision unless a scoped standing rule already covers that class."
+        },
+        {
+          "detail": "The action parks every time, even if an allowlist would allow it.",
+          "id": "always_parked",
+          "term": "Always parked",
+          "text": "Always parked The action parks every time, even if an allowlist would allow it."
+        },
+        {
+          "detail": "The action is denied outright. No approval and no rule can authorise it.",
+          "id": "never_allowed",
+          "term": "Never allowed",
+          "text": "Never allowed The action is denied outright. No approval and no rule can authorise it."
+        }
+      ]
+    }
+  },
+  "export_read_back": {
+    "phase_one": {
+      "path": "/tmp/hutch-s28-settings-756523-1797332742462/export-one/hutch-export-20261215-110544",
+      "file_count": 15,
+      "files": [
+        "README.txt",
+        "manifest.json",
+        "memory/README.txt",
+        "memory/about-you.md",
+        "memory/bots/mail.md",
+        "memory/bots/research.md",
+        "settings/bots/mail.json",
+        "settings/bots/research.json",
+        "settings/desktop/approvals-settings.json",
+        "settings/desktop/onboarding.json",
+        "settings/policy.json",
+        "settings/providers/openrouter.json",
+        "settings/router.json",
+        "transcripts/events.jsonl",
+        "transcripts/runs.md"
+      ],
+      "counts": {
+        "files": 15,
+        "transcript_records": 35
+      },
+      "transcripts": {
+        "records": 35,
+        "runs": 3
+      },
+      "opened_by": "Python stdlib only; no Hutch process or library involved"
+    },
+    "phase_two": {
+      "path": "/tmp/hutch-s28-settings-756523-1797332742462/export-two/hutch-export-20261215-110545",
+      "file_count": 15,
+      "files": [
+        "README.txt",
+        "manifest.json",
+        "memory/README.txt",
+        "memory/about-you.md",
+        "memory/bots/mail.md",
+        "memory/bots/research.md",
+        "settings/bots/mail.json",
+        "settings/bots/research.json",
+        "settings/desktop/approvals-settings.json",
+        "settings/desktop/onboarding.json",
+        "settings/policy.json",
+        "settings/providers/openrouter.json",
+        "settings/router.json",
+        "transcripts/events.jsonl",
+        "transcripts/runs.md"
+      ],
+      "counts": {
+        "files": 15,
+        "transcript_records": 35
+      },
+      "transcripts": {
+        "records": 35,
+        "runs": 3
+      },
+      "opened_by": "Python stdlib only; no Hutch process or library involved"
+    }
+  },
+  "delete_everything": {
+    "service": "hutch-s28-delete-756523-1797332745868",
+    "wrong_confirmation": "Type DELETE EVERYTHING exactly to confirm. Nothing was deleted.",
+    "deleted": {
+      "after_about_exists": false,
+      "after_bots": [
+        "default"
+      ],
+      "after_providers": [
+        {
+          "configured": false,
+          "id": "openrouter",
+          "key_present": false
+        },
+        {
+          "configured": false,
+          "id": "anthropic",
+          "key_present": false
+        },
+        {
+          "configured": false,
+          "id": "openai",
+          "key_present": false
+        }
+      ],
+      "keys_removed": "keychain:hutch-s28-delete-756523-1797332745868/openrouter",
+      "removed": "bin, bots, desktop, installed.json, logs, memory, policy, practice, providers, router.json, state, transcript, zeroclaw",
+      "setup_word": "Not finished"
+    },
+    "app_data_remaining": [],
+    "workspace_preserved": true,
+    "external_export_preserved": true,
+    "keys_removed": true,
+    "unrelated_keychain_preserved": true,
+    "fresh_start": {
+      "data_location": {
+        "app_data": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data",
+        "entries": [
+          {
+            "exists": true,
+            "key": "app_data",
+            "label": "Hutch app data",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data"
+          },
+          {
+            "exists": false,
+            "key": "transcript",
+            "label": "Transcripts",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/transcript"
+          },
+          {
+            "exists": false,
+            "key": "memory",
+            "label": "Memory",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/memory"
+          },
+          {
+            "exists": false,
+            "key": "bots",
+            "label": "Assistant configuration",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/bots"
+          },
+          {
+            "exists": false,
+            "key": "policy",
+            "label": "Policy and workspace",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/policy"
+          },
+          {
+            "exists": false,
+            "key": "providers",
+            "label": "Provider configuration",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/providers"
+          },
+          {
+            "exists": false,
+            "key": "desktop",
+            "label": "App settings",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/desktop"
+          },
+          {
+            "exists": false,
+            "key": "state",
+            "label": "Engine state",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/state"
+          },
+          {
+            "exists": false,
+            "key": "logs",
+            "label": "Logs",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/logs"
+          },
+          {
+            "exists": false,
+            "key": "zeroclaw",
+            "label": "Engine data",
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/zeroclaw"
+          }
+        ],
+        "exists": true,
+        "workspace": null
+      },
+      "memory": {
+        "about_you": {
+          "bytes": 0,
+          "exists": false,
+          "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/memory/about-you.md",
+          "relative": "memory/about-you.md"
+        },
+        "available": true,
+        "bots": [
+          {
+            "bot_id": "default",
+            "bot_name": "Hutch",
+            "bytes": 0,
+            "configured": false,
+            "exists": false,
+            "path": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/memory/bots/default.md",
+            "readers": [
+              "default"
+            ],
+            "relative": "memory/bots/default.md",
+            "shared_with": []
+          }
+        ],
+        "memory_root": "/tmp/hutch-s28-settings-756523-1797332742462/delete/app-data/memory",
+        "private_chat": {
+          "availability": "The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface.",
+          "rule": "Private chats keep cost only, no content."
+        }
+      },
+      "onboarding": "new",
+      "providers": [
+        {
+          "api_base": "https://openrouter.ai/api/v1",
+          "bot_keys": [],
+          "configured": false,
+          "default_model": "deepseek/deepseek-v4.1-flash-1214",
+          "id": "openrouter",
+          "key_present": false,
+          "key_ref": "keychain:hutch-s28-delete-756523-1797332745868/openrouter",
+          "key_required": true,
+          "kind": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "models": [],
+          "name": "OpenRouter",
+          "note": "One key, many models. Every OpenRouter request passes through OpenRouter's servers; direct provider keys and local models are equally supported.",
+          "selected": false,
+          "status": "no_key",
+          "test_run_id": null,
+          "tested": false
+        },
+        {
+          "api_base": "https://api.anthropic.com/v1",
+          "bot_keys": [],
+          "configured": false,
+          "default_model": "claude-sonnet-4-5-20250929",
+          "id": "anthropic",
+          "key_present": false,
+          "key_ref": "keychain:hutch-s28-delete-756523-1797332745868/anthropic",
+          "key_required": true,
+          "kind": "anthropic",
+          "model": "claude-sonnet-4-5-20250929",
+          "models": [],
+          "name": "Anthropic",
+          "note": "Your own Anthropic key. Direct provider keys and OpenRouter are presented as equals.",
+          "selected": false,
+          "status": "no_key",
+          "test_run_id": null,
+          "tested": false
+        },
+        {
+          "api_base": "https://api.openai.com/v1",
+          "bot_keys": [],
+          "configured": false,
+          "default_model": "gpt-5.1",
+          "id": "openai",
+          "key_present": false,
+          "key_ref": "keychain:hutch-s28-delete-756523-1797332745868/openai",
+          "key_required": true,
+          "kind": "openai",
+          "model": "gpt-5.1",
+          "models": [],
+          "name": "OpenAI",
+          "note": "Your own OpenAI key. Direct provider keys and OpenRouter are presented as equals.",
+          "selected": false,
+          "status": "no_key",
+          "test_run_id": null,
+          "tested": false
+        }
+      ]
+    },
+    "not_reachable_by_bot": "Tauri command commands_settings::delete_everything only; no /v1 route; wrong confirmation refused"
+  },
+  "provider_keys": {
+    "provider": "openrouter",
+    "keychain_service": "hutch-s28-keys-756523-1797332748343",
+    "key_ref": "keychain:hutch-s28-keys-756523-1797332748343/openrouter",
+    "test_run_id": "run-router-1797332750138-1",
+    "test_call": "Test call succeeded \u2014 run run-router-1797332751472-1 \u00b7 openrouter. The key reference stayed keychain:hutch-s28-keys-756523-1797332748343/openrouter; no key material is shown.",
+    "invalid_replace_status": "configured_untested",
+    "replaced_status": "connected",
+    "removed_status": "no_key",
+    "key_in_dom": false,
+    "key_in_app_files": false,
+    "key_in_report": false
+  },
+  "survivors": [],
+  "assertions": [
+    {
+      "passed": true,
+      "message": "the settings selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders the About You path from the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory About You presence matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory states the private chat cost-only rule"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders every assistant once"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders assistant default"
+    },
+    {
+      "passed": true,
+      "message": "Memory default shared_with matches the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory default readers match the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory default file presence matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory view for default matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders assistant mail"
+    },
+    {
+      "passed": true,
+      "message": "Memory mail shared_with matches the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory mail readers match the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory mail file presence matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory view for mail matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders assistant research"
+    },
+    {
+      "passed": true,
+      "message": "Memory research shared_with matches the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory research readers match the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory research file presence matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory view for research matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory shows the no-grant default as readable only by itself"
+    },
+    {
+      "passed": true,
+      "message": "export folder exists: /tmp/hutch-s28-settings-756523-1797332742462/export-one/hutch-export-20261215-110544"
+    },
+    {
+      "passed": true,
+      "message": "export manifest says key material is not included"
+    },
+    {
+      "passed": true,
+      "message": "export manifest lists every exported file"
+    },
+    {
+      "passed": true,
+      "message": "export README says it is readable without Hutch"
+    },
+    {
+      "passed": true,
+      "message": "export README states keys are not included"
+    },
+    {
+      "passed": true,
+      "message": "export carries raw transcript JSONL"
+    },
+    {
+      "passed": true,
+      "message": "exported transcript JSONL equals the store"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md has readable run headings"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md names run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t1"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md names run session:5fb1628f-acff-4dbf-b885-1078d05d6704"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md names run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t2"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md states the record count"
+    },
+    {
+      "passed": true,
+      "message": "exported memory/about-you.md equals the store file"
+    },
+    {
+      "passed": true,
+      "message": "exported memory/bots/research.md equals the store file"
+    },
+    {
+      "passed": true,
+      "message": "exported memory/bots/mail.md equals the store file"
+    },
+    {
+      "passed": true,
+      "message": "exported memory README states grants and readers"
+    },
+    {
+      "passed": true,
+      "message": "exported memory README states the private chat rule"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/bots/research.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/bots/research.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/bots/mail.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/bots/mail.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/policy.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/policy.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/router.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/router.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/providers/openrouter.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/providers/openrouter.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/desktop/onboarding.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/desktop/onboarding.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/desktop/approvals-settings.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/desktop/approvals-settings.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "exported provider config carries only the keychain reference"
+    },
+    {
+      "passed": true,
+      "message": "no key material appears in the export"
+    },
+    {
+      "passed": true,
+      "message": "workspace files are not packed into the export"
+    },
+    {
+      "passed": true,
+      "message": "permission intro wording is exact"
+    },
+    {
+      "passed": true,
+      "message": "permission tier reads_freely is rendered"
+    },
+    {
+      "passed": true,
+      "message": "permission tier reads_freely wording matches W4"
+    },
+    {
+      "passed": true,
+      "message": "permission tier writes_with_approval is rendered"
+    },
+    {
+      "passed": true,
+      "message": "permission tier writes_with_approval wording matches W4"
+    },
+    {
+      "passed": true,
+      "message": "permission tier always_parked is rendered"
+    },
+    {
+      "passed": true,
+      "message": "permission tier always_parked wording matches W4"
+    },
+    {
+      "passed": true,
+      "message": "permission tier never_allowed is rendered"
+    },
+    {
+      "passed": true,
+      "message": "permission tier never_allowed wording matches W4"
+    },
+    {
+      "passed": true,
+      "message": "barred-class statement matches W4"
+    },
+    {
+      "passed": true,
+      "message": "barred classes are pay, sign and delete"
+    },
+    {
+      "passed": true,
+      "message": "thread-reply exception wording matches W4"
+    },
+    {
+      "passed": true,
+      "message": "intent-checker limit wording matches W4"
+    },
+    {
+      "passed": true,
+      "message": "batching statement matches W4"
+    },
+    {
+      "passed": true,
+      "message": "W4 security page matches the permission list: missing []"
+    },
+    {
+      "passed": true,
+      "message": "engine truth check standing_rule_barred"
+    },
+    {
+      "passed": true,
+      "message": "engine truth check send_exception_conditional"
+    },
+    {
+      "passed": true,
+      "message": "engine truth check intent_checker_pending_parks"
+    },
+    {
+      "passed": true,
+      "message": "engine truth check four_tiers"
+    },
+    {
+      "passed": true,
+      "message": "the settings selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders the About You path from the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory About You presence matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory states the private chat cost-only rule"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders every assistant once"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders assistant default"
+    },
+    {
+      "passed": true,
+      "message": "Memory default shared_with matches the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory default readers match the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory default file presence matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory view for default matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders assistant mail"
+    },
+    {
+      "passed": true,
+      "message": "Memory mail shared_with matches the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory mail readers match the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory mail file presence matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory view for mail matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory renders assistant research"
+    },
+    {
+      "passed": true,
+      "message": "Memory research shared_with matches the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory research readers match the store grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "Memory research file presence matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory view for research matches the store"
+    },
+    {
+      "passed": true,
+      "message": "Memory shows the no-grant default as readable only by itself"
+    },
+    {
+      "passed": true,
+      "message": "export folder exists: /tmp/hutch-s28-settings-756523-1797332742462/export-two/hutch-export-20261215-110545"
+    },
+    {
+      "passed": true,
+      "message": "export manifest says key material is not included"
+    },
+    {
+      "passed": true,
+      "message": "export manifest lists every exported file"
+    },
+    {
+      "passed": true,
+      "message": "export README says it is readable without Hutch"
+    },
+    {
+      "passed": true,
+      "message": "export README states keys are not included"
+    },
+    {
+      "passed": true,
+      "message": "export carries raw transcript JSONL"
+    },
+    {
+      "passed": true,
+      "message": "exported transcript JSONL equals the store"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md has readable run headings"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md names run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t1"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md names run session:5fb1628f-acff-4dbf-b885-1078d05d6704"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md names run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t2"
+    },
+    {
+      "passed": true,
+      "message": "exported runs.md states the record count"
+    },
+    {
+      "passed": true,
+      "message": "exported memory/about-you.md equals the store file"
+    },
+    {
+      "passed": true,
+      "message": "exported memory/bots/research.md equals the store file"
+    },
+    {
+      "passed": true,
+      "message": "exported memory/bots/mail.md equals the store file"
+    },
+    {
+      "passed": true,
+      "message": "exported memory README states grants and readers"
+    },
+    {
+      "passed": true,
+      "message": "exported memory README states the private chat rule"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/bots/research.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/bots/research.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/bots/mail.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/bots/mail.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/policy.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/policy.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/router.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/router.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/providers/openrouter.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/providers/openrouter.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/desktop/onboarding.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/desktop/onboarding.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "export carries plain settings/desktop/approvals-settings.json"
+    },
+    {
+      "passed": true,
+      "message": "exported settings/desktop/approvals-settings.json equals configuration"
+    },
+    {
+      "passed": true,
+      "message": "exported provider config carries only the keychain reference"
+    },
+    {
+      "passed": true,
+      "message": "no key material appears in the export"
+    },
+    {
+      "passed": true,
+      "message": "workspace files are not packed into the export"
+    },
+    {
+      "passed": true,
+      "message": "the Memory section changed when the store grants changed"
+    },
+    {
+      "passed": true,
+      "message": "the removed grant is reflected grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "the new grant is reflected grant by grant"
+    },
+    {
+      "passed": true,
+      "message": "the delete-everything selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "delete everything refused a wrong confirmation"
+    },
+    {
+      "passed": true,
+      "message": "wrong confirmation left the stores intact"
+    },
+    {
+      "passed": true,
+      "message": "About You is gone after delete"
+    },
+    {
+      "passed": true,
+      "message": "delete removed the provider and bot keys from the keychain"
+    },
+    {
+      "passed": true,
+      "message": "delete left an unrelated keychain entry untouched"
+    },
+    {
+      "passed": true,
+      "message": "the Hutch app-data folder is empty after delete (found [])"
+    },
+    {
+      "passed": true,
+      "message": "delete removed transcript"
+    },
+    {
+      "passed": true,
+      "message": "delete removed memory"
+    },
+    {
+      "passed": true,
+      "message": "delete removed bots"
+    },
+    {
+      "passed": true,
+      "message": "delete removed providers"
+    },
+    {
+      "passed": true,
+      "message": "delete removed router.json"
+    },
+    {
+      "passed": true,
+      "message": "delete removed policy"
+    },
+    {
+      "passed": true,
+      "message": "delete removed desktop"
+    },
+    {
+      "passed": true,
+      "message": "delete removed state"
+    },
+    {
+      "passed": true,
+      "message": "delete removed logs"
+    },
+    {
+      "passed": true,
+      "message": "delete removed practice"
+    },
+    {
+      "passed": true,
+      "message": "delete removed zeroclaw"
+    },
+    {
+      "passed": true,
+      "message": "delete removed installed.json"
+    },
+    {
+      "passed": true,
+      "message": "delete removed bin"
+    },
+    {
+      "passed": true,
+      "message": "delete left workspace files untouched"
+    },
+    {
+      "passed": true,
+      "message": "delete left exports outside app-data untouched"
+    },
+    {
+      "passed": true,
+      "message": "the app starts clean after delete"
+    },
+    {
+      "passed": true,
+      "message": "the fresh app starts with setup new"
+    },
+    {
+      "passed": true,
+      "message": "fresh settings show no memory"
+    },
+    {
+      "passed": true,
+      "message": "delete everything is not a daemon channel route"
+    },
+    {
+      "passed": true,
+      "message": "the provider keys selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "fresh keychain reports no key"
+    },
+    {
+      "passed": true,
+      "message": "add key connected with a real test call"
+    },
+    {
+      "passed": true,
+      "message": "the provider record carries the keychain reference"
+    },
+    {
+      "passed": true,
+      "message": "add key recorded a real test run"
+    },
+    {
+      "passed": true,
+      "message": "the standalone test call succeeded"
+    },
+    {
+      "passed": true,
+      "message": "an invalid replacement key was not shown connected"
+    },
+    {
+      "passed": true,
+      "message": "an invalid replacement key reported failure"
+    },
+    {
+      "passed": true,
+      "message": "valid replace connected again"
+    },
+    {
+      "passed": true,
+      "message": "removed provider key shows no key"
+    },
+    {
+      "passed": true,
+      "message": "no key material appeared in the DOM"
+    },
+    {
+      "passed": true,
+      "message": "removed key is gone from the keychain"
+    },
+    {
+      "passed": true,
+      "message": "remove key deleted the provider configuration"
+    },
+    {
+      "passed": true,
+      "message": "no key material appears in app files: []"
+    },
+    {
+      "passed": true,
+      "message": "no key material appears in the selftest report"
+    },
+    {
+      "passed": true,
+      "message": "no shell or daemon process is left running: []"
+    }
+  ]
+}

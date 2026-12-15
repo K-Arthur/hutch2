@@ -1,5 +1,5 @@
 export const FIXTURE_NOTE =
-  "Fixture data — not live; S1.7 has not landed. These records are shaped like the provider usage and key records S1.7 will produce.";
+  "Fixture data — not live. These records model provider usage and per-bot key limits. Live OpenRouter usage comparison is not wired in this build.";
 
 export const FIXTURE_NOW = "2026-12-13T12:00:00Z";
 

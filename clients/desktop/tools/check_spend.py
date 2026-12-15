@@ -138,12 +138,18 @@ def spend_checks(service: Serve, app_data: Path) -> tuple[dict, dict]:
         "the mismatch fixture shows both figures and the difference",
     )
     live_text = reconciliation.get("live_text") or ""
-    check("Inactive until S1.7" in live_text, "live reconciliation is visibly inactive")
+    check(reconciliation.get("live_badge") == "Not live — fixture-proven only", "live reconciliation is labelled fixture-proven only")
+    check("Live comparison: not live" in live_text, "live reconciliation says it is not live")
+    check("S1.7" not in live_text, "live reconciliation has no stale S1.7 label")
     check("$" not in live_text, "live reconciliation shows no simulated provider figure")
     key_limits = details.get("key_limits") or {}
-    check("No per-bot provisioning key limits recorded" in key_limits.get("live_text", ""), "key limits are plainly empty")
+    check("No per-bot provisioning keys are configured" in key_limits.get("live_text", ""), "key limits are plainly empty")
+    check("S1.7" not in key_limits.get("live_text", ""), "key limits have no stale S1.7 label")
     check("$" not in key_limits.get("live_text", ""), "the live key-limit area invents no limit")
     check("Fixture data" in key_limits.get("fixture_text", ""), "the key-limit fixture is named fixture data")
+    fixture_note = details.get("raw", {}).get("provider_reconciliation", {})
+    check("S1.7" not in str(fixture_note), "reconciliation payload has no stale S1.7 reason")
+    check("not wired" in str(fixture_note), "reconciliation states that live comparison is not wired")
     synthetic = details.get("synthetic") or {}
     check("Unknown" in synthetic.get("mixed", "") and "1 unpriced record" in synthetic.get("mixed", ""), "mixed unpriced total says unknown with count")
     check("$0.00" not in synthetic.get("mixed", ""), "mixed unpriced total is never zeroed")
@@ -164,6 +170,7 @@ def spend_checks(service: Serve, app_data: Path) -> tuple[dict, dict]:
         "reconciliation": {
             "fixtures": {key: value["status"] for key, value in logic.items()},
             "live_text": live_text,
+            "live_badge": reconciliation.get("live_badge"),
             "mismatch_row": mismatch_row,
             "dom": reconciliation.get("dom"),
         },

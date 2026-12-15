@@ -49,6 +49,13 @@ export const api = {
   setApprovalSettings: (batchLowRisk) => invoke("set_approval_settings", { batchLowRisk }),
   decideApprovalResult: (approvalId, decision, practice = false) =>
     invoke("approval_decide", { approvalId, decision, practice }),
+  settingsView: () => invoke("settings_view"),
+  settingsSaveKey: (providerId, key, model) =>
+    invoke("settings_save_key", { providerId, key, model }),
+  settingsRemoveKey: (providerId) => invoke("settings_remove_key", { providerId }),
+  settingsTestKey: (providerId) => invoke("settings_test_key", { providerId }),
+  exportEverything: (destination = null) => invoke("export_everything", { destination }),
+  deleteEverything: (confirmation) => invoke("delete_everything", { confirmation }),
   onboardingStatus: () => invoke("onboarding_status"),
   onboardingOptions: () => invoke("onboarding_options"),
   connectOwnKey: (providerId, key, model) =>

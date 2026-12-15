@@ -2,6 +2,7 @@ mod approvals;
 mod channel;
 mod commands;
 mod commands_run;
+mod commands_settings;
 mod commands_spend;
 mod daemon_service;
 mod fixtures;
@@ -18,6 +19,14 @@ mod provider_setup;
 mod search;
 mod selftest;
 mod service;
+mod settings;
+mod settings_delete;
+mod settings_export;
+mod settings_export_files;
+mod settings_export_transcripts;
+mod settings_memory;
+mod settings_providers;
+mod settings_providers_store;
 mod setup;
 mod spend;
 mod status;
@@ -136,6 +145,12 @@ macro_rules! build_hutch_app {
                 presence::presence_snapshot,
                 commands_spend::spend_view,
                 commands_spend::set_caps,
+                commands_settings::settings_view,
+                commands_settings::settings_save_key,
+                commands_settings::settings_remove_key,
+                commands_settings::settings_test_key,
+                commands_settings::export_everything,
+                commands_settings::delete_everything,
                 approvals::approvals_view,
                 approvals::set_approval_settings,
                 approvals::approval_decide,

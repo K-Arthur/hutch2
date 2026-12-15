@@ -136,7 +136,7 @@ pub fn connect_local(
     }))
 }
 
-fn hosted(provider_id: &str) -> Result<Value, String> {
+pub(crate) fn hosted(provider_id: &str) -> Result<Value, String> {
     options()
         .as_array()
         .and_then(|items| {
@@ -148,7 +148,7 @@ fn hosted(provider_id: &str) -> Result<Value, String> {
         .ok_or_else(|| format!("unknown provider {provider_id}"))
 }
 
-fn fetch_provider(
+pub(crate) fn fetch_provider(
     app_data: &Path,
     profile: &Value,
     reference: &str,
@@ -225,7 +225,7 @@ fn local_name(kind: &str) -> &'static str {
     }
 }
 
-fn write_router(app_data: &Path, record: &Value) -> Result<(), String> {
+pub(crate) fn write_router(app_data: &Path, record: &Value) -> Result<(), String> {
     let provider = record
         .get("provider")
         .and_then(|value| value.get("id"))
@@ -272,14 +272,14 @@ fn write_router(app_data: &Path, record: &Value) -> Result<(), String> {
     )
 }
 
-fn ensure_policy(app_data: &Path) -> Result<(), String> {
+pub(crate) fn ensure_policy(app_data: &Path) -> Result<(), String> {
     if setup::policy_path(app_data).exists() {
         return Ok(());
     }
     setup::write_workspace_policy(app_data, &setup::default_workspace()).map(|_| ())
 }
 
-fn test_call(
+pub(crate) fn test_call(
     app_data: &Path,
     provider_id: &str,
     model: &str,
@@ -342,7 +342,7 @@ fn short(text: &str) -> String {
     }
 }
 
-fn redact(text: &str, secret: &str) -> String {
+pub(crate) fn redact(text: &str, secret: &str) -> String {
     if secret.is_empty() {
         return text.to_string();
     }

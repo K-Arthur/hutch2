@@ -236,8 +236,8 @@ def assert_store(app_data: Path, details: dict) -> None:
     check(len(decided) == 1 and payload(decided[0]).get("decision") == "approve_once",
           "delete approval records one approve_once decision")
     requests = of_type(delete_events, "approval.requested")
-    check(len(requests) == 1 and requests[0].get("schema_version") == "1.1.0",
-          "delete approval.requested is schema 1.1.0")
+    check(len(requests) == 1 and requests[0].get("schema_version") == "1.2.0",
+          "delete approval.requested is schema 1.2.0")
     check(payload(requests[0]).get("policy_reason") == "park_new_consequential_action",
           "delete approval carries policy_reason in the store")
     check(of_type(delete_events, "policy.decision"), "delete run carries its policy.decision record")
@@ -310,6 +310,16 @@ def main() -> int:
               "out-of-scope send approve-class refusal surfaced in the UI")
         assert_cards(details)
         assert_store(app_data, details)
+        approvals = service.request("GET", "/v1/approvals")[1]
+        approval_id = details["delete_run"]["approval_id"]
+        channel_shape = next((item for item in approvals if item.get("id") == approval_id), None)
+        card = details["delete_run"]["card"]
+        check(channel_shape is not None and channel_shape.get("policy_reason") == card.get("policy_reason"),
+              "the Approval channel shape carries the card's policy_reason")
+        check(channel_shape.get("decision_id") == card.get("decision_id"),
+              "the Approval channel shape carries the card's decision_id")
+        check(card.get("why", {}).get("reason_code") == channel_shape.get("policy_reason"),
+              "the card why reason reads the Approval channel shape's policy_reason")
         check(details["write_run"]["brief"]["brief_text"].find("Waiting in the morning brief") >= 0,
               "batched item appears in the morning brief")
         write_id = details["write_run"]["approval_id"]
