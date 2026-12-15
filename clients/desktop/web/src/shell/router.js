@@ -32,6 +32,8 @@ export function parseHash(hash = window.location.hash) {
       return { name: "settings", query };
     case "gallery":
       return { name: "gallery", query };
+    case "onboarding":
+      return { name: "onboarding", query };
     default:
       return { name: "not-found", query };
   }
@@ -98,6 +100,8 @@ export function routeLabel(route, data) {
       return "Settings";
     case "gallery":
       return "Design gallery";
+    case "onboarding":
+      return "Setup";
     default:
       return "Not found";
   }

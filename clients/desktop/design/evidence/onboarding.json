@@ -1,0 +1,865 @@
+{
+  "date": "2026-12-15 01:22:38 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "scope": {
+    "app_data": "/tmp/hutch-s27-onboarding-650139-1797322958015",
+    "workspace": "/tmp/hutch-s27-workspace-650139-1797322958034",
+    "practice_app_data": "/tmp/hutch-s27-onboarding-650139-1797322958015/practice/daemon",
+    "keychain_service": "hutch-s27-test-650139-1797322958035",
+    "provider": "openrouter",
+    "model": "deepseek/deepseek-v4.1-flash-1214",
+    "key_source": "existing OS keychain entry, passed only through the process environment"
+  },
+  "survivors_before_cleanup": [],
+  "selftest": {
+    "steps": [
+      "onboarding route opened at the first step",
+      "own key stored and proven by a real test call",
+      "workspace chosen and written to policy.json",
+      "permissions shown in context with only the minimum set",
+      "practice approval parked, shown in the inbox and decided in the store",
+      "first real run completed through the provider and is in the transcript store"
+    ],
+    "details": {
+      "first_run": {
+        "content_chars": 111,
+        "content_excerpt": "I can help you research, write, code, organize files, and automate tasks \u2014 just tell me what you're working on.",
+        "cost": {
+          "amount_usd": null,
+          "basis": "unknown",
+          "known": false
+        },
+        "run_id": "run-1797322996733-1",
+        "state": "completed",
+        "stop_reason": "end_turn"
+      },
+      "key_in_dom": false,
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "permissions": {
+        "platform": "linux",
+        "rows": 2,
+        "tested_here": true
+      },
+      "practice": {
+        "approval_id": "hutch-approval-1797322971138-3",
+        "decision": "approve_once",
+        "records": [
+          "run.started",
+          "policy.decision",
+          "approval.requested",
+          "approval.decided",
+          "tool.proposed",
+          "tool.executed",
+          "run.ended"
+        ],
+        "run_id": "run-1797322971132-1",
+        "run_state": "completed",
+        "store": "/tmp/hutch-s27-onboarding-650139-1797322958015/practice/daemon/transcript/events.jsonl",
+        "workspace": "/tmp/hutch-s27-onboarding-650139-1797322958015/practice/workspace"
+      },
+      "provider": "openrouter",
+      "setup_state": "complete",
+      "test_run_id": "run-router-1797322964732-1",
+      "workspace": "/tmp/hutch-s27-workspace-650139-1797322958034"
+    }
+  },
+  "first_run": {
+    "run": {
+      "id": "run-1797322996733-1",
+      "session_id": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+      "bot_id": "hutch",
+      "backend": "zeroclaw",
+      "state": "completed",
+      "terminal": true,
+      "prompt": "Reply with one short sentence about what you can help with. Do not call any tools.",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "provider": "openrouter",
+      "created_at": "2026-12-15T08:23:16Z",
+      "started_at": "2026-12-15T08:23:16Z",
+      "ended_at": "2026-12-15T08:23:18Z",
+      "stop_reason": "end_turn",
+      "pending_approval_id": null,
+      "event_cursor": 8,
+      "cost": {
+        "known": false,
+        "amount_usd": null,
+        "basis": "unknown"
+      }
+    },
+    "events": [
+      {
+        "event_id": "evt-000006",
+        "schema_version": "1.1.0",
+        "store_seq": 6,
+        "run_id": "run-1797322996733-1",
+        "run_seq": 1,
+        "session_id": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+        "type": "run.started",
+        "occurred_at": "2026-12-15T08:23:16Z",
+        "recorded_at": "2026-12-15T08:23:16Z",
+        "source": {
+          "kind": "hutch",
+          "ref": "supervisor",
+          "seq": null,
+          "direction": null
+        },
+        "payload": {
+          "prompt": "Reply with one short sentence about what you can help with. Do not call any tools.",
+          "bot_id": "hutch",
+          "backend": "zeroclaw",
+          "provider": "openrouter",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "routing": {
+            "fallback_chain": [],
+            "fallback_index": 0,
+            "variant": null
+          },
+          "request_id": "req-run-1797322996733-1",
+          "turn": 1
+        }
+      },
+      {
+        "event_id": "evt-000013",
+        "schema_version": "1.1.0",
+        "store_seq": 13,
+        "run_id": "run-1797322996733-1",
+        "run_seq": 8,
+        "session_id": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+        "type": "run.ended",
+        "occurred_at": "2026-12-15T08:23:18Z",
+        "recorded_at": "2026-12-15T08:23:18Z",
+        "source": {
+          "kind": "acp",
+          "ref": "acp",
+          "seq": 1,
+          "direction": "in"
+        },
+        "payload": {
+          "stop_reason": "end_turn",
+          "content": "I can help you research, write, code, organize files, and automate tasks \u2014 just tell me what you're working on.",
+          "chunk_count": 1,
+          "content_matches": true,
+          "ended_at": "2026-12-15T08:23:18Z",
+          "cost_summary": {
+            "run_total_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "unmapped": [
+      {
+        "seq": 7,
+        "source": "acp",
+        "reason": "agent_thought_chunk reasoning delta: no C3 thought event type",
+        "raw": {
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+            "update": {
+              "content": {
+                "text": "The",
+                "type": "text"
+              },
+              "sessionUpdate": "agent_thought_chunk"
+            }
+          }
+        }
+      },
+      {
+        "seq": 8,
+        "source": "acp",
+        "reason": "agent_thought_chunk reasoning delta: no C3 thought event type",
+        "raw": {
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+            "update": {
+              "content": {
+                "text": " user wants",
+                "type": "text"
+              },
+              "sessionUpdate": "agent_thought_chunk"
+            }
+          }
+        }
+      },
+      {
+        "seq": 9,
+        "source": "acp",
+        "reason": "agent_thought_chunk reasoning delta: no C3 thought event type",
+        "raw": {
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+            "update": {
+              "content": {
+                "text": " one",
+                "type": "text"
+              },
+              "sessionUpdate": "agent_thought_chunk"
+            }
+          }
+        }
+      },
+      {
+        "seq": 10,
+        "source": "acp",
+        "reason": "agent_thought_chunk reasoning delta: no C3 thought event type",
+        "raw": {
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+            "update": {
+              "content": {
+                "text": " short sentence about what I",
+                "type": "text"
+              },
+              "sessionUpdate": "agent_thought_chunk"
+            }
+          }
+        }
+      },
+      {
+        "seq": 11,
+        "source": "acp",
+        "reason": "agent_thought_chunk reasoning delta: no C3 thought event type",
+        "raw": {
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+            "update": {
+              "content": {
+                "text": " can help with, no tools. Just reply naturally.",
+                "type": "text"
+              },
+              "sessionUpdate": "agent_thought_chunk"
+            }
+          }
+        }
+      },
+      {
+        "seq": 12,
+        "source": "acp",
+        "reason": "agent_message_chunk streaming delta: reassembled into run.ended.content; no standalone C3 event type",
+        "raw": {
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": "24b67144-ff29-41bb-9cae-c28a6489a3e4",
+            "update": {
+              "content": {
+                "text": "I can help you research, write, code, organize files, and automate tasks \u2014 just tell me what you're working on.",
+                "type": "text"
+              },
+              "sessionUpdate": "agent_message_chunk"
+            }
+          }
+        }
+      }
+    ],
+    "tool_calls": [],
+    "next_cursor": null
+  },
+  "practice": {
+    "run": {
+      "id": "run-1797322971132-1",
+      "session_id": "practice-session-650658",
+      "bot_id": "default",
+      "backend": "zeroclaw",
+      "state": "completed",
+      "terminal": true,
+      "prompt": "PRACTICE_ONBOARDING",
+      "model": "practice",
+      "provider": "practice",
+      "created_at": "2026-12-15T08:22:51Z",
+      "started_at": "2026-12-15T08:22:51Z",
+      "ended_at": "2026-12-15T08:22:51Z",
+      "stop_reason": "end_turn",
+      "pending_approval_id": null,
+      "event_cursor": 8,
+      "cost": {
+        "known": false,
+        "amount_usd": null,
+        "basis": "unknown"
+      }
+    },
+    "events": [
+      {
+        "event_id": "evt-000001",
+        "schema_version": "1.1.0",
+        "store_seq": 1,
+        "run_id": "run-1797322971132-1",
+        "run_seq": 1,
+        "session_id": "practice-session-650658",
+        "type": "run.started",
+        "occurred_at": "2026-12-15T08:22:51Z",
+        "recorded_at": "2026-12-15T08:22:51Z",
+        "source": {
+          "kind": "hutch",
+          "ref": "supervisor",
+          "seq": null,
+          "direction": null
+        },
+        "payload": {
+          "prompt": "PRACTICE_ONBOARDING",
+          "bot_id": "default",
+          "backend": "zeroclaw",
+          "provider": "practice",
+          "model": "practice",
+          "routing": {
+            "fallback_chain": [],
+            "fallback_index": 0,
+            "variant": null
+          },
+          "request_id": "req-run-1797322971132-1",
+          "turn": 1
+        }
+      },
+      {
+        "event_id": "evt-000003",
+        "schema_version": "1.1.0",
+        "store_seq": 3,
+        "run_id": "run-1797322971132-1",
+        "run_seq": 3,
+        "session_id": "practice-session-650658",
+        "type": "policy.decision",
+        "occurred_at": "2026-12-15T08:22:51Z",
+        "recorded_at": "2026-12-15T08:22:51Z",
+        "source": {
+          "kind": "hutch",
+          "ref": "policy",
+          "seq": null,
+          "direction": null
+        },
+        "payload": {
+          "decision": {
+            "decision_id": "policy-decision-1797322971137-2",
+            "request_id": "policy-request-1797322971137-1",
+            "decision": "park",
+            "reason_code": "park_new_consequential_action",
+            "explanation": "write on an allowlisted path still needs approval",
+            "decided_at": "2026-12-15T08:22:51Z",
+            "policy_version": "1.1.0",
+            "matched_rule": {
+              "kind": "allowlist",
+              "id": "workspace",
+              "scope": {
+                "kind": "path",
+                "value": "/tmp/hutch-s27-onboarding-650139-1797322958015/practice/workspace"
+              }
+            },
+            "approval": {
+              "required": true,
+              "options": [
+                "approve_once",
+                "approve_class",
+                "deny"
+              ],
+              "expires_at": "2026-12-15T08:27:51Z",
+              "park_ttl_seconds": 300
+            },
+            "effective_profile": null,
+            "receipt": {
+              "recorded": true,
+              "event_id": null
+            }
+          },
+          "approval_id": "hutch-approval-1797322971138-3"
+        }
+      },
+      {
+        "event_id": "evt-000004",
+        "schema_version": "1.1.0",
+        "store_seq": 4,
+        "run_id": "run-1797322971132-1",
+        "run_seq": 4,
+        "session_id": "practice-session-650658",
+        "type": "approval.requested",
+        "occurred_at": "2026-12-15T08:22:51Z",
+        "recorded_at": "2026-12-15T08:22:51Z",
+        "source": {
+          "kind": "hutch",
+          "ref": "policy",
+          "seq": null,
+          "direction": null
+        },
+        "payload": {
+          "approval_id": "hutch-approval-1797322971138-3",
+          "source_approval_id": "practice-approval-1",
+          "correlated_tool_call_id": null,
+          "action": {
+            "class": "write",
+            "tool": "write_file"
+          },
+          "target": {
+            "kind": "path",
+            "value": "practice.txt"
+          },
+          "command": null,
+          "summary": "path: practice.txt",
+          "summary_truncated": false,
+          "cost_so_far": {
+            "known": true,
+            "amount_usd": 0,
+            "basis": "hutch_computed"
+          },
+          "options": [
+            "approve_once",
+            "approve_class",
+            "deny"
+          ],
+          "expires_at": "2026-12-15T08:27:51Z",
+          "policy_reason": "park_new_consequential_action",
+          "decision_id": "policy-decision-1797322971137-2",
+          "requested_at": "2026-12-15T08:22:51Z"
+        }
+      },
+      {
+        "event_id": "evt-000005",
+        "schema_version": "1.1.0",
+        "store_seq": 5,
+        "run_id": "run-1797322971132-1",
+        "run_seq": 5,
+        "session_id": "practice-session-650658",
+        "type": "approval.decided",
+        "occurred_at": "2026-12-15T08:22:51Z",
+        "recorded_at": "2026-12-15T08:22:51Z",
+        "source": {
+          "kind": "hutch",
+          "ref": "policy",
+          "seq": null,
+          "direction": null
+        },
+        "payload": {
+          "approval_id": "hutch-approval-1797322971138-3",
+          "decision": "approve_once",
+          "option_id": "approve_once",
+          "decided_by": "client",
+          "decided_at": "2026-12-15T08:22:51Z",
+          "standing_rule_id": null
+        }
+      },
+      {
+        "event_id": "evt-000006",
+        "schema_version": "1.1.0",
+        "store_seq": 6,
+        "run_id": "run-1797322971132-1",
+        "run_seq": 6,
+        "session_id": "practice-session-650658",
+        "type": "tool.proposed",
+        "occurred_at": "2026-12-15T08:22:51Z",
+        "recorded_at": "2026-12-15T08:22:51Z",
+        "source": {
+          "kind": "acp",
+          "ref": "acp",
+          "seq": 1,
+          "direction": "in"
+        },
+        "payload": {
+          "tool_call_id": "practice-call-1",
+          "tool_name": "write_file",
+          "raw_input": {
+            "content": "Hutch practice approval.\n",
+            "path": "practice.txt",
+            "tool": "write_file"
+          },
+          "status": "pending",
+          "approval_id": "hutch-approval-1797322971138-3",
+          "proposed_at": "2026-12-15T08:22:51Z"
+        }
+      },
+      {
+        "event_id": "evt-000007",
+        "schema_version": "1.1.0",
+        "store_seq": 7,
+        "run_id": "run-1797322971132-1",
+        "run_seq": 7,
+        "session_id": "practice-session-650658",
+        "type": "tool.executed",
+        "occurred_at": "2026-12-15T08:22:51Z",
+        "recorded_at": "2026-12-15T08:22:51Z",
+        "source": {
+          "kind": "acp",
+          "ref": "acp",
+          "seq": 2,
+          "direction": "in"
+        },
+        "payload": {
+          "tool_call_id": "practice-call-1",
+          "tool_name": "write_file",
+          "status": "completed",
+          "started_at": "2026-12-15T08:22:51Z",
+          "ended_at": "2026-12-15T08:22:51Z",
+          "result": {
+            "output": "wrote /tmp/hutch-s27-onboarding-650139-1797322958015/practice/workspace/practice.txt",
+            "truncated": false
+          },
+          "receipt": {
+            "receipt_id": "receipt-practice-call-1",
+            "kind": "execution",
+            "tool_call_id": "practice-call-1",
+            "approval_id": "hutch-approval-1797322971138-3",
+            "outcome": "executed",
+            "command": null,
+            "target": "practice.txt",
+            "output": "wrote /tmp/hutch-s27-onboarding-650139-1797322958015/practice/workspace/practice.txt",
+            "output_truncated": false,
+            "recorded_at": "2026-12-15T08:22:51Z",
+            "source_form": "embedded"
+          }
+        }
+      },
+      {
+        "event_id": "evt-000008",
+        "schema_version": "1.1.0",
+        "store_seq": 8,
+        "run_id": "run-1797322971132-1",
+        "run_seq": 8,
+        "session_id": "practice-session-650658",
+        "type": "run.ended",
+        "occurred_at": "2026-12-15T08:22:51Z",
+        "recorded_at": "2026-12-15T08:22:51Z",
+        "source": {
+          "kind": "acp",
+          "ref": "acp",
+          "seq": 3,
+          "direction": "in"
+        },
+        "payload": {
+          "stop_reason": "end_turn",
+          "content": "Practice approval decided.",
+          "chunk_count": 1,
+          "content_matches": false,
+          "ended_at": "2026-12-15T08:22:51Z",
+          "cost_summary": {
+            "run_total_usd": null,
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "pricing_available": false
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "unmapped": [
+      {
+        "seq": 2,
+        "source": "acp",
+        "reason": "agent_message_chunk streaming delta: reassembled into run.ended.content; no standalone C3 event type",
+        "raw": {
+          "jsonrpc": "2.0",
+          "method": "session/update",
+          "params": {
+            "sessionId": "practice-session-650658",
+            "update": {
+              "content": {
+                "text": "This is the practice approval. The action is a scripted practice file, not your real work.",
+                "type": "text"
+              },
+              "sessionUpdate": "agent_message_chunk"
+            }
+          }
+        }
+      }
+    ],
+    "tool_calls": [
+      {
+        "tool_call_id": "practice-call-1",
+        "tool_name": "write_file",
+        "proposed_run_seq": 6,
+        "approval": {
+          "approval_id": "hutch-approval-1797322971138-3",
+          "source_approval_id": "practice-approval-1",
+          "requested_run_seq": 4,
+          "decision": "approve_once",
+          "option_id": "approve_once",
+          "decided_by": "client",
+          "decided_run_seq": 5,
+          "correlation": "sequence"
+        },
+        "receipt": {
+          "receipt_id": "receipt-practice-call-1",
+          "kind": "execution",
+          "source_form": "embedded",
+          "outcome": "executed",
+          "approval_id": "hutch-approval-1797322971138-3",
+          "run_seq": 7
+        }
+      }
+    ],
+    "next_cursor": null
+  },
+  "onboarding": {
+    "completed_at": 1797322998,
+    "connected_at": 1797322965,
+    "model": "deepseek/deepseek-v4.1-flash-1214",
+    "practice_approval_id": "hutch-approval-1797322971138-3",
+    "practice_decision": "approve_once",
+    "practice_run_id": "run-1797322971132-1",
+    "provider": "openrouter",
+    "skipped_at": null,
+    "test_run_id": "run-router-1797322964732-1",
+    "workspace": "/tmp/hutch-s27-workspace-650139-1797322958034"
+  },
+  "key_scan": "no provider key material in app data or the workspace",
+  "skip_selftest": {
+    "steps": [
+      "skip state persisted with a visible, honest banner"
+    ],
+    "details": {
+      "banner": "\n    Setup was skipped. No provider is connected, so runs cannot start.\n    Finish setup\n  ",
+      "connected": false,
+      "state": "skipped",
+      "workspace": null
+    }
+  },
+  "local_selftest": {
+    "steps": [
+      "local model size stated before download: qwen2.5:0.5b \u00b7 397.8 MB",
+      "subscription path is reachable and states its missing daemon route",
+      "local model detected and connected through the router: mock-local:latest"
+    ],
+    "details": {
+      "download_label": "Download 397.8 MB",
+      "local_connected": true,
+      "local_model": "mock-local:latest",
+      "local_provider": "ollama",
+      "local_test_run": "run-router-1797323006857-1",
+      "size": "qwen2.5:0.5b \u00b7 397.8 MB",
+      "subscription": "A subscription route would reuse an existing Claude or ChatGPT subscription instead of a metered API key. S1.7 in this build has no subscription sign-in exchange: it supports API keys and local models. We show the path rather than hide it, and we will not call it connected without a real test call. Claude subscriptionNot available in this build. Needs a daemon route. ChatGPT subscriptionNot available in this build. Needs a daemon route. Friction for Lane A: a subscription exchange and C4 auth semantics do not exist yet. Use your own key or a local model for this first run. Use an API key Use a local model"
+    },
+    "fixture": "local Ollama-compatible fixture server; the size is read from the real Ollama registry"
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "the onboarding selftest exited zero"
+    },
+    {
+      "passed": true,
+      "message": "the onboarding selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "the selftest reached complete setup"
+    },
+    {
+      "passed": true,
+      "message": "the wizard connected OpenRouter"
+    },
+    {
+      "passed": true,
+      "message": "the wizard used the chosen model"
+    },
+    {
+      "passed": true,
+      "message": "the wizard recorded a real test run"
+    },
+    {
+      "passed": true,
+      "message": "the key never appears in the rendered DOM"
+    },
+    {
+      "passed": true,
+      "message": "the permissions surface reports Linux"
+    },
+    {
+      "passed": true,
+      "message": "the Linux permission path is marked tested"
+    },
+    {
+      "passed": true,
+      "message": "onboarding.json records completion"
+    },
+    {
+      "passed": true,
+      "message": "the provider record carries only the keychain reference"
+    },
+    {
+      "passed": true,
+      "message": "the provider record contains no key material"
+    },
+    {
+      "passed": true,
+      "message": "policy.json names the chosen workspace"
+    },
+    {
+      "passed": true,
+      "message": "router.json names the chosen model"
+    },
+    {
+      "passed": true,
+      "message": "the first real run is in the main store"
+    },
+    {
+      "passed": true,
+      "message": "the first run is completed in the store"
+    },
+    {
+      "passed": true,
+      "message": "the first run records the chosen provider"
+    },
+    {
+      "passed": true,
+      "message": "the first run records the chosen model"
+    },
+    {
+      "passed": true,
+      "message": "the first run has one terminal event"
+    },
+    {
+      "passed": true,
+      "message": "the first run stored an answer"
+    },
+    {
+      "passed": true,
+      "message": "the practice store has run.started"
+    },
+    {
+      "passed": true,
+      "message": "the practice store has policy.decision"
+    },
+    {
+      "passed": true,
+      "message": "the practice store has approval.requested"
+    },
+    {
+      "passed": true,
+      "message": "the practice store has approval.decided"
+    },
+    {
+      "passed": true,
+      "message": "the practice store has tool.executed"
+    },
+    {
+      "passed": true,
+      "message": "the practice store has run.ended"
+    },
+    {
+      "passed": true,
+      "message": "the practice approval carries its policy reason"
+    },
+    {
+      "passed": true,
+      "message": "the practice approval records approve_once"
+    },
+    {
+      "passed": true,
+      "message": "the practice execution receipt names the approval"
+    },
+    {
+      "passed": true,
+      "message": "the approved practice action wrote its file"
+    },
+    {
+      "passed": true,
+      "message": "the practice file is the practice action's output"
+    },
+    {
+      "passed": true,
+      "message": "the key is present in the isolated OS keychain service"
+    },
+    {
+      "passed": true,
+      "message": "no key material in app data or the workspace: []"
+    },
+    {
+      "passed": true,
+      "message": "the app left no process running: []"
+    },
+    {
+      "passed": true,
+      "message": "the skip selftest exited zero"
+    },
+    {
+      "passed": true,
+      "message": "the skip selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "the skip state is persisted"
+    },
+    {
+      "passed": true,
+      "message": "the skip state is not connected"
+    },
+    {
+      "passed": true,
+      "message": "the skip banner says what cannot run"
+    },
+    {
+      "passed": true,
+      "message": "the skip state wrote no provider configuration"
+    },
+    {
+      "passed": true,
+      "message": "the skip state wrote no workspace policy"
+    },
+    {
+      "passed": true,
+      "message": "the local-path selftest exited zero"
+    },
+    {
+      "passed": true,
+      "message": "the local-path selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "the local path states a download size"
+    },
+    {
+      "passed": true,
+      "message": "the download control repeats the stated size"
+    },
+    {
+      "passed": true,
+      "message": "the subscription path is honest about its state"
+    },
+    {
+      "passed": true,
+      "message": "the subscription path names the missing daemon route"
+    },
+    {
+      "passed": true,
+      "message": "the fixture local model connected through the router"
+    },
+    {
+      "passed": true,
+      "message": "the local path recorded the Ollama provider"
+    },
+    {
+      "passed": true,
+      "message": "the local path recorded the detected model"
+    },
+    {
+      "passed": true,
+      "message": "the local provider record carries no key"
+    },
+    {
+      "passed": true,
+      "message": "the local provider record has no keychain reference"
+    },
+    {
+      "passed": true,
+      "message": "the isolated keychain service was removed"
+    }
+  ],
+  "cleanup_pids": []
+}

@@ -56,34 +56,61 @@ function regretPanel(regret) {
   </hutch-panel>`;
 }
 
-function cardList(cards, notices, focusId) {
+function cardList(cards, notices, focusId, practice) {
   return cards
     .map((card) => {
       const notice = notices?.[card.id];
       const text = notice
         ? `Refused (${notice.code || "refused"}): ${notice.message || "The decision was refused."} The approval stays pending.`
         : "";
-      return approvalCardHtml(card, text, card.id === focusId);
+      return approvalCardHtml(card, text, card.id === focusId, practice);
     })
     .join("");
 }
 
-function section(title, cards, notices, focusId) {
+function section(title, cards, notices, focusId, practice) {
   if (!cards.length) return "";
   return `<section class="approval-section" aria-label="${escapeHtml(title)}">
     <div class="approval-section-head">
       <h2 class="panel-title">${escapeHtml(title)}</h2>
       <span class="needs-count">${cards.length}</span>
     </div>
-    <div class="approval-cards">${cardList(cards, notices, focusId)}</div>
+    <div class="approval-cards">${cardList(cards, notices, focusId, practice)}</div>
   </section>`;
 }
 
-export function renderApprovals(view, route, notices, error = "") {
+function practicePanel(view) {
+  const runId = view?.cards?.[0]?.run_id || "";
+  return `<hutch-panel data-practice-panel data-practice-source="${escapeHtml(view?.source || "practice_store")}">
+    <span slot="header" class="panel-title">Practice store</span>
+    <p class="view-note">This inbox is reading the practice transcript. The policy gate, approval queue and decision route are the real S1.6 machinery; the action writes only inside the practice folder.</p>
+    ${runId ? `<p class="view-note">Practice run: <code>${escapeHtml(runId)}</code></p>` : ""}
+    <a class="row-action" href="#/onboarding" data-practice-return>Back to setup</a>
+  </hutch-panel>`;
+}
+
+function practiceBanner(practice) {
+  if (!practice) return "";
+  return `<section class="practice-banner" data-practice-banner role="note">
+    <div class="practice-banner-main">
+      <hutch-badge state="idle" label="Practice"></hutch-badge>
+      <div>
+        <strong>Practice approval — not real work.</strong>
+        <p>The card below is a scripted practice action decided through the real approval lifecycle. Nothing here touches your real workspace or history.</p>
+      </div>
+    </div>
+    <a class="row-action" href="#/onboarding" data-practice-return>Back to setup</a>
+  </section>`;
+}
+
+export function renderApprovals(view, route, notices, error = "", practice = false) {
   if (error || !view?.available) {
     const message = error || "The approvals inbox could not read the store.";
-    return `<div class="approvals-view" data-approvals-view data-available="false">
+    return `<div class="approvals-view" data-approvals-view data-available="false"${
+      practice ? ' data-practice="true"' : ""
+    }>
       ${pageHeader("Approvals", "Parked actions that need a person.")}
+      ${practiceBanner(practice)}
       ${emptyState("The approvals inbox could not load", message)}
     </div>`;
   }
@@ -92,29 +119,34 @@ export function renderApprovals(view, route, notices, error = "") {
   const settled = cards.filter((card) => card.state !== "pending");
   const focusId = route?.query?.get?.("approval") || "";
   const header = pageHeader(
-    "Approvals",
-    "Every parked action with what it is, why it parked, what it costs so far, what happens if approved, and Hutch's recommendation from the policy record.",
+    practice ? "Practice approvals" : "Approvals",
+    practice
+      ? "One practice action, decided through the real approval queue and transcript store."
+      : "Every parked action with what it is, why it parked, what it costs so far, what happens if approved, and Hutch's recommendation from the policy record.",
     icon("shield", "sm"),
   );
   const pendingHtml = pending.length
-    ? section("Waiting on you", pending, notices, focusId)
+    ? section("Waiting on you", pending, notices, focusId, practice)
     : `<section class="approval-section" aria-label="Waiting on you">
         <div class="approval-section-head"><h2 class="panel-title">Waiting on you</h2><span class="needs-count">0</span></div>
         ${emptyState(
-          "Nothing is waiting for your decision",
-          "Parked actions appear here with their full card. Low-risk items may collect in the morning brief instead.",
+          practice ? "The practice approval is not waiting" : "Nothing is waiting for your decision",
+          practice
+            ? "Start the practice approval from Setup, or return to Setup if it was already decided."
+            : "Parked actions appear here with their full card. Low-risk items may collect in the morning brief instead.",
         )}
       </section>`;
-  const settledHtml = section("Settled", settled, notices, focusId);
+  const settledHtml = section("Settled", settled, notices, focusId, practice);
   return `<div class="approvals-view" data-approvals-view data-available="true" data-pending="${
     pending.length
-  }" data-settled="${settled.length}">
+  }" data-settled="${settled.length}"${practice ? ' data-practice="true"' : ""}>
     ${header}
+    ${practiceBanner(practice)}
     <div class="approvals-layout">
       <div class="approvals-main">${pendingHtml}${settledHtml}</div>
-      <aside class="approvals-rail" aria-label="Approval settings and regret">
-        ${settingPanel(view.settings)}
-        ${regretPanel(view.regret)}
+      <aside class="approvals-rail" aria-label="${practice ? "Practice approval" : "Approval settings and regret"}">
+        ${practice ? practicePanel(view) : settingPanel(view.settings)}
+        ${practice ? "" : regretPanel(view.regret)}
       </aside>
     </div>
   </div>`;

@@ -232,6 +232,66 @@ card; the standing rule is revoked and a fresh shell reads the regret rate
 Evidence: `design/evidence/approvals.json` and
 `design/evidence/first-frame-s2.4.md`.
 
+## Onboarding and permissions wizard (S2.7)
+
+`#/onboarding` is the first-run path. On a fresh app-data the shell opens on it
+instead of the chat. The steps are: connect a provider, choose the workspace,
+see the minimum permission set, decide a practice approval, then run a real
+first task.
+
+The own-key path stores the key in the OS keychain under
+`keychain:<service>/<provider>` (service `hutch` by default), exactly the
+reference S1.7 parses. The provider record at `<app-data>/providers/<id>.json`
+carries only that reference. The live provider metadata is fetched through
+`hutch-daemon provider fetch`, the first-run router is written to
+`<app-data>/router.json`, and the connection is reported only after a real
+`hutch-daemon provider run` call through S1.7's router. A failed call stays in
+the step.
+
+The workspace step writes `<app-data>/policy/policy.json`: the canonical folder
+as `workspace` and a path allowlist for read/write with `auto_allow: false`, so
+writes still park. The permissions step asks only for the folder and the chosen
+provider's network use; screen recording, accessibility, full disk access and
+automation are not requested because the first run does not need them.
+
+The practice gate uses a separate practice daemon and store under
+`<app-data>/practice/`, with the real supervisor, S1.5 policy, S1.6 queue and
+transcript store. Its ACP source is the bundled `hutch-practice-acp` binary (a
+scripted practice action, not a model) so the park is deterministic. The card
+is marked Practice and is decided in the S2.4 inbox at
+`#/approvals?practice=1`. Practice records never enter the real history.
+
+The first run is a real `POST /v1/runs` through the main channel and the
+configured provider. The desktop starts the main daemon only after a provider
+is configured, installs the pinned ZeroClaw binary from
+`HUTCH_ZEROCLAW_BIN` or `~/.cargo/bin/zeroclaw`, and sets a client-side
+`ZEROCLAW_providers__models__<family>__<alias>__max_tokens=4096` launch cap.
+S1.7's generated ZeroClaw config does not set `max_tokens`; without the cap a
+low-credit key asks OpenRouter for 131,072 output tokens and fails with 402.
+That omission is Lane A friction.
+
+The local path detects Ollama and LM Studio, and reads an Ollama registry
+manifest to state a model's size before any download. The download control is
+the Ollama CLI. The subscription path is shown and states plainly that S1.7 has
+no subscription sign-in exchange; it is not reported as connected. The check
+connects a fixture Ollama-compatible endpoint through the real router; it does
+not perform a real model download or run a real local model. The size check
+reads the real Ollama registry.
+
+Skipping writes only the skip marker. The shell opens with a persistent,
+non-modal banner saying runs cannot start, and one Finish setup action. No
+provider, policy or practice files are written.
+
+```sh
+python3 clients/desktop/tools/check_onboarding.py   # own key, practice, first run, skip, local size
+python3 clients/desktop/tools/measure_onboarding_first_frame.py
+```
+
+Evidence: `design/evidence/onboarding.json` and
+`design/evidence/first-frame-s2.7.md`. The first-frame numbers on this machine
+are over the 1,000 ms tracking budget in both modes, reported under S0.8
+obligation 3 rather than waived.
+
 ## Checks
 
 ```sh

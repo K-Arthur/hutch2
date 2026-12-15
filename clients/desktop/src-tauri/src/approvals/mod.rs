@@ -21,7 +21,22 @@ use crate::commands_run::client_wait;
 const DECISION_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[tauri::command]
-pub fn approvals_view(state: State<'_, AppState>) -> Result<Value, String> {
+pub fn approvals_view(practice: Option<bool>, state: State<'_, AppState>) -> Result<Value, String> {
+    if practice.unwrap_or(false) {
+        let slot = state
+            .practice
+            .lock()
+            .map_err(|error| format!("the practice slot is unavailable: {error}"))?;
+        let session = slot
+            .as_ref()
+            .ok_or_else(|| "There is no active practice approval.".to_string())?;
+        let mut view = view::build_view(session.client(), session.app_data())?;
+        if let Some(map) = view.as_object_mut() {
+            map.insert("practice".to_string(), json!(true));
+            map.insert("source".to_string(), json!("practice_store"));
+        }
+        return Ok(view);
+    }
     let client = client_wait(&state, Duration::from_secs(2))?;
     view::build_view(&client, &state.app_data)
 }
@@ -35,7 +50,12 @@ pub fn set_approval_settings(
 }
 
 #[tauri::command]
-pub fn approval_decide(approval_id: String, decision: String, state: State<'_, AppState>) -> Value {
+pub fn approval_decide(
+    approval_id: String,
+    decision: String,
+    practice: Option<bool>,
+    state: State<'_, AppState>,
+) -> Value {
     if !matches!(decision.as_str(), "approve_once" | "approve_class" | "deny") {
         return json!({
             "ok": false,
@@ -47,6 +67,9 @@ pub fn approval_decide(approval_id: String, decision: String, state: State<'_, A
                 "details": Value::Null,
             }
         });
+    }
+    if practice.unwrap_or(false) {
+        return practice_decision(&state, &approval_id, &decision);
     }
     let client = match client_wait(&state, Duration::from_secs(2)) {
         Ok(client) => client,
@@ -67,6 +90,52 @@ pub fn approval_decide(approval_id: String, decision: String, state: State<'_, A
     let body = json!({ "decision": decision });
     match client.request_problem("POST", &path, Some(&body), DECISION_TIMEOUT) {
         Ok(approval) => json!({ "ok": true, "approval": approval }),
+        Err(problem) => json!({ "ok": false, "error": problem.to_json() }),
+    }
+}
+
+fn practice_decision(state: &AppState, approval_id: &str, decision: &str) -> Value {
+    let session = match state.practice.lock() {
+        Ok(slot) => slot,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "error": {
+                    "status": 503,
+                    "code": "practice_unavailable",
+                    "message": format!("the practice slot is unavailable: {error}"),
+                    "retryable": false,
+                    "details": Value::Null,
+                }
+            });
+        }
+    };
+    let Some(session) = session.as_ref() else {
+        return json!({
+            "ok": false,
+            "error": {
+                "status": 404,
+                "code": "practice_not_found",
+                "message": "There is no active practice approval.",
+                "retryable": false,
+                "details": Value::Null,
+            }
+        });
+    };
+    let path = format!("/v1/approvals/{approval_id}/decision");
+    match session.client().request_problem(
+        "POST",
+        &path,
+        Some(&json!({ "decision": decision })),
+        DECISION_TIMEOUT,
+    ) {
+        Ok(approval) => {
+            let _ = crate::setup::update_marker(
+                &state.app_data,
+                json!({ "practice_decision": decision }),
+            );
+            json!({ "ok": true, "approval": approval })
+        }
         Err(problem) => json!({ "ok": false, "error": problem.to_json() }),
     }
 }

@@ -1,0 +1,176 @@
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use crate::setup;
+
+pub fn permissions(app_data: &Path) -> Value {
+    let workspace = setup::read_workspace(app_data);
+    let grant = workspace
+        .as_deref()
+        .map(|path| format!("Chosen folder: {path}"))
+        .unwrap_or_else(|| "No folder chosen yet.".to_string());
+    json!({
+        "platform": platform_name(),
+        "tested_here": cfg!(target_os = "linux"),
+        "minimum_set": [
+            {
+                "id": "workspace",
+                "name": "Workspace folder access",
+                "state": if workspace.is_some() { "granted" } else { "needed" },
+                "explanation": grant,
+                "if_no": "Without a folder, Hutch has no place to read or write for the first run."
+            },
+            {
+                "id": "network",
+                "name": "Provider network use",
+                "state": "in_context",
+                "explanation": "Only the provider you chose is contacted, and only when a run or test call is made. A local model uses no network.",
+                "if_no": "A cloud provider cannot answer; choose a local model or skip setup."
+            }
+        ],
+        "not_requested": [
+            "Screen Recording",
+            "Accessibility",
+            "Full Disk Access",
+            "Automation",
+            "Input Monitoring"
+        ],
+        "mechanism": platform_mechanism(),
+    })
+}
+
+fn platform_name() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "macos"
+    } else if cfg!(target_os = "windows") {
+        "windows"
+    } else {
+        "linux"
+    }
+}
+
+fn platform_mechanism() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "The folder is chosen through the macOS folder panel. TCC grants are only requested by a feature that needs one; the first run does not."
+    } else if cfg!(target_os = "windows") {
+        "The folder is chosen through the Windows folder picker. UAC and Defender prompts only appear if Windows raises them."
+    } else {
+        "The folder is chosen through the desktop's native folder dialog. Linux has no per-folder TCC equivalent; the choice is the grant."
+    }
+}
+
+pub fn choose_workspace() -> Result<String, String> {
+    if cfg!(target_os = "macos") {
+        return run_picker(
+            "osascript",
+            &[
+                "-e",
+                "POSIX path of (choose folder with prompt \"Choose the folder Hutch can work in\")",
+            ],
+        );
+    }
+    if cfg!(target_os = "windows") {
+        let script = "Add-Type -AssemblyName System.Windows.Forms; \
+            $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+            if ($d.ShowDialog() -eq 'OK') { $d.SelectedPath }";
+        return run_picker("powershell", &["-NoProfile", "-Command", script]);
+    }
+    match run_picker(
+        "zenity",
+        &[
+            "--file-selection",
+            "--directory",
+            "--title=Choose the folder Hutch can work in",
+        ],
+    ) {
+        Ok(path) => Ok(path),
+        Err(zenity) => run_picker(
+            "kdialog",
+            &[
+                "--getexistingdirectory",
+                ".",
+                "--title",
+                "Choose the folder Hutch can work in",
+            ],
+        )
+        .map_err(|kdialog| format!("{zenity}; {kdialog}; type the folder path instead.")),
+    }
+}
+
+fn run_picker(program: &str, args: &[&str]) -> Result<String, String> {
+    let output = std::process::Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|error| format!("{program} is not available: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("{program} did not return a folder"));
+    }
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if path.is_empty() {
+        return Err(format!("{program} returned an empty folder"));
+    }
+    Ok(path)
+}
+
+pub fn find_zeroclaw(app_data: &Path) -> Option<PathBuf> {
+    if app_data.join("installed.json").exists() {
+        return None;
+    }
+    if let Some(path) = std::env::var_os("HUTCH_ZEROCLAW_BIN").map(PathBuf::from)
+        && path.exists()
+    {
+        return Some(path);
+    }
+    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
+        let cargo = PathBuf::from(home).join(".cargo/bin/zeroclaw");
+        if cargo.exists() {
+            return Some(cargo);
+        }
+    }
+    let path = std::env::var_os("PATH")?;
+    for directory in std::env::split_paths(&path) {
+        let candidate = directory.join(if cfg!(windows) {
+            "zeroclaw.exe"
+        } else {
+            "zeroclaw"
+        });
+        if candidate.exists() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+pub fn engine_env(engine: &Value) -> Vec<(String, String)> {
+    let kind = engine
+        .get("kind")
+        .and_then(Value::as_str)
+        .unwrap_or("other");
+    let provider = engine
+        .get("provider")
+        .and_then(Value::as_str)
+        .unwrap_or("provider");
+    let family = match kind {
+        "anthropic" => "anthropic",
+        "openai" => "openai",
+        "openrouter" => "openrouter",
+        "ollama" => "ollama",
+        "lmstudio" => "lmstudio",
+        _ => "custom",
+    };
+    let alias: String = provider
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || character == '_' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    vec![(
+        format!("ZEROCLAW_providers__models__{family}__{alias}__max_tokens"),
+        "4096".to_string(),
+    )]
+}

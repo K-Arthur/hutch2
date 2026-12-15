@@ -21,6 +21,19 @@ const styles = `
     flex: none;
   }
   .title { margin: 0; font: var(--font-label-strong); letter-spacing: var(--track-label-strong); }
+  .practice-tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--space-20);
+    padding: var(--space-2) var(--space-8);
+    border: var(--border-width) solid var(--color-warning-line);
+    border-radius: var(--radius-full);
+    background: var(--color-warning-wash);
+    color: var(--color-text-primary);
+    font: var(--font-micro-strong);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
   .since { font: var(--font-meta); letter-spacing: var(--track-meta); color: var(--color-text-tertiary); }
   .spacer { flex: 1 1 auto; }
   .toggle {
@@ -145,7 +158,7 @@ class HutchApprovalCard extends HutchElement {
     "title", "since", "what", "target", "preview", "cost", "cost-known",
     "expires", "recommendation", "reason", "details", "approval-id",
     "variant", "why", "why-missing", "consequence", "consequence-missing",
-    "cost-missing", "cost-unknown-label", "what-missing", "options", "state", "notice",
+    "cost-missing", "cost-unknown-label", "what-missing", "options", "state", "notice", "practice",
   ];
 
   connectedCallback() {
@@ -280,6 +293,7 @@ class HutchApprovalCard extends HutchElement {
     const expanded = this.getAttribute("details") !== "collapsed";
     const state = this.getAttribute("state") || "pending";
     const notice = this.getAttribute("notice") || "";
+    const practice = this.hasAttribute("practice");
     const costHtml = costKnown
       ? `<span class="cost-value">${escapeHtml(cost)}</span>`
       : `<span class="${costMissing ? "cost-missing" : "cost-unknown"}"${costMissing ? ' data-missing="true"' : ""}>${escapeHtml(unknownLabel)}</span>`;
@@ -302,6 +316,7 @@ class HutchApprovalCard extends HutchElement {
           <h2 class="title" id="approval-title">${escapeHtml(title)}</h2>
           <span class="sr-only">${this.pending() ? "Needs you" : "Settled"}</span>
           <span class="spacer"></span>
+          ${practice ? '<span class="practice-tag" data-practice-tag>Practice — not real work</span>' : ""}
           <span class="since">${escapeHtml(since)}</span>
           <button class="toggle" type="button" aria-expanded="${expanded}" aria-controls="approval-details">
             ${expanded ? "Hide details" : "Show details"}

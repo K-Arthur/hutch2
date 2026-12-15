@@ -11,9 +11,31 @@ export function renderSettings(info, daemon, choice) {
     ([value, label]) =>
       `<button class="segment" type="button" data-theme-choice="${value}" aria-pressed="${choice === value}">${label}</button>`,
   ).join("");
+  const onboarding = info?.onboarding || {};
+  const setupWord = onboarding.completed
+    ? "Complete"
+    : onboarding.skipped
+      ? "Skipped — runs are not connected"
+      : "Not finished";
   return `<div class="settings-view">
     <h1 class="view-title" tabindex="-1">Appearance</h1>
     <p class="view-subtitle">How Hutch looks on this computer. Your phone has its own Appearance setting.</p>
+    <hutch-panel>
+      <span slot="header" class="panel-title">Setup</span>
+      <div class="limit-row"><span>State</span><span data-setup-setting-state>${escapeHtml(setupWord)}</span></div>
+      <div class="limit-row"><span>Provider</span><span>${escapeHtml(onboarding.provider || "not connected")}</span></div>
+      <div class="limit-row"><span>Workspace</span><span class="mono">${escapeHtml(onboarding.workspace || "not chosen")}</span></div>
+      <div class="setting-row">
+        <div class="setting-copy"><span class="setting-name">${
+          onboarding.completed ? "Setup is complete" : "Finish the first-run path"
+        }</span><span class="setting-note">${
+          onboarding.completed
+            ? "Provider, workspace, permissions and the practice approval are recorded in this app data."
+            : "Connect a provider, choose a workspace, meet the minimum permission set, and decide the practice approval. Nothing pretends to run until then."
+        }</span></div>
+        <a class="row-action" href="#/onboarding" data-setup-setting-link>${onboarding.completed ? "Review setup" : "Finish setup"}</a>
+      </div>
+    </hutch-panel>
     <hutch-panel>
       <span slot="header" class="panel-title">Colour</span>
       <div class="setting-row">

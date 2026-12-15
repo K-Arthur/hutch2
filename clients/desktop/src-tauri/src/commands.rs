@@ -30,6 +30,8 @@ pub fn get_app_info(state: State<'_, AppState>) -> Result<Value, String> {
         "preview_data": true,
         "fixtures": "clients/desktop/src-tauri/fixtures/seed.json",
         "initial_route": std::env::var("HUTCH_INITIAL_ROUTE").ok(),
+        "selftest_active": state.selftest.is_some(),
+        "onboarding": crate::setup::status(&state.app_data),
         "user": store.user(),
         "spend": store.spend(),
     }))
@@ -158,6 +160,10 @@ pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
         "run_id": std::env::var("HUTCH_SELFTEST_RUN_ID").ok(),
         "spend_per_run_cap": std::env::var("HUTCH_SELFTEST_PER_RUN_CAP").ok(),
         "presence_state": std::env::var("HUTCH_SELFTEST_PRESENCE_STATE").ok(),
+        "provider_key": std::env::var("HUTCH_SELFTEST_PROVIDER_KEY").ok(),
+        "provider_id": std::env::var("HUTCH_SELFTEST_PROVIDER").ok(),
+        "provider_model": std::env::var("HUTCH_SELFTEST_PROVIDER_MODEL").ok(),
+        "workspace": std::env::var("HUTCH_SELFTEST_WORKSPACE").ok(),
     }))
 }
 
