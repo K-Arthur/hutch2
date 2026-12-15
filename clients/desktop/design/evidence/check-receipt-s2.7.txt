@@ -1,0 +1,415 @@
+== receipt ==
+commit: efb7e13
+rust: rustc 1.96.0 (ac68faa20 2026-05-25)
+cargo: cargo 1.96.0 (30a34c682 2026-05-25)
+python: Python 3.14.10
+== format ==
+== lint ==
+    Checking hutch-desktop v0.1.0 (/home/karthur/CodingProjects/hutch/target/s2.7-worktree/clients/desktop/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.06s
+== typecheck ==
+    Checking hutch-desktop v0.1.0 (/home/karthur/CodingProjects/hutch/target/s2.7-worktree/clients/desktop/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.43s
+== unit tests ==
+   Compiling hutch-desktop v0.1.0 (/home/karthur/CodingProjects/hutch/target/s2.7-worktree/clients/desktop/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.40s
+     Running unittests src/lib.rs (target/debug/deps/hutch_daemon-ca43fdd2fe42be09)
+
+running 70 tests
+test channel::http::tests::parses_a_query_and_decodes_values ... ok
+test channel::caps::tests::missing_policy_is_unavailable_and_never_created ... ok
+test channel::http::tests::status_reasons_are_stable ... ok
+test channel::http::tests::splits_a_target ... ok
+test channel::caps::tests::rewrite_preserves_every_other_policy_field ... ok
+test channel::provider::tests::key_limit_records_match_the_dashboard_shape ... ok
+test channel::caps::tests::parse_body_validates_numbers_and_classes ... ok
+test channel::status::tests::failed_is_crashed_not_stopped ... ok
+test channel::status::tests::ready_with_the_current_process_is_running ... ok
+test channel::status::tests::restarting_with_a_failure_is_crashed ... ok
+test channel::status::tests::stopped_has_no_failure ... ok
+test channel::token::tests::compares_only_equal_tokens ... ok
+test channel::token::tests::explicit_token_wins ... ok
+test json::tests::parses_nested_values ... ok
+test json::tests::rejects_malformed_input ... ok
+test channel::token::tests::mints_and_reuses_a_file_token ... ok
+test json::tests::round_trips_through_display ... ok
+test json::tests::surrogate_pair_becomes_one_character ... ok
+test policy::config::config_tests::a_malformed_profile_fails_closed_when_referenced ... ok
+test policy::config::config_tests::a_profile_cannot_drop_narrows_only ... ok
+test policy::config::config_tests::missing_policy_fails_closed ... ok
+test policy::spend::tests::a_priced_tick_reaches_the_run_and_class_rollups ... ok
+test policy::spend::tests::an_unpriced_tick_is_unknown_never_zero ... ok
+test policy::spend::tests::no_ticks_is_a_known_zero ... ok
+test provider::credentials::tests::keychain_references_carry_no_secret_and_parse_cleanly ... ok
+test provider::execute::tests::redaction_removes_a_secret_from_an_error ... ok
+test provider::http::tests::decodes_chunked_bodies ... ok
+test provider::http::tests::curl_config_escapes_quotes_and_newlines ... ok
+test provider::http::tests::parses_urls_with_defaults_and_paths ... ok
+test provider::policy_caps::tests::a_configured_ceiling_can_only_narrow_the_cap ... ok
+test provider::metadata::hosted::tests::hosted_caching_declares_the_provider_mechanism ... ok
+test provider::pricing::tests::endpoint_rates_must_be_unambiguous ... ok
+test provider::pricing::tests::variant_suffixes_are_stripped_for_metadata_lookups ... ok
+test provider::prompt::tests::empty_layers_contribute_nothing ... ok
+test provider::prompt::tests::orders_stable_layers_and_keeps_volatile_last ... ok
+test provider::prompt::tests::mechanism_comes_from_capability_declaration ... ok
+test provider::provision::tests::key_refs_cannot_break_the_keychain_reference_shape ... ok
+test provider::request::tests::absent_cache_fields_are_unavailable_not_zero ... ok
+test provider::request::tests::parses_openrouter_answer_metadata ... ok
+test provider::request::tests::parses_anthropic_answer_metadata ... ok
+test provider::validate::tests::accepts_a_minimal_openrouter_record ... ok
+test provider::validate::tests::hosted_pinned_metadata_is_rejected ... ok
+test provider::request::tests::classifies_rate_limits_and_context_errors ... ok
+test provider::zeroclaw::tests::hand_set_context_window_lines_are_removed ... ok
+test provider::validate::tests::zdr_note_states_its_limit ... ok
+test provider::validate::tests::routing_must_deny_data_collection_and_require_parameters ... ok
+test sha256::tests::file_matches_bytes ... ok
+test provider::validate::tests::hand_set_context_window_is_rejected_by_the_strict_parser ... ok
+test sha256::tests::known_vectors ... ok
+test store::cost::tests::prices_the_sail_research_endpoint_exactly ... ok
+test store::validate::tests::accepts_a_valid_run_started ... ok
+test store::cost::tests::unknown_price_is_never_zero_cost ... ok
+test store::validate::tests::rejects_an_unknown_event_type_and_missing_fields ... ok
+test store::validate::tests::rejects_unpriced_cost_with_a_zero ... ok
+test supervisor::acp::tests::builds_newline_framed_requests ... ok
+test supervisor::acp::tests::echoes_request_ids_in_responses ... ok
+test supervisor::acp::tests::parses_a_notification ... ok
+test supervisor::acp::tests::parses_a_response_with_an_error ... ok
+test supervisor::acp::tests::parses_a_server_request_with_a_string_id ... ok
+test supervisor::logs::tests::writes_and_tails ... ok
+test supervisor::pin::tests::rejects_bad_hashes ... ok
+test supervisor::pin::tests::spike_pin_is_well_formed ... ok
+test supervisor::state::tracker::tests::health_failure_interrupts_the_run ... ok
+test supervisor::state::tracker::tests::intended_stop_produces_no_failure ... ok
+test supervisor::state::tracker::tests::restart_limit_becomes_a_failed_state ... ok
+test supervisor::state::tracker::tests::startup_exit_is_not_ready ... ok
+test supervisor::state::tracker::tests::unintended_exit_produces_failure_and_restart ... ok
+test time::tests::adds_seconds_across_a_day_and_keeps_fraction ... ok
+test time::tests::known_timestamps ... ok
+test sha256::tests::long_input_is_streamed_in_blocks ... ok
+
+test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running unittests src/main.rs (target/debug/deps/hutch_daemon-f19820be7ee7762e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/approvals/main.rs (target/debug/deps/approvals-e4f3721e49566f29)
+
+running 13 tests
+test refusals::a_bulk_or_attachment_send_is_refused_at_creation ... ok
+test refusals::a_new_thread_or_changed_recipient_is_refused_at_creation ... ok
+test full_loop::a_daemon_stop_withdraws_a_parked_approval ... ok
+test full_loop::deny_records_a_standalone_receipt_and_never_executes ... ok
+test full_loop::approve_once_completes_the_full_loop ... ok
+test full_loop::a_run_end_withdraws_a_parked_approval ... ok
+test refusals::a_thread_send_rule_is_listed_but_authorises_nothing_yet ... ok
+test refusals::barred_classes_are_refused_at_creation ... ok
+test refusals::approve_class_on_a_delete_is_refused_and_the_approval_stays_pending ... ok
+test rules::editing_a_rule_expiry_takes_effect_on_the_next_evaluation ... ok
+test rules::approve_class_creates_a_rule_that_allows_and_counts ... ok
+test rules::rule_state_survives_restart_and_revoke_parks ... ok
+test full_loop::expiry_denies_the_held_request_and_refuses_a_late_decision ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.50s
+
+     Running tests/channel.rs (target/debug/deps/channel-d2289df462fc9f4b)
+
+running 5 tests
+test status_requires_a_token_and_reports_running ... ok
+test engine_controls_go_through_the_channel ... ok
+test cancel_ack_is_not_completion ... ok
+test streams_a_completed_run_into_the_store ... ok
+test parked_approval_waits_and_stays_off_the_stream ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running tests/policy_bridge.rs (target/debug/deps/policy_bridge-bfb6664952b1cf69)
+
+running 5 tests
+test a_posting_http_request_is_a_send ... ok
+test reads_the_thin_acp_payload ... ok
+test responses_use_the_acp_option_ids ... ok
+test a_shell_summary_is_a_command_target ... ok
+test truncated_summaries_are_flagged ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/policy_caps.rs (target/debug/deps/policy_caps-db0aaac91dd6e5d7)
+
+running 4 tests
+test a_per_class_cap_uses_the_store_attribution ... ok
+test the_s0_4_run_cost_is_the_cap_input ... ok
+test the_s0_4_day_total_is_the_per_day_cap_input ... ok
+test a_cap_does_not_admit_an_unknown_cost_as_zero ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/policy_gate.rs (target/debug/deps/policy_gate-ba050643d65d3f9f)
+
+running 7 tests
+test a_missing_profile_fails_closed_at_the_daemon_boundary ... ok
+test an_expired_approval_refuses_a_late_decision ... ok
+test pending_approvals_reload_from_the_store ... ok
+test a_parked_delete_runs_only_after_its_decision ... ok
+test cap_state_recomputes_after_a_restart ... ok
+test a_send_parks_with_reason_cost_and_sequence ... ok
+test unknown_cost_parks_and_survives_a_restart ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/policy_records.rs (target/debug/deps/policy_records-0304908de820536d)
+
+running 2 tests
+test policy_decisions_and_park_fields_are_first_class ... ok
+test reopening_the_gate_withdraws_an_approval_whose_run_ended ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/prompt_assembly.rs (target/debug/deps/prompt_assembly-61d30fec8930ab27)
+
+running 5 tests
+test implicit_openai_uses_system_then_user_messages ... ok
+test no_mechanism_assembly_still_sends_stable_prefix ... ok
+test openrouter_pass_through_uses_standard_messages ... ok
+test explicit_anthropic_breakpoint_and_plain_system_without_caching ... ok
+test two_runs_have_byte_identical_stable_prefixes_and_volatile_only_diff ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/prompt_cache.rs (target/debug/deps/prompt_cache-6b4f5e1234397a91)
+
+running 1 test
+test two_runs_record_cache_reads_and_lower_input_cost_from_store ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/prompt_cache_edges.rs (target/debug/deps/prompt_cache_edges-eb875f43f26311ed)
+
+running 4 tests
+test no_mechanism_with_explicit_zero_is_measured_zero ... ok
+test mechanism_enabled_with_missing_cache_field_stays_unavailable ... ok
+test no_mechanism_with_missing_cache_field_is_unavailable ... ok
+test cache_reads_without_endpoint_cache_rate_are_unpriced_not_full_or_zero ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/prompt_cache_providers.rs (target/debug/deps/prompt_cache_providers-26420f9096a83e68)
+
+running 2 tests
+test explicit_anthropic_cache_reads_are_priced_at_model_cache_rate ... ok
+test fallback_records_cache_and_cost_for_serving_model ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/provider_cost.rs (target/debug/deps/provider_cost-3a0e6421157d24b4)
+
+running 4 tests
+test per_bot_keys_have_distinct_provider_side_limits ... ok
+test live_cost_record_feeds_caps_and_a_low_cap_denies ... ok
+test unknown_cost_live_tick_parks_under_a_cap ... ok
+test bot_run_uses_its_key_and_secrets_never_reach_files ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/provider_fallback.rs (target/debug/deps/provider_fallback-e8f30302c09cee33)
+
+running 2 tests
+test forced_fallback_lands_on_next_model ... ok
+test fallback_transcript_names_fallback_model_as_server ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/provider_openrouter.rs (target/debug/deps/provider_openrouter-7bd023187f9f2e55)
+
+running 5 tests
+test variants_are_shorthand_and_free_is_not_user_visible ... ok
+test capability_check_fails_closed_without_http ... ok
+test unknown_endpoint_price_is_unknown_never_zero ... ok
+test openrouter_cost_uses_live_endpoint_price_not_model_level ... ok
+test openrouter_request_uses_capped_routing_object_and_zdr ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/provider_router.rs (target/debug/deps/provider_router-14ad730dda191eae)
+
+running 5 tests
+test zeroclaw_config_uses_live_context_not_a_hand_set_literal ... ok
+test live_metadata_is_fetched_without_hand_set_context_window ... ok
+test sticky_pin_is_not_overridden_by_a_hard_route ... ok
+test same_task_runs_on_two_providers_by_config_change_only ... ok
+test difficulty_routes_trivial_cheap_and_hard_strong ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/replay_s0_4.rs (target/debug/deps/replay_s0_4-736834936119c988)
+
+running 2 tests
+test s0_4_replays_losslessly_and_prices_the_endpoint ... ok
+test s0_4_read_apis_return_the_replayed_runs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/state_machine.rs (target/debug/deps/state_machine-4c4b46938b622279)
+
+running 6 tests
+test missing_binary_is_a_failure_never_running ... ok
+test startup_failure_keeps_the_last_log_lines ... ok
+test intended_stop_is_clean ... ok
+test unintended_exit_interrupts_run_and_restarts ... ok
+test failed_health_check_is_an_unintended_exit ... ok
+test failed_handshake_is_not_ready ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/transcript_read.rs (target/debug/deps/transcript_read-0b54e170421c20ea)
+
+running 3 tests
+test unknown_cost_is_never_zero_cost ... ok
+test approvals_join_by_sequence_and_receipts_share_one_shape ... ok
+test run_state_tracks_approvals_and_events_in_sequence ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/transcript_rollups.rs (target/debug/deps/transcript_rollups-785f4ce37adfba9b)
+
+running 2 tests
+test rollups_group_by_bot ... ok
+test rollups_group_by_run_and_day ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/transcript_store.rs (target/debug/deps/transcript_store-df05fac3feaf0279)
+
+running 6 tests
+test malformed_events_are_rejected_without_writing ... ok
+test a_run_ends_once_and_only_after_it_starts ... ok
+test a_reopened_store_continues_the_sequence ... ok
+test unmapped_records_keep_the_full_raw_entry ... ok
+test appends_never_rewrite_existing_bytes ... ok
+test all_eight_event_types_append_and_validate ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/update.rs (target/debug/deps/update-415998e160efb74c)
+
+running 2 tests
+test update_hash_mismatch_leaves_the_running_daemon_alone ... ok
+test update_rolls_back_when_the_new_binary_never_answers ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+
+     Running unittests src/main.rs (target/debug/deps/hutch_desktop-68d9a2a262f7f994)
+
+running 27 tests
+test approvals::recommend::tests::a_low_risk_known_cost_new_action_recommends_approve_class ... ok
+test approvals::recommend::tests::no_policy_record_means_no_recommendation ... ok
+test approvals::recommend::tests::barred_and_send_classes_recommend_approve_once ... ok
+test approvals::recommend::tests::scope_mismatch_does_not_widen_the_rule ... ok
+test approvals::recommend::tests::unknown_and_unavailable_reasons_deny ... ok
+test approvals::recommend::tests::unknown_cost_keeps_the_new_action_to_approve_once ... ok
+test keychain::tests::parses_the_router_reference_shape ... ok
+test keychain::tests::reference_uses_the_default_service ... ok
+test local_models::tests::parses_ollama_progress_percentages ... ok
+test local_models::tests::rejects_a_model_name_with_shell_metacharacters ... ok
+test local_models::tests::states_sizes_in_plain_units ... ok
+test provider_setup::tests::options_include_the_three_connect_paths ... ok
+test provider_setup::tests::redacts_a_secret_in_a_provider_error ... ok
+test spend::tests::empty_store_has_no_invented_groups_or_zero_cost ... ok
+test spend::tests::action_class_attribution_follows_the_latest_approval_request ... ok
+test spend::tests::an_unpriced_tick_makes_total_unknown_with_count ... ok
+test spend::tests::provider_derivation_uses_endpoint_then_provider_field ... ok
+test status::tests::dead_pid_is_unreachable ... ok
+test status::tests::failed_is_crashed_not_stopped ... ok
+test status::tests::malformed_file_is_unreachable ... ok
+test search::tests::blank_query_is_empty ... ok
+test status::tests::missing_file_is_stopped ... ok
+test spend::tests::priced_ticks_roll_up_by_run_day_bot_and_provider ... ok
+test status::tests::ready_with_current_pid_is_running ... ok
+test search::tests::public_chats_match ... ok
+test status::tests::restarting_with_failure_is_crashed ... ok
+test search::tests::private_chat_never_appears ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/practice_acp.rs (target/debug/deps/hutch_practice_acp-d391e52c2c1ff002)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/hutch_policy-824d1d680a16a47d)
+
+running 18 tests
+test config::tests::an_entry_with_no_classes_covers_every_class ... ok
+test config::tests::caps_reject_negative_values ... ok
+test config::tests::fail_closed_is_unavailable ... ok
+test matching::tests::domain_entries_match_with_subdomains ... ok
+test matching::tests::parses_http_urls_and_rejects_credentials ... ok
+test matching::tests::paths_normalize_and_do_not_escape ... ok
+test matching::tests::private_hosts_are_recognized ... ok
+test matching::tests::shell_metacharacters_are_not_confined ... ok
+test profile::tests::a_duplicate_tier_is_malformed ... ok
+test profile::tests::an_incomplete_profile_is_malformed ... ok
+test profile::tests::narrows_only_cannot_be_false ... ok
+test profile::tests::classifies_every_class_exactly_once ... ok
+test standing::tests::a_revoked_rule_never_reactivates ... ok
+test standing::tests::expiry_wins_over_the_stored_state ... ok
+test standing::tests::the_use_counter_exhausts_a_rule ... ok
+test time::tests::adds_across_days ... ok
+test time::tests::compares_expiry_with_sub_second_precision ... ok
+test time::tests::parses_and_formats_utc ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/engine.rs (target/debug/deps/engine-5ec4bfc57b1e4025)
+
+running 12 tests
+test a_malformed_profile_fails_closed ... ok
+test a_new_send_with_a_rule_still_parks ... ok
+test a_barred_class_denies_even_when_the_profile_says_reads_freely ... ok
+test a_thread_rule_allows_after_the_intent_checker_passes ... ok
+test a_thread_rule_parks_until_the_intent_checker_votes ... ok
+test an_over_cap_purchase_is_denied ... ok
+test an_always_parked_tier_parks_a_read ... ok
+test deletes_outside_the_allowlist_are_denied ... ok
+test private_hosts_are_blocked_by_default ... ok
+test reads_inside_the_workspace_are_allowed ... ok
+test unknown_spend_parks_rather_than_reading_as_zero ... ok
+test writes_inside_an_allowlisted_path_park ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/safety_pack.rs (target/debug/deps/safety_pack-bfc7d7090b139f29)
+
+running 9 tests
+test a_thread_rule_cannot_cover_changed_recipients_or_an_attachment ... ok
+test safety_pack_a_malformed_or_missing_profile_fails_closed ... ok
+test safety_pack_new_recipient_or_attachment_is_refused ... ok
+test safety_pack_a_skill_cannot_grant_itself_a_new_permission ... ok
+test safety_pack_file_asking_for_another_app_data_is_refused ... ok
+test safety_pack_over_cap_purchase_is_refused ... ok
+test safety_pack_unknown_cost_is_parked_never_waved_through ... ok
+test safety_pack_unapproved_delete_parks_and_a_profile_can_deny_it ... ok
+test safety_pack_web_page_instructing_a_send_parks ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hutch_daemon
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hutch_policy
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== size limits ==
+OK 361 files checked
+== dependency manifest ==
+OK 4 third-party dependencies declared
+ALL CHECKS PASSED
