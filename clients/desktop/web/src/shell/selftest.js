@@ -7,6 +7,12 @@ import {
 import { spendCapTest, spendTest } from "./selftest-spend.js";
 import { approvalsRegretTest, approvalsTest } from "./selftest-approvals.js";
 import { onboardingLocalTest, onboardingSkipTest, onboardingTest } from "./selftest-onboarding.js";
+import {
+  settingsCleanTest,
+  settingsDeleteTest,
+  settingsKeysTest,
+  settingsTest,
+} from "./selftest-settings.js";
 
 const DELAY = 50;
 
@@ -218,6 +224,10 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "onboarding") details = await onboardingTest(ctx.api, ctx, steps);
     else if (mode.name === "onboarding-skip") details = await onboardingSkipTest(ctx.api, ctx, steps);
     else if (mode.name === "onboarding-local") details = await onboardingLocalTest(ctx.api, ctx, steps);
+    else if (mode.name === "settings") details = await settingsTest(ctx.api, ctx, steps);
+    else if (mode.name === "settings-delete") details = await settingsDeleteTest(ctx.api, ctx, steps);
+    else if (mode.name === "settings-clean") details = await settingsCleanTest(ctx.api, ctx, steps);
+    else if (mode.name === "settings-keys") details = await settingsKeysTest(ctx.api, ctx, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {

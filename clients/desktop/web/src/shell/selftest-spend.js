@@ -219,10 +219,14 @@ export async function spendTest(api, ctx, steps) {
   assert(fixtureSection?.textContent.includes("Fixture data"), "fixture section does not name fixture data");
   assert(fixtureSection?.textContent.includes("not live"), "fixture section does not say not live");
   const liveText = document.querySelector("[data-reconcile-live]")?.textContent || "";
-  assert(liveText.includes("Inactive until S1.7"), "live reconciliation is not visibly inactive");
+  const liveBadge = document.querySelector("[data-reconcile-live] hutch-badge")?.getAttribute("label") || "";
+  assert(liveBadge === "Not live — fixture-proven only", `live reconciliation badge is "${liveBadge}"`);
+  assert(liveText.includes("Live comparison: not live"), "live reconciliation does not say not live");
+  assert(!liveText.includes("S1.7"), "live reconciliation still has the stale S1.7 label");
   assert(!liveText.includes("$"), "live reconciliation renders a simulated provider figure");
   const keyLive = document.querySelector("[data-key-limits-live]")?.textContent || "";
-  assert(keyLive.includes("No per-bot provisioning key limits recorded"), "key limits live area is not plainly empty");
+  assert(keyLive.includes("No per-bot provisioning keys are configured"), "key limits live area is not plainly empty");
+  assert(!keyLive.includes("S1.7"), "key limits live area still has the stale S1.7 label");
   assert(!keyLive.includes("$"), "key limits live area invents a limit");
   const keyFixture = document.querySelector("[data-key-limit-fixtures]")?.textContent || "";
   assert(keyFixture.includes("Fixture data") && keyFixture.includes("keychain:"), "key-limit fixture is not labelled");
@@ -253,6 +257,7 @@ export async function spendTest(api, ctx, steps) {
       logic,
       dom: domFixtures,
       live_text: liveText.trim(),
+      live_badge: liveBadge,
     },
     key_limits: {
       live_text: keyLive.trim(),

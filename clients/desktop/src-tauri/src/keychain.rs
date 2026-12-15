@@ -94,6 +94,42 @@ pub fn store(reference: &str, secret: &str) -> Result<(), String> {
     })
 }
 
+pub fn remove(reference: &str) -> Result<bool, String> {
+    let parsed = parse(reference)?;
+    if !cfg!(target_os = "linux") {
+        return Err(
+            "S1.7 reads provider keys from the Linux Secret Service; the macOS and Windows credential managers are not wired yet."
+                .to_string(),
+        );
+    }
+    if !exists(reference) {
+        return Ok(false);
+    }
+    let mut command = Command::new("secret-tool");
+    command.args([
+        "clear",
+        "service",
+        parsed.service.as_str(),
+        "provider",
+        parsed.provider.as_str(),
+    ]);
+    if let Some(bot) = parsed.bot.as_deref() {
+        command.args(["bot", bot]);
+    }
+    let output = command
+        .output()
+        .map_err(|error| format!("secret-tool clear failed: {error}"))?;
+    if output.status.success() {
+        return Ok(true);
+    }
+    let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    Err(if detail.is_empty() {
+        format!("the OS keychain could not remove {reference}")
+    } else {
+        format!("the OS keychain could not remove {reference}: {detail}")
+    })
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Reference {
     service: String,

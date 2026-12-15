@@ -120,8 +120,21 @@ export async function loadScreen(route, state, api) {
         return { data: { spend: null, error: message }, html: renderSpend(null, message) };
       }
     }
-    case "settings":
-      return { data: {}, html: renderSettings(state.info, state.daemon, state.theme) };
+    case "settings": {
+      try {
+        const settings = await api.settingsView();
+        return {
+          data: { settings },
+          html: renderSettings(state.info, state.daemon, state.theme, settings, state.settingsUi || {}, ""),
+        };
+      } catch (error) {
+        const message = error?.message || String(error);
+        return {
+          data: { settings: null, error: message },
+          html: renderSettings(state.info, state.daemon, state.theme, null, state.settingsUi || {}, message),
+        };
+      }
+    }
     case "onboarding": {
       const [status, options, practice] = await Promise.all([
         api.onboardingStatus(),

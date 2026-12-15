@@ -31,6 +31,7 @@ const state = {
   spendRequest: null,
   presence: null,
   approvalNotices: {},
+  settingsUi: { busy: {}, testResults: {}, notices: {} },
   onboardingUi: {
     step: null,
     path: "key",

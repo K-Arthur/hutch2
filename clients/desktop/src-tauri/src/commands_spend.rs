@@ -54,6 +54,22 @@ fn fetch_caps(client: &DaemonClient) -> Value {
     }
 }
 
+fn fetch_key_limits(client: &DaemonClient) -> Value {
+    match client.get("/v1/providers/keys", Duration::from_secs(5)) {
+        Ok(value) => json!({
+            "active": value.get("active").and_then(Value::as_bool).unwrap_or(true),
+            "records": value.get("records").cloned().unwrap_or_else(|| json!([])),
+            "zdr": value.get("zdr").cloned().unwrap_or_else(|| json!([])),
+            "source": "Provider configuration records from /v1/providers/keys (configured limits, not live usage).",
+        }),
+        Err(error) => json!({
+            "active": false,
+            "records": [],
+            "reason": format!("The provider key limits route could not be read: {error}"),
+        }),
+    }
+}
+
 pub fn spend_view_from(state: &AppState) -> Result<Value, String> {
     let client = client(state)?;
     let (details, truncated) = fetch_details(&client)?;
@@ -68,17 +84,10 @@ pub fn spend_view_from(state: &AppState) -> Result<Value, String> {
         "provider_reconciliation".to_string(),
         json!({
             "active": false,
-            "reason": "S1.7 has not landed: no live provider usage is read or simulated."
+            "reason": "Live OpenRouter usage comparison is not wired in this build. The fixture preview proves matched, mismatch and pending behaviour only."
         }),
     );
-    object.insert(
-        "provider_key_limits".to_string(),
-        json!({
-            "active": false,
-            "records": [],
-            "reason": "S1.7 has not landed: no per-bot provisioning key records exist yet."
-        }),
-    );
+    object.insert("provider_key_limits".to_string(), fetch_key_limits(&client));
     Ok(view)
 }
 

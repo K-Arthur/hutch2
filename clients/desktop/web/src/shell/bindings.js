@@ -1,9 +1,9 @@
-import { setTheme } from "./theme.js";
 import { renderFileResults } from "./views/files.js";
 import { searchBody } from "./views/search.js";
 import { runView } from "./run-view.js";
 import { bindSpend } from "./spend-bindings.js";
 import { bindOnboarding } from "./onboarding-bindings.js";
+import { bindSettings } from "./settings-bindings.js";
 
 const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
@@ -168,19 +168,6 @@ function bindReceipts(main) {
     apply();
   });
   apply();
-}
-
-function bindSettings(main, ctx) {
-  main.querySelectorAll("[data-theme-choice]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const choice = button.dataset.themeChoice;
-      setTheme(choice);
-      ctx.state.theme = choice;
-      main.querySelectorAll("[data-theme-choice]").forEach((item) => {
-        item.setAttribute("aria-pressed", String(item === button));
-      });
-    });
-  });
 }
 
 function bindApprovals(main, ctx) {
