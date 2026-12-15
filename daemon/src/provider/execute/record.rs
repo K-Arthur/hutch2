@@ -186,7 +186,7 @@ impl Router {
         Ok(())
     }
 
-    fn record_fallback_served(
+    pub(super) fn record_fallback_served(
         &self,
         run_id: &str,
         decision: &RouteDecision,
@@ -258,8 +258,24 @@ fn build_cost(
     unit_prices: Option<UnitPrices>,
     index: u32,
 ) -> (CostInput, Json, Total) {
+    build_cost_with_id(
+        format!("cost-{run_id}-{index}"),
+        decision,
+        model,
+        answer,
+        unit_prices,
+    )
+}
+
+pub(super) fn build_cost_with_id(
+    cost_id: String,
+    decision: &RouteDecision,
+    model: &ModelMetadata,
+    answer: &ProviderAnswer,
+    unit_prices: Option<UnitPrices>,
+) -> (CostInput, Json, Total) {
     let mut cost = CostInput {
-        cost_id: format!("cost-{run_id}-{index}"),
+        cost_id,
         generation_id: answer.generation_id.clone(),
         serving_endpoint: answer.serving_endpoint.clone(),
         model: served_model(model, answer),
@@ -291,7 +307,7 @@ fn build_cost(
     }
 }
 
-fn served_model(model: &ModelMetadata, answer: &ProviderAnswer) -> String {
+pub(super) fn served_model(model: &ModelMetadata, answer: &ProviderAnswer) -> String {
     if answer.model.is_empty() {
         model.id.clone()
     } else {

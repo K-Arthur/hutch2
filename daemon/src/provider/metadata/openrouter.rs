@@ -203,8 +203,17 @@ pub fn fetch_openrouter_endpoint_rates(
     credentials: &dyn CredentialStore,
 ) -> Result<Vec<EndpointRate>, String> {
     let secret = resolve_secret(provider, credentials)?;
+    fetch_openrouter_endpoint_rates_with_secret(provider, model_id, secret.as_deref(), transport)
+}
+
+pub fn fetch_openrouter_endpoint_rates_with_secret(
+    provider: &ProviderInfo,
+    model_id: &str,
+    secret: Option<&str>,
+    transport: &dyn HttpTransport,
+) -> Result<Vec<EndpointRate>, String> {
     let base = crate::provider::pricing::base_model_id(model_id);
-    let endpoints = openrouter_endpoints(provider, secret.as_deref(), base, transport)?;
+    let endpoints = openrouter_endpoints(provider, secret, base, transport)?;
     endpoints
         .iter()
         .map(parse_endpoint_rate)

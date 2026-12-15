@@ -189,6 +189,7 @@ pub(crate) fn begin_run_locked(
         unix_millis(),
         shared.run_counter.fetch_add(1, Ordering::SeqCst)
     );
+    shared.attribution.clear();
     let occurred_at = crate::time::now_rfc3339();
     let index = {
         let mut state = lock(&shared.inner);
@@ -196,6 +197,26 @@ pub(crate) fn begin_run_locked(
         persist_locked(shared, &mut state);
         state.runs.len() - 1
     };
+    let session = open_acp_session(shared, &run_id, &turn, &occurred_at, index)?;
+    let record = {
+        let mut state = lock(&shared.inner);
+        state.run_opened(index, session);
+        persist_locked(shared, &mut state);
+        state.runs.get(index).cloned()
+    };
+    shared.changed.notify_all();
+    let record = record.ok_or_else(|| SupervisorError::State("run disappeared".to_string()))?;
+    shared.attribution.set(&run_id, &turn.bot_id);
+    Ok(record)
+}
+
+fn open_acp_session(
+    shared: &Arc<Shared>,
+    run_id: &str,
+    turn: &PromptTurn,
+    occurred_at: &str,
+    index: usize,
+) -> Result<String, SupervisorError> {
     let result = request(
         shared,
         "session/new",
@@ -206,30 +227,22 @@ pub(crate) fn begin_run_locked(
         Ok(result) => acp::session_id(&result),
         Err(error) => {
             let message = format!("session/new failed: {error}");
-            if let Err(store) = store_start(shared, &run_id, &turn, None, &occurred_at) {
+            if let Err(store) = store_start(shared, run_id, turn, None, occurred_at) {
                 eprintln!("hutch supervisor: {store}");
             }
             fail_run(shared, index, message.clone());
             return Err(SupervisorError::Acp { message });
         }
     };
-    if let Err(error) = store_start(shared, &run_id, &turn, session.clone(), &occurred_at) {
+    if let Err(error) = store_start(shared, run_id, turn, session.clone(), occurred_at) {
         fail_run(shared, index, error.to_string());
         return Err(error);
     }
-    let Some(session) = session else {
+    session.ok_or_else(|| {
         let message = "session/new returned no sessionId".to_string();
         fail_run(shared, index, message.clone());
-        return Err(SupervisorError::Acp { message });
-    };
-    let record = {
-        let mut state = lock(&shared.inner);
-        state.run_opened(index, session);
-        persist_locked(shared, &mut state);
-        state.runs.get(index).cloned()
-    };
-    shared.changed.notify_all();
-    record.ok_or_else(|| SupervisorError::State("run disappeared".to_string()))
+        SupervisorError::Acp { message }
+    })
 }
 
 fn store_start(

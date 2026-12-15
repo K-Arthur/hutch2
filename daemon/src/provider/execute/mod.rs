@@ -19,7 +19,9 @@ use super::routing::{self, RouteDecision, RunRequest};
 use super::store_config::{self, LoadedConfig};
 use super::types::{ModelMetadata, ProviderRecord, Tier};
 
+mod proxy;
 mod record;
+pub use proxy::ProxyResponse;
 use record::SuccessInput;
 
 static RUN_COUNTER: AtomicU64 = AtomicU64::new(1);
@@ -268,7 +270,7 @@ impl Router {
         Ok(())
     }
 
-    fn secret_for(
+    pub(super) fn secret_for(
         &self,
         provider: &ProviderRecord,
         bot_id: &str,
@@ -351,7 +353,7 @@ impl Router {
     }
 }
 
-fn attempt_models(decision: &RouteDecision) -> Vec<ModelMetadata> {
+pub(super) fn attempt_models(decision: &RouteDecision) -> Vec<ModelMetadata> {
     let mut models = Vec::new();
     for model_id in &decision.fallback_chain {
         if let Some(model) = decision.provider.model(model_id) {
@@ -364,7 +366,7 @@ fn attempt_models(decision: &RouteDecision) -> Vec<ModelMetadata> {
     models
 }
 
-fn redact_error(mut error: AttemptError, secret: Option<&str>) -> AttemptError {
+pub(super) fn redact_error(mut error: AttemptError, secret: Option<&str>) -> AttemptError {
     if let Some(secret) = secret
         && !secret.is_empty()
     {

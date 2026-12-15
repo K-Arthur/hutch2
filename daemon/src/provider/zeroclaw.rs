@@ -1,8 +1,12 @@
 use std::path::Path;
 
-use super::credentials::{CredentialStore, SystemCredentials};
 use super::store_config::{self, LoadedConfig};
 use super::types::*;
+
+const PROXY_FAMILY: &str = "custom";
+const PROXY_ALIAS: &str = "hutch_proxy";
+const SEED_MODEL: &str = "deepseek/deepseek-v4.1-flash-1017";
+const DEFAULT_MAX_TOKENS: u32 = 4096;
 
 #[derive(Clone, Debug)]
 pub struct RenderedConfig {
@@ -13,37 +17,39 @@ pub struct RenderedConfig {
     pub env_name: String,
 }
 
-pub fn render(app_data: &Path) -> Result<Option<RenderedConfig>, String> {
+pub fn render(app_data: &Path, proxy_base: &str) -> Result<Option<RenderedConfig>, String> {
     if !store_config::providers_dir(app_data).exists() {
         return Ok(None);
     }
     let config = store_config::load_config(app_data)?;
-    let (provider, model) = selected(&config)?;
-    let family = family(&provider.provider.kind);
-    let alias = alias(&provider.provider.id);
-    let text = render_text(&config, provider, model, &family, &alias);
-    let env_name = format!("ZEROCLAW_providers__models__{}__{}__api_key", family, alias);
-    let credential_ref = (provider.provider.auth.method != AuthMethod::None)
-        .then(|| provider.provider.auth.credential_ref.clone());
-    Ok(Some(RenderedConfig {
-        text,
-        family,
-        alias,
-        credential_ref,
-        env_name,
-    }))
+    let (_provider, model) = selected(&config)?;
+    Ok(Some(rendered_config(&config, model, proxy_base)))
 }
 
-pub fn supervisor_env(app_data: &Path) -> Result<Option<(String, String)>, String> {
-    let Some(rendered) = render(app_data)? else {
-        return Ok(None);
-    };
-    let Some(credential_ref) = rendered.credential_ref else {
-        return Ok(None);
-    };
-    SystemCredentials
-        .resolve(&credential_ref)
-        .map(|secret| Some((rendered.env_name, secret)))
+pub fn render_seed(proxy_base: &str) -> RenderedConfig {
+    let text = render_text(proxy_base, SEED_MODEL, None);
+    RenderedConfig {
+        text,
+        family: PROXY_FAMILY.to_string(),
+        alias: PROXY_ALIAS.to_string(),
+        credential_ref: None,
+        env_name: String::new(),
+    }
+}
+
+fn rendered_config(
+    _config: &LoadedConfig,
+    model: &ModelMetadata,
+    proxy_base: &str,
+) -> RenderedConfig {
+    let text = render_text(proxy_base, &model.id, Some(model.context_length));
+    RenderedConfig {
+        text,
+        family: PROXY_FAMILY.to_string(),
+        alias: PROXY_ALIAS.to_string(),
+        credential_ref: None,
+        env_name: String::new(),
+    }
 }
 
 fn selected(config: &LoadedConfig) -> Result<(&ProviderRecord, &ModelMetadata), String> {
@@ -106,41 +112,22 @@ fn fallback_first(config: &LoadedConfig) -> Result<(&ProviderRecord, &ModelMetad
     Err("provider configuration has no models".to_string())
 }
 
-fn render_text(
-    config: &LoadedConfig,
-    provider: &ProviderRecord,
-    model: &ModelMetadata,
-    family: &str,
-    alias: &str,
-) -> String {
+fn render_text(proxy_base: &str, model: &str, context_window: Option<u32>) -> String {
     let mut text = String::new();
     text.push_str("schema_version = 4\n\n[tools]\noptional = [\"*\"]\n\n");
-    text.push_str(&format!("[providers.models.{family}.{alias}]\n"));
-    text.push_str(&format!("model = \"{}\"\n", escape(model.id.as_str())));
-    text.push_str(&format!("context_window = {}\n", model.context_length));
-    if let Some(fallback) = config.router.bots.get("default").and_then(|_| {
-        provider
-            .fallbacks
-            .iter()
-            .find(|fallback| fallback.bot_id == "default")
-    }) {
-        let values: Vec<String> = fallback
-            .models
-            .iter()
-            .filter(|candidate| candidate.as_str() != model.id)
-            .map(|candidate| format!("\"{}\"", escape(candidate)))
-            .collect();
-        if !values.is_empty() {
-            text.push_str(&format!("fallback_models = [{}]\n", values.join(", ")));
-        }
+    text.push_str(&format!(
+        "[providers.models.{PROXY_FAMILY}.{PROXY_ALIAS}]\n"
+    ));
+    text.push_str(&format!("model = \"{}\"\n", escape(model)));
+    if let Some(context_window) = context_window {
+        text.push_str(&format!("context_window = {context_window}\n"));
     }
-    if provider.provider.kind == ProviderKind::OpenRouter {
-        text.push_str("provider_extra = { provider = {");
-        text.push_str(&routing_toml(provider, config));
-        text.push_str(" } }\n");
-    }
+    text.push_str(&format!("max_tokens = {DEFAULT_MAX_TOKENS}\n"));
+    text.push_str(&format!("uri = \"{}\"\n", escape(proxy_base)));
     text.push_str("\n[agents.default]\n");
-    text.push_str(&format!("model_provider = \"{family}.{alias}\"\n"));
+    text.push_str(&format!(
+        "model_provider = \"{PROXY_FAMILY}.{PROXY_ALIAS}\"\n"
+    ));
     text.push_str("risk_profile = \"default\"\n");
     text.push_str("runtime_profile = \"default\"\n\n");
     text.push_str("[risk_profiles.default]\nlevel = \"supervised\"\n\n");
@@ -148,75 +135,8 @@ fn render_text(
     text
 }
 
-fn routing_toml(provider: &ProviderRecord, config: &LoadedConfig) -> String {
-    let routing = &provider.routing;
-    let mut parts = Vec::new();
-    if !routing.order.is_empty() {
-        parts.push(format!("order = {}", toml_array(&routing.order)));
-    }
-    if !routing.only.is_empty() {
-        parts.push(format!("only = {}", toml_array(&routing.only)));
-    }
-    if !routing.ignore.is_empty() {
-        parts.push(format!("ignore = {}", toml_array(&routing.ignore)));
-    }
-    parts.push(format!("sort = \"{}\"", escape(&routing.sort)));
-    parts.push("data_collection = \"deny\"".to_string());
-    parts.push("require_parameters = true".to_string());
-    parts.push(format!("allow_fallbacks = {}", routing.allow_fallbacks));
-    if provider.zdr.enabled
-        && config
-            .router
-            .bots
-            .get("default")
-            .and_then(|choice| choice.zdr)
-            == Some(true)
-    {
-        parts.push("zdr = true".to_string());
-    }
-    format!(" {} ", parts.join(", "))
-}
-
-fn toml_array(values: &[String]) -> String {
-    format!(
-        "[{}]",
-        values
-            .iter()
-            .map(|value| format!("\"{}\"", escape(value)))
-            .collect::<Vec<_>>()
-            .join(", ")
-    )
-}
-
 fn escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
-fn family(kind: &ProviderKind) -> String {
-    match kind {
-        ProviderKind::Anthropic => "anthropic".to_string(),
-        ProviderKind::OpenAi => "openai".to_string(),
-        ProviderKind::OpenRouter => "openrouter".to_string(),
-        ProviderKind::Ollama => "ollama".to_string(),
-        ProviderKind::LmStudio => "lmstudio".to_string(),
-        ProviderKind::Local | ProviderKind::Other => "custom".to_string(),
-    }
-}
-
-fn alias(provider_id: &str) -> String {
-    let mut out = String::new();
-    for character in provider_id.chars() {
-        if character.is_ascii_alphanumeric() || character == '_' {
-            out.push(character);
-        } else {
-            out.push('_');
-        }
-    }
-    if out.is_empty() {
-        "provider".to_string()
-    } else {
-        out
-    }
 }
 
 pub fn strip_hand_set_context_window(text: &str) -> (String, bool) {
