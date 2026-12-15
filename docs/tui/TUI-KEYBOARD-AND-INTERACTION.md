@@ -56,6 +56,28 @@ Written Dec 15, 2026, alongside the TUI design build in Figma (page "08 TUI"). T
 | s | Stop the focused run |
 | g / shift+g | Jump to the newest / oldest block |
 
+## Scrolling
+
+- Streams and the feed move by blocks, not by lines: j / k or the arrow keys step between blocks, and the focused block is shown in full where it fits.
+- pgup / pgdn move a screenful at a time; the last block of the old view becomes the first of the new one, so nothing is skipped. g goes to the newest block and shift+g to the oldest; home and end are the same pair where the terminal sends them.
+- Follow rule: while the newest block is focused, the view follows new arrivals as they land. As soon as you move up, the view holds your place, the status bar shows "new below" with a count, and g returns to the live edge. Nothing ever scrolls out from under the reader.
+- A block taller than the screen (a long diff, a long message) scrolls line by line inside its own frame once focused: j / k move lines until the block's edge, then step to the next block. enter opens it in full where a full view exists.
+- The mouse wheel scrolls by blocks too, and a click focuses the block it lands on. Lists in overlays scroll the same way: j / k move the highlight, pgup / pgdn page, and the highlight is always visible.
+
+## Feed
+
+| Key | Action |
+|---|---|
+| j / k or arrows | Move between cards |
+| e | Edit instructions (the instructions editor; the TUI surface lands with T5) |
+| d | Discuss the focused card (opens its chat) |
+| l | Let's do it on the focused card (opens the plan and estimate step; nothing spends until Start there) |
+| i | Why this: opens the reason panel in place of the rail (you asked for, where found, why it matched, what it cost) |
+| x | Close the reason panel; the rail comes back |
+| r | Remind me later, on a needs-you card |
+| m | Manage the stopped-showing list |
+| enter or o | Open the focused card (a working card opens its job chat) |
+
 ## Approvals (the centrepiece)
 
 Shown whenever an approval is parked, in the stream and in the approvals brief.
