@@ -27,6 +27,7 @@ fn bot(id: &str, persona: &str, tools: &[&str], shared: &[&str]) -> BotConfig {
         tools: tools.iter().map(|tool| tool.to_string()).collect(),
         workspace: format!("work/{id}"),
         schedule: Schedule::Manual,
+        triggers: Vec::new(),
         memory: MemoryConfig {
             shared_with: shared.iter().map(|id| id.to_string()).collect(),
         },

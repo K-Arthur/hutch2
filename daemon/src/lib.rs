@@ -5,6 +5,7 @@ pub mod json;
 pub mod mcp;
 pub mod policy;
 pub mod provider;
+pub mod scheduler;
 pub mod sha256;
 pub mod skills;
 pub mod store;

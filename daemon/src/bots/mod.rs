@@ -3,6 +3,7 @@
 pub mod config;
 pub mod handoff;
 pub mod memory;
+pub mod triggers;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -18,6 +19,7 @@ use config::{
     parse_memory, parse_schedule, parse_tools, reject_unknown, required_string, schedule_json,
     validate_bot_id, validate_config,
 };
+pub use triggers::EventTrigger;
 
 pub fn model_json(choice: &BotChoice) -> Json {
     Json::object(vec![
@@ -83,6 +85,7 @@ pub fn view_json(app_data: &Path, config: &BotConfig) -> Result<Json, String> {
         ),
         ("workspace", Json::string(&config.workspace)),
         ("schedule", schedule_json(&config.schedule)),
+        ("triggers", triggers::list_json(&config.triggers)),
         (
             "memory",
             Json::object(vec![(
@@ -106,6 +109,7 @@ fn implicit_main_view(app_data: &Path) -> Result<Json, String> {
         ("tools", Json::Null),
         ("workspace", Json::Null),
         ("schedule", Json::Null),
+        ("triggers", Json::Null),
         ("memory", Json::Null),
         ("model", model),
     ]))
@@ -148,6 +152,7 @@ struct Fields {
     tools: Option<Vec<String>>,
     workspace: Option<String>,
     schedule: Option<Schedule>,
+    triggers: Option<Vec<EventTrigger>>,
     memory: Option<MemoryConfig>,
     model: Option<ModelEdit>,
 }
@@ -181,6 +186,7 @@ pub fn create_from_json(app_data: &Path, body: &Json) -> Result<Json, BotError> 
         schedule: fields
             .schedule
             .ok_or_else(|| BotError::invalid("schedule is required"))?,
+        triggers: fields.triggers.unwrap_or_default(),
         memory: fields.memory.unwrap_or_default(),
     };
     validate_config(&config).map_err(BotError::invalid)?;
@@ -214,6 +220,7 @@ pub fn patch_from_json(app_data: &Path, id: &str, body: &Json) -> Result<Json, B
         tools: fields.tools.unwrap_or(existing.tools),
         workspace: fields.workspace.unwrap_or(existing.workspace),
         schedule: fields.schedule.unwrap_or(existing.schedule),
+        triggers: fields.triggers.unwrap_or(existing.triggers),
         memory: fields.memory.unwrap_or(existing.memory),
     };
     validate_config(&config).map_err(BotError::invalid)?;
@@ -234,6 +241,7 @@ fn reject_body(body: &Json, create: bool) -> Result<(), BotError> {
         "tools",
         "workspace",
         "schedule",
+        "triggers",
         "memory",
         "model",
     ];
@@ -263,6 +271,10 @@ fn parse_fields(body: &Json) -> Result<Fields, BotError> {
         None => None,
         Some(value) => Some(parse_schedule(Some(value)).map_err(BotError::invalid)?),
     };
+    let triggers = match body.get("triggers") {
+        None => None,
+        Some(value) => Some(triggers::parse_list(Some(value)).map_err(BotError::invalid)?),
+    };
     let memory = match body.get("memory") {
         None => None,
         Some(value) => Some(parse_memory(Some(value)).map_err(BotError::invalid)?),
@@ -280,6 +292,7 @@ fn parse_fields(body: &Json) -> Result<Fields, BotError> {
         tools,
         workspace: string_field("workspace")?,
         schedule,
+        triggers,
         memory,
         model,
     })

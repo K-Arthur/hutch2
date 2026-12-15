@@ -6,7 +6,7 @@ use crate::store::Store;
 
 use super::runtime::{self, Shared, lock, persist_locked};
 use super::state::RunState;
-use super::{InboundObserver, Supervisor, SupervisorError};
+use super::{InboundObserver, PromptTurn, Supervisor, SupervisorError};
 
 impl Supervisor {
     pub fn store(&self) -> Arc<Store> {
@@ -114,4 +114,36 @@ fn finish_state(stop_reason: Option<&str>) -> RunState {
         Some("cancelled") => RunState::Cancelled,
         _ => RunState::Failed,
     }
+}
+
+pub(crate) fn store_start(
+    shared: &Arc<Shared>,
+    run_id: &str,
+    turn: &PromptTurn,
+    session_id: Option<String>,
+    occurred_at: &str,
+) -> Result<(), SupervisorError> {
+    let start = crate::store::RunStart {
+        run_id: run_id.to_string(),
+        session_id,
+        prompt: turn.prompt.clone(),
+        bot_id: turn.bot_id.clone(),
+        backend: "zeroclaw".to_string(),
+        provider: turn.provider.clone(),
+        model: turn.model.clone(),
+        routing_chain: turn.routing_chain.clone(),
+        routing_index: turn.routing_index,
+        turn: turn.turn,
+        occurred_at: occurred_at.to_string(),
+    };
+    let stored = match (&turn.origin_ref, &turn.origin_channel) {
+        (Some(origin), _) => shared.store.start_run_from(start, origin),
+        (None, Some(channel)) => shared
+            .store
+            .start_run_from(start, &format!("channel:{channel}")),
+        (None, None) => shared.store.start_run(start),
+    };
+    stored
+        .map(|_| ())
+        .map_err(|error| SupervisorError::Store(error.to_string()))
 }

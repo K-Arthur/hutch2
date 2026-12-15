@@ -42,6 +42,7 @@ pub struct PromptTurn {
     pub routing_chain: Vec<String>,
     pub routing_index: u32,
     pub origin_channel: Option<String>,
+    pub origin_ref: Option<String>,
 }
 
 impl PromptTurn {
@@ -55,6 +56,7 @@ impl PromptTurn {
             routing_chain: Vec::new(),
             routing_index: 0,
             origin_channel: None,
+            origin_ref: None,
         }
     }
 

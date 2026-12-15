@@ -11,6 +11,7 @@ use super::runtime::{
     wait_for_child_gone,
 };
 use super::state::{DaemonState, FailureKind, IntendedState, RunRecord};
+use super::turn::store_start;
 use super::{Pin, PromptTurn, StopReceipt, SupervisorError};
 use crate::time::unix_millis;
 
@@ -243,37 +244,6 @@ fn open_acp_session(
         fail_run(shared, index, message.clone());
         SupervisorError::Acp { message }
     })
-}
-
-fn store_start(
-    shared: &Arc<Shared>,
-    run_id: &str,
-    turn: &PromptTurn,
-    session_id: Option<String>,
-    occurred_at: &str,
-) -> Result<(), SupervisorError> {
-    let start = crate::store::RunStart {
-        run_id: run_id.to_string(),
-        session_id,
-        prompt: turn.prompt.clone(),
-        bot_id: turn.bot_id.clone(),
-        backend: "zeroclaw".to_string(),
-        provider: turn.provider.clone(),
-        model: turn.model.clone(),
-        routing_chain: turn.routing_chain.clone(),
-        routing_index: turn.routing_index,
-        turn: turn.turn,
-        occurred_at: occurred_at.to_string(),
-    };
-    let stored = match &turn.origin_channel {
-        Some(channel) => shared
-            .store
-            .start_run_from(start, &format!("channel:{channel}")),
-        None => shared.store.start_run(start),
-    };
-    stored
-        .map(|_| ())
-        .map_err(|error| SupervisorError::Store(error.to_string()))
 }
 
 fn fail_run(shared: &Arc<Shared>, index: usize, message: String) {
