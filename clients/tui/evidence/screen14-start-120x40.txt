@@ -1,0 +1,39 @@
+
+
+
+
+
+
+                                                      ▄▄████████▄▄
+                                                    ▄██████████████▄
+                                                    ██▀ ▄▄    ▄▄ ▀██
+                                                    ██▄ ▀▀    ▀▀ ▄██
+                                                    ████████████████
+                                                     ███  ████  ███
+                                                      ▀▀   ▀▀   ▀▀
+
+                                                   ▌      ▌    ▌
+                                                   ▙▀▖▌ ▌▀▛▘▞▀▖▙▀▖
+                                                   ▌ ▌▌ ▌ ▌ ▌ ▖▌ ▌▄
+                                                   ▘ ▘▝▘▘ ▝▘▝▀ ▘ ▘▀
+
+                                            your assistant, on your machine
+
+                                             ○ Engine stopped · hutch 0.1.0
+                       The engine was stopped deliberately. Your chats, files and rules are safe.
+                           workspace not set · model openai/gpt-4o-mini · provider openrouter
+                                               posture ask · today $0.00
+
+                                                   enter start engine
+
+                 ╭────────────────────────────────────────────────────────────────────────────────────╮
+                 │ > Ask Hutch, or give a bot a job…                                                  │
+                 │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                 ╰────────────────────────────────────────────────────────────────────────────────────╯
+
+                          ctrl+k commands  ctrl+p switch chat  ctrl+shift+t theme  ctrl+/ help
+
+
+
+
+

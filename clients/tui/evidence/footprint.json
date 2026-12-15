@@ -1,0 +1,53 @@
+{
+  "method": {
+    "session": "one session, same machine, one real hutch-daemon serve channel already listening",
+    "attach": "both clients attach through HUTCH_DAEMON_URL + HUTCH_CHANNEL_TOKEN; no daemon spawn",
+    "start_time": "parent spawn epoch to first_frame epoch from each client's first-frame log",
+    "idle": "tree RSS and CPU ticks after 5.0s settle over 10.0s window (/proc)",
+    "desktop_route": "#/chat/main",
+    "tui_screen": "default launch screen (Screen 14 Start)",
+    "tui_binary_sha256_16": "b6bf5bd7785b2098",
+    "desktop_binary_sha256_16": "265d1e3653e74ed3",
+    "daemon_sha256_16": "813c59a203c90fdf",
+    "app_data": "/tmp/commandcode-1000/-home-karthur-CodingProjects-hutch/b1f6bfcb-4e8a-423d-ba15-95ec10a35097/scratchpad/live-alt",
+    "clock_ticks_per_second": 100
+  },
+  "desktop": {
+    "starts_ms": [
+      10463,
+      4124,
+      5076
+    ],
+    "idle": {
+      "cpu_percent": 1.6,
+      "cpu_ticks_delta": 16,
+      "window_seconds": 10.0,
+      "rss_kb": 365456,
+      "rss_mib": 356.89,
+      "process_count": 3,
+      "pids": [
+        1071392,
+        1071496,
+        1071442
+      ]
+    }
+  },
+  "tui": {
+    "starts_ms": [
+      362,
+      449,
+      269
+    ],
+    "idle": {
+      "cpu_percent": 0.0,
+      "cpu_ticks_delta": 0,
+      "window_seconds": 10.0,
+      "rss_kb": 2612,
+      "rss_mib": 2.55,
+      "process_count": 1,
+      "pids": [
+        1072238
+      ]
+    }
+  }
+}

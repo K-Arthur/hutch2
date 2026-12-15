@@ -1,0 +1,63 @@
+{
+  "app_data": "/tmp/commandcode-1000/-home-karthur-CodingProjects-hutch/b1f6bfcb-4e8a-423d-ba15-95ec10a35097/scratchpad/live-alt",
+  "start_screen": {
+    "ok": true,
+    "has_start_action": true,
+    "has_engine_stopped": true
+  },
+  "connected": {
+    "ok": true,
+    "has_connected": true
+  },
+  "live_run": {
+    "saw_working": true,
+    "terminal": true,
+    "run_id": "run-1797373885627-1",
+    "run_state": "completed",
+    "terminal_flag": true,
+    "prompt_visible": true,
+    "tool_count": 1,
+    "has_agent_text": true,
+    "streaming_frame_has_indicator": true,
+    "completed_frame_has_status": true,
+    "run_cost_visible": false,
+    "spend_visible": false
+  },
+  "compact_frame": {
+    "ok": true,
+    "rows": 24,
+    "cols": 79,
+    "has_prompt": true,
+    "has_compact_status": true,
+    "sidebar_hidden": true,
+    "max_line": 79
+  },
+  "stop_mid_run": {
+    "saw_second_working": true,
+    "saw_cancelled": true,
+    "run_id": "run-1797373894502-2",
+    "run_state": "cancelled",
+    "terminal_flag": true,
+    "stop_reason": "cancelled",
+    "cancelled_in_frame": true
+  },
+  "quit": {
+    "exit_code": 0
+  },
+  "reopen": {
+    "ok": true,
+    "has_cancelled": true,
+    "has_prompt": true,
+    "matches_store_state": true
+  },
+  "reopen_compact": {
+    "rows": 24,
+    "has_prompt": true,
+    "has_cancelled": true,
+    "sidebar_hidden": true,
+    "max_line": 79
+  },
+  "reopen_quit": {
+    "exit_code": 0
+  }
+}
