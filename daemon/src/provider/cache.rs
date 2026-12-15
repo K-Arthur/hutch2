@@ -37,7 +37,6 @@ impl CacheMeasurement<'_> {
 
     pub fn to_json(self) -> Json {
         Json::object(vec![
-            ("event", Json::string("cache_measurement")),
             ("provider", Json::string(self.provider)),
             ("model", Json::string(self.model)),
             (

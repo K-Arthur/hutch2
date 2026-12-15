@@ -125,6 +125,8 @@ impl Approval {
                 "standing_rule_id",
                 Json::from(self.standing_rule_id.clone()),
             ),
+            ("policy_reason", Json::from(self.policy_reason.clone())),
+            ("decision_id", Json::from(self.decision_id.clone())),
         ])
     }
 }

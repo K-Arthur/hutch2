@@ -2,7 +2,7 @@ use crate::caps::apply_caps;
 use crate::input::CheckInput;
 use crate::model::{
     ActionClass, ApprovalOption, ApprovalRequirement, Decision, EffectiveProfile, MatchedRule,
-    MatchedRuleKind, PolicyDecision, ProfileTier, ReasonCode, Receipt,
+    MatchedRuleKind, PolicyDecision, ProfileTier, ReasonCode, Receipt, Scope, ScopeKind,
 };
 use crate::profile::{PermissionProfile, ProfileLookup};
 use crate::rules::{assess_rule, base_outcome};
@@ -16,6 +16,11 @@ pub fn check(input: CheckInput<'_>) -> PolicyDecision {
     if !input.config.available {
         return unavailable(&input);
     }
+    if let Some(tools) = input.allowed_tools
+        && !tools.iter().any(|tool| tool == &input.request.action.tool)
+    {
+        return tool_denied(&input);
+    }
     let profile = match resolve_profile(&input) {
         Ok(profile) => profile,
         Err(reason) => return unavailable_with(&input, reason),
@@ -28,6 +33,31 @@ pub fn check(input: CheckInput<'_>) -> PolicyDecision {
         outcome.explanation,
         &input,
         profile,
+    )
+}
+
+fn tool_denied(input: &CheckInput<'_>) -> PolicyDecision {
+    let bot = input.request.actor.bot_id.clone().unwrap_or_default();
+    let mut matched =
+        MatchedRule::new(MatchedRuleKind::PermissionProfile).with_id(format!("bot-tools:{bot}"));
+    if !bot.is_empty() {
+        matched = matched.with_scope(Scope {
+            kind: ScopeKind::Bot,
+            value: bot.clone(),
+        });
+    }
+    let label = if bot.is_empty() { "this bot" } else { &bot };
+    let explanation = format!(
+        "tool {} is outside bot {label}'s tool set",
+        input.request.action.tool
+    );
+    build(
+        Decision::Deny,
+        ReasonCode::DeniedPermissionTier,
+        matched,
+        explanation,
+        input,
+        None,
     )
 }
 

@@ -188,11 +188,11 @@ fn assert_provider_object(provider: &Json) {
 fn assert_zdr_decision(store: &Store, outcome: &Json) {
     let detail = store.run(&run_id(outcome)).expect("detail").expect("run");
     let decision_record = detail
-        .unmapped
+        .events
         .iter()
-        .find(|record| record.get("reason").and_then(Json::as_str) == Some("routing decision"))
+        .find(|event| event.get("type").and_then(Json::as_str) == Some("routing.decision"))
         .expect("routing record");
-    let raw = decision_record.get("raw").expect("raw");
+    let raw = decision_record.get("payload").expect("payload");
     assert_eq!(
         raw.get("zdr_scope").and_then(Json::as_str),
         Some("inference_routing_only")

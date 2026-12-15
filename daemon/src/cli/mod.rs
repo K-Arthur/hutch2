@@ -1,4 +1,7 @@
+pub mod bot;
 pub mod commands;
+pub mod handoff;
+pub mod memory;
 pub mod options;
 pub mod policy;
 pub mod probe;

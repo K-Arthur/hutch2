@@ -127,6 +127,7 @@ pub fn decide(
         now: NOW,
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
+        allowed_tools: None,
     })
 }
 

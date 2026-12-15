@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::json::Json;
 use crate::policy::config::PolicyFiles;
-use crate::store::Store;
+use crate::store::{EventType, RecordDraft, Source, Store};
 use crate::time::{now_rfc3339, unix_millis};
 
 use super::credentials::CredentialStore;
@@ -139,6 +139,7 @@ impl Router {
     pub fn run_task(&self, request: RunRequest) -> Result<RunOutcome, RouterError> {
         let config = self.load()?;
         let policy = PolicyFiles::load(&self.app_data);
+        let request = self.resolve_request(request)?;
         let decision = routing::resolve_route(&config, &policy, &self.store, &request)
             .map_err(RouterError::new)?;
         let run_id = self.mint_run_id();
@@ -185,6 +186,25 @@ impl Router {
         store_config::load_config(&self.app_data).map_err(RouterError::new)
     }
 
+    fn resolve_request(&self, mut request: RunRequest) -> Result<RunRequest, RouterError> {
+        if let Some(handoff) = &request.handoff {
+            request.bot_id = handoff.to_bot.clone();
+            request.volatile_context = handoff.entries();
+        }
+        let bot = crate::bots::config::load_optional(&self.app_data, &request.bot_id)
+            .map_err(RouterError::new)?;
+        if let Some(bot) = bot {
+            if request.system.is_empty() {
+                request.system = bot.persona;
+            }
+            if request.memory.is_empty() {
+                request.memory = crate::bots::memory::load(&self.app_data, &request.bot_id)
+                    .map_err(RouterError::new)?;
+            }
+        }
+        Ok(request)
+    }
+
     fn mint_run_id(&self) -> String {
         loop {
             let counter = RUN_COUNTER.fetch_add(1, Ordering::SeqCst);
@@ -222,8 +242,24 @@ impl Router {
             .map_err(|error| RouterError::new(format!("transcript store: {error}")))?;
         let raw = decision_json(decision, request);
         self.store
-            .append_unmapped(run_id, "hutch:router", "routing decision", raw)
+            .append(RecordDraft::new(
+                EventType::RoutingDecision,
+                run_id,
+                occurred_at,
+                Source::hutch("hutch:router"),
+                raw,
+            ))
             .map_err(|error| RouterError::new(format!("transcript store: {error}")))?;
+        if let Some(handoff) = &request.handoff {
+            self.store
+                .append_unmapped(
+                    run_id,
+                    "hutch:handoff",
+                    "job-chat hand-off",
+                    handoff.to_json(),
+                )
+                .map_err(|error| RouterError::new(format!("transcript store: {error}")))?;
+        }
         Ok(())
     }
 

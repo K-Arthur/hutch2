@@ -132,9 +132,18 @@ impl Harness {
         Store::open(paths::transcript_path(&self.app_data)).expect("open store")
     }
 
-    pub fn rules_log(&self) -> String {
-        std::fs::read_to_string(self.app_data.join("policy/standing_rules.jsonl"))
-            .unwrap_or_default()
+    #[allow(dead_code)]
+    pub fn app_data(&self) -> &Path {
+        &self.app_data
+    }
+
+    pub fn rule_events(&self) -> Vec<Json> {
+        self.open_store()
+            .records()
+            .expect("records")
+            .into_iter()
+            .filter(|record| record.get("type").and_then(Json::as_str) == Some("standing_rule"))
+            .collect()
     }
 }
 

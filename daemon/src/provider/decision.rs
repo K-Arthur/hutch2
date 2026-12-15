@@ -33,7 +33,13 @@ fn assembly_json(request: &RunRequest) -> Json {
         ),
         (
             "volatile_context_layers",
-            Json::from(request.volatile_context.len()),
+            Json::from(
+                request
+                    .volatile_context
+                    .iter()
+                    .filter(|entry| !entry.is_empty())
+                    .count(),
+            ),
         ),
     ])
 }

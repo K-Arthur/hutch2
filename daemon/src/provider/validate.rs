@@ -204,6 +204,14 @@ fn validate_fallbacks(record: &ProviderRecord) -> Result<(), String> {
                 fallback.bot_id
             ));
         }
+        for trigger in &fallback.triggers {
+            if !matches!(trigger.as_str(), "outage" | "rate_limit" | "context_error") {
+                return Err(format!(
+                    "fallback for bot {} names unknown trigger {trigger}",
+                    fallback.bot_id
+                ));
+            }
+        }
         if !fallback.visible_in_transcript {
             return Err("fallbacks must be visible_in_transcript true".to_string());
         }

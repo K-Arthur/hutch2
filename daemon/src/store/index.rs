@@ -12,19 +12,35 @@ pub(super) fn append_locked(inner: &mut Inner, draft: RecordDraft) -> Result<Jso
     if let Some(message) = inner.failed.clone() {
         return Err(StoreError::Invalid(message));
     }
-    match draft.event_type {
-        EventType::RunStarted if inner.started.contains(&draft.run_id) => {
-            return Err(StoreError::DuplicateRunStart(draft.run_id));
-        }
-        EventType::RunEnded if inner.ended.contains(&draft.run_id) => {
-            return Err(StoreError::AlreadyEnded(draft.run_id));
-        }
-        EventType::RunEnded if !inner.started.contains(&draft.run_id) => {
-            return Err(StoreError::UnknownRun(draft.run_id));
-        }
-        _ => {}
+    if draft.run_id.is_none() && !draft.event_type.is_store_scoped() {
+        return Err(StoreError::Invalid(format!(
+            "{} must carry a run_id",
+            draft.event_type.as_str()
+        )));
     }
-    let run_seq = next_run_seq(inner, &draft.run_id, draft.run_seq)?;
+    if draft.run_id.is_none() && draft.run_seq.is_some() {
+        return Err(StoreError::Invalid(
+            "a store-scoped record cannot carry a run_seq".to_string(),
+        ));
+    }
+    if let Some(run_id) = draft.run_id.as_deref() {
+        match draft.event_type {
+            EventType::RunStarted if inner.started.contains(run_id) => {
+                return Err(StoreError::DuplicateRunStart(run_id.to_string()));
+            }
+            EventType::RunEnded if inner.ended.contains(run_id) => {
+                return Err(StoreError::AlreadyEnded(run_id.to_string()));
+            }
+            EventType::RunEnded if !inner.started.contains(run_id) => {
+                return Err(StoreError::UnknownRun(run_id.to_string()));
+            }
+            _ => {}
+        }
+    }
+    let run_seq = match draft.run_id.as_deref() {
+        Some(run_id) => Some(next_run_seq(inner, run_id, draft.run_seq)?),
+        None => None,
+    };
     let store_seq = inner.seq + 1;
     let event_id = format!("evt-{store_seq:06}");
     let recorded_at = now_rfc3339();
@@ -32,26 +48,34 @@ pub(super) fn append_locked(inner: &mut Inner, draft: RecordDraft) -> Result<Jso
     validate::validate_event(&event).map_err(StoreError::Invalid)?;
     write_record(inner, &event)?;
     inner.seq = store_seq;
-    inner.run_seq.insert(draft.run_id.clone(), run_seq);
-    if draft.event_type == EventType::RunStarted {
-        inner.started.insert(draft.run_id.clone());
-    }
-    if draft.event_type == EventType::RunEnded {
-        inner.ended.insert(draft.run_id.clone());
-    }
-    if draft.event_type == EventType::BudgetTick
-        && let Some(cost) = draft.payload.get("cost")
-    {
-        let total = inner
-            .totals
-            .get(&draft.run_id)
-            .copied()
-            .unwrap_or_else(Total::new);
-        inner
-            .totals
-            .insert(draft.run_id.clone(), add_cost(total, cost));
+    if let Some(run_id) = draft.run_id.as_deref() {
+        let run_seq = run_seq.ok_or_else(|| {
+            StoreError::Invalid(format!("run {run_id} has no run_seq allocation"))
+        })?;
+        inner.run_seq.insert(run_id.to_string(), run_seq);
+        index_run_state(inner, run_id, draft.event_type, &draft.payload);
     }
     Ok(event)
+}
+
+fn index_run_state(inner: &mut Inner, run_id: &str, event_type: EventType, payload: &Json) {
+    match event_type {
+        EventType::RunStarted => {
+            inner.started.insert(run_id.to_string());
+        }
+        EventType::RunEnded => {
+            inner.ended.insert(run_id.to_string());
+        }
+        EventType::BudgetTick => {
+            if let Some(cost) = payload.get("cost") {
+                let total = inner.totals.get(run_id).copied().unwrap_or_else(Total::new);
+                inner
+                    .totals
+                    .insert(run_id.to_string(), add_cost(total, cost));
+            }
+        }
+        _ => {}
+    }
 }
 
 pub(super) fn append_unmapped_locked(
@@ -67,7 +91,7 @@ pub(super) fn append_unmapped_locked(
     let run_seq = next_run_seq(inner, run_id, None)?;
     let store_seq = inner.seq + 1;
     let record = Json::object(vec![
-        ("schema_version", Json::string("1.1.0")),
+        ("schema_version", Json::string("1.2.0")),
         ("store_seq", Json::from(store_seq)),
         ("run_id", Json::string(run_id)),
         ("run_seq", Json::from(run_seq)),
@@ -136,20 +160,18 @@ fn index_record(inner: &mut Inner, record: &Json) -> Result<(), StoreError> {
         .get("store_seq")
         .and_then(Json::as_u64)
         .ok_or_else(|| StoreError::Invalid("record has no store_seq".to_string()))?;
-    let run_id = record
-        .get("run_id")
-        .and_then(Json::as_str)
-        .ok_or_else(|| StoreError::Invalid("record has no run_id".to_string()))?;
-    let run_seq = record
-        .get("run_seq")
-        .and_then(Json::as_u32)
-        .ok_or_else(|| StoreError::Invalid("record has no run_seq".to_string()))?;
     if record.get("type").is_some() {
         validate::validate_event(record).map_err(StoreError::Invalid)?;
     } else {
         validate::validate_unmapped(record).map_err(StoreError::Invalid)?;
     }
     inner.seq = inner.seq.max(store_seq);
+    let Some(run_id) = record.get("run_id").and_then(Json::as_str) else {
+        return Ok(());
+    };
+    let Some(run_seq) = record.get("run_seq").and_then(Json::as_u32) else {
+        return Ok(());
+    };
     let entry = inner.run_seq.entry(run_id.to_string()).or_insert(0);
     *entry = (*entry).max(run_seq);
     match record.get("type").and_then(Json::as_str) {

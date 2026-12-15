@@ -14,6 +14,11 @@ pub enum EventType {
     PolicyDecision,
     ApprovalExpired,
     ApprovalWithdrawn,
+    StandingRule,
+    RoutingDecision,
+    RoutingFallback,
+    RoutingFallbackServed,
+    CacheMeasurement,
 }
 
 impl EventType {
@@ -31,7 +36,16 @@ impl EventType {
             Self::PolicyDecision => "policy.decision",
             Self::ApprovalExpired => "approval.expired",
             Self::ApprovalWithdrawn => "approval.withdrawn",
+            Self::StandingRule => "standing_rule",
+            Self::RoutingDecision => "routing.decision",
+            Self::RoutingFallback => "routing.fallback",
+            Self::RoutingFallbackServed => "routing.fallback_served",
+            Self::CacheMeasurement => "cache.measurement",
         }
+    }
+
+    pub fn is_store_scoped(self) -> bool {
+        self == Self::StandingRule
     }
 }
 
@@ -100,7 +114,7 @@ impl Source {
 #[derive(Clone, Debug)]
 pub struct RecordDraft {
     pub event_type: EventType,
-    pub run_id: String,
+    pub run_id: Option<String>,
     pub run_seq: Option<u32>,
     pub session_id: Option<String>,
     pub occurred_at: String,
@@ -118,7 +132,24 @@ impl RecordDraft {
     ) -> Self {
         Self {
             event_type,
-            run_id: run_id.into(),
+            run_id: Some(run_id.into()),
+            run_seq: None,
+            session_id: None,
+            occurred_at: occurred_at.into(),
+            source,
+            payload,
+        }
+    }
+
+    pub fn store_scoped(
+        event_type: EventType,
+        occurred_at: impl Into<String>,
+        source: Source,
+        payload: Json,
+    ) -> Self {
+        Self {
+            event_type,
+            run_id: None,
             run_seq: None,
             session_id: None,
             occurred_at: occurred_at.into(),
@@ -137,19 +168,34 @@ impl RecordDraft {
         self
     }
 
-    pub fn to_json(&self, store_seq: u64, run_seq: u32, event_id: &str, recorded_at: &str) -> Json {
-        Json::object(vec![
+    pub fn to_json(
+        &self,
+        store_seq: u64,
+        run_seq: Option<u32>,
+        event_id: &str,
+        recorded_at: &str,
+    ) -> Json {
+        let mut entries = vec![
             ("event_id", Json::string(event_id)),
-            ("schema_version", Json::string("1.1.0")),
+            ("schema_version", Json::string("1.2.0")),
             ("store_seq", Json::from(store_seq)),
-            ("run_id", Json::string(&self.run_id)),
-            ("run_seq", Json::from(run_seq)),
-            ("session_id", Json::from(self.session_id.clone())),
+        ];
+        if let Some(run_id) = &self.run_id {
+            entries.push(("run_id", Json::string(run_id)));
+            if let Some(run_seq) = run_seq {
+                entries.push(("run_seq", Json::from(run_seq)));
+            }
+            entries.push(("session_id", Json::from(self.session_id.clone())));
+        } else if let Some(session_id) = &self.session_id {
+            entries.push(("session_id", Json::string(session_id)));
+        }
+        entries.extend([
             ("type", Json::string(self.event_type.as_str())),
             ("occurred_at", Json::string(&self.occurred_at)),
             ("recorded_at", Json::string(recorded_at)),
             ("source", self.source.to_json()),
             ("payload", self.payload.clone()),
-        ])
+        ]);
+        Json::object(entries)
     }
 }

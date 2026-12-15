@@ -36,9 +36,16 @@ pub(crate) fn send_exception(
     )
 }
 
-pub(crate) fn refused_count(log: &str) -> usize {
-    log.lines()
-        .filter(|line| line.contains("\"event\":\"refused\""))
+pub(crate) fn refused_count(records: &[Json]) -> usize {
+    records
+        .iter()
+        .filter(|record| {
+            record
+                .get("payload")
+                .and_then(|payload| payload.get("event"))
+                .and_then(Json::as_str)
+                == Some("refused")
+        })
         .count()
 }
 

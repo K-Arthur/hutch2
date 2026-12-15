@@ -21,7 +21,7 @@ fn barred_classes_are_refused_at_creation() {
         );
     }
     assert!(rules(harness.port).is_empty(), "a refused rule was stored");
-    assert_eq!(refused_count(&harness.rules_log()), 3);
+    assert_eq!(refused_count(&harness.rule_events()), 3);
 }
 
 fn send_rule(exception: Option<&str>) -> String {
@@ -57,7 +57,7 @@ fn a_new_thread_or_changed_recipient_is_refused_at_creation() {
         Some("denied_send_not_reply")
     );
     assert!(rules(harness.port).is_empty(), "a refused rule was stored");
-    assert_eq!(refused_count(&harness.rules_log()), 2);
+    assert_eq!(refused_count(&harness.rule_events()), 2);
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn a_bulk_or_attachment_send_is_refused_at_creation() {
         Some("denied_attachment_in_reply")
     );
     assert!(rules(harness.port).is_empty(), "a refused rule was stored");
-    assert_eq!(refused_count(&harness.rules_log()), 2);
+    assert_eq!(refused_count(&harness.rule_events()), 2);
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn approve_class_on_a_delete_is_refused_and_the_approval_stays_pending() {
         "the refused rule decided the approval anyway"
     );
     assert!(rules(harness.port).is_empty());
-    assert!(refused_count(&harness.rules_log()) >= 1);
+    assert!(refused_count(&harness.rule_events()) >= 1);
     let (status, _) = decide(
         harness.port,
         &approval_id,
