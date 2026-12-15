@@ -138,7 +138,7 @@ export function feedCard(item) {
         )
         .join("")}</div>`
     : "";
-  return `<hutch-feed-card type="${escapeHtml(item.type)}" kind="${escapeHtml(item.kind)}" time="${escapeHtml(
+  return `<hutch-feed-card data-feed-id="${escapeHtml(item.id || "")}" type="${escapeHtml(item.type)}" kind="${escapeHtml(item.kind)}" time="${escapeHtml(
     item.time,
   )}" title="${escapeHtml(item.title)}" body="${escapeHtml(item.body)}" source="${escapeHtml(
     item.source,

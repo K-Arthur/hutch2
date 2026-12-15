@@ -45,6 +45,10 @@ export const api = {
   presenceSnapshot: () => invoke("presence_snapshot"),
   spendView: () => invoke("spend_view"),
   setCaps: (caps) => invoke("set_caps", { caps }),
+  approvalsView: () => invoke("approvals_view"),
+  setApprovalSettings: (batchLowRisk) => invoke("set_approval_settings", { batchLowRisk }),
+  decideApprovalResult: (approvalId, decision) =>
+    invoke("approval_decide", { approvalId, decision }),
   subscribeRun: (runId, after) => invoke("subscribe_run", { runId, after }),
   unsubscribeRun: () => invoke("unsubscribe_run"),
   dropRunStream: () => invoke("selftest_drop_run_stream"),

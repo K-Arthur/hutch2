@@ -179,6 +179,59 @@ interrupts a second real run to prove failed; fresh shell processes prove the
 terminal states on first paint. Evidence: `design/evidence/presence.json` and
 `design/evidence/first-frame-s2.9.md`.
 
+## Approvals inbox (S2.4)
+
+`#/approvals` is the parked-action surface. Each card reads its fields from the
+transcript store through the channel, never from C1's lossy summary alone:
+`GET /v1/approvals` enumerates approvals, and each approval's run detail supplies
+`approval.requested` (schema 1.1.0 `policy_reason`, `decision_id`,
+`requested_at`, action, target, command, summary, options) joined to
+`policy.decision` (the C2 reason code, explanation and matched rule) and the
+run's `budget.tick` records (S1.7's Hutch-computed cost). C1's `Approval` object
+still omits `policy_reason` and `decision_id`; the inbox reads them from the
+store records as the slice card directs and does not alter contracts or daemon.
+
+Every card shows what the proposal is, why it parked, the cost so far (known
+sum, unknown for unpriced records, or missing when no cost record exists —
+never zero), what happens if approved including the barred and new-send
+refusals, and Hutch's recommendation with its reason derived from the policy
+record. Approve once and deny go through S1.6's decision route; approve class
+creates its standing rule through the same route. A refusal comes back as its
+Problem code (`denied_barred_class`, `denied_send_not_reply`, ...) and leaves
+the approval pending. Expired and withdrawn approvals render their settled
+state with no decision actions.
+
+Low-risk batching: read, write and network actions that policy parked without a
+cost-unknown, policy-unavailable or intent-mismatch reason batch into the
+morning brief instead of interrupting. The `batch_low_risk` setting is stored at
+`<app-data>/desktop/approvals-settings.json`, shown and changeable in plain
+language in the inbox, and affects the next parked item. Batched items appear
+in the main-chat brief and Feed with their full card one tap away; an item that
+expires while batched shows as expired in both. The regret rate is computed from
+the store: approved decisions in the last 30 days whose standing rule was later
+revoked (the only recorded undo signal in C3 v1.1 today), with its definition on
+the surface and never derived from prompt count.
+
+```sh
+python3 clients/desktop/tools/check_approvals.py
+python3 clients/desktop/tools/measure_approvals_first_frame.py
+```
+
+`check_approvals.py` drives a scripted ACP source (the same shape as S1.6's
+full-loop harness) through the real supervisor, policy gate, channel, transcript
+store and desktop shell: a delete parks, shows its card, refuses approve class
+with `denied_barred_class` while staying pending, then approves once with
+exactly one execution in an independent store read; a send refuses approve class
+with `denied_send_not_reply` and is denied; a low-risk write batches into the
+brief and Feed, opens from the brief in one tap, and approves as a class; the
+setting is switched off, a network read interrupts, then the setting is
+restored; a batched network read expires and reads as expired in the brief and
+card; the standing rule is revoked and a fresh shell reads the regret rate
+`1 of 2 approved decisions later undone (50%)`.
+
+Evidence: `design/evidence/approvals.json` and
+`design/evidence/first-frame-s2.4.md`.
+
 ## Checks
 
 ```sh

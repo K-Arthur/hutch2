@@ -5,6 +5,7 @@ import {
   presenceTest,
 } from "./selftest-presence.js";
 import { spendCapTest, spendTest } from "./selftest-spend.js";
+import { approvalsRegretTest, approvalsTest } from "./selftest-approvals.js";
 
 const DELAY = 50;
 
@@ -211,6 +212,8 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "presence") details = await presenceTest(ctx.api, steps);
     else if (mode.name === "presence-failed") details = await presenceFailedTest(ctx.api, steps);
     else if (mode.name === "presence-fresh") details = await presenceFreshTest(ctx.api, steps);
+    else if (mode.name === "approvals") details = await approvalsTest(ctx.api, ctx, steps);
+    else if (mode.name === "approvals-regret") details = await approvalsRegretTest(ctx.api, ctx, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {

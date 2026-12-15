@@ -1,10 +1,47 @@
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+static REQUEST_COUNTER: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Clone, Debug)]
+pub struct Problem {
+    pub status: u16,
+    pub code: String,
+    pub message: String,
+    pub retryable: bool,
+    pub details: Option<Value>,
+}
+
+impl Problem {
+    fn new(status: u16, code: &str, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            code: code.to_string(),
+            message: message.into(),
+            retryable: false,
+            details: None,
+        }
+    }
+
+    pub fn to_json(&self) -> Value {
+        json!({
+            "status": self.status,
+            "code": self.code,
+            "message": self.message,
+            "retryable": self.retryable,
+            "details": self.details,
+        })
+    }
+
+    pub fn text(&self) -> String {
+        format!("{}: {}", self.status, self.message)
+    }
+}
 
 #[derive(Clone)]
 pub struct DaemonClient {
@@ -50,26 +87,39 @@ impl DaemonClient {
         body: Option<&Value>,
         timeout: Duration,
     ) -> Result<Value, String> {
-        let (host, port) = self.address()?;
-        let mut stream = connect(&host, port, timeout)?;
+        self.request_problem(method, path, body, timeout)
+            .map_err(|problem| problem.text())
+    }
+
+    pub fn request_problem(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+        timeout: Duration,
+    ) -> Result<Value, Problem> {
+        let (host, port) = self
+            .address()
+            .map_err(|message| Problem::new(0, "bad_daemon_url", message))?;
+        let mut stream = connect(&host, port, timeout)
+            .map_err(|message| Problem::new(0, "connect_failed", message))?;
         stream
             .set_read_timeout(Some(timeout))
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
         let body = body.map(|value| value.to_string()).unwrap_or_default();
         let request = format!(
-            "{method} {path} HTTP/1.1\r\nHost: {host}:{port}\r\nAuthorization: Bearer {}\r\nIdempotency-Key: {}-{}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            "{method} {path} HTTP/1.1\r\nHost: {host}:{port}\r\nAuthorization: Bearer {}\r\nIdempotency-Key: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             self.token,
-            std::process::id(),
-            now_millis(),
+            request_key(),
             body.len()
         );
         stream
             .write_all(request.as_bytes())
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
         let mut response = String::new();
         stream
             .read_to_string(&mut response)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
         parse_response(&response)
     }
 
@@ -109,6 +159,15 @@ impl DaemonClient {
     }
 }
 
+fn request_key() -> String {
+    format!(
+        "{}-{}-{}",
+        std::process::id(),
+        now_millis(),
+        REQUEST_COUNTER.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
 fn now_millis() -> u128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -127,28 +186,50 @@ fn connect(host: &str, port: u16, timeout: Duration) -> Result<TcpStream, String
         .map_err(|error| format!("cannot connect to {host}:{port}: {error}"))
 }
 
-fn parse_response(response: &str) -> Result<Value, String> {
+fn parse_response(response: &str) -> Result<Value, Problem> {
     let (head, body) = response
         .split_once("\r\n\r\n")
-        .ok_or_else(|| "the daemon sent no HTTP body".to_string())?;
+        .ok_or_else(|| Problem::new(0, "bad_response", "the daemon sent no HTTP body"))?;
     let status = head
         .lines()
         .next()
         .and_then(|line| line.split_whitespace().nth(1))
         .and_then(|code| code.parse::<u16>().ok())
-        .ok_or_else(|| "the daemon sent no HTTP status".to_string())?;
+        .ok_or_else(|| Problem::new(0, "bad_response", "the daemon sent no HTTP status"))?;
     let value: Value = if body.trim().is_empty() {
         Value::Null
     } else {
-        serde_json::from_str(body)
-            .map_err(|error| format!("the daemon sent invalid JSON: {error}"))?
+        serde_json::from_str(body).map_err(|error| {
+            Problem::new(
+                status,
+                "invalid_json",
+                format!("the daemon sent invalid JSON: {error}"),
+            )
+        })?
     };
     if status >= 400 {
-        let message = value
-            .get("message")
-            .and_then(Value::as_str)
-            .unwrap_or("the daemon refused the request");
-        return Err(format!("{status}: {message}"));
+        return Err(problem_from_body(status, &value));
     }
     Ok(value)
+}
+
+fn problem_from_body(status: u16, value: &Value) -> Problem {
+    Problem {
+        status,
+        code: value
+            .get("code")
+            .and_then(Value::as_str)
+            .unwrap_or("http_error")
+            .to_string(),
+        message: value
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("the daemon refused the request")
+            .to_string(),
+        retryable: value
+            .get("retryable")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        details: value.get("details").cloned().filter(|item| !item.is_null()),
+    }
 }

@@ -9,6 +9,7 @@ or written to evidence.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -114,6 +115,7 @@ class Serve:
         require_key: bool = True,
         config_dir: Path | None = None,
         extra_env: dict[str, str] | None = None,
+        source: Path | None = None,
     ):
         self.app_data = app_data
         self.token = f"hutch-s23-{os.getpid()}-{int(time.time() * 1000)}"
@@ -124,16 +126,31 @@ class Serve:
             env.update(extra_env)
         if require_key:
             env["ZEROCLAW_providers__models__openrouter__default__api_key"] = provider_key()
+        chosen = source or BINARY
         args = [
             str(DAEMON),
             "serve",
             "--app-data",
             str(app_data),
             "--source",
-            str(BINARY),
+            str(chosen),
             "--port",
             "0",
         ]
+        if source is not None and source != BINARY:
+            data = source.read_bytes()
+            args.extend(
+                [
+                    "--version",
+                    "s2.4-scripted-acp",
+                    "--commit",
+                    "local",
+                    "--size",
+                    str(len(data)),
+                    "--sha256",
+                    hashlib.sha256(data).hexdigest(),
+                ]
+            )
         if config_dir is not None:
             args.extend(["--config-dir", str(config_dir)])
         self.process = subprocess.Popen(

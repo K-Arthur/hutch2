@@ -10,6 +10,8 @@ export function parseHash(hash = window.location.hash) {
       return { name: "chat", id: rest[0] || "main", query };
     case "feed":
       return { name: "feed", query };
+    case "approvals":
+      return { name: "approvals", query };
     case "activity":
       return { name: "activity", query };
     case "runs":
@@ -48,6 +50,7 @@ export function navForRoute(route, priorNav) {
   if (route.name === "search") return priorNav || "";
   switch (route.name) {
     case "feed":
+    case "approvals":
     case "activity":
     case "runs":
     case "run":
@@ -70,6 +73,8 @@ export function routeLabel(route, data) {
       return data?.chat?.summary?.title || (route.id === "main" ? "Hutch" : "Chat");
     case "feed":
       return "Feed";
+    case "approvals":
+      return "Approvals";
     case "activity":
       return "Activity";
     case "runs":
