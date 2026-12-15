@@ -14,7 +14,8 @@ const FILTERS = [
 const FILE_BADGES = { shared: ["ready", "Shared"], "needs-you": ["needs-you", "Needs you"], failed: ["failed", "Failed"] };
 
 function fileBadge(status) {
-  const [state, word] = FILE_BADGES[status] || ["finished", status || "File"];
+  if (!FILE_BADGES[status]) return "";
+  const [state, word] = FILE_BADGES[status];
   return stateBadge(state, word);
 }
 
@@ -36,9 +37,9 @@ function person(file, assistants) {
 }
 
 function fileRow(file, assistants) {
-  return `<tr>
+  return `<tr data-file-row data-file-id="${escapeHtml(file.file.id)}">
     <td class="file-name-cell">
-      <a class="file-link" href="${escapeHtml(file.href)}">
+      <a class="file-link" href="${escapeHtml(file.href)}" data-file-link>
         ${icon(KIND_ICONS[file.file.kind] || "file", "sm")}
         <span class="file-name-main"><span>${escapeHtml(file.file.name)}</span><span class="file-meta">${escapeHtml(
           file.file.kind,
@@ -64,9 +65,11 @@ export function renderFileResults(files, assistants) {
 }
 
 export function renderFiles(files, filter = "all", query = "", assistants = []) {
+  const openFolder = `<button class="row-action" type="button" data-action="open-hutch-folder">Open the Hutch folder</button>`;
   const header = pageHeader(
     "Everything your assistants made",
     "Drafts, reports and code, each with the chat it came from, plus files you attached. They live in your Hutch folder on this computer.",
+    openFolder,
   );
   const chips = FILTERS.map(
     ([value, label]) =>
@@ -76,7 +79,7 @@ export function renderFiles(files, filter = "all", query = "", assistants = []) 
     <label class="files-search">${icon("search", "sm")}<input type="search" value="${escapeHtml(
       query,
     )}" placeholder="Search files" aria-label="Search files" data-file-search></label></div>`;
-  return `<div class="view-narrow view-files">${header}${toolbar}<div data-file-results>${renderFileResults(
+  return `<div class="view-narrow view-files">${header}<p class="view-note" data-files-notice role="status"></p>${toolbar}<div data-file-results>${renderFileResults(
     files,
     assistants,
   )}</div></div>`;
@@ -99,6 +102,30 @@ export function renderFile(view, assistants = []) {
         .join("")}</tbody></table>`
     : "";
   const body = (file.body || []).map((line) => `<p class="file-copy">${escapeHtml(line)}</p>`).join("");
+  const prompt = file.prompt
+    ? `<section class="file-prompt" data-file-prompt>
+        <h2 class="file-section-title">Prompt</h2>
+        <p class="file-copy">${escapeHtml(file.prompt)}</p>
+      </section>`
+    : "";
+  const sourceItems = file.source_items?.length
+    ? `<section class="file-sources-list" data-file-sources>
+        <h2 class="file-section-title">Sources</h2>
+        <ul class="file-source-list">${file.source_items
+          .map(
+            (source) => `<li class="file-source-item" data-file-source data-source-seq="${
+              source.seq ?? ""
+            }">
+              <span class="file-source-label">${escapeHtml(source.label)}</span>
+              <span class="file-source-detail">${escapeHtml(source.detail)}</span>
+              ${source.href ? `<a class="text-link" href="${escapeHtml(source.href)}">Open record</a>` : ""}
+            </li>`,
+          )
+          .join("")}</ul>
+      </section>`
+    : file.sources
+      ? `<p class="file-sources" data-file-sources>${escapeHtml(file.sources)}</p>`
+      : "";
   const exports = (file.exports || [])
     .map(
       (entry) => `<div class="version-row"><span class="version-label">${escapeHtml(
@@ -106,7 +133,10 @@ export function renderFile(view, assistants = []) {
       )}</span><span class="version-note">${escapeHtml(entry.note)}</span></div>`,
     )
     .join("");
-  return `<div class="file-layout">
+  const runLink = view.run_href
+    ? `<a class="text-link" href="${escapeHtml(view.run_href)}" data-file-run>Open the producing run</a>`
+    : "";
+  return `<div class="file-layout" data-file-view data-file-id="${escapeHtml(file.id)}">
     <article class="file-article">
       <div class="file-made">${
         file.made_by === "you"
@@ -115,7 +145,8 @@ export function renderFile(view, assistants = []) {
       }<span>Made by ${escapeHtml(file.made_by_name)}${file.from_chat_href ? ` in <a class="text-link" href="${escapeHtml(file.from_chat_href)}">${escapeHtml(file.from_chat_title)}</a>` : ""} · ${escapeHtml(file.when)}</span></div>
       <h1 class="file-title" tabindex="-1">${escapeHtml(file.name.split(".")[0])}</h1>
       <p class="file-summary">${escapeHtml(file.summary)}</p>
-      ${table}${body}${file.sources ? `<p class="file-sources">${escapeHtml(file.sources)}</p>` : ""}
+      ${prompt}${table}${body}${sourceItems}
+      <p class="view-note" data-file-notice role="status"></p>
     </article>
     <aside class="file-rail" aria-label="File details">
       <hutch-panel><span slot="header" class="panel-title">Versions</span>${(file.versions || [])
@@ -123,10 +154,11 @@ export function renderFile(view, assistants = []) {
         .join("")}</hutch-panel>
       <hutch-panel><span slot="header" class="panel-title">Made in</span>
         <div class="version-row"><span class="version-label">${escapeHtml(file.from_chat_title)}</span>
-        ${view.from_chat_href ? `<a class="text-link" href="${escapeHtml(view.from_chat_href)}">Open the chat</a>` : ""}</div>
+        ${view.from_chat_href ? `<a class="text-link" href="${escapeHtml(view.from_chat_href)}" data-file-chat>Open the chat</a>` : ""}
+        ${runLink}</div>
       </hutch-panel>
       <hutch-panel><span slot="header" class="panel-title">Export as</span>${exports}
-        <p class="view-note">Export and share arrive with S2.10.</p></hutch-panel>
+        <p class="view-note">Export copies the file and its attached prompt and sources. Nothing is written to your folders until you choose Export.</p></hutch-panel>
     </aside>
   </div>`;
 }

@@ -33,10 +33,14 @@ async function loadApprovals(api, practice = false) {
 export async function loadScreen(route, state, api) {
   switch (route.name) {
     case "chat": {
-      const requests = [api.getChat(route.id)];
-      if (route.id === "main") requests.push(loadApprovals(api));
-      const [chat, approvals] = await Promise.all(requests);
-      return { data: { chat, chats: state.chats, daemon: state.daemon, approvals }, html: renderChat({ chat, chats: state.chats, daemon: state.daemon, approvals }) };
+      const chat = await api.getChat(route.id);
+      const needsApprovals = route.id === "main" || Boolean(chat.task);
+      const approvals = needsApprovals ? await loadApprovals(api) : null;
+      const notices = state.approvalNotices || {};
+      return {
+        data: { chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices },
+        html: renderChat({ chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices }),
+      };
     }
     case "feed": {
       const [feed, approvals] = await Promise.all([api.feed(), loadApprovals(api)]);

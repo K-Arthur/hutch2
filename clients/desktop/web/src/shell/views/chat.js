@@ -3,6 +3,7 @@ import { jobLinkCard, needsPanel, statusLine } from "../rows.js";
 import { presenceFor } from "../presence.js";
 import { runView } from "../run-view.js";
 import { briefApprovalsHtml } from "../approval-view.js";
+import { renderTaskPanel, pendingCardsForTask, renderApprovalDock } from "../task-view.js";
 
 const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
@@ -115,22 +116,28 @@ function composer(chat, daemon, down, busy) {
 }
 
 export function renderChat(data) {
-  const { chat, chats, daemon, approvals } = data;
+  const { chat, chats, daemon, approvals, approvalNotices = {} } = data;
   const messages = chat.messages
     .map((message) => renderMessage(message, chat, chats, daemon, approvals))
     .join("");
   const down = ENGINE_DOWN.has(daemon.state);
   const main = chat.summary.kind === "main";
   const busy = runView.isActive() && runView.chatId === chat.summary.id;
+  const pending = pendingCardsForTask(approvals, chat.task);
   return `<section class="chat-view" data-chat-id="${escapeHtml(chat.summary.id)}">
     <div class="chat-thread">
       <div class="chat-column">
         <div class="chat-date">Today</div>
         ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
         <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
+        ${renderTaskPanel(chat.task)}
         ${main && down ? `<div data-engine-slot>${enginePanel(daemon)}</div>` : ""}
       </div>
     </div>
-    <div class="composer-wrap">${composer(chat, daemon, down, busy)}</div>
+    <div class="composer-wrap">
+      ${renderApprovalDock(pending, approvalNotices)}
+      <div data-attachment-ask-slot></div>
+      ${composer(chat, daemon, down, busy)}
+    </div>
   </section>`;
 }

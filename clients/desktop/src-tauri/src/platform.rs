@@ -98,6 +98,60 @@ pub fn choose_workspace() -> Result<String, String> {
     }
 }
 
+pub fn choose_file() -> Result<String, String> {
+    if cfg!(target_os = "macos") {
+        return run_picker(
+            "osascript",
+            &[
+                "-e",
+                "POSIX path of (choose file with prompt \"Choose a file for Hutch\")",
+            ],
+        );
+    }
+    if cfg!(target_os = "windows") {
+        let script = "Add-Type -AssemblyName System.Windows.Forms; \
+            $d = New-Object System.Windows.Forms.OpenFileDialog; \
+            if ($d.ShowDialog() -eq 'OK') { $d.FileName }";
+        return run_picker("powershell", &["-NoProfile", "-Command", script]);
+    }
+    match run_picker(
+        "zenity",
+        &["--file-selection", "--title=Choose a file for Hutch"],
+    ) {
+        Ok(path) => Ok(path),
+        Err(zenity) => run_picker(
+            "kdialog",
+            &[
+                "--getopenfilename",
+                ".",
+                "--title",
+                "Choose a file for Hutch",
+            ],
+        )
+        .map_err(|kdialog| format!("{zenity}; {kdialog}; type the file path instead.")),
+    }
+}
+
+pub fn open_folder(path: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(path)
+        .map_err(|error| format!("cannot open {}: {error}", path.display()))?;
+    let (program, arg) = if cfg!(target_os = "macos") {
+        ("open", path.as_os_str())
+    } else if cfg!(target_os = "windows") {
+        ("explorer", path.as_os_str())
+    } else {
+        ("xdg-open", path.as_os_str())
+    };
+    std::process::Command::new(program)
+        .arg(arg)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("cannot open {}: {error}", path.display()))
+}
+
 fn run_picker(program: &str, args: &[&str]) -> Result<String, String> {
     let output = std::process::Command::new(program)
         .args(args)

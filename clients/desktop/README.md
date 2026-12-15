@@ -292,6 +292,52 @@ Evidence: `design/evidence/onboarding.json` and
 are over the 1,000 ms tracking budget in both modes, reported under S0.8
 obligation 3 rather than waived.
 
+## Tasks, action log, deliverables and Files (S2.10)
+
+Tasks is a derived view of the job chats, never a separate task record. The
+Tasks tab under `#/activity?tab=tasks` groups fixture job chats together with
+live task chats derived from `/v1/runs/{id}/detail`: channel jobs keep their
+`job_chat_id`, and scheduled/triggered runs group by `run.started.source.ref`
+as `task-schedule-<bot>` or `task-trigger-<bot>-<index>`. Opening a row opens
+`#/chat/<id>`. A task is **Needs you** when any run is `waiting_approval` (an
+`approval.requested` without a decision, expiry or withdrawal), otherwise
+**Running** while any run is `starting`/`running`, **Failed** when the latest
+run is `failed`/`interrupted`, and **Finished** otherwise. Deciding an approval
+or stopping a run inside the chat changes the daemon store and Tasks re-derives
+on its next read.
+
+Every live task chat carries its complete local action log: all `events` and
+`unmapped` records from the run detail, sorted and rendered in full, with the
+standing permission a scheduled run operated under in plain language from the
+records — the schedule from the `hutch:scheduler` `schedule run` record, the
+bot's tool set from `/v1/bots/{id}`, its posture from `<app-data>/policy/` and
+any standing rule that allowed an action from `policy.decision` plus the run's
+`standing_rule` `used` record. Rule ids and policy codes stay in data
+attributes, not in the sentence.
+
+Drafts live in `<app-data>/drafts/`. A completed run materialises one markdown
+draft plus a metadata sidecar carrying the prompt, the sources traced to its
+tool execution records (receipt seq, label and target/command) and the
+producing run and chat. Files merges fixture files, drafts and user attachments;
+opening a deliverable shows its prompt, openable sources, versions, made-in
+chat and producing run. Export is explicit only: `Export` writes the file and
+its `.hutch.json` prompt/sources sidecar to `HUTCH_EXPORT_ROOT` or
+`~/Hutch exports`; the workspace and drafts stay untouched until then. Share is
+rendered honestly as unavailable until S4.7; no link leaves the machine.
+
+Attaching a file outside the chosen Hutch workspace asks first every time
+(`Allow this file` / `Not this one`), with no remembered grant; only after
+Allow is it recorded in Files under `From you`.
+
+```sh
+python3 clients/desktop/tools/check_tasks_deliverables.py
+python3 clients/desktop/tools/measure_tasks_first_frame.py
+```
+
+Evidence: `design/evidence/tasks-deliverables.json` and
+`design/evidence/first-frame-s2.10.md`. The first-frame numbers are reported
+under S0.8 obligation 3, never waived.
+
 ## Checks
 
 ```sh

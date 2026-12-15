@@ -143,11 +143,26 @@ export function renderTopbar(state) {
   } else {
     title = route.name.charAt(0).toUpperCase() + route.name.slice(1);
   }
+  const fileActions =
+    route.name === "file" && data?.file?.file
+      ? `<div class="topbar-file-actions" data-file-actions>
+          <button class="row-action" type="button" data-action="open-file-folder" data-file-id="${escapeHtml(
+            data.file.file.id,
+          )}">Open in folder</button>
+          <button class="row-action" type="button" data-action="export-file" data-file-id="${escapeHtml(
+            data.file.file.id,
+          )}">Export</button>
+          <button class="row-action" type="button" data-action="share-file" data-file-id="${escapeHtml(
+            data.file.file.id,
+          )}">Make a share link</button>
+        </div>`
+      : "";
   return `<button class="icon-button" type="button" data-action="fold" aria-label="${
     folded ? "Unfold sidebar" : "Fold sidebar"
   }">${icon(folded ? "panelRight" : "panelLeft", "sm")}</button>
     <span class="topbar-title">${title}</span>${chip}${link}
     <div class="topbar-actions">
+      ${fileActions}
       <details class="menu">
         <summary class="icon-button" aria-label="More">${icon("more", "sm")}</summary>
         <div class="menu-panel">
