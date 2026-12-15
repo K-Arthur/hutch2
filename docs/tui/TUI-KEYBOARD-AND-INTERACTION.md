@@ -1,0 +1,162 @@
+# Hutch TUI: keyboard and interaction
+
+## How keys are shown
+
+A key you can press is drawn as a chip (TUI/KeyChip): raised surface, medium weight, the key name only. Prose never names a bare key inline; a hint line is a row of chips with plain labels. Approval actions use the same chips at button size. Reference tables (the help overlay, this map) may list keys in a headed Key column. The full standard is in TUI-MOTION-AND-ACCESSIBILITY.md. spec
+
+Written Dec 15, 2026, alongside the TUI design build in Figma (page "08 TUI"). This is the source the Help overlay and every component's hint lines are drawn from. If a hint printed on a component disagrees with this doc, the doc wins and the component gets fixed. Keys are written for a standard terminal; macOS reads ctrl as written (the TUI does not use cmd, which the terminal owns).
+
+## Principles
+
+- Everything reachable by keyboard. No action exists only behind a mouse or a slash command.
+- Esc always backs out one level: stop a run, close an overlay, leave a mode. It never quits the app.
+- One key does one thing per context, and the context is always visible (status bar posture, composer mode line, private frame).
+- Approval keys are letters, never Enter. Enter in an approval does nothing, so a stray keystroke cannot approve.
+- The keys a screen honors are printed on that screen. Nobody has to memorise this doc.
+
+## Global
+
+| Key | Action |
+|---|---|
+| ctrl+k | Command palette (commands, bots, chats, files in one search) |
+| ctrl+p | Switch chat or bot (quick switcher) |
+| ctrl+n | New chat |
+| ctrl+shift+p | New private chat |
+| ctrl+b | Toggle the sidebar |
+| ctrl+g | Go to: Feed, Activity, Assistants, Routines, Files (then a number or letter) |
+| ctrl+. | Spend overlay |
+| ctrl+shift+t | Cycle theme (the palette command "Theme: name" jumps to one; see TUI-THEMES.md) |
+| ctrl+/ or ? | Help overlay (the full keyboard map) |
+| ctrl+c | First press stops the current run; second press, with nothing running, offers quit |
+| q | Quit, only from the palette or help overlay, never from the stream |
+| esc | Back out one level; stops a running run when the composer is focused |
+
+## Composer
+
+| Key | Action |
+|---|---|
+| enter | Send |
+| shift+enter or ctrl+j | New line in the composer |
+| / | Open the actions list (attach file, switch bot, set posture, private) when the composer is empty |
+| @ | Address a specific bot |
+| up / down | Recall earlier messages when the composer is empty |
+| tab | Complete a bot name, file name, or command |
+| ctrl+e | Expand the composer to multiline editing |
+| esc | Stop the running run; if nothing is running, clear the composer |
+
+## Stream and runs
+
+| Key | Action |
+|---|---|
+| j / k or arrows | Move between blocks (messages, tool cards, plans) |
+| enter or o | Open the focused block (receipts for a tool card, full text for a long message) |
+| x | Collapse or expand the focused block |
+| r | Open receipts for the focused run |
+| d | Open the diff, on a coding run |
+| s | Stop the focused run |
+| g / shift+g | Jump to the newest / oldest block |
+
+## Approvals (the centrepiece)
+
+Shown whenever an approval is parked, in the stream and in the approvals brief.
+
+| Key | Action |
+|---|---|
+| a | Approve once |
+| c | Approve class (create a standing rule), only when offered; never offered for pay, sign, delete, or a new send |
+| d | Deny |
+| v | View the full record (what, why, cost, policy record, receipts) |
+| r | Open the receipts behind this run |
+| esc | Leave the card without deciding; the approval stays parked and its expiry keeps counting |
+| tab | Move between a batched brief's items; A approves the whole batch when the batch card is focused |
+
+Expiry is always printed on the card as a countdown. An expired approval cannot be decided; the card says so and the action never runs.
+
+## Overlays
+
+| Key | Action |
+|---|---|
+| j / k or arrows | Move in lists (palette, pickers, rules) |
+| enter | Choose |
+| / | Filter, inside the palette and pickers |
+| x | Revoke, on the standing rules list (asks once, in place, y confirms) |
+| e | Edit, on the spend overlay (caps) and on a standing rule |
+| esc | Close the overlay, back to where you were |
+
+## Posture and models
+
+| Key | Action |
+|---|---|
+| ctrl+shift+a | Permission posture switcher (ask, allow reads, allow reads and writes, with the barred classes restated on the switcher) |
+| ctrl+m | Model and provider picker for the current bot |
+| ctrl+shift+m | Same, for the run about to start |
+
+## Private chat
+
+| Key | Action |
+|---|---|
+| ctrl+shift+p | Start a private chat (also a New chat action) |
+| ctrl+w | Close the private chat; nothing is saved, the screen states this before it closes |
+| esc | Same as ctrl+w while in a private chat |
+
+The private frame is always labelled "Private, not saved". If a cloud model is in use, the frame names the provider before the first message is sent.
+
+## Action icons
+
+Every action class has its own glyph, so a stream can be scanned by shape before it is read. Order on a card is always: state glyph first (working, parked, done, denied), then the action icon, then the word. An icon never appears without its word, and colour never carries the meaning alone. On a terminal without these glyphs, the fallback is the bracketed letter in the last column.
+
+| Icon | Action class | Fallback |
+|---|---|---|
+| ≡ | read (file.read, memory read) | [r] |
+| ✎ | write (file.write) | [w] |
+| ± | edit (patch, diff apply) | [e] |
+| ⌫ | delete | [x] |
+| → | move or rename | [m] |
+| ⌕ | internet search | [s] |
+| ⇩ | fetch (net.fetch) | [f] |
+| ↑ | send (net.send, messages) | [n] |
+| ❯ | shell or command run | [>] |
+| ☰ | plan or step list | [p] |
+| ✦ | memory write | [y] |
+| $ | cost or spend record | [$] |
+| ↻ | routine or scheduled run | [u] |
+| ⊞ | group or batch operation | [g] |
+
+## Agents, chats, sessions and runs
+
+The model the TUI shows, in the product's own terms:
+
+- A **bot** (agent) is a named assistant with its own job, model, tools, schedule and memory. Bots are listed in the sidebar and on the Assistants screen (TUI/BotCard), each with a presence state read from its runs: working, waiting on you, done, failed, idle. Presence is never set by a timer; it comes from the store.
+- A **chat** belongs to one bot. Kinds: the main chat, job chats (one per job, often started from the main chat or a Feed card), and private chats. The switcher (ctrl+p, TUI/ChatSwitcher) groups chats by bot and shows each chat's live state; a private chat appears only as "Private chat · not saved" with no preview, and private chats never appear in search or the palette results.
+- A **session** is a chat's live connection to the daemon. The conversation header (TUI/ConversationHeader) states the chat kind, where it started, its session state and its run count, so a resumed chat never silently pretends to be fresh.
+- A **run** is one piece of work inside a chat. The runs list (TUI/RunList) shows every run with its state and cost; an interrupted run is marked interrupted and can be reviewed, never quietly shown as done. Receipts (r) belong to runs, not chats.
+- A **hand-off** starts a job chat: Hutch passes only the declared items and the job chat opens with the hand-off card (TUI/HandoffCard) listing exactly what was passed. Nothing else from the source chat is visible to the job's bot unless the user allows it, and that allowance is configuration, shown on the bot card's memory line.
+- Several bots can work at once. The all-bots Activity view (Screen 13) is the manager view: one row per active run across bots, parked items called out, failures and interruptions stated plainly.
+- Addressing: @ in the composer sends the message to a named bot in the current chat's context; ctrl+n starts a new chat and asks which bot; a Feed card's "Let's do it" opens a job chat through the plan-and-estimate step, with the hand-off card shown before anything runs.
+
+## Mouse and terminal behaviour
+
+- Mouse is optional: click focuses a block, the wheel scrolls, selection copies. Nothing requires it.
+- The TUI restores the terminal on exit (alternate screen, cursor, bracketed paste on).
+- Resize redraws to the new cell grid; below 80 by 24 the layout switches to compact (sidebar hidden, status bar condensed) and says so once.
+- No animation. A working state is a glyph and a word; the only motion is text arriving.
+
+## Composer states (added Dec 15, 2026, review round)
+
+The composer has three designed states, drawn as the components TUI/Composer (default), TUI/ComposerFocused and TUI/ComposerLive.
+
+- Default: the resting box. Line border, quiet prompt, no cursor. Shown wherever the composer is not the focus.
+- Focused: the border takes the focus colour at full weight, the prompt mark turns primary and bold, and the block cursor stands after the text. This is the state on the main chat and the start screen: opening Hutch puts you here, ready to type. Focus is never colour alone; the border weight and the cursor carry it too.
+- Live: while a run streams, the prompt mark becomes the working glyph and the input line reads as a note about the run (bot, step, that you can type ahead). The stop key in the hint bar turns warning coloured. Typing during a run queues the message; it sends when the run ends or when you stop the run.
+
+## Compact density and folded tool calls (added Dec 15, 2026)
+
+- ctrl+e switches density between full and compact. Compact is a view, not different data.
+- In compact, a finished run folds to one group line: state glyph, tool call count, the per-class counts with their action icons, the run cost and duration, and the show key. Enter on the line opens the full cards; Enter again folds them.
+- Inside a live run, each finished step folds into the group line as the next step starts. The running step is always a full card.
+- Failed and parked steps never fold, in any density. An approval is never hidden inside a group line.
+- Messages fold to one line in compact, with the full text one Enter away.
+
+## Performance mode (added Dec 15, 2026)
+
+A Settings choice (and a palette command, "Performance mode"), for anyone who wants the machine quiet over the experience rich. When it is on: no pulse, no blinking cursor, no attention cycle; streamed text lands in chunks instead of per token; the sidebar updates on state changes only; older history pages in instead of staying drawn; compact density turns on with it. Reduced motion from the system is always respected first; performance mode is a choice on top of it, never a requirement.
