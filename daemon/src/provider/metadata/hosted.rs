@@ -77,14 +77,32 @@ fn rich_model(
         pricing,
         supported_parameters,
         modalities,
-        caching: Caching {
+        caching: hosted_caching(provider.kind, cache_read_priced),
+        tool_formats,
+    })
+}
+
+fn hosted_caching(kind: ProviderKind, cache_read_priced: bool) -> Caching {
+    match kind {
+        ProviderKind::Anthropic => Caching {
+            supported: true,
+            modes: vec!["explicit".to_string()],
+            min_tokens: None,
+            cache_read_priced,
+        },
+        ProviderKind::OpenAi => Caching {
+            supported: true,
+            modes: vec!["implicit".to_string()],
+            min_tokens: None,
+            cache_read_priced,
+        },
+        _ => Caching {
             supported: false,
             modes: Vec::new(),
             min_tokens: None,
             cache_read_priced,
         },
-        tool_formats,
-    })
+    }
 }
 
 fn live_u64(entry: &Json, keys: &[&str], spec: &ModelSpec, label: &str) -> Result<u64, String> {
@@ -179,4 +197,22 @@ fn is_supported_parameter(value: &str) -> bool {
             | "audio"
             | "streaming"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosted_caching_declares_the_provider_mechanism() {
+        let anthropic = hosted_caching(ProviderKind::Anthropic, true);
+        assert!(anthropic.supported);
+        assert_eq!(anthropic.modes, vec!["explicit"]);
+        assert!(anthropic.cache_read_priced);
+        let openai = hosted_caching(ProviderKind::OpenAi, false);
+        assert!(openai.supported);
+        assert_eq!(openai.modes, vec!["implicit"]);
+        assert!(!openai.cache_read_priced);
+        assert!(!hosted_caching(ProviderKind::Other, true).supported);
+    }
 }

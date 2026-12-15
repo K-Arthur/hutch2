@@ -20,6 +20,10 @@ pub struct CapabilityNeeds {
 pub struct RunRequest {
     pub bot_id: String,
     pub prompt: String,
+    pub system: String,
+    pub memory: String,
+    pub skills: String,
+    pub volatile_context: Vec<String>,
     pub difficulty: Difficulty,
     pub needs: CapabilityNeeds,
     pub user_visible: bool,
@@ -34,6 +38,10 @@ impl RunRequest {
         Self {
             bot_id: "default".to_string(),
             prompt: prompt.into(),
+            system: String::new(),
+            memory: String::new(),
+            skills: String::new(),
+            volatile_context: Vec::new(),
             difficulty: Difficulty::Standard,
             needs: CapabilityNeeds::default(),
             user_visible: true,

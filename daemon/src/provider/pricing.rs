@@ -19,14 +19,77 @@ pub fn request_model(model: &str, variant: Option<&str>) -> String {
     }
 }
 
-pub fn model_unit_prices(model: &ModelMetadata, cached_input_tokens: u64) -> Option<UnitPrices> {
-    let cache_read = match model.pricing.cache_read_per_token {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ResolvedPricing {
+    pub unit_prices: Option<UnitPrices>,
+    pub cache_rate: Option<f64>,
+}
+
+impl ResolvedPricing {
+    pub fn unknown() -> Self {
+        Self {
+            unit_prices: None,
+            cache_rate: None,
+        }
+    }
+}
+
+pub fn model_pricing(model: &ModelMetadata, cached_input_tokens: u64) -> ResolvedPricing {
+    let cache_rate = finite_optional(model.pricing.cache_read_per_token);
+    ResolvedPricing {
+        unit_prices: unit_prices(
+            model.pricing.prompt_per_token,
+            model.pricing.completion_per_token,
+            cache_rate,
+            cached_input_tokens,
+        ),
+        cache_rate,
+    }
+}
+
+pub fn endpoint_pricing(
+    rates: &[EndpointRate],
+    serving_endpoint: &str,
+    service_tier: Option<&str>,
+    cached_input_tokens: u64,
+) -> ResolvedPricing {
+    let matches = matching_rates(rates, serving_endpoint, service_tier);
+    let Some(first) = matches.first().copied() else {
+        return ResolvedPricing::unknown();
+    };
+    let unambiguous = matches.iter().all(|rate| {
+        rate.prompt_per_token == first.prompt_per_token
+            && rate.completion_per_token == first.completion_per_token
+            && rate.cache_read_per_token == first.cache_read_per_token
+    });
+    if !unambiguous {
+        return ResolvedPricing::unknown();
+    }
+    let cache_rate = finite_optional(first.cache_read_per_token);
+    ResolvedPricing {
+        unit_prices: unit_prices(
+            first.prompt_per_token,
+            first.completion_per_token,
+            cache_rate,
+            cached_input_tokens,
+        ),
+        cache_rate,
+    }
+}
+
+fn unit_prices(
+    prompt: f64,
+    completion: f64,
+    cache_rate: Option<f64>,
+    cached_input_tokens: u64,
+) -> Option<UnitPrices> {
+    let cache_read = match cache_rate {
         Some(value) => value,
         None if cached_input_tokens == 0 => 0.0,
         None => return None,
     };
-    finite_non_negative(model.pricing.prompt_per_token)
-        .zip(finite_non_negative(model.pricing.completion_per_token))
+    finite_non_negative(prompt)
+        .zip(finite_non_negative(completion))
         .map(|(prompt, completion)| UnitPrices {
             prompt,
             completion,
@@ -34,42 +97,19 @@ pub fn model_unit_prices(model: &ModelMetadata, cached_input_tokens: u64) -> Opt
         })
 }
 
-pub fn endpoint_unit_prices(
-    rates: &[EndpointRate],
+fn matching_rates<'a>(
+    rates: &'a [EndpointRate],
     serving_endpoint: &str,
     service_tier: Option<&str>,
-    cached_input_tokens: u64,
-) -> Option<UnitPrices> {
+) -> Vec<&'a EndpointRate> {
     let by_provider: Vec<&EndpointRate> = rates
         .iter()
         .filter(|rate| rate.provider_name.eq_ignore_ascii_case(serving_endpoint))
         .collect();
     if by_provider.is_empty() {
-        return None;
+        return Vec::new();
     }
-    let matches = narrow_service_tier(&by_provider, service_tier);
-    if matches.is_empty() {
-        return None;
-    }
-    let first = matches.first()?;
-    let cache_read = match first.cache_read_per_token {
-        Some(value) => value,
-        None if cached_input_tokens == 0 => 0.0,
-        None => return None,
-    };
-    let prices = UnitPrices {
-        prompt: finite_non_negative(first.prompt_per_token)?,
-        completion: finite_non_negative(first.completion_per_token)?,
-        cache_read,
-    };
-    if matches.iter().any(|rate| {
-        rate.prompt_per_token != prices.prompt
-            || rate.completion_per_token != prices.completion
-            || rate.cache_read_per_token.unwrap_or(cache_read) != prices.cache_read
-    }) {
-        return None;
-    }
-    Some(prices)
+    narrow_service_tier(&by_provider, service_tier)
 }
 
 fn narrow_service_tier<'a>(
@@ -101,10 +141,23 @@ fn finite_non_negative(value: f64) -> Option<f64> {
     (value.is_finite() && value >= 0.0).then_some(value)
 }
 
+fn finite_optional(value: Option<f64>) -> Option<f64> {
+    value.and_then(finite_non_negative)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::provider::metadata::EndpointRate;
+
+    fn endpoint_unit_prices(
+        rates: &[EndpointRate],
+        serving_endpoint: &str,
+        service_tier: Option<&str>,
+        cached_input_tokens: u64,
+    ) -> Option<UnitPrices> {
+        endpoint_pricing(rates, serving_endpoint, service_tier, cached_input_tokens).unit_prices
+    }
 
     #[test]
     fn variant_suffixes_are_stripped_for_metadata_lookups() {

@@ -21,7 +21,8 @@ use std::sync::{Mutex, MutexGuard};
 use crate::json::{Json, JsonError};
 
 pub use cost::{
-    CostInput, Reconciliation, Total, UnitPrices, pico_to_usd, rounded_usd, usd_to_pico,
+    CostInput, Reconciliation, Total, UnitPrices, pico_to_usd, rounded_usd, stored_input_cost_usd,
+    usd_to_pico,
 };
 pub use join::{ApprovalJoin, ReceiptJoin, ToolCallJoin};
 pub use payload::{CostSummary, Money, Receipt};

@@ -5,20 +5,22 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::json::Json;
 use crate::policy::config::PolicyFiles;
-use crate::store::{Store, UnitPrices};
+use crate::store::Store;
 use crate::time::{now_rfc3339, unix_millis};
 
 use super::credentials::CredentialStore;
 use super::decision::decision_json;
 use super::http::HttpTransport;
 use super::metadata;
-use super::pricing;
+use super::pricing::{self, ResolvedPricing};
+use super::prompt::{self, CacheMechanism};
 use super::request::{self, AttemptError, ProviderAnswer};
 use super::routing::{self, RouteDecision, RunRequest};
 use super::store_config::{self, LoadedConfig};
 use super::types::{ModelMetadata, ProviderRecord, Tier};
 
 mod record;
+use record::SuccessInput;
 
 static RUN_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -54,7 +56,9 @@ pub struct RunOutcome {
     pub generation_id: Option<String>,
     pub input_tokens: u64,
     pub output_tokens: u64,
-    pub cached_input_tokens: u64,
+    pub cached_input_tokens: Option<u64>,
+    pub cache_read_state: &'static str,
+    pub cache_mechanism: CacheMechanism,
     pub computed_usd: Option<f64>,
     pub pricing_available: bool,
     pub provider_cost_usd: Option<f64>,
@@ -84,6 +88,11 @@ impl RunOutcome {
             ("input_tokens", Json::from(self.input_tokens)),
             ("output_tokens", Json::from(self.output_tokens)),
             ("cached_input_tokens", Json::from(self.cached_input_tokens)),
+            ("cache_read_state", Json::string(self.cache_read_state)),
+            (
+                "cache_mechanism",
+                Json::string(self.cache_mechanism.as_str()),
+            ),
             ("computed_usd", Json::from(self.computed_usd)),
             ("pricing_available", Json::from(self.pricing_available)),
             ("provider_cost_usd", Json::from(self.provider_cost_usd)),
@@ -243,14 +252,16 @@ impl Router {
         secret: Option<&str>,
         index: u32,
     ) -> Result<RunOutcome, AttemptError> {
+        let assembly = prompt::assemble(request);
+        let mechanism = prompt::cache_mechanism(decision.provider.provider.kind, model);
         let http_request = request::build_request(
             &decision.provider.provider,
             model,
             request,
             decision.variant.as_deref(),
             &decision.routing,
-            decision.zdr,
             secret,
+            &assembly,
         )
         .map_err(AttemptError::other)?;
         let answer = request::send_attempt(
@@ -259,34 +270,42 @@ impl Router {
             &decision.provider.provider,
         )
         .map_err(|error| redact_error(error, secret))?;
-        let unit_prices = self.unit_prices(decision, model, &answer);
-        self.record_success(run_id, decision, model, answer, unit_prices, index)
-            .map_err(AttemptError::other)
+        let pricing = self.resolve_pricing(decision, model, &answer);
+        self.record_success(SuccessInput {
+            run_id,
+            decision,
+            model,
+            answer,
+            pricing,
+            index,
+            assembly: &assembly,
+            mechanism,
+        })
+        .map_err(AttemptError::other)
     }
 
-    fn unit_prices(
+    fn resolve_pricing(
         &self,
         decision: &RouteDecision,
         model: &ModelMetadata,
         answer: &ProviderAnswer,
-    ) -> Option<UnitPrices> {
+    ) -> ResolvedPricing {
+        let cached = answer.cached_input_tokens.unwrap_or(0);
         if decision.provider.provider.kind == super::types::ProviderKind::OpenRouter {
-            let endpoint = answer.serving_endpoint.as_deref()?;
-            let rates = metadata::fetch_openrouter_endpoint_rates(
+            let Some(endpoint) = answer.serving_endpoint.as_deref() else {
+                return ResolvedPricing::unknown();
+            };
+            let Ok(rates) = metadata::fetch_openrouter_endpoint_rates(
                 &decision.provider.provider,
                 &model.id,
                 self.transport.as_ref(),
                 self.credentials.as_ref(),
-            )
-            .ok()?;
-            pricing::endpoint_unit_prices(
-                &rates,
-                endpoint,
-                answer.service_tier.as_deref(),
-                answer.cached_input_tokens,
-            )
+            ) else {
+                return ResolvedPricing::unknown();
+            };
+            pricing::endpoint_pricing(&rates, endpoint, answer.service_tier.as_deref(), cached)
         } else {
-            pricing::model_unit_prices(model, answer.cached_input_tokens)
+            pricing::model_pricing(model, cached)
         }
     }
 }

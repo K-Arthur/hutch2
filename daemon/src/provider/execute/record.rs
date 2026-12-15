@@ -1,4 +1,7 @@
 use crate::json::Json;
+use crate::provider::cache::CacheMeasurement;
+use crate::provider::pricing::ResolvedPricing;
+use crate::provider::prompt::{CacheMechanism, PromptAssembly};
 use crate::provider::request::{AttemptError, FallbackTrigger, ProviderAnswer};
 use crate::provider::routing::RouteDecision;
 use crate::provider::types::ModelMetadata;
@@ -11,26 +14,73 @@ use crate::time::now_rfc3339;
 
 use super::{Router, RouterError, RunOutcome};
 
+pub(super) struct SuccessInput<'a> {
+    pub run_id: &'a str,
+    pub decision: &'a RouteDecision,
+    pub model: &'a ModelMetadata,
+    pub answer: ProviderAnswer,
+    pub pricing: ResolvedPricing,
+    pub index: u32,
+    pub assembly: &'a PromptAssembly,
+    pub mechanism: CacheMechanism,
+}
+
 impl Router {
-    pub(super) fn record_success(
-        &self,
-        run_id: &str,
-        decision: &RouteDecision,
-        model: &ModelMetadata,
-        answer: ProviderAnswer,
-        unit_prices: Option<UnitPrices>,
-        index: u32,
-    ) -> Result<RunOutcome, String> {
-        let (cost, cost_json, tick_total) =
-            build_cost(run_id, decision, model, &answer, unit_prices, index);
-        let prior = self.prior_total(run_id)?;
+    pub(super) fn record_success(&self, input: SuccessInput<'_>) -> Result<RunOutcome, String> {
+        let (cost, cost_json, tick_total) = build_cost(
+            input.run_id,
+            input.decision,
+            input.model,
+            &input.answer,
+            input.pricing.unit_prices,
+            input.index,
+        );
+        let prior = self.prior_total(input.run_id)?;
         let run_total = prior.merged(tick_total);
-        self.append_tick(run_id, decision, index, &cost, run_total)?;
-        if index > 0 {
-            self.record_fallback_served(run_id, decision, model, &answer, index)?;
+        self.append_tick(input.run_id, input.decision, input.index, &cost, run_total)?;
+        self.record_cache_measurement(&input)?;
+        if input.index > 0 {
+            self.record_fallback_served(
+                input.run_id,
+                input.decision,
+                input.model,
+                &input.answer,
+                input.index,
+            )?;
         }
-        self.append_end(run_id, &answer.content, run_total)?;
-        Ok(outcome(run_id, decision, model, answer, &cost_json, index))
+        self.append_end(input.run_id, &input.answer.content, run_total)?;
+        Ok(outcome(
+            input.run_id,
+            input.decision,
+            input.model,
+            input.answer,
+            &cost_json,
+            input.index,
+            input.mechanism,
+        ))
+    }
+
+    fn record_cache_measurement(&self, input: &SuccessInput<'_>) -> Result<(), String> {
+        let served_model = served_model(input.model, &input.answer);
+        let measurement = CacheMeasurement {
+            provider: &input.decision.provider.provider.id,
+            model: &served_model,
+            generation_id: input.answer.generation_id.as_deref(),
+            serving_endpoint: input.answer.serving_endpoint.as_deref(),
+            mechanism: input.mechanism,
+            assembly: input.assembly,
+            answer: &input.answer,
+            pricing: input.pricing,
+        };
+        self.store
+            .append_unmapped(
+                input.run_id,
+                "hutch:router",
+                "prompt cache measurement",
+                measurement.to_json(),
+            )
+            .map_err(|error| error.to_string())?;
+        Ok(())
     }
 
     fn prior_total(&self, run_id: &str) -> Result<Total, String> {
@@ -207,20 +257,15 @@ fn build_cost(
     unit_prices: Option<UnitPrices>,
     index: u32,
 ) -> (CostInput, Json, Total) {
-    let served_model = if answer.model.is_empty() {
-        model.id.clone()
-    } else {
-        answer.model.clone()
-    };
     let mut cost = CostInput {
         cost_id: format!("cost-{run_id}-{index}"),
         generation_id: answer.generation_id.clone(),
         serving_endpoint: answer.serving_endpoint.clone(),
-        model: served_model,
+        model: served_model(model, answer),
         provider: decision.provider.provider.id.clone(),
         input_tokens: answer.input_tokens,
         output_tokens: answer.output_tokens,
-        cached_input_tokens: answer.cached_input_tokens,
+        cached_input_tokens: answer.cached_input_tokens.unwrap_or(0),
         total_tokens: answer.input_tokens.saturating_add(answer.output_tokens),
         unit_prices,
         provider_cost_usd: answer.provider_cost_usd,
@@ -245,6 +290,14 @@ fn build_cost(
     }
 }
 
+fn served_model(model: &ModelMetadata, answer: &ProviderAnswer) -> String {
+    if answer.model.is_empty() {
+        model.id.clone()
+    } else {
+        answer.model.clone()
+    }
+}
+
 fn outcome(
     run_id: &str,
     decision: &RouteDecision,
@@ -252,11 +305,13 @@ fn outcome(
     answer: ProviderAnswer,
     cost_json: &Json,
     index: u32,
+    mechanism: CacheMechanism,
 ) -> RunOutcome {
-    let served_model = if answer.model.is_empty() {
-        model.id.clone()
+    let served_model = served_model(model, &answer);
+    let cache_read_state = if answer.cached_input_tokens.is_some() {
+        "measured"
     } else {
-        answer.model.clone()
+        "unavailable"
     };
     RunOutcome {
         run_id: run_id.to_string(),
@@ -269,6 +324,8 @@ fn outcome(
         input_tokens: answer.input_tokens,
         output_tokens: answer.output_tokens,
         cached_input_tokens: answer.cached_input_tokens,
+        cache_read_state,
+        cache_mechanism: mechanism,
         computed_usd: cost_json.get("computed_usd").and_then(Json::as_f64),
         pricing_available: cost_json
             .get("pricing_available")
