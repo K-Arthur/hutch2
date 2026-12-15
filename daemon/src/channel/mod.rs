@@ -7,6 +7,7 @@ mod http;
 mod hub;
 mod ingest;
 mod problem;
+mod provider;
 mod routes;
 mod server;
 mod sse;

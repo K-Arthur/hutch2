@@ -35,8 +35,8 @@ pub(crate) fn route(
     if let Some(result) = lifecycle_route(state, request, stream, &parts) {
         return result;
     }
-    if parts.len() == 3 && parts[0] == "v1" && parts[1] == "policy" && parts[2] == "caps" {
-        return super::caps::route(state, request, stream);
+    if let Some(result) = super::provider::extension_route(state, request, stream, &parts) {
+        return result;
     }
     if parts.len() == 2 && parts[0] == "v1" && parts[1] == "runs" {
         return match request.method.as_str() {

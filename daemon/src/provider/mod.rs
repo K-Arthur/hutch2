@@ -1,0 +1,47 @@
+//! Provider routing: C4 provider configuration, live model metadata, per-request
+//! routing, request-time cost records, OpenRouter variants/ZDR/keys and the
+//! ZeroClaw config renderer.
+
+pub mod credentials;
+mod decision;
+mod encode;
+mod execute;
+pub mod fetch;
+pub mod http;
+pub mod metadata;
+mod parse;
+mod parse_json;
+mod policy_caps;
+mod pricing;
+pub mod provision;
+mod request;
+mod router_config;
+pub mod routing;
+mod selection;
+pub mod store_config;
+pub mod types;
+pub mod validate;
+mod validate_router;
+pub mod zeroclaw;
+
+pub use credentials::{CredentialStore, SystemCredentials};
+pub use decision::decision_json;
+pub use encode::{bot_key_json, provider_record_to_json};
+pub use execute::{Router, RouterError, RunOutcome};
+pub use fetch::{FetchOptions, fetch_provider};
+pub use http::{HttpRequest, HttpResponse, HttpTransport, SystemHttp};
+pub use metadata::{EndpointRate, ModelSpec};
+pub use parse::parse_provider_record;
+pub use provision::provision_bot_key;
+pub use request::FallbackTrigger;
+pub use router_config::parse_router_config;
+pub use routing::{CapabilityNeeds, EffectiveRouting, RouteDecision, RunRequest, resolve_route};
+pub use selection::{capability_note, supports_needs};
+pub use store_config::{
+    LoadedConfig, load_config, load_provider_file, load_providers, load_router_config,
+    provider_path, providers_dir, router_path, write_provider_record, write_router_config,
+};
+pub use types::*;
+pub use validate::validate_provider_record;
+pub use validate_router::{key_limits_json, validate_router_config};
+pub use zeroclaw::{RenderedConfig, render, strip_hand_set_context_window, supervisor_env};

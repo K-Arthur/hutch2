@@ -1,0 +1,133 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use crate::json::{self, Json};
+use crate::supervisor::paths;
+
+use super::encode::provider_record_to_json;
+use super::parse::parse_provider_record;
+use super::router_config::{parse_router_config, router_config_to_json};
+use super::types::{ProviderRecord, RouterConfig};
+use super::validate::validate_provider_record;
+use super::validate_router::validate_router_config;
+
+#[derive(Clone, Debug)]
+pub struct LoadedConfig {
+    pub app_data: PathBuf,
+    pub providers: BTreeMap<String, ProviderRecord>,
+    pub router: RouterConfig,
+}
+
+pub fn providers_dir(app_data: &Path) -> PathBuf {
+    app_data.join("providers")
+}
+
+pub fn provider_path(app_data: &Path, provider_id: &str) -> PathBuf {
+    providers_dir(app_data).join(format!("{provider_id}.json"))
+}
+
+pub fn router_path(app_data: &Path) -> PathBuf {
+    app_data.join("router.json")
+}
+
+pub fn load_providers(app_data: &Path) -> Result<BTreeMap<String, ProviderRecord>, String> {
+    let directory = providers_dir(app_data);
+    let entries = match std::fs::read_dir(&directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(BTreeMap::new());
+        }
+        Err(error) => return Err(format!("cannot read {}: {error}", directory.display())),
+    };
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("json"))
+        .collect();
+    paths.sort();
+    let mut providers = BTreeMap::new();
+    for path in paths {
+        let record = load_provider_file(&path)?;
+        let stem = path
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
+        if stem != record.provider.id {
+            return Err(format!(
+                "provider file {} must be named after provider id {}",
+                path.display(),
+                record.provider.id
+            ));
+        }
+        if providers
+            .insert(record.provider.id.clone(), record)
+            .is_some()
+        {
+            return Err(format!("duplicate provider file for {stem}"));
+        }
+    }
+    Ok(providers)
+}
+
+pub fn load_provider_file(path: &Path) -> Result<ProviderRecord, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let value = json::parse(&text)
+        .map_err(|error| format!("invalid JSON in {}: {error}", path.display()))?;
+    let record = parse_provider_record(&value)?;
+    validate_provider_record(&record)?;
+    Ok(record)
+}
+
+pub fn load_router_config(app_data: &Path) -> Result<RouterConfig, String> {
+    let path = router_path(app_data);
+    let text = std::fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let value = json::parse(&text)
+        .map_err(|error| format!("invalid JSON in {}: {error}", path.display()))?;
+    parse_router_config(&value)
+}
+
+pub fn load_config(app_data: &Path) -> Result<LoadedConfig, String> {
+    let providers = load_providers(app_data)?;
+    if providers.is_empty() {
+        return Err(format!(
+            "no provider configuration in {}; run `hutch-daemon provider fetch` first",
+            providers_dir(app_data).display()
+        ));
+    }
+    let router = load_router_config(app_data)?;
+    validate_router_config(&router, &providers)?;
+    Ok(LoadedConfig {
+        app_data: app_data.to_path_buf(),
+        providers,
+        router,
+    })
+}
+
+pub fn write_provider_record(app_data: &Path, record: &ProviderRecord) -> Result<PathBuf, String> {
+    validate_provider_record(record)?;
+    let directory = providers_dir(app_data);
+    std::fs::create_dir_all(&directory)
+        .map_err(|error| format!("cannot create {}: {error}", directory.display()))?;
+    let path = provider_path(app_data, &record.provider.id);
+    let text = format!("{}\n", provider_record_to_json(record));
+    paths::write_atomic(&path, &text)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    Ok(path)
+}
+
+pub fn write_router_config(app_data: &Path, router: &RouterConfig) -> Result<PathBuf, String> {
+    let providers = load_providers(app_data)?;
+    validate_router_config(router, &providers)?;
+    let path = router_path(app_data);
+    let text = format!("{}\n", router_config_to_json(router));
+    paths::write_atomic(&path, &text)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    Ok(path)
+}
+
+pub fn provider_json(app_data: &Path, provider_id: &str) -> Result<Json, String> {
+    load_provider_file(&provider_path(app_data, provider_id))
+        .map(|record| provider_record_to_json(&record))
+}

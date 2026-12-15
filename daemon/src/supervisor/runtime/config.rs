@@ -10,7 +10,6 @@ optional = [\"*\"]
 
 [providers.models.openrouter.default]
 model = \"deepseek/deepseek-v4.1-flash-1017\"
-context_window = 1048576
 
 [agents.default]
 model_provider = \"openrouter.default\"
@@ -23,11 +22,28 @@ level = \"supervised\"
 [runtime_profiles.default]
 ";
 
-pub(crate) fn ensure_config_dir(config_dir: &Path, log: &LogFile) -> std::io::Result<()> {
+pub(crate) fn ensure_config_dir(
+    config_dir: &Path,
+    app_data: &Path,
+    log: &LogFile,
+) -> std::io::Result<()> {
     fs::create_dir_all(config_dir)?;
     let config_path = config_dir.join("config.toml");
     if config_path.exists() {
         return Ok(());
+    }
+    match crate::provider::zeroclaw::render(app_data) {
+        Ok(Some(rendered)) => {
+            fs::write(&config_path, rendered.text)?;
+            log.note("wrote ZeroClaw config from live C4 provider metadata");
+            return Ok(());
+        }
+        Ok(None) => {}
+        Err(error) => {
+            return Err(std::io::Error::other(format!(
+                "provider configuration cannot render the ZeroClaw config: {error}"
+            )));
+        }
     }
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
     if let Some(home) = home {
@@ -39,8 +55,17 @@ pub(crate) fn ensure_config_dir(config_dir: &Path, log: &LogFile) -> std::io::Re
                     live.display()
                 ));
             } else {
+                let (text, stripped) = crate::provider::strip_hand_set_context_window(&text);
                 fs::write(&config_path, text)?;
-                log.note(&format!("copied ZeroClaw config from {}", live.display()));
+                log.note(&format!(
+                    "copied ZeroClaw config from {}{}",
+                    live.display(),
+                    if stripped {
+                        " and removed the hand-set context_window"
+                    } else {
+                        ""
+                    }
+                ));
                 return Ok(());
             }
         }
