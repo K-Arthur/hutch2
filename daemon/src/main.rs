@@ -25,6 +25,9 @@ fn run(args: &[String]) -> Result<(), String> {
         "replay" => cli::store::replay(rest),
         "policy" => cli::policy::run(rest),
         "provider" => cli::provider::run(rest),
+        "bot" => cli::bot::run(rest),
+        "memory" => cli::memory::run(rest),
+        "handoff" => cli::handoff::run(rest),
         "status" => cli::commands::status(rest),
         "logs" => cli::commands::logs(rest),
         "version" => {
@@ -77,6 +80,12 @@ Commands:
   provider <fetch|validate|limits|route|run|provision-key> [...]
       Configure C4 providers from live models APIs, show routing decisions,
       run a routed task with request-time cost records, or manage per-bot keys.
+  bot <list|show|set> [...]
+      Create, edit and list named bots (persona, tools, workspace, schedule).
+  memory <show|write> [...]
+      Show a bot's memory files or record a run's memory write as transcript events.
+  handoff --chat FILE --bot ID --task TEXT --item ID [...]
+      Run a job-chat hand-off carrying only its declared items and show what passed.
   status [--app-data PATH] [--json]
       Print the supervisor state file.
   logs [--app-data PATH] [--lines N]

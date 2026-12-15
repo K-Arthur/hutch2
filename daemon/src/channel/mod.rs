@@ -2,6 +2,7 @@
 //! live run records. The transcript store is the source of truth; the live
 //! stream only carries records already appended to it.
 
+mod bots;
 mod caps;
 mod http;
 mod hub;
@@ -53,6 +54,7 @@ pub(crate) struct ChannelState {
     pub idempotency: Mutex<HashMap<String, String>>,
     pub approval_keys: Mutex<HashMap<String, String>>,
     pub rule_keys: Mutex<HashMap<String, String>>,
+    pub bot_keys: Mutex<HashMap<String, String>>,
     pub cap_writes: Mutex<HashMap<String, crate::json::Json>>,
     pub stop: AtomicBool,
 }
@@ -77,6 +79,7 @@ impl Channel {
             idempotency: Mutex::new(HashMap::new()),
             approval_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
+            bot_keys: Mutex::new(HashMap::new()),
             cap_writes: Mutex::new(HashMap::new()),
             stop: AtomicBool::new(false),
         });

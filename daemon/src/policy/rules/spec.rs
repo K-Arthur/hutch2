@@ -238,59 +238,159 @@ pub(super) fn parse_scope_kind(value: &str) -> Result<ScopeKind, RuleError> {
     }
 }
 
-pub(super) fn created_event(view: &RuleView, spec: &RuleSpec, created_by: &str, now: &str) -> Json {
+pub(super) fn created_event(view: &RuleView, spec: &RuleSpec, actor: &str) -> Json {
     Json::object(vec![
         ("event", Json::string("created")),
         ("rule_id", Json::string(&view.id)),
-        ("spec", spec_json(spec)),
-        ("created_by", Json::string(created_by)),
-        ("recorded_at", Json::string(now)),
-    ])
-}
-
-pub(super) fn edited_event(view: &RuleView, patch: &RulePatch, edited_by: &str, now: &str) -> Json {
-    Json::object(vec![
-        ("event", Json::string("edited")),
-        ("rule_id", Json::string(&view.id)),
-        ("scope_kind", Json::string(view.scope.kind.as_str())),
-        ("scope_value", Json::string(&view.scope.value)),
+        ("action_class", Json::string(view.action_class.as_str())),
+        ("scope", scope_json(&view.scope)),
         ("expires_at", Json::string(&view.expires_at)),
         ("max_uses", Json::from(view.max_uses)),
-        ("edited_by", Json::string(edited_by)),
-        ("patch", patch_json(patch)),
-        ("recorded_at", Json::string(now)),
+        ("uses_delta", Json::from(0u32)),
+        ("send_exception", send_spec_json(&spec.send_exception, true)),
+        ("actor", Json::string(actor)),
+        ("decision_id", Json::Null),
+        ("patch", Json::Null),
+        ("reason_code", Json::Null),
+        ("message", Json::Null),
     ])
 }
 
-pub(super) fn spec_json(spec: &RuleSpec) -> Json {
-    let exception = match &spec.send_exception {
-        Some(exception) => Json::object(vec![
-            ("thread_id", Json::string(&exception.thread_id)),
-            ("user_participated", Json::from(exception.user_participated)),
-            ("same_recipients", Json::from(exception.same_recipients)),
-            ("attachment_count", Json::from(exception.attachment_count)),
-            (
-                "recipients",
-                Json::Array(exception.recipients.iter().map(Json::string).collect()),
-            ),
-        ]),
-        None => Json::Null,
-    };
-    Json::object(vec![
-        ("action_class", Json::string(&spec.action_class)),
-        ("scope_kind", Json::string(&spec.scope_kind)),
-        ("scope_value", Json::string(&spec.scope_value)),
-        ("expires_at", Json::string(&spec.expires_at)),
-        ("max_uses", Json::from(spec.max_uses)),
-        ("send_exception", exception),
-    ])
-}
-
-fn patch_json(patch: &RulePatch) -> Json {
-    Json::object(vec![
+pub(super) fn edited_event(view: &RuleView, patch: &RulePatch, actor: &str) -> Json {
+    let patch = Json::object(vec![
         ("scope_kind", Json::from(patch.scope_kind.clone())),
         ("scope_value", Json::from(patch.scope_value.clone())),
         ("expires_at", Json::from(patch.expires_at.clone())),
         ("max_uses", Json::from(patch.max_uses)),
+    ]);
+    Json::object(vec![
+        ("event", Json::string("edited")),
+        ("rule_id", Json::string(&view.id)),
+        ("action_class", Json::Null),
+        ("scope", scope_json(&view.scope)),
+        ("expires_at", Json::string(&view.expires_at)),
+        ("max_uses", Json::from(view.max_uses)),
+        ("uses_delta", Json::from(0u32)),
+        ("send_exception", Json::Null),
+        ("actor", Json::string(actor)),
+        ("decision_id", Json::Null),
+        ("patch", patch),
+        ("reason_code", Json::Null),
+        ("message", Json::Null),
     ])
+}
+
+pub(super) fn used_event(rule_id: &str, decision_id: &str) -> Json {
+    Json::object(vec![
+        ("event", Json::string("used")),
+        ("rule_id", Json::string(rule_id)),
+        ("action_class", Json::Null),
+        ("scope", Json::Null),
+        ("expires_at", Json::Null),
+        ("max_uses", Json::Null),
+        ("uses_delta", Json::from(1u32)),
+        ("send_exception", Json::Null),
+        ("actor", Json::Null),
+        ("decision_id", Json::string(decision_id)),
+        ("patch", Json::Null),
+        ("reason_code", Json::Null),
+        ("message", Json::Null),
+    ])
+}
+
+pub(super) fn revoked_event(rule_id: &str, actor: &str) -> Json {
+    Json::object(vec![
+        ("event", Json::string("revoked")),
+        ("rule_id", Json::string(rule_id)),
+        ("action_class", Json::Null),
+        ("scope", Json::Null),
+        ("expires_at", Json::Null),
+        ("max_uses", Json::Null),
+        ("uses_delta", Json::from(0u32)),
+        ("send_exception", Json::Null),
+        ("actor", Json::string(actor)),
+        ("decision_id", Json::Null),
+        ("patch", Json::Null),
+        ("reason_code", Json::Null),
+        ("message", Json::Null),
+    ])
+}
+
+pub(super) fn refused_event(spec: &RuleSpec, error: &RuleError) -> Json {
+    let action_class = match ActionClass::parse(&spec.action_class) {
+        Some(class) => Json::string(class.as_str()),
+        None => Json::Null,
+    };
+    let scope = match parse_scope_kind(&spec.scope_kind) {
+        Ok(kind) if !spec.scope_value.is_empty() => Json::object(vec![
+            ("kind", Json::string(kind.as_str())),
+            ("value", Json::string(&spec.scope_value)),
+        ]),
+        _ => Json::Null,
+    };
+    let expires_at = if spec.expires_at.is_empty() {
+        Json::Null
+    } else {
+        Json::string(&spec.expires_at)
+    };
+    let max_uses = if (1..=MAX_USES).contains(&spec.max_uses) {
+        Json::from(spec.max_uses)
+    } else {
+        Json::Null
+    };
+    let message = if error.message.is_empty() {
+        "rule refused".to_string()
+    } else {
+        error.message.clone()
+    };
+    Json::object(vec![
+        ("event", Json::string("refused")),
+        ("rule_id", Json::Null),
+        ("action_class", action_class),
+        ("scope", scope),
+        ("expires_at", expires_at),
+        ("max_uses", max_uses),
+        ("uses_delta", Json::from(0u32)),
+        (
+            "send_exception",
+            send_spec_json(&spec.send_exception, false),
+        ),
+        ("actor", Json::Null),
+        ("decision_id", Json::Null),
+        ("patch", Json::Null),
+        ("reason_code", Json::string(error.code)),
+        ("message", Json::string(message)),
+    ])
+}
+
+fn scope_json(scope: &Scope) -> Json {
+    Json::object(vec![
+        ("kind", Json::string(scope.kind.as_str())),
+        ("value", Json::string(&scope.value)),
+    ])
+}
+
+pub(super) fn send_spec_json(
+    exception: &Option<SendExceptionSpec>,
+    allow_recipients: bool,
+) -> Json {
+    let Some(exception) = exception else {
+        return Json::Null;
+    };
+    if exception.thread_id.is_empty() {
+        return Json::Null;
+    }
+    let mut entries = vec![
+        ("thread_id", Json::string(&exception.thread_id)),
+        ("user_participated", Json::from(exception.user_participated)),
+        ("same_recipients", Json::from(exception.same_recipients)),
+        ("attachment_count", Json::from(exception.attachment_count)),
+    ];
+    if allow_recipients && !exception.recipients.is_empty() {
+        entries.push((
+            "recipients",
+            Json::Array(exception.recipients.iter().map(Json::string).collect()),
+        ));
+    }
+    Json::object(entries)
 }

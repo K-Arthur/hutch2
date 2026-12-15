@@ -48,4 +48,5 @@ pub struct CheckInput<'a> {
     pub now: &'a str,
     pub decision_id: &'a str,
     pub intent_check: IntentCheck,
+    pub allowed_tools: Option<&'a [String]>,
 }

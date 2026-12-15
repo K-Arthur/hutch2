@@ -43,6 +43,7 @@ fn decide_with_rule(
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
         intent_check: IntentCheck::Passed,
+        allowed_tools: None,
     })
 }
 
@@ -233,4 +234,42 @@ fn safety_pack_a_malformed_or_missing_profile_fails_closed() {
     let decision = decide(&missing, &config, ProfileLookup::Absent, &spend);
     assert_eq!(decision.decision, Decision::Deny);
     assert_eq!(decision.reason_code, ReasonCode::DeniedPolicyUnavailable);
+}
+
+#[test]
+fn a_bot_tool_set_denies_tools_outside_it() {
+    let config = base_config();
+    let request = request(ActionClass::Execute, TargetKind::Command, "echo hi");
+    let spend = SpendSnapshot::empty();
+    let allowed = vec!["shell".to_string()];
+    let decision = hutch_policy::check(CheckInput {
+        request: &request,
+        config: &config,
+        profile: ProfileLookup::Absent,
+        standing_rule: RuleLookup::NotRequested,
+        spend: &spend,
+        now: "2026-12-12T00:00:00Z",
+        decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
+        allowed_tools: Some(&allowed),
+    });
+    assert_eq!(decision.decision, Decision::Deny);
+    assert_eq!(decision.reason_code, ReasonCode::DeniedPermissionTier);
+    assert_eq!(decision.matched_rule.id.as_deref(), Some("bot-tools:bot-1"));
+    let scope = decision.matched_rule.scope.expect("bot scope");
+    assert_eq!(scope.kind, ScopeKind::Bot);
+    assert_eq!(scope.value, "bot-1");
+    let allowed = vec!["tool".to_string()];
+    let decision = hutch_policy::check(CheckInput {
+        request: &request,
+        config: &config,
+        profile: ProfileLookup::Absent,
+        standing_rule: RuleLookup::NotRequested,
+        spend: &spend,
+        now: "2026-12-12T00:00:00Z",
+        decision_id: "dec-1",
+        intent_check: IntentCheck::NotRun,
+        allowed_tools: Some(&allowed),
+    });
+    assert_ne!(decision.reason_code, ReasonCode::DeniedPermissionTier);
 }

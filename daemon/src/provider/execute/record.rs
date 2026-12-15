@@ -73,12 +73,13 @@ impl Router {
             pricing: input.pricing,
         };
         self.store
-            .append_unmapped(
+            .append(RecordDraft::new(
+                EventType::CacheMeasurement,
                 input.run_id,
-                "hutch:router",
-                "prompt cache measurement",
+                now_rfc3339(),
+                Source::hutch("hutch:router"),
                 measurement.to_json(),
-            )
+            ))
             .map_err(|error| error.to_string())?;
         Ok(())
     }
@@ -166,7 +167,6 @@ impl Router {
             .map(FallbackTrigger::as_str)
             .unwrap_or("other");
         let raw = Json::object(vec![
-            ("event", Json::string("fallback")),
             ("reason", Json::string(&error.message)),
             ("trigger", Json::string(trigger)),
             ("fallback_index", Json::from(fallback_index)),
@@ -175,12 +175,13 @@ impl Router {
             ("to_model", Json::string(to)),
         ]);
         self.store
-            .append_unmapped(
+            .append(RecordDraft::new(
+                EventType::RoutingFallback,
                 run_id,
-                "hutch:router",
-                &format!("fallback selected after {trigger}"),
+                now_rfc3339(),
+                Source::hutch("hutch:router"),
                 raw,
-            )
+            ))
             .map_err(|error| RouterError::new(format!("transcript store: {error}")))?;
         Ok(())
     }
@@ -194,7 +195,6 @@ impl Router {
         index: u32,
     ) -> Result<(), String> {
         let raw = Json::object(vec![
-            ("event", Json::string("fallback_served")),
             ("fallback_index", Json::from(index)),
             ("first_choice", Json::string(&decision.model.id)),
             ("model", Json::string(&attempted.id)),
@@ -206,12 +206,13 @@ impl Router {
             ("generation_id", Json::from(answer.generation_id.clone())),
         ]);
         self.store
-            .append_unmapped(
+            .append(RecordDraft::new(
+                EventType::RoutingFallbackServed,
                 run_id,
-                "hutch:router",
-                "fallback model served the generation",
+                now_rfc3339(),
+                Source::hutch("hutch:router"),
                 raw,
-            )
+            ))
             .map_err(|error| error.to_string())?;
         Ok(())
     }

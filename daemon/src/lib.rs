@@ -1,3 +1,4 @@
+pub mod bots;
 pub mod channel;
 pub mod json;
 pub mod policy;

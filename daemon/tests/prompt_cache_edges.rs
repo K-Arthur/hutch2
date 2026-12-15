@@ -49,12 +49,10 @@ fn cost_record(detail: &RunDetail) -> &Json {
 
 fn cache_record(detail: &RunDetail) -> &Json {
     detail
-        .unmapped
+        .events
         .iter()
-        .find(|record| {
-            record.get("reason").and_then(Json::as_str) == Some("prompt cache measurement")
-        })
-        .and_then(|record| record.get("raw"))
+        .find(|event| event.get("type").and_then(Json::as_str) == Some("cache.measurement"))
+        .and_then(|event| event.get("payload"))
         .expect("cache measurement record")
 }
 

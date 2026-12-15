@@ -1,7 +1,7 @@
 use hutch_daemon::json::Json;
 
 use crate::harness::{
-    Harness, call, create_run, decide, detail, execute, send, wait_for_approval,
+    Harness, call, create_run, decide, detail, execute, get, send, wait_for_approval,
     wait_for_approval_state, wait_for_state,
 };
 
@@ -26,6 +26,43 @@ fn no_unmapped_policy(records: &[Json]) {
     );
 }
 
+fn assert_channel_policy_fields(port: u16, approval: &Json, approval_id: &str) -> (String, String) {
+    let reason = approval
+        .get("policy_reason")
+        .and_then(Json::as_str)
+        .expect("policy_reason in channel JSON")
+        .to_string();
+    let decision_id = approval
+        .get("decision_id")
+        .and_then(Json::as_str)
+        .expect("decision_id in channel JSON")
+        .to_string();
+    assert_eq!(reason, "park_new_consequential_action");
+    let fetched = get(port, &format!("/v1/approvals/{approval_id}"));
+    assert_eq!(
+        fetched.get("policy_reason").and_then(Json::as_str),
+        Some(reason.as_str())
+    );
+    assert_eq!(
+        fetched.get("decision_id").and_then(Json::as_str),
+        Some(decision_id.as_str())
+    );
+    (reason, decision_id)
+}
+
+fn assert_policy_decision_matches(records: &[Json], decision_id: &str, reason: &str) {
+    let decisions = of_type(records, "policy.decision");
+    let embedded = payload(decisions[0]).get("decision").expect("decision");
+    assert_eq!(
+        embedded.get("decision_id").and_then(Json::as_str),
+        Some(decision_id)
+    );
+    assert_eq!(
+        embedded.get("reason_code").and_then(Json::as_str),
+        Some(reason)
+    );
+}
+
 fn approve_evidence(records: &[Json], approval_id: &str) {
     let executed = of_type(records, "tool.executed");
     assert_eq!(executed.len(), 1, "the action must execute exactly once");
@@ -47,7 +84,7 @@ fn approve_evidence(records: &[Json], approval_id: &str) {
     assert_eq!(requests.len(), 1);
     assert_eq!(
         requests[0].get("schema_version").and_then(Json::as_str),
-        Some("1.1.0")
+        Some("1.2.0")
     );
     let request = payload(requests[0]);
     assert_eq!(
@@ -95,6 +132,7 @@ fn approve_once_completes_the_full_loop() {
         .and_then(Json::as_str)
         .expect("approval id")
         .to_string();
+    let (reason, decision_id) = assert_channel_policy_fields(harness.port, &approval, &approval_id);
     assert_eq!(
         approval
             .get("action")
@@ -119,6 +157,7 @@ fn approve_once_completes_the_full_loop() {
     let store = harness.open_store();
     let records = store.records().expect("records");
     approve_evidence(&records, &approval_id);
+    assert_policy_decision_matches(&records, &decision_id, &reason);
 
     let joined = detail(harness.port, &run_id);
     let calls = joined

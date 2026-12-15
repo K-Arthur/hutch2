@@ -31,7 +31,7 @@ impl PolicyGate {
         let spec = self.spec_for(&approval, rule)?;
         let created = self
             .rules
-            .create(&spec, decided_by)
+            .create(&spec, decided_by, Some(&approval.run_id))
             .map_err(GateError::from)?;
         self.queue
             .decide_with_rule(approval_id, decision, decided_by, Some(&created.id))
@@ -107,7 +107,7 @@ impl PolicyGate {
     }
 
     pub fn create_rule(&self, spec: &RuleSpec, created_by: &str) -> Result<RuleView, RuleError> {
-        self.rules.create(spec, created_by)
+        self.rules.create(spec, created_by, None)
     }
 
     pub fn edit_rule(

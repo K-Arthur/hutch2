@@ -1,7 +1,11 @@
 use crate::json::Json;
 
 mod money;
+mod routing;
 mod shape;
+mod standing;
+#[cfg(test)]
+mod tests;
 
 use money::{validate_cost_record, validate_cost_summary, validate_money, validate_receipt};
 use shape::{
@@ -23,42 +27,80 @@ const EVENT_TYPES: &[&str] = &[
     "policy.decision",
     "approval.expired",
     "approval.withdrawn",
+    "standing_rule",
+    "routing.decision",
+    "routing.fallback",
+    "routing.fallback_served",
+    "cache.measurement",
 ];
 
 pub fn validate_event(event: &Json) -> Result<(), String> {
     require_nonempty(event, "event_id", "envelope")?;
     require_schema_version(event, "envelope")?;
     require_integer(event, "store_seq", 1, "envelope")?;
-    require_nonempty(event, "run_id", "envelope")?;
-    require_integer(event, "run_seq", 1, "envelope")?;
-    require_nullable_string(event, "session_id", "envelope")?;
     require_enum(event, "type", EVENT_TYPES, "envelope")?;
+    let event_type = event
+        .get("type")
+        .and_then(Json::as_str)
+        .ok_or_else(|| "envelope: type must be a string".to_string())?;
+    validate_event_scope(event, event_type)?;
     require_string(event, "occurred_at", "envelope")?;
     require_string(event, "recorded_at", "envelope")?;
     validate_source(require(event, "source", "envelope")?)?;
     let payload = require(event, "payload", "envelope")?;
     require_object(payload, "payload")?;
-    match event.get("type").and_then(Json::as_str) {
-        Some("run.started") => validate_run_started(payload),
-        Some("tool.proposed") => validate_tool_proposed(payload),
-        Some("approval.requested") => validate_approval_requested(payload),
-        Some("approval.decided") => validate_approval_decided(payload),
-        Some("tool.executed") => validate_tool_executed(payload),
-        Some("receipt.stored") => validate_receipt(require(payload, "receipt", "receipt.stored")?),
-        Some("budget.tick") => validate_budget_tick(payload),
-        Some("run.ended") => validate_run_ended(payload),
-        Some("run.interrupted") => validate_run_interrupted(payload),
-        Some("policy.decision") => validate_policy_decision(payload),
-        Some("approval.expired") => validate_approval_terminal(payload, "expired"),
-        Some("approval.withdrawn") => validate_approval_terminal(payload, "withdrawn"),
+    match event_type {
+        "run.started" => validate_run_started(payload),
+        "tool.proposed" => validate_tool_proposed(payload),
+        "approval.requested" => validate_approval_requested(payload),
+        "approval.decided" => validate_approval_decided(payload),
+        "tool.executed" => validate_tool_executed(payload),
+        "receipt.stored" => validate_receipt(require(payload, "receipt", "receipt.stored")?),
+        "budget.tick" => validate_budget_tick(payload),
+        "run.ended" => validate_run_ended(payload),
+        "run.interrupted" => validate_run_interrupted(payload),
+        "policy.decision" => validate_policy_decision(payload),
+        "approval.expired" => validate_approval_terminal(payload, "expired"),
+        "approval.withdrawn" => validate_approval_terminal(payload, "withdrawn"),
+        "standing_rule" => standing::validate(payload, event.get("run_id").is_some()),
+        "routing.decision" => routing::validate_decision(payload),
+        "routing.fallback" => routing::validate_fallback(payload),
+        "routing.fallback_served" => routing::validate_fallback_served(payload),
+        "cache.measurement" => routing::validate_cache_measurement(payload),
         _ => Err("event has no known type".to_string()),
     }
 }
 
+fn validate_event_scope(event: &Json, event_type: &str) -> Result<(), String> {
+    if event_type == "standing_rule" {
+        let has_run = event.get("run_id").is_some();
+        let has_seq = event.get("run_seq").is_some();
+        if has_run != has_seq {
+            return Err("standing_rule: run_id and run_seq must appear together".to_string());
+        }
+        if has_run {
+            require_nonempty(event, "run_id", "standing_rule")?;
+            require_integer(event, "run_seq", 1, "standing_rule")?;
+        }
+        if let Some(session) = event.get("session_id")
+            && !matches!(session, Json::String(_) | Json::Null)
+        {
+            return Err("standing_rule: session_id must be a string or null".to_string());
+        }
+        return Ok(());
+    }
+    require_nonempty(event, "run_id", "envelope")?;
+    require_integer(event, "run_seq", 1, "envelope")?;
+    require_nullable_string(event, "session_id", "envelope")?;
+    Ok(())
+}
+
 fn require_schema_version(record: &Json, context: &str) -> Result<(), String> {
     match record.get("schema_version").and_then(Json::as_str) {
-        Some("1.0.0") | Some("1.1.0") => Ok(()),
-        Some(_) => Err(format!("{context}: schema_version must be 1.0.0 or 1.1.0")),
+        Some("1.0.0") | Some("1.1.0") | Some("1.2.0") => Ok(()),
+        Some(_) => Err(format!(
+            "{context}: schema_version must be 1.0.0, 1.1.0 or 1.2.0"
+        )),
         None => Err(format!("{context}: missing schema_version")),
     }
 }
@@ -261,8 +303,19 @@ pub fn validate_unmapped(record: &Json) -> Result<(), String> {
     let context = "unmapped";
     require_schema_version(record, context)?;
     require_integer(record, "store_seq", 1, context)?;
-    require_nonempty(record, "run_id", context)?;
-    require_integer(record, "run_seq", 1, context)?;
+    let has_run = record.get("run_id").is_some();
+    let has_session = record.get("session_id").is_some();
+    if has_run {
+        require_nonempty(record, "run_id", context)?;
+        require_integer(record, "run_seq", 1, context)?;
+    } else if has_session {
+        require_nonempty(record, "session_id", context)?;
+        if record.get("run_seq").is_some() {
+            return Err("unmapped: run_seq requires run_id".to_string());
+        }
+    } else {
+        return Err("unmapped: record needs run_id or session_id".to_string());
+    }
     require_const(record, "record_kind", "unmapped", context)?;
     require_nonempty(record, "source", context)?;
     require_nonempty(record, "reason", context)?;
@@ -272,105 +325,4 @@ pub fn validate_unmapped(record: &Json) -> Result<(), String> {
     }
     require_string(record, "recorded_at", context)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::store::payload;
-
-    fn event(event_type: crate::store::EventType, payload: Json) -> Json {
-        Json::object(vec![
-            ("event_id", Json::string("evt-1")),
-            ("schema_version", Json::string("1.0.0")),
-            ("store_seq", Json::from(1)),
-            ("run_id", Json::string("run-1")),
-            ("run_seq", Json::from(1)),
-            ("session_id", Json::string("session-1")),
-            ("type", Json::string(event_type.as_str())),
-            ("occurred_at", Json::string("2026-12-11T00:00:00Z")),
-            ("recorded_at", Json::string("2026-12-11T00:00:00Z")),
-            (
-                "source",
-                Json::object(vec![
-                    ("kind", Json::string("hutch")),
-                    ("ref", Json::string("test")),
-                    ("seq", Json::Null),
-                    ("direction", Json::Null),
-                ]),
-            ),
-            ("payload", payload),
-        ])
-    }
-
-    #[test]
-    fn accepts_a_valid_run_started() {
-        let payload = payload::run_started(&payload::RunStarted {
-            prompt: "hello".to_string(),
-            bot_id: "default".to_string(),
-            backend: "zeroclaw".to_string(),
-            provider: "provider".to_string(),
-            model: "model".to_string(),
-            routing_chain: vec![],
-            routing_index: 0,
-            routing_variant: None,
-            request_id: "req-1".to_string(),
-            turn: 1,
-        });
-        validate_event(&event(crate::store::EventType::RunStarted, payload)).expect("valid");
-    }
-
-    #[test]
-    fn rejects_an_unknown_event_type_and_missing_fields() {
-        let payload = payload::run_started(&payload::RunStarted {
-            prompt: "hello".to_string(),
-            bot_id: "default".to_string(),
-            backend: "zeroclaw".to_string(),
-            provider: "provider".to_string(),
-            model: "model".to_string(),
-            routing_chain: vec![],
-            routing_index: 0,
-            routing_variant: None,
-            request_id: "req-1".to_string(),
-            turn: 1,
-        });
-        let mut valid_event = event(crate::store::EventType::RunStarted, payload);
-        if let Json::Object(entries) = &mut valid_event
-            && let Some((_, value)) = entries.iter_mut().find(|(key, _)| key == "type")
-        {
-            *value = Json::string("run.paused");
-        }
-        assert!(validate_event(&valid_event).is_err());
-        let mut empty = event(crate::store::EventType::RunStarted, Json::object(vec![]));
-        if let Json::Object(entries) = &mut empty
-            && let Some((_, value)) = entries.iter_mut().find(|(key, _)| key == "type")
-        {
-            *value = Json::string("run.started");
-        }
-        assert!(validate_event(&empty).is_err());
-    }
-
-    #[test]
-    fn rejects_unpriced_cost_with_a_zero() {
-        let cost = Json::object(vec![
-            ("cost_id", Json::string("cost-1")),
-            ("basis", Json::string("hutch_computed")),
-            ("generation_id", Json::Null),
-            ("serving_endpoint", Json::Null),
-            ("model", Json::string("model")),
-            ("provider", Json::string("provider")),
-            ("input_tokens", Json::from(1)),
-            ("output_tokens", Json::from(1)),
-            ("cached_input_tokens", Json::from(0)),
-            ("total_tokens", Json::from(2)),
-            ("priced_tokens", Json::from(0)),
-            ("unpriced_tokens", Json::from(2)),
-            ("pricing_available", Json::from(false)),
-            ("unit_prices", Json::Null),
-            ("computed_usd", Json::from(0.0)),
-            ("provider_cost_usd", Json::Null),
-            ("reconciliation", Json::string("unavailable")),
-        ]);
-        assert!(validate_cost_record(&cost).is_err());
-    }
 }

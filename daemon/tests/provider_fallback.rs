@@ -137,21 +137,21 @@ fn fallback_transcript_names_fallback_model_as_server() {
         .expect("chain");
     assert_eq!(chain.len(), 2);
     let fallback_record = detail
-        .unmapped
+        .events
         .iter()
-        .find(|record| field_opt(record, "event") == Some("fallback"))
+        .find(|event| event.get("type").and_then(Json::as_str) == Some("routing.fallback"))
         .expect("fallback record");
     assert_eq!(
-        field(fallback_record, &["raw", "trigger"]).as_str(),
+        field(fallback_record, &["payload", "trigger"]).as_str(),
         Some("rate_limit")
     );
     let served_record = detail
-        .unmapped
+        .events
         .iter()
-        .find(|record| field_opt(record, "event") == Some("fallback_served"))
+        .find(|event| event.get("type").and_then(Json::as_str) == Some("routing.fallback_served"))
         .expect("fallback served record");
     assert_eq!(
-        field(served_record, &["raw", "served_model"]).as_str(),
+        field(served_record, &["payload", "served_model"]).as_str(),
         Some("vendor/fallback")
     );
     let tick = detail
@@ -163,11 +163,4 @@ fn fallback_transcript_names_fallback_model_as_server() {
         field(tick, &["payload", "cost", "model"]).as_str(),
         Some("vendor/fallback")
     );
-}
-
-fn field_opt<'a>(record: &'a Json, key: &str) -> Option<&'a str> {
-    record
-        .get("raw")
-        .and_then(|raw| raw.get(key))
-        .and_then(Json::as_str)
 }

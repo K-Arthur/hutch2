@@ -93,6 +93,7 @@ fn decide(request: PolicyRequest, config: &PolicyConfig) -> PolicyDecision {
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
+        allowed_tools: None,
     })
 }
 
@@ -200,6 +201,7 @@ fn a_barred_class_denies_even_when_the_profile_says_reads_freely() {
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
+        allowed_tools: None,
     });
     assert_eq!(decision.decision, Decision::Deny);
     assert_eq!(decision.reason_code, ReasonCode::DeniedBarredClass);
@@ -219,6 +221,7 @@ fn a_malformed_profile_fails_closed() {
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
+        allowed_tools: None,
     });
     assert_eq!(decision.decision, Decision::Deny);
     assert_eq!(decision.reason_code, ReasonCode::DeniedPolicyUnavailable);
@@ -257,6 +260,7 @@ fn an_always_parked_tier_parks_a_read() {
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
+        allowed_tools: None,
     });
     assert_eq!(decision.decision, Decision::Park);
     assert_eq!(decision.reason_code, ReasonCode::ParkRequiresUserChoice);
@@ -315,6 +319,7 @@ fn a_thread_rule_parks_until_the_intent_checker_votes() {
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
+        allowed_tools: None,
     });
     assert_eq!(decision.decision, Decision::Park);
     assert_eq!(decision.reason_code, ReasonCode::ParkIntentMismatch);
@@ -334,6 +339,7 @@ fn a_thread_rule_allows_after_the_intent_checker_passes() {
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
         intent_check: IntentCheck::Passed,
+        allowed_tools: None,
     });
     assert_eq!(decision.decision, Decision::Allow);
     assert_eq!(decision.reason_code, ReasonCode::AllowedByStandingRule);
@@ -372,6 +378,7 @@ fn a_new_send_with_a_rule_still_parks() {
         now: "2026-12-12T00:00:00Z",
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
+        allowed_tools: None,
     });
     assert_eq!(decision.decision, Decision::Park);
 }

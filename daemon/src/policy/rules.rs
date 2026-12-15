@@ -2,23 +2,21 @@ mod replay;
 mod spec;
 
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use hutch_policy::{ActionClass, PolicyRequest, RuleState, ScopeKind, StandingRule};
 
 use crate::json::Json;
+use crate::store::{EventType, RecordDraft, Source, SourceKind, Store};
 use crate::time::{now_rfc3339, unix_millis};
 
 use replay::replay;
-use spec::{MAX_USES, created_event, edited_event, parse_scope_kind, validate};
+use spec::{MAX_USES, parse_scope_kind, validate};
 
 pub use spec::{RuleError, RulePatch, RuleSpec, RuleView, SendExceptionSpec};
 
 pub struct RuleStore {
-    path: PathBuf,
+    store: Arc<Store>,
     inner: Mutex<Inner>,
 }
 
@@ -28,29 +26,26 @@ pub(super) struct Inner {
 }
 
 impl RuleStore {
-    pub fn open(app_data: &Path) -> Result<Self, String> {
-        let path = app_data.join("policy").join("standing_rules.jsonl");
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|error| format!("create {}: {error}", parent.display()))?;
-        }
+    pub fn open(store: Arc<Store>) -> Result<Self, String> {
         let mut inner = Inner {
             rules: BTreeMap::new(),
             counter: 1,
         };
-        match fs::read_to_string(&path) {
-            Ok(text) => replay(&text, &mut inner)?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(format!("read {}: {error}", path.display())),
-        }
+        let records = store.records().map_err(|error| error.to_string())?;
+        replay(&records, &mut inner)?;
         inner.counter = inner.rules.len() as u64 + 1;
         Ok(Self {
-            path,
+            store,
             inner: Mutex::new(inner),
         })
     }
 
-    pub fn create(&self, spec: &RuleSpec, created_by: &str) -> Result<RuleView, RuleError> {
+    pub fn create(
+        &self,
+        spec: &RuleSpec,
+        created_by: &str,
+        run_id: Option<&str>,
+    ) -> Result<RuleView, RuleError> {
         let now = now_rfc3339();
         let (action_class, scope, send_exception) = match validate(spec, &now) {
             Ok(parts) => parts,
@@ -73,7 +68,12 @@ impl RuleStore {
             updated_at: now.clone(),
             revoked_at: None,
         };
-        self.append(&created_event(&view, spec, created_by, &now))
+        let payload = spec::created_event(&view, spec, created_by);
+        let source = match run_id {
+            Some(_) => Source::hutch("hutch:policy"),
+            None => client_source("standing-rule-create"),
+        };
+        self.append(payload, run_id, &now, source)
             .map_err(|message| RuleError::new("invalid_standing_rule", message))?;
         lock(&self.inner)
             .rules
@@ -131,8 +131,8 @@ impl RuleStore {
             next.max_uses = max_uses;
         }
         next.updated_at = now.clone();
-        let event = edited_event(&next, patch, edited_by, &now);
-        self.append(&event)
+        let payload = spec::edited_event(&next, patch, edited_by);
+        self.append(payload, None, &now, client_source("standing-rule-edit"))
             .map_err(|message| RuleError::new("invalid_standing_rule", message))?;
         inner.rules.insert(id.to_string(), next.clone());
         Ok(next)
@@ -148,13 +148,8 @@ impl RuleStore {
             return Ok(current);
         }
         let now = now_rfc3339();
-        let event = Json::object(vec![
-            ("event", Json::string("revoked")),
-            ("rule_id", Json::string(id)),
-            ("revoked_by", Json::string(revoked_by)),
-            ("recorded_at", Json::string(&now)),
-        ]);
-        self.append(&event)
+        let payload = spec::revoked_event(id, revoked_by);
+        self.append(payload, None, &now, client_source("standing-rule-revoke"))
             .map_err(|message| RuleError::new("invalid_standing_rule", message))?;
         let mut next = current;
         next.state = RuleState::Revoked;
@@ -191,38 +186,40 @@ impl RuleStore {
             return Err(format!("unknown standing rule {id}"));
         };
         let now = now_rfc3339();
-        let event = Json::object(vec![
-            ("event", Json::string("used")),
-            ("rule_id", Json::string(id)),
-            ("run_id", Json::string(run_id)),
-            ("decision_id", Json::string(decision_id)),
-            ("recorded_at", Json::string(&now)),
-        ]);
-        self.append(&event)?;
+        let payload = spec::used_event(id, decision_id);
+        self.append(payload, Some(run_id), &now, Source::hutch("hutch:policy"))?;
         rule.uses_used += 1;
         Ok(())
     }
 
     fn record_refusal(&self, spec: &RuleSpec, error: &RuleError, now: &str) -> Result<(), String> {
-        let event = Json::object(vec![
-            ("event", Json::string("refused")),
-            ("reason_code", Json::string(error.code)),
-            ("message", Json::string(&error.message)),
-            ("attempt", spec::spec_json(spec)),
-            ("recorded_at", Json::string(now)),
-        ]);
-        self.append(&event)
+        let payload = spec::refused_event(spec, error);
+        self.append(payload, None, now, Source::hutch("hutch:policy"))
     }
 
-    fn append(&self, event: &Json) -> Result<(), String> {
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.path)
-            .map_err(|error| format!("open {}: {error}", self.path.display()))?;
-        writeln!(file, "{event}")
-            .and_then(|_| file.sync_data())
-            .map_err(|error| format!("append {}: {error}", self.path.display()))
+    fn append(
+        &self,
+        payload: Json,
+        run_id: Option<&str>,
+        occurred_at: &str,
+        source: Source,
+    ) -> Result<(), String> {
+        let draft = match run_id {
+            Some(run_id) => RecordDraft::new(
+                EventType::StandingRule,
+                run_id,
+                occurred_at,
+                source,
+                payload,
+            ),
+            None => {
+                RecordDraft::store_scoped(EventType::StandingRule, occurred_at, source, payload)
+            }
+        };
+        self.store
+            .append(draft)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     fn next_id(&self) -> String {
@@ -233,6 +230,15 @@ impl RuleStore {
             value
         };
         format!("rule-{}-{counter}", unix_millis())
+    }
+}
+
+fn client_source(reference: &str) -> Source {
+    Source {
+        kind: SourceKind::Client,
+        reference: reference.to_string(),
+        seq: None,
+        direction: None,
     }
 }
 

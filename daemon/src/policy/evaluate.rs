@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use hutch_policy::{
     CheckInput, Decision, IntentCheck, PolicyDecision, ProfileLookup, ReasonCode, RuleLookup,
     SpendSnapshot, check,
@@ -13,6 +15,7 @@ struct Prepared {
     snapshot: SpendSnapshot,
     profile: ProfileLookup,
     decision_id: String,
+    allowed_tools: Option<Vec<String>>,
 }
 
 impl PolicyGate {
@@ -36,6 +39,7 @@ impl PolicyGate {
             now,
             decision_id: &prepared.decision_id,
             intent_check: IntentCheck::NotRun,
+            allowed_tools: prepared.allowed_tools.as_deref(),
         });
         let outcome = self.record(run_id, &prepared.request, permission, decision, now)?;
         self.count_use(run_id, &outcome)?;
@@ -64,7 +68,7 @@ impl PolicyGate {
         };
         let request_id = self.next_id("policy-request");
         let decision_id = self.next_id("policy-decision");
-        let workspace = self.files.workspace.to_string_lossy().to_string();
+        let (workspace, allowed_tools) = self.bot_scope(&run.bot_id)?;
         let request = bridge::build_request(
             permission,
             &bridge::RequestFacts {
@@ -92,6 +96,19 @@ impl PolicyGate {
             },
             profile,
             decision_id,
+            allowed_tools,
+        })
+    }
+
+    fn bot_scope(&self, bot_id: &str) -> Result<(String, Option<Vec<String>>), String> {
+        let bot = crate::bots::config::load_optional(&self.app_data, bot_id)
+            .map_err(|error| format!("bot config: {error}"))?;
+        Ok(match bot {
+            Some(bot) => (
+                resolve_workspace(&self.app_data, &bot.workspace),
+                Some(bot.tools),
+            ),
+            None => (self.files.workspace.to_string_lossy().to_string(), None),
         })
     }
 
@@ -216,5 +233,14 @@ impl PolicyGate {
             policy_reason: decision.reason_code.as_str().to_string(),
         };
         self.queue.enqueue(park)
+    }
+}
+
+fn resolve_workspace(app_data: &Path, workspace: &str) -> String {
+    let path = Path::new(workspace);
+    if path.is_absolute() {
+        workspace.to_string()
+    } else {
+        app_data.join(path).to_string_lossy().to_string()
     }
 }

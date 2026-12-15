@@ -11,7 +11,7 @@ pub mod queue;
 pub mod rules;
 mod spend;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -24,6 +24,7 @@ pub use queue::{Approval, ApprovalState, PolicyQueue};
 pub use rules::{RuleError, RulePatch, RuleSpec, RuleStore, RuleView, SendExceptionSpec};
 
 pub struct PolicyGate {
+    app_data: PathBuf,
     store: Arc<Store>,
     files: config::PolicyFiles,
     queue: PolicyQueue,
@@ -66,8 +67,9 @@ impl From<RuleError> for GateError {
 impl PolicyGate {
     pub fn open(app_data: &Path, store: Arc<Store>) -> Result<Self, String> {
         let files = config::PolicyFiles::load(app_data);
-        let rules = RuleStore::open(app_data)?;
+        let rules = RuleStore::open(Arc::clone(&store))?;
         let gate = Self {
+            app_data: app_data.to_path_buf(),
             queue: PolicyQueue::new(Arc::clone(&store)),
             store,
             files,

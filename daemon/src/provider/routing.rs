@@ -31,6 +31,7 @@ pub struct RunRequest {
     pub variant: Option<String>,
     pub max_tokens: u32,
     pub reasoning_effort: Option<String>,
+    pub handoff: Option<crate::bots::handoff::Handoff>,
 }
 
 impl RunRequest {
@@ -49,6 +50,7 @@ impl RunRequest {
             variant: None,
             max_tokens: 256,
             reasoning_effort: None,
+            handoff: None,
         }
     }
 }
