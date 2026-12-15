@@ -1,9 +1,13 @@
 pub mod bots;
 pub mod channel;
 pub mod json;
+pub mod mcp;
 pub mod policy;
 pub mod provider;
 pub mod sha256;
+pub mod skills;
 pub mod store;
 pub mod supervisor;
 pub mod time;
+pub mod tools;
+pub mod websearch;

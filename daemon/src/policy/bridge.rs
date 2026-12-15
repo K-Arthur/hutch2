@@ -203,6 +203,11 @@ pub struct RequestFacts<'a> {
 }
 
 pub fn build_request(permission: &AcpPermission, facts: &RequestFacts<'_>) -> PolicyRequest {
+    let action = action_from_permission(permission, facts.prompt);
+    build_request_from_action(action, facts)
+}
+
+pub fn build_request_from_action(action: Action, facts: &RequestFacts<'_>) -> PolicyRequest {
     PolicyRequest {
         request_id: facts.request_id.to_string(),
         requested_at: facts.now.to_string(),
@@ -213,7 +218,7 @@ pub fn build_request(permission: &AcpPermission, facts: &RequestFacts<'_>) -> Po
             profile_id: facts.profile_id.clone(),
             display: None,
         },
-        action: action_from_permission(permission, facts.prompt),
+        action,
         context: Context {
             run_id: facts.run_id.to_string(),
             session_id: facts.session_id.map(str::to_string),

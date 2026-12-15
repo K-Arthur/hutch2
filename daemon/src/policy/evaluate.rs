@@ -1,21 +1,35 @@
 use std::path::Path;
 
 use hutch_policy::{
-    CheckInput, Decision, IntentCheck, PolicyDecision, ProfileLookup, ReasonCode, RuleLookup,
-    SpendSnapshot, check,
+    Action, CheckInput, Decision, IntentCheck, PolicyDecision, ProfileLookup, ReasonCode,
+    RuleLookup, SpendSnapshot, check,
 };
 
 use crate::json::Json;
 use crate::store::{EventType, RecordDraft, Source, payload};
 
-use super::{GateOutcome, PolicyGate, bridge, queue, spend};
+use super::{ActionProposal, GateOutcome, PolicyGate, bridge, queue, spend};
 
-struct Prepared {
-    request: hutch_policy::PolicyRequest,
-    snapshot: SpendSnapshot,
+struct RunContext {
+    prompt: String,
+    session_id: Option<String>,
+    bot_id: String,
+    profile_id: Option<String>,
+    provider: Option<String>,
+    model: Option<String>,
+    workspace: String,
+    spend: spend::SpendBook,
     profile: ProfileLookup,
-    decision_id: String,
     allowed_tools: Option<Vec<String>>,
+    request_id: String,
+    decision_id: String,
+}
+
+struct ProposalMeta {
+    summary: String,
+    summary_truncated: bool,
+    source_approval_id: String,
+    correlated_tool_call_id: Option<String>,
 }
 
 impl PolicyGate {
@@ -25,33 +39,34 @@ impl PolicyGate {
         run_id: &str,
         now: &str,
     ) -> Result<GateOutcome, String> {
-        let prepared = self.prepare(permission, run_id, now)?;
-        let standing_rule = match self.rules.matching_rule(&prepared.request, now) {
-            Some(rule) => RuleLookup::found(rule),
-            None => RuleLookup::NotRequested,
+        let context = self.context(run_id, now, false)?;
+        let action = bridge::action_from_permission(permission, &context.prompt);
+        let meta = ProposalMeta {
+            summary: permission.summary.clone(),
+            summary_truncated: permission.summary_truncated,
+            source_approval_id: permission.source_approval_id.clone(),
+            correlated_tool_call_id: None,
         };
-        let decision = check(CheckInput {
-            request: &prepared.request,
-            config: &self.files.config,
-            profile: prepared.profile,
-            standing_rule,
-            spend: &prepared.snapshot,
-            now,
-            decision_id: &prepared.decision_id,
-            intent_check: IntentCheck::NotRun,
-            allowed_tools: prepared.allowed_tools.as_deref(),
-        });
-        let outcome = self.record(run_id, &prepared.request, permission, decision, now)?;
-        self.count_use(run_id, &outcome)?;
-        Ok(outcome)
+        self.evaluate_action_with(run_id, action, meta, context, now)
     }
 
-    fn prepare(
+    pub fn evaluate_action(
         &self,
-        permission: &bridge::AcpPermission,
         run_id: &str,
+        proposal: &ActionProposal,
         now: &str,
-    ) -> Result<Prepared, String> {
+    ) -> Result<GateOutcome, String> {
+        let context = self.context(run_id, now, true)?;
+        let meta = ProposalMeta {
+            summary: proposal.summary.clone(),
+            summary_truncated: proposal.summary_truncated,
+            source_approval_id: proposal.source_approval_id.clone(),
+            correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
+        };
+        self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
+    }
+
+    fn context(&self, run_id: &str, now: &str, strict_tools: bool) -> Result<RunContext, String> {
         let detail = self
             .store
             .run(run_id)
@@ -66,38 +81,76 @@ impl PolicyGate {
             ProfileLookup::Present(profile) => Some(profile.id.clone()),
             _ => None,
         };
-        let request_id = self.next_id("policy-request");
-        let decision_id = self.next_id("policy-decision");
-        let (workspace, allowed_tools) = self.bot_scope(&run.bot_id)?;
-        let request = bridge::build_request(
-            permission,
+        let (workspace, allowed_tools) = if strict_tools {
+            self.bot_scope_strict(&run.bot_id)?
+        } else {
+            self.bot_scope(&run.bot_id)?
+        };
+        Ok(RunContext {
+            prompt: run.prompt,
+            session_id: run.session_id,
+            bot_id: run.bot_id,
+            profile_id,
+            provider: run.provider,
+            model: run.model,
+            workspace,
+            spend,
+            profile,
+            allowed_tools,
+            request_id: self.next_id("policy-request"),
+            decision_id: self.next_id("policy-decision"),
+        })
+    }
+
+    fn evaluate_action_with(
+        &self,
+        run_id: &str,
+        action: Action,
+        meta: ProposalMeta,
+        context: RunContext,
+        now: &str,
+    ) -> Result<GateOutcome, String> {
+        let request = bridge::build_request_from_action(
+            action,
             &bridge::RequestFacts {
                 run_id,
-                session_id: run.session_id.as_deref(),
-                bot_id: &run.bot_id,
-                profile_id,
-                prompt: &run.prompt,
-                provider: run.provider.as_deref(),
-                model: run.model.as_deref(),
-                workspace: &workspace,
-                cost_so_far: spend.run,
+                session_id: context.session_id.as_deref(),
+                bot_id: &context.bot_id,
+                profile_id: context.profile_id.clone(),
+                prompt: &context.prompt,
+                provider: context.provider.as_deref(),
+                model: context.model.as_deref(),
+                workspace: &context.workspace,
+                cost_so_far: context.spend.run,
                 policy_version: &self.files.config.version,
                 now,
-                request_id: &request_id,
+                request_id: &context.request_id,
                 thread: None,
             },
         );
-        Ok(Prepared {
-            request,
-            snapshot: SpendSnapshot {
-                run: spend.run,
-                day: spend.day,
-                by_class: spend.by_class,
-            },
-            profile,
-            decision_id,
-            allowed_tools,
-        })
+        let snapshot = SpendSnapshot {
+            run: context.spend.run,
+            day: context.spend.day,
+            by_class: context.spend.by_class,
+        };
+        let standing_rule = match self.rules.matching_rule(&request, now) {
+            Some(rule) => RuleLookup::found(rule),
+            None => RuleLookup::NotRequested,
+        };
+        let decision = check(CheckInput {
+            request: &request,
+            config: &self.files.config,
+            profile: context.profile,
+            standing_rule,
+            spend: &snapshot,
+            now,
+            decision_id: &context.decision_id,
+            intent_check: IntentCheck::NotRun,
+            allowed_tools: context.allowed_tools.as_deref(),
+        });
+        let outcome = self.record(run_id, &request, &meta, decision, now)?;
+        self.count_use(run_id, &outcome)?;
+        Ok(outcome)
     }
 
     fn bot_scope(&self, bot_id: &str) -> Result<(String, Option<Vec<String>>), String> {
@@ -109,6 +162,21 @@ impl PolicyGate {
                 Some(bot.tools),
             ),
             None => (self.files.workspace.to_string_lossy().to_string(), None),
+        })
+    }
+
+    fn bot_scope_strict(&self, bot_id: &str) -> Result<(String, Option<Vec<String>>), String> {
+        let bot = crate::bots::config::load_optional(&self.app_data, bot_id)
+            .map_err(|error| format!("bot config: {error}"))?;
+        Ok(match bot {
+            Some(bot) => (
+                resolve_workspace(&self.app_data, &bot.workspace),
+                Some(bot.tools),
+            ),
+            None => (
+                self.files.workspace.to_string_lossy().to_string(),
+                Some(Vec::new()),
+            ),
         })
     }
 
@@ -132,7 +200,7 @@ impl PolicyGate {
         &self,
         run_id: &str,
         request: &hutch_policy::PolicyRequest,
-        permission: &bridge::AcpPermission,
+        meta: &ProposalMeta,
         mut decision: PolicyDecision,
         now: &str,
     ) -> Result<GateOutcome, String> {
@@ -149,8 +217,7 @@ impl PolicyGate {
         match approval_id {
             None => Ok(GateOutcome::Immediate(decision)),
             Some(approval_id) => {
-                let approval =
-                    self.enqueue(run_id, request, permission, &decision, approval_id, now)?;
+                let approval = self.enqueue(run_id, request, meta, &decision, approval_id, now)?;
                 Ok(GateOutcome::Parked {
                     decision,
                     approval: Box::new(approval),
@@ -188,7 +255,7 @@ impl PolicyGate {
         &self,
         run_id: &str,
         request: &hutch_policy::PolicyRequest,
-        permission: &bridge::AcpPermission,
+        meta: &ProposalMeta,
         decision: &PolicyDecision,
         approval_id: String,
         now: &str,
@@ -202,16 +269,7 @@ impl PolicyGate {
             .iter()
             .map(|option| option.as_str().to_string())
             .collect();
-        let command = if permission.summary_truncated {
-            None
-        } else if matches!(
-            request.action.target.kind,
-            hutch_policy::TargetKind::Command | hutch_policy::TargetKind::Url
-        ) {
-            Some(request.action.target.value.clone())
-        } else {
-            None
-        };
+        let command = command_for(request, meta.summary_truncated);
         let park = queue::ParkRequest {
             approval_id: approval_id.clone(),
             run_id: run_id.to_string(),
@@ -221,11 +279,11 @@ impl PolicyGate {
             target_kind: request.action.target.kind.as_str().to_string(),
             target_value: request.action.target.value.clone(),
             command,
-            summary: permission.summary.clone(),
-            summary_truncated: permission.summary_truncated,
+            summary: meta.summary.clone(),
+            summary_truncated: meta.summary_truncated,
             cost_so_far: request.context.cost_so_far,
-            source_approval_id: permission.source_approval_id.clone(),
-            correlated_tool_call_id: None,
+            source_approval_id: meta.source_approval_id.clone(),
+            correlated_tool_call_id: meta.correlated_tool_call_id.clone(),
             options,
             requested_at: now.to_string(),
             expires_at: requirement.expires_at.clone(),
@@ -234,6 +292,17 @@ impl PolicyGate {
         };
         self.queue.enqueue(park)
     }
+}
+
+fn command_for(request: &hutch_policy::PolicyRequest, truncated: bool) -> Option<String> {
+    if truncated {
+        return None;
+    }
+    matches!(
+        request.action.target.kind,
+        hutch_policy::TargetKind::Command | hutch_policy::TargetKind::Url
+    )
+    .then(|| request.action.target.value.clone())
 }
 
 fn resolve_workspace(app_data: &Path, workspace: &str) -> String {

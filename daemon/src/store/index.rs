@@ -109,6 +109,34 @@ pub(super) fn append_unmapped_locked(
     Ok(record)
 }
 
+pub(super) fn append_session_unmapped_locked(
+    inner: &mut Inner,
+    session_id: &str,
+    source: &str,
+    reason: &str,
+    raw: Json,
+) -> Result<Json, StoreError> {
+    if let Some(message) = inner.failed.clone() {
+        return Err(StoreError::Invalid(message));
+    }
+    let store_seq = inner.seq + 1;
+    let record = Json::object(vec![
+        ("schema_version", Json::string("1.2.0")),
+        ("store_seq", Json::from(store_seq)),
+        ("session_id", Json::string(session_id)),
+        ("record_kind", Json::string("unmapped")),
+        ("source", Json::string(source)),
+        ("reason", Json::string(reason)),
+        ("raw", raw),
+        ("mapped", Json::from(false)),
+        ("recorded_at", Json::string(now_rfc3339())),
+    ]);
+    validate::validate_unmapped(&record).map_err(StoreError::Invalid)?;
+    write_record(inner, &record)?;
+    inner.seq = store_seq;
+    Ok(record)
+}
+
 fn next_run_seq(inner: &Inner, run_id: &str, requested: Option<u32>) -> Result<u32, StoreError> {
     let current = inner.run_seq.get(run_id).copied().unwrap_or(0);
     match requested {

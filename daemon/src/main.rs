@@ -28,6 +28,9 @@ fn run(args: &[String]) -> Result<(), String> {
         "bot" => cli::bot::run(rest),
         "memory" => cli::memory::run(rest),
         "handoff" => cli::handoff::run(rest),
+        "skills" => cli::skills::run(rest),
+        "mcp" => cli::mcp::run(rest),
+        "websearch" => cli::websearch::run(rest),
         "status" => cli::commands::status(rest),
         "logs" => cli::commands::logs(rest),
         "version" => {
@@ -86,6 +89,13 @@ Commands:
       Show a bot's memory files or record a run's memory write as transcript events.
   handoff --chat FILE --bot ID --task TEXT --item ID [...]
       Run a job-chat hand-off carrying only its declared items and show what passed.
+  skills <list|show|gate|run> [...]
+      View full skill contents, pass the recorded first-use gate, or run a script
+      as a policy-gated tool proposal.
+  mcp <list|tools|call|config> [...]
+      Configure MCP servers with per-server allowlists and call tools through policy.
+  websearch --run-id ID --skill ID --query TEXT [--max-results N] [--app-data PATH]
+      Run OpenRouter's openrouter:web_search server tool through policy and spend.
   status [--app-data PATH] [--json]
       Print the supervisor state file.
   logs [--app-data PATH] [--lines N]

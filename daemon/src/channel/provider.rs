@@ -12,6 +12,9 @@ pub(super) fn extension_route(
     stream: &mut TcpStream,
     parts: &[&str],
 ) -> Option<Result<(), String>> {
+    if parts.len() >= 2 && parts[0] == "v1" && parts[1] == "skills" {
+        return super::skills::route(state, request, stream, parts);
+    }
     if parts.len() == 3 && parts[0] == "v1" && parts[1] == "policy" && parts[2] == "caps" {
         return Some(super::caps::route(state, request, stream));
     }

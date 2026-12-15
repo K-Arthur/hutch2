@@ -1,6 +1,7 @@
 pub mod bot;
 pub mod commands;
 pub mod handoff;
+pub mod mcp;
 pub mod memory;
 pub mod options;
 pub mod policy;
@@ -8,4 +9,6 @@ pub mod probe;
 pub mod provider;
 pub mod provider_help;
 pub mod serve;
+pub mod skills;
 pub mod store;
+pub mod websearch;

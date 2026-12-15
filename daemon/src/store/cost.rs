@@ -110,6 +110,48 @@ impl CostInput {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct NonTokenCostInput<'a> {
+    pub cost_id: &'a str,
+    pub model: &'a str,
+    pub provider: &'a str,
+    pub serving_endpoint: Option<&'a str>,
+    pub known_usd: Option<f64>,
+    pub provider_cost_usd: Option<f64>,
+}
+
+impl NonTokenCostInput<'_> {
+    pub fn record(&self) -> (Json, Total) {
+        let known = self
+            .known_usd
+            .filter(|value| value.is_finite() && *value >= 0.0);
+        let cost = Json::object(vec![
+            ("cost_id", Json::string(self.cost_id)),
+            ("basis", Json::string("hutch_computed")),
+            ("generation_id", Json::Null),
+            (
+                "serving_endpoint",
+                Json::from(self.serving_endpoint.map(str::to_string)),
+            ),
+            ("model", Json::string(self.model)),
+            ("provider", Json::string(self.provider)),
+            ("input_tokens", Json::from(0u64)),
+            ("output_tokens", Json::from(0u64)),
+            ("cached_input_tokens", Json::from(0u64)),
+            ("total_tokens", Json::from(0u64)),
+            ("priced_tokens", Json::from(0u64)),
+            ("unpriced_tokens", Json::from(0u64)),
+            ("pricing_available", Json::from(known.is_some())),
+            ("unit_prices", Json::Null),
+            ("computed_usd", Json::from(known)),
+            ("provider_cost_usd", Json::from(self.provider_cost_usd)),
+            ("reconciliation", Json::string("unavailable")),
+        ]);
+        let total = Total::new().added(known.map(usd_to_pico).unwrap_or(0), 0, 0, known.is_some());
+        (cost, total)
+    }
+}
+
 pub fn input_pico(input_tokens: u64, cached_input_tokens: u64, prices: UnitPrices) -> i64 {
     let cached = cached_input_tokens.min(input_tokens);
     let uncached = input_tokens - cached;
