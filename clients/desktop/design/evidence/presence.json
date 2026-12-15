@@ -1,0 +1,667 @@
+{
+  "date": "2026-12-14 20:14:04 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "app_data": "/tmp/hutch-s29-presence-440686-1797304434287",
+  "workspace": "/tmp/hutch-s29-workspace-440686-1797304434287",
+  "config_dir": "/tmp/hutch-s29-config-440686-1797304434287",
+  "scope_config": {
+    "allowed_tools": [
+      "shell"
+    ],
+    "always_ask": [
+      "shell"
+    ],
+    "allowed_commands": [
+      "echo",
+      "sleep"
+    ]
+  },
+  "live": {
+    "run_id": "run-1797304452009-1",
+    "approval_id": "hutch-approval-1797304452899-3",
+    "sequence": [
+      "idle",
+      "working",
+      "waiting",
+      "working",
+      "done"
+    ],
+    "store_state": "completed",
+    "approval_state": "approved",
+    "approval_decision": "approve_once",
+    "snapshots": {
+      "done": [
+        {
+          "avatar_label": "Done",
+          "avatar_name": "Hutch, Done",
+          "avatar_state": "asleep",
+          "badge": "Done",
+          "mark": "",
+          "state": "done",
+          "surface": "roster"
+        },
+        {
+          "avatar_label": "Done",
+          "avatar_name": "Hutch, Done",
+          "avatar_state": "asleep",
+          "badge": "Done",
+          "mark": "",
+          "state": "done",
+          "surface": "assistant-page"
+        },
+        {
+          "avatar_label": "Done",
+          "avatar_name": "Hutch, Done",
+          "avatar_state": "asleep",
+          "badge": "",
+          "mark": "",
+          "state": "done",
+          "surface": "chat-list"
+        }
+      ],
+      "idle": [
+        {
+          "avatar_label": "Idle",
+          "avatar_name": "Hutch, Idle",
+          "avatar_state": "idle",
+          "badge": "Idle",
+          "mark": "",
+          "state": "idle",
+          "surface": "roster"
+        },
+        {
+          "avatar_label": "Idle",
+          "avatar_name": "Hutch, Idle",
+          "avatar_state": "idle",
+          "badge": "Idle",
+          "mark": "",
+          "state": "idle",
+          "surface": "assistant-page"
+        },
+        {
+          "avatar_label": "Idle",
+          "avatar_name": "Hutch, Idle",
+          "avatar_state": "idle",
+          "badge": "",
+          "mark": "",
+          "state": "idle",
+          "surface": "chat-list"
+        }
+      ],
+      "resumed": [
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "Working",
+          "mark": "",
+          "state": "working",
+          "surface": "roster"
+        },
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "Working",
+          "mark": "",
+          "state": "working",
+          "surface": "assistant-page"
+        },
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "",
+          "mark": "",
+          "state": "working",
+          "surface": "chat-list"
+        }
+      ],
+      "waiting": [
+        {
+          "avatar_label": "Waiting on you",
+          "avatar_name": "Hutch, Waiting on you",
+          "avatar_state": "waiting",
+          "badge": "Waiting on you",
+          "mark": "",
+          "state": "waiting",
+          "surface": "roster"
+        },
+        {
+          "avatar_label": "Waiting on you",
+          "avatar_name": "Hutch, Waiting on you",
+          "avatar_state": "waiting",
+          "badge": "Waiting on you",
+          "mark": "",
+          "state": "waiting",
+          "surface": "assistant-page"
+        },
+        {
+          "avatar_label": "Waiting on you",
+          "avatar_name": "Hutch, Waiting on you",
+          "avatar_state": "waiting",
+          "badge": "",
+          "mark": "",
+          "state": "waiting",
+          "surface": "chat-list"
+        }
+      ],
+      "working": [
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "Working",
+          "mark": "",
+          "state": "working",
+          "surface": "roster"
+        },
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "Working",
+          "mark": "",
+          "state": "working",
+          "surface": "assistant-page"
+        },
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "",
+          "mark": "",
+          "state": "working",
+          "surface": "chat-list"
+        }
+      ]
+    },
+    "steps": [
+      "idle: roster, assistant page and sidebar chat list agree (roster avatar=idle, assistant-page avatar=idle, chat-list avatar=idle)",
+      "started real run run-1797304452009-1 with the approval prompt",
+      "working: roster, assistant page and sidebar chat list agree (roster avatar=working, assistant-page avatar=working, chat-list avatar=working)",
+      "waiting: roster, assistant page and sidebar chat list agree (roster avatar=waiting, assistant-page avatar=waiting, chat-list avatar=waiting)",
+      "run run-1797304452009-1 parked on pending approval hutch-approval-1797304452899-3",
+      "decided approval hutch-approval-1797304452899-3 approve_once through the channel",
+      "working: roster, assistant page and sidebar chat list agree (roster avatar=working, assistant-page avatar=working, chat-list avatar=working)",
+      "done: roster, assistant page and sidebar chat list agree (roster avatar=asleep, assistant-page avatar=asleep, chat-list avatar=asleep)",
+      "rendered transition sequence: idle,working,waiting,working,done"
+    ]
+  },
+  "failed": {
+    "run_id": "run-1797304458291-2",
+    "killed_pid": 441051,
+    "sequence": [
+      "done",
+      "working",
+      "failed"
+    ],
+    "store_state": "interrupted",
+    "snapshots": {
+      "failed": [
+        {
+          "avatar_label": "Failed",
+          "avatar_name": "Hutch, Failed",
+          "avatar_state": "blocked",
+          "badge": "Failed",
+          "mark": "",
+          "state": "failed",
+          "surface": "roster"
+        },
+        {
+          "avatar_label": "Failed",
+          "avatar_name": "Hutch, Failed",
+          "avatar_state": "blocked",
+          "badge": "Failed",
+          "mark": "",
+          "state": "failed",
+          "surface": "assistant-page"
+        },
+        {
+          "avatar_label": "Failed",
+          "avatar_name": "Hutch, Failed",
+          "avatar_state": "blocked",
+          "badge": "",
+          "mark": "",
+          "state": "failed",
+          "surface": "chat-list"
+        }
+      ],
+      "fresh": [
+        {
+          "avatar_label": "Done",
+          "avatar_name": "Hutch, Done",
+          "avatar_state": "asleep",
+          "badge": "Done",
+          "mark": "",
+          "state": "done",
+          "surface": "roster"
+        },
+        {
+          "avatar_label": "Done",
+          "avatar_name": "Hutch, Done",
+          "avatar_state": "asleep",
+          "badge": "Done",
+          "mark": "",
+          "state": "done",
+          "surface": "assistant-page"
+        },
+        {
+          "avatar_label": "Done",
+          "avatar_name": "Hutch, Done",
+          "avatar_state": "asleep",
+          "badge": "",
+          "mark": "",
+          "state": "done",
+          "surface": "chat-list"
+        }
+      ],
+      "working": [
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "Working",
+          "mark": "",
+          "state": "working",
+          "surface": "roster"
+        },
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "Working",
+          "mark": "",
+          "state": "working",
+          "surface": "assistant-page"
+        },
+        {
+          "avatar_label": "Working",
+          "avatar_name": "Hutch, Working",
+          "avatar_state": "working",
+          "badge": "",
+          "mark": "",
+          "state": "working",
+          "surface": "chat-list"
+        }
+      ]
+    },
+    "steps": [
+      "done: roster, assistant page and sidebar chat list agree (roster avatar=asleep, assistant-page avatar=asleep, chat-list avatar=asleep)",
+      "fresh open first paint showed done before the second run",
+      "started real run run-1797304458291-2 that the harness will interrupt",
+      "working: roster, assistant page and sidebar chat list agree (roster avatar=working, assistant-page avatar=working, chat-list avatar=working)",
+      "failed: roster, assistant page and sidebar chat list agree (roster avatar=blocked, assistant-page avatar=blocked, chat-list avatar=blocked)",
+      "rendered transition sequence: done,working,failed"
+    ],
+    "stderr": ""
+  },
+  "fresh": {
+    "expected": "failed",
+    "store_state": "interrupted",
+    "snapshots": [
+      {
+        "avatar_label": "Failed",
+        "avatar_name": "Hutch, Failed",
+        "avatar_state": "blocked",
+        "badge": "Failed",
+        "mark": "",
+        "state": "failed",
+        "surface": "roster"
+      },
+      {
+        "avatar_label": "Failed",
+        "avatar_name": "Hutch, Failed",
+        "avatar_state": "blocked",
+        "badge": "Failed",
+        "mark": "",
+        "state": "failed",
+        "surface": "assistant-page"
+      },
+      {
+        "avatar_label": "Failed",
+        "avatar_name": "Hutch, Failed",
+        "avatar_state": "blocked",
+        "badge": "",
+        "mark": "",
+        "state": "failed",
+        "surface": "chat-list"
+      }
+    ],
+    "steps": [
+      "failed: roster, assistant page and sidebar chat list agree (roster avatar=blocked, assistant-page avatar=blocked, chat-list avatar=blocked)",
+      "fresh open first paint read failed from the store (latest run interrupted)"
+    ]
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "the live presence selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "rendered sequence ['idle', 'working', 'waiting', 'working', 'done'] is the real events order"
+    },
+    {
+      "passed": true,
+      "message": "idle: all three presence surfaces rendered"
+    },
+    {
+      "passed": true,
+      "message": "idle: the three named surfaces"
+    },
+    {
+      "passed": true,
+      "message": "idle: roster reads idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: roster uses avatar state idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: roster carries the word Idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: roster avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "idle: assistant-page reads idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: assistant-page uses avatar state idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: assistant-page carries the word Idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: assistant-page avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "idle: chat-list reads idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: chat-list uses avatar state idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: chat-list carries the word Idle"
+    },
+    {
+      "passed": true,
+      "message": "idle: chat-list avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "working: all three presence surfaces rendered"
+    },
+    {
+      "passed": true,
+      "message": "working: the three named surfaces"
+    },
+    {
+      "passed": true,
+      "message": "working: roster reads working"
+    },
+    {
+      "passed": true,
+      "message": "working: roster uses avatar state working"
+    },
+    {
+      "passed": true,
+      "message": "working: roster carries the word Working"
+    },
+    {
+      "passed": true,
+      "message": "working: roster avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "working: assistant-page reads working"
+    },
+    {
+      "passed": true,
+      "message": "working: assistant-page uses avatar state working"
+    },
+    {
+      "passed": true,
+      "message": "working: assistant-page carries the word Working"
+    },
+    {
+      "passed": true,
+      "message": "working: assistant-page avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "working: chat-list reads working"
+    },
+    {
+      "passed": true,
+      "message": "working: chat-list uses avatar state working"
+    },
+    {
+      "passed": true,
+      "message": "working: chat-list carries the word Working"
+    },
+    {
+      "passed": true,
+      "message": "working: chat-list avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "waiting: all three presence surfaces rendered"
+    },
+    {
+      "passed": true,
+      "message": "waiting: the three named surfaces"
+    },
+    {
+      "passed": true,
+      "message": "waiting: roster reads waiting"
+    },
+    {
+      "passed": true,
+      "message": "waiting: roster uses avatar state waiting"
+    },
+    {
+      "passed": true,
+      "message": "waiting: roster carries the word Waiting on you"
+    },
+    {
+      "passed": true,
+      "message": "waiting: roster avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "waiting: assistant-page reads waiting"
+    },
+    {
+      "passed": true,
+      "message": "waiting: assistant-page uses avatar state waiting"
+    },
+    {
+      "passed": true,
+      "message": "waiting: assistant-page carries the word Waiting on you"
+    },
+    {
+      "passed": true,
+      "message": "waiting: assistant-page avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "waiting: chat-list reads waiting"
+    },
+    {
+      "passed": true,
+      "message": "waiting: chat-list uses avatar state waiting"
+    },
+    {
+      "passed": true,
+      "message": "waiting: chat-list carries the word Waiting on you"
+    },
+    {
+      "passed": true,
+      "message": "waiting: chat-list avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "done: all three presence surfaces rendered"
+    },
+    {
+      "passed": true,
+      "message": "done: the three named surfaces"
+    },
+    {
+      "passed": true,
+      "message": "done: roster reads done"
+    },
+    {
+      "passed": true,
+      "message": "done: roster uses avatar state asleep"
+    },
+    {
+      "passed": true,
+      "message": "done: roster carries the word Done"
+    },
+    {
+      "passed": true,
+      "message": "done: roster avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "done: assistant-page reads done"
+    },
+    {
+      "passed": true,
+      "message": "done: assistant-page uses avatar state asleep"
+    },
+    {
+      "passed": true,
+      "message": "done: assistant-page carries the word Done"
+    },
+    {
+      "passed": true,
+      "message": "done: assistant-page avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "done: chat-list reads done"
+    },
+    {
+      "passed": true,
+      "message": "done: chat-list uses avatar state asleep"
+    },
+    {
+      "passed": true,
+      "message": "done: chat-list carries the word Done"
+    },
+    {
+      "passed": true,
+      "message": "done: chat-list avatar is named with the state"
+    },
+    {
+      "passed": true,
+      "message": "the decision returned all three surfaces to working"
+    },
+    {
+      "passed": true,
+      "message": "the first run is completed and terminal in the store"
+    },
+    {
+      "passed": true,
+      "message": "the approval is approved"
+    },
+    {
+      "passed": true,
+      "message": "the decision was approve_once"
+    },
+    {
+      "passed": true,
+      "message": "the second run is still working before the kill"
+    },
+    {
+      "passed": true,
+      "message": "the engine pid is recorded before the kill"
+    },
+    {
+      "passed": true,
+      "message": "the store marks the killed run interrupted"
+    },
+    {
+      "passed": true,
+      "message": "the interrupted-run presence selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "failed sequence ['done', 'working', 'failed'] is done, working, failed"
+    },
+    {
+      "passed": true,
+      "message": "done: all three presence surfaces rendered"
+    },
+    {
+      "passed": true,
+      "message": "done: all three surfaces agree"
+    },
+    {
+      "passed": true,
+      "message": "working: all three presence surfaces rendered"
+    },
+    {
+      "passed": true,
+      "message": "working: all three surfaces agree"
+    },
+    {
+      "passed": true,
+      "message": "failed: all three presence surfaces rendered"
+    },
+    {
+      "passed": true,
+      "message": "failed: all three surfaces agree"
+    },
+    {
+      "passed": true,
+      "message": "the second run failed in the store"
+    },
+    {
+      "passed": true,
+      "message": "the fresh-open presence selftest passed"
+    },
+    {
+      "passed": true,
+      "message": "the fresh shell expected failed"
+    },
+    {
+      "passed": true,
+      "message": "the store's latest run is interrupted"
+    },
+    {
+      "passed": true,
+      "message": "fresh open rendered all three surfaces"
+    },
+    {
+      "passed": true,
+      "message": "fresh open read failed on all three"
+    },
+    {
+      "passed": true,
+      "message": "no channel, engine or shell process is left running"
+    }
+  ],
+  "survivors": []
+}

@@ -1,4 +1,5 @@
-import { avatar, escapeHtml } from "../util.js";
+import { escapeHtml } from "../util.js";
+import { presenceAvatar } from "../presence.js";
 import { emptyState, pageHeader } from "../rows.js";
 
 function routineRow(routine, assistant) {
@@ -6,7 +7,7 @@ function routineRow(routine, assistant) {
   const resident = assistant?.resident || "capsule";
   const status = routine.last || routine.next || "";
   return `<div class="routine-row">
-    ${avatar(resident, routine.enabled ? "working" : "asleep", "md", true)}
+    ${presenceAvatar(routine.assistant_id, resident, "md", true, name)}
     <div class="routine-main">
       <span class="routine-name">${escapeHtml(routine.name)}</span>
       <span class="routine-schedule">${escapeHtml(name)} · ${escapeHtml(routine.schedule)}</span>

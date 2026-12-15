@@ -1,11 +1,12 @@
-import { avatar, escapeHtml, icon, stateBadge } from "../util.js";
+import { escapeHtml, icon, stateBadge } from "../util.js";
+import { presenceAvatar } from "../presence.js";
 import { emptyState } from "../rows.js";
 
 const FILE_BADGES = { shared: ["ready", "Shared"], "needs-you": ["needs-you", "Needs you"], failed: ["failed", "Failed"] };
 
 function lead(result) {
   if (result.kind === "chat" || result.kind === "assistant") {
-    return avatar(result.resident || "capsule", "idle", "sm", true);
+    return presenceAvatar(result.bot_id || result.id, result.resident || "capsule", "sm", true);
   }
   return `<span class="search-icon">${icon(result.kind === "memory" ? "book" : "file", "sm")}</span>`;
 }

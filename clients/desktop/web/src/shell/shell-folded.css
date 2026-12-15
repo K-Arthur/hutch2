@@ -42,6 +42,10 @@
   padding: 6px 0;
 }
 
+.shell[data-folded="true"] .presence-mark-slot {
+  display: none;
+}
+
 .shell[data-folded="true"] .chat-scroll,
 .shell[data-folded="true"] .sidebar-foot {
   width: 100%;

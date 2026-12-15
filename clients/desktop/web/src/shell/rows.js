@@ -1,27 +1,38 @@
-import { avatar, escapeHtml, icon, stateBadge, stateMark, stateWord, splitPipe } from "./util.js";
+import { escapeHtml, icon, stateMark, splitPipe } from "./util.js";
+import {
+  presenceAvatar,
+  presenceBadge,
+  presenceFor,
+  presenceLabel,
+  presenceMarkSlot,
+} from "./presence.js";
 
-const AVATAR_STATES = {
-  "needs-you": "waiting",
-  running: "working",
-  failed: "blocked",
-  finished: "idle",
-  ready: "idle",
-};
-
-export function avatarState(state) {
-  return AVATAR_STATES[state] || "idle";
+function rowAttributes(chat, surface, pinned) {
+  const botId = chat.assistant_id || "";
+  const state = presenceFor(botId).state || "unavailable";
+  const base = `data-chat-id="${escapeHtml(chat.id)}" data-presence-bot="${escapeHtml(
+    botId,
+  )}" data-presence="${escapeHtml(state)}" data-presence-surface="${escapeHtml(surface)}"`;
+  if (pinned) return base;
+  return `${base} data-presence-aria="chat" data-chat-title="${escapeHtml(
+    chat.title,
+  )}" data-assistant-name="${escapeHtml(chat.assistant_name || "")}"`;
 }
 
 export function chatRow(chat, { current = false, folded = false, variant = "sidebar" } = {}) {
   const pinned = chat.kind === "main";
+  const botId = chat.assistant_id || "";
   const label = pinned
     ? "Hutch, main chat"
-    : `${chat.title}, ${chat.assistant_name}, ${stateWord(chat.state)}`;
+    : `${chat.title}, ${chat.assistant_name}, ${presenceLabel(botId)}`;
   const currentAttr = current ? ' aria-current="page"' : "";
-  const state = pinned ? `<span class="chat-row-meta">Main chat</span>` : stateMark(chat.state);
   if (variant === "activity") {
-    return `<a class="activity-row" href="${escapeHtml(chat.href)}" data-chat-id="${escapeHtml(chat.id)}"${currentAttr} aria-label="${escapeHtml(label)}">
-      ${avatar(chat.resident, avatarState(chat.state), "sm", true)}
+    return `<a class="activity-row" href="${escapeHtml(chat.href)}" ${rowAttributes(
+      chat,
+      "activity-list",
+      false,
+    )}${currentAttr} aria-label="${escapeHtml(label)}">
+      ${presenceAvatar(botId, chat.resident, "sm", true, chat.assistant_name)}
       <span class="activity-main">
         <span class="activity-title">${escapeHtml(chat.title)}</span>
         <span class="activity-detail">${escapeHtml(chat.detail || chat.summary)}</span>
@@ -29,14 +40,15 @@ export function chatRow(chat, { current = false, folded = false, variant = "side
       <span class="activity-meta">${chat.elapsed ? `<span>${escapeHtml(chat.elapsed)}</span>` : ""}${
         chat.cost ? `<span>${escapeHtml(chat.cost)}</span>` : ""
       }</span>
-      ${stateBadge(chat.state)}
+      ${presenceBadge(botId)}
       <span class="row-action">Open</span>
     </a>`;
   }
-  return `<a class="chat-row${pinned ? " pinned" : ""}" href="${escapeHtml(chat.href)}" data-chat-id="${escapeHtml(
-    chat.id,
-  )}"${currentAttr} aria-label="${escapeHtml(label)}">
-    ${avatar(chat.resident, avatarState(chat.state), "sm", true)}
+  const state = pinned ? `<span class="chat-row-meta">Main chat</span>` : presenceMarkSlot(botId);
+  return `<a class="chat-row${pinned ? " pinned" : ""}" href="${escapeHtml(
+    chat.href,
+  )}" ${rowAttributes(chat, "chat-list", pinned)}${currentAttr} aria-label="${escapeHtml(label)}">
+    ${presenceAvatar(botId, chat.resident, "sm", true, chat.assistant_name)}
     <span class="chat-row-title">${escapeHtml(chat.title)}</span>
     ${folded ? "" : state}
   </a>`;
@@ -44,16 +56,17 @@ export function chatRow(chat, { current = false, folded = false, variant = "side
 
 export function jobLinkCard(chat, daemon) {
   if (!chat) return "";
-  const down = ["stopped", "crashed", "unreachable"].includes(daemon?.state);
-  const paused = down && chat.state === "running";
-  const displayState = paused ? "finished" : chat.state;
-  const detail = paused ? "Paused where it stopped. It carries on if you restart." : chat.detail || chat.summary;
-  return `<article class="job-link" data-job-link data-chat-id="${escapeHtml(chat.id)}">
-    ${avatar(chat.resident, avatarState(chat.state), "md", true)}
+  const botId = chat.assistant_id || "";
+  const state = presenceFor(botId).state || "unavailable";
+  const detail = chat.detail || chat.summary;
+  return `<article class="job-link" data-job-link data-chat-id="${escapeHtml(
+    chat.id,
+  )}" data-presence-bot="${escapeHtml(botId)}" data-presence="${escapeHtml(state)}">
+    ${presenceAvatar(botId, chat.resident, "md", true, chat.assistant_name)}
     <div class="job-link-main">
       <div class="job-link-head">
         <span class="job-link-assistant">${escapeHtml(chat.assistant_name)}</span>
-        ${stateBadge(displayState, paused ? "Stopped" : undefined)}
+        ${presenceBadge(botId)}
       </div>
       <a class="job-link-title" href="${escapeHtml(chat.href)}">${escapeHtml(chat.title)}</a>
       <span class="job-link-detail">${escapeHtml(detail)}</span>

@@ -75,7 +75,7 @@ const styles = `
 
 class HutchBubble extends HutchElement {
   static sheet = makeSheet(styles);
-  static observedAttributes = ["kind", "author", "time", "resident", "state", "label", "open"];
+  static observedAttributes = ["kind", "author", "time", "resident", "state", "state-label", "label", "open"];
 
   connectedCallback() {
     super.connectedCallback();
@@ -95,9 +95,12 @@ class HutchBubble extends HutchElement {
     const time = this.getAttribute("time") || "";
     const resident = this.getAttribute("resident") || "capsule";
     const state = this.getAttribute("state") || "idle";
+    const stateLabel = this.getAttribute("state-label") || "";
     const label = this.getAttribute("label") || "";
     const open = this.hasAttribute("open");
-    const avatar = `<hutch-avatar resident="${escapeHtml(resident)}" state="${escapeHtml(state)}" size="sm" compact></hutch-avatar>`;
+    const avatar = `<hutch-avatar resident="${escapeHtml(resident)}" state="${escapeHtml(state)}"${
+      stateLabel ? ` state-label="${escapeHtml(stateLabel)}"` : ""
+    } size="sm" compact label="${escapeHtml(author)}"></hutch-avatar>`;
     const who = `<div class="who">${avatar}<span class="name">${escapeHtml(author)}</span>${
       time ? `<span class="time">${escapeHtml(time)}</span>` : ""
     }</div>`;

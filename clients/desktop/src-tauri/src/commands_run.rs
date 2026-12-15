@@ -78,9 +78,27 @@ pub fn create_run(
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
     let client = client(&state)?;
-    client.post(
+    let result = client.post(
         "/v1/runs",
         Some(&json!({ "prompt": prompt, "bot_id": assistant_id })),
+        Duration::from_secs(10),
+    );
+    if result.is_ok() {
+        state.presence_wake.notify();
+    }
+    result
+}
+
+#[tauri::command]
+pub fn decide_approval(
+    approval_id: String,
+    decision: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let client = client_wait(&state, Duration::from_secs(2))?;
+    client.post(
+        &format!("/v1/approvals/{approval_id}/decision"),
+        Some(&json!({ "decision": decision })),
         Duration::from_secs(10),
     )
 }
@@ -165,7 +183,7 @@ pub fn selftest_drop_run_stream(
     subscribe_run(app, state, run_id, cursor)
 }
 
-fn client(state: &AppState) -> Result<DaemonClient, String> {
+pub(crate) fn client(state: &AppState) -> Result<DaemonClient, String> {
     state
         .channel
         .lock()
@@ -174,7 +192,7 @@ fn client(state: &AppState) -> Result<DaemonClient, String> {
         .ok_or_else(|| "the Hutch engine service is not connected.".to_string())
 }
 
-fn client_wait(state: &AppState, timeout: Duration) -> Result<DaemonClient, String> {
+pub(crate) fn client_wait(state: &AppState, timeout: Duration) -> Result<DaemonClient, String> {
     let deadline = std::time::Instant::now() + timeout;
     loop {
         match client(state) {

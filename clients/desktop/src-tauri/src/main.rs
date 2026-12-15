@@ -6,6 +6,7 @@ mod daemon_service;
 mod fixtures;
 mod frame;
 mod paths;
+mod presence;
 mod search;
 mod selftest;
 mod spend;
@@ -25,6 +26,7 @@ pub struct AppState {
     pub channel: Mutex<Option<channel::DaemonClient>>,
     pub service: Mutex<Option<daemon_service::DaemonService>>,
     pub run_stream: Mutex<Option<commands_run::RunStream>>,
+    pub presence_wake: presence::Wake,
 }
 
 fn main() {
@@ -76,6 +78,7 @@ fn build_state(args: &[String], app_data: &Path) -> AppState {
         channel: Mutex::new(None),
         service: Mutex::new(None),
         run_stream: Mutex::new(None),
+        presence_wake: presence::Wake::new(),
     }
 }
 
@@ -107,11 +110,13 @@ fn run_app(state: AppState, app_data: PathBuf) {
             commands_run::daemon_stop,
             commands_run::create_run,
             commands_run::cancel_run,
+            commands_run::decide_approval,
             commands_run::run_detail,
             commands_run::list_runs,
             commands_run::subscribe_run,
             commands_run::unsubscribe_run,
             commands_run::selftest_drop_run_stream,
+            presence::presence_snapshot,
             commands_spend::spend_view,
             commands_spend::set_caps,
         ])
@@ -125,6 +130,7 @@ fn run_app(state: AppState, app_data: PathBuf) {
             }
             spawn_status_poll(app.handle().clone());
             start_channel(app.handle().clone(), app_data.clone());
+            presence::start_monitor(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())
