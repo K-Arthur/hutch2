@@ -4,16 +4,25 @@ use std::path::PathBuf;
 use hutch_daemon::supervisor::Pin;
 use hutch_daemon::supervisor::paths;
 
-const FLAGS: &[&str] = &["json", "reinstall", "no-run", "no-health"];
+const FLAGS: &[&str] = &[
+    "json",
+    "reinstall",
+    "no-run",
+    "no-health",
+    "needs-tools",
+    "needs-structured-outputs",
+    "background",
+    "zdr",
+];
 
 pub struct Options {
-    values: HashMap<String, String>,
+    values: HashMap<String, Vec<String>>,
     flags: HashSet<String>,
 }
 
 impl Options {
     pub fn parse(args: &[String]) -> Result<Self, String> {
-        let mut values = HashMap::new();
+        let mut values: HashMap<String, Vec<String>> = HashMap::new();
         let mut flags = HashSet::new();
         let mut index = 0;
         while index < args.len() {
@@ -22,7 +31,10 @@ impl Options {
                 .strip_prefix("--")
                 .ok_or_else(|| format!("unexpected argument {argument}"))?;
             if let Some((key, value)) = name.split_once('=') {
-                values.insert(key.to_string(), value.to_string());
+                values
+                    .entry(key.to_string())
+                    .or_default()
+                    .push(value.to_string());
                 index += 1;
                 continue;
             }
@@ -34,14 +46,27 @@ impl Options {
             let value = args
                 .get(index + 1)
                 .ok_or_else(|| format!("--{name} needs a value"))?;
-            values.insert(name.to_string(), value.clone());
+            values
+                .entry(name.to_string())
+                .or_default()
+                .push(value.clone());
             index += 2;
         }
         Ok(Self { values, flags })
     }
 
     pub fn value(&self, key: &str) -> Option<&str> {
-        self.values.get(key).map(String::as_str)
+        self.values
+            .get(key)
+            .and_then(|values| values.last())
+            .map(String::as_str)
+    }
+
+    pub fn values(&self, key: &str) -> Vec<&str> {
+        self.values
+            .get(key)
+            .map(|values| values.iter().map(String::as_str).collect())
+            .unwrap_or_default()
     }
 
     pub fn flag(&self, key: &str) -> bool {

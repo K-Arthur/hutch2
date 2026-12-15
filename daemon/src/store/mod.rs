@@ -201,6 +201,23 @@ impl Store {
     }
 
     pub fn start_run(&self, start: RunStart) -> Result<Json, StoreError> {
+        self.append_run_start(start, None, "supervisor")
+    }
+
+    pub fn start_run_routed(
+        &self,
+        start: RunStart,
+        routing_variant: Option<&str>,
+    ) -> Result<Json, StoreError> {
+        self.append_run_start(start, routing_variant, "router")
+    }
+
+    fn append_run_start(
+        &self,
+        start: RunStart,
+        routing_variant: Option<&str>,
+        source: &str,
+    ) -> Result<Json, StoreError> {
         let payload = payload::run_started(&payload::RunStarted {
             prompt: start.prompt,
             bot_id: start.bot_id,
@@ -209,7 +226,7 @@ impl Store {
             model: start.model,
             routing_chain: start.routing_chain,
             routing_index: start.routing_index,
-            routing_variant: None,
+            routing_variant: routing_variant.map(str::to_string),
             request_id: format!("req-{}", start.run_id),
             turn: start.turn,
         });
@@ -217,7 +234,7 @@ impl Store {
             EventType::RunStarted,
             start.run_id,
             start.occurred_at,
-            Source::hutch("supervisor"),
+            Source::hutch(source),
             payload,
         );
         draft.session_id = start.session_id;
