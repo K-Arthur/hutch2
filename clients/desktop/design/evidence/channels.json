@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-15 12:29:18 -0700",
+  "date": "2026-12-15 12:31:25 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
@@ -10,38 +10,38 @@
   "binary": "/home/karthur/.cargo/bin/zeroclaw",
   "python": "3.14.10",
   "scope": {
-    "source": "/tmp/hutch-s212-source-882837-1797362957913/scripted-acp",
+    "source": "/tmp/hutch-s212-source-893741-1797363085319/scripted-acp",
     "source_kind": "scripted ACP source with real supervisor, policy gate, transcript store, desktop shell and channel workers",
     "telegram_fixture": "real Telegram Bot API HTTP getUpdates/sendMessage fixture",
     "mail_fixture": "real IMAP/SMTP protocol fixture",
-    "workspace": "/tmp/hutch-s212-workspace-882837-1797362957913"
+    "workspace": "/tmp/hutch-s212-workspace-893741-1797363085319"
   },
   "telegram": {
     "job_chat_id": "job-channel-1",
-    "run_id": "run-1797362958227-1",
-    "steer_run_id": "run-1797362958336-2"
+    "run_id": "run-1797363085577-1",
+    "steer_run_id": "run-1797363085787-2"
   },
   "email": {
     "job_chat_id": "job-channel-2",
-    "run_id": "run-1797362958540-3",
-    "steer_run_id": "run-1797362958911-4",
+    "run_id": "run-1797363086068-3",
+    "steer_run_id": "run-1797363086459-4",
     "allowed_uid": 1,
     "stranger_uid": 2
   },
   "approval": {
-    "run_id": "run-1797362959057-5",
-    "approval_id": "hutch-approval-1797362959064-3"
+    "run_id": "run-1797363086608-5",
+    "approval_id": "hutch-approval-1797363086614-3"
   },
   "desktop": {
     "steps": [
       "main chat linking card names Telegram for job-channel-1",
       "main chat linking card names Email for job-channel-2",
       "linking card opened the Telegram job chat",
-      "desktop approval surface shows hutch-approval-1797362959064-3 still pending"
+      "desktop approval surface shows hutch-approval-1797363086614-3 still pending"
     ],
     "details": {
       "approval": {
-        "id": "hutch-approval-1797362959064-3",
+        "id": "hutch-approval-1797363086614-3",
         "state": "pending",
         "text": "Interrupts now \u2014 not in the low-risk set"
       },
@@ -98,15 +98,15 @@
     },
     {
       "passed": true,
-      "message": "run run-1797362958336-2 has a run.started record"
+      "message": "run run-1797363085787-2 has a run.started record"
     },
     {
       "passed": true,
-      "message": "run run-1797362958336-2 prompt carries prior job context"
+      "message": "run run-1797363085787-2 prompt carries prior job context"
     },
     {
       "passed": true,
-      "message": "run run-1797362958336-2 prompt marks the new channel message"
+      "message": "run run-1797363085787-2 prompt marks the new channel message"
     },
     {
       "passed": true,
@@ -166,15 +166,15 @@
     },
     {
       "passed": true,
-      "message": "run run-1797362958911-4 has a run.started record"
+      "message": "run run-1797363086459-4 has a run.started record"
     },
     {
       "passed": true,
-      "message": "run run-1797362958911-4 prompt carries prior job context"
+      "message": "run run-1797363086459-4 prompt carries prior job context"
     },
     {
       "passed": true,
-      "message": "run run-1797362958911-4 prompt marks the new channel message"
+      "message": "run run-1797363086459-4 prompt marks the new channel message"
     },
     {
       "passed": true,
