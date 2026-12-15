@@ -9,7 +9,9 @@ mod hosted;
 mod local;
 mod openrouter;
 
-pub use openrouter::fetch_openrouter_endpoint_rates;
+pub use openrouter::{
+    fetch_openrouter_endpoint_rates, fetch_openrouter_endpoint_rates_with_secret,
+};
 
 #[derive(Clone, Debug)]
 pub struct ModelSpec {

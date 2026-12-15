@@ -67,7 +67,12 @@ fn prepare_config(shared: &Arc<Shared>) -> Result<PathBuf, SupervisorError> {
         .config_dir
         .clone()
         .unwrap_or_else(|| crate::supervisor::paths::config_dir(&shared.config.app_data));
-    if let Err(error) = ensure_config_dir(&config_dir, &shared.config.app_data, &shared.log) {
+    if let Err(error) = ensure_config_dir(
+        &config_dir,
+        &shared.config.app_data,
+        &shared.proxy_base,
+        &shared.log,
+    ) {
         let message = format!(
             "cannot prepare ZeroClaw config at {}: {error}",
             config_dir.display()
@@ -145,17 +150,6 @@ fn spawn_process(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    match crate::provider::zeroclaw::supervisor_env(&shared.config.app_data) {
-        Ok(Some((name, secret))) => {
-            command.env(name, secret);
-        }
-        Ok(None) => {}
-        Err(error) => {
-            shared
-                .log
-                .note(&format!("provider credential unavailable: {error}"));
-        }
-    }
     let mut child = command.spawn().map_err(|error| SupervisorError::Spawn {
         binary: binary.to_path_buf(),
         message: error.to_string(),

@@ -1,0 +1,114 @@
+use std::net::TcpListener;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+use crate::provider::Router;
+use crate::provider::credentials::{CredentialStore, SystemCredentials};
+use crate::provider::http::{HttpTransport, SystemHttp};
+use crate::store::Store;
+
+mod http;
+mod server;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActiveRun {
+    pub run_id: String,
+    pub bot_id: String,
+}
+
+#[derive(Debug, Default)]
+pub struct ProxyAttribution {
+    active: Mutex<Option<ActiveRun>>,
+}
+
+impl ProxyAttribution {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn set(&self, run_id: &str, bot_id: &str) {
+        *lock(&self.active) = Some(ActiveRun {
+            run_id: run_id.to_string(),
+            bot_id: bot_id.to_string(),
+        });
+    }
+
+    pub fn clear(&self) {
+        *lock(&self.active) = None;
+    }
+
+    pub fn current(&self) -> Option<ActiveRun> {
+        lock(&self.active).clone()
+    }
+}
+
+pub struct ProxyServer {
+    base_url: String,
+    stop: Arc<AtomicBool>,
+    handle: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl ProxyServer {
+    pub fn start(
+        app_data: PathBuf,
+        store: Arc<Store>,
+        transport: Arc<dyn HttpTransport>,
+        credentials: Arc<dyn CredentialStore>,
+        attribution: Arc<ProxyAttribution>,
+        port: Option<u16>,
+    ) -> Result<Self, String> {
+        let listener = TcpListener::bind(("127.0.0.1", port.unwrap_or(0)))
+            .map_err(|error| format!("cannot bind loopback listener: {error}"))?;
+        let addr = listener
+            .local_addr()
+            .map_err(|error| format!("cannot read listener address: {error}"))?;
+        if !addr.ip().is_loopback() {
+            return Err(format!(
+                "proxy listener must be loopback, got {}",
+                addr.ip()
+            ));
+        }
+        let router = Arc::new(Router::new(app_data, store, transport, credentials));
+        let stop = Arc::new(AtomicBool::new(false));
+        let handle = server::spawn(listener, router, attribution, Arc::clone(&stop));
+        Ok(Self {
+            base_url: format!("http://127.0.0.1:{}/v1", addr.port()),
+            stop,
+            handle: Mutex::new(Some(handle)),
+        })
+    }
+
+    pub fn base_url(&self) -> &str {
+        &self.base_url
+    }
+
+    pub fn shutdown(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(handle) = lock(&self.handle).take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+impl Drop for ProxyServer {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+pub fn system_http() -> Arc<dyn HttpTransport> {
+    Arc::new(SystemHttp)
+}
+
+pub fn system_credentials() -> Arc<dyn CredentialStore> {
+    Arc::new(SystemCredentials)
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    match mutex.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}

@@ -9,6 +9,7 @@ use std::thread;
 
 use crate::json::Json;
 use crate::policy::PolicyGate;
+use crate::provider::proxy::{ProxyAttribution, ProxyServer};
 use crate::store::{Store, TerminalRun, TerminalState};
 
 use super::acp::{self, AcpMessage, RpcError};
@@ -42,15 +43,22 @@ pub(crate) struct Shared {
     pub inbound: Mutex<Option<InboundObserver>>,
     pub policy: Arc<PolicyGate>,
     pub shutdown: AtomicBool,
+    pub proxy_base: String,
+    pub attribution: Arc<ProxyAttribution>,
+    pub proxy: ProxyServer,
 }
 
 impl Shared {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         config: SupervisorConfig,
         tracker: Tracker,
         log: LogFile,
         store: Arc<Store>,
         policy: Arc<PolicyGate>,
+        proxy_base: String,
+        attribution: Arc<ProxyAttribution>,
+        proxy: ProxyServer,
     ) -> Self {
         Self {
             config,
@@ -67,6 +75,9 @@ impl Shared {
             inbound: Mutex::new(None),
             policy,
             shutdown: AtomicBool::new(false),
+            proxy_base,
+            attribution,
+            proxy,
         }
     }
 
@@ -120,6 +131,11 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
+    if shared.attribution.current().is_some()
+        && state.active_run().is_none_or(|run| run.state.is_terminal())
+    {
+        shared.attribution.clear();
+    }
     state.state_error = sync_terminal_runs(shared, state);
     let text = state
         .status(shared.log.path().to_path_buf())

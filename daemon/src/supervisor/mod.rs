@@ -1,7 +1,6 @@
 //! The ZeroClaw daemon supervisor: install, start, stop, health-check, update
 //! and log capture. Readiness is always the ACP initialize handshake.
 
-use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -14,6 +13,7 @@ mod lifecycle;
 mod logs;
 mod pin;
 mod runtime;
+mod settings;
 mod state;
 mod turn;
 
@@ -21,69 +21,16 @@ pub mod paths;
 
 pub use install::{InstalledRecord, UpdateReceipt, install_binary, installed_record};
 pub use pin::Pin;
+pub use settings::{SupervisorConfig, SupervisorError};
 
 pub type InboundObserver = Arc<dyn Fn(&str) + Send + Sync>;
 pub use state::{DaemonState, Failure, FailureKind, IntendedState, RunRecord, RunState, Status};
 
 use crate::policy::PolicyGate;
+use crate::provider::proxy::{self, ProxyAttribution, ProxyServer};
 
 use logs::LogFile;
-use pin::PinError;
 use state::Tracker;
-
-#[derive(Clone, Debug)]
-pub struct SupervisorConfig {
-    pub app_data: PathBuf,
-    pub binary: Option<PathBuf>,
-    pub pin: Pin,
-    pub config_dir: Option<PathBuf>,
-    pub start_timeout: Duration,
-    pub health_interval: Duration,
-    pub health_timeout: Duration,
-    pub stop_grace: Duration,
-    pub restart_backoff: Duration,
-    pub max_restarts: u32,
-    pub log_tail_lines: usize,
-}
-
-impl SupervisorConfig {
-    pub fn new(app_data: PathBuf) -> Self {
-        Self {
-            app_data,
-            binary: None,
-            pin: Pin::zeroclaw_spike(),
-            config_dir: None,
-            start_timeout: Duration::from_secs(10),
-            health_interval: Duration::from_secs(10),
-            health_timeout: Duration::from_secs(2),
-            stop_grace: Duration::from_secs(3),
-            restart_backoff: Duration::from_millis(250),
-            max_restarts: 3,
-            log_tail_lines: 40,
-        }
-    }
-
-    fn validate(&self) -> Result<(), SupervisorError> {
-        if self.app_data.as_os_str().is_empty() {
-            return Err(SupervisorError::Config("app_data is empty".to_string()));
-        }
-        if self.start_timeout.is_zero()
-            || self.health_interval.is_zero()
-            || self.health_timeout.is_zero()
-            || self.stop_grace.is_zero()
-        {
-            return Err(SupervisorError::Config(
-                "timeouts and intervals must be non-zero".to_string(),
-            ));
-        }
-        if self.log_tail_lines == 0 {
-            return Err(SupervisorError::Config(
-                "log_tail_lines must be non-zero".to_string(),
-            ));
-        }
-        Ok(())
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct PromptTurn {
@@ -128,135 +75,6 @@ pub struct StopReceipt {
     pub was_running: bool,
 }
 
-#[derive(Debug)]
-pub enum SupervisorError {
-    Io {
-        context: String,
-        source: std::io::Error,
-    },
-    MissingBinary {
-        path: PathBuf,
-    },
-    SizeMismatch {
-        path: PathBuf,
-        expected: u64,
-        actual: u64,
-    },
-    HashMismatch {
-        path: PathBuf,
-        expected: String,
-        actual: String,
-    },
-    Spawn {
-        binary: PathBuf,
-        message: String,
-    },
-    Handshake {
-        message: String,
-    },
-    NotReady {
-        state: DaemonState,
-    },
-    AlreadyRunning,
-    Install(String),
-    State(String),
-    Acp {
-        message: String,
-    },
-    Store(String),
-    Policy(String),
-    StopFailed {
-        message: String,
-    },
-    Config(String),
-}
-
-impl fmt::Display for SupervisorError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io { context, source } => write!(formatter, "{context}: {source}"),
-            Self::MissingBinary { path } => {
-                write!(formatter, "missing ZeroClaw binary at {}", path.display())
-            }
-            Self::SizeMismatch {
-                path,
-                expected,
-                actual,
-            } => write!(
-                formatter,
-                "size mismatch for {}: expected {expected} bytes, got {actual}",
-                path.display()
-            ),
-            Self::HashMismatch {
-                path,
-                expected,
-                actual,
-            } => write!(
-                formatter,
-                "sha256 mismatch for {}: expected {expected}, got {actual}",
-                path.display()
-            ),
-            Self::Spawn { binary, message } => {
-                write!(formatter, "could not start {}: {message}", binary.display())
-            }
-            Self::Handshake { message } => {
-                write!(formatter, "initialize handshake failed: {message}")
-            }
-            Self::NotReady { state } => {
-                write!(
-                    formatter,
-                    "supervisor is not ready (state {})",
-                    state.as_str()
-                )
-            }
-            Self::AlreadyRunning => formatter.write_str("supervisor is already running"),
-            Self::Install(message) => write!(formatter, "install failed: {message}"),
-            Self::State(message) => write!(formatter, "supervisor state error: {message}"),
-            Self::Acp { message } => write!(formatter, "ACP error: {message}"),
-            Self::Store(message) => write!(formatter, "transcript store: {message}"),
-            Self::Policy(message) => write!(formatter, "policy: {message}"),
-            Self::StopFailed { message } => write!(formatter, "stop failed: {message}"),
-            Self::Config(message) => write!(formatter, "invalid supervisor config: {message}"),
-        }
-    }
-}
-
-impl std::error::Error for SupervisorError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<PinError> for SupervisorError {
-    fn from(error: PinError) -> Self {
-        match error {
-            PinError::Missing(path) => Self::MissingBinary { path },
-            PinError::SizeMismatch {
-                path,
-                expected,
-                actual,
-            } => Self::SizeMismatch {
-                path,
-                expected,
-                actual,
-            },
-            PinError::HashMismatch {
-                path,
-                expected,
-                actual,
-            } => Self::HashMismatch {
-                path,
-                expected,
-                actual,
-            },
-            other => Self::Install(other.to_string()),
-        }
-    }
-}
-
 pub struct Supervisor {
     shared: Arc<runtime::Shared>,
 }
@@ -275,7 +93,6 @@ impl Supervisor {
             }
         })?;
         let installed = install::read_installed(&config.app_data)?;
-        let tracker = Tracker::new(config.max_restarts, installed);
         let store = Arc::new(
             crate::store::Store::open(paths::transcript_path(&config.app_data))
                 .map_err(|error| SupervisorError::Store(error.to_string()))?,
@@ -284,7 +101,21 @@ impl Supervisor {
             PolicyGate::open(&config.app_data, Arc::clone(&store))
                 .map_err(SupervisorError::Policy)?,
         );
-        let shared = Arc::new(runtime::Shared::new(config, tracker, log, store, policy));
+        let (proxy, attribution, proxy_base) = match start_proxy(&config, &store) {
+            Ok(value) => value,
+            Err(error) => return Err(record_proxy_failure(&config, installed, &log, error)),
+        };
+        let tracker = Tracker::new(config.max_restarts, installed);
+        let shared = Arc::new(runtime::Shared::new(
+            config,
+            tracker,
+            log,
+            store,
+            policy,
+            proxy_base,
+            attribution,
+            proxy,
+        ));
         {
             let mut state = runtime::lock(&shared.inner);
             runtime::persist_locked(&shared, &mut state);
@@ -378,7 +209,9 @@ impl Supervisor {
     pub fn shutdown(&mut self) -> Result<(), SupervisorError> {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.changed.notify_all();
-        self.stop().map(|_| ())
+        let outcome = self.stop();
+        self.shared.proxy.shutdown();
+        outcome.map(|_| ())
     }
 }
 
@@ -387,5 +220,42 @@ impl Drop for Supervisor {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.changed.notify_all();
         let _ = self.stop();
+        self.shared.proxy.shutdown();
     }
+}
+
+fn start_proxy(
+    config: &SupervisorConfig,
+    store: &Arc<crate::store::Store>,
+) -> Result<(ProxyServer, Arc<ProxyAttribution>, String), String> {
+    let attribution = Arc::new(ProxyAttribution::new());
+    let credentials = config
+        .credential_store
+        .clone()
+        .unwrap_or_else(proxy::system_credentials);
+    let proxy = ProxyServer::start(
+        config.app_data.clone(),
+        Arc::clone(store),
+        proxy::system_http(),
+        credentials,
+        Arc::clone(&attribution),
+        config.proxy_port,
+    )?;
+    let proxy_base = proxy.base_url().to_string();
+    Ok((proxy, attribution, proxy_base))
+}
+
+fn record_proxy_failure(
+    config: &SupervisorConfig,
+    installed: Option<InstalledRecord>,
+    log: &LogFile,
+    error: String,
+) -> SupervisorError {
+    let message = format!("provider proxy unavailable: {error}");
+    let mut state = Tracker::new(config.max_restarts, installed);
+    state.fail(FailureKind::SpawnFailed, message.clone(), Vec::new());
+    let text = state.status(log.path().to_path_buf()).to_json().to_string();
+    let _ = paths::write_atomic(&paths::state_path(&config.app_data), &text);
+    log.note(&message);
+    SupervisorError::Proxy { message }
 }

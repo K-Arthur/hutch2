@@ -7,7 +7,7 @@ use std::sync::Arc;
 use hutch_daemon::json::Json;
 use hutch_daemon::provider::{
     AuthMethod, BotChoice, Difficulty, FetchOptions, ModelSpec, ProviderKind, Router, RunRequest,
-    SystemHttp, Tier, fetch_provider, load_provider_file, provider_path, render,
+    SystemHttp, Tier, fetch_provider, load_provider_file, provider_path, render, render_seed,
     write_router_config,
 };
 use hutch_daemon::store::Store;
@@ -305,9 +305,20 @@ fn sticky_pin_is_not_overridden_by_a_hard_route() {
 }
 
 #[test]
-fn zeroclaw_config_uses_live_context_not_a_hand_set_literal() {
+fn zeroclaw_config_uses_live_context_and_points_at_the_proxy() {
     let dir = TestDir::new("zeroclaw");
-    assert!(render(&dir.app_data()).expect("render none").is_none());
+    let proxy = "http://127.0.0.1:43210/v1";
+    assert!(
+        render(&dir.app_data(), proxy)
+            .expect("render none")
+            .is_none()
+    );
+    let seed = render_seed(proxy);
+    assert!(
+        seed.text
+            .contains("model_provider = \"custom.hutch_proxy\"")
+    );
+    assert!(seed.text.contains(&format!("uri = \"{proxy}\"")));
     let server = openrouter_server("Relace");
     let provider = openrouter_record(
         server.url(),
@@ -326,13 +337,21 @@ fn zeroclaw_config_uses_live_context_not_a_hand_set_literal() {
         vec![provider],
         router_config(&["openrouter"], default_rules(), BTreeMap::new()),
     );
-    let rendered = render(&dir.app_data()).expect("render").expect("some");
+    let rendered = render(&dir.app_data(), proxy)
+        .expect("render")
+        .expect("some");
     assert!(rendered.text.contains("context_window = 123456"));
+    assert!(rendered.text.contains("max_tokens = 4096"));
     assert!(rendered.text.contains("model = \"vendor/cheap\""));
-    assert!(!rendered.text.contains("1048576"));
-    assert_eq!(
-        rendered.credential_ref.as_deref(),
-        Some("env:OPENROUTER_TEST")
+    assert!(
+        rendered
+            .text
+            .contains("model_provider = \"custom.hutch_proxy\"")
     );
+    assert!(rendered.text.contains(&format!("uri = \"{proxy}\"")));
+    assert!(!rendered.text.contains("providers.models.openrouter"));
+    assert!(!rendered.text.contains("api_key"));
+    assert!(!rendered.text.contains("1048576"));
+    assert_eq!(rendered.credential_ref, None);
     let _ = load_provider_file(&provider_path(&dir.app_data(), "openrouter"));
 }
