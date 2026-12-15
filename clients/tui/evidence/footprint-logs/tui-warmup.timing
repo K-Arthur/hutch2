@@ -1,0 +1,5 @@
+start 0.123 ms at=1797373932910
+channel_connect 0.541 ms at=1797373932911
+worker_started 226.915 ms at=1797373933137
+first_frame 229.667 ms at=1797373933140
+exit 410.534 ms at=1797373933321

@@ -1,0 +1,40 @@
+ Hutch · main │ openai/gpt-4o-mini · openrouter    ● working · run 1  run cost unknown today $0.00 posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  22:31                                                                         │
+ MAIN                        │  │ Read hello.txt in the workspace, then reply with the single word DONE.             │
+ · working                   │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ○ Hutch                 idle│
+ THIS CHAT                   │
+ model openai/gpt-4o-mini    │
+ provider openrouter         │
+ today $0.00                 │
+ workspace not set           │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ● Hutch is working · text arrives as it comes · no fake progress              esc stop
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ● Hutch is working · you can type ahead                                            │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

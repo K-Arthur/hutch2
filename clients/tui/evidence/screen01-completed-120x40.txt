@@ -1,0 +1,40 @@
+ Hutch · main │ openai/gpt-4o-mini · openrou…  ✓ completed · run 1  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  22:31                                                                         │
+ MAIN                        │  │ Read hello.txt in the workspace, then reply with the single word DONE.             │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Hutch                 done│  │ ✓ ≡ file_read                                                                 done │
+ THIS CHAT                   │  │ 1: hello from the tui live proof                                                   │
+ model openai/gpt-4o-mini    │  │ [1 lines total]                                                                    │
+ provider openrouter         │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ today unknown               │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ workspace not set           │  │ ✓ Hutch                                                                            │
+                             │  │ DONE                                                                               │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

@@ -15,3 +15,12 @@ None. The S1.1 scaffold has no third-party dependencies.
 - `serde`, `serde_json` — typed IPC payloads and fixture/status parsing at the
   shell boundary. The daemon keeps its own hand-written JSON; this declaration
   covers the desktop shell only.
+
+## Terminal client (T1)
+
+- `crossterm` — terminal raw mode, alternate screen, key/resize and
+  bracketed-paste events for the TUI. It replaces hand-rolled terminal control
+  that would need OS FFI, which the workspace's `unsafe_code = "forbid"` bars;
+  the TUI uses its own cell-buffer renderer, not a widget framework. Declared
+  total is 5. `serde` and `serde_json` are reused from the declaration above
+  for C1 JSON, with no additional dependency count.

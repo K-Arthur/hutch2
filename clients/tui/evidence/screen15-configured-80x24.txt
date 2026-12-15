@@ -1,0 +1,24 @@
+
+                                ▌      ▌    ▌
+                                ▙▀▖▌ ▌▀▛▘▞▀▖▙▀▖
+                                ▌ ▌▌ ▌ ▌ ▌ ▖▌ ▌▄
+                                ▘ ▘▝▘▘ ▝▘▝▀ ▘ ▘▀
+                           FIRST RUN · CONNECT HUTCH
+                 ✓ 1 · Daemon found on this machine (127.0.0.1)
+                            daemon state: Engine stopped
+                             ● 2 · Connect a model
+          a  paste a provider key — not available through this channel yet
+             b  sign in with a subscription — no exchange in this build
+         c  use a local model (Ollama) — not available through this channel
+         configured: openrouter / openai/gpt-4o-mini (from the channel; not
+                                 verified here)
+                       ○ 3 · Choose the workspace folder
+                       not available through this channel yet
+                         ○ 4 · Name your main assistant
+                                   current: Hutch
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ blocked: the main bot is implicit; channel PATCH needs a configured bot  │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+      esc back · the daemon runs locally; nothing here leaves the machine
+
+

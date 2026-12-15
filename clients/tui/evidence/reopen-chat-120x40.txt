@@ -1,0 +1,40 @@
+ Hutch · main │ openai/gpt-4o-mini · openrou…  ○ cancelled · run 2  run cost unknown today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  22:31                                                                         │
+ MAIN                        │  │ Count from 1 to 300, one number per line. Do not use any tools.                    │
+ · cancelled                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ○ Hutch                 idle│  │ ! turn-cancelled: Turn cancelled. The engine stopped this turn at your request.    │
+ THIS CHAT                   │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ model openai/gpt-4o-mini    │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ provider openrouter         │  │ ○ Hutch                                                                            │
+ today unknown               │  │ [turn cancelled via client]                                                        │
+ workspace not set           │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ! content-mismatch: The streamed text and the final transcript disagree. The       │
+                             │  │ transcript content is authoritative.                                               │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │
