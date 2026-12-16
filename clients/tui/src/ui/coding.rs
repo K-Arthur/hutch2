@@ -4,9 +4,14 @@ use crate::glyphs::{action_for, run_glyph};
 use crate::theme::Role;
 use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
-use crate::ui::text::{push_wrapped, wrap_line};
-use crate::work::diff::{DiffLine, DiffView};
+use crate::ui::text::push_wrapped;
+use crate::work::diff::DiffView;
 use crate::work::run::{RunDetailView, RunStep, short_id};
+
+mod diff_panel;
+
+pub(crate) use diff_panel::diff_lines;
+use diff_panel::draw_diff_panel;
 
 const HINTS: [(&str, &str); 4] = [
     ("j/k", "scroll diff"),
@@ -86,6 +91,8 @@ fn diff_for(app: &App, run_id: &str) -> DiffView {
         run_id: run_id.to_string(),
         entries: Vec::new(),
         artifact_available: false,
+        artifact_id: None,
+        artifact_state: None,
         note: crate::work::diff::DIFF_GAP_NOTE.to_string(),
     })
 }
@@ -263,115 +270,4 @@ fn step_card_lines(app: &App, steps: &[RunStep], width: usize) -> Vec<Line> {
         lines.extend(crate::cell::wrap_spans(&second, width).into_iter().take(2));
     }
     lines
-}
-
-pub(crate) fn diff_lines(app: &App, diff: &DiffView, width: usize) -> Vec<Line> {
-    let mut lines = Vec::new();
-    push_wrapped(
-        &mut lines,
-        &diff.note,
-        Style::new().fg(Role::Warning),
-        width,
-    );
-    if diff.entries.is_empty() {
-        push_wrapped(
-            &mut lines,
-            "No file-change records in this run; no diff artifact exists on this build.",
-            Style::new().fg(Role::Secondary),
-            width,
-        );
-        return lines;
-    }
-    for entry in &diff.entries {
-        let mut header = Line::new();
-        push_span(
-            &mut header,
-            format!("{} · {} · {}", entry.path, entry.state, entry.approval),
-            Style::new().fg(Role::Text).bold(),
-        );
-        let action = action_for(&entry.tool);
-        let icon = if app.unicode {
-            action.unicode.to_string()
-        } else {
-            action.ascii.to_string()
-        };
-        push_span(
-            &mut header,
-            format!(" {icon} {} · {}", entry.tool, entry.change_counts()),
-            Style::new().fg(Role::Secondary),
-        );
-        if let Some(trace) = &entry.trace {
-            push_span(
-                &mut header,
-                format!(" · {}", trace.label()),
-                Style::new().fg(Role::Tertiary),
-            );
-        }
-        lines.extend(wrap_line(&header, width));
-        for line in &entry.lines {
-            let style = match line {
-                DiffLine::Add(_) => Style::new().fg(Role::Success),
-                DiffLine::Del(_) => Style::new().fg(Role::Error),
-                DiffLine::Context(_) => Style::new().fg(Role::Secondary),
-                DiffLine::Note(_) => Style::new().fg(Role::Tertiary),
-            };
-            let text = format!("{}{}", line.prefix(), line.text());
-            push_wrapped(&mut lines, &text, style, width);
-        }
-    }
-    lines
-}
-
-#[allow(clippy::too_many_arguments)]
-fn draw_diff_panel(
-    buffer: &mut CellBuffer,
-    app: &App,
-    lines: &[Line],
-    scroll: usize,
-    x: usize,
-    y: usize,
-    width: usize,
-    height: usize,
-) {
-    if height < 3 {
-        return;
-    }
-    draw_panel(
-        buffer,
-        x,
-        y,
-        width,
-        height,
-        PanelStyle::new(Role::Panel, Role::Warning, app.unicode, true),
-    );
-    let mut title = Line::new();
-    push_span(
-        &mut title,
-        "Diff · record-derived (no S1.11 artifact)",
-        Style::new().fg(Role::Warning).bold(),
-    );
-    push_span(
-        &mut title,
-        "  enter full diff",
-        Style::new().fg(Role::Tertiary),
-    );
-    draw_line(
-        buffer,
-        x + 2,
-        y + 1,
-        &fit_line(&title, width.saturating_sub(4)),
-        width.saturating_sub(4),
-    );
-    let inner_h = height.saturating_sub(3);
-    let max_start = lines.len().saturating_sub(inner_h);
-    let start = scroll.min(max_start);
-    for (index, line) in lines.iter().skip(start).take(inner_h).enumerate() {
-        draw_line(
-            buffer,
-            x + 2,
-            y + 2 + index,
-            &fit_line(line, width.saturating_sub(4)),
-            width.saturating_sub(4),
-        );
-    }
 }

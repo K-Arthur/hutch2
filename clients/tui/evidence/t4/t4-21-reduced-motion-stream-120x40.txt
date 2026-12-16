@@ -1,0 +1,40 @@
+ Hutch · main │ proof-model · proofcloud           ● working · run 5  run cost unknown today $0.00 posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Private chat ctrl+shift+p │  │Main chat                                                                      Hutch│
+                             │  │Started in Main chat · 6 runs in this chat · session live · run 5 working           │
+ MAIN                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ · working                   │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ BOTS                        │  You  18:35                                                                           │
+ ✓ Coding bot            done│  T4_STREAM                                                                            │
+ ● Hutch              working│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ CHATS                       │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ · Main chat                 │  ● Hutch                                                                              │
+   Job · Fix the planted bug…│  T4CHUNK1 T4CHUNK2 T4CHUNK3 T4CHUNK4 T4CHUNK5 T4CHUNK6 T4CHUNK7 T4CHUNK8 ▌            │
+   Job · Seed job chat 12    │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+   Job · Seed job chat 11    │
+ THIS CHAT                   │
+ model proof-model           │
+ provider proofcloud         │
+ today $0.00                 │
+ workspace                   │
+ /tmp/hutch-t4-workspace-1689│
+ 517-1797446027126           │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ● Hutch is working · text arrives as it comes · no fake progress              esc stop
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ● Hutch is working · you can type ahead                                            │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

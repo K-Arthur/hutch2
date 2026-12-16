@@ -81,13 +81,22 @@ impl App {
             return;
         }
         match kind {
-            ItemKind::Approval(id) => self.key_approval(key, &id),
+            ItemKind::Approval(id) => self.key_approval(key, &id, &items, current),
             ItemKind::Batch(ids) => self.key_batch(key, &ids, current, len),
-            _ => self.key_block(key, current, len),
+            _ => self.key_block(key, &items, current),
         }
     }
 
-    fn key_approval(&mut self, key: KeyEvent, id: &str) {
+    fn key_approval(
+        &mut self,
+        key: KeyEvent,
+        id: &str,
+        items: &[crate::transcript::Item],
+        current: usize,
+    ) {
+        if self.move_approval_focus(key, items, current, false) {
+            return;
+        }
         match key.code {
             KeyCode::Char('a') => self.dispatch_decide_approval(id, "approve_once"),
             KeyCode::Char('c') => self.dispatch_decide_approval(id, "approve_class"),
@@ -102,6 +111,38 @@ impl App {
             KeyCode::Enter => {}
             _ => {}
         }
+    }
+
+    pub(super) fn move_approval_focus(
+        &mut self,
+        key: KeyEvent,
+        items: &[crate::transcript::Item],
+        current: usize,
+        private: bool,
+    ) -> bool {
+        let target = match key.code {
+            KeyCode::Char('j') | KeyCode::Down => {
+                super::stream_nav::step(self, items, current, 1, private)
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                super::stream_nav::step(self, items, current, -1, private)
+            }
+            KeyCode::Char('g') | KeyCode::End => {
+                super::stream_nav::edge(self, items, true, private)
+            }
+            KeyCode::Char('G') | KeyCode::Home => {
+                super::stream_nav::edge(self, items, false, private)
+            }
+            KeyCode::PageUp => super::stream_nav::step(self, items, current, -5, private),
+            KeyCode::PageDown => super::stream_nav::step(self, items, current, 5, private),
+            _ => return false,
+        };
+        if private {
+            self.private.stream_focus = Some(target);
+        } else {
+            self.stream_focus = Some(target);
+        }
+        true
     }
 
     fn key_batch(&mut self, key: KeyEvent, ids: &[String], current: usize, len: usize) {
@@ -134,26 +175,22 @@ impl App {
         }
     }
 
-    fn key_block(&mut self, key: KeyEvent, current: usize, len: usize) {
+    fn key_block(&mut self, key: KeyEvent, items: &[crate::transcript::Item], current: usize) {
         match key.code {
             KeyCode::Char('j') | KeyCode::Down => {
-                self.stream_focus = Some((current + 1).min(len - 1));
+                self.stream_focus = Some(super::stream_nav::step(self, items, current, 1, false));
             }
             KeyCode::Char('k') | KeyCode::Up => {
-                self.stream_focus = Some(current.saturating_sub(1));
+                self.stream_focus = Some(super::stream_nav::step(self, items, current, -1, false));
             }
             KeyCode::Char('g') | KeyCode::End => {
-                self.stream_focus = Some(len - 1);
+                self.stream_focus = Some(super::stream_nav::edge(self, items, true, false));
             }
             KeyCode::Char('G') | KeyCode::Home => {
-                self.stream_focus = Some(0);
+                self.stream_focus = Some(super::stream_nav::edge(self, items, false, false));
             }
             KeyCode::Char('x') | KeyCode::Enter | KeyCode::Char('o') => {
-                if self.collapsed.contains(&current) {
-                    self.collapsed.remove(&current);
-                } else {
-                    self.collapsed.insert(current);
-                }
+                super::stream_nav::toggle(self, items, current, false);
             }
             KeyCode::Char('s') => self.dispatch_cancel(),
             KeyCode::Char('r') => {
@@ -171,10 +208,10 @@ impl App {
                 }
             }
             KeyCode::PageUp => {
-                self.stream_focus = Some(current.saturating_sub(5));
+                self.stream_focus = Some(super::stream_nav::step(self, items, current, -5, false));
             }
             KeyCode::PageDown => {
-                self.stream_focus = Some((current + 5).min(len - 1));
+                self.stream_focus = Some(super::stream_nav::step(self, items, current, 5, false));
             }
             _ => {}
         }

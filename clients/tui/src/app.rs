@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
@@ -9,10 +9,11 @@ use crate::model::{
     BotView, CapsView, DaemonStatus, LocalModel, ProviderKeys, RunDetail, RunSummary, SetupView,
     SpendSummary, ToolCallJoin,
 };
-use crate::theme::{Theme, theme_index, themes};
+use crate::theme::{Theme, themes};
 use crate::transcript::{Item, build_timeline};
 use crate::work::WorkState;
-use crate::work::preferences;
+use crate::work::motion::DensityPreference;
+use crate::work::private::PrivateSession;
 
 pub use crate::work::state::Overlay;
 
@@ -36,6 +37,7 @@ pub enum Screen {
     Routines,
     Files,
     Feed,
+    PrivateChat,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,10 +133,21 @@ pub struct App {
     pub app_data: PathBuf,
     pub active_chat_id: String,
     pub active_bot_id: String,
+    pub performance_mode: bool,
+    pub reduced_motion: bool,
+    pub motion_time_ms: u64,
+    pub density: DensityPreference,
+    pub viewport_width: usize,
+    pub viewport_height: usize,
+    pub compact_expanded: HashSet<usize>,
+    pub approval_attention: HashMap<String, u64>,
+    pub deferred_stream: Vec<Value>,
+    pub deferred_stream_since: Option<u64>,
+    pub private: PrivateSession,
 }
 
-impl App {
-    pub fn new(unicode: bool) -> Self {
+macro_rules! app_initial_state {
+    ($unicode:expr) => {
         Self {
             screen: Screen::Start,
             channel_connected: false,
@@ -176,7 +189,7 @@ impl App {
             sidebar_visible: true,
             themes: themes(),
             theme_index: 0,
-            unicode,
+            unicode: $unicode,
             color: true,
             notice: None,
             overlay: Overlay::None,
@@ -190,65 +203,24 @@ impl App {
             app_data: PathBuf::new(),
             active_chat_id: "main".to_string(),
             active_bot_id: "default".to_string(),
+            performance_mode: false,
+            reduced_motion: false,
+            motion_time_ms: 0,
+            density: DensityPreference::Auto,
+            viewport_width: 120,
+            viewport_height: 40,
+            compact_expanded: HashSet::new(),
+            approval_attention: HashMap::new(),
+            deferred_stream: Vec::new(),
+            deferred_stream_since: None,
+            private: PrivateSession::default(),
         }
-    }
+    };
+}
 
-    pub fn theme(&self) -> &Theme {
-        &self.themes[self.theme_index.min(self.themes.len().saturating_sub(1))]
-    }
-
-    pub fn set_color(&mut self, color: bool) {
-        self.color = color;
-        self.dirty = true;
-    }
-
-    pub fn apply_theme(&mut self, index: usize, persist: bool) {
-        if self.themes.is_empty() {
-            return;
-        }
-        let index = index.min(self.themes.len() - 1);
-        self.theme_index = index;
-        self.work.themes_selected = index;
-        let name = self.theme().name.to_string();
-        if persist && !self.app_data.as_os_str().is_empty() {
-            match preferences::save_theme(&self.app_data, &name) {
-                Ok(()) => self.notice = Some(format!("Theme: {name}")),
-                Err(error) => {
-                    self.notice = Some(format!("Theme: {name} · could not save: {error}"))
-                }
-            }
-        } else {
-            self.notice = Some(format!("Theme: {name}"));
-        }
-        self.dirty = true;
-    }
-
-    pub fn apply_theme_by_name(&mut self, name: &str) {
-        match theme_index(name) {
-            Some(index) => self.apply_theme(index, true),
-            None => self.set_notice(format!("unknown theme: {name}")),
-        }
-    }
-
-    pub fn cycle_theme(&mut self) {
-        if self.themes.is_empty() {
-            return;
-        }
-        self.apply_theme((self.theme_index + 1) % self.themes.len(), true);
-    }
-
-    pub fn load_theme_preference(&mut self) {
-        match preferences::load_theme(&self.app_data) {
-            Ok(Some(name)) => match theme_index(&name) {
-                Some(index) => {
-                    self.theme_index = index;
-                    self.work.themes_selected = index;
-                }
-                None => self.notice = Some(format!("unknown theme preference: {name}")),
-            },
-            Ok(None) => {}
-            Err(error) => self.notice = Some(format!("theme preference unavailable: {error}")),
-        }
+impl App {
+    pub fn new(unicode: bool) -> Self {
+        app_initial_state!(unicode)
     }
 
     pub fn set_notice(&mut self, text: impl Into<String>) {
@@ -381,13 +353,17 @@ impl App {
 mod actions;
 mod models_nav;
 mod navigation;
+mod private;
 mod search_nav;
 mod setup;
+mod spend_store;
 mod switcher;
+mod t4_state;
 mod t5;
 mod t5_events;
 mod t5_feed;
 mod t5_settings;
+mod theme_state;
 mod update;
 mod work;
 

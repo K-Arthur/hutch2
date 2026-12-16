@@ -1,0 +1,40 @@
+ Hutch · main │ proof-model · proofcloud         ◐ waiting on you · run 1  run $0.0002 today $0.00 posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Private chat ctrl+shift+p │  │Main chat                                                                      Hutch│
+                             │  │Started in Main chat · 2 runs in this chat · session live · run 1 waiting on you    │
+ MAIN                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ · waiting on you            │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ BOTS                        │  ✓ ❯ shell                                                                     done   │
+ ✓ Coding bot            done│  ok                                                                                   │
+ ◐ Hutch       waiting on you│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ CHATS                       │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ · Main chat                 │  ✕ ❯ shell                                                                   failed   │
+   Job · Fix the planted bug…│  failed in proof                                                                      │
+   Job · Seed job chat 12    │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+   Job · Seed job chat 11    │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ THIS CHAT                   │  ● Hutch                                                                              │
+ model proof-model           │  Long run working.                                                                    │
+ provider proofcloud         │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ today $0.00                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ workspace                   │  ⧗ WAITING ON YOU  approval 8 · expires in 02:00                                      │
+ /tmp/hutch-t4-workspace-1689│  Write parked-notes.txt                                                               │
+ 517-1797446027126           │  class write · scope path parked-notes.txt · tool write_file · expiry Dec 16          │
+                             │  record: path: parked-notes.txt                                                       │
+                             │  Why: park_new_consequential_action — write on an allowlisted path still needs        │
+                             │  approval                                                                             │
+                             │  Cost so far $0.0002 · requested 18:34 · expiry Dec 16                                │
+                             │  policy record: policy.decision · run seq 16 · store #67 · policy                     │
+                             │  request record: approval.requested · run seq 18 · store #69 · policy                 │
+                             │  Recommendation: Hutch recommends approve class: low-risk write, cost so far          │
+                             │  $0.0002 is known, and a class rule is permitted.                                     │
+                             │  a approve once  c approve class  d deny  v view record  r receipts  esc leave        │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │  ◐ Hutch is waiting on you                                                     esc stop
+                             │  ! approval parked · waiting on you
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ● Hutch is working · you can type ahead                                            │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

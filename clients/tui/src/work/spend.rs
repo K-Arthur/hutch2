@@ -54,6 +54,7 @@ pub struct RunSpend {
 pub struct SpendView {
     pub today: SpendAmount,
     pub runs: Vec<RunSpend>,
+    pub private_runs: Vec<RunSpend>,
     pub unpriced_runs: usize,
     pub missing_today_details: usize,
     pub day_cap_usd: Option<f64>,
@@ -183,6 +184,7 @@ pub fn compute_spend(
     SpendView {
         today: today_spend,
         runs: rows,
+        private_runs: Vec::new(),
         unpriced_runs,
         missing_today_details,
         day_cap_usd: fields.day_cap,
@@ -320,6 +322,10 @@ pub fn format_cap(cap: Option<f64>) -> String {
         None => "not set".to_string(),
     }
 }
+
+mod store;
+
+pub use store::compute_spend_with_store;
 
 #[cfg(test)]
 mod tests;

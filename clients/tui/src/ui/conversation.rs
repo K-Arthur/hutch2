@@ -6,6 +6,47 @@ use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::work::chats::{Chat, ChatKind};
 use crate::work::run::short_id;
 
+pub fn render_compact(
+    buffer: &mut CellBuffer,
+    app: &App,
+    x: usize,
+    y: usize,
+    width: usize,
+) -> usize {
+    if width < 16 {
+        return 0;
+    }
+    let width = width.saturating_sub(2);
+    let chat = app.current_chat();
+    let (title, bot_id) = match &chat {
+        Some(chat) => (chat_title(chat), chat.bot_id.clone()),
+        None => (
+            if app.active_chat_id.starts_with("new:") {
+                "New chat".to_string()
+            } else {
+                "Main chat".to_string()
+            },
+            app.active_bot_id.clone(),
+        ),
+    };
+    let bot = app.bot_label(&bot_id);
+    let mut line = Line::new();
+    push_span(&mut line, title, Style::new().fg(Role::Text).bold());
+    push_span(&mut line, " · ", Style::new().fg(Role::Tertiary));
+    push_span(
+        &mut line,
+        secondary_text(app, chat.as_ref()),
+        Style::new().fg(Role::Secondary),
+    );
+    push_span(
+        &mut line,
+        format!("  {bot}"),
+        Style::new().fg(Role::Secondary),
+    );
+    draw_line(buffer, x, y, &fit_line(&line, width), width);
+    1
+}
+
 pub fn render(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, width: usize) -> usize {
     if width < 16 {
         return 0;

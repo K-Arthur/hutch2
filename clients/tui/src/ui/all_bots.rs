@@ -6,7 +6,7 @@ use crate::theme::Role;
 use crate::ui::botface;
 use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
-use crate::ui::status::{presence_label, presence_role, run_state_display};
+use crate::ui::status::{presence_label_for, presence_role, run_state_display};
 use crate::work::presence::Presence;
 use crate::work::run::short_id;
 
@@ -207,7 +207,7 @@ fn pill_lines(app: &App, bot: &BotView, presence: Presence, width: usize) -> Vec
         bot.name.clone(),
         Style::new().fg(Role::Text).bold(),
     );
-    let state = presence_label(app.unicode, presence);
+    let state = presence_label_for(app, presence);
     let used = line_width(&first);
     if used + 1 + state.chars().count() <= width {
         push_span(

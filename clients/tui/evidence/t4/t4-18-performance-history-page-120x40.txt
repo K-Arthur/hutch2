@@ -1,0 +1,40 @@
+ Hutch · main │ proof-model · proofcloud         ✓ completed · run 2  run cost unknown today $0.00 posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Private chat ctrl+shift+p │  │History  14 saved chats · private chats are never listed · page 1/2 · older pages in│
+                             │  │Resume reopens a chat exactly as it was left.                                       │
+ MAIN                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ · completed                 │
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Coding bot            done│  │> search history…▌                                                                  │
+ ✓ Hutch                 done│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ CHATS                       │
+ · Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Job · Fix the planted bug…│  │TODAY                                                                               │
+   Job · Seed job chat 12    │  │> ✓ Hutch · Main chat · 18:34 · 3 runs · cost unknown                               │
+   Job · Seed job chat 11    │  │  ✓ Coding bot · Fix the planted bug in calculator.py. · 18:33 · 1 run · cost unkno…│
+ THIS CHAT                   │  │  ✓ helper · Seed job chat 12 · 18:33 · 1 run · cost unknown                        │
+ model proof-model           │  │  ✓ helper · Seed job chat 11 · 18:33 · 1 run · cost unknown                        │
+ provider proofcloud         │  │  ✓ helper · Seed job chat 10 · 18:33 · 1 run · cost unknown                        │
+ today $0.00                 │  │  ✓ helper · Seed job chat 09 · 18:33 · 1 run · cost unknown                        │
+ workspace                   │  │  ✓ helper · Seed job chat 08 · 18:33 · 1 run · cost unknown                        │
+ /tmp/hutch-t4-workspace-1689│  │  ✓ helper · Seed job chat 07 · 18:33 · 1 run · cost unknown                        │
+ 517-1797446027126           │  │  ✓ helper · Seed job chat 06 · 18:33 · 1 run · cost unknown                        │
+                             │  │  ✓ helper · Seed job chat 05 · 18:33 · 1 run · cost unknown                        │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │  j/k move  enter resume  esc back

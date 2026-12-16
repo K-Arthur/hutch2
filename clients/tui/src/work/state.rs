@@ -147,6 +147,7 @@ pub struct WorkState {
     pub search_selected: usize,
     pub memory_docs: Vec<MemoryDoc>,
     pub memory_error: Option<String>,
+    pub spend_store_records: Vec<serde_json::Value>,
     pub t5: T5Work,
 }
 
@@ -236,6 +237,7 @@ impl Default for WorkState {
             search_selected: 0,
             memory_docs: Vec::new(),
             memory_error: None,
+            spend_store_records: Vec::new(),
             t5: T5Work::default(),
         }
     }

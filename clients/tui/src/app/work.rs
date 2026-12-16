@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 
-use crate::api;
 use crate::app::{App, Focus, Overlay, Screen};
 use crate::events::WorkerCommand;
 use crate::transcript::{Item, ItemKind};
@@ -11,7 +10,7 @@ use crate::work::inbox::{ApprovalCard, build_card};
 use crate::work::regret::{Regret, compute_regret};
 use crate::work::rules::StandingRule;
 use crate::work::run::{RunDetailView, build_run_detail};
-use crate::work::spend::{SpendView, compute_spend};
+use crate::work::spend::SpendView;
 use crate::work::state::{CapsEdit, RuleEdit};
 use crate::work::time::now_secs;
 
@@ -22,7 +21,9 @@ impl App {
     pub fn set_app_data(&mut self, app_data: std::path::PathBuf) {
         self.app_data = app_data;
         self.load_theme_preference();
+        self.load_performance_mode_preference();
         self.work.refresh_batch_setting(&self.app_data);
+        self.refresh_spend_store_records();
     }
 
     pub fn refresh_batch_setting(&mut self) {
@@ -70,12 +71,7 @@ impl App {
     }
 
     pub fn spend_view(&self) -> SpendView {
-        compute_spend(
-            &self.runs,
-            &self.work.details,
-            self.caps.as_ref(),
-            &api::today_utc(),
-        )
+        self.spend_view_from_store()
     }
 
     pub fn activity(&self) -> Vec<ActivityEntry> {
@@ -163,6 +159,8 @@ impl App {
             scroll: 0,
             form: None,
         };
+        self.refresh_spend_store_records();
+        self.refresh_spend_snapshot();
         self.dispatch_refresh_spend();
         self.dirty = true;
     }

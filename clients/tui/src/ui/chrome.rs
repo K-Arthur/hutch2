@@ -1,10 +1,13 @@
-use crate::app::App;
+use crate::app::{App, Screen};
 use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span};
 use crate::glyphs::{daemon_glyph, run_glyph, run_word};
+use crate::model::RunSummary;
 use crate::theme::Role;
 use crate::ui::components::{draw_notice, fit_line};
 use crate::ui::sidebar::render_sidebar;
 use crate::ui::text::chips_line;
+use crate::work::motion::presence_cycle_char;
+use crate::work::private::PRIVATE_FRAME_LABEL;
 
 pub struct Frame {
     pub x: usize,
@@ -103,6 +106,28 @@ fn full_left_line(app: &App) -> Line {
         app.bot_name(),
         Style::new().fg(Role::Text).bg(Role::Panel).bold(),
     );
+    if app.screen == Screen::PrivateChat {
+        push_span(
+            &mut left,
+            format!(" \u{00b7} {PRIVATE_FRAME_LABEL}"),
+            Style::new().fg(Role::Primary).bg(Role::Panel).bold(),
+        );
+        push_span(
+            &mut left,
+            " \u{2502} ",
+            Style::new().fg(Role::Tertiary).bg(Role::Panel),
+        );
+        let (model, provider) = match &app.private.model {
+            Some(view) => (view.model.clone(), view.provider_name.clone()),
+            None => (app.model_label(), app.provider_label()),
+        };
+        push_span(
+            &mut left,
+            format!("{model} \u{00b7} {provider}"),
+            Style::new().fg(Role::Secondary).bg(Role::Panel),
+        );
+        return left;
+    }
     push_span(
         &mut left,
         " \u{00b7} main",
@@ -121,6 +146,14 @@ fn full_left_line(app: &App) -> Line {
     left
 }
 
+fn status_run(app: &App) -> Option<&RunSummary> {
+    if app.screen == Screen::PrivateChat {
+        app.private.run.as_ref()
+    } else {
+        app.current_run.as_ref()
+    }
+}
+
 fn full_center_line(app: &App) -> Line {
     let (state_glyph, state_role, state_word) = status_state(app);
     let mut center = Line::new();
@@ -129,7 +162,7 @@ fn full_center_line(app: &App) -> Line {
         format!("{state_glyph} {state_word}"),
         Style::new().fg(state_role).bg(Role::Panel).bold(),
     );
-    if let Some(run) = &app.current_run {
+    if let Some(run) = status_run(app) {
         push_span(
             &mut center,
             format!(" \u{00b7} run {}", short_run_id(&run.id)),
@@ -218,14 +251,19 @@ fn render_compact_status(buffer: &mut CellBuffer, app: &App, width: usize) {
 }
 
 pub(super) fn status_state(app: &App) -> (char, Role, &'static str) {
-    if app.cancel_requested {
+    let cancelling = if app.screen == Screen::PrivateChat {
+        app.private.cancel_requested
+    } else {
+        app.cancel_requested
+    };
+    if cancelling {
         return (
             run_glyph("cancelling", app.unicode),
             Role::Warning,
             "cancelling",
         );
     }
-    match &app.current_run {
+    match status_run(app) {
         Some(run) => {
             let word = run_word(&run.state);
             let role = match run.state.as_str() {
@@ -235,9 +273,20 @@ pub(super) fn status_state(app: &App) -> (char, Role, &'static str) {
                 "cancelled" | "cancelling" => Role::Secondary,
                 _ => Role::Primary,
             };
-            (run_glyph(&run.state, app.unicode), role, word)
+            let glyph = if word == "working" {
+                presence_cycle_char(app.unicode, app.motion_active(), app.motion_time_ms)
+                    .unwrap_or_else(|| run_glyph(&run.state, app.unicode))
+            } else {
+                run_glyph(&run.state, app.unicode)
+            };
+            (glyph, role, word)
         }
-        None if app.sending => (
+        None if app.screen == Screen::PrivateChat && app.private.sending => (
+            run_glyph("starting", app.unicode),
+            Role::Primary,
+            "starting",
+        ),
+        None if app.screen != Screen::PrivateChat && app.sending => (
             run_glyph("starting", app.unicode),
             Role::Primary,
             "starting",
@@ -251,13 +300,18 @@ pub(super) fn status_state(app: &App) -> (char, Role, &'static str) {
 }
 
 fn run_cost_label(app: &App) -> String {
-    if let Some(run) = &app.current_run {
+    if let Some(run) = status_run(app) {
         if run.cost.known
             && let Some(amount) = run.cost.amount_usd
         {
             return format!("run ${amount:.4}");
         }
-        if let Some(amount) = transcribed_run_cost(app) {
+        let records = if app.screen == Screen::PrivateChat {
+            &app.private.records
+        } else {
+            &app.records
+        };
+        if let Some(amount) = transcribed_run_cost(records) {
             return format!("run ${amount:.4}");
         }
         return "run cost unknown".to_string();
@@ -265,10 +319,10 @@ fn run_cost_label(app: &App) -> String {
     "run -".to_string()
 }
 
-fn transcribed_run_cost(app: &App) -> Option<f64> {
+fn transcribed_run_cost(records: &[serde_json::Value]) -> Option<f64> {
     let mut total = 0.0;
     let mut saw = false;
-    for record in &app.records {
+    for record in records {
         if record.get("type").and_then(|value| value.as_str()) != Some("budget.tick") {
             continue;
         }

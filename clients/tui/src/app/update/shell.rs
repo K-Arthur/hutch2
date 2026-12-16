@@ -1,0 +1,101 @@
+use super::*;
+
+impl App {
+    pub(super) fn apply_spend_result(
+        &mut self,
+        result: Result<SpendSummary, crate::model::Problem>,
+    ) {
+        match result {
+            Ok(spend) => {
+                self.spend = Some(spend);
+                self.spend_error = None;
+            }
+            Err(problem) => self.spend_error = Some(problem.text()),
+        }
+    }
+
+    pub(super) fn apply_default_bot(&mut self, result: Result<BotView, crate::model::Problem>) {
+        match result {
+            Ok(bot) => {
+                if bot.id == "default" || self.main_bot.is_none() {
+                    self.main_bot = Some(bot);
+                }
+                self.bots_error = None;
+            }
+            Err(problem) => self.bots_error = Some(problem.text()),
+        }
+    }
+
+    pub(super) fn apply_bots(&mut self, result: Result<Vec<BotView>, crate::model::Problem>) {
+        match result {
+            Ok(bots) => {
+                if let Some(default) = bots.iter().find(|bot| bot.id == "default") {
+                    self.main_bot = Some(default.clone());
+                }
+                self.bots = bots;
+                self.bots_error = None;
+                if self.screen == Screen::Models {
+                    self.refresh_models();
+                }
+                if self.screen == Screen::Routines {
+                    self.refresh_routines_view();
+                }
+                if self.screen == Screen::Providers {
+                    self.refresh_providers_view();
+                }
+            }
+            Err(problem) => self.bots_error = Some(problem.text()),
+        }
+    }
+
+    pub(super) fn apply_providers(&mut self, result: Result<ProviderKeys, crate::model::Problem>) {
+        match result {
+            Ok(providers) => {
+                self.providers = Some(providers);
+                self.providers_error = None;
+                if self.screen == Screen::Providers {
+                    self.refresh_providers_view();
+                }
+            }
+            Err(problem) => self.providers_error = Some(problem.text()),
+        }
+    }
+
+    pub(super) fn apply_status(&mut self, result: Result<DaemonStatus, crate::model::Problem>) {
+        match result {
+            Ok(status) => {
+                self.channel_connected = true;
+                self.channel_error = None;
+                let running = status.is_running();
+                self.status = Some(status);
+                if running && self.screen == Screen::Start && self.focus == Focus::StartAction {
+                    self.focus = Focus::Composer;
+                }
+            }
+            Err(problem) => {
+                self.channel_connected = false;
+                self.status = None;
+                self.channel_error = Some(problem.text());
+            }
+        }
+    }
+
+    pub(super) fn apply_daemon_started(
+        &mut self,
+        result: Result<DaemonStatus, crate::model::Problem>,
+    ) {
+        self.daemon_starting = false;
+        match result {
+            Ok(status) => {
+                self.channel_connected = true;
+                self.channel_error = None;
+                self.status = Some(status.clone());
+                if status.is_running() && self.focus == Focus::StartAction {
+                    self.focus = Focus::Composer;
+                }
+                self.notice = None;
+            }
+            Err(problem) => self.set_notice(format!("start failed: {}", problem.text())),
+        }
+    }
+}

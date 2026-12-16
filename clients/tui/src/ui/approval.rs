@@ -27,8 +27,9 @@ pub fn approval_lines(app: &App, approval_id: &str, width: usize) -> (Vec<Line>,
     };
     let now = now_secs();
     let border = border_role(&card);
+    let pulse = card.approval.state == "pending" && app.approval_pulse(&card.approval.id);
     let mut lines = Vec::new();
-    approval_header(&mut lines, app, &card, width, now);
+    approval_header(&mut lines, app, &card, width, now, pulse);
     if card.refusal.is_some() || card.barred().is_some() {
         barred_body(&mut lines, &card, width, now);
     } else {
@@ -79,7 +80,14 @@ pub(super) fn state_glyph(app: &App, card: &ApprovalCard, now: i64) -> char {
     }
 }
 
-fn approval_header(lines: &mut Vec<Line>, app: &App, card: &ApprovalCard, width: usize, now: i64) {
+fn approval_header(
+    lines: &mut Vec<Line>,
+    app: &App,
+    card: &ApprovalCard,
+    width: usize,
+    now: i64,
+    pulse: bool,
+) {
     let approval = &card.approval;
     let role = match approval.state.as_str() {
         "pending" => Role::Warning,
@@ -96,10 +104,16 @@ fn approval_header(lines: &mut Vec<Line>, app: &App, card: &ApprovalCard, width:
         );
     } else {
         let glyph = state_glyph(app, card, now);
+        let pending = card.approval.state == "pending";
+        let style = if pending && !pulse {
+            Style::new().fg(role)
+        } else {
+            Style::new().fg(role).bold()
+        };
         push_span(
             &mut header,
             format!("{glyph} {}", state_header(card, now)),
-            Style::new().fg(role).bold(),
+            style,
         );
     }
     push_span(

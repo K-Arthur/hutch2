@@ -47,6 +47,11 @@ impl App {
             ("Settings".to_string(), PaletteAction::Settings),
             ("Providers".to_string(), PaletteAction::Providers),
             ("Themes".to_string(), PaletteAction::Themes),
+            ("Private chat".to_string(), PaletteAction::PrivateChat),
+            (
+                "Performance mode".to_string(),
+                PaletteAction::PerformanceMode,
+            ),
         ];
         if self.selected_run_id().is_some() {
             items.push((
@@ -126,6 +131,8 @@ impl App {
             PaletteAction::Providers => self.open_providers(),
             PaletteAction::Themes => self.open_themes(),
             PaletteAction::Theme(name) => self.apply_theme_by_name(&name),
+            PaletteAction::PrivateChat => self.open_private_chat(),
+            PaletteAction::PerformanceMode => self.toggle_performance_mode(),
             PaletteAction::RunDetail => {
                 if let Some(run_id) = self.selected_run_id() {
                     self.open_run_detail(&run_id);

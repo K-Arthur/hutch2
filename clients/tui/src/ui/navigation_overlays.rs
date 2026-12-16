@@ -28,7 +28,7 @@ pub fn render_new_chat(
         let selected_row = index == target;
         let base = row_style(selected_row);
         let presence = app.presence_for_bot(&bot.id);
-        let glyph = crate::ui::status::presence_glyph(app.unicode, presence);
+        let glyph = crate::ui::status::presence_glyph_for(app, presence);
         let mut line = Line::new();
         push_span(
             &mut line,

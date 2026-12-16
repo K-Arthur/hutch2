@@ -4,7 +4,7 @@ use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span};
 use crate::theme::Role;
 use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
-use crate::ui::status::{chat_presence, presence_glyph};
+use crate::ui::status::{chat_presence, presence_glyph_for};
 use crate::work::chats::Chat;
 use crate::work::time::{format_rfc3339, now_secs, parse_rfc3339_secs, short_date, short_time};
 
@@ -24,7 +24,20 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     let inner_x = frame.x + 2;
     let inner_w = frame.width.saturating_sub(4);
     let chats = app.history_chats();
-    let header_h = draw_header(buffer, app, &chats, inner_x, frame.y, inner_w);
+    let total = chats.len();
+    let (start, end, selected, page) = if app.performance_mode && total > 0 {
+        const PAGE: usize = 10;
+        let selected = app.work.history_selected.min(total - 1);
+        let page = selected / PAGE;
+        let start = page * PAGE;
+        let end = (start + PAGE).min(total);
+        let pages = total.div_ceil(PAGE);
+        (start, end, selected - start, Some((page + 1, pages)))
+    } else {
+        (0, total, app.work.history_selected, None)
+    };
+    let page_chats = &chats[start..end];
+    let header_h = draw_header(buffer, app, total, page, inner_x, frame.y, inner_w);
     let mut y = frame.y + header_h + 1;
     if y >= content_bottom || inner_w < 20 {
         return;
@@ -34,13 +47,23 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if y >= content_bottom {
         return;
     }
-    draw_list(buffer, app, &chats, inner_x, y, inner_w, content_bottom - y);
+    draw_list(
+        buffer,
+        app,
+        page_chats,
+        selected,
+        inner_x,
+        y,
+        inner_w,
+        content_bottom - y,
+    );
 }
 
 fn draw_header(
     buffer: &mut CellBuffer,
     app: &App,
-    chats: &[Chat],
+    total: usize,
+    page: Option<(usize, usize)>,
     x: usize,
     y: usize,
     width: usize,
@@ -48,10 +71,10 @@ fn draw_header(
     let usable = width.saturating_sub(2);
     let mut title = Line::new();
     push_span(&mut title, "History", Style::new().fg(Role::Text).bold());
-    let right = format!(
-        "{} saved chats · private chats are never listed",
-        chats.len()
-    );
+    let mut right = format!("{total} saved chats · private chats are never listed");
+    if let Some((current, pages)) = page {
+        right.push_str(&format!(" · page {current}/{pages} · older pages in"));
+    }
     let used = line_width(&title);
     if used + 2 + right.chars().count() <= usable {
         push_span(
@@ -126,10 +149,12 @@ fn draw_input(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, width: usi
     draw_line(buffer, x + 1, y + 1, &fit_line(&line, inner_w), inner_w);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_list(
     buffer: &mut CellBuffer,
     app: &App,
     chats: &[Chat],
+    selected: usize,
     x: usize,
     y: usize,
     width: usize,
@@ -161,7 +186,7 @@ fn draw_list(
         return;
     }
     let rows = build_rows(app, chats, today_start_secs());
-    let selected = app.work.history_selected.min(chats.len().saturating_sub(1));
+    let selected = selected.min(chats.len().saturating_sub(1));
     draw_history_rows(
         buffer,
         app,
@@ -239,7 +264,7 @@ fn heading_line(label: &str, width: usize) -> Line {
 
 fn chat_line(app: &App, chat: &Chat, selected: bool, width: usize) -> Line {
     let presence = chat_presence(app, chat);
-    let glyph = presence_glyph(app.unicode, presence);
+    let glyph = presence_glyph_for(app, presence);
     let base = if selected {
         Style::new().fg(Role::Text).bg(Role::Selection).bold()
     } else {

@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 use crate::app::{App, Focus, Overlay, Screen, SetupMode};
-use crate::events::InputEvent;
+use crate::events::{InputEvent, WorkerCommand};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PaletteAction {
@@ -32,15 +32,20 @@ pub enum PaletteAction {
     Providers,
     Themes,
     Theme(String),
+    PrivateChat,
+    PerformanceMode,
 }
 
 mod chat;
+mod editing;
 mod first_run;
 mod navigation_keys;
 mod overlay;
 mod overlay_nav;
 mod palette;
+mod private;
 mod screens;
+mod stream_nav;
 mod t5;
 
 pub use palette::palette_kind;
@@ -108,6 +113,7 @@ impl App {
             Screen::Routines => self.key_routines(key, ctrl, alt),
             Screen::Files => self.key_files(key, ctrl, alt),
             Screen::Feed => self.key_feed(key, ctrl, alt),
+            Screen::PrivateChat => self.key_private(key, ctrl, alt, shift),
         }
         self.dirty = true;
     }
@@ -120,8 +126,22 @@ impl App {
             };
             return true;
         }
-        if ctrl && matches!(key.code, KeyCode::Char('p')) {
+        if ctrl
+            && ((matches!(key.code, KeyCode::Char('p' | 'P')) && shift)
+                || matches!(key.code, KeyCode::Char('P')))
+        {
+            self.open_private_chat();
+            return true;
+        }
+        if ctrl && !shift && matches!(key.code, KeyCode::Char('p')) {
             self.open_switcher();
+            return true;
+        }
+        if ctrl
+            && matches!(key.code, KeyCode::Char('w' | 'W'))
+            && self.screen == Screen::PrivateChat
+        {
+            self.close_private_chat();
             return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('n')) {
@@ -149,8 +169,18 @@ impl App {
             self.work.help_scroll = 0;
             return true;
         }
+        if self.global_view_key(key, ctrl) {
+            return true;
+        }
+        let _ = shift;
+        self.global_typed_key(key, ctrl, alt)
+    }
+
+    fn global_view_key(&mut self, key: KeyEvent, ctrl: bool) -> bool {
         if ctrl && matches!(key.code, KeyCode::Char('e' | 'E')) {
             if self.screen != Screen::FirstRun {
+                self.toggle_density();
+            } else {
                 self.composer_expanded = !self.composer_expanded;
             }
             return true;
@@ -161,8 +191,7 @@ impl App {
             }
             return true;
         }
-        let _ = shift;
-        self.global_typed_key(key, ctrl, alt)
+        false
     }
 
     fn global_typed_key(&mut self, key: KeyEvent, ctrl: bool, alt: bool) -> bool {
@@ -187,6 +216,17 @@ impl App {
     }
 
     fn handle_quit_key(&mut self) {
+        if self.screen == Screen::PrivateChat && self.private.active_run().is_some() {
+            if let Some(run_id) = self.private.run_id().map(str::to_string)
+                && let Some(tx) = &self.worker_tx
+            {
+                self.private.cancel_requested = true;
+                let _ = tx.send(WorkerCommand::CancelRun { run_id });
+                self.set_notice("stopping the private run");
+            }
+            self.quit_armed = false;
+            return;
+        }
         if self.active_run().is_some() {
             self.dispatch_cancel();
             self.quit_armed = false;
@@ -267,114 +307,6 @@ impl App {
             SetupMode::Local => self.key_setup_local(key),
             SetupMode::Workspace => self.key_setup_workspace(key),
             SetupMode::Idle => self.key_setup_idle(key),
-        }
-    }
-
-    fn recall_history(&mut self, step: isize) {
-        if self.history.is_empty() {
-            return;
-        }
-        if step < 0 {
-            let next = match self.history_index {
-                Some(index) => index.saturating_sub(1),
-                None => self.history.len() - 1,
-            };
-            self.history_index = Some(next);
-            self.composer = self.history[next].clone();
-        } else if let Some(index) = self.history_index {
-            if index + 1 < self.history.len() {
-                self.history_index = Some(index + 1);
-                self.composer = self.history[index + 1].clone();
-            } else {
-                self.history_index = None;
-                self.composer.clear();
-            }
-        }
-    }
-
-    fn insert_char(&mut self, ch: char) {
-        match self.screen {
-            Screen::FirstRun => {
-                if self.can_rename_bot() || self.can_create_bot() {
-                    self.rename_input.push(ch);
-                } else if matches!(
-                    self.setup_mode,
-                    SetupMode::ProviderKey | SetupMode::Workspace
-                ) {
-                    self.setup_input.push(ch);
-                } else {
-                    let text = self.setup_missing_text();
-                    self.set_notice(text);
-                }
-            }
-            Screen::Start | Screen::Chat => {
-                if self.focus == Focus::StartAction {
-                    self.focus = Focus::Composer;
-                }
-                if self.focus == Focus::Composer {
-                    self.composer.push(ch);
-                    self.history_index = None;
-                }
-            }
-            Screen::Activity
-            | Screen::RunDetail
-            | Screen::Coding
-            | Screen::Assistants
-            | Screen::AllBots
-            | Screen::Runs
-            | Screen::Models
-            | Screen::History
-            | Screen::Search
-            | Screen::Themes
-            | Screen::Settings
-            | Screen::Providers
-            | Screen::Routines
-            | Screen::Files
-            | Screen::Feed => {}
-        }
-    }
-
-    fn insert_newline(&mut self) {
-        if self.screen != Screen::FirstRun && self.focus == Focus::Composer {
-            self.composer.push('\n');
-            self.composer_expanded = true;
-            self.history_index = None;
-        }
-    }
-
-    fn insert_paste(&mut self, text: &str) {
-        if self.screen == Screen::FirstRun {
-            match self.setup_mode {
-                SetupMode::ProviderKey | SetupMode::Workspace => {
-                    for ch in text.chars() {
-                        if !ch.is_control() {
-                            self.setup_input.push(ch);
-                        }
-                    }
-                }
-                SetupMode::Idle => {
-                    if self.can_rename_bot() || self.can_create_bot() {
-                        for ch in text.chars() {
-                            if !ch.is_control() {
-                                self.rename_input.push(ch);
-                            }
-                        }
-                    }
-                }
-                SetupMode::Local => {}
-            }
-            return;
-        }
-        if self.focus != Focus::Composer {
-            return;
-        }
-        for ch in text.chars() {
-            match ch {
-                '\r' => {}
-                '\n' | '\t' => self.insert_newline(),
-                ch if !ch.is_control() => self.insert_char(ch),
-                _ => {}
-            }
         }
     }
 }

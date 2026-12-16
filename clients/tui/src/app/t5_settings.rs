@@ -4,7 +4,7 @@ use crate::events::WorkerCommand;
 use crate::work::settings;
 use crate::work::state::CapsEdit;
 
-const SETTINGS_ROWS: usize = 7;
+const SETTINGS_ROWS: usize = 11;
 
 impl App {
     pub fn settings_row_count(&self) -> usize {

@@ -1,0 +1,24 @@
+ Hutch · main │ ◐ waiting on you               run $0.0002  ask  ctrl+b sidebar
+ ┌┄ Private, not saved ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+ ┆ model proof-model · Proof Cloud · cloud · not private from Proof Cloud     ┆
+ ┆  ● Hutch  PRIVATE-ECHO one PRIVATE-ECHO two                                ┆
+ ┆ ╭────────────────────────────────────────────────────────────────────────╮ ┆
+ ┆ ⧗ WAITING ON YOU  approval 2 · expires in 01:59                          │ ┆
+ ┆ Write private-secret.txt                                                 │ ┆
+ ┆ class write · scope path private-secret.txt · tool write_file ·          │ ┆
+ ┆ expiry Dec 16                                                            │ ┆
+ ┆ record: path: private-secret.txt                                         │ ┆
+ ┆ Why: park_new_consequential_action — policy explanation not in the       │ ┆
+ ┆ fetched run detail                                                       │ ┆
+ ┆ Cost so far $0.0002 · requested 18:33 · expiry Dec 16                    │ ┆
+ ┆ Recommendation: none — the store records no policy decision for this     │ ┆
+ ┆ approval.                                                                │ ┆
+ ┆ a approve once  c approve class  d deny  v view record  r receipts       │ ┆
+ ┆ ╰────────────────────────────────────────────────────────────────────────╯ ┆
+ ┆ ◐ Hutch is waiting on you · approval content is dropped when the run ends… ┆
+ ┆ ! approval parked · waiting on you · content drops when the run ends       ┆
+ ┆ ┌┄ private · not saved ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ┆
+ ┆ ┆ ● Hutch is working · you can type ahead                                ┆ ┆
+ ┆ ┆ nothing typed here is saved  enter send  ctrl+w close  esc close       ┆ ┆
+ ┆ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ┆
+ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘

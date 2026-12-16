@@ -16,13 +16,14 @@ use crossterm::terminal::{
 use hutch_tui::api;
 use hutch_tui::api_work;
 use hutch_tui::app::{App, Focus, Screen};
-use hutch_tui::cell::{CellBuffer, Style, render_diff_mode};
 use hutch_tui::channel::DaemonClient;
 use hutch_tui::events::{AppEvent, InputEvent, WorkerCommand};
 use hutch_tui::service::{self, ServiceHandle};
-use hutch_tui::theme::{Role, detect_color};
-use hutch_tui::ui;
+use hutch_tui::theme::detect_color;
+use hutch_tui::work::motion::detect_reduced_motion;
 use hutch_tui::worker;
+
+mod run_loop;
 
 fn main() {
     match run() {
@@ -45,11 +46,12 @@ fn run() -> Result<(), String> {
     let (mut width, mut height) = terminal::size()
         .map(|(w, h)| (usize::from(w), usize::from(h)))
         .unwrap_or((120, 40));
-    let mut previous = force_full(width, height);
+    app.set_viewport(width, height);
+    let mut previous = run_loop::force_full(width, height);
     let mut out = io::stdout();
-    render_once(&mut app, &mut previous, &mut out, width, height, true)?;
+    run_loop::render_once(&mut app, &mut previous, &mut out, width, height, true)?;
     log.mark("first_frame");
-    event_loop(
+    run_loop::event_loop(
         &mut app,
         rx,
         &mut previous,
@@ -77,6 +79,7 @@ fn prepare(
     let mut app = App::new(unicode_ok());
     app.set_color(detect_color());
     app.set_app_data(app_data.clone());
+    app.set_reduced_motion(detect_reduced_motion());
     let mut service = None;
     let mut client = None;
     match ServiceHandle::connect(&app_data) {
@@ -131,72 +134,6 @@ fn apply_screen_override(app: &mut App, screen: Screen) {
             app.focus = Focus::Composer;
         }
     }
-}
-
-fn render_once(
-    app: &mut App,
-    previous: &mut CellBuffer,
-    out: &mut io::Stdout,
-    width: usize,
-    height: usize,
-    force: bool,
-) -> Result<(), String> {
-    let buffer = ui::render(app, width, height);
-    render_diff_mode(previous, &buffer, out, app.theme(), app.color, force)
-        .map_err(|error| error.to_string())?;
-    app.dirty = false;
-    Ok(())
-}
-
-fn event_loop(
-    app: &mut App,
-    rx: mpsc::Receiver<AppEvent>,
-    previous: &mut CellBuffer,
-    out: &mut io::Stdout,
-    width: &mut usize,
-    height: &mut usize,
-) -> Result<(), String> {
-    let mut last_theme = app.theme_index;
-    while !app.quit_requested {
-        let event = match rx.recv() {
-            Ok(event) => event,
-            Err(_) => break,
-        };
-        match event {
-            AppEvent::Input(input) => app.handle_input(input),
-            other => app.update(other),
-        }
-        if app.quit_requested {
-            break;
-        }
-        if !app.dirty {
-            continue;
-        }
-        let (next_width, next_height) = terminal::size()
-            .map(|(w, h)| (usize::from(w), usize::from(h)))
-            .unwrap_or((*width, *height));
-        let resized = next_width != *width || next_height != *height;
-        if resized {
-            *width = next_width;
-            *height = next_height;
-            let _ = out.write_all(b"\x1b[2J");
-            *previous = force_full(*width, *height);
-        }
-        let theme_changed = app.theme_index != last_theme;
-        last_theme = app.theme_index;
-        render_once(
-            app,
-            previous,
-            out,
-            *width,
-            *height,
-            resized || theme_changed,
-        )?;
-    }
-    Ok(())
-}
-fn force_full(width: usize, height: usize) -> CellBuffer {
-    CellBuffer::new(width, height, Style::new().fg(Role::Selection))
 }
 
 fn prefetch(client: &DaemonClient, app: &mut App) {

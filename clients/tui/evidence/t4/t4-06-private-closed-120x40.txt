@@ -1,0 +1,40 @@
+ Hutch · main │ proof-model · proofcloud      ✓ completed · run main  run cost unknown today $0.00 posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Private chat ctrl+shift+p │  │Main chat                                                                      Hutch│
+                             │  │Started in Main chat · 1 run in this chat · session live · run main completed       │
+ MAIN                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ · completed                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ BOTS                        │  You  18:33                                                                           │
+ ✓ Coding bot            done│  Seed main chat run                                                                   │
+ ✓ Hutch                 done│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ CHATS                       │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ · Main chat                 │  ✓ Hutch                                                                              │
+   Job · Fix the planted bug…│  Seed completed reply                                                                 │
+   Job · Seed job chat 12    │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+   Job · Seed job chat 11    │
+ THIS CHAT                   │
+ model proof-model           │
+ provider proofcloud         │
+ today $0.00                 │
+ workspace                   │
+ /tmp/hutch-t4-workspace-1689│
+ 517-1797446027126           │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ! Private, not saved · closed; nothing was saved
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

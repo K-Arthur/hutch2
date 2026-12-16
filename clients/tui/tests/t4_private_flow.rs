@@ -1,0 +1,236 @@
+mod support;
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
+
+use crossterm::event::{KeyCode, KeyModifiers};
+use hutch_tui::app::{App, Focus, Screen};
+use hutch_tui::events::{AppEvent, WorkerCommand};
+use hutch_tui::model::{Problem, RunDetail};
+use hutch_tui::ui;
+use hutch_tui::work::approval::ApprovalView;
+use hutch_tui::work::private::PRIVATE_FRAME_LABEL;
+use serde_json::json;
+use support::t3::*;
+use support::t4::*;
+use support::t5::write_store_records;
+use support::*;
+
+const RUN_ID: &str = "private-100-77";
+const SECRET: &str = "private salary question";
+
+fn started_private_app() -> (App, Receiver<WorkerCommand>, PathBuf) {
+    let mut app = t3_app();
+    app.screen = Screen::Chat;
+    app.active_chat_id = "main".into();
+    let app_data = app.app_data.clone();
+    let (mut app, rx) = wired(app);
+    press_mod(&mut app, KeyCode::Char('k'), KeyModifiers::CONTROL);
+    type_text(&mut app, "private chat");
+    let entries = app.palette_entries("private chat");
+    assert!(
+        entries.iter().any(|(label, _)| label == "Private chat"),
+        "{entries:?}"
+    );
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.screen, Screen::PrivateChat);
+    app.update(AppEvent::PrivateModel(Ok(cloud_model())));
+    drain(&rx);
+    type_text(&mut app, SECRET);
+    press(&mut app, KeyCode::Enter);
+    assert!(
+        drain(&rx)
+            .iter()
+            .any(|command| matches!(command, WorkerCommand::StartPrivateRun { .. }))
+    );
+    let run = private_run_summary(RUN_ID, "running", false, SECRET);
+    app.update(AppEvent::PrivateRunCreated(Ok(run)));
+    let commands = drain(&rx);
+    assert!(commands.iter().any(|command| matches!(
+        command,
+        WorkerCommand::TrackPrivateRun { run_id: Some(id) } if id == RUN_ID
+    )));
+    assert!(commands.iter().any(|command| matches!(
+        command,
+        WorkerCommand::Subscribe { run_id, .. } if run_id == RUN_ID
+    )));
+    assert!(
+        app.current_run.is_none(),
+        "private run is not the public chat run"
+    );
+    assert!(app.runs.is_empty());
+    (app, rx, app_data)
+}
+
+fn park_private_approval(app: &mut App, rx: &Receiver<WorkerCommand>) -> ApprovalView {
+    app.update(AppEvent::SseRecord(chunk_record(1, "private answer part")));
+    let live = text(&ui::render(app, 120, 40));
+    for needle in [
+        SECRET,
+        "private answer part",
+        PRIVATE_FRAME_LABEL,
+        "working",
+    ] {
+        assert!(live.contains(needle), "missing {needle:?}\n{live}");
+    }
+    let parked = private_approval(RUN_ID, &["approve_once", "approve_class", "deny"]);
+    app.update(AppEvent::Approvals(Ok(vec![parked.clone()])));
+    assert_eq!(app.focus, Focus::Stream);
+    let frame = text(&ui::render(app, 120, 40));
+    for needle in [
+        PRIVATE_FRAME_LABEL,
+        "WAITING ON YOU",
+        "Write secret-notes.txt",
+        "approval content is dropped when the run ends",
+    ] {
+        assert!(frame.contains(needle), "missing {needle:?}\n{frame}");
+    }
+    drain(rx);
+    parked
+}
+
+fn assert_class_refused(app: &mut App, rx: &Receiver<WorkerCommand>, parked: &ApprovalView) {
+    press(app, KeyCode::Char('c'));
+    let decision = drain(rx)
+        .into_iter()
+        .find_map(|command| match command {
+            WorkerCommand::DecideApproval { decision, .. } => Some(decision),
+            _ => None,
+        })
+        .expect("approve_class command");
+    assert_eq!(decision, "approve_class");
+    app.update(AppEvent::ApprovalDecided {
+        approval_id: parked.id.clone(),
+        decision: "approve_class".into(),
+        key: "private-key-12345678".into(),
+        result: Err(Problem {
+            status: 409,
+            code: "private_approval_class_not_supported".into(),
+            message: "a standing rule would outlive a private run; approve once or deny".into(),
+            retryable: false,
+        }),
+    });
+    assert_eq!(app.work.approvals[0].state, "pending");
+    let refused = text(&ui::render(app, 120, 40));
+    assert!(refused.contains("APPROVE CLASS REFUSED"), "{refused}");
+    assert!(
+        refused.contains("private_approval_class_not_supported"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("The approval is still") && refused.contains("pending"),
+        "{refused}"
+    );
+}
+
+fn approve_once_and_finish(app: &mut App, rx: &Receiver<WorkerCommand>, parked: ApprovalView) {
+    press(app, KeyCode::Char('a'));
+    assert!(drain(rx).iter().any(|command| matches!(
+        command,
+        WorkerCommand::DecideApproval { decision, .. } if decision == "approve_once"
+    )));
+    let mut approved = parked.clone();
+    approved.state = "approved".into();
+    approved.decision = Some("approve_once".into());
+    app.update(AppEvent::ApprovalDecided {
+        approval_id: parked.id.clone(),
+        decision: "approve_once".into(),
+        key: "private-key-87654321".into(),
+        result: Ok(approved),
+    });
+    let approved_frame = text(&ui::render(app, 120, 40));
+    assert!(approved_frame.contains("approved"), "{approved_frame}");
+    assert!(!approved_frame.contains("refused"), "{approved_frame}");
+    app.update(AppEvent::SseState(json!({
+        "run_id": RUN_ID,
+        "state": "completed",
+        "terminal": true,
+        "pending_approval_id": null
+    })));
+    let finished = text(&ui::render(app, 120, 40));
+    assert!(finished.contains("completed"), "{finished}");
+    assert!(finished.contains(PRIVATE_FRAME_LABEL), "{finished}");
+}
+
+fn close_and_check_clean(app: &mut App, rx: &Receiver<WorkerCommand>) {
+    app.work.details.insert(
+        RUN_ID.into(),
+        RunDetail {
+            run: app.private.run.clone().expect("private run"),
+            ..Default::default()
+        },
+    );
+    drain(rx);
+    press_mod(app, KeyCode::Char('w'), KeyModifiers::CONTROL);
+    assert_ne!(app.screen, Screen::PrivateChat);
+    assert!(app.private.run.is_none());
+    assert!(app.private.records.is_empty());
+    assert!(app.private.prompt.is_empty());
+    assert!(app.private.model.is_none() && !app.private.model_loaded);
+    assert!(app.composer.is_empty());
+    assert!(app.history.is_empty(), "private prompt entered history");
+    assert!(app.runs.is_empty());
+    assert!(app.current_run.is_none());
+    assert!(app.work.approvals.is_empty());
+    assert!(!app.work.details.contains_key(RUN_ID));
+    assert!(
+        app.public_chats()
+            .iter()
+            .all(|chat| !chat.title.contains(SECRET))
+    );
+    assert!(
+        app.palette_entries("")
+            .iter()
+            .all(|(label, _)| !label.contains(SECRET))
+    );
+}
+
+fn write_tick_and_check_spend(app: &mut App, app_data: &Path) {
+    let tick = json!({
+        "schema_version": "1.2.0",
+        "store_seq": 1,
+        "run_id": RUN_ID,
+        "type": "budget.tick",
+        "occurred_at": format!("{}T10:00:00.000Z", hutch_tui::api::today_utc()),
+        "source": {"kind": "provider", "ref": "proofcloud", "seq": 1, "direction": "in"},
+        "payload": {
+            "bot_id": "default",
+            "cost": {
+                "computed_usd": 0.000004,
+                "priced_tokens": 10,
+                "unpriced_tokens": 0,
+                "pricing_available": true,
+                "basis": "hutch_computed"
+            }
+        }
+    });
+    write_store_records(app_data, &[tick]);
+    app.refresh_spend_store_records();
+    app.open_spend_overlay();
+    let spend = text(&ui::render(app, 120, 40));
+    assert!(spend.contains("Private runs · cost only"), "{spend}");
+    assert!(
+        spend.contains("private-100-77") || spend.contains("77 "),
+        "{spend}"
+    );
+    assert!(spend.contains("Today: $0.000004"), "{spend}");
+    assert!(!spend.contains(SECRET), "{spend}");
+}
+
+#[test]
+fn private_run_parks_refuses_class_approves_and_finishes() {
+    let (mut app, rx, _app_data) = started_private_app();
+    let parked = park_private_approval(&mut app, &rx);
+    assert_class_refused(&mut app, &rx, &parked);
+    approve_once_and_finish(&mut app, &rx, parked);
+}
+
+#[test]
+fn closing_private_chat_leaves_nothing_and_spend_shows_cost_only() {
+    let (mut app, rx, app_data) = started_private_app();
+    let parked = park_private_approval(&mut app, &rx);
+    assert_class_refused(&mut app, &rx, &parked);
+    approve_once_and_finish(&mut app, &rx, parked);
+    close_and_check_clean(&mut app, &rx);
+    write_tick_and_check_spend(&mut app, &app_data);
+}

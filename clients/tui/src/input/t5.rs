@@ -96,6 +96,19 @@ impl App {
             6 => self.set_notice(
                 "desktop action: delete everything runs in the desktop Settings (Tauri); no channel route",
             ),
+            7 => self.toggle_performance_mode(),
+            8 => {
+                let detected = crate::work::motion::detect_reduced_motion();
+                self.set_reduced_motion(detected);
+                let word = if detected { "on" } else { "off" };
+                self.set_notice(format!(
+                    "Reduced motion: {word} · system signal (HUTCH_TUI_REDUCED_MOTION or OS check)"
+                ));
+            }
+            9 => self.set_notice(
+                "unavailable: desktop-shared motion has no desktop or daemon store in this build",
+            ),
+            10 => self.toggle_density(),
             _ => {}
         }
     }

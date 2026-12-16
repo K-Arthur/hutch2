@@ -55,7 +55,17 @@ fn spend_lines(
     let after = spend_after(view, width);
     let reserve = before.len() + after.len();
     let rows_h = height.saturating_sub(reserve).max(1);
-    let run_lines = run_rows(&view.runs, width);
+    let mut run_lines = run_rows(&view.runs, width);
+    if !view.private_runs.is_empty() {
+        let mut heading = Line::new();
+        push_span(
+            &mut heading,
+            "Private runs · cost only (from budget.tick, no content)".to_string(),
+            Style::new().fg(Role::Secondary).bold(),
+        );
+        run_lines.push(heading);
+        run_lines.extend(run_rows(&view.private_runs, width));
+    }
     let selected_start = scroll.min(run_lines.len().saturating_sub(rows_h));
     let mut lines = before;
     if run_lines.is_empty() {

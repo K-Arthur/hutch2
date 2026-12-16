@@ -1,8 +1,9 @@
 use crate::app::App;
-use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span};
+use crate::cell::{CellBuffer, Line, Style, draw_line, push_span};
 use crate::theme::Role;
 use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
+use crate::ui::settings_common::{label_line, on_off, row_style, tint_selected};
 use crate::ui::t5_common::{draw_header, keep_visible, section_header, settings_tabs, wrapped};
 
 const HINTS: [(&str, &str); 5] = [
@@ -13,8 +14,8 @@ const HINTS: [(&str, &str); 5] = [
     ("esc", "back"),
 ];
 
-struct Entry {
-    line: Line,
+pub(crate) struct Entry {
+    pub line: Line,
 }
 
 struct Built {
@@ -114,10 +115,16 @@ fn build_entries(app: &App, width: usize) -> Built {
         6,
         row_desktop_action(app, width, 6),
     );
+    crate::ui::settings_motion::push_motion_rows(&mut entries, &mut ranges, app, width);
     Built { entries, ranges }
 }
 
-fn push_row(entries: &mut Vec<Entry>, ranges: &mut [(usize, usize)], row: usize, lines: Vec<Line>) {
+pub(crate) fn push_row(
+    entries: &mut Vec<Entry>,
+    ranges: &mut [(usize, usize)],
+    row: usize,
+    lines: Vec<Line>,
+) {
     let start = entries.len();
     for line in lines {
         entries.push(Entry { line });
@@ -268,10 +275,6 @@ fn row_batch(app: &App, width: usize) -> Vec<Line> {
     lines
 }
 
-fn on_off(value: bool) -> &'static str {
-    if value { "on" } else { "off" }
-}
-
 fn row_unavailable(app: &App, width: usize, row: usize) -> Vec<Line> {
     let selected = app.work.settings_selected == row;
     let (label, value, detail) = if row == 2 {
@@ -326,63 +329,4 @@ fn row_desktop_action(app: &App, width: usize, row: usize) -> Vec<Line> {
         lines.push(tint_selected(line, selected));
     }
     lines
-}
-
-fn label_line(label: &str, right: &str, selected: bool, width: usize) -> Line {
-    let base = row_style(selected, Role::Panel);
-    let mut line = Line::new();
-    push_span(&mut line, if selected { "> " } else { "  " }, base);
-    push_span(&mut line, label.to_string(), base.bold());
-    let used = line_width(&line);
-    if used + 2 + right.chars().count() <= width {
-        push_span(
-            &mut line,
-            " ".repeat(width - used - right.chars().count()),
-            base,
-        );
-        push_span(&mut line, right, base);
-    } else {
-        push_span(&mut line, format!("  {right}"), base);
-    }
-    fit_line(&line, width)
-}
-
-fn row_style(selected: bool, panel: Role) -> Style {
-    if selected {
-        Style::new().fg(Role::Text).bg(Role::Selection).bold()
-    } else {
-        Style::new().fg(Role::Secondary).bg(panel)
-    }
-}
-
-fn tint_selected(mut line: Line, selected: bool) -> Line {
-    if !selected {
-        for span in &mut line {
-            span.style = Style::new()
-                .fg(span.style.fg)
-                .bg(Role::Panel)
-                .bold_if(span.style.bold);
-        }
-    } else {
-        for span in &mut line {
-            span.style = Style::new()
-                .fg(Role::Text)
-                .bg(Role::Selection)
-                .bold_if(span.style.bold);
-        }
-    }
-    line
-}
-
-trait BoldIf {
-    fn bold_if(self, bold: bool) -> Self;
-}
-
-impl BoldIf for Style {
-    fn bold_if(mut self, bold: bool) -> Self {
-        if bold {
-            self = self.bold();
-        }
-        self
-    }
 }
