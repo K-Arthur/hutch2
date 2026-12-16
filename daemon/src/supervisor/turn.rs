@@ -26,6 +26,14 @@ impl Supervisor {
     }
 
     pub fn cancel_run(&self, run_id: &str) -> Result<(), SupervisorError> {
+        if self
+            .coding_cancel(run_id)
+            .map_err(|error| SupervisorError::Coding {
+                message: error.message,
+            })?
+        {
+            return Ok(());
+        }
         cancel(&self.shared, run_id)
     }
 

@@ -5,6 +5,7 @@
 mod automation;
 mod bots;
 mod caps;
+mod coding;
 mod http;
 mod hub;
 mod ingest;

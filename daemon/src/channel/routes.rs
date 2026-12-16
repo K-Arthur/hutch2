@@ -41,6 +41,9 @@ pub(crate) fn route(
     if let Some(result) = super::provider::extension_route(state, request, stream, &parts) {
         return result;
     }
+    if let Some(result) = super::coding::route(state, request, stream, &parts) {
+        return result;
+    }
     if parts.len() == 2 && parts[0] == "v1" && parts[1] == "runs" {
         return match request.method.as_str() {
             "GET" => runs_list(state, request, stream),
