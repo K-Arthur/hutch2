@@ -72,9 +72,16 @@ export function renderSidebar(state) {
         <summary class="icon-button" aria-label="New chat options">${icon("chev", "xs")}</summary>
         <div class="menu-panel">
           <button class="menu-item" type="button" data-action="new-chat">New chat</button>
-          <span class="menu-item disabled" aria-disabled="true">Private chat - arrives with S2.11</span>
+          <button class="menu-item" type="button" data-action="new-private-chat">Private chat</button>
         </div>
       </details>
+    </div>
+    <div class="new-chat-private">
+      <button class="private-switch" type="button" role="switch" aria-checked="${state.privateNewChat ? "true" : "false"}" data-action="toggle-private-new" aria-label="Start the next new chat as private">
+        <span class="private-switch-track" aria-hidden="true"><span class="private-switch-thumb"></span></span>
+        <span>Private</span>
+      </button>
+      <span class="private-switch-hint">not saved</span>
     </div>
     <nav class="primary-nav" aria-label="Chats" data-nav>${rows}</nav>
     <div class="chat-scroll" data-chat-list>${list}</div>
@@ -122,6 +129,9 @@ export function renderTopbar(state) {
       )}<span>${escapeHtml(chat.assistant_name)}</span></span>`;
       link = `<a class="topbar-link" href="#/chat/main">Opened from your main chat</a>`;
     }
+  } else if (route.name === "private") {
+    title = `Private chat <span class="crumb-sep">/</span> not saved`;
+    chip = `<span class="topbar-chip" data-topbar-private>Private, not saved</span>`;
   } else if (route.name === "file") {
     title = `Files <span class="crumb-sep">/</span> ${escapeHtml(data?.file?.file?.name || "File")}`;
   } else if (route.name === "memory") {

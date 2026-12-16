@@ -15,7 +15,13 @@ pub fn build_view(client: &DaemonClient, app_data: &Path) -> Result<Value, Strin
     let approvals = client
         .request_problem("GET", "/v1/approvals", None, APPROVALS_TIMEOUT)
         .map_err(|problem| problem.text())?;
-    let list = approvals.as_array().cloned().unwrap_or_default();
+    let list: Vec<Value> = approvals
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|approval| !private_run(approval))
+        .collect();
     let rules = client
         .request_problem("GET", "/v1/standing-rules", None, DETAIL_TIMEOUT)
         .ok();
@@ -46,6 +52,13 @@ pub fn build_view(client: &DaemonClient, app_data: &Path) -> Result<Value, Strin
         "settings": settings::to_json(&settings, &settings_path),
         "regret": regret,
     }))
+}
+
+fn private_run(approval: &Value) -> bool {
+    approval
+        .get("run_id")
+        .and_then(Value::as_str)
+        .is_some_and(|run_id| run_id.starts_with("private-"))
 }
 
 fn fetch_details(client: &DaemonClient, list: &[Value]) -> HashMap<String, Option<Value>> {

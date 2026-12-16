@@ -107,7 +107,7 @@ function composer(chat, daemon, down, busy) {
 }
 
 export function renderChat(data) {
-  const { chat, chats, daemon, approvals, approvalNotices = {}, brief = null } = data;
+  const { chat, chats, daemon, approvals, approvalNotices = {}, brief = null, privateNotice = "" } = data;
   const messages = chat.messages
     .map((message) => renderMessage(message, chat, chats, daemon, approvals))
     .join("");
@@ -121,6 +121,7 @@ export function renderChat(data) {
     <div class="chat-thread">
       <div class="chat-column">
         <div class="chat-date">Today</div>
+        ${privateNotice ? `<p class="private-closed-notice" data-private-closed-notice role="status">${escapeHtml(privateNotice)}</p>` : ""}
         ${briefSlot}
         ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
         <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>

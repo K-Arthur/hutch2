@@ -368,6 +368,57 @@ Evidence: `design/evidence/tasks-deliverables.json` and
 `design/evidence/first-frame-s2.10.md`. The first-frame numbers are reported
 under S0.8 obligation 3, never waived.
 
+## Private chat surface (S2.11)
+
+New chat carries a Private switch under its button, and the new-chat options
+menu also has a Private chat entry. Turning the switch on makes the next New
+chat open `#/private`, which is a live-only screen framed with a dashed outline
+and a "Private, not saved" label that stays visible in empty, streaming, parked
+approval, finished and compact-window states. Closing it, navigating away or
+reloading discards the view; nothing is written to the chat list, history,
+search, Activity, the morning brief or Feed.
+
+The model panel reads `GET /v1/private/model?bot_id=...&provider=...&model=...`
+for every model choice. A cloud model shows the daemon's warning naming the
+provider before anything can be sent; a local model shows "A model on this
+computer is the only fully private option" and no cloud warning. No send is
+possible until the preview for the current provider and model is shown, and a
+preview failure blocks sending with its reason shown. Changing the model
+mid-chat (when no run is active) re-runs the preview and shows the appropriate
+warning again. When the daemon answers `private_model_required`, the screen
+says a model must be chosen first and offers the configured provider/model
+picker; it never picks a default or falls back to a saved run. The pin guard
+also rejects empty provider/model values before calling the channel.
+
+A parked private action renders through the existing S2.4 approval card and
+decision lifecycle. The card states that approve class is refused in a private
+chat (`private_approval_class_not_supported`, because a standing rule would
+outlive the run) instead of offering a control that cannot work; approve once
+and deny work normally. Private approvals never enter the global approvals
+inbox, brief, Feed or presence snapshot. The run header shows cost so far from
+the daemon's run view (unknown is shown as unknown, never zero); the desktop
+spend dashboard still aggregates `/v1/runs` details and therefore shows no
+private figure in this slice, per Kevin's December 16, 2026 ruling. The
+daemon-side proof is the single `budget.tick` record with no content that a
+closed private run leaves in the transcript store.
+
+A reload mid-chat starts the private screen empty and says that nothing is
+restored, because private live events are memory-only. Reconnect notices say
+the same while the stream retries. The close notice tells the user the
+conversation was discarded, only the cost record remains as budget ticks with
+no content, and the spend dashboard shows no private figure in this build.
+
+```sh
+python3 clients/desktop/tools/check_private_chat.py
+python3 clients/desktop/tools/measure_private_first_frame.py
+```
+
+Evidence: `design/evidence/private-chat.json`,
+`design/evidence/private-chat/*.png` (empty, cloud warning, compact window,
+local model, streaming, parked approval, refused approve class, finished,
+reload empty, preview unavailable) and
+`design/evidence/first-frame-s2.11.md`.
+
 ## Checks
 
 ```sh

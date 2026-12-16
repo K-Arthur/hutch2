@@ -4,6 +4,7 @@ mod brief;
 mod channel;
 mod channel_jobs;
 mod commands;
+mod commands_private;
 mod commands_run;
 mod commands_settings;
 mod commands_spend;
@@ -156,6 +157,12 @@ macro_rules! build_hutch_app {
                 commands_run::subscribe_run,
                 commands_run::unsubscribe_run,
                 commands_run::selftest_drop_run_stream,
+                commands_private::private_model_preview,
+                commands_private::private_model_options,
+                commands_private::private_create_run,
+                commands_private::private_approvals,
+                selftest::selftest_marker,
+                selftest::selftest_resize_window,
                 presence::presence_snapshot,
                 commands_spend::spend_view,
                 commands_spend::set_caps,

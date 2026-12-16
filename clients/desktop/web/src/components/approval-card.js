@@ -159,6 +159,7 @@ class HutchApprovalCard extends HutchElement {
     "expires", "recommendation", "reason", "details", "approval-id",
     "variant", "why", "why-missing", "consequence", "consequence-missing",
     "cost-missing", "cost-unknown-label", "what-missing", "options", "state", "notice", "practice",
+    "private-chat",
   ];
 
   connectedCallback() {
@@ -179,7 +180,7 @@ class HutchApprovalCard extends HutchElement {
       if (!this.pending()) return;
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
-        this.decide("approve_class");
+        if (!this.privateCard()) this.decide("approve_class");
       } else if (event.key === "Enter") {
         event.preventDefault();
         this.decide("approve_once");
@@ -199,8 +200,13 @@ class HutchApprovalCard extends HutchElement {
     return !state || state === "pending";
   }
 
+  privateCard() {
+    return this.hasAttribute("private-chat");
+  }
+
   decide(decision) {
     if (!this.pending()) return;
+    if (this.privateCard() && decision === "approve_class") return;
     if (this.inbox() && !["approve_once", "approve_class", "deny"].includes(decision)) return;
     const message = (this.inbox() ? INBOX_MESSAGES : MESSAGES)[decision];
     if (!message) return;
@@ -266,14 +272,23 @@ class HutchApprovalCard extends HutchElement {
   }
 
   inboxActions(title) {
+    const safeTitle = escapeHtml(title);
+    if (this.privateCard()) {
+      return `<span class="decision"><hutch-button kind="primary" size="md"
+      aria-label="Approve once: ${safeTitle}"
+      data-decision="approve_once">Approve once</hutch-button><hutch-kbd>↵</hutch-kbd></span>
+    <span class="decision"><hutch-button kind="ghost" size="md"
+      aria-label="Deny: ${safeTitle}"
+      data-decision="deny">Deny</hutch-button><hutch-kbd>esc</hutch-kbd></span>`;
+    }
     return `<span class="decision"><hutch-button kind="primary" size="md"
-      aria-label="Approve once: ${escapeHtml(title)}"
+      aria-label="Approve once: ${safeTitle}"
       data-decision="approve_once">Approve once</hutch-button><hutch-kbd>↵</hutch-kbd></span>
     <span class="decision"><hutch-button kind="secondary" size="md"
-      aria-label="Approve class: ${escapeHtml(title)}"
+      aria-label="Approve class: ${safeTitle}"
       data-decision="approve_class">Approve class</hutch-button><hutch-kbd>⌘↵</hutch-kbd></span>
     <span class="decision"><hutch-button kind="ghost" size="md"
-      aria-label="Deny: ${escapeHtml(title)}"
+      aria-label="Deny: ${safeTitle}"
       data-decision="deny">Deny</hutch-button><hutch-kbd>esc</hutch-kbd></span>`;
   }
 
@@ -294,6 +309,7 @@ class HutchApprovalCard extends HutchElement {
     const state = this.getAttribute("state") || "pending";
     const notice = this.getAttribute("notice") || "";
     const practice = this.hasAttribute("practice");
+    const privateCard = this.privateCard();
     const costHtml = costKnown
       ? `<span class="cost-value">${escapeHtml(cost)}</span>`
       : `<span class="${costMissing ? "cost-missing" : "cost-unknown"}"${costMissing ? ' data-missing="true"' : ""}>${escapeHtml(unknownLabel)}</span>`;
@@ -308,6 +324,9 @@ class HutchApprovalCard extends HutchElement {
     const decisions = !this.pending()
       ? `<div class="settled" data-state="${escapeHtml(state)}">${escapeHtml(SETTLED_WORDS[state] || `${state} — settled.`)}</div>`
       : `<div class="decisions">${inbox ? this.inboxActions(title) : this.defaultActions(target)}</div>`;
+    const privateNote = privateCard && this.pending()
+      ? `<p class="notice private-refusal" data-private-class-refusal role="note">Approve class is refused in a private chat: <strong>private_approval_class_not_supported</strong>. A standing rule would outlive the run; approve once or deny. Approval content is dropped when the run ends.</p>`
+      : "";
     this.shadowRoot.innerHTML = `
       <section class="card" role="group" aria-labelledby="approval-title"
         aria-describedby="${describedBy}">
@@ -334,6 +353,7 @@ class HutchApprovalCard extends HutchElement {
           ${this.recommendationHtml()}
         </div>
         <div class="cost-row" id="approval-cost">${costHtml}<span class="expiry">${escapeHtml(expires)}</span></div>
+        ${privateNote}
         ${notice ? `<p class="notice" role="alert" data-notice>${escapeHtml(notice)}</p>` : ""}
         ${decisions}
         <p class="sr-only" role="status" aria-live="polite"></p>

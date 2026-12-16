@@ -63,14 +63,21 @@ const styles = `
   .send:disabled:hover { filter: none; }
   textarea:disabled { color: var(--color-text-tertiary); cursor: default; }
   .dot { width: var(--mode-dot-size); height: var(--mode-dot-size); border-radius: 50%; background: var(--color-success); flex: none; }
+  :host([private]) .private-hide { display: none; }
+  :host([private]) .sep.private-hide { display: none; }
 `;
 
 class HutchComposer extends HutchElement {
   static sheet = makeSheet(styles);
-  static observedAttributes = ["assistant", "model", "mode", "cap", "resident", "state", "state-label", "placeholder", "disabled"];
+  static observedAttributes = ["assistant", "model", "mode", "cap", "resident", "state", "state-label", "placeholder", "disabled", "private"];
 
   connectedCallback() {
     super.connectedCallback();
+    this.draftValue ??= "";
+    this.addEventListener("input", (event) => {
+      const area = event.composedPath().find((node) => node?.tagName === "TEXTAREA");
+      if (area) this.draftValue = area.value;
+    });
     this.addEventListener("click", (event) => {
       const path = event.composedPath();
       const attach = path.find((node) => node?.dataset?.attach !== undefined);
@@ -102,6 +109,13 @@ class HutchComposer extends HutchElement {
     const live = this.shadowRoot.querySelector('[role="status"]');
     if (live) live.textContent = "Message sent.";
     area.value = "";
+    this.draftValue = "";
+  }
+
+  setText(text) {
+    this.draftValue = String(text ?? "");
+    const area = this.shadowRoot.querySelector("textarea");
+    if (area) area.value = this.draftValue;
   }
 
   render() {
@@ -112,10 +126,15 @@ class HutchComposer extends HutchElement {
     const resident = this.getAttribute("resident") || "capsule";
     const state = this.getAttribute("state") || "idle";
     const stateLabel = this.getAttribute("state-label") || "";
-    const placeholder = this.getAttribute("placeholder") || `Ask ${assistant} for something, or reply…`;
+    const privateMode = this.hasAttribute("private");
+    const placeholder =
+      this.getAttribute("placeholder") ||
+      (privateMode ? "Private message (not saved)" : `Ask ${assistant} for something, or reply…`);
     const disabled = this.hasAttribute("disabled");
     const off = disabled ? "disabled" : "";
     const label = escapeHtml(`Message ${assistant}`);
+    const draft = this.shadowRoot.querySelector("textarea")?.value ?? this.draftValue ?? "";
+    const hide = privateMode ? " private-hide" : "";
     this.shadowRoot.innerHTML = `
       <form class="composer" aria-label="Composer">
         <slot></slot>
@@ -123,29 +142,32 @@ class HutchComposer extends HutchElement {
         <textarea id="composer-input" rows="1" placeholder="${escapeHtml(placeholder)}"
           aria-label="${label}" ${off}></textarea>
         <div class="controls">
-          <button class="icon-btn" type="button" data-attach aria-label="Attach a file" ${off}><hutch-icon name="paperclip" size="sm"></hutch-icon></button>
-          <span class="sep" aria-hidden="true"></span>
-          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Assistant: ${escapeHtml(assistant)}" ${off}>
+          <button class="icon-btn${hide}" type="button" data-attach aria-label="Attach a file" ${off}><hutch-icon name="paperclip" size="sm"></hutch-icon></button>
+          <span class="sep${hide}" aria-hidden="true"></span>
+          <button class="menu-btn${hide}" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Assistant: ${escapeHtml(assistant)}" ${off}>
             <hutch-avatar resident="${escapeHtml(resident)}" state="${escapeHtml(state)}"${
               stateLabel ? ` state-label="${escapeHtml(stateLabel)}"` : ""
             } size="xs" compact label="${escapeHtml(assistant)}"></hutch-avatar>
             ${escapeHtml(assistant)}<hutch-icon name="chev" size="xs"></hutch-icon>
           </button>
-          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Model: ${escapeHtml(model)}" ${off}>
-            <hutch-icon name="cloud" size="xs"></hutch-icon>${escapeHtml(model)}<hutch-icon name="chev" size="xs"></hutch-icon>
+          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="${privateMode ? "Private model" : "Model"}: ${escapeHtml(model)}" ${off}>
+            <hutch-icon name="${privateMode ? "lock" : "cloud"}" size="xs"></hutch-icon>${escapeHtml(model)}${privateMode ? "" : `<hutch-icon name="chev" size="xs"></hutch-icon>`}
           </button>
-          <button class="menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Mode: ${escapeHtml(mode)}" ${off}>
+          <button class="menu-btn${hide}" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Mode: ${escapeHtml(mode)}" ${off}>
             <span class="dot" aria-hidden="true"></span>${escapeHtml(mode)}<hutch-icon name="chev" size="xs"></hutch-icon>
           </button>
           <span class="spacer"></span>
           <span class="cap" id="composer-cap">${escapeHtml(cap)}</span>
-          <button class="icon-btn" type="button" aria-label="Voice input" ${off}><hutch-icon name="mic" size="sm"></hutch-icon></button>
-          <button class="send" type="button" aria-label="Send message" aria-describedby="composer-cap" ${off}>
+          <button class="icon-btn${hide}" type="button" aria-label="Voice input" ${off}><hutch-icon name="mic" size="sm"></hutch-icon></button>
+          <button class="send" type="button" aria-label="${privateMode ? "Send private message" : "Send message"}" aria-describedby="composer-cap" ${off}>
             <hutch-icon name="arrowUp" size="sm"></hutch-icon>
           </button>
         </div>
         <p role="status" aria-live="polite" class="sr-only"></p>
       </form>`;
+    const area = this.shadowRoot.querySelector("textarea");
+    if (area) area.value = draft;
+    this.draftValue = draft;
   }
 }
 

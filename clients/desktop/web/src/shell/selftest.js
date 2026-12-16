@@ -16,6 +16,12 @@ import {
 import { channelsTest } from "./selftest-channels.js";
 import { tasksTest, deliverableExportTest } from "./selftest-tasks.js";
 import { briefDaemonDownTest, briefNotReadyTest, briefTest } from "./selftest-brief.js";
+import {
+  privateChatTest,
+  privateReloadSourceTest,
+  privateReloadTest,
+  privateUnavailableTest,
+} from "./selftest-private.js";
 
 const DELAY = 50;
 
@@ -237,6 +243,10 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "brief") details = await briefTest(ctx.api, steps);
     else if (mode.name === "brief-not-ready") details = await briefNotReadyTest(ctx.api, steps);
     else if (mode.name === "brief-daemon-down") details = await briefDaemonDownTest(ctx.api, mode, steps);
+    else if (mode.name === "private-chat") details = await privateChatTest(ctx.api, ctx, steps);
+    else if (mode.name === "private-reload-source") details = await privateReloadSourceTest(ctx.api, ctx, steps);
+    else if (mode.name === "private-reload") details = await privateReloadTest(ctx.api, ctx, steps);
+    else if (mode.name === "private-unavailable") details = await privateUnavailableTest(ctx.api, ctx, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {

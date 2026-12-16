@@ -45,6 +45,14 @@ export const api = {
   daemonStart: () => invoke("daemon_start"),
   daemonStop: () => invoke("daemon_stop"),
   createRun: (assistantId, prompt) => invoke("create_run", { assistantId, prompt }),
+  privateModelPreview: ({ botId = "default", provider = null, model = null } = {}) =>
+    invoke("private_model_preview", { botId, provider, model }),
+  privateModelOptions: () => invoke("private_model_options"),
+  privateCreateRun: (assistantId, prompt, provider, model) =>
+    invoke("private_create_run", { assistantId, prompt, provider, model }),
+  privateApprovals: (runId) => invoke("private_approvals", { runId }),
+  selftestMarker: (name) => invoke("selftest_marker", { name }),
+  selftestResize: (width, height) => invoke("selftest_resize_window", { width, height }),
   cancelRun: (runId) => invoke("cancel_run", { runId }),
   decideApproval: (approvalId, decision) =>
     invoke("decide_approval", { approvalId, decision }),

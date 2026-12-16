@@ -8,6 +8,8 @@ export function parseHash(hash = window.location.hash) {
   switch (head) {
     case "chat":
       return { name: "chat", id: rest[0] || "main", query };
+    case "private":
+      return { name: "private", query };
     case "feed":
       return { name: "feed", query };
     case "approvals":
@@ -75,6 +77,8 @@ export function routeLabel(route, data) {
   switch (route.name) {
     case "chat":
       return data?.chat?.summary?.title || (route.id === "main" ? "Hutch" : "Chat");
+    case "private":
+      return "Private chat, not saved";
     case "feed":
       return "Feed";
     case "approvals":
