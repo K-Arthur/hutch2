@@ -10,19 +10,19 @@
  ○ Idle                  idle│
  ✓ Scout                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
  ◐ Waiting     waiting on you│  │TODAY                                                                               │
- ● Working            working│  │> ✓ Hutch · Main chat · 05:53 · 1 run · cost unknown                                │
- CHATS                       │  │  ◐ Waiting · waiting work · 05:53 · 1 run · cost unknown                           │
-   Main chat                 │  │  ✕ Failed · failed work · 05:53 · 1 run · cost unknown                             │
-   Job · waiting work        │  │  ✓ Done · finished work · 05:53 · 1 run · cost unknown                             │
-   Job · failed work         │  │  ● Working · work in progress · 05:53 · 1 run · cost unknown                       │
-   Job · finished work       │  │  ✓ Scout · receipts cleanup · 05:53 · 1 run · cost unknown                         │
+ ● Working            working│  │> ✓ Hutch · Main chat · 05:58 · 1 run · cost unknown                                │
+ CHATS                       │  │  ◐ Waiting · waiting work · 05:58 · 1 run · cost unknown                           │
+   Main chat                 │  │  ✕ Failed · failed work · 05:58 · 1 run · cost unknown                             │
+   Job · waiting work        │  │  ✓ Done · finished work · 05:58 · 1 run · cost unknown                             │
+   Job · failed work         │  │  ● Working · work in progress · 05:58 · 1 run · cost unknown                       │
+   Job · finished work       │  │  ✓ Scout · receipts cleanup · 05:58 · 1 run · cost unknown                         │
  THIS CHAT                   │  │                                                                                    │
  model claude-haiku-4.5      │  │                                                                                    │
  provider openrouter         │  │                                                                                    │
  today unknown               │  │                                                                                    │
  workspace                   │  │                                                                                    │
- /tmp/hutch-t3-live-1317398-1│  │                                                                                    │
- 797400384082/workspace      │  │                                                                                    │
+ /tmp/hutch-t3-live-1325039-1│  │                                                                                    │
+ 797400714197/workspace      │  │                                                                                    │
                              │  │                                                                                    │
                              │  │                                                                                    │
                              │  │                                                                                    │

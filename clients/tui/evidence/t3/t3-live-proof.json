@@ -1,6 +1,6 @@
 {
-  "app_data": "/tmp/hutch-t3-live-1317398-1797400384082",
-  "events_path": "/tmp/hutch-t3-live-1317398-1797400384082/transcript/events.jsonl",
+  "app_data": "/tmp/hutch-t3-live-1325039-1797400714197",
+  "events_path": "/tmp/hutch-t3-live-1325039-1797400714197/transcript/events.jsonl",
   "independent_presence": {
     "default": "done",
     "idle-bot": "idle",

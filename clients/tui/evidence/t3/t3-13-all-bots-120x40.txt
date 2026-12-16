@@ -21,8 +21,8 @@
  provider openrouter         │  └───────┘  run working · working · cost u…
  today unknown               │
  workspace                   │  ACTIVITY · 6 run(s) across bots  state and cost from the store, never guessed
- /tmp/hutch-t3-live-1317398-1│  > ◐ waiting on you · approval waiting · Waiting · run waiting · waiting work · cost u…
- 797400384082/workspace      │    ✕ failed · Failed · run failed · failed work · cost unknown
+ /tmp/hutch-t3-live-1325039-1│  > ◐ waiting on you · approval waiting · Waiting · run waiting · waiting work · cost u…
+ 797400714197/workspace      │    ✕ failed · Failed · run failed · failed work · cost unknown
                              │    ✓ completed · Done · run done · finished work · cost unknown
                              │    ● working · Working · run working · work in progress · cost unknown
                              │    ✓ completed · Scout · run handoff · receipts cleanup · cost unknown

@@ -21,8 +21,8 @@
  provider openrouter         │  ╭────────────────────────────────────────╮  ╭────────────────────────────────────────╮
  today unknown               │  │▄───────▄    Scout                ✓ done│  │╱╲─────╱╲    Waiting    ◐ waiting on you│
  workspace                   │  ││  – –  │  Receipts cleanup and triage  │  ││  ◉ ◉  │  Waiting helper               │
- /tmp/hutch-t3-live-1317398-1│  │▀──┬─┬──▀  model not configured · no pr…│  │╰───────╯  model not configured · no pr…│
- 797400384082/workspace      │  │           memory: this bot + About You…│  │           memory: this bot + About You…│
+ /tmp/hutch-t3-live-1325039-1│  │▀──┬─┬──▀  model not configured · no pr…│  │╰───────╯  model not configured · no pr…│
+ 797400714197/workspace      │  │           memory: this bot + About You…│  │           memory: this bot + About You…│
                              │  ╰────────────────────────────────────────╯  ╰────────────────────────────────────────╯
                              │
                              │  ╭────────────────────────────────────────╮

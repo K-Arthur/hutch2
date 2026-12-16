@@ -22,7 +22,7 @@
  today unknown    │ type in search            search chats, bots, runs and memory                    │               │
  workspace        │ esc                       clear the query; else back                             │               │
  /tmp/hutch-t3-liv│                                                                                  │               │
- 797400384082/work│ Overlays                                                                         │               │
+ 797400714197/work│ Overlays                                                                         │               │
                   │ j / k or arrows           move in lists                                          │               │
                   │ enter                     choose                                                 │               │
                   │ type to filter            palette, switcher, history, search                     │               │

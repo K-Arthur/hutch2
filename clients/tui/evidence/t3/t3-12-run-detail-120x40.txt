@@ -3,7 +3,7 @@
                              │  │Run main  default · morning brief and receipts clea… · ✓ completed · not recorded ·…│
  MAIN                        │  │read from the store, not from memory · completed · stop_reason end_turn             │
  · idle                      │  │TOTAL not recorded · model deepseek-v4-flash · provider openrouter · started        │
- BOTS                        │  │2026-12-16T05:53:04.000Z · ended 2026-12-16T05:53:04.000Z                           │
+ BOTS                        │  │2026-12-16T05:58:34.000Z · ended 2026-12-16T05:58:34.000Z                           │
  ✓ Hutch                 done│  │✓ completed · terminal true                                                         │
  ✓ Done                  done│  ╰────────────────────────────────────────────────────────────────────────────────────╯
  ✕ Failed              failed│  · run.started · started · zeroclaw · run.started · run seq 1 · store #1 · supervisor
@@ -21,8 +21,8 @@
  provider openrouter         │  │                                                                                    │
  today unknown               │  │                                                                                    │
  workspace                   │  │                                                                                    │
- /tmp/hutch-t3-live-1317398-1│  │                                                                                    │
- 797400384082/workspace      │  │                                                                                    │
+ /tmp/hutch-t3-live-1325039-1│  │                                                                                    │
+ 797400714197/workspace      │  │                                                                                    │
                              │  │                                                                                    │
                              │  ╰────────────────────────────────────────────────────────────────────────────────────╯
                              │
