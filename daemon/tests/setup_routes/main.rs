@@ -6,4 +6,5 @@ mod bot;
 mod harness;
 mod local;
 mod state_view;
+mod subscriptions;
 mod workspace;

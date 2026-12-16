@@ -12,6 +12,7 @@ pub mod setup;
 pub mod sha256;
 pub mod skills;
 pub mod store;
+pub mod subscription;
 pub mod supervisor;
 pub mod time;
 pub mod tools;

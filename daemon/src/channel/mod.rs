@@ -20,6 +20,7 @@ mod setup;
 mod skills;
 mod sse;
 mod status;
+mod subscription;
 mod token;
 
 use std::collections::HashMap;
@@ -70,6 +71,7 @@ pub(crate) struct ChannelState {
     pub rule_keys: Mutex<HashMap<String, String>>,
     pub bot_keys: Mutex<HashMap<String, String>>,
     pub cap_writes: Mutex<HashMap<String, crate::json::Json>>,
+    pub subscriptions: crate::subscription::flow::SignInFlow,
     pub stop: AtomicBool,
 }
 
@@ -103,6 +105,7 @@ impl Channel {
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
             cap_writes: Mutex::new(HashMap::new()),
+            subscriptions: crate::subscription::flow::SignInFlow::new(),
             stop: AtomicBool::new(false),
         });
         let workers = crate::channels::spawn(Arc::clone(&state), &app_data)?;
