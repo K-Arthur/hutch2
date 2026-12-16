@@ -144,3 +144,28 @@ any client UI (`clients/`).
   user hand edits outside the app remain untouched.
 - Evidence: `cargo test -p hutch-daemon --test skill_proposals --test
   intent_checker`.
+
+## Spend rollup route (Lane A follow-up)
+
+- `GET /v1/spend` is a C1 **extension route** (C1 has no spend rollup route;
+  contract amendment is friction for the amendments round, contracts/ is
+  untouched). It reads only the transcript store and recomputes from budget
+  ticks on every request, so a daemon restart loses no cached rollup.
+- Response fields mirror the desktop spend groups: `available`, `source`,
+  `provider_grouping`, `totals`, `runs`, `days`, `bots`, `providers` and
+  `action_classes`. Each bucket has `scope`, `scope_id`, `limit_usd`,
+  `remaining_usd`, `spent_usd`, `amount_usd`, `known_subtotal_usd`, `known`,
+  `pricing_available`, `basis`, `priced_tokens`, `unpriced_tokens`,
+  `cost_records` and `unpriced_records`.
+- Private ticks are included in totals/bots/days/providers/action classes by
+  construction and land in `other` for per-class caps (private runs store no
+  `approval.requested`). They never expose a private run id: `runs` carries only
+  run ids with a `run.started` record, and no content/entry fields are returned.
+- Unknown stays unknown: a bucket with any unpriced tick reports `spent_usd`
+  and `amount_usd` as `null`, `pricing_available`/`known` false, the unpriced
+  counts/tokens, and the known priced subtotal in `known_subtotal_usd`; it is
+  never folded into zero. Caps (`policy/spend.rs`), digest (`run_total`) and
+  this route all call the shared `store/spend.rs` aggregation and `Total`
+  arithmetic.
+- Evidence: `cargo test -p hutch-daemon --test spend_route --test private_run`
+  and `cargo test -p hutch-daemon --lib policy::spend`.
