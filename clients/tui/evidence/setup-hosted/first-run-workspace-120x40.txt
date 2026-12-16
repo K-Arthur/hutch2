@@ -1,0 +1,39 @@
+
+
+
+
+                                                      ▄▄████████▄▄
+                                                    ▄██████████████▄
+                                                    ██▀ ▄▄    ▄▄ ▀██
+                                                    ██▄ ▀▀    ▀▀ ▄██
+                                                    ████████████████
+                                                     ███  ████  ███
+                                                      ▀▀   ▀▀   ▀▀
+
+                                                   ▌      ▌    ▌
+                                                   ▙▀▖▌ ▌▀▛▘▞▀▖▙▀▖
+                                                   ▌ ▌▌ ▌ ▌ ▌ ▖▌ ▌▄
+                                                   ▘ ▘▝▘▘ ▝▘▝▀ ▘ ▘▀
+
+                                               FIRST RUN · CONNECT HUTCH
+
+                                     ✓ 1 · Daemon found on this machine (127.0.0.1)
+                                                 ✓ 2 · Connect a model
+                                 connected: openrouter / deepseek/deepseek-v4.1-flash-1017
+                                           ✓ 3 · Choose the workspace folder
+                                    workspace: /tmp/hutch-setup-hosted.ljr1pn/workspace
+                                             ● 4 · Name your main assistant
+                                        type a name below and press enter to create
+
+                  ! workspace set to /tmp/hutch-setup-hosted.ljr1pn/workspace
+
+                 ╭────────────────────────────────────────────────────────────────────────────────────╮
+                 │ > type a name for your assistant▌                                                  │
+                 │ enter create assistant                                                             │
+                 ╰────────────────────────────────────────────────────────────────────────────────────╯
+
+                          esc back · the daemon runs locally; nothing here leaves the machine
+
+
+
+

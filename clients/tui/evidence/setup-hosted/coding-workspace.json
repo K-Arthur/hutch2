@@ -1,0 +1,51 @@
+{
+  "start_status": 201,
+  "run": {
+    "id": "run-1797410800812-1",
+    "session_id": "ses_d81f7af24ffekKz0eUuCncr3YE",
+    "bot_id": "default",
+    "backend": "opencode",
+    "state": "running",
+    "terminal": false,
+    "prompt": "Read note.txt in the workspace and reply with its contents. Do not modify anything.",
+    "model": "deepseek/deepseek-v4.1-flash-1017",
+    "provider": "openrouter",
+    "created_at": "2026-12-16T08:46:43Z",
+    "started_at": "2026-12-16T08:46:43Z",
+    "ended_at": null,
+    "stop_reason": null,
+    "pending_approval_id": null,
+    "event_cursor": 6,
+    "cost": {
+      "known": false,
+      "amount_usd": null,
+      "basis": "unknown"
+    }
+  },
+  "diff_status": 200,
+  "artifact": {
+    "artifact_kind": "coding_diff",
+    "artifact_id": "diff-run-1797410800812-1",
+    "run_id": "run-1797410800812-1",
+    "session_id": "ses_d81f7af24ffekKz0eUuCncr3YE",
+    "bot_id": "default",
+    "chat_id": "setup-workspace-proof",
+    "workspace": "/tmp/hutch-setup-hosted.ljr1pn/workspace",
+    "created_at": "2026-12-16T08:46:47Z",
+    "summary": "The contents of `note.txt`:\n\n```\nROUTE_WORKSPACE\n```",
+    "files": [],
+    "patch": "",
+    "blocked_commands": [],
+    "state": "empty",
+    "resolution": {
+      "artifact_kind": "coding_diff_resolution",
+      "artifact_id": "diff-run-1797410800812-1",
+      "run_id": "run-1797410800812-1",
+      "state": "empty",
+      "applied": [],
+      "not_applied": [],
+      "files": [],
+      "resolved_at": "2026-12-16T08:46:47Z"
+    }
+  }
+}

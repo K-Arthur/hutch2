@@ -1,7 +1,8 @@
 use serde_json::Value;
 
 use crate::model::{
-    BotView, CapsView, DaemonStatus, Problem, ProviderKeys, RunDetail, RunSummary, SpendSummary,
+    BotView, CapsView, ConnectResult, DaemonStatus, Problem, ProviderKeys, RunDetail, RunSummary,
+    SetupView, SpendSummary, WorkspaceResult,
 };
 use crate::work::approval::ApprovalView;
 use crate::work::rules::StandingRule;
@@ -44,6 +45,23 @@ pub enum WorkerCommand {
     },
     RenameBot {
         bot_id: String,
+        name: String,
+    },
+    ConnectProviderKey {
+        provider: String,
+        key: String,
+    },
+    ProbeLocalModel {
+        provider: String,
+    },
+    ConnectLocalModel {
+        provider: String,
+        model: String,
+    },
+    SetWorkspace {
+        path: String,
+    },
+    CreateMainBot {
         name: String,
     },
     RefreshChats,
@@ -110,6 +128,12 @@ pub enum AppEvent {
     RunCancelled(Result<RunSummary, Problem>),
     BotRenamed(Result<BotView, Problem>),
     BotModelUpdated(Result<BotView, Problem>),
+    Setup(Result<SetupView, Problem>),
+    ProviderConnected(Result<ConnectResult, Problem>),
+    LocalProbed(Result<ConnectResult, Problem>),
+    LocalConnected(Result<ConnectResult, Problem>),
+    WorkspaceSet(Result<WorkspaceResult, Problem>),
+    MainBotCreated(Result<BotView, Problem>),
     SseRecord(Value),
     SseState(Value),
     SseError {

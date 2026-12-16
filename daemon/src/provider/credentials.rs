@@ -4,6 +4,10 @@ use std::process::{Command, Stdio};
 pub trait CredentialStore: Send + Sync {
     fn resolve(&self, reference: &str) -> Result<String, String>;
     fn store(&self, reference: &str, secret: &str) -> Result<(), String>;
+    fn remove(&self, reference: &str) -> Result<bool, String> {
+        let _ = reference;
+        Err("this credential store cannot remove credentials".to_string())
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -86,6 +90,48 @@ impl CredentialStore for SystemCredentials {
         }
         Ok(())
     }
+
+    fn remove(&self, reference: &str) -> Result<bool, String> {
+        if reference.starts_with("env:") {
+            return Err(format!(
+                "cannot remove {reference}; environment credentials are supplied by the process"
+            ));
+        }
+        let (service, provider, bot) = parse_keychain_ref(reference)?;
+        let mut command = Command::new("secret-tool");
+        command.args(["clear", "service", &service, "provider", &provider]);
+        if let Some(bot) = &bot {
+            command.args(["bot", bot]);
+        }
+        let status = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|error| format!("secret-tool clear failed for {reference}: {error}"))?;
+        Ok(status.success())
+    }
+}
+
+pub fn keychain_present(reference: &str) -> bool {
+    if let Some(name) = reference.strip_prefix("env:") {
+        return std::env::var(name).is_ok_and(|value| !value.is_empty());
+    }
+    let Ok((service, provider, bot)) = parse_keychain_ref(reference) else {
+        return false;
+    };
+    let mut command = Command::new("secret-tool");
+    command.args(["lookup", "service", &service, "provider", &provider]);
+    if let Some(bot) = &bot {
+        command.args(["bot", bot]);
+    }
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
 }
 
 fn parse_keychain_ref(reference: &str) -> Result<(String, String, Option<String>), String> {
@@ -121,5 +167,11 @@ mod tests {
         );
         assert!(parse_keychain_ref("env:TOKEN").is_err());
         assert!(parse_keychain_ref("keychain:only-service").is_err());
+    }
+
+    #[test]
+    fn keychain_present_reads_env_without_touching_the_keychain() {
+        assert!(keychain_present("env:HOME"));
+        assert!(!keychain_present("env:HUTCH_MISSING_SETUP_CREDENTIAL"));
     }
 }

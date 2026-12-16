@@ -1,6 +1,6 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
-use crate::app::{App, Focus, Overlay, Screen};
+use crate::app::{App, Focus, Overlay, Screen, SetupMode};
 use crate::events::InputEvent;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +35,7 @@ pub enum PaletteAction {
 }
 
 mod chat;
+mod first_run;
 mod navigation_keys;
 mod overlay;
 mod overlay_nav;
@@ -258,33 +259,14 @@ impl App {
     }
 
     fn key_first_run(&mut self, key: KeyEvent, ctrl: bool, alt: bool, _shift: bool) {
-        match key.code {
-            KeyCode::Esc => {
-                self.screen = Screen::Start;
-                self.focus = if self
-                    .status
-                    .as_ref()
-                    .is_some_and(|status| status.needs_start())
-                {
-                    Focus::StartAction
-                } else {
-                    Focus::Composer
-                };
-            }
-            KeyCode::Enter => {
-                if self.can_rename_bot() {
-                    self.dispatch_rename();
-                } else {
-                    self.set_notice(
-                        "blocked: the main bot is implicit until a configured bot exists",
-                    );
-                }
-            }
-            KeyCode::Char(ch) if !ctrl && !alt => self.insert_char(ch),
-            KeyCode::Backspace if self.can_rename_bot() => {
-                self.rename_input.pop();
-            }
-            _ => {}
+        if ctrl || alt {
+            return;
+        }
+        match self.setup_mode {
+            SetupMode::ProviderKey => self.key_setup_provider(key),
+            SetupMode::Local => self.key_setup_local(key),
+            SetupMode::Workspace => self.key_setup_workspace(key),
+            SetupMode::Idle => self.key_setup_idle(key),
         }
     }
 
@@ -313,12 +295,16 @@ impl App {
     fn insert_char(&mut self, ch: char) {
         match self.screen {
             Screen::FirstRun => {
-                if self.can_rename_bot() {
+                if self.can_rename_bot() || self.can_create_bot() {
                     self.rename_input.push(ch);
+                } else if matches!(
+                    self.setup_mode,
+                    SetupMode::ProviderKey | SetupMode::Workspace
+                ) {
+                    self.setup_input.push(ch);
                 } else {
-                    self.set_notice(
-                        "blocked: the main bot is implicit until a configured bot exists",
-                    );
+                    let text = self.setup_missing_text();
+                    self.set_notice(text);
                 }
             }
             Screen::Start | Screen::Chat => {
@@ -358,13 +344,24 @@ impl App {
 
     fn insert_paste(&mut self, text: &str) {
         if self.screen == Screen::FirstRun {
-            if !self.can_rename_bot() {
-                return;
-            }
-            for ch in text.chars() {
-                if !ch.is_control() {
-                    self.rename_input.push(ch);
+            match self.setup_mode {
+                SetupMode::ProviderKey | SetupMode::Workspace => {
+                    for ch in text.chars() {
+                        if !ch.is_control() {
+                            self.setup_input.push(ch);
+                        }
+                    }
                 }
+                SetupMode::Idle => {
+                    if self.can_rename_bot() || self.can_create_bot() {
+                        for ch in text.chars() {
+                            if !ch.is_control() {
+                                self.rename_input.push(ch);
+                            }
+                        }
+                    }
+                }
+                SetupMode::Local => {}
             }
             return;
         }

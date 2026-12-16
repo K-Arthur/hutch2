@@ -32,10 +32,10 @@ pub(crate) fn route(
             _ => not_found(stream, &request.path),
         };
     }
-    if let Some(result) = super::automation::route(state, request, stream, &parts) {
-        return result;
-    }
-    if let Some(result) = lifecycle_route(state, request, stream, &parts) {
+    if let Some(result) = super::automation::route(state, request, stream, &parts)
+        .or_else(|| lifecycle_route(state, request, stream, &parts))
+        .or_else(|| super::setup::route(state, request, stream, &parts))
+    {
         return result;
     }
     if let Some(result) = super::provider::extension_route(state, request, stream, &parts) {

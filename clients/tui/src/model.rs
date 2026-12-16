@@ -3,6 +3,9 @@ use std::fmt;
 
 use serde::Deserialize;
 
+mod setup;
+pub use setup::*;
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 pub struct Problem {
     #[serde(default)]

@@ -19,6 +19,26 @@ pub struct ModelSpec {
     pub tier: Tier,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalModel {
+    pub id: String,
+    pub context_length: Option<u32>,
+    pub state: Option<String>,
+}
+
+pub fn list_local_models(
+    provider: &ProviderInfo,
+    transport: &dyn HttpTransport,
+) -> Result<Vec<LocalModel>, String> {
+    if !provider.kind.is_local() {
+        return Err(format!("provider {} is not a local provider", provider.id));
+    }
+    match provider.kind {
+        ProviderKind::Ollama => local::list_ollama(provider, transport),
+        _ => local::list_other(provider, transport),
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct EndpointRate {
     pub provider_name: String,

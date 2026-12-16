@@ -1,9 +1,11 @@
 use std::sync::mpsc;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use hutch_tui::app::{App, Focus, Overlay, Screen};
+use hutch_tui::app::{App, Focus, Overlay, Screen, SetupMode};
 use hutch_tui::events::{InputEvent, WorkerCommand};
-use hutch_tui::model::{BotView, DaemonStatus, RunSummary};
+use hutch_tui::model::{
+    BotView, DaemonStatus, RunSummary, SetupProvider, SetupView, SetupWorkspace,
+};
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
@@ -121,6 +123,118 @@ fn first_run_esc_backs_out_and_rename_uses_the_bot_channel() {
         }
         _ => panic!("expected RenameBot"),
     }
+}
+
+#[test]
+fn first_run_pastes_a_masked_key_and_switches_provider() {
+    let (mut app, rx) = test_app();
+    app.screen = Screen::FirstRun;
+    app.main_bot = Some(BotView {
+        id: "default".into(),
+        configured: false,
+        name: "Hutch".into(),
+        ..Default::default()
+    });
+    app.setup = Some(SetupView::default());
+    app.handle_input(InputEvent::Key(key(KeyCode::Char('a'))));
+    assert_eq!(app.setup_mode, SetupMode::ProviderKey);
+    for character in "sk-test-123".chars() {
+        app.handle_input(InputEvent::Key(key(KeyCode::Char(character))));
+    }
+    assert_eq!(app.setup_input, "sk-test-123");
+    app.handle_input(InputEvent::Key(key(KeyCode::Tab)));
+    assert_eq!(app.setup_provider_index, 1);
+    assert!(app.setup_input.is_empty());
+    for character in "sk-anthropic".chars() {
+        app.handle_input(InputEvent::Key(key(KeyCode::Char(character))));
+    }
+    app.handle_input(InputEvent::Key(key(KeyCode::Enter)));
+    match rx.try_recv().expect("command") {
+        WorkerCommand::ConnectProviderKey { provider, key } => {
+            assert_eq!(provider, "anthropic");
+            assert_eq!(key, "sk-anthropic");
+        }
+        _ => panic!("expected ConnectProviderKey"),
+    }
+    assert!(app.setup_input.is_empty(), "the key stayed in the input");
+    assert!(
+        app.rename_input.is_empty(),
+        "the key reached the name field"
+    );
+}
+
+#[test]
+fn first_run_sets_a_workspace_and_scans_local_models() {
+    let (mut app, rx) = test_app();
+    app.screen = Screen::FirstRun;
+    app.main_bot = Some(BotView {
+        id: "default".into(),
+        configured: false,
+        name: "Hutch".into(),
+        ..Default::default()
+    });
+    app.setup = Some(SetupView::default());
+    app.handle_input(InputEvent::Key(key(KeyCode::Char('w'))));
+    assert_eq!(app.setup_mode, SetupMode::Workspace);
+    for character in "/home/me/notes".chars() {
+        app.handle_input(InputEvent::Key(key(KeyCode::Char(character))));
+    }
+    app.handle_input(InputEvent::Key(key(KeyCode::Enter)));
+    match rx.try_recv().expect("command") {
+        WorkerCommand::SetWorkspace { path } => assert_eq!(path, "/home/me/notes"),
+        _ => panic!("expected SetWorkspace"),
+    }
+    assert!(app.setup_input.is_empty());
+
+    app.handle_input(InputEvent::Key(key(KeyCode::Char('c'))));
+    assert_eq!(app.setup_mode, SetupMode::Local);
+    match rx.try_recv().expect("command") {
+        WorkerCommand::ProbeLocalModel { provider } => assert_eq!(provider, "ollama"),
+        _ => panic!("expected ProbeLocalModel"),
+    }
+}
+
+#[test]
+fn first_run_creates_the_main_bot_and_starts_the_engine() {
+    let (mut app, rx) = test_app();
+    app.screen = Screen::FirstRun;
+    app.main_bot = Some(BotView {
+        id: "default".into(),
+        configured: false,
+        name: "Hutch".into(),
+        ..Default::default()
+    });
+    app.setup = Some(SetupView {
+        setup_complete: false,
+        provider: SetupProvider {
+            connected: true,
+            provider: Some("ollama".into()),
+            model: Some("tiny:latest".into()),
+            ..Default::default()
+        },
+        workspace: SetupWorkspace {
+            path: Some("/home/me/notes".into()),
+            exists: true,
+        },
+        ..SetupView::default()
+    });
+    for character in "Miles".chars() {
+        app.handle_input(InputEvent::Key(key(KeyCode::Char(character))));
+    }
+    app.handle_input(InputEvent::Key(key(KeyCode::Enter)));
+    match rx.try_recv().expect("command") {
+        WorkerCommand::CreateMainBot { name } => assert_eq!(name, "Miles"),
+        _ => panic!("expected CreateMainBot"),
+    }
+
+    app.status = Some(DaemonStatus {
+        state: "stopped".into(),
+        word: "Engine stopped".into(),
+        intended: "stopped".into(),
+        ..DaemonStatus::default()
+    });
+    app.handle_input(InputEvent::Key(key(KeyCode::Char('s'))));
+    assert!(matches!(rx.try_recv(), Ok(WorkerCommand::StartDaemon)));
 }
 
 #[test]

@@ -1,0 +1,39 @@
+
+
+
+
+                                                      ▄▄████████▄▄
+                                                    ▄██████████████▄
+                                                    ██▀ ▄▄    ▄▄ ▀██
+                                                    ██▄ ▀▀    ▀▀ ▄██
+                                                    ████████████████
+                                                     ███  ████  ███
+                                                      ▀▀   ▀▀   ▀▀
+
+                                                   ▌      ▌    ▌
+                                                   ▙▀▖▌ ▌▀▛▘▞▀▖▙▀▖
+                                                   ▌ ▌▌ ▌ ▌ ▌ ▖▌ ▌▄
+                                                   ▘ ▘▝▘▘ ▝▘▝▀ ▘ ▘▀
+
+                                               FIRST RUN · CONNECT HUTCH
+
+                                     ✓ 1 · Daemon found on this machine (127.0.0.1)
+                                             Engine stopped — press s to start
+                                                 ● 2 · Connect a model
+                                                  a  paste a provider key
+                                 b  sign in with a subscription — no exchange in this build
+                                         c  use a local model (Ollama or LM Studio)
+                                           ○ 3 · Choose the workspace folder
+                                               press w to type a folder path
+                                             ○ 4 · Name your main assistant
+                                   waiting: connect a model and choose a workspace first
+
+                 ╭────────────────────────────────────────────────────────────────────────────────────╮
+                 │ waiting: connect a model and choose a workspace first                              │
+                 ╰────────────────────────────────────────────────────────────────────────────────────╯
+
+                          esc back · the daemon runs locally; nothing here leaves the machine
+
+
+
+

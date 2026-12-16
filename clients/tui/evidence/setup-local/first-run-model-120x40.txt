@@ -1,0 +1,39 @@
+
+
+
+
+
+                                                      ▄▄████████▄▄
+                                                    ▄██████████████▄
+                                                    ██▀ ▄▄    ▄▄ ▀██
+                                                    ██▄ ▀▀    ▀▀ ▄██
+                                                    ████████████████
+                                                     ███  ████  ███
+                                                      ▀▀   ▀▀   ▀▀
+
+                                                   ▌      ▌    ▌
+                                                   ▙▀▖▌ ▌▀▛▘▞▀▖▙▀▖
+                                                   ▌ ▌▌ ▌ ▌ ▌ ▖▌ ▌▄
+                                                   ▘ ▘▝▘▘ ▝▘▝▀ ▘ ▘▀
+
+                                               FIRST RUN · CONNECT HUTCH
+
+                                     ✓ 1 · Daemon found on this machine (127.0.0.1)
+                                                 ✓ 2 · Connect a model
+                                      connected: ollama / llama3.2:3b (local, private)
+                                           ○ 3 · Choose the workspace folder
+                                               press w to type a folder path
+                                             ○ 4 · Name your main assistant
+                                          waiting: choose a workspace folder first
+
+                  ! connected: ollama / llama3.2:3b
+
+                 ╭────────────────────────────────────────────────────────────────────────────────────╮
+                 │ waiting: choose a workspace folder first                                           │
+                 ╰────────────────────────────────────────────────────────────────────────────────────╯
+
+                          esc back · the daemon runs locally; nothing here leaves the machine
+
+
+
+

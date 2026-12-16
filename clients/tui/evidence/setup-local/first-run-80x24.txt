@@ -1,0 +1,23 @@
+ Ollie · main │ ✓ completed                    run $0.0000  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Main chat                                                            Ollie│
+  │Started in Main chat · 2 runs in this chat · session live · run 1 complet…│
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ ✓ Ollie                                                                  │
+  │ [Safety reminder: Do not run destructive commands without asking.]       │
+  │ Unfortunately, we can't deliver the word "READY" to you right now. The   │
+  │ operator decided not to execute this action, so it didn't happen. We'll  │
+  │ just have to respond with a word that's a bit more suitable for the      │
+  │ situation. …                                                             │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+  ! setup complete
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ > Ask Hutch, or give a bot a job…▌                                       │
+  │ enter send shift+enter newline ctrl+k commands / actions esc stop        │
+  ╰──────────────────────────────────────────────────────────────────────────╯

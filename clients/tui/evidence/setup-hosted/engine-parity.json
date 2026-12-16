@@ -1,0 +1,15 @@
+{
+  "channel": {
+    "state": "running",
+    "intended": "running",
+    "pid": 1498327,
+    "log_path": "/tmp/hutch-setup-hosted.ljr1pn/logs/zeroclaw.log"
+  },
+  "desktop": {
+    "state": "running",
+    "intended": "running",
+    "pid": 1498327,
+    "log_path": "/tmp/hutch-setup-hosted.ljr1pn/logs/zeroclaw.log"
+  },
+  "match": true
+}
