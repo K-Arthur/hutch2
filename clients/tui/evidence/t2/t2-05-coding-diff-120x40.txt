@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not configu…  ✓ completed · run 1  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  1 · coding run 1 · completed                                                  │
+ MAIN                        │  │ T2_WRITE_ONE                                                                       │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ✓ Hutch                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ THIS CHAT                   │  │ Tool cards · state order · 1 step(s)  run 1                                        │
+ model not configured        │  │ ✓ ✎ write_file  done                                                               │
+ provider not configured     │  │   notes-one.txt · tool.executed · run seq 6 · store #8 · acp                       │
+ today unknown               │  │                                                                                    │
+ workspace not set           │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ Diff · record-derived (no S1.11 artifact)  enter full diff                         │
+                             │  │ No diff artifact recorded: S1.11's reviewable diff artifact is not on this daemon  │
+                             │  │ build. This block shows what the run's records carry (tool.proposed and            │
+                             │  │ tool.executed), never an invented artifact.                                        │
+                             │  │ notes-one.txt · done · approved (approve_once) ✎ write_file · 1 recorded line(s) · │
+                             │  │ tool.executed · run seq 6 · store #8 · acp                                         │
+                             │  │ · execution receipt receipt-call-2 · executed · tool.executed · run seq 6 · store… │
+                             │  │ · acp                                                                              │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │  j/k scroll diff  enter full diff  esc back to chat  ctrl+. spend

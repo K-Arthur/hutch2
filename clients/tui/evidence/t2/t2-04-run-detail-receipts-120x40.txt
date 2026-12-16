@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not configu…  ✓ completed · run 1  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Run 1                    default · T2_WRITE_ONE · ✓ completed · not recorded · 1 st…│
+ MAIN                        │  │read from the store, not from memory · completed · stop_reason end_turn             │
+ · completed                 │  │TOTAL not recorded · model deepseek/deepseek-v4.1-flash-1017 · provider openrouter ·│
+ BOTS                        │  │started 2026-12-16T03:17:15Z · ended 2026-12-16T03:17:15Z                           │
+ ✓ Hutch                 done│  │✓ completed · terminal true                                                         │
+ THIS CHAT                   │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ model not configured        │  · run.started · started · zeroclaw · run.started · run seq 1 · store #3 · supervisor
+ provider not configured     │  · run.ended · completed · stop_reason end_turn · run.ended · run seq 7 · store #9 · a…
+ today unknown               │
+ workspace not set           │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ Run steps & approvals · 1 tools · 1 approvals  state order · joined to approvals … │
+                             │  │ > ✓ ✎ write write_file · notes-one.txt · approved once               approved once │
+                             │  │   request approval.requested · run seq 3 · store #5 · policy · decision approval.… │
+                             │  │   ✓ ✎ write_file · notes-one.txt                                              done │
+                             │  │   trace tool.executed · run seq 6 · store #8 · acp · approved once by client · re… │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ Receipts · run 1  every action, joined to its decision · every line traced to a s… │
+                             │  │   ✎ receipt-call-2 · execution · executed · notes-one.txt                    03:17 │
+                             │  │   approval hutch-approval-1797391035472-3 · tool_call call-2 · source_form embedd… │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │  j/k move  enter open record  r receipts  tab switch list  v full record  esc back

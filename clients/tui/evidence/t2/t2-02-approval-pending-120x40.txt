@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not co…  ◐ waiting on you · run 1  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  03:17                                                                         │
+ MAIN                        │  │ T2_WRITE_ONE                                                                       │
+ · waiting on you            │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ◐ Hutch       waiting on you│  │ ◐ BATCHED FOR YOUR BRIEF  1 low-risk items · full card one key away                │
+ THIS CHAT                   │  │ > ⧗ ✎ write_file · Write notes-one.txt                  waiting · expires in 02:00 │
+ model not configured        │  │ selected: Write notes-one.txt · write · $0.0000 · Dec 16 · waiting · expires in    │
+ provider not configured     │  │ 02:00                                                                              │
+ today unknown               │  │ Why: park_new_consequential_action — write on an allowlisted path still needs      │
+ workspace not set           │  │ approval                                                                           │
+                             │  │ A approve all  tab next item  a approve once  c approve class  d deny  v view each │
+                             │  │ Regret (30d): No approved decisions in the last 30 days — no regret rate yet ·     │
+                             │  │ approvals later undone, never prompt count                                         │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ◐ Hutch is waiting on you                                                     esc stop
+                             │  ! approval parked · waiting on you
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ● Hutch is working · you can type ahead                                            │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

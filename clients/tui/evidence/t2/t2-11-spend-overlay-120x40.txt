@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not configu…  ✓ completed · run 6  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  03:17                                                                         │
+ MAIN                        │  │ T2_DELETE                                                                          │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Hutch          ╭──────────────────────────────────────────────────────────────────────────────────╮               │
+ THIS CHAT        │ Spend · today                                                                    │               │
+ model not configu│ Today: not recorded · day cap not set                                            │ may           │
+ provider not conf│ Per run · from run detail budget.tick records                                    │s pending;     │
+ today unknown    │ 6 default · completed · T2_DELETE · not recorded                                 │               │
+ workspace not set│ 5 default · completed · T2_WRITE_AFTER_REVOKE · not recorded                     │Dec 16         │
+                  │ 4 default · completed · T2_WRITE_RULE · not recorded                             │ed approval    │
+                  │ 3 default · completed · T2_WRITE_CLASS · not recorded                            │               │
+                  │ 2 default · completed · T2_SEND · not recorded                                   │               │
+                  │ 1 default · completed · T2_WRITE_ONE · not recorded                              │               │
+                  │ Unpriced runs: 6 · shown as unknown · today not recorded — not $0.00             │un seq 6 ·     │
+                  │ Per-run cap: not set   e edit                                                    │               │
+                  │ Per-day cap: not set · not recorded used   e edit                                │               │
+                  │ Computed from run detail records + /v1/policy/caps at read time. Unpriced runs   │───────────────╯
+                  │ are never shown as $0.00.                                                        │───────────────╮
+                  │ e edit caps  j/k scroll  esc close                                               │          done │
+                  │                                                                                  │               │
+                  │                                                                                  │───────────────╯
+                  │                                                                                  │───────────────╮
+                  │                                                                                  │               │
+                  │                                                                                  │               │
+                  │                                                                                  │───────────────╯
+                  │                                                                                  │───────────────╮
+                  │                                                                                  │ree. The       │
+                  │                                                                                  │               │
+                  │                                                                                  │───────────────╯
+                  │                                                                                  │
+                  ╰──────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…                                                  │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

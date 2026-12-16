@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not co…  ◐ waiting on you · run 6  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  03:17                                                                         │
+ MAIN                        │  │ T2_DELETE                                                                          │
+ · waiting on you            │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Hutch                 done│  │ ✕ APPROVE CLASS REFUSED  approval 17 · expires in 02:00                            │
+ THIS CHAT                   │  │ Delete rm -f disposable.txt                                                        │
+ model not configured        │  │ Approve class is refused: delete is a barred class; no standing rule may           │
+ provider not configured     │  │ authorise it. S1.6 returns denied_barred_class and the approval stays pending;     │
+ today unknown               │  │ approve once or deny.                                                              │
+ workspace not set           │  │ barred class · delete · scope command rm -f disposable.txt · expiry Dec 16         │
+                             │  │ Why: park_new_consequential_action — command rm still needs supervised approval    │
+                             │  │ Cost so far $0.0000 · requested 03:17 · expiry Dec 16                              │
+                             │  │ policy record: policy.decision · run seq 2 · store #40 · policy                    │
+                             │  │ request record: approval.requested · run seq 3 · store #41 · policy                │
+                             │  │ a approve once  d deny  v view record  r receipts  esc leave                       │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ◐ Hutch is waiting on you                                                     esc stop
+                             │  ! approval parked · waiting on you
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ● Hutch is working · you can type ahead                                            │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │
