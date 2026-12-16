@@ -11,6 +11,7 @@ mod tools;
 
 pub(crate) struct Ingest {
     store: Arc<Store>,
+    private: Arc<crate::private::PrivateRuns>,
     state: Mutex<IngestState>,
     counter: AtomicU64,
 }
@@ -22,6 +23,7 @@ struct IngestState {
 pub(crate) struct RunBuffer {
     pub run_id: String,
     pub session_id: String,
+    pub private: bool,
     pub chunks: Vec<String>,
     pub proposals: HashMap<String, Proposal>,
     pub consumed_approvals: HashSet<String>,
@@ -39,9 +41,10 @@ pub(crate) struct Proposal {
 }
 
 impl Ingest {
-    pub fn new(store: Arc<Store>) -> Self {
+    pub fn new_with_private(store: Arc<Store>, private: Arc<crate::private::PrivateRuns>) -> Self {
         Self {
             store,
+            private,
             state: Mutex::new(IngestState {
                 runs: HashMap::new(),
             }),
@@ -55,6 +58,7 @@ impl Ingest {
             RunBuffer {
                 run_id: run_id.to_string(),
                 session_id: session_id.to_string(),
+                private: self.private.is_private(run_id),
                 chunks: Vec::new(),
                 proposals: HashMap::new(),
                 consumed_approvals: HashSet::new(),
@@ -98,6 +102,11 @@ impl Ingest {
         let Some(run) = state.runs.get_mut(session) else {
             return;
         };
+        if run.private {
+            let run_id = run.run_id.clone();
+            self.private.push_event(&run_id, message);
+            return;
+        }
         match kind {
             "agent_message_chunk" => {
                 let text = update
@@ -143,6 +152,9 @@ impl Ingest {
         if run.ended {
             return;
         }
+        if private_response(&self.private, run, result) {
+            return;
+        }
         let joined = run.chunks.concat();
         let terminal = result.get("content").and_then(Json::as_str);
         let content = terminal.unwrap_or(joined.as_str()).to_string();
@@ -184,10 +196,21 @@ impl Ingest {
     }
 
     pub(crate) fn append(&self, draft: RecordDraft) -> Result<Json, StoreError> {
+        if draft
+            .run_id
+            .as_deref()
+            .is_some_and(|run_id| self.private.is_private(run_id))
+        {
+            return Ok(Json::Null);
+        }
         self.store.append(draft)
     }
 
     pub(crate) fn unmapped(&self, run_id: &str, reason: &str, raw: &Json) {
+        if self.private.is_private(run_id) {
+            self.private.push_event(run_id, raw);
+            return;
+        }
         if let Err(error) = self
             .store
             .append_unmapped(run_id, "acp", reason, raw.clone())
@@ -239,6 +262,24 @@ impl Ingest {
             Err(poisoned) => poisoned.into_inner(),
         }
     }
+}
+
+fn private_response(
+    private: &crate::private::PrivateRuns,
+    run: &mut RunBuffer,
+    result: &Json,
+) -> bool {
+    if !run.private {
+        return false;
+    }
+    let run_id = run.run_id.clone();
+    let stop_reason = result
+        .get("stopReason")
+        .and_then(Json::as_str)
+        .unwrap_or("error");
+    private.finish_from_stop(&run_id, stop_reason);
+    run.ended = true;
+    true
 }
 
 fn map_stop_reason(reason: &str) -> &'static str {

@@ -212,7 +212,9 @@ fn spawn_reader(
         for line in reader.lines() {
             match line {
                 Ok(line) => {
-                    shared.log.line(stream, &line);
+                    if !shared.private.has_active() {
+                        shared.log.line(stream, &line);
+                    }
                     if stream == "out" {
                         handle_incoming(&shared, &line);
                     }

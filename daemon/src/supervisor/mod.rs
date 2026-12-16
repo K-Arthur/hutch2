@@ -38,6 +38,7 @@ use state::Tracker;
 pub struct PromptTurn {
     pub prompt: String,
     pub bot_id: String,
+    pub private: Option<crate::private::PrivateStart>,
     pub turn: u32,
     pub provider: String,
     pub model: String,
@@ -52,6 +53,7 @@ impl PromptTurn {
         Self {
             prompt: prompt.into(),
             bot_id: "default".to_string(),
+            private: None,
             turn: 1,
             provider: "unconfigured".to_string(),
             model: "unconfigured".to_string(),
@@ -82,6 +84,7 @@ pub struct StopReceipt {
 pub struct Supervisor {
     shared: Arc<runtime::Shared>,
     coding: Arc<CodingLane>,
+    private: Arc<crate::private::PrivateRuns>,
 }
 
 impl Supervisor {
@@ -98,14 +101,7 @@ impl Supervisor {
             }
         })?;
         let installed = install::read_installed(&config.app_data)?;
-        let store = Arc::new(
-            crate::store::Store::open(paths::transcript_path(&config.app_data))
-                .map_err(|error| SupervisorError::Store(error.to_string()))?,
-        );
-        let policy = Arc::new(
-            PolicyGate::open(&config.app_data, Arc::clone(&store))
-                .map_err(SupervisorError::Policy)?,
-        );
+        let (store, private, policy) = open_store_and_policy(&config)?;
         let (proxy, attribution, proxy_base) = match start_proxy(&config, &store) {
             Ok(value) => value,
             Err(error) => return Err(record_proxy_failure(&config, installed, &log, error)),
@@ -131,6 +127,7 @@ impl Supervisor {
             log,
             store,
             policy,
+            Arc::clone(&private),
             proxy_base,
             attribution,
             proxy,
@@ -140,7 +137,15 @@ impl Supervisor {
             runtime::persist_locked(&shared, &mut state);
         }
         lifecycle::spawn_health_thread(Arc::clone(&shared));
-        Ok(Self { shared, coding })
+        Ok(Self {
+            shared,
+            coding,
+            private,
+        })
+    }
+
+    pub fn private_runs(&self) -> Arc<crate::private::PrivateRuns> {
+        Arc::clone(&self.private)
     }
 
     pub fn install(
@@ -265,6 +270,25 @@ impl Supervisor {
     pub(crate) fn coding_cancel(&self, run_id: &str) -> Result<bool, CodingError> {
         self.coding.cancel(run_id)
     }
+}
+
+type Core = (
+    Arc<crate::store::Store>,
+    Arc<crate::private::PrivateRuns>,
+    Arc<PolicyGate>,
+);
+
+fn open_store_and_policy(config: &SupervisorConfig) -> Result<Core, SupervisorError> {
+    let store = Arc::new(
+        crate::store::Store::open(paths::transcript_path(&config.app_data))
+            .map_err(|error| SupervisorError::Store(error.to_string()))?,
+    );
+    let private = Arc::new(crate::private::PrivateRuns::new());
+    let policy = Arc::new(
+        PolicyGate::open_with_private(&config.app_data, Arc::clone(&store), Arc::clone(&private))
+            .map_err(SupervisorError::Policy)?,
+    );
+    Ok((store, private, policy))
 }
 
 fn start_proxy(

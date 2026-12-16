@@ -7,6 +7,7 @@ use std::thread::JoinHandle;
 use crate::provider::Router;
 use crate::provider::credentials::{CredentialStore, SystemCredentials};
 use crate::provider::http::{HttpTransport, SystemHttp};
+use crate::provider::routing::PinnedRoute;
 use crate::store::Store;
 
 mod http;
@@ -16,6 +17,7 @@ mod server;
 pub struct ActiveRun {
     pub run_id: String,
     pub bot_id: String,
+    pub pinned: Option<PinnedRoute>,
 }
 
 #[derive(Debug, Default)]
@@ -32,6 +34,15 @@ impl ProxyAttribution {
         *lock(&self.active) = Some(ActiveRun {
             run_id: run_id.to_string(),
             bot_id: bot_id.to_string(),
+            pinned: None,
+        });
+    }
+
+    pub fn set_private(&self, run_id: &str, bot_id: &str, pinned: PinnedRoute) {
+        *lock(&self.active) = Some(ActiveRun {
+            run_id: run_id.to_string(),
+            bot_id: bot_id.to_string(),
+            pinned: Some(pinned),
         });
     }
 

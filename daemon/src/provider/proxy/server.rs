@@ -100,10 +100,12 @@ fn dispatch(state: &ServerState, request: &Request) -> Response {
             "no active ACP run is attributed to this provider request",
         );
     };
-    match state
-        .router
-        .run_proxied(&active.run_id, &active.bot_id, &body)
-    {
+    match state.router.run_proxied(
+        &active.run_id,
+        &active.bot_id,
+        active.pinned.as_ref(),
+        &body,
+    ) {
         Ok(response) => Response {
             status: 200,
             content_type: response.content_type,

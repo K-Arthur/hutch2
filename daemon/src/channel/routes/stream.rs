@@ -2,7 +2,7 @@ use std::net::TcpStream;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::RecvTimeoutError;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::json::Json;
 use crate::store::RunDetail;
@@ -75,6 +75,16 @@ pub(super) fn runs_transcript(
         respond_problem(stream, 404, Problem::new("run_not_found", "run not found"));
         return Ok(());
     };
+    if state.private.is_private(run_id) {
+        let value = Json::object(vec![
+            ("run_id", Json::string(run_id)),
+            ("events", Json::Array(Vec::new())),
+            ("unmapped", Json::Array(Vec::new())),
+            ("next_cursor", Json::from(0)),
+        ]);
+        respond(stream, 200, &value);
+        return Ok(());
+    }
     let (events, unmapped, cursor) = transcript(&detail, after);
     let value = Json::object(vec![
         ("run_id", Json::string(run_id)),
@@ -102,6 +112,9 @@ pub(super) fn runs_events(
     if detail(state, run_id)?.is_none() {
         respond_problem(stream, 404, Problem::new("run_not_found", "run not found"));
         return Ok(());
+    }
+    if state.private.is_private(run_id) {
+        return private_events(state, stream, run_id, after);
     }
     if let Err(error) = sse::write_headers(stream) {
         return Err(error.to_string());
@@ -174,7 +187,57 @@ fn pump(
 }
 
 pub(super) fn detail(state: &Arc<ChannelState>, run_id: &str) -> Result<Option<RunDetail>, String> {
-    store(state)?.run(run_id).map_err(|error| error.to_string())
+    let store = store(state)?;
+    if let Some(detail) = store.run(run_id).map_err(|error| error.to_string())? {
+        return Ok(Some(detail));
+    }
+    state.private.detail(run_id, &store)
+}
+
+fn private_events(
+    state: &Arc<ChannelState>,
+    stream: &mut TcpStream,
+    run_id: &str,
+    after: u32,
+) -> Result<(), String> {
+    if let Err(error) = sse::write_headers(stream) {
+        return Err(error.to_string());
+    }
+    let mut last = u64::from(after);
+    let mut sent_state = false;
+    let mut idle = Instant::now();
+    loop {
+        let snapshot = state.private.state_json(run_id);
+        if !sent_state {
+            let _ = sse::state(stream, &snapshot);
+            sent_state = true;
+        }
+        for (seq, value) in state.private.events_since(run_id, last) {
+            if sse::record(stream, seq, &value).is_err() {
+                return Ok(());
+            }
+            last = seq;
+        }
+        let terminal = snapshot
+            .get("terminal")
+            .and_then(Json::as_bool)
+            .unwrap_or(false);
+        if terminal {
+            let _ = sse::state(stream, &snapshot);
+            break;
+        }
+        if state.stop.load(Ordering::SeqCst) {
+            break;
+        }
+        if idle.elapsed() >= KEEP_ALIVE {
+            if sse::keep_alive(stream).is_err() {
+                break;
+            }
+            idle = Instant::now();
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    Ok(())
 }
 
 fn transcript(detail: &RunDetail, after: u64) -> (Vec<Json>, Vec<Json>, u64) {

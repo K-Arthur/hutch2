@@ -43,6 +43,9 @@ pub fn assemble(request: &RunRequest) -> PromptAssembly {
         ("memory", request.memory.as_str()),
         ("skills", request.skills.as_str()),
     ] {
+        if request.private && name == "memory" {
+            continue;
+        }
         if content.is_empty() {
             continue;
         }
@@ -134,6 +137,16 @@ mod tests {
         );
         assert_eq!(assembly.volatile, "run_id=run-1\n\nsummarise the note");
         assert!(!assembly.prefix.contains("run_id"));
+    }
+
+    #[test]
+    fn a_private_request_never_carries_the_memory_layer() {
+        let mut request = request();
+        request.memory = "SECRET-MEMORY".to_string();
+        request.private = true;
+        let assembly = assemble(&request);
+        assert_eq!(assembly.stable_layers, vec!["system", "skills"]);
+        assert!(!assembly.prefix.contains("SECRET-MEMORY"));
     }
 
     #[test]

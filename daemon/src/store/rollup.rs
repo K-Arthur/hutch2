@@ -197,6 +197,23 @@ pub fn bot_attribution(records: &[Json]) -> HashMap<String, String> {
         };
         map.insert(run_id.to_string(), bot.to_string());
     }
+    for record in records {
+        if record.get("type").and_then(Json::as_str) != Some("budget.tick") {
+            continue;
+        }
+        let Some(run_id) = record.get("run_id").and_then(Json::as_str) else {
+            continue;
+        };
+        let Some(bot) = record
+            .get("payload")
+            .and_then(|payload| payload.get("bot_id"))
+            .and_then(Json::as_str)
+        else {
+            continue;
+        };
+        map.entry(run_id.to_string())
+            .or_insert_with(|| bot.to_string());
+    }
     map
 }
 

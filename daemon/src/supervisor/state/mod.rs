@@ -118,6 +118,7 @@ pub struct RunRecord {
     pub started_at: String,
     pub ended_at: Option<String>,
     pub detail: Option<String>,
+    pub private: bool,
 }
 
 #[derive(Clone, Debug)]

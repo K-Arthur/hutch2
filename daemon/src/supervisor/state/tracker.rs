@@ -92,6 +92,14 @@ impl Tracker {
     }
 
     pub fn begin_run(&mut self, run_id: String) -> RunRecord {
+        self.begin_run_with(run_id, false)
+    }
+
+    pub fn begin_private_run(&mut self, run_id: String) -> RunRecord {
+        self.begin_run_with(run_id, true)
+    }
+
+    fn begin_run_with(&mut self, run_id: String, private: bool) -> RunRecord {
         let record = RunRecord {
             run_id,
             session_id: None,
@@ -99,6 +107,7 @@ impl Tracker {
             started_at: now_rfc3339(),
             ended_at: None,
             detail: None,
+            private,
         };
         self.runs.push(record.clone());
         self.active_run = Some(self.runs.len() - 1);

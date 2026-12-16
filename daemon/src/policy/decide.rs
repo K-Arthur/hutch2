@@ -20,6 +20,10 @@ impl PolicyGate {
         decided_by: &str,
         rule: Option<RuleSpec>,
     ) -> Result<Approval, GateError> {
+        if let Some(result) = self.decide_private(approval_id, decision, decided_by, rule.is_some())
+        {
+            return result;
+        }
         if decision != "approve_class" {
             return self
                 .queue

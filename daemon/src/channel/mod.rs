@@ -6,9 +6,11 @@ mod automation;
 mod bots;
 mod caps;
 mod coding;
+mod create;
 mod http;
 mod hub;
 mod ingest;
+mod private_route;
 mod problem;
 mod provider;
 mod routes;
@@ -29,7 +31,7 @@ use std::thread::JoinHandle;
 
 use crate::supervisor::Supervisor;
 
-pub(crate) use run::{RunRecordSpec, StartRequest, start_run};
+pub(crate) use run::{PrivateRequest, RunRecordSpec, StartRequest, start_run};
 
 pub fn resolve_token(explicit: Option<&str>, app_data: &Path) -> io::Result<String> {
     token::resolve(explicit, app_data)
@@ -55,6 +57,7 @@ pub(crate) struct ChannelState {
     pub supervisor: Arc<Mutex<Supervisor>>,
     pub ingest: Arc<ingest::Ingest>,
     pub hub: Arc<hub::Hub>,
+    pub private: Arc<crate::private::PrivateRuns>,
     pub app_data: std::path::PathBuf,
     pub scheduler_lock: Mutex<()>,
     pub token: String,
@@ -73,8 +76,12 @@ impl Channel {
     pub fn start(supervisor: Supervisor, config: ChannelConfig) -> io::Result<Self> {
         let app_data = supervisor.app_data();
         let store = supervisor.store();
+        let private = supervisor.private_runs();
         let hub = Arc::new(hub::Hub::new(Arc::clone(&store)));
-        let ingest = Arc::new(ingest::Ingest::new(Arc::clone(&store)));
+        let ingest = Arc::new(ingest::Ingest::new_with_private(
+            Arc::clone(&store),
+            Arc::clone(&private),
+        ));
         let ingress = Arc::clone(&ingest);
         supervisor.set_inbound_observer(Some(Arc::new(move |line| ingress.observe_line(line))));
         let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
@@ -83,6 +90,7 @@ impl Channel {
             supervisor: Arc::new(Mutex::new(supervisor)),
             ingest,
             hub: Arc::clone(&hub),
+            private,
             app_data: app_data.to_path_buf(),
             scheduler_lock: Mutex::new(()),
             token: config.token,
@@ -170,6 +178,13 @@ impl ChannelState {
     pub fn active_run(&self) -> Option<String> {
         let mut active = lock(&self.active_run);
         let run_id = active.clone()?;
+        if self.private.is_private(&run_id) {
+            if self.private.is_terminal(&run_id) {
+                *active = None;
+                return None;
+            }
+            return Some(run_id);
+        }
         if let Ok(store) = self.supervisor.lock().map(|supervisor| supervisor.store()) {
             let terminal = store
                 .run(&run_id)

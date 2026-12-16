@@ -6,6 +6,7 @@ pub mod bridge;
 pub mod config;
 mod decide;
 mod evaluate;
+mod private;
 mod projection;
 pub mod queue;
 mod rule_audit;
@@ -35,6 +36,7 @@ pub struct PolicyGate {
     files: config::PolicyFiles,
     queue: PolicyQueue,
     rules: RuleStore,
+    private: Arc<crate::private::PrivateRuns>,
     counter: AtomicU64,
 }
 
@@ -81,6 +83,18 @@ impl From<RuleError> for GateError {
 
 impl PolicyGate {
     pub fn open(app_data: &Path, store: Arc<Store>) -> Result<Self, String> {
+        Self::open_with_private(
+            app_data,
+            store,
+            Arc::new(crate::private::PrivateRuns::new()),
+        )
+    }
+
+    pub fn open_with_private(
+        app_data: &Path,
+        store: Arc<Store>,
+        private: Arc<crate::private::PrivateRuns>,
+    ) -> Result<Self, String> {
         let files = config::PolicyFiles::load(app_data);
         let rules = RuleStore::open(Arc::clone(&store))?;
         let gate = Self {
@@ -89,6 +103,7 @@ impl PolicyGate {
             store,
             files,
             rules,
+            private,
             counter: AtomicU64::new(1),
         };
         gate.reconcile(&crate::time::now_rfc3339())?;
@@ -104,7 +119,10 @@ impl PolicyGate {
     }
 
     pub fn approvals(&self, state: Option<ApprovalState>) -> Result<Vec<Approval>, String> {
-        self.queue.all(state)
+        let mut approvals = self.queue.all(state)?;
+        approvals.extend(self.private.approvals(state));
+        approvals.sort_by(|left, right| left.requested_at.cmp(&right.requested_at));
+        Ok(approvals)
     }
 
     pub fn wait_for(
@@ -113,14 +131,19 @@ impl PolicyGate {
         ttl_seconds: u32,
         shutdown: &std::sync::atomic::AtomicBool,
     ) -> Result<Approval, String> {
+        if self.private.has_approval(approval_id) {
+            return self.private.wait_for(approval_id, ttl_seconds, shutdown);
+        }
         self.queue.wait_for(approval_id, ttl_seconds, shutdown)
     }
 
     pub fn withdraw_run(&self, run_id: &str, reason: &str) -> Result<(), String> {
+        self.private.withdraw_run(run_id, reason)?;
         self.queue.withdraw_run(run_id, reason)
     }
 
     pub fn withdraw_all(&self, reason: &str) -> Result<(), String> {
+        self.private.withdraw_all(reason);
         self.queue.withdraw_all(reason)
     }
 

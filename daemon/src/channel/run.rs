@@ -13,6 +13,12 @@ pub(crate) struct StartRequest<'a> {
     pub origin_ref: Option<String>,
     pub channel_record: Option<Json>,
     pub run_record: Option<RunRecordSpec>,
+    pub private: Option<PrivateRequest>,
+}
+
+pub(crate) struct PrivateRequest {
+    pub model: Option<String>,
+    pub provider: Option<String>,
 }
 
 pub(crate) struct RunRecordSpec {
@@ -30,7 +36,8 @@ pub(crate) fn start_run(
     if let Some(active) = state.active_run() {
         return Err((409, "run_active", format!("run {active} is still active")));
     }
-    let run = begin(state, &request)?;
+    let private = private_start(state, &request)?;
+    let run = begin(state, &request, private)?;
     if let Some(record) = request.channel_record
         && let Err(error) = state.ingest.store().append_unmapped(
             &run.run_id,
@@ -79,9 +86,47 @@ pub(crate) fn start_run(
     Ok(run.run_id)
 }
 
-fn begin(state: &Arc<ChannelState>, request: &StartRequest<'_>) -> Result<RunRecord, StartError> {
+fn private_start(
+    state: &Arc<ChannelState>,
+    request: &StartRequest<'_>,
+) -> Result<Option<crate::private::PrivateStart>, StartError> {
+    let private = match &request.private {
+        Some(private) => Some(resolve_private(state, request.bot_id, private)?),
+        None => None,
+    };
+    if private.is_some() && (request.channel_record.is_some() || request.run_record.is_some()) {
+        return Err((
+            400,
+            "private_not_supported",
+            "a private run cannot also write a channel or scheduler record".to_string(),
+        ));
+    }
+    Ok(private)
+}
+
+fn resolve_private(
+    state: &Arc<ChannelState>,
+    bot_id: &str,
+    request: &PrivateRequest,
+) -> Result<crate::private::PrivateStart, StartError> {
+    crate::private::resolve_choice(
+        &state.app_data,
+        bot_id,
+        request.model.as_deref(),
+        request.provider.as_deref(),
+    )
+    .map(|choice| choice.start())
+    .map_err(|error| (400, error.code, error.message))
+}
+
+fn begin(
+    state: &Arc<ChannelState>,
+    request: &StartRequest<'_>,
+    private: Option<crate::private::PrivateStart>,
+) -> Result<RunRecord, StartError> {
     let mut turn = PromptTurn::new(request.prompt);
     turn.bot_id = request.bot_id.to_string();
+    turn.private = private;
     turn.provider = state.provider.clone();
     turn.model = state.model.clone();
     turn.origin_channel = request.origin_channel.map(str::to_string);

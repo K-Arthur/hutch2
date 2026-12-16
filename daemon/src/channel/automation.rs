@@ -1,6 +1,8 @@
 use std::net::TcpStream;
 use std::sync::Arc;
 
+use crate::json::Json;
+
 use super::problem::Problem;
 use super::{ChannelState, http, routes};
 
@@ -118,6 +120,10 @@ fn webhook(
             return Ok(());
         }
     };
+    if let Err(problem) = private_refusal(body) {
+        routes::respond_problem(stream, 400, problem);
+        return Ok(());
+    }
     let path = if parts.len() == 3 {
         "/".to_string()
     } else {
@@ -133,5 +139,22 @@ fn webhook(
             routes::respond_problem(stream, 502, Problem::new("trigger_failed", error));
             Ok(())
         }
+    }
+}
+
+fn private_refusal(body: &str) -> Result<(), Problem> {
+    let Ok(value) = crate::json::parse(body) else {
+        return Ok(());
+    };
+    match value.get("private") {
+        Some(Json::Bool(true)) => Err(Problem::new(
+            "private_not_supported",
+            "webhook-triggered runs record the event body and cannot be private",
+        )),
+        Some(Json::Bool(false)) | None => Ok(()),
+        Some(_) => Err(Problem::new(
+            "invalid_private_flag",
+            "private must be a boolean",
+        )),
     }
 }

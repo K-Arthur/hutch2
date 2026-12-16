@@ -134,6 +134,7 @@ fn start_or_steer(
             origin_ref: None,
             channel_record: Some(raw),
             run_record: None,
+            private: None,
         },
     ) {
         Ok(_) => Ok(vec![acknowledgement(existing, &title)]),

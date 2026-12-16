@@ -16,6 +16,12 @@ pub struct CapabilityNeeds {
     pub streaming: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinnedRoute {
+    pub provider_id: String,
+    pub model_id: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct RunRequest {
     pub bot_id: String,
@@ -23,6 +29,7 @@ pub struct RunRequest {
     pub system: String,
     pub memory: String,
     pub skills: String,
+    pub private: bool,
     pub volatile_context: Vec<String>,
     pub difficulty: Difficulty,
     pub needs: CapabilityNeeds,
@@ -42,6 +49,7 @@ impl RunRequest {
             system: String::new(),
             memory: String::new(),
             skills: String::new(),
+            private: false,
             volatile_context: Vec::new(),
             difficulty: Difficulty::Standard,
             needs: CapabilityNeeds::default(),
@@ -189,7 +197,7 @@ pub fn resolve_route(
     })
 }
 
-fn require_policy(policy: &PolicyFiles) -> Result<(), String> {
+pub(super) fn require_policy(policy: &PolicyFiles) -> Result<(), String> {
     if policy.config.available {
         return Ok(());
     }
@@ -267,7 +275,7 @@ fn effective_zdr(
     Ok(true)
 }
 
-fn effective_routing(
+pub(super) fn effective_routing(
     provider: &ProviderRecord,
     variant: Option<&str>,
     zdr: bool,
