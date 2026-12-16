@@ -1,26 +1,16 @@
 use crate::AppState;
 use crate::attachments;
 use crate::channel::DaemonClient;
-use crate::channel_jobs;
 use crate::deliverables;
 use crate::files_view;
-use crate::fixtures::{
-    AssistantSummary, AssistantView, ChatSummary, ChatView, FixtureStore, MemoryItem, SendResult,
-};
+use crate::models::{ChatSummary, ChatView, SendResult};
 use crate::platform;
-use crate::search as search_engine;
 use crate::selftest;
-use crate::tasks;
+use crate::{
+    real_activity, real_bots, real_chats, real_feed, real_memory, real_routines, real_search,
+};
 use serde_json::{Value, json};
-use std::sync::{MutexGuard, PoisonError};
 use tauri::{AppHandle, State};
-
-fn store(state: &AppState) -> Result<MutexGuard<'_, FixtureStore>, String> {
-    state
-        .store
-        .lock()
-        .map_err(|error: PoisonError<_>| format!("The fixture store is unavailable: {error}"))
-}
 
 fn daemon_client(state: &AppState) -> Option<DaemonClient> {
     state.channel.lock().ok().and_then(|slot| slot.clone())
@@ -33,48 +23,28 @@ pub fn daemon_status(state: State<'_, AppState>) -> Value {
 
 #[tauri::command]
 pub fn get_app_info(state: State<'_, AppState>) -> Result<Value, String> {
-    let store = store(&state)?;
     Ok(json!({
         "name": "Hutch",
         "version": env!("CARGO_PKG_VERSION"),
         "app_data": state.app_data.to_string_lossy(),
-        "preview_data": true,
-        "fixtures": "clients/desktop/src-tauri/fixtures/seed.json",
         "initial_route": std::env::var("HUTCH_INITIAL_ROUTE").ok(),
         "selftest_active": state.selftest.is_some(),
         "onboarding": crate::setup::status(&state.app_data),
-        "user": store.user(),
-        "spend": store.spend(),
+        "user": real_chats::real_user_info(&state.app_data),
+        "spend": Value::Null,
     }))
 }
 
 #[tauri::command]
 pub fn list_chats(state: State<'_, AppState>) -> Result<Vec<ChatSummary>, String> {
-    let (fixture, assistants) = {
-        let store = store(&state)?;
-        (store.list_chats(), store.assistant_slice().to_vec())
-    };
     let client = daemon_client(&state);
-    let jobs = tasks::summaries(client.as_ref(), &assistants);
-    Ok(tasks::merge(fixture, jobs))
+    Ok(real_chats::list_chats(client.as_ref(), &state.app_data))
 }
 
 #[tauri::command]
 pub fn get_chat(chat_id: String, state: State<'_, AppState>) -> Result<ChatView, String> {
-    let fixture_view = { store(&state)?.get_chat(&chat_id) };
-    if let Some(mut view) = fixture_view {
-        if view.summary.kind == "main" {
-            let assistants = { store(&state)?.assistant_slice().to_vec() };
-            let client = daemon_client(&state);
-            let jobs = tasks::summaries(client.as_ref(), &assistants);
-            channel_jobs::attach_main_links(&mut view, &jobs);
-        }
-        return Ok(view);
-    }
     let client = daemon_client(&state);
-    let assistants = { store(&state)?.assistant_slice().to_vec() };
-    tasks::view(client.as_ref(), &chat_id, &assistants, &state.app_data)
-        .ok_or_else(|| "That chat is not available.".to_string())
+    real_chats::get_chat(client.as_ref(), &state.app_data, &chat_id)
 }
 
 #[tauri::command]
@@ -83,7 +53,23 @@ pub fn send_message(
     text: String,
     state: State<'_, AppState>,
 ) -> Result<SendResult, String> {
-    store(&state)?.send_message(&chat_id, &text)
+    let client = daemon_client(&state).ok_or_else(|| {
+        "The Hutch engine is stopped. Start the engine to send a message.".to_string()
+    })?;
+    let run = client.post(
+        "/v1/runs",
+        Some(&json!({ "prompt": text, "bot_id": "default" })),
+        std::time::Duration::from_secs(10),
+    )?;
+    let run_id = run
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or(&chat_id)
+        .to_string();
+    Ok(SendResult {
+        chat_id: run_id,
+        created: None,
+    })
 }
 
 #[tauri::command]
@@ -91,39 +77,43 @@ pub fn create_chat(
     assistant_id: String,
     state: State<'_, AppState>,
 ) -> Result<ChatSummary, String> {
-    store(&state)?.create_chat(&assistant_id)
+    let client = daemon_client(&state);
+    real_chats::create_chat(&state.app_data, &assistant_id, client.as_ref())
 }
 
 #[tauri::command]
-pub fn list_assistants(state: State<'_, AppState>) -> Result<Vec<AssistantSummary>, String> {
-    Ok(store(&state)?.list_assistants())
+pub fn list_assistants(state: State<'_, AppState>) -> Result<Value, String> {
+    let client = daemon_client(&state);
+    Ok(Value::Array(real_bots::list_assistant_summaries(
+        client.as_ref(),
+        &state.app_data,
+    )))
 }
 
 #[tauri::command]
-pub fn get_assistant(
-    assistant_id: String,
-    state: State<'_, AppState>,
-) -> Result<AssistantView, String> {
-    store(&state)?
-        .get_assistant(&assistant_id)
-        .ok_or_else(|| "That assistant is not available.".to_string())
+pub fn get_assistant(assistant_id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    let client = daemon_client(&state);
+    let chats: Vec<Value> = real_chats::list_chats(client.as_ref(), &state.app_data)
+        .into_iter()
+        .filter(|chat| chat.assistant_id == assistant_id)
+        .filter_map(|chat| serde_json::to_value(chat).ok())
+        .collect();
+    real_bots::get_assistant_view(client.as_ref(), &state.app_data, &assistant_id, chats)
 }
 
 #[tauri::command]
 pub fn list_activity(state: State<'_, AppState>) -> Result<Value, String> {
-    let (mut activity, assistants) = {
-        let store = store(&state)?;
-        (store.list_activity(), store.assistant_slice().to_vec())
-    };
     let client = daemon_client(&state);
-    let jobs = tasks::summaries(client.as_ref(), &assistants);
-    channel_jobs::merge_activity(&mut activity, &jobs);
-    Ok(activity)
+    Ok(real_activity::list_activity(
+        client.as_ref(),
+        &state.app_data,
+    ))
 }
 
 #[tauri::command]
 pub fn list_feed(state: State<'_, AppState>) -> Result<Value, String> {
-    Ok(store(&state)?.feed())
+    let client = daemon_client(&state);
+    Ok(real_feed::feed_view(client.as_ref(), &state.app_data))
 }
 
 #[tauri::command]
@@ -132,17 +122,15 @@ pub fn list_files(
     query: String,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
-    let store = store(&state)?;
     let client = daemon_client(&state);
-    let files = files_view::list(&store, client.as_ref(), &state.app_data, &filter, &query)?;
+    let files = files_view::list_real(client.as_ref(), &state.app_data, &filter, &query)?;
     Ok(json!(files))
 }
 
 #[tauri::command]
 pub fn get_file(file_id: String, state: State<'_, AppState>) -> Result<Value, String> {
-    let store = store(&state)?;
     let client = daemon_client(&state);
-    files_view::get(&store, client.as_ref(), &state.app_data, &file_id)?
+    files_view::get_real(client.as_ref(), &state.app_data, &file_id)?
         .map(|view| json!(view))
         .ok_or_else(|| "That file is not available.".to_string())
 }
@@ -153,10 +141,8 @@ pub fn export_file(
     destination: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
-    let store = store(&state)?;
     let client = daemon_client(&state);
-    files_view::export(
-        &store,
+    files_view::export_real(
         client.as_ref(),
         &state.app_data,
         &file_id,
@@ -205,22 +191,27 @@ pub fn open_hutch_folder(
 }
 
 #[tauri::command]
-pub fn get_memory(memory_id: String, state: State<'_, AppState>) -> Result<MemoryItem, String> {
-    store(&state)?
-        .get_memory(&memory_id)
-        .cloned()
-        .ok_or_else(|| "That memory file is not available.".to_string())
+pub fn get_memory(memory_id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    real_memory::get_memory(&state.app_data, &memory_id)
 }
 
 #[tauri::command]
 pub fn list_routines(state: State<'_, AppState>) -> Result<Value, String> {
-    Ok(store(&state)?.routines())
+    let client = daemon_client(&state);
+    Ok(real_routines::list_routines(
+        client.as_ref(),
+        &state.app_data,
+    ))
 }
 
 #[tauri::command]
 pub fn search(query: String, state: State<'_, AppState>) -> Result<Value, String> {
-    let guard = store(&state)?;
-    Ok(search_engine::search(&guard, &query))
+    let client = daemon_client(&state);
+    Ok(real_search::search(
+        client.as_ref(),
+        &state.app_data,
+        &query,
+    ))
 }
 
 #[tauri::command]
@@ -237,22 +228,7 @@ pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
     if state.selftest.is_none() {
         return Err("Selftest data is only available in selftest mode.".to_string());
     }
-    let store = store(&state)?;
-    let (private_id, private_title) = store
-        .private_probe()
-        .ok_or_else(|| "The private fixture is missing.".to_string())?;
-    let mut queries = vec![private_title.clone()];
-    queries.extend(
-        private_title
-            .split_whitespace()
-            .map(|word| word.to_string()),
-    );
-    queries.push("invoice".to_string());
     Ok(json!({
-        "private_id": private_id,
-        "private_title": private_title,
-        "queries": queries,
-        "ask": store.selftest_ask(),
         "run_id": std::env::var("HUTCH_SELFTEST_RUN_ID").ok(),
         "spend_per_run_cap": std::env::var("HUTCH_SELFTEST_PER_RUN_CAP").ok(),
         "presence_state": std::env::var("HUTCH_SELFTEST_PRESENCE_STATE").ok(),

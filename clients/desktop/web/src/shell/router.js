@@ -8,8 +8,12 @@ export function parseHash(hash = window.location.hash) {
   switch (head) {
     case "chat":
       return { name: "chat", id: rest[0] || "main", query };
+    case "private":
+      return { name: "private", query };
     case "feed":
-      return { name: "feed", query };
+      return rest[0] === "instructions"
+        ? { name: "feed-instructions", query }
+        : { name: "feed", query };
     case "approvals":
       return { name: "approvals", query };
     case "activity":
@@ -18,6 +22,8 @@ export function parseHash(hash = window.location.hash) {
       return rest[0] ? { name: "run", id: rest[0], query } : { name: "runs", query };
     case "assistants":
       return rest[0] ? { name: "assistant", id: rest[0], query } : { name: "assistants", query };
+    case "addons":
+      return { name: "addons", query };
     case "routines":
       return { name: "routines", query };
     case "files":
@@ -31,7 +37,7 @@ export function parseHash(hash = window.location.hash) {
     case "source":
       return { name: "source", query };
     case "settings":
-      return { name: "settings", query };
+      return { name: "settings", tab: rest[0] || "general", query };
     case "gallery":
       return { name: "gallery", query };
     case "onboarding":
@@ -54,18 +60,26 @@ export function navForRoute(route, priorNav) {
   if (route.name === "search") return priorNav || "";
   switch (route.name) {
     case "feed":
+    case "feed-instructions":
+      return "feed";
     case "approvals":
+      return "activity";
     case "activity":
     case "runs":
     case "run":
+      return route.name === "activity" ? "activity" : "activity";
     case "assistants":
     case "assistant":
+    case "addons":
+      return "assistants";
     case "routines":
+      return "routines";
     case "files":
     case "file":
+      return "files";
     case "spend":
     case "settings":
-      return route.name === "assistant" ? "assistants" : route.name === "file" ? "files" : route.name;
+      return route.name;
     default:
       return "";
   }
@@ -75,8 +89,12 @@ export function routeLabel(route, data) {
   switch (route.name) {
     case "chat":
       return data?.chat?.summary?.title || (route.id === "main" ? "Hutch" : "Chat");
+    case "private":
+      return "Private chat";
     case "feed":
       return "Feed";
+    case "feed-instructions":
+      return "Feed instructions";
     case "approvals":
       return "Approvals";
     case "activity":
@@ -87,6 +105,8 @@ export function routeLabel(route, data) {
     case "assistants":
     case "assistant":
       return "Assistants";
+    case "addons":
+      return "Add-ons";
     case "routines":
       return "Routines";
     case "files":

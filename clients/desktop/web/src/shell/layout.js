@@ -1,8 +1,10 @@
 import { navForRoute } from "./router.js";
-import { escapeHtml, icon, kbd, shortcut } from "./util.js";
+import { escapeHtml, icon, kbd } from "./util.js";
 import { chatRow, engineBadge } from "./rows.js";
 import { presenceAvatar } from "./presence.js";
 import { todaySummary } from "./spend-model.js";
+import { detectMac, effectiveBindings, formatCombo } from "./shortcuts.js";
+import { privateSidebarRow } from "./views/private-chat.js";
 
 function engineControl(daemon) {
   if (daemon?.channel === false) {
@@ -19,8 +21,7 @@ function engineControl(daemon) {
 }
 
 const NAV = [
-  ["feed", "bell", "Feed", "#/feed"],
-  ["approvals", "shield", "Approvals", "#/approvals"],
+  ["feed", "compass", "Feed", "#/feed"],
   ["activity", "activity", "Activity", "#/activity"],
   ["assistants", "users", "Assistants", "#/assistants"],
   ["routines", "clock", "Routines", "#/routines"],
@@ -36,43 +37,64 @@ export function shellSkeleton() {
 }
 
 export function renderSidebar(state) {
-  const { chats, info, daemon, folded, route } = state;
+  const { chats, info, daemon, folded, route, privateSession } = state;
   const current = navForRoute(route, state.priorNav);
+  const mac = detectMac();
+  const bindings = effectiveBindings(state.shortcutOverrides || {});
+  const searchKey = formatCombo(bindings.search, mac);
+  const newKey = formatCombo(bindings.new_chat, mac);
+  const privKey = formatCombo(bindings.private_chat, mac);
   const main = chats.find((chat) => chat.kind === "main");
+  const mainBot = (state.assistants || []).find((a) => a.id === "default" || a.id === "hutch");
+  const brandName = mainBot?.name || "Hutch";
+  const brandResident = mainBot?.resident || "capsule";
   const today = chats.filter((chat) => chat.kind !== "main" && chat.group === "today");
   const yesterday = chats.filter((chat) => chat.kind !== "main" && chat.group === "yesterday");
-  const rows = NAV.map(
-    ([key, iconName, label, href]) => `<hutch-nav-item icon="${iconName}" href="${href}"${
+  const earlier = chats.filter((chat) => chat.kind !== "main" && chat.group === "earlier");
+  const pendingCount = (state.presence?.approvals || []).length;
+  const rows = NAV.map(([key, iconName, label, href]) => {
+    const badge = key === "activity" && pendingCount > 0 && !folded ? ` badge="${pendingCount}"` : "";
+    return `<hutch-nav-item icon="${iconName}" href="${href}"${badge}${
       current === key ? " current" : ""
-    }${folded ? ` compact label="${label}"` : ""}>${label}</hutch-nav-item>`,
-  ).join("");
+    }${folded ? ` compact label="${label}"` : ""}>${label}</hutch-nav-item>`;
+  }).join("");
   const chatCurrent = (chat) => route.name === "chat" && route.id === chat.id;
   const list = [
     `<div class="chat-group-label">Pinned</div>`,
     main ? chatRow(main, { current: chatCurrent(main), folded }) : "",
+    privateSession ? privateSidebarRow(route.name === "private", folded) : "",
     today.length ? `<div class="chat-group-label">Today</div>` : "",
     ...today.map((chat) => chatRow(chat, { current: chatCurrent(chat), folded })),
     yesterday.length ? `<div class="chat-group-label">Yesterday</div>` : "",
     ...yesterday.map((chat) => chatRow(chat, { current: chatCurrent(chat), folded })),
+    earlier.length ? `<div class="chat-group-label">Earlier</div>` : "",
+    ...earlier.map((chat) => chatRow(chat, { current: chatCurrent(chat), folded })),
   ].join("");
   const todayDate = new Date().toISOString().slice(0, 10);
   const summary = todaySummary(state.spend, todayDate);
   const capAmount = summary.capText ? summary.capText.replace(/^ \/ /, "") : "";
-  const user = info?.user || { name: "Sam", initial: "S" };
+  const user = info?.user || { name: "You", initial: "Y" };
   return `<div class="sidebar-brand">
-      ${presenceAvatar("hutch", "capsule", "sm", true, "Hutch")}
-      <span class="wordmark">Hutch</span>
-      <button class="icon-button" type="button" data-action="search" aria-label="Search everything (${shortcut("K")})">${icon("search", "md")}</button>
+      ${presenceAvatar(mainBot?.id || "default", brandResident, "sm", true, brandName)}
+      <span class="wordmark">${escapeHtml(brandName)}</span>
+      <button class="icon-button" type="button" data-action="search" aria-label="Search everything (${escapeHtml(searchKey)})">${icon("search", "md")}</button>
     </div>
     <div class="new-chat-row">
       <button class="new-chat" type="button" data-action="new-chat">
-        ${icon("plus", "sm")}<span class="new-chat-label">New chat</span><span class="new-chat-kbd">${kbd(shortcut("N"))}</span>
+        ${icon("plus", "sm")}<span class="new-chat-label">New chat</span><span class="new-chat-kbd">${kbd(newKey)}</span>
       </button>
       <details class="new-chat-more">
         <summary class="icon-button" aria-label="New chat options">${icon("chev", "xs")}</summary>
-        <div class="menu-panel">
-          <button class="menu-item" type="button" data-action="new-chat">New chat</button>
-          <span class="menu-item disabled" aria-disabled="true">Private chat - arrives with S2.11</span>
+        <div class="menu-panel new-chat-menu">
+          <button class="menu-item menu-rich" type="button" data-action="new-chat">
+            <span class="menu-rich-main"><strong>New chat</strong><small>Saved, and Hutch can remember what helps</small></span>
+            ${kbd(newKey)}
+          </button>
+          <button class="menu-item menu-rich" type="button" data-action="new-private-chat">
+            <span class="menu-rich-main"><strong>Private chat</strong><small>Not saved or remembered. Runs on this computer only</small></span>
+            ${kbd(privKey)}
+          </button>
+          <div class="menu-foot">Private chats never show in Feed, Activity, Files, Search or on your phone.</div>
         </div>
       </details>
     </div>
@@ -88,17 +110,44 @@ export function renderSidebar(state) {
         }"><div class="spend-fill" style="width: ${Math.round(summary.ratio * 100)}%"></div></div>
       </a>
       <div class="user-row">
-        <span class="user-avatar" aria-hidden="true">${escapeHtml(user.initial || user.name?.slice(0, 1) || "?")}</span>
+        <span class="user-avatar" aria-hidden="true">${escapeHtml(user.initial || user.name?.slice(0, 1) || "Y")}</span>
         <div class="user-main">
           <span class="user-name">${escapeHtml(user.name || "You")}</span>
           ${engineBadge(daemon)}
         </div>
-        <button class="icon-button" type="button" data-action="settings" aria-label="Settings">${icon(
-          "settings",
-          "sm",
-        )}</button>
+        <button class="icon-button" type="button" data-action="settings" aria-label="Settings">${icon("settings", "sm")}</button>
       </div>
     </div>`;
+}
+
+function topbarContextActions(route, data) {
+  if (route.name === "chat") {
+    return `<button class="row-action" type="button" data-action="toggle-run-drawer">${icon("panelRight", "xs")} Run details</button>`;
+  }
+  if (route.name === "private") {
+    return `<button class="row-action" type="button" data-action="end-private-chat">End private chat</button>`;
+  }
+  if (route.name === "feed") {
+    return `<a class="row-action" href="#/feed/instructions">Edit instructions</a>`;
+  }
+  if (route.name === "feed-instructions") {
+    return `<a class="row-action" href="#/feed">Cancel</a>
+      <hutch-button kind="primary" size="sm" data-action="save-feed-instructions">Save</hutch-button>`;
+  }
+  if (route.name === "assistants" || route.name === "assistant") {
+    return `<button class="row-action" type="button" data-action="open-add-assistant">New assistant</button>`;
+  }
+  if (route.name === "routines") {
+    return `<button class="row-action" type="button" data-action="open-new-routine">New routine</button>`;
+  }
+  if (route.name === "file" && data?.file?.file) {
+    return `<div class="topbar-file-actions" data-file-actions>
+      <button class="row-action" type="button" data-action="open-file-folder" data-file-id="${escapeHtml(data.file.file.id)}">Open in folder</button>
+      <button class="row-action" type="button" data-action="export-file" data-file-id="${escapeHtml(data.file.file.id)}">Export</button>
+      <button class="row-action" type="button" data-action="share-file" data-file-id="${escapeHtml(data.file.file.id)}">Make a share link</button>
+    </div>`;
+  }
+  return "";
 }
 
 export function renderTopbar(state) {
@@ -109,67 +158,56 @@ export function renderTopbar(state) {
   if (route.name === "chat") {
     const chat = data?.chat?.summary;
     const main = route.id === "main";
-    title = main ? "Hutch" : escapeHtml(chat?.title || "Chat");
+    title = main ? escapeHtml(chat?.title || "Hutch") : escapeHtml(chat?.title || "Chat");
     if (main) {
       chip = `<span class="topbar-chip">Main chat</span>`;
     } else if (chat) {
-      chip = `<span class="topbar-chip">${presenceAvatar(
-        chat.assistant_id || "",
-        chat.resident,
-        "xs",
-        true,
-        chat.assistant_name,
-      )}<span>${escapeHtml(chat.assistant_name)}</span></span>`;
+      chip = `<span class="topbar-chip">${presenceAvatar(chat.assistant_id || "", chat.resident, "xs", true, chat.assistant_name)}<span>${escapeHtml(chat.assistant_name)}</span></span>`;
       link = `<a class="topbar-link" href="#/chat/main">Opened from your main chat</a>`;
     }
+  } else if (route.name === "private") {
+    title = "Private chat";
+    chip = `<span class="private-pill">${icon("lock", "xs")} Not saved</span>`;
   } else if (route.name === "file") {
     title = `Files <span class="crumb-sep">/</span> ${escapeHtml(data?.file?.file?.name || "File")}`;
   } else if (route.name === "memory") {
     title = `Memory <span class="crumb-sep">/</span> ${escapeHtml(data?.memory?.title || "File")}`;
+  } else if (route.name === "feed-instructions") {
+    title = "Feed instructions";
   } else if (route.name === "runs" || route.name === "run") {
     title = "Receipts";
-  } else if (route.name === "search") {
-    title = "Search";
-  } else if (route.name === "gallery") {
-    title = "Design gallery";
+  } else if (route.name === "addons") {
+    title = `Assistants <span class="crumb-sep">/</span> Add-ons`;
   } else if (route.name === "assistant") {
     title = "Assistants";
-  } else if (route.name === "assistants") {
-    title = "Assistants";
-  } else if (route.name === "onboarding") {
-    title = "Setup";
-  } else if (route.name === "not-found") {
-    title = "Not found";
   } else {
-    title = route.name.charAt(0).toUpperCase() + route.name.slice(1);
+    const names = { search: "Search", gallery: "Design gallery", onboarding: "Setup", "not-found": "Not found" };
+    title = names[route.name] || route.name.charAt(0).toUpperCase() + route.name.slice(1);
   }
-  const fileActions =
-    route.name === "file" && data?.file?.file
-      ? `<div class="topbar-file-actions" data-file-actions>
-          <button class="row-action" type="button" data-action="open-file-folder" data-file-id="${escapeHtml(
-            data.file.file.id,
-          )}">Open in folder</button>
-          <button class="row-action" type="button" data-action="export-file" data-file-id="${escapeHtml(
-            data.file.file.id,
-          )}">Export</button>
-          <button class="row-action" type="button" data-action="share-file" data-file-id="${escapeHtml(
-            data.file.file.id,
-          )}">Make a share link</button>
-        </div>`
-      : "";
-  return `<button class="icon-button" type="button" data-action="fold" aria-label="${
-    folded ? "Unfold sidebar" : "Fold sidebar"
-  }">${icon(folded ? "panelRight" : "panelLeft", "sm")}</button>
+  return `<button class="icon-button" type="button" data-action="fold" aria-label="${folded ? "Unfold sidebar" : "Fold sidebar"}">${icon(folded ? "panelRight" : "panelLeft", "sm")}</button>
     <span class="topbar-title">${title}</span>${chip}${link}
     <div class="topbar-actions">
-      ${fileActions}
+      ${topbarContextActions(route, data)}
       <details class="menu">
         <summary class="icon-button" aria-label="More">${icon("more", "sm")}</summary>
         <div class="menu-panel">
           ${engineControl(daemon)}
+          <a href="#/approvals">Approvals inbox</a>
+          <button class="menu-item" type="button" data-action="open-shortcuts">Keyboard shortcuts</button>
           <a href="#/gallery">Design gallery</a>
-          <a href="#/settings">About this build</a>
+          <a href="#/settings">Settings</a>
         </div>
       </details>
     </div>`;
+}
+
+export function assistantFace(bot, size = "md") {
+  const id = bot?.id || "default";
+  const resident = bot?.resident || bot?.face || "capsule";
+  const name = bot?.name || "Hutch";
+  return presenceAvatar(id, resident, size, false, name);
+}
+
+export function sectionTitle(label) {
+  return `<h2 class="section-heading">${escapeHtml(label)}</h2>`;
 }

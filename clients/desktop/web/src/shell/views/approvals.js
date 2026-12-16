@@ -83,7 +83,7 @@ function practicePanel(view) {
   const runId = view?.cards?.[0]?.run_id || "";
   return `<hutch-panel data-practice-panel data-practice-source="${escapeHtml(view?.source || "practice_store")}">
     <span slot="header" class="panel-title">Practice store</span>
-    <p class="view-note">This inbox is reading the practice transcript. The policy gate, approval queue and decision route are the real S1.6 machinery; the action writes only inside the practice folder.</p>
+    <p class="view-note">This inbox is reading the practice transcript. The policy gate, approval queue and decision route are real; the practice action writes only inside the practice folder.</p>
     ${runId ? `<p class="view-note">Practice run: <code>${escapeHtml(runId)}</code></p>` : ""}
     <a class="row-action" href="#/onboarding" data-practice-return>Back to setup</a>
   </hutch-panel>`;

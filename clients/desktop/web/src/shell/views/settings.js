@@ -4,102 +4,128 @@ import {
   renderDelete,
   renderExport,
   renderMemory,
-  renderPermissions,
   renderProviders,
 } from "../settings-sections.js";
+import { renderAppearanceTab, renderGeneralTab } from "./settings-general.js";
+import {
+  renderBriefTab,
+  renderChannelsTab,
+  renderModelsTab,
+  renderPhoneTab,
+  renderRelayTab,
+  renderRulesTab,
+} from "./settings-work.js";
 
-const THEMES = [
-  ["system", "System"],
-  ["light", "Light"],
-  ["dark", "Dark"],
+const SETTINGS_TABS = [
+  { id: "general", label: "General" },
+  { id: "appearance", label: "Appearance" },
+  { id: "rules", label: "Rules" },
+  { id: "connections", label: "Connections" },
+  { id: "channels", label: "Channels" },
+  { id: "models", label: "Models" },
+  { id: "phone", label: "Phone" },
+  { id: "brief", label: "Brief and updates" },
+  { id: "data", label: "Data and privacy" },
+  { id: "relay", label: "Relay and sharing" },
 ];
 
-function setupPanel(info) {
-  const onboarding = info?.onboarding || {};
-  const setupWord = onboarding.completed
-    ? "Complete"
-    : onboarding.skipped
-      ? "Skipped — runs are not connected"
-      : "Not finished";
+function botMemorySharingPanel(assistants, prefs) {
+  const bots = Array.isArray(assistants) ? assistants : [];
+  const brief = prefs?.brief || {};
+  const rows = bots.map((bot) => {
+    const shared = Array.isArray(bot.memory?.shared_with) ? bot.memory.shared_with : [];
+    const othersCanRead = shared.length > 0;
+    return `<div class="setting-row">
+      <div class="setting-copy">
+        <span class="setting-name">${escapeHtml(bot.name || bot.id)} memory</span>
+        <span class="setting-note">Others can read it: ${othersCanRead ? "Yes (shared with team)" : "Private to this assistant"}</span>
+      </div>
+      <button type="button" class="toggle" role="switch" aria-checked="${othersCanRead ? "true" : "false"}"
+        data-bot-memory-share="${escapeHtml(bot.id)}" data-shared="${othersCanRead ? "true" : "false"}"></button>
+    </div>`;
+  }).join("");
+
   return `<hutch-panel>
-    <span slot="header" class="panel-title">Setup</span>
-    <div class="limit-row"><span>State</span><span data-setup-setting-state>${escapeHtml(setupWord)}</span></div>
-    <div class="limit-row"><span>Provider</span><span>${escapeHtml(onboarding.provider || "not connected")}</span></div>
-    <div class="limit-row"><span>Workspace</span><span class="mono">${escapeHtml(onboarding.workspace || "not chosen")}</span></div>
+    <span slot="header" class="panel-title">Memory sharing & privacy controls</span>
+    ${rows || '<p class="empty">No assistants configured.</p>'}
     <div class="setting-row">
-      <div class="setting-copy"><span class="setting-name">${
-        onboarding.completed ? "Setup is complete" : "Finish the first-run path"
-      }</span><span class="setting-note">${
-        onboarding.completed
-          ? "Provider, workspace, permissions and the practice approval are recorded in this app data."
-          : "Connect a provider, choose a workspace, meet the minimum permission set, and decide the practice approval. Nothing pretends to run until then."
-      }</span></div>
-      <a class="row-action" href="#/onboarding" data-setup-setting-link>${onboarding.completed ? "Review setup" : "Finish setup"}</a>
+      <div class="setting-copy">
+        <span class="setting-name">Allow private chats</span>
+        <span class="setting-note">Hold unlogged, in-memory conversations that never write to disk or search.</span>
+      </div>
+      <button type="button" class="toggle" role="switch" aria-checked="${brief.private_chats_enabled !== false ? "true" : "false"}"
+        data-pref-toggle="brief.private_chats_enabled"></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span class="setting-name">Chat transcript retention</span>
+        <span class="setting-note">Choose how long finished workspace transcripts stay indexed locally.</span>
+      </div>
+      <select class="settings-select" data-pref-input="brief.chat_retention">
+        <option value="always"${(brief.chat_retention || "always") === "always" ? " selected" : ""}>Keep forever</option>
+        <option value="1y"${brief.chat_retention === "1y" ? " selected" : ""}>1 year</option>
+        <option value="90d"${brief.chat_retention === "90d" ? " selected" : ""}>90 days</option>
+        <option value="30d"${brief.chat_retention === "30d" ? " selected" : ""}>30 days</option>
+      </select>
     </div>
   </hutch-panel>`;
 }
 
-function appearancePanel(choice) {
-  const buttons = THEMES.map(
-    ([value, label]) =>
-      `<button class="segment" type="button" data-theme-choice="${value}" aria-pressed="${choice === value}">${label}</button>`,
-  ).join("");
-  return `<hutch-panel>
-    <span slot="header" class="panel-title">Appearance</span>
-    <div class="setting-row">
-      <div class="setting-copy"><span class="setting-name">Theme</span><span class="setting-note">System matches your computer and changes when it does, even in the middle of a job.</span></div>
-      <div class="segmented" role="group" aria-label="Theme">${buttons}</div>
-    </div>
-  </hutch-panel>`;
+function wrapTab(id, activeTab, body) {
+  return `<section class="settings-tab-panel" data-settings-tab="${id}"${activeTab === id ? "" : " hidden"}>${body}</section>`;
 }
 
-function aboutPanel(info, settings) {
-  const appData = settings?.data_location?.app_data || info?.app_data || "";
-  return `<hutch-panel>
-    <span slot="header" class="panel-title">About this build</span>
-    <div class="limit-row"><span>Version</span><span>${escapeHtml(info?.version || "0.1.0")}</span></div>
-    <div class="limit-row"><span>Preview data</span><span>Chats, Activity, Feed, Files, assistants and routines are fixtures in this build. Engine state, spend, settings, memory and exports are live from the local stores.</span></div>
-    <div class="limit-row"><span>Fixtures</span><span class="mono">${escapeHtml(info?.fixtures || "")}</span></div>
-    <div class="setting-row">
-      <div class="setting-copy"><span class="setting-name">Design gallery</span><span class="setting-note">The S2.1 component gallery, in the current mode.</span></div>
-      <a class="row-action" href="#/gallery">Open the gallery</a>
-    </div>
-  </hutch-panel>`;
-}
+export function renderSettings(info, daemon, choice, settings = null, ui = {}, error = "", extras = {}) {
+  const validIds = new Set(SETTINGS_TABS.map((t) => t.id));
+  const activeTab = validIds.has(extras.tab) ? extras.tab : "general";
+  const prefs = extras.preferences || {};
+  const nav = `<nav class="settings-subnav" aria-label="Settings sections">${SETTINGS_TABS.map((t) => {
+    const cur = t.id === activeTab ? ' aria-current="page"' : "";
+    return `<a class="settings-subnav-link" href="#/settings/${t.id}"${cur}>${escapeHtml(t.label)}</a>`;
+  }).join("")}</nav>`;
 
-function enginePanel(daemon) {
-  return `<hutch-panel>
-    <span slot="header" class="panel-title">Engine</span>
-    <div class="limit-row"><span>State</span><span data-engine-word>${escapeHtml(daemon?.word || "Engine stopped")}</span></div>
-    <div class="limit-row"><span>Detail</span><span>${escapeHtml(daemon?.detail || "")}</span></div>
-    <div class="limit-row"><span>Log</span><span class="mono">${escapeHtml(daemon?.log_path || "not recorded")}</span></div>
-    <p class="view-note">Restart and Stop are available from the top-right menu when the engine service is connected.</p>
-  </hutch-panel>`;
-}
+  const connectionsBody = `${renderProviders(settings, ui)}
+    <hutch-panel>
+      <span slot="header" class="panel-title">Tools, skills & specialist servers</span>
+      <div class="setting-row">
+        <div class="setting-copy"><span class="setting-name">Installed skills & MCP servers</span><span class="setting-note">Review SKILL.md files and specialist tools available to your assistants.</span></div>
+        <a class="row-action" href="#/addons">Manage add-ons</a>
+      </div>
+    </hutch-panel>`;
 
-export function renderSettings(info, daemon, choice, settings = null, ui = {}, error = "") {
+  const dataBody = `${renderMemory(settings)}
+    ${botMemorySharingPanel(extras.assistants, prefs)}
+    ${renderDataLocation(settings)}
+    ${renderExport(settings, ui)}
+    ${renderDelete(settings, ui)}`;
+
+  const content = error || !settings
+    ? `<div class="empty" data-settings-error><h2>Settings could not be read</h2><p>${escapeHtml(
+        error || "The settings store is unavailable.",
+      )}</p></div>`
+    : `<div class="settings-layout">
+        ${nav}
+        <div class="settings-content">
+          ${wrapTab("general", activeTab, renderGeneralTab(prefs, extras.shortcutsCount, info, daemon))}
+          ${wrapTab("appearance", activeTab, renderAppearanceTab(choice, prefs))}
+          ${wrapTab("rules", activeTab, renderRulesTab(extras.standingRules, ui.rulesFilter || "all"))}
+          ${wrapTab("connections", activeTab, connectionsBody)}
+          ${wrapTab("channels", activeTab, renderChannelsTab(extras.channels))}
+          ${wrapTab("models", activeTab, renderModelsTab(prefs, extras.modelsCatalog))}
+          ${wrapTab("phone", activeTab, renderPhoneTab())}
+          ${wrapTab("brief", activeTab, renderBriefTab(prefs))}
+          ${wrapTab("data", activeTab, dataBody)}
+          ${wrapTab("relay", activeTab, renderRelayTab())}
+        </div>
+      </div>`;
+
   return `<div class="settings-view" data-settings-view data-settings-available="${
     error || !settings ? "false" : "true"
   }" data-keychain-service="${escapeHtml(settings?.keychain_service || "")}" data-export-root="${escapeHtml(
     settings?.export_root || "",
   )}" data-delete-confirmation="${escapeHtml(settings?.delete_confirmation || "DELETE EVERYTHING")}">
     <h1 class="view-title" tabindex="-1">Settings</h1>
-    <p class="view-subtitle">Provider keys, data location, export, delete, the permission list, memory, appearance and setup on this computer.</p>
-    ${
-      error || !settings
-        ? `<div class="empty" data-settings-error><h2>Settings could not be read</h2><p>${escapeHtml(
-            error || "The settings store is unavailable.",
-          )}</p></div>`
-        : `${renderProviders(settings, ui)}
-          ${renderDataLocation(settings)}
-          ${renderExport(settings, ui)}
-          ${renderDelete(settings, ui)}
-          ${renderPermissions()}
-          ${renderMemory(settings)}
-          ${setupPanel(info)}
-          ${appearancePanel(choice)}
-          ${aboutPanel(info, settings)}
-          ${enginePanel(daemon)}`
-    }
+    <p class="view-subtitle">Preferences, rules, connected AI services, channels, local models, and your workspace data on this computer.</p>
+    ${content}
   </div>`;
 }

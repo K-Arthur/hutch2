@@ -76,14 +76,21 @@ pub fn daemon_stop(app: AppHandle, state: State<'_, AppState>) -> Result<Value, 
 pub fn create_run(
     assistant_id: String,
     prompt: String,
+    model_override: Option<String>,
+    provider: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
     let client = client(&state)?;
-    let result = client.post(
-        "/v1/runs",
-        Some(&json!({ "prompt": prompt, "bot_id": assistant_id })),
-        Duration::from_secs(10),
-    );
+    let mut body = json!({ "prompt": prompt, "bot_id": assistant_id });
+    if let Some(map) = body.as_object_mut() {
+        if let Some(model) = model_override.filter(|s| !s.trim().is_empty()) {
+            map.insert("model_override".to_string(), json!(model));
+        }
+        if let Some(prov) = provider.filter(|s| !s.trim().is_empty()) {
+            map.insert("provider".to_string(), json!(prov));
+        }
+    }
+    let result = client.post("/v1/runs", Some(&body), Duration::from_secs(10));
     if result.is_ok() {
         state.presence_wake.notify();
     }

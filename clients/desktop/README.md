@@ -12,16 +12,11 @@ cargo run -p hutch-desktop --release
 # or: HUTCH_APP_DATA=/tmp/hutch-demo cargo run -p hutch-desktop
 ```
 
-The shell loads `web/shell.html`. Its chats, Activity, Feed, Files, assistants,
-routines and memory are fixtures in `src-tauri/fixtures/seed.json`; the main
-chat's morning brief is live from `GET /v1/brief`, and the daemon state and
-spend are live, read from S1.3's `<app-data>/state/supervisor.json` and the S1.4
-transcript store through the S2.3 channel. The design gallery is reachable from
-the shell's overflow menu or `#/gallery`, and remains a static page at
-`web/index.html`.
-
-Set `HUTCH_FIXTURES=empty` to exercise the designed empty states for Feed,
-Activity updates, Files and Routines.
+The shell loads `web/shell.html`. All views—chats, Activity, Feed, Files,
+assistants, routines, memory, spend, standing rules, and settings—read from
+live local stores and the daemon (`/v1/*` routes). The design gallery is
+reachable from the shell's overflow menu or `#/gallery`, and remains a static
+page at `web/index.html`.
 
 ## Run the gallery
 

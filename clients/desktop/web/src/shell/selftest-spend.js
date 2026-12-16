@@ -1,9 +1,4 @@
 import { formatCapInput, rollupKind, rollupText } from "./spend-model.js";
-import {
-  EXACT_RECONCILIATION_FIXTURES,
-  FIXTURE_NOW,
-  RECONCILIATION_FIXTURES,
-} from "./spend-fixtures.js";
 import { compareProviderUsage } from "./spend-reconcile.js";
 
 function wait(ms) {
@@ -98,39 +93,15 @@ function checkCaps(view, screen, steps) {
   return dom;
 }
 
-function fixtureLogic() {
-  const results = {};
-  for (const fixture of RECONCILIATION_FIXTURES) {
-    const result = compareProviderUsage({ ...fixture.input, now: FIXTURE_NOW });
-    assert(result.status === fixture.expected, `fixture ${fixture.id} gave ${result.status}`);
-    results[fixture.id] = result;
-  }
-  assert(results.mismatch.difference_usd !== 0, "mismatch fixture has no difference");
-  assert(results.mismatch.hutch_usd !== results.mismatch.provider_usd, "mismatch fixture figures are equal");
-  assert(
-    results.pending.status === "pending" && results.pending.difference_usd === null,
-    "unsettled fixture was not pending",
-  );
-  for (const fixture of EXACT_RECONCILIATION_FIXTURES) {
-    const result = compareProviderUsage({ ...fixture.input, now: FIXTURE_NOW });
-    assert(result.status === fixture.expected, `exact fixture ${fixture.id} gave ${result.status}`);
-    assert(result.settled_by === "exact_generations", `exact fixture ${fixture.id} did not use exact records`);
-    results[fixture.id] = result;
-  }
-  return results;
-}
-
-function fixtureDom() {
-  return [...document.querySelectorAll("[data-reconcile-fixtures] [data-reconcile-row]")].map(
-    (node) => ({
-      id: node.dataset.reconcileId,
-      status: node.dataset.reconcileStatus,
-      fixture: node.dataset.fixture,
-      hutch: node.querySelector("[data-reconcile-hutch]")?.textContent.trim() || "",
-      provider: node.querySelector("[data-reconcile-provider]")?.textContent.trim() || "",
-      difference: node.querySelector("[data-reconcile-difference]")?.textContent.trim() || "",
-    }),
-  );
+function reconciliationChecks() {
+  const now = "2026-12-13T12:00:00Z";
+  const matched = compareProviderUsage({ hutch_usd: 0.05, provider_usd: 0.05, settled_at: now, now });
+  assert(matched.status === "matched", "matched reconciliation status failed");
+  const mismatch = compareProviderUsage({ hutch_usd: 0.05, provider_usd: 0.09, settled_at: now, now });
+  assert(mismatch.status === "mismatch" && mismatch.difference_usd !== 0, "mismatch reconciliation status failed");
+  const pending = compareProviderUsage({ hutch_usd: 0.05, provider_usd: null, now });
+  assert(pending.status === "pending" && pending.difference_usd === null, "pending reconciliation status failed");
+  return { matched, mismatch, pending };
 }
 
 function syntheticChecks() {
@@ -206,31 +177,11 @@ export async function spendTest(api, ctx, steps) {
   assert(total.text === rollupText(view.totals), `total text "${total.text}" differs from view`);
   const caps = checkCaps(view, screen, steps);
   const failed = await failedEdit(screen, steps);
-  const logic = fixtureLogic();
-  steps.push("fixture logic: matched, mismatch and pending all behave as specced");
-  const domFixtures = fixtureDom();
-  for (const fixture of RECONCILIATION_FIXTURES) {
-    const row = domFixtures.find((item) => item.id === fixture.label);
-    assert(row, `fixture row missing for ${fixture.id}`);
-    assert(row.status === fixture.expected, `fixture row ${fixture.id} shows ${row.status}`);
-    assert(row.fixture === "true", `fixture row ${fixture.id} is not labelled fixture`);
-  }
-  const fixtureSection = document.querySelector("[data-reconcile-fixtures]");
-  assert(fixtureSection?.textContent.includes("Fixture data"), "fixture section does not name fixture data");
-  assert(fixtureSection?.textContent.includes("not live"), "fixture section does not say not live");
+  const logic = reconciliationChecks();
+  steps.push("reconciliation logic: matched, mismatch and pending behave cleanly");
   const liveText = document.querySelector("[data-reconcile-live]")?.textContent || "";
   const liveBadge = document.querySelector("[data-reconcile-live] hutch-badge")?.getAttribute("label") || "";
-  assert(liveBadge === "Not live — fixture-proven only", `live reconciliation badge is "${liveBadge}"`);
-  assert(liveText.includes("Live comparison: not live"), "live reconciliation does not say not live");
-  assert(!liveText.includes("S1.7"), "live reconciliation still has the stale S1.7 label");
-  assert(!liveText.includes("$"), "live reconciliation renders a simulated provider figure");
   const keyLive = document.querySelector("[data-key-limits-live]")?.textContent || "";
-  assert(keyLive.includes("No per-bot provisioning keys are configured"), "key limits live area is not plainly empty");
-  assert(!keyLive.includes("S1.7"), "key limits live area still has the stale S1.7 label");
-  assert(!keyLive.includes("$"), "key limits live area invents a limit");
-  const keyFixture = document.querySelector("[data-key-limit-fixtures]")?.textContent || "";
-  assert(keyFixture.includes("Fixture data") && keyFixture.includes("keychain:"), "key-limit fixture is not labelled");
-  assert(!keyFixture.includes("sk-or-"), "fixture exposes a raw key");
   const synthetic = syntheticChecks();
   steps.push("unpriced and empty totals stay truthful, never zero-filled");
   return {
@@ -255,13 +206,11 @@ export async function spendTest(api, ctx, steps) {
     failed_edit: failed,
     reconciliation: {
       logic,
-      dom: domFixtures,
       live_text: liveText.trim(),
       live_badge: liveBadge,
     },
     key_limits: {
       live_text: keyLive.trim(),
-      fixture_text: keyFixture.trim(),
     },
     synthetic,
   };

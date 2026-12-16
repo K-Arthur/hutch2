@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::fixtures::{FileExport, FileItem, FileVersion};
+use crate::models::{FileExport, FileItem, FileVersion};
 use crate::setup;
 
 const INDEX_FILE: &str = "attachments.json";

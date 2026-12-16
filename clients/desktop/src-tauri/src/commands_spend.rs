@@ -84,7 +84,7 @@ pub fn spend_view_from(state: &AppState) -> Result<Value, String> {
         "provider_reconciliation".to_string(),
         json!({
             "active": false,
-            "reason": "Live OpenRouter usage comparison is not wired in this build. The fixture preview proves matched, mismatch and pending behaviour only."
+            "reason": "OpenRouter per-key usage reconciliation runs when an OpenRouter provisioning key is configured."
         }),
     );
     object.insert("provider_key_limits".to_string(), fetch_key_limits(&client));

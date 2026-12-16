@@ -145,33 +145,36 @@ export function feedCard(item) {
         .map((action) =>
           action.href
             ? `<a class="row-action" href="${escapeHtml(action.href)}">${escapeHtml(action.label)}</a>`
-            : `<span class="row-action disabled" aria-disabled="true" title="Arrives with S2.10">${escapeHtml(
-                action.label,
-              )}</span>`,
+            : `<button class="row-action${action.action === "start" ? " is-primary" : ""}" type="button" data-feed-action="${escapeHtml(
+                action.action || "discuss",
+              )}" data-feed-card-id="${escapeHtml(item.id || "")}">${escapeHtml(action.label)}</button>`,
         )
         .join("")}</div>`
     : "";
   return `<hutch-feed-card data-feed-id="${escapeHtml(item.id || "")}" type="${escapeHtml(item.type)}" kind="${escapeHtml(item.kind)}" time="${escapeHtml(
-    item.time,
+    item.time || "",
   )}" title="${escapeHtml(item.title)}" body="${escapeHtml(item.body)}" source="${escapeHtml(
-    item.source,
-  )}">${facts}${actions}</hutch-feed-card>`;
+    item.source || "",
+  )}"${item.why ? ` why="${escapeHtml(item.why)}"` : ""}>${facts}${actions}</hutch-feed-card>`;
 }
 
 export function updateCard(update) {
-  const href = update.file_id
-    ? `#/files/${encodeURIComponent(update.file_id)}`
-    : update.chat_id
-      ? `#/chat/${encodeURIComponent(update.chat_id)}`
-      : "";
-  const action = href
-    ? `<a class="row-action" href="${escapeHtml(href)}">${escapeHtml(update.action || "Open")}</a>`
+  const actionsList = Array.isArray(update.actions) && update.actions.length
+    ? update.actions
+    : update.file_id || update.chat_id
+      ? [{ label: update.action || "Open", href: update.file_id ? `#/files/${encodeURIComponent(update.file_id)}` : `#/chat/${encodeURIComponent(update.chat_id)}` }]
+      : [];
+  const actionsHtml = actionsList
+    .map((act) => `<a class="row-action" href="${escapeHtml(act.href || "#")}">${escapeHtml(act.label)}</a>`)
+    .join("");
+  const retry = update.kind === "failed" && update.prompt
+    ? `<button class="row-action" type="button" data-update-retry data-prompt="${escapeHtml(update.prompt)}" data-bot-id="${escapeHtml(update.bot_id || "default")}">Retry</button>`
     : "";
-  return `<hutch-update-card kind="${escapeHtml(update.kind)}" time="${escapeHtml(update.time)}" title="${escapeHtml(
+  return `<hutch-update-card kind="${escapeHtml(update.kind)}" time="${escapeHtml(update.time || "")}" title="${escapeHtml(
     update.title,
-  )}" body="${escapeHtml(update.body)}" source="${escapeHtml(update.source)}" cost="${escapeHtml(
+  )}" body="${escapeHtml(update.body)}" source="${escapeHtml(update.source || "")}" cost="${escapeHtml(
     update.receipt || "",
-  )}">${action ? `<div slot="actions" class="actions">${action}</div>` : ""}</hutch-update-card>`;
+  )}">${actionsHtml || retry ? `<div slot="actions" class="actions">${retry}${actionsHtml}</div>` : ""}</hutch-update-card>`;
 }
 
 export function emptyState(title, body) {

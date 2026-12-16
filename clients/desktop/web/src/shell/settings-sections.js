@@ -393,7 +393,7 @@ export function renderMemory(settings) {
       <strong>${escapeHtml(privateChat.rule || "Private chats keep cost only, no content.")}</strong>
       <p class="settings-hint">${escapeHtml(
         privateChat.availability ||
-          "The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface.",
+          "Private chats stay in memory only, never write to disk or memory files, and never appear in search.",
       )}</p>
     </div>
   </hutch-panel>`;

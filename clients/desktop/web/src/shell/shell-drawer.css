@@ -1,0 +1,98 @@
+.chat-shell-split {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-shell-split > .chat-view {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.run-drawer {
+  width: 340px;
+  flex: none;
+  min-height: 0;
+  border-left: var(--border-width) solid var(--color-line);
+  background: var(--color-surface-sidebar);
+  padding: var(--space-16);
+  display: grid;
+  gap: var(--space-16);
+  align-content: start;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.drawer-head h2 {
+  margin: 0;
+  font: var(--font-title-item);
+}
+
+.drawer-status-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-10) var(--space-12);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-10);
+  background: var(--color-surface-panel);
+}
+
+.drawer-section {
+  display: grid;
+  gap: var(--space-8);
+  padding-top: var(--space-12);
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.drawer-section h3 {
+  margin: 0;
+  font: var(--font-label-small);
+  color: var(--color-text-secondary);
+}
+
+.drawer-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+  font: var(--font-body-small);
+}
+
+.drawer-kv > :first-child {
+  color: var(--color-text-tertiary);
+}
+
+.drawer-access-state {
+  font: var(--font-mono-meta);
+  color: var(--color-text-secondary);
+}
+
+.drawer-route {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  font: var(--font-label-small);
+}
+
+.drawer-note,
+.drawer-empty,
+.drawer-foot {
+  margin: 0;
+  font: var(--font-meta);
+  color: var(--color-text-tertiary);
+}
+
+.drawer-actions {
+  display: flex;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}

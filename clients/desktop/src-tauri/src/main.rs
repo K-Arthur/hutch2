@@ -4,25 +4,36 @@ mod brief;
 mod channel;
 mod channel_jobs;
 mod commands;
+mod commands_private;
 mod commands_run;
 mod commands_settings;
 mod commands_spend;
+mod commands_work;
 mod daemon_service;
 mod deliverables;
 mod files_view;
-mod fixtures;
 mod frame;
 mod keychain;
 mod local_models;
+mod models;
 mod onboarding;
 mod paths;
 mod platform;
 mod practice;
 mod practice_acp;
+mod preferences;
 mod presence;
 mod provider_catalog;
 mod provider_setup;
-mod search;
+mod real_activity;
+mod real_bots;
+mod real_chats;
+mod real_chats_views;
+mod real_feed;
+mod real_memory;
+mod real_routines;
+mod real_rules;
+mod real_search;
 mod selftest;
 mod service;
 mod settings;
@@ -38,14 +49,12 @@ mod spend;
 mod status;
 mod tasks;
 
-use fixtures::FixtureStore;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub struct AppState {
-    pub store: Mutex<FixtureStore>,
     pub app_data: PathBuf,
     pub selftest: Option<String>,
     pub expect_daemon_state: Option<String>,
@@ -86,11 +95,10 @@ fn handle_headless(args: &[String], app_data: &Path) -> bool {
         return true;
     }
     if let Some(query) = arg_value(args, "--search-json") {
-        let store = FixtureStore::load(false);
+        let payload = real_search::search(None, app_data, &query);
         println!(
             "{}",
-            serde_json::to_string(&search::search(&store, &query))
-                .expect("the search response serializes")
+            serde_json::to_string(&payload).expect("the search response serializes")
         );
         return true;
     }
@@ -98,13 +106,10 @@ fn handle_headless(args: &[String], app_data: &Path) -> bool {
 }
 
 fn build_state(args: &[String], app_data: &Path) -> AppState {
-    let empty = std::env::var("HUTCH_FIXTURES")
-        .map(|value| value == "empty")
-        .unwrap_or(false);
+    let selftest = arg_value(args, "--selftest");
     AppState {
-        store: Mutex::new(FixtureStore::load(empty)),
         app_data: app_data.to_path_buf(),
-        selftest: arg_value(args, "--selftest"),
+        selftest,
         expect_daemon_state: arg_value(args, "--expect-daemon-state"),
         channel: Mutex::new(None),
         service: Mutex::new(None),
@@ -186,6 +191,38 @@ macro_rules! build_hutch_app {
                 onboarding::onboarding_engine_start,
                 onboarding::onboarding_first_run,
                 onboarding::onboarding_complete,
+                commands_private::private_model_check,
+                commands_private::create_private_run,
+                commands_private::window_close_or_hide,
+                commands_private::app_quit_now,
+                commands_work::preferences_get,
+                commands_work::preferences_patch,
+                commands_work::shortcuts_get,
+                commands_work::shortcuts_save,
+                commands_work::shortcuts_reset,
+                commands_work::bot_create,
+                commands_work::bot_update,
+                commands_work::standing_rules_list,
+                commands_work::standing_rule_edit,
+                commands_work::standing_rule_revoke,
+                commands_work::skills_list,
+                commands_work::skill_get,
+                commands_work::skill_pass_gate,
+                commands_work::coding_diff_get,
+                commands_work::coding_diff_action,
+                commands_work::feed_instructions_get,
+                commands_work::feed_instructions_save,
+                commands_work::feed_version_restore,
+                commands_work::feed_mute_source,
+                commands_work::feed_dismiss,
+                commands_work::routine_create,
+                commands_work::routine_toggle,
+                commands_work::memory_save,
+                commands_work::memory_open,
+                commands_work::channels_list,
+                commands_work::channel_save,
+                commands_work::models_catalog,
+                commands_work::create_pasted_attachment,
             ])
             .setup(move |app| setup_app(app, $selftest.as_deref(), &$app_data))
             .build(tauri::generate_context!())

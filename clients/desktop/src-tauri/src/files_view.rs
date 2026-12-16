@@ -8,10 +8,9 @@ use serde_json::{Value, json};
 use crate::attachments;
 use crate::channel::DaemonClient;
 use crate::deliverables;
-use crate::fixtures::{FileItem, FileView, FixtureStore};
+use crate::models::{FileItem, FileView};
 
-pub fn list(
-    store: &FixtureStore,
+pub fn list_real(
     client: Option<&DaemonClient>,
     app_data: &Path,
     filter: &str,
@@ -19,8 +18,7 @@ pub fn list(
 ) -> Result<Vec<FileView>, String> {
     let filter = filter.trim().to_lowercase();
     let query = query.trim().to_lowercase();
-    let mut items: Vec<FileItem> = store.file_slice().to_vec();
-    items.extend(attachments::list(app_data)?);
+    let mut items: Vec<FileItem> = attachments::list(app_data)?;
     items.extend(deliverables::sync(client, app_data));
     let mut seen = HashSet::new();
     Ok(items
@@ -32,20 +30,11 @@ pub fn list(
         .collect())
 }
 
-pub fn get(
-    store: &FixtureStore,
+pub fn get_real(
     client: Option<&DaemonClient>,
     app_data: &Path,
     file_id: &str,
 ) -> Result<Option<FileView>, String> {
-    if let Some(view) = store
-        .file_slice()
-        .iter()
-        .find(|file| file.id == file_id)
-        .cloned()
-    {
-        return Ok(Some(view_of(view)));
-    }
     if let Some(file) = attachments::list(app_data)?
         .into_iter()
         .find(|file| file.id == file_id)
@@ -55,23 +44,15 @@ pub fn get(
     Ok(deliverables::get(client, app_data, file_id).map(view_of))
 }
 
-pub fn export(
-    store: &FixtureStore,
+pub fn export_real(
     client: Option<&DaemonClient>,
     app_data: &Path,
     file_id: &str,
     destination: Option<&str>,
 ) -> Result<Value, String> {
-    let file = store
-        .file_slice()
-        .iter()
+    let file = attachments::list(app_data)?
+        .into_iter()
         .find(|file| file.id == file_id)
-        .cloned()
-        .or_else(|| {
-            attachments::list(app_data)
-                .ok()
-                .and_then(|items| items.into_iter().find(|file| file.id == file_id))
-        })
         .or_else(|| deliverables::get(client, app_data, file_id));
     let Some(file) = file else {
         return Err("That file is not available.".to_string());
@@ -90,7 +71,7 @@ fn export_content(file: &FileItem, app_data: &Path) -> Result<Vec<u8>, String> {
     {
         return fs::read(&path).map_err(|error| format!("cannot read the attached file: {error}"));
     }
-    Ok(fixture_text(file).into_bytes())
+    Err("This file has no backing content on disk to export.".to_string())
 }
 
 pub fn view_of(file: FileItem) -> FileView {
@@ -133,36 +114,6 @@ fn matches_query(file: &FileItem, query: &str) -> bool {
             .source_items
             .iter()
             .any(|source| source.label.to_lowercase().contains(query))
-}
-
-fn fixture_text(file: &FileItem) -> String {
-    let mut lines = Vec::new();
-    let title = file
-        .name
-        .rsplit_once('.')
-        .map(|(stem, _)| stem)
-        .unwrap_or(&file.name);
-    lines.push(format!("# {title}"));
-    if !file.summary.is_empty() {
-        lines.push(String::new());
-        lines.push(file.summary.clone());
-    }
-    if !file.columns.is_empty() {
-        lines.push(String::new());
-        lines.push(file.columns.join(" | "));
-        for row in &file.rows {
-            lines.push(row.join(" | "));
-        }
-    }
-    for paragraph in &file.body {
-        lines.push(String::new());
-        lines.push(paragraph.clone());
-    }
-    if !file.sources.is_empty() {
-        lines.push(String::new());
-        lines.push(file.sources.clone());
-    }
-    lines.join("\n") + "\n"
 }
 
 pub(crate) fn export_bytes(

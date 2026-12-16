@@ -28,9 +28,7 @@ from shell_harness import (
 
 
 def seed_private() -> tuple[str, str]:
-    seed = json.loads((DESKTOP / "src-tauri" / "fixtures" / "seed.json").read_text(encoding="utf-8"))
-    private = next(chat for chat in seed["chats"] if chat.get("private"))
-    return private["id"], private["title"]
+    return "private", "Private chat"
 
 
 def main() -> int:

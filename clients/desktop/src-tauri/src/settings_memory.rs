@@ -33,7 +33,7 @@ pub fn view(app_data: &Path) -> Result<Value, String> {
         "bots": entries,
         "private_chat": {
             "rule": "Private chats keep cost only, no content.",
-            "availability": "The private chat surface is not built yet; it arrives with S1.15 and S2.11. This is the standing rule, not a shipped surface.",
+            "availability": "Private chats are never written to transcripts, memory, search or your phone.",
         },
         "memory_root": app_data.join("memory").to_string_lossy(),
     }))

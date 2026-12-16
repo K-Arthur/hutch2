@@ -1,12 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-mod activity;
-mod helpers;
-pub mod store;
-
-pub use store::FixtureStore;
-
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Assistant {
     pub id: String,
@@ -38,37 +32,6 @@ pub struct Message {
     pub assistant_id: String,
     #[serde(default)]
     pub job_chat_id: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct Chat {
-    pub id: String,
-    pub title: String,
-    #[serde(default)]
-    pub kind: String,
-    pub assistant_id: String,
-    #[serde(default)]
-    pub state: String,
-    #[serde(default)]
-    pub private: bool,
-    #[serde(default)]
-    pub group: String,
-    #[serde(default)]
-    pub updated: String,
-    #[serde(default)]
-    pub summary: String,
-    #[serde(default)]
-    pub detail: String,
-    #[serde(default)]
-    pub cost: String,
-    #[serde(default)]
-    pub elapsed: String,
-    #[serde(default)]
-    pub opened_from: String,
-    #[serde(default)]
-    pub source_ask: String,
-    #[serde(default)]
-    pub messages: Vec<Message>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -107,26 +70,6 @@ pub struct ChatView {
 pub struct SendResult {
     pub chat_id: String,
     pub created: Option<ChatSummary>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct AssistantSummary {
-    pub id: String,
-    pub name: String,
-    pub resident: String,
-    pub state: String,
-    pub status: String,
-    pub role: String,
-    pub href: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct AssistantView {
-    pub summary: AssistantSummary,
-    pub description: String,
-    pub model: String,
-    pub fallback: String,
-    pub chats: Vec<ChatSummary>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -212,34 +155,4 @@ pub struct FileView {
     pub from_chat_href: String,
     #[serde(default)]
     pub run_href: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MemoryItem {
-    pub id: String,
-    pub title: String,
-    #[serde(default)]
-    pub subtitle: String,
-    #[serde(default)]
-    pub path: String,
-    #[serde(default)]
-    pub edited: String,
-    #[serde(default)]
-    pub lines: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct Seed {
-    pub user: Value,
-    pub spend: Value,
-    pub status_line: String,
-    pub needs_you: Value,
-    pub assistants: Vec<Assistant>,
-    pub chats: Vec<Chat>,
-    pub files: Vec<FileItem>,
-    pub memory: Vec<MemoryItem>,
-    pub feed: Value,
-    pub activity: Value,
-    pub routines: Value,
-    pub selftest_ask: String,
 }

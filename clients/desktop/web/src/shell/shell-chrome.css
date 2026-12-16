@@ -108,9 +108,20 @@
 }
 
 .shell-main {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   outline: none;
+}
+
+.shell-main[data-layout="split"] {
+  overflow: hidden;
+}
+
+.shell-main > .setup-banner {
+  flex: none;
 }
 

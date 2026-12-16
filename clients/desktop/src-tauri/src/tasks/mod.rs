@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
 use crate::channel_jobs::channel_label;
-use crate::fixtures::{Assistant, ChatSummary, ChatView, Message};
+use crate::models::{Assistant, ChatSummary, ChatView, Message};
 
 const RUN_LIMIT: usize = 100;
 const TIMEOUT: Duration = Duration::from_millis(1500);
@@ -33,27 +33,6 @@ struct Task {
 struct Collected {
     tasks: Vec<Task>,
     bots: BTreeMap<String, Value>,
-}
-
-pub fn summaries(client: Option<&DaemonClient>, assistants: &[Assistant]) -> Vec<ChatSummary> {
-    let Some(client) = client else {
-        return Vec::new();
-    };
-    let collected = collect(client);
-    collected
-        .tasks
-        .iter()
-        .map(|task| summary_of(task, assistants, &collected.bots))
-        .collect()
-}
-
-pub fn merge(mut fixture: Vec<ChatSummary>, jobs: Vec<ChatSummary>) -> Vec<ChatSummary> {
-    for job in jobs {
-        if !fixture.iter().any(|item| item.id == job.id) {
-            fixture.push(job);
-        }
-    }
-    fixture
 }
 
 pub fn view(

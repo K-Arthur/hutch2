@@ -1,12 +1,18 @@
 import { renderFileResults } from "./views/files.js";
 import { searchBody } from "./views/search.js";
-import { runView } from "./run-view.js";
-import { setupAttachments } from "./attachment-view.js";
 import { bindSpend } from "./spend-bindings.js";
 import { bindOnboarding } from "./onboarding-bindings.js";
 import { bindSettings } from "./settings-bindings.js";
-
-const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
+import { bindChat, bindPrivateChat } from "./chat-bindings.js";
+import {
+  bindActivity,
+  bindAddons,
+  bindAssistants,
+  bindFeed,
+  bindFeedEditor,
+  bindMemory,
+  bindRoutines,
+} from "./work-bindings.js";
 
 function debounce(callback, wait) {
   let timer = 0;
@@ -14,73 +20,6 @@ function debounce(callback, wait) {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => callback(...args), wait);
   };
-}
-
-function bindChat(main, ctx) {
-  const composer = main.querySelector("hutch-composer");
-  const chat = ctx.data.chat;
-  const attachments = setupAttachments({ main, composer, chat, api: ctx.api, showError: ctx.showError });
-  const needsSetup =
-    !ctx.state.info?.selftest_active && ctx.state.info?.onboarding?.connected !== true;
-  runView.bind({
-    api: ctx.api,
-    chat,
-    assistant: chat.assistant,
-    onUpdate: (html, active) => {
-      const slot = main.querySelector("[data-run-slot]");
-      if (slot) slot.innerHTML = html;
-      if (!composer) return;
-      const down = ENGINE_DOWN.has(ctx.data.daemon.state);
-      if (active || down || needsSetup) composer.setAttribute("disabled", "");
-      else composer.removeAttribute("disabled");
-    },
-  });
-  if (needsSetup && composer) {
-    composer.setAttribute("disabled", "");
-    composer.setAttribute("placeholder", "Finish setup to connect a provider");
-  }
-  composer?.addEventListener("hutch-composer-send", async (event) => {
-    if (needsSetup) {
-      ctx.showError(new Error("Setup is not finished. Connect a provider or choose a local model first."));
-      return;
-    }
-    try {
-      const prompt = attachments.promptWith(event.detail.text);
-      const run = await ctx.api.createRun(chat.assistant.id, prompt);
-      attachments.clear();
-      await runView.begin(run, prompt);
-    } catch (error) {
-      ctx.showError(error);
-    }
-  });
-  let deciding = false;
-  main.addEventListener("hutch-approval", async (event) => {
-    const { approvalId, decision } = event.detail || {};
-    if (!approvalId || !decision || deciding) return;
-    deciding = true;
-    try {
-      const result = await ctx.api.decideApprovalResult(approvalId, decision, false);
-      const notices = (ctx.state.approvalNotices ||= {});
-      if (result?.ok) {
-        delete notices[approvalId];
-      } else {
-        const error = result?.error || {};
-        notices[approvalId] = {
-          code: error.code || "refused",
-          message: error.message || "The decision was refused.",
-        };
-      }
-      await ctx.refreshAll();
-    } catch (error) {
-      ctx.showError(error);
-    } finally {
-      deciding = false;
-    }
-  });
-  main.addEventListener("click", (event) => {
-    const node = event.composedPath().find((item) => item?.dataset?.action === "stop-run");
-    if (node) runView.cancel();
-  });
 }
 
 function bindFiles(main, ctx) {
@@ -141,7 +80,7 @@ function bindFile(main, ctx) {
         const result = await ctx.api.exportFile(fileId);
         show(`Exported to ${result.path}`, { exportPath: result.path });
       } else if (node.dataset.action === "share-file") {
-        show("Share links are not live in this build. They arrive with the relay in S4.7; nothing has left this computer.");
+        show("Share links require an encrypted relay, which is turned off on this computer.");
       } else if (node.dataset.action === "open-file-folder") {
         const result = await ctx.api.openHutchFolder(fileId);
         show(`Opened ${result.path}`, { folderPath: result.path });
@@ -301,6 +240,31 @@ export function bindScreen(ctx) {
   switch (ctx.route.name) {
     case "chat":
       bindChat(main, ctx);
+      break;
+    case "private":
+      bindPrivateChat(main, ctx);
+      break;
+    case "activity":
+      bindActivity(main, ctx);
+      break;
+    case "feed":
+      bindFeed(main, ctx);
+      break;
+    case "feed-instructions":
+      bindFeedEditor(main, ctx);
+      break;
+    case "assistants":
+    case "assistant":
+      bindAssistants(main, ctx);
+      break;
+    case "addons":
+      bindAddons(main, ctx);
+      break;
+    case "routines":
+      bindRoutines(main, ctx);
+      break;
+    case "memory":
+      bindMemory(main, ctx);
       break;
     case "approvals":
       bindApprovals(main, ctx);

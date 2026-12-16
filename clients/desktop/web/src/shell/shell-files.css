@@ -119,14 +119,22 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--shell-rail-width);
   gap: var(--space-24);
-  width: min(100% - 2 * var(--shell-pad), 1120px);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  width: min(100%, 1160px);
   margin: 0 auto;
-  padding: var(--space-24) 0 var(--space-40);
-  align-items: start;
+  padding: 0 var(--shell-pad);
+  box-sizing: border-box;
+  align-items: stretch;
 }
 
 .file-article {
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--space-24) 0 var(--space-40);
 }
 
 .file-made {
@@ -228,6 +236,10 @@
 .file-rail {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--space-24) 0 var(--space-40);
 }
 
 .version-row {
