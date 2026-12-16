@@ -8,6 +8,7 @@ use std::time::Duration;
 
 mod acp;
 mod approvals;
+pub mod coding;
 mod install;
 mod lifecycle;
 mod logs;
@@ -19,6 +20,7 @@ mod turn;
 
 pub mod paths;
 
+pub use coding::{CodingError, CodingLane, CodingSettings, CodingStart};
 pub use install::{InstalledRecord, UpdateReceipt, install_binary, installed_record};
 pub use pin::Pin;
 pub use settings::{SupervisorConfig, SupervisorError};
@@ -79,6 +81,7 @@ pub struct StopReceipt {
 
 pub struct Supervisor {
     shared: Arc<runtime::Shared>,
+    coding: Arc<CodingLane>,
 }
 
 impl Supervisor {
@@ -107,6 +110,20 @@ impl Supervisor {
             Ok(value) => value,
             Err(error) => return Err(record_proxy_failure(&config, installed, &log, error)),
         };
+        let coding_settings = CodingSettings {
+            binary: config.coding_binary.clone(),
+            start_timeout: config.coding_start_timeout,
+            turn_timeout: config.coding_turn_timeout,
+            teardown_timeout: config.coding_teardown_timeout,
+        };
+        let coding = Arc::new(CodingLane::new(
+            Arc::clone(&store),
+            Arc::clone(&policy),
+            Arc::clone(&attribution),
+            proxy_base.clone(),
+            config.app_data.clone(),
+            coding_settings,
+        ));
         let tracker = Tracker::new(config.max_restarts, installed);
         let shared = Arc::new(runtime::Shared::new(
             config,
@@ -123,7 +140,7 @@ impl Supervisor {
             runtime::persist_locked(&shared, &mut state);
         }
         lifecycle::spawn_health_thread(Arc::clone(&shared));
-        Ok(Self { shared })
+        Ok(Self { shared, coding })
     }
 
     pub fn install(
@@ -211,6 +228,7 @@ impl Supervisor {
     pub fn shutdown(&mut self) -> Result<(), SupervisorError> {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.changed.notify_all();
+        self.coding.shutdown();
         let outcome = self.stop();
         self.shared.proxy.shutdown();
         outcome.map(|_| ())
@@ -221,8 +239,31 @@ impl Drop for Supervisor {
     fn drop(&mut self) {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.changed.notify_all();
+        self.coding.shutdown();
         let _ = self.stop();
         self.shared.proxy.shutdown();
+    }
+}
+
+impl Supervisor {
+    pub fn coding_start(&self, request: CodingStart) -> Result<crate::json::Json, CodingError> {
+        self.coding.start(request)
+    }
+
+    pub fn coding_diff(&self, run_id: &str) -> Result<Option<crate::json::Json>, CodingError> {
+        self.coding.diff(run_id)
+    }
+
+    pub fn coding_apply(&self, run_id: &str) -> Result<crate::json::Json, CodingError> {
+        self.coding.apply(run_id)
+    }
+
+    pub fn coding_discard(&self, run_id: &str) -> Result<crate::json::Json, CodingError> {
+        self.coding.discard(run_id)
+    }
+
+    pub(crate) fn coding_cancel(&self, run_id: &str) -> Result<bool, CodingError> {
+        self.coding.cancel(run_id)
     }
 }
 

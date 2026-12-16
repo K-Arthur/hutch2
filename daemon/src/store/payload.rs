@@ -59,6 +59,20 @@ pub fn tool_proposed(input: &ToolProposed<'_>) -> Json {
     ])
 }
 
+pub fn tool_proposed_with_args(
+    mut payload: Json,
+    args_source: Option<&str>,
+    args_source_seq: Option<u64>,
+) -> Json {
+    if let (Some(source), Json::Object(entries)) = (args_source, &mut payload) {
+        entries.push(("args_source".to_string(), Json::string(source)));
+    }
+    if let (Some(seq), Json::Object(entries)) = (args_source_seq, &mut payload) {
+        entries.push(("args_source_seq".to_string(), Json::from(seq)));
+    }
+    payload
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Money {
     pub known: bool,

@@ -21,6 +21,10 @@ pub struct SupervisorConfig {
     pub log_tail_lines: usize,
     pub proxy_port: Option<u16>,
     pub credential_store: Option<Arc<dyn crate::provider::CredentialStore>>,
+    pub coding_binary: Option<PathBuf>,
+    pub coding_start_timeout: Duration,
+    pub coding_turn_timeout: Duration,
+    pub coding_teardown_timeout: Duration,
 }
 
 impl SupervisorConfig {
@@ -39,6 +43,10 @@ impl SupervisorConfig {
             log_tail_lines: 40,
             proxy_port: None,
             credential_store: None,
+            coding_binary: None,
+            coding_start_timeout: Duration::from_secs(15),
+            coding_turn_timeout: Duration::from_secs(3_600),
+            coding_teardown_timeout: Duration::from_secs(3),
         }
     }
 
@@ -58,6 +66,14 @@ impl SupervisorConfig {
         if self.log_tail_lines == 0 {
             return Err(SupervisorError::Config(
                 "log_tail_lines must be non-zero".to_string(),
+            ));
+        }
+        if self.coding_start_timeout.is_zero()
+            || self.coding_turn_timeout.is_zero()
+            || self.coding_teardown_timeout.is_zero()
+        {
+            return Err(SupervisorError::Config(
+                "coding timeouts must be non-zero".to_string(),
             ));
         }
         Ok(())
@@ -106,6 +122,9 @@ pub enum SupervisorError {
     },
     Config(String),
     Proxy {
+        message: String,
+    },
+    Coding {
         message: String,
     },
 }
@@ -157,6 +176,7 @@ impl fmt::Display for SupervisorError {
             Self::StopFailed { message } => write!(formatter, "stop failed: {message}"),
             Self::Config(message) => write!(formatter, "invalid supervisor config: {message}"),
             Self::Proxy { message } => formatter.write_str(message),
+            Self::Coding { message } => formatter.write_str(message),
         }
     }
 }

@@ -83,6 +83,18 @@ pub(crate) fn path_outcome(input: &CheckInput<'_>) -> Outcome {
                 action.class
             ),
         ),
+        None if action.class == ActionClass::Write
+            && !path_within(&action.target.value, workspace, workspace) =>
+        {
+            park(
+                ReasonCode::ParkNewConsequentialAction,
+                MatchedRule::new(MatchedRuleKind::FailClosed),
+                format!(
+                    "write target {} is outside workspace {} and parks for approval",
+                    action.target.value, workspace
+                ),
+            )
+        }
         None => deny(
             ReasonCode::DeniedOutsideWorkspace,
             MatchedRule::new(MatchedRuleKind::Allowlist),

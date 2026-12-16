@@ -160,6 +160,18 @@ fn validate_tool_proposed(payload: &Json) -> Result<(), String> {
     )?;
     require_nullable_string(payload, "approval_id", context)?;
     require_string(payload, "proposed_at", context)?;
+    if let Some(source) = payload.get("args_source") {
+        match source.as_str() {
+            Some("tool_call" | "tool_call_update" | "tool_call+tool_call_update") => {}
+            Some(_) => return Err("tool.proposed: args_source has an unknown value".to_string()),
+            None => return Err("tool.proposed: args_source must be a string".to_string()),
+        }
+    }
+    if let Some(seq) = payload.get("args_source_seq")
+        && !matches!(seq, Json::Int(_) | Json::Null)
+    {
+        return Err("tool.proposed: args_source_seq must be an integer or null".to_string());
+    }
     Ok(())
 }
 
