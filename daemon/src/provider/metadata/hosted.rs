@@ -82,7 +82,7 @@ fn rich_model(
     })
 }
 
-fn hosted_caching(kind: ProviderKind, cache_read_priced: bool) -> Caching {
+pub(super) fn hosted_caching(kind: ProviderKind, cache_read_priced: bool) -> Caching {
     match kind {
         ProviderKind::Anthropic => Caching {
             supported: true,
@@ -173,7 +173,7 @@ fn rich_modalities(entry: &Json) -> Vec<String> {
         .unwrap_or_else(|| vec!["text".to_string()])
 }
 
-fn rich_tool_formats(provider: &ProviderInfo, parameters: &[String]) -> Vec<String> {
+pub(super) fn rich_tool_formats(provider: &ProviderInfo, parameters: &[String]) -> Vec<String> {
     if !parameters.iter().any(|value| value == "tools") {
         return vec!["none".to_string()];
     }

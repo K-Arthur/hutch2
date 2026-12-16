@@ -94,9 +94,9 @@ Claude answers `403 route_prohibited` with the reason on every action.
 
 ## Not in this slice
 
-- Running Hutch's router and agent runs on a plan. The router prices every
-  call from live per-token metadata, and plan usage has none, so the router
-  needs a plan-cost rule under policy before it can route to these
-  connections. ChatGPT also needs the router to speak the Responses API.
+- Running Hutch's router and agent runs on ChatGPT. The router needs to speak
+  the Responses API, and ChatGPT plan usage has no per-token price, so it also
+  needs a plan-cost rule under policy. OpenCode Go and Command Code keys now
+  run work through `POST /v1/setup/provider/key`; see `docs/providers/README.md`.
 - Desktop and TUI screens for these routes.
 - C1 contract ratification of the new routes.

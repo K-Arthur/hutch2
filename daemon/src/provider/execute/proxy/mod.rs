@@ -119,7 +119,7 @@ impl Router {
         private: bool,
     ) -> Result<ProxyResponse, RouterError> {
         for (index, model) in models.iter().enumerate() {
-            match self.proxy_attempt(decision, model, parsed.stream, body, secret) {
+            match self.proxy_attempt(run_id, decision, model, parsed.stream, body, secret) {
                 Ok(upstream) => {
                     return self.proxy_success(
                         run_id, bot_id, parsed, decision, model, index, assembly, upstream, secret,

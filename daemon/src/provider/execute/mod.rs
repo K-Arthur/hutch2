@@ -252,7 +252,7 @@ impl Router {
     ) -> Result<RunOutcome, AttemptError> {
         let assembly = prompt::assemble(request);
         let mechanism = prompt::cache_mechanism(decision.provider.provider.kind, model);
-        let http_request = request::build_request(
+        let mut http_request = request::build_request(
             &decision.provider.provider,
             model,
             request,
@@ -262,6 +262,12 @@ impl Router {
             &assembly,
         )
         .map_err(AttemptError::other)?;
+        http_request
+            .headers
+            .extend(super::directory::request_headers(
+                &decision.provider.provider,
+                run_id,
+            ));
         let answer = request::send_attempt(
             self.transport.as_ref(),
             &http_request,

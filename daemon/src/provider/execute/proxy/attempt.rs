@@ -11,6 +11,7 @@ use super::{Router, UpstreamSuccess};
 impl Router {
     pub(super) fn proxy_attempt(
         &self,
+        run_id: &str,
         decision: &RouteDecision,
         model: &ModelMetadata,
         stream: bool,
@@ -27,6 +28,9 @@ impl Router {
                 headers.push((name, value));
             }
         }
+        headers.extend(crate::provider::directory::request_headers(
+            provider, run_id,
+        ));
         headers.push((
             "Accept".to_string(),
             if stream {

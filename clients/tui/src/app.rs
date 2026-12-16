@@ -57,10 +57,21 @@ pub enum SetupMode {
     Workspace,
 }
 
-pub const SETUP_PROVIDERS: [(&str, &str); 3] = [
+pub const SETUP_PROVIDERS: [(&str, &str); 14] = [
     ("openrouter", "OpenRouter"),
     ("anthropic", "Anthropic"),
     ("openai", "OpenAI"),
+    ("google", "Google Gemini"),
+    ("xai", "xAI"),
+    ("mistral", "Mistral"),
+    ("deepseek", "DeepSeek"),
+    ("groq", "Groq"),
+    ("together", "Together AI"),
+    ("fireworks", "Fireworks AI"),
+    ("cerebras", "Cerebras"),
+    ("moonshot", "Moonshot AI (Kimi)"),
+    ("opencode-go", "OpenCode Go"),
+    ("commandcode", "Command Code"),
 ];
 
 pub const SETUP_LOCALS: [(&str, &str); 2] = [("ollama", "Ollama"), ("lmstudio", "LM Studio")];
