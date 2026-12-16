@@ -8,6 +8,7 @@ use super::{Router, RouterError, attempt_models, redact_error};
 
 mod answer;
 mod attempt;
+mod context;
 mod private;
 mod records;
 
@@ -32,22 +33,49 @@ impl Router {
         pinned: Option<&PinnedRoute>,
         body: &Json,
     ) -> Result<ProxyResponse, RouterError> {
-        let (parsed, decision, private) = self.resolve_proxy(run_id, pinned, body, bot_id)?;
+        let (mut parsed, decision, private) = self.resolve_proxy(run_id, pinned, body, bot_id)?;
         self.ensure_proxy_provider(run_id, &decision, private)?;
         let secret = self.proxy_secret(run_id, &decision, &parsed.request.bot_id, !private)?;
         let models = attempt_models(&decision);
+        let bot = parsed.request.bot_id.clone();
+        let processed =
+            self.context_body(run_id, &bot, body, &decision, secret.as_deref(), private)?;
+        parsed = answer::parse_request(&processed, &bot).map_err(RouterError::new)?;
+        if private {
+            parsed.request.private = true;
+        }
         let assembly = prompt::assemble(&parsed.request);
         self.proxy_attempts(
             run_id,
             bot_id,
             &parsed,
-            body,
+            &processed,
             &decision,
             &models,
             &assembly,
             secret.as_deref(),
             private,
         )
+    }
+
+    fn context_body(
+        &self,
+        run_id: &str,
+        bot_id: &str,
+        body: &Json,
+        decision: &RouteDecision,
+        secret: Option<&str>,
+        private: bool,
+    ) -> Result<Json, RouterError> {
+        match self.prepare_context(run_id, bot_id, body, decision, secret, private) {
+            Ok(processed) => Ok(processed),
+            Err(error) => {
+                if !private {
+                    let _ = self.record_proxy_error(run_id, &error.message);
+                }
+                Err(error)
+            }
+        }
     }
 
     fn resolve_proxy(

@@ -3,6 +3,7 @@
 //! ZeroClaw config renderer.
 
 mod cache;
+mod context;
 pub mod credentials;
 mod decision;
 pub mod directory;

@@ -223,3 +223,44 @@ any client UI (`clients/`).
   `cargo test -p hutch-daemon --lib push`. Live device proof and real FCM
   delivery remain blocked on the Android toolchain, phone and Firebase items
   named in `clients/mobile/README.md`.
+
+## Context management (Lane A follow-up)
+
+- `src/provider/context/` transforms the outbound message history on the ACP
+  proxy path (`Router::run_proxied` before `answer::upstream_body`). The stored
+  transcript is never rewritten; a run with only layer one writes the same
+  records as an unprocessed run.
+- Layer one is deterministic. Leading `system` messages and the first
+  non-system task message are kept intact. Any approval record or outcome
+  message (markers such as `approval.requested`, `approval.decided`,
+  `approval_id`, `policy.decision`) and its matching assistant tool call and
+  tool result are pinned intact. The last 4 exchanges (assistant turn plus its
+  tool results, including the paired user prompt when present) are kept. Tool
+  observations outside those regions collapse to one line that keeps the tool
+  call id, name, outcome (`ok` or `error`) and original byte count. Non-pinned
+  tool outputs are capped at 4096 UTF-8 bytes with a visible
+  `[truncated: kept=N of M bytes]` marker.
+- Layer two fires when the estimated outbound size reaches
+  `condense_threshold_fraction * model.context_length` (default 0.70, global
+  optional `context_management.condense_threshold_fraction` in `router.json`,
+  validated in `(0, 1]`). Estimated tokens are `ceil(UTF-8 bytes of the
+  canonical JSON of the outbound messages / 4)`, a deterministic approximation
+  of provider tokenizers; provider usage counts (`input_tokens`,
+  `output_tokens`, `cached_input_tokens` in `budget.tick.cost`) remain the
+  measured cross-check when present.
+- The condenser makes one model call through the run's route and transport,
+  records a `budget.tick` priced or honestly unpriced, and replaces the
+  unsummarized middle with one summary block preserving goal, progress,
+  remaining work, open approvals and state, plus critical files and failing
+  tests for coding runs. Per-run in-memory state keyed by run id keeps each
+  summarized span summarized, so a span is never condensed twice. Each new
+  span emits one run-scoped unmapped `hutch:context` record with
+  `event: "context.condense"`, threshold fraction and token count, before and
+  after sizes, span hash and model used; run detail exposes it as an adjacent
+  record for a future client meter. C3 has no condense event type and C1 has
+  no context accounting field: both are named contract friction.
+- Private runs apply both layers in memory only. The condenser uses the run's
+  own pinned model and writes only a private cost tick through
+  `private::record_private_cost`; no condense event, summary or other store
+  record is written.
+- Evidence: `cargo test -p hutch-daemon --test context_management`.

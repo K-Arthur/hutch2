@@ -88,7 +88,7 @@ impl Router {
         })
     }
 
-    fn append_proxy_tick(
+    pub(super) fn append_proxy_tick(
         &self,
         run_id: &str,
         decision: &RouteDecision,

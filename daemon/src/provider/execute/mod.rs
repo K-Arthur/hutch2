@@ -7,6 +7,7 @@ use crate::policy::config::PolicyFiles;
 use crate::store::{EventType, RecordDraft, Source, Store};
 use crate::time::{now_rfc3339, unix_millis};
 
+use super::context::ContextMemory;
 use super::credentials::CredentialStore;
 use super::decision::decision_json;
 use super::http::HttpTransport;
@@ -58,6 +59,7 @@ pub struct Router {
     store: Arc<Store>,
     transport: Arc<dyn HttpTransport>,
     credentials: Arc<dyn CredentialStore>,
+    context: ContextMemory,
 }
 
 impl Router {
@@ -72,6 +74,7 @@ impl Router {
             store,
             transport,
             credentials,
+            context: ContextMemory::new(),
         }
     }
 
