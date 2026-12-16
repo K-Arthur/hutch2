@@ -79,12 +79,13 @@ async function sendLoop(api, ctx, steps) {
 async function briefChecks(api, ctx, id, steps) {
   window.location.hash = "#/chat/main";
   await waitFor(() => document.querySelector('.chat-view[data-chat-id="main"]'), 12000);
-  const row = await waitFor(() => document.querySelector(`[data-brief-approval="${id}"]`), 12000);
-  const rowText = row.textContent.replace(/\s+/g, " ").trim();
-  assert(rowText.includes("Waiting in the morning brief"), `brief row text was "${rowText}"`);
-  const link = row.querySelector(`[data-brief-link="${id}"]`);
-  assert(link?.getAttribute("href") === `#/approvals?approval=${id}`, "brief link does not open the card");
-  steps.push("batched item appears in the main-chat morning brief with its card one tap away");
+  const empty = await waitFor(() => document.querySelector('[data-brief-state="not-ready"]'), 12000);
+  const emptyText = empty.textContent.replace(/\s+/g, " ").trim();
+  assert(emptyText.includes("No brief yet"), `no-brief state text was "${emptyText}"`);
+  assert(!document.querySelector("[data-morning-brief]"), "fixture morning brief rendered on main chat");
+  assert(!document.querySelector(".chat-view")?.textContent.includes("Good morning"), "fixture brief content leaked");
+  assert(!document.querySelector(`[data-brief-link="${id}"]`), "approval rendered in the brief before a brief was produced");
+  steps.push("main chat shows the no-brief-yet state; the fixture brief is gone");
   window.location.hash = "#/feed";
   const feedCard = await waitFor(
     () => document.querySelector(`hutch-feed-card[data-feed-id="approval-${id}"]`),
@@ -92,18 +93,16 @@ async function briefChecks(api, ctx, id, steps) {
   );
   const feedLink = feedCard.querySelector(`a[href="#/approvals?approval=${id}"]`);
   assert(feedLink, "Feed card does not link to the approval card");
-  steps.push("batched item also appears in the Feed with its card one tap away");
-  window.location.hash = "#/chat/main";
-  const again = await waitFor(() => document.querySelector(`[data-brief-link="${id}"]`), 12000);
-  again.click();
+  steps.push("batched item appears in the Feed with its card one tap away");
+  feedLink.click();
   await waitFor(
     () =>
       window.location.hash === `#/approvals?approval=${id}` &&
       document.querySelector(`[data-approval-card="${id}"][data-focused="true"]`),
     12000,
   );
-  steps.push("one tap from the brief opened the focused full approval card");
-  return { brief_text: rowText, feed_link: feedLink.getAttribute("href") };
+  steps.push("the Feed batch card opens the focused full approval card");
+  return { brief_state: "not_ready", main_chat_text: emptyText, feed_link: feedLink.getAttribute("href") };
 }
 
 async function batchingOnPass(api, ctx, steps) {
@@ -170,11 +169,14 @@ async function batchingOffPass(api, ctx, steps) {
   const { run, card } = parked;
   assert(card.batching?.low_risk === true && card.batching?.batched === false, "low-risk item still batched with setting off");
   assert(card.batching.text.includes("batching is off"), `off-setting tag was "${card.batching.text}"`);
-  window.location.hash = "#/chat/main";
-  await waitFor(() => document.querySelector('.chat-view[data-chat-id="main"]'), 12000);
+  window.location.hash = "#/feed";
+  await waitFor(() => document.querySelector(".feed-cards"), 12000);
   await wait(400);
-  assert(!document.querySelector(`[data-brief-approval="${card.id}"]`), "interrupting item appeared in the morning brief");
-  steps.push("with batching off, the next low-risk item interrupts and stays out of the brief");
+  assert(
+    !document.querySelector(`hutch-feed-card[data-feed-id="approval-${card.id}"]`),
+    "interrupting item appeared in the Feed's batched approvals",
+  );
+  steps.push("with batching off, the next low-risk item interrupts and stays out of the brief and Feed batch");
   window.location.hash = "#/approvals";
   await waitFor(() => domCard(card.id), 12000);
   clickDecision(card.id, "deny");
@@ -214,14 +216,18 @@ async function expiryPass(api, ctx, steps) {
     60000,
     500,
   );
-  window.location.hash = "#/chat/main";
-  const row = await waitFor(
-    () => document.querySelector(`[data-brief-approval="${card.id}"][data-approval-state="expired"]`),
+  window.location.hash = "#/feed";
+  const feedCard = await waitFor(
+    () => document.querySelector(`hutch-feed-card[data-feed-id="approval-${card.id}"]`),
     12000,
   );
-  const rowText = row.textContent.replace(/\s+/g, " ").trim();
-  assert(rowText.includes("Expired — cannot be decided"), `expired brief row text was "${rowText}"`);
-  const link = row.querySelector(`[data-brief-link="${card.id}"]`);
+  const feedText = `${feedCard.getAttribute("kind") || ""} ${feedCard.getAttribute("body") || ""}`;
+  assert(
+    feedText.includes("Expired") && feedText.includes("cannot be decided"),
+    `expired feed text was "${feedText}"`,
+  );
+  const link = feedCard.querySelector(`a[href="#/approvals?approval=${card.id}"]`);
+  assert(link, "expired batched Feed card has no approval link");
   link.click();
   const wrap = await waitFor(
     () =>
@@ -232,7 +238,7 @@ async function expiryPass(api, ctx, steps) {
   const text = shadowText(host);
   assert(text.includes("Expired — settled; it cannot be decided from the inbox."), "expired card does not show its settled face");
   assert(!host.shadowRoot.querySelector("hutch-button[data-decision]"), "expired card still offers decision buttons");
-  steps.push("expired batched item appears in the brief as expired, one tap away, and cannot be decided");
+  steps.push("expired batched item appears in the Feed brief card as expired, one tap away, and cannot be decided");
   const detail = await waitFor(async () => {
     const value = await api.runDetail(run.id);
     return value.run.terminal ? value : null;
@@ -241,7 +247,7 @@ async function expiryPass(api, ctx, steps) {
     run_id: run.id,
     approval_id: card.id,
     card: cardEvidence(card),
-    brief_text: rowText,
+    feed_text: feedText,
     settled_text: text,
     store_state: detail.run.state,
   };

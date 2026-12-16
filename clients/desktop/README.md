@@ -13,11 +13,12 @@ cargo run -p hutch-desktop --release
 ```
 
 The shell loads `web/shell.html`. Its chats, Activity, Feed, Files, assistants,
-routines and memory are fixtures in `src-tauri/fixtures/seed.json`; the daemon
-state and spend are live, read from S1.3's `<app-data>/state/supervisor.json`
-and the S1.4 transcript store through the S2.3 channel. The design gallery is
-reachable from the shell's overflow menu or `#/gallery`, and remains a static
-page at `web/index.html`.
+routines and memory are fixtures in `src-tauri/fixtures/seed.json`; the main
+chat's morning brief is live from `GET /v1/brief`, and the daemon state and
+spend are live, read from S1.3's `<app-data>/state/supervisor.json` and the S1.4
+transcript store through the S2.3 channel. The design gallery is reachable from
+the shell's overflow menu or `#/gallery`, and remains a static page at
+`web/index.html`.
 
 Set `HUTCH_FIXTURES=empty` to exercise the designed empty states for Feed,
 Activity updates, Files and Routines.
@@ -231,6 +232,30 @@ card; the standing rule is revoked and a fresh shell reads the regret rate
 
 Evidence: `design/evidence/approvals.json` and
 `design/evidence/first-frame-s2.4.md`.
+
+## Morning brief wiring
+
+The main chat reads `GET /v1/brief` through the channel and the `brief_view`
+Tauri command. A 200 response renders the daemon's summary, the three line
+sections and the standing-rules audit line verbatim; lines link to the
+approvals inbox on the real approval id, to the run receipt, or to a source
+record view (`#/source?line=<line_id>`) that shows the source record as returned
+and offers a verified Open file action for current watched paths. Removed
+watched entries show the record's removed state with no file-open action. A 404
+`brief_not_ready` renders the designed no-brief-yet empty state; a stopped or
+unreachable daemon renders the shell's existing engine state panel. Fixture
+brief content is gone from the main chat; the design gallery keeps its static
+brief card demo.
+
+```sh
+python3 clients/desktop/tools/check_brief.py
+```
+
+The check starts the real daemon with scripted ACP, watchers, scheduler, policy
+and transcript store, produces a real brief, proves the main chat renders it
+line for line against `GET /v1/brief`, opens the waiting-approval line in the
+inbox and decides it there, and proves the 404 and daemon-down states.
+Evidence: `design/evidence/brief.json`.
 
 ## Onboarding and permissions wizard (S2.7)
 

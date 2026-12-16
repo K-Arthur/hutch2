@@ -237,6 +237,18 @@ function bindReceipts(main) {
   apply();
 }
 
+function bindBriefSource(main, ctx) {
+  const button = main.querySelector('[data-action="open-brief-source"]');
+  if (!button) return;
+  button.addEventListener("click", async () => {
+    try {
+      await ctx.api.openBriefSource(button.dataset.briefSourcePath);
+    } catch (error) {
+      ctx.showError(error);
+    }
+  });
+}
+
 function bindApprovals(main, ctx) {
   const view = main.querySelector("[data-approvals-view]");
   if (!view) return;
@@ -292,6 +304,9 @@ export function bindScreen(ctx) {
       break;
     case "approvals":
       bindApprovals(main, ctx);
+      break;
+    case "source":
+      bindBriefSource(main, ctx);
       break;
     case "run":
       bindReceipts(main);

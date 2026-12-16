@@ -89,39 +89,6 @@ export function briefCards(view) {
   });
 }
 
-export function briefApprovalsHtml(view) {
-  const cards = briefCards(view);
-  if (!cards.length) return "";
-  const rows = cards
-    .map((card) => {
-      const expired = card.state === "expired";
-      const word = expired ? "Expired — cannot be decided" : "Waiting in the morning brief";
-      const why = card.why?.reason_code || "policy reason not recorded";
-      return `<div class="brief-approval-row" data-brief-approval="${escapeHtml(
-        card.id,
-      )}" data-approval-state="${escapeHtml(card.state)}">
-        <div class="brief-approval-main">
-          <span class="brief-approval-state" data-state-word>${escapeHtml(word)}</span>
-          <span class="brief-approval-title">${escapeHtml(card.what?.title || "Approval requested")}</span>
-          <span class="brief-approval-why">${escapeHtml(why)} · cost: ${escapeHtml(
-            card.cost?.text || "not recorded",
-          )}</span>
-        </div>
-        <a class="row-action" href="#/approvals?approval=${encodeURIComponent(card.id)}" data-brief-link="${escapeHtml(
-          card.id,
-        )}">${expired ? "View card" : "Open card"}</a>
-      </div>`;
-    })
-    .join("");
-  return `<section class="brief-approvals" data-brief-approvals data-count="${cards.length}" aria-label="Batched approvals in the morning brief">
-    <div class="brief-approvals-head">
-      <span class="brief-approvals-title">Morning brief · batched approvals</span>
-      <span class="needs-count">${cards.length}</span>
-    </div>
-    <div class="brief-approvals-list">${rows}</div>
-  </section>`;
-}
-
 export function batchedFeedCards(view) {
   return briefCards(view).map((card) => {
     const expired = card.state === "expired";

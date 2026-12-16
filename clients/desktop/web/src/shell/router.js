@@ -28,6 +28,8 @@ export function parseHash(hash = window.location.hash) {
       return { name: "search", query };
     case "spend":
       return { name: "spend", query };
+    case "source":
+      return { name: "source", query };
     case "settings":
       return { name: "settings", query };
     case "gallery":
@@ -96,6 +98,8 @@ export function routeLabel(route, data) {
       return "Search";
     case "spend":
       return "Spend";
+    case "source":
+      return "Source record";
     case "settings":
       return "Settings";
     case "gallery":

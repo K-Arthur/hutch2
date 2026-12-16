@@ -17,6 +17,8 @@ async function invoke(name, args) {
 export const api = {
   appInfo: () => invoke("get_app_info"),
   daemonStatus: () => invoke("daemon_status"),
+  briefView: () => invoke("brief_view"),
+  openBriefSource: (path) => invoke("open_brief_source", { path }),
   listChats: () => invoke("list_chats"),
   getChat: (chatId) => invoke("get_chat", { chatId }),
   sendMessage: (chatId, text) => invoke("send_message", { chatId, text }),
