@@ -4,7 +4,7 @@ import {
   presenceFreshTest,
   presenceTest,
 } from "./selftest-presence.js";
-import { spendCapTest, spendTest } from "./selftest-spend.js";
+import { spendCapTest, spendTest, spendUnavailableTest } from "./selftest-spend.js";
 import { approvalsRegretTest, approvalsTest } from "./selftest-approvals.js";
 import { onboardingLocalTest, onboardingSkipTest, onboardingTest } from "./selftest-onboarding.js";
 import {
@@ -224,6 +224,7 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "replay") details = await replayTest(ctx.api, steps);
     else if (mode.name === "run-detail") details = await detailTest(ctx.api, steps);
     else if (mode.name === "spend") details = await spendTest(ctx.api, ctx, steps);
+    else if (mode.name === "spend-unavailable") details = await spendUnavailableTest(ctx.api, ctx, steps);
     else if (mode.name === "spend-cap") details = await spendCapTest(ctx.api, ctx, steps);
     else if (mode.name === "presence") details = await presenceTest(ctx.api, steps);
     else if (mode.name === "presence-failed") details = await presenceFailedTest(ctx.api, steps);

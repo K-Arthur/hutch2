@@ -6,7 +6,7 @@ import { problemText } from "./private-view.js";
 
 const DOWN_STATES = new Set(["stopped", "crashed", "unreachable"]);
 const CLOSED_NOTICE =
-  "Private chat closed. The conversation was discarded and nothing was saved. Only its cost record remains as budget ticks with no content; the spend dashboard shows no private figure in this build.";
+  "Private chat closed. The conversation was discarded and nothing was saved. Only its cost record remains as budget ticks with no content; the spend totals include it and no private run is listed.";
 
 function modelKey(preview) {
   return preview?.provider && preview?.model ? `${preview.provider}::${preview.model}` : "";

@@ -32,6 +32,8 @@ def rollup_text(total: dict) -> str:
     count = total["unpriced_records"]
     tokens = total["unpriced_tokens"]
     parts = ["Unknown"]
+    if total.get("known_subtotal_usd") is not None:
+        parts.append(f"known subtotal {usd_text(float(total['known_subtotal_usd']))}")
     if count > 0:
         record_word = "record" if count == 1 else "records"
         token_word = "token" if tokens == 1 else "tokens"
@@ -223,6 +225,64 @@ def compare_groups(actual: list[dict], expected: list[dict], scope: str) -> int:
         ):
             raise AssertionError(f"provider {reference['scope_id']} raw provider fields differ")
     return len(expected)
+
+
+def compare_route_value(actual, expected, label: str) -> None:
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            raise AssertionError(f"{label}: view {actual!r} is not an object")
+        for key, value in expected.items():
+            if key not in actual:
+                raise AssertionError(f"{label}.{key}: missing from desktop view")
+            compare_route_value(actual[key], value, f"{label}.{key}")
+        return
+    if isinstance(expected, list):
+        if not isinstance(actual, list) or len(actual) != len(expected):
+            raise AssertionError(
+                f"{label}: view has {len(actual) if isinstance(actual, list) else 'non-list'} "
+                f"items, route has {len(expected)}"
+            )
+        for index, (left, right) in enumerate(zip(actual, expected)):
+            compare_route_value(left, right, f"{label}[{index}]")
+        return
+    if isinstance(expected, bool) or expected is None or isinstance(expected, str):
+        if actual != expected:
+            raise AssertionError(f"{label}: view {actual!r} != route {expected!r}")
+        return
+    if isinstance(expected, (int, float)):
+        if isinstance(actual, bool) or not isinstance(actual, (int, float)):
+            raise AssertionError(f"{label}: view {actual!r} != route {expected!r}")
+        if abs(float(actual) - float(expected)) > 1e-12:
+            raise AssertionError(f"{label}: view {actual!r} != route {expected!r}")
+        return
+    if actual != expected:
+        raise AssertionError(f"{label}: view {actual!r} != route {expected!r}")
+
+
+def compare_route_view(view: dict, route: dict) -> None:
+    compare_route_value(view.get("totals"), route.get("totals"), "totals")
+    for scope, key in [
+        ("run", "runs"),
+        ("day", "days"),
+        ("bot", "bots"),
+        ("provider", "providers"),
+    ]:
+        actual = view.get(key)
+        expected = route.get(key)
+        if not isinstance(actual, list):
+            raise AssertionError(f"{key}: view is not a list")
+        if not isinstance(expected, list):
+            raise AssertionError(f"{key}: route is not a list")
+        if len(actual) != len(expected):
+            raise AssertionError(f"{key}: view has {len(actual)} groups, route has {len(expected)}")
+        actual_by_id = {str(group.get("scope_id")): group for group in actual}
+        for reference in expected:
+            key_id = str(reference.get("scope_id"))
+            group = actual_by_id.get(key_id)
+            if group is None:
+                raise AssertionError(f"{scope} group {key_id} missing from desktop view")
+            compare_route_value(group, reference, f"{scope}[{key_id}]")
+    compare_route_value(view.get("action_classes"), route.get("action_classes"), "action_classes")
 
 
 def compare_cli_rollups(view: dict, rollups: dict) -> int:
