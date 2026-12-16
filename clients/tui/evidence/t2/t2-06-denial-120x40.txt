@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not configu…  ✓ completed · run 2  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  03:27                                                                         │
+ MAIN                        │  │ T2_SEND                                                                            │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ◐ Hutch       waiting on you│  │ ✕ APPROVE CLASS REFUSED  approval 6 · decided 03:27                                │
+ THIS CHAT                   │  │ Send to http://127.0.0.1:8080/send                                                 │
+ model not configured        │  │ Approve class is refused: send no standing rule may authorise a new send or a      │
+ provider not configured     │  │ changed recipient set. S1.6 returns denied_send_not_reply and the approval stays   │
+ today unknown               │  │ pending; approve once or deny.                                                     │
+ workspace not set           │  │ barred class · send · scope url http://127.0.0.1:8080/send · expiry Dec 16         │
+                             │  │ Why: park_new_consequential_action — a new send needs a person; a standing rule    │
+                             │  │ may only cover an existing reply                                                   │
+                             │  │ Cost so far $0.0000 · requested 03:27 · expiry Dec 16                              │
+                             │  │ policy record: policy.decision · run seq 2 · store #11 · policy                    │
+                             │  │ request record: approval.requested · run seq 3 · store #12 · policy                │
+                             │  │ Outcome: denied · nothing ran · denial receipt receipt-call-4 · receipt.stored ·   │
+                             │  │ run seq 6 · store #15 · acp                                                        │
+                             │  │ a approve once  d deny  v view record  r receipts  esc leave                       │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ✕ · http_request                                                  denied by policy │
+                             │  │ Denied by user                                                                     │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ✓ Hutch                                                                            │
+                             │  │ done                                                                               │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ! content-mismatch: The streamed text and the final transcript disagree. The       │
+                             │  │ transcript content is authoritative.                                               │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…                                                  │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

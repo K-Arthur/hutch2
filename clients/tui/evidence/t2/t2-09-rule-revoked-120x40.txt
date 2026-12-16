@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not configu…  ✓ completed · run 4  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Activity · Approvals & Rules    run 4 · 0 waiting · 1 standing rules                │
+ MAIN                        │  │Every action paired with its policy receipt · pay, sign, delete & new sends always a│
+ · completed                 │  │Regret (30d): 1 of 2 approved decisions later undone (50%) · approvals later undone,│
+ BOTS                        │  │never prompt count                                                                  │
+ ✓ Hutch                 done│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ THIS CHAT                   │
+ model not configured        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ provider not configured     │  │ Activity · 21 records from the channel  activity stream from fetched run detail r… │
+ today unknown               │  │  ○ 03:27 standing rule revoked · rule-1797391642654-1 · write actions (any scope)  │
+ workspace not set           │  │    standing_rule · standing rule rule-1797391642654-1 · store snapshot             │
+                             │  │  · 03:27 run started · 4 · T2_WRITE_RULE                                           │
+                             │  │    run.started · run.started · run seq 1 · store #25 · supervisor                  │
+                             │  │  ✓ 03:27 standing rule used · rule-1797391642654-1 · uses +1                       │
+                             │  │    standing_rule · standing_rule · run seq 3 · store #27 · hutch:policy            │
+                             │  │  ✓ 03:27 tool executed · write_file · executed · receipt receipt-call-8            │
+                             │  │    tool.executed · tool.executed · run seq 5 · store #29 · acp                     │
+                             │  │  ✓ 03:27 run ended · completed · stop_reason end_turn                              │
+                             │  │    run.ended · run.ended · run seq 6 · store #30 · acp                             │
+                             │  │  · 03:27 run started · 3 · T2_WRITE_CLASS                                          │
+                             │  │    run.started · run.started · run seq 1 · store #17 · supervisor                  │
+                             │  │  ◐ 03:27 approval requested · write write_file · notes-class.txt                   │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ Standing rules  read from /v1/standing-rules, rule for rule                        │
+                             │  │> ✕ write actions (any scope) · revoked · rule 1                                    │
+                             │  │  99 uses left · expires Dec 23 · state revoked · revoked Dec 16 · 99 uses left · 1…│
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │ Pay, sign, delete and new sends can never become standing rules.                   │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ! standing rule rule-1797391642654-1: revoked
+ ● daemon running            │  j move  tab switch list  x revoke  e edit  enter open run  esc back  ctrl+. spend

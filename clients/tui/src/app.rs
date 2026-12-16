@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
 use serde_json::Value;
@@ -10,12 +11,18 @@ use crate::model::{
 };
 use crate::theme::{Theme, themes};
 use crate::transcript::{Item, build_timeline};
+use crate::work::WorkState;
+
+pub use crate::work::state::Overlay;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Start,
     FirstRun,
     Chat,
+    Activity,
+    RunDetail,
+    Coding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,14 +30,10 @@ pub enum Focus {
     Composer,
     Stream,
     StartAction,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Overlay {
-    None,
-    Help,
-    Palette { filter: String, selected: usize },
-    Switcher { selected: usize },
+    ActivityStream,
+    RulesList,
+    RunSteps,
+    Receipts,
 }
 
 pub struct App {
@@ -76,6 +79,8 @@ pub struct App {
     pub dirty: bool,
     pub stream_error: Option<String>,
     pub worker_tx: Option<Sender<WorkerCommand>>,
+    pub work: WorkState,
+    pub app_data: PathBuf,
 }
 
 impl App {
@@ -123,6 +128,8 @@ impl App {
             dirty: true,
             stream_error: None,
             worker_tx: None,
+            work: WorkState::default(),
+            app_data: PathBuf::new(),
         }
     }
 
@@ -236,14 +243,16 @@ impl App {
             .as_ref()
             .map(|run| run.created_at.as_str())
             .unwrap_or("");
-        build_timeline(
+        let mut items = build_timeline(
             &self.chat_prompt,
             &self.records,
             &self.tool_calls,
             state,
             pending,
             created_at,
-        )
+        );
+        self.augment_timeline(&mut items);
+        items
     }
 
     pub fn choose_initial_screen(&mut self) {
@@ -267,3 +276,4 @@ impl App {
 
 mod actions;
 mod update;
+mod work;

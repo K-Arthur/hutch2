@@ -152,13 +152,14 @@ pub fn aggregate_spend(
             }
         }
     }
+    let missing = cost_records == 0;
     SpendSummary {
-        today_usd: if unknown {
+        today_usd: if unknown || missing {
             None
         } else {
             Some(pico as f64 / 1_000_000_000_000.0)
         },
-        today_unknown: unknown,
+        today_unknown: unknown || missing,
         day_cap_usd: caps
             .filter(|view| view.available)
             .and_then(|view| view.caps.per_day_usd),
@@ -199,7 +200,7 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     )
 }
 
-fn is_today(run: &RunSummary, today: &str) -> bool {
+pub fn is_today(run: &RunSummary, today: &str) -> bool {
     run.created_at.starts_with(today)
         || run
             .started_at

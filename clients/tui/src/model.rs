@@ -273,8 +273,7 @@ impl SpendSummary {
         let spent = match self.today_usd {
             Some(value) if self.today_unknown => format!("${value:.2} plus unpriced"),
             Some(value) => format!("${value:.2}"),
-            None if self.today_unknown => "unknown".to_string(),
-            None => format!("${:.2}", 0.0),
+            None => "unknown".to_string(),
         };
         match self.day_cap_usd {
             Some(cap) => format!("today {spent} of ${cap:.2}"),

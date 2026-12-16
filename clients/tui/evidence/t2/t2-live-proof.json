@@ -1,0 +1,398 @@
+{
+  "app_data": "/tmp/hutch-t2-live-1188641-1797391617430",
+  "workspace": "/tmp/hutch-t2-workspace-1188641-1797391617430",
+  "source": "/tmp/hutch-t2-source-1188641-1797391617430/scripted-acp",
+  "loop": [
+    {
+      "run_id": "run-1797391618405-1",
+      "approval_id": "hutch-approval-1797391618410-3",
+      "decision": "approve_once",
+      "state": "completed",
+      "approval_decided": 1,
+      "execution_receipts": [
+        "receipt-call-2"
+      ],
+      "denial_receipts": []
+    },
+    {
+      "run_id": "run-1797391620142-2",
+      "approval_id": "hutch-approval-1797391620145-6",
+      "decision": "deny",
+      "state": "completed",
+      "approval_decided": 1,
+      "execution_receipts": [],
+      "denial_receipts": [
+        "receipt-call-4"
+      ]
+    },
+    {
+      "run_id": "run-1797391642377-3",
+      "approval_id": "hutch-approval-1797391642385-9",
+      "decision": "approve_class",
+      "state": "completed",
+      "approval_decided": 1,
+      "execution_receipts": [
+        "receipt-call-6"
+      ],
+      "denial_receipts": [],
+      "standing_rule_id": "rule-1797391642654-1"
+    },
+    {
+      "run_id": "run-1797391644717-4",
+      "approval_id": null,
+      "decision": "standing rule allow",
+      "state": "completed",
+      "standing_rule_id": "rule-1797391642654-1",
+      "rule_uses_used": 1
+    },
+    {
+      "run_id": "run-1797391646006-5",
+      "approval_id": "hutch-approval-1797391646014-14",
+      "decision": "deny",
+      "state": "completed",
+      "approval_decided": 1,
+      "execution_receipts": []
+    },
+    {
+      "run_id": "run-1797391647273-6",
+      "approval_id": "hutch-approval-1797391647284-17",
+      "decision": "approve_once after barred refusal",
+      "refused_decision": "approve_class",
+      "refusal": {
+        "code": "denied_barred_class",
+        "message": "delete is a barred action class; no standing rule may authorise it",
+        "retryable": false
+      },
+      "state": "completed",
+      "execution_receipts": [
+        "receipt-call-12"
+      ]
+    }
+  ],
+  "screen06": {
+    "diff_source": "record-derived from tool.proposed/tool.executed records",
+    "artifact_available": false,
+    "gap": "S1.11 diff artifact not on this daemon build"
+  },
+  "rule_active": {
+    "id": "rule-1797391642654-1",
+    "action_class": "write",
+    "scope": {
+      "kind": "action_class",
+      "value": "write"
+    },
+    "state": "active",
+    "expires_at": "2026-12-23T03:27:22.000Z",
+    "max_uses": 100,
+    "uses_used": 0,
+    "send_exception": null,
+    "created_at": "2026-12-16T03:27:22Z",
+    "updated_at": "2026-12-16T03:27:22Z",
+    "revoked_at": null
+  },
+  "rule_used": {
+    "id": "rule-1797391642654-1",
+    "action_class": "write",
+    "scope": {
+      "kind": "action_class",
+      "value": "write"
+    },
+    "state": "active",
+    "expires_at": "2026-12-23T03:27:22.000Z",
+    "max_uses": 100,
+    "uses_used": 1,
+    "send_exception": null,
+    "created_at": "2026-12-16T03:27:22Z",
+    "updated_at": "2026-12-16T03:27:22Z",
+    "revoked_at": null
+  },
+  "rule_revoked": {
+    "id": "rule-1797391642654-1",
+    "action_class": "write",
+    "scope": {
+      "kind": "action_class",
+      "value": "write"
+    },
+    "state": "revoked",
+    "expires_at": "2026-12-23T03:27:22.000Z",
+    "max_uses": 100,
+    "uses_used": 1,
+    "send_exception": null,
+    "created_at": "2026-12-16T03:27:22Z",
+    "updated_at": "2026-12-16T03:27:25Z",
+    "revoked_at": "2026-12-16T03:27:25Z"
+  },
+  "refusal": {
+    "code": "denied_barred_class",
+    "message": "delete is a barred action class; no standing rule may authorise it",
+    "retryable": false
+  },
+  "rollups": {
+    "runs": [
+      {
+        "scope": "run",
+        "scope_id": "run-1797391618405-1",
+        "limit_usd": null,
+        "spent_usd": null,
+        "remaining_usd": null,
+        "priced_tokens": 0,
+        "unpriced_tokens": 0,
+        "pricing_available": false,
+        "entries": []
+      },
+      {
+        "scope": "run",
+        "scope_id": "run-1797391620142-2",
+        "limit_usd": null,
+        "spent_usd": null,
+        "remaining_usd": null,
+        "priced_tokens": 0,
+        "unpriced_tokens": 0,
+        "pricing_available": false,
+        "entries": []
+      },
+      {
+        "scope": "run",
+        "scope_id": "run-1797391642377-3",
+        "limit_usd": null,
+        "spent_usd": null,
+        "remaining_usd": null,
+        "priced_tokens": 0,
+        "unpriced_tokens": 0,
+        "pricing_available": false,
+        "entries": []
+      },
+      {
+        "scope": "run",
+        "scope_id": "run-1797391644717-4",
+        "limit_usd": null,
+        "spent_usd": null,
+        "remaining_usd": null,
+        "priced_tokens": 0,
+        "unpriced_tokens": 0,
+        "pricing_available": false,
+        "entries": []
+      },
+      {
+        "scope": "run",
+        "scope_id": "run-1797391646006-5",
+        "limit_usd": null,
+        "spent_usd": null,
+        "remaining_usd": null,
+        "priced_tokens": 0,
+        "unpriced_tokens": 0,
+        "pricing_available": false,
+        "entries": []
+      },
+      {
+        "scope": "run",
+        "scope_id": "run-1797391647273-6",
+        "limit_usd": null,
+        "spent_usd": null,
+        "remaining_usd": null,
+        "priced_tokens": 0,
+        "unpriced_tokens": 0,
+        "pricing_available": false,
+        "entries": []
+      }
+    ],
+    "days": [],
+    "bots": []
+  },
+  "spend": {
+    "frame": "t2-11-spend-overlay-120x40.txt",
+    "today_shows": "unknown or not recorded, never $0.00",
+    "caps_source": "/v1/policy/caps"
+  },
+  "quit": {
+    "exit_code": 0
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "TUI attached to the real daemon"
+    },
+    {
+      "passed": true,
+      "message": "TUI is still running after first paint"
+    },
+    {
+      "passed": true,
+      "message": "approval surfaced as a decidable card in the stream"
+    },
+    {
+      "passed": true,
+      "message": "TUI shows executed once after approve_once"
+    },
+    {
+      "passed": true,
+      "message": "store has one approve_once decision"
+    },
+    {
+      "passed": true,
+      "message": "store has exactly one execution receipt for the approval"
+    },
+    {
+      "passed": true,
+      "message": "the TUI card names the store receipt id"
+    },
+    {
+      "passed": true,
+      "message": "Screen 23 opened from the approval"
+    },
+    {
+      "passed": true,
+      "message": "Screen 23 shows the run's real receipt id"
+    },
+    {
+      "passed": true,
+      "message": "Screen 23 traces receipt lines to records"
+    },
+    {
+      "passed": true,
+      "message": "Screen 06 names the missing S1.11 artifact"
+    },
+    {
+      "passed": true,
+      "message": "Screen 06 shows the record-derived change set"
+    },
+    {
+      "passed": true,
+      "message": "TUI shows the denial outcome from the store"
+    },
+    {
+      "passed": true,
+      "message": "denied approval never executes"
+    },
+    {
+      "passed": true,
+      "message": "store records no execution for the denial"
+    },
+    {
+      "passed": true,
+      "message": "store records a standalone denial receipt"
+    },
+    {
+      "passed": true,
+      "message": "approve_class executes the parked write once"
+    },
+    {
+      "passed": true,
+      "message": "store records approve_class"
+    },
+    {
+      "passed": true,
+      "message": "approve_class carries a standing rule id"
+    },
+    {
+      "passed": true,
+      "message": "the standing rule is active in the store"
+    },
+    {
+      "passed": true,
+      "message": "the next matching write ran without parking"
+    },
+    {
+      "passed": true,
+      "message": "no pending approval exists for the rule-covered run"
+    },
+    {
+      "passed": true,
+      "message": "the standing rule counted one use in the store"
+    },
+    {
+      "passed": true,
+      "message": "Screen 03 opened by keyboard"
+    },
+    {
+      "passed": true,
+      "message": "Activity shows the rule with its uses counting down"
+    },
+    {
+      "passed": true,
+      "message": "Activity renders the store-computed regret rate"
+    },
+    {
+      "passed": true,
+      "message": "Activity shows the rule id from the store"
+    },
+    {
+      "passed": true,
+      "message": "revoking the rule changed the store"
+    },
+    {
+      "passed": true,
+      "message": "Activity shows the revoked rule"
+    },
+    {
+      "passed": true,
+      "message": "Esc from Activity returns to the chat composer"
+    },
+    {
+      "passed": true,
+      "message": "the next matching action parks again after revocation"
+    },
+    {
+      "passed": true,
+      "message": "the re-parked action is decidable in the TUI"
+    },
+    {
+      "passed": true,
+      "message": "the barred form is shown for delete"
+    },
+    {
+      "passed": true,
+      "message": "the barred form names the refusal code"
+    },
+    {
+      "passed": true,
+      "message": "S1.6 refuses approve_class on a barred class"
+    },
+    {
+      "passed": true,
+      "message": "the refused approval is still pending in the store"
+    },
+    {
+      "passed": true,
+      "message": "the barred form remains while the approval is pending"
+    },
+    {
+      "passed": true,
+      "message": "the barred approval can still be approved once"
+    },
+    {
+      "passed": true,
+      "message": "barred approval approved once executed exactly once"
+    },
+    {
+      "passed": true,
+      "message": "Screen 05 opens over the current screen"
+    },
+    {
+      "passed": true,
+      "message": "spend never shows unknown as $0.00"
+    },
+    {
+      "passed": true,
+      "message": "spend shows the policy caps"
+    },
+    {
+      "passed": true,
+      "message": "no channel or engine process is left running"
+    }
+  ],
+  "frames": {
+    "t2-01-attached-120x40.txt": "TUI attached, main chat",
+    "t2-02-approval-pending-120x40.txt": "parked write approval",
+    "t2-03-approval-executed-120x40.txt": "executed once with receipt",
+    "t2-04-run-detail-receipts-120x40.txt": "run detail and receipts",
+    "t2-05-coding-diff-120x40.txt": "coding run with record-derived diff",
+    "t2-06-denial-120x40.txt": "denied send",
+    "t2-07-approve-class-120x40.txt": "approve class and rule",
+    "t2-08-activity-rules-120x40.txt": "activity and standing rules",
+    "t2-09-rule-revoked-120x40.txt": "revoked standing rule",
+    "t2-10-barred-form-120x40.txt": "barred delete approval",
+    "t2-11-spend-overlay-120x40.txt": "spend overlay with caps"
+  },
+  "survivors": []
+}

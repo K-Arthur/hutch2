@@ -1,6 +1,5 @@
 use super::*;
 use crate::events::AppEvent;
-use crate::transcript::is_terminal_state;
 
 impl App {
     pub fn update(&mut self, event: AppEvent) {
@@ -15,7 +14,10 @@ impl App {
                 Err(problem) => self.set_notice(format!("caps unavailable: {}", problem.text())),
             },
             AppEvent::Runs(result) => match result {
-                Ok(runs) => self.runs = runs,
+                Ok(runs) => {
+                    self.runs = runs;
+                    self.refresh_spend_snapshot();
+                }
                 Err(problem) => self.set_notice(format!("runs unavailable: {}", problem.text())),
             },
             AppEvent::Detail(result) => match result {
@@ -24,13 +26,19 @@ impl App {
                     self.set_notice(format!("run detail unavailable: {}", problem.text()))
                 }
             },
-            AppEvent::Spend(result) => match result {
-                Ok(spend) => {
-                    self.spend = Some(spend);
-                    self.spend_error = None;
-                }
-                Err(problem) => self.spend_error = Some(problem.text()),
-            },
+            AppEvent::RunDetail { run_id, result } => self.apply_run_detail_event(run_id, result),
+            AppEvent::Details(results) => self.apply_details(results),
+            AppEvent::Approvals(result) => self.apply_approvals(result),
+            AppEvent::ApprovalDecided {
+                approval_id,
+                decision,
+                key,
+                result,
+            } => self.apply_approval_decided(approval_id, decision, key, result),
+            AppEvent::Rules(result) => self.apply_rules(result),
+            AppEvent::RuleChanged { rule_id, result } => self.apply_rule_changed(rule_id, result),
+            AppEvent::CapsUpdated(result) => self.apply_caps_updated(result),
+            AppEvent::Spend(result) => self.apply_spend_result(result),
             AppEvent::DaemonStarted(result) => self.apply_daemon_started(result),
             AppEvent::RunCreated(result) => self.apply_run_created(result),
             AppEvent::RunCancelled(result) => self.apply_run_cancelled(result),
@@ -49,6 +57,16 @@ impl App {
         }
         self.maybe_send_queued();
         self.dirty = true;
+    }
+
+    fn apply_spend_result(&mut self, result: Result<SpendSummary, crate::model::Problem>) {
+        match result {
+            Ok(spend) => {
+                self.spend = Some(spend);
+                self.spend_error = None;
+            }
+            Err(problem) => self.spend_error = Some(problem.text()),
+        }
     }
 
     fn apply_default_bot(&mut self, result: Result<BotView, crate::model::Problem>) {
@@ -197,29 +215,20 @@ impl App {
     }
 
     fn apply_detail(&mut self, detail: RunDetail) {
+        let run_id = detail.run.id.clone();
+        self.work.details.insert(run_id.clone(), detail.clone());
+        self.work.detail_errors.remove(&run_id);
         if let Some(current) = &self.current_run
             && current.id != detail.run.id
             && !current.terminal
         {
+            self.refresh_spend_snapshot();
             return;
         }
-        let mut merged: Vec<Value> = self.records.clone();
-        for record in detail.events.iter().chain(detail.unmapped.iter()) {
-            let Some(seq) = record.get("run_seq").and_then(Value::as_u64) else {
-                continue;
-            };
-            if let Some(existing) = merged.iter_mut().find(|item| record_seq(item) == Some(seq)) {
-                *existing = record.clone();
-            } else {
-                merged.push(record.clone());
-            }
-        }
-        sort_records(&mut merged);
-        self.current_run = Some(detail.run.clone());
-        self.chat_prompt = detail.run.prompt.clone();
-        self.records = merged;
-        self.tool_calls = detail.tool_calls.clone();
-        self.detail = Some(detail);
+        self.merge_current_detail(detail);
+        self.work.refresh_batch_setting(&self.app_data);
+        self.apply_pending_focus();
+        self.refresh_spend_snapshot();
     }
 
     fn apply_sse_record(&mut self, value: &Value) {
@@ -272,6 +281,11 @@ impl App {
             let _ = tx.send(WorkerCommand::RefreshDetail {
                 run_id: run_id.clone(),
             });
+        } else if matches!(
+            record_type.as_deref(),
+            Some("tool.executed" | "receipt.stored" | "standing_rule" | "approval.decided")
+        ) {
+            self.dispatch_refresh_work();
         }
     }
 
@@ -314,13 +328,15 @@ impl App {
             if let Some(tx) = &self.worker_tx {
                 let _ = tx.send(WorkerCommand::RefreshAll);
             }
-        } else if (state_name == "waiting_approval" || is_terminal_state(&state_name))
-            && let Some(run) = &self.current_run
-            && let Some(tx) = &self.worker_tx
-        {
-            let _ = tx.send(WorkerCommand::RefreshDetail {
-                run_id: run.id.clone(),
-            });
+        } else if !state_name.is_empty() {
+            if let Some(run) = &self.current_run
+                && let Some(tx) = &self.worker_tx
+            {
+                let _ = tx.send(WorkerCommand::RefreshDetail {
+                    run_id: run.id.clone(),
+                });
+            }
+            self.dispatch_refresh_work();
         }
     }
 }

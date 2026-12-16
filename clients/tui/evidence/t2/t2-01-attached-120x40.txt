@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not configured                        ○ idle  run - today unknown posture ask daemon ●
+ > Main chat                 │  No runs yet in the main chat. Type a message below and send it.
+                             │
+ MAIN                        │
+ · idle                      │
+ BOTS                        │
+ ○ Hutch                 idle│
+ THIS CHAT                   │
+ model not configured        │
+ provider not configured     │
+ today unknown               │
+ workspace not set           │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

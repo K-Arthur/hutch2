@@ -1,0 +1,40 @@
+ Hutch · main │ not configured · not configu…  ✓ completed · run 3  run cost unknown today unknown posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ You  03:27                                                                         │
+ MAIN                        │  │ T2_WRITE_CLASS                                                                     │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ◐ Hutch       waiting on you│  │ ✓ ✎ write_file                                                                done │
+ THIS CHAT                   │  │ ok                                                                                 │
+ model not configured        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ provider not configured     │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ today unknown               │  │ ✓ Hutch                                                                            │
+ workspace not set           │  │ done                                                                               │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ! content-mismatch: The streamed text and the final transcript disagree. The       │
+                             │  │ transcript content is authoritative.                                               │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ◐ BATCHED FOR YOUR BRIEF  1 low-risk items · full card one key away                │
+                             │  │ > ✓ ✎ write_file · Write notes-class.txt    executed once · receipt receipt-call-6 │
+                             │  │ selected: Write notes-class.txt · write · $0.0000 · Dec 16 · executed once ·       │
+                             │  │ receipt receipt-call-6                                                             │
+                             │  │ Why: park_new_consequential_action — write on an allowlisted path still needs      │
+                             │  │ approval                                                                           │
+                             │  │ A approve all  tab next item  v view each  r receipts  esc leave                   │
+                             │  │ Regret (30d): 0 of 2 approved decisions later undone (0%) · approvals later        │
+                             │  │ undone, never prompt count                                                         │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…                                                  │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

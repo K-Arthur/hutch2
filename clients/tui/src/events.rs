@@ -3,6 +3,8 @@ use serde_json::Value;
 use crate::model::{
     BotView, CapsView, DaemonStatus, Problem, ProviderKeys, RunDetail, RunSummary, SpendSummary,
 };
+use crate::work::approval::ApprovalView;
+use crate::work::rules::StandingRule;
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -11,18 +13,56 @@ pub enum InputEvent {
     Resize(u16, u16),
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum WorkerCommand {
     RefreshAll,
+    RefreshWork,
+    RefreshSpend,
     StartDaemon,
-    SendPrompt { prompt: String, bot_id: String },
-    CancelRun { run_id: String },
-    Subscribe { run_id: String, after: u32 },
-    RefreshDetail { run_id: String },
-    RenameBot { bot_id: String, name: String },
+    SendPrompt {
+        prompt: String,
+        bot_id: String,
+    },
+    CancelRun {
+        run_id: String,
+    },
+    Subscribe {
+        run_id: String,
+        after: u32,
+    },
+    RefreshDetail {
+        run_id: String,
+    },
+    FetchRunDetail {
+        run_id: String,
+    },
+    RenameBot {
+        bot_id: String,
+        name: String,
+    },
+    DecideApproval {
+        approval: ApprovalView,
+        decision: String,
+        key: String,
+    },
+    RevokeRule {
+        rule_id: String,
+        key: String,
+    },
+    EditRule {
+        rule_id: String,
+        patch: Value,
+        key: String,
+    },
+    UpdateCaps {
+        caps: Value,
+        key: String,
+    },
     Stop,
 }
 
+#[allow(clippy::large_enum_variant)]
 pub enum AppEvent {
     Input(InputEvent),
     Status(Result<DaemonStatus, Problem>),
@@ -32,6 +72,24 @@ pub enum AppEvent {
     Caps(Result<CapsView, Problem>),
     Runs(Result<Vec<RunSummary>, Problem>),
     Detail(Result<RunDetail, Problem>),
+    RunDetail {
+        run_id: String,
+        result: Result<RunDetail, Problem>,
+    },
+    Details(Vec<(String, Result<RunDetail, Problem>)>),
+    Approvals(Result<Vec<ApprovalView>, Problem>),
+    ApprovalDecided {
+        approval_id: String,
+        decision: String,
+        key: String,
+        result: Result<ApprovalView, Problem>,
+    },
+    Rules(Result<Vec<StandingRule>, Problem>),
+    RuleChanged {
+        rule_id: String,
+        result: Result<StandingRule, Problem>,
+    },
+    CapsUpdated(Result<CapsView, Problem>),
     Spend(Result<SpendSummary, Problem>),
     DaemonStarted(Result<DaemonStatus, Problem>),
     RunCreated(Result<RunSummary, Problem>),
@@ -39,5 +97,8 @@ pub enum AppEvent {
     BotRenamed(Result<BotView, Problem>),
     SseRecord(Value),
     SseState(Value),
-    SseError { run_id: String, message: String },
+    SseError {
+        run_id: String,
+        message: String,
+    },
 }
