@@ -185,29 +185,47 @@ pub(crate) fn begin_run_locked(
         let state = lock(&shared.inner).daemon;
         return Err(SupervisorError::NotReady { state });
     }
-    let run_id = format!(
-        "run-{}-{}",
-        unix_millis(),
-        shared.run_counter.fetch_add(1, Ordering::SeqCst)
-    );
+    let private = turn.private.is_some();
+    let run_id = if private {
+        shared.private.mint_run_id()
+    } else {
+        format!(
+            "run-{}-{}",
+            unix_millis(),
+            shared.run_counter.fetch_add(1, Ordering::SeqCst)
+        )
+    };
     shared.attribution.clear();
     let occurred_at = crate::time::now_rfc3339();
     let index = {
         let mut state = lock(&shared.inner);
-        state.begin_run(run_id.clone());
+        if private {
+            state.begin_private_run(run_id.clone());
+        } else {
+            state.begin_run(run_id.clone());
+        }
         persist_locked(shared, &mut state);
         state.runs.len() - 1
     };
     let session = open_acp_session(shared, &run_id, &turn, &occurred_at, index)?;
     let record = {
         let mut state = lock(&shared.inner);
-        state.run_opened(index, session);
+        state.run_opened(index, session.clone());
         persist_locked(shared, &mut state);
         state.runs.get(index).cloned()
     };
     shared.changed.notify_all();
     let record = record.ok_or_else(|| SupervisorError::State("run disappeared".to_string()))?;
-    shared.attribution.set(&run_id, &turn.bot_id);
+    if let Some(start) = &turn.private {
+        shared
+            .private
+            .begin(&run_id, Some(session), &turn.bot_id, &turn.prompt, start);
+        shared
+            .attribution
+            .set_private(&run_id, &turn.bot_id, start.pinned.clone());
+    } else {
+        shared.attribution.set(&run_id, &turn.bot_id);
+    }
     Ok(record)
 }
 
@@ -228,14 +246,18 @@ fn open_acp_session(
         Ok(result) => acp::session_id(&result),
         Err(error) => {
             let message = format!("session/new failed: {error}");
-            if let Err(store) = store_start(shared, run_id, turn, None, occurred_at) {
+            if turn.private.is_none()
+                && let Err(store) = store_start(shared, run_id, turn, None, occurred_at)
+            {
                 eprintln!("hutch supervisor: {store}");
             }
             fail_run(shared, index, message.clone());
             return Err(SupervisorError::Acp { message });
         }
     };
-    if let Err(error) = store_start(shared, run_id, turn, session.clone(), occurred_at) {
+    if turn.private.is_none()
+        && let Err(error) = store_start(shared, run_id, turn, session.clone(), occurred_at)
+    {
         fail_run(shared, index, error.to_string());
         return Err(error);
     }

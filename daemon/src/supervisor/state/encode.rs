@@ -12,11 +12,20 @@ impl Status {
             ("failure", option_json(self.failure.as_ref(), failure_json)),
             (
                 "active_run",
-                option_json(self.active_run.as_ref(), run_json),
+                option_json(
+                    self.active_run.as_ref().filter(|run| !run.private),
+                    run_json,
+                ),
             ),
             (
                 "runs",
-                Json::Array(self.runs.iter().map(run_json).collect()),
+                Json::Array(
+                    self.runs
+                        .iter()
+                        .filter(|run| !run.private)
+                        .map(run_json)
+                        .collect(),
+                ),
             ),
             ("start_to_ready_ms", Json::from(self.start_to_ready_ms)),
             (

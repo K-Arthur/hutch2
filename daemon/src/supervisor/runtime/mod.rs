@@ -42,6 +42,7 @@ pub(crate) struct Shared {
     pub store: Arc<Store>,
     pub inbound: Mutex<Option<InboundObserver>>,
     pub policy: Arc<PolicyGate>,
+    pub private: Arc<crate::private::PrivateRuns>,
     pub shutdown: AtomicBool,
     pub proxy_base: String,
     pub attribution: Arc<ProxyAttribution>,
@@ -56,6 +57,7 @@ impl Shared {
         log: LogFile,
         store: Arc<Store>,
         policy: Arc<PolicyGate>,
+        private: Arc<crate::private::PrivateRuns>,
         proxy_base: String,
         attribution: Arc<ProxyAttribution>,
         proxy: ProxyServer,
@@ -74,6 +76,7 @@ impl Shared {
             store,
             inbound: Mutex::new(None),
             policy,
+            private,
             shutdown: AtomicBool::new(false),
             proxy_base,
             attribution,
@@ -137,6 +140,7 @@ pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
         shared.attribution.clear();
     }
     state.state_error = sync_terminal_runs(shared, state);
+    finish_private_runs(shared, state);
     let text = state
         .status(shared.log.path().to_path_buf())
         .to_json()
@@ -151,6 +155,9 @@ pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
 fn sync_terminal_runs(shared: &Arc<Shared>, state: &Tracker) -> Option<String> {
     let mut failure = None;
     for run in &state.runs {
+        if run.private {
+            continue;
+        }
         let terminal = match run.state {
             RunState::Interrupted => TerminalState::Interrupted,
             RunState::Cancelled => TerminalState::Cancelled,
@@ -174,6 +181,22 @@ fn sync_terminal_runs(shared: &Arc<Shared>, state: &Tracker) -> Option<String> {
         }
     }
     failure
+}
+
+fn finish_private_runs(shared: &Arc<Shared>, state: &Tracker) {
+    for run in &state.runs {
+        if !run.private {
+            continue;
+        }
+        let (terminal, reason) = match run.state {
+            RunState::Completed => (crate::private::PrivateState::Completed, Some("end_turn")),
+            RunState::Cancelled => (crate::private::PrivateState::Cancelled, Some("cancelled")),
+            RunState::Interrupted => (crate::private::PrivateState::Interrupted, Some("error")),
+            RunState::Failed => (crate::private::PrivateState::Failed, Some("error")),
+            RunState::Starting | RunState::Running => continue,
+        };
+        shared.private.finish(&run.run_id, terminal, reason);
+    }
 }
 
 fn resolve_binary(shared: &Arc<Shared>) -> Result<(PathBuf, Pin), SupervisorError> {

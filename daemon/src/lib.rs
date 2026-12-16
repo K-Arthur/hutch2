@@ -5,6 +5,7 @@ pub mod channels;
 pub mod json;
 pub mod mcp;
 pub mod policy;
+pub mod private;
 pub mod provider;
 pub mod scheduler;
 pub mod sha256;

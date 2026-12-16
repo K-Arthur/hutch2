@@ -207,3 +207,17 @@ fn reject_unknown(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_private_key_is_refused_not_ignored() {
+        let value =
+            json::parse(r#"{"schema_version":"1.0.0","private":true,"sources":[]}"#).expect("json");
+        let error =
+            parse_config(&value, Path::new("/tmp")).expect_err("a private key in watcher config");
+        assert!(error.contains("unknown field private"), "{error}");
+    }
+}

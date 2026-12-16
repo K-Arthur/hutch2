@@ -139,6 +139,11 @@ impl Router {
     }
 
     pub fn run_task(&self, request: RunRequest) -> Result<RunOutcome, RouterError> {
+        if request.private {
+            return Err(RouterError::new(
+                "private_not_supported: direct provider runs save a transcript",
+            ));
+        }
         let config = self.load()?;
         let policy = PolicyFiles::load(&self.app_data);
         let request = self.resolve_request(request)?;
@@ -189,6 +194,9 @@ impl Router {
     }
 
     fn resolve_request(&self, mut request: RunRequest) -> Result<RunRequest, RouterError> {
+        if request.private {
+            request.memory.clear();
+        }
         if let Some(handoff) = &request.handoff {
             request.bot_id = handoff.to_bot.clone();
             request.volatile_context = handoff.entries();
@@ -199,7 +207,7 @@ impl Router {
             if request.system.is_empty() {
                 request.system = bot.persona;
             }
-            if request.memory.is_empty() {
+            if request.memory.is_empty() && !request.private {
                 request.memory = crate::bots::memory::load(&self.app_data, &request.bot_id)
                     .map_err(RouterError::new)?;
             }

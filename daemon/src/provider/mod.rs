@@ -12,6 +12,7 @@ pub mod http;
 pub mod metadata;
 mod parse;
 mod parse_json;
+pub(crate) mod pinned;
 mod policy_caps;
 mod pricing;
 mod prompt;

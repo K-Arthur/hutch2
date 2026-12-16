@@ -58,6 +58,9 @@ fn collection(
         Ok(body) => body,
         Err(error) => return fail(stream, 400, Problem::new("invalid_json", error.to_string())),
     };
+    if let Err(problem) = private_refusal(&body) {
+        return fail(stream, 400, problem);
+    }
     let start = match parse_start(&body) {
         Ok(start) => start,
         Err(problem) => return fail(stream, 400, problem),
@@ -154,6 +157,20 @@ fn respond_run(
     };
     routes::respond(stream, status, &detail.run.to_json());
     Ok(())
+}
+
+fn private_refusal(body: &Json) -> Result<(), Problem> {
+    match body.get("private") {
+        Some(Json::Bool(true)) => Err(Problem::new(
+            "private_not_supported",
+            "coding runs save a diff artifact and cannot be private",
+        )),
+        Some(Json::Bool(false)) | None => Ok(()),
+        Some(_) => Err(Problem::new(
+            "invalid_private_flag",
+            "private must be a boolean",
+        )),
+    }
 }
 
 fn parse_start(body: &Json) -> Result<CodingStart, Problem> {

@@ -320,6 +320,22 @@ pub fn budget_tick(
     (payload, total)
 }
 
+/// A private run's only record: the same cost shape, plus the bot so the
+/// bot rollup can attribute it without a run.started record.
+pub fn budget_tick_with_bot(
+    cost_json: Json,
+    run_total_usd: Option<f64>,
+    session_total_usd: Option<f64>,
+    bot_id: &str,
+) -> Json {
+    Json::object(vec![
+        ("cost", cost_json),
+        ("run_total_usd", Json::from(run_total_usd)),
+        ("session_total_usd", Json::from(session_total_usd)),
+        ("bot_id", Json::string(bot_id)),
+    ])
+}
+
 pub fn run_ended(
     stop_reason: &str,
     content: &str,

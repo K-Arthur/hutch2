@@ -44,6 +44,7 @@ impl Supervisor {
             persist_locked(&self.shared, &mut inner);
         }
         self.shared.changed.notify_all();
+        finish_private(&self.shared, run_id, state);
         withdraw_for_run(&self.shared, run_id);
     }
 }
@@ -68,9 +69,12 @@ pub(crate) fn start(
         let state = match &result {
             Ok(value) => finish_state(value.get("stopReason").and_then(Json::as_str)),
             Err(error) => {
-                shared
-                    .log
-                    .note(&format!("prompt for {run_id} ended early: {error}"));
+                let message = if shared.private.is_private(&run_id) {
+                    format!("prompt for {run_id} ended early")
+                } else {
+                    format!("prompt for {run_id} ended early: {error}")
+                };
+                shared.log.note(&message);
                 RunState::Failed
             }
         };
@@ -80,9 +84,21 @@ pub(crate) fn start(
             persist_locked(&shared, &mut inner);
         }
         shared.changed.notify_all();
+        finish_private(&shared, &run_id, state);
         withdraw_for_run(&shared, &run_id);
     });
     Ok(())
+}
+
+fn finish_private(shared: &Arc<Shared>, run_id: &str, state: RunState) {
+    let (terminal, reason) = match state {
+        RunState::Completed => (crate::private::PrivateState::Completed, Some("end_turn")),
+        RunState::Cancelled => (crate::private::PrivateState::Cancelled, Some("cancelled")),
+        RunState::Interrupted => (crate::private::PrivateState::Interrupted, Some("error")),
+        RunState::Failed => (crate::private::PrivateState::Failed, Some("error")),
+        RunState::Starting | RunState::Running => return,
+    };
+    shared.private.finish(run_id, terminal, reason);
 }
 
 fn withdraw_for_run(shared: &Arc<Shared>, run_id: &str) {

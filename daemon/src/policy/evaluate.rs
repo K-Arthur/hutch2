@@ -10,26 +10,27 @@ use crate::store::{EventType, RecordDraft, Source, payload};
 
 use super::{ActionProposal, GateOutcome, PolicyGate, bridge, queue, spend};
 
-struct RunContext {
-    prompt: String,
-    session_id: Option<String>,
-    bot_id: String,
-    profile_id: Option<String>,
-    provider: Option<String>,
-    model: Option<String>,
-    workspace: String,
-    spend: spend::SpendBook,
-    profile: ProfileLookup,
-    allowed_tools: Option<Vec<String>>,
-    request_id: String,
-    decision_id: String,
+pub(super) struct RunContext {
+    pub(super) prompt: String,
+    pub(super) session_id: Option<String>,
+    pub(super) bot_id: String,
+    pub(super) profile_id: Option<String>,
+    pub(super) provider: Option<String>,
+    pub(super) model: Option<String>,
+    pub(super) workspace: String,
+    pub(super) spend: spend::SpendBook,
+    pub(super) profile: ProfileLookup,
+    pub(super) allowed_tools: Option<Vec<String>>,
+    pub(super) request_id: String,
+    pub(super) decision_id: String,
+    pub(super) private: bool,
 }
 
-struct ProposalMeta {
-    summary: String,
-    summary_truncated: bool,
-    source_approval_id: String,
-    correlated_tool_call_id: Option<String>,
+pub(super) struct ProposalMeta {
+    pub(super) summary: String,
+    pub(super) summary_truncated: bool,
+    pub(super) source_approval_id: String,
+    pub(super) correlated_tool_call_id: Option<String>,
 }
 
 impl PolicyGate {
@@ -39,7 +40,11 @@ impl PolicyGate {
         run_id: &str,
         now: &str,
     ) -> Result<GateOutcome, String> {
-        let context = self.context(run_id, now, false)?;
+        let context = if self.private.is_private(run_id) {
+            self.private_context(run_id, now, false)?
+        } else {
+            self.context(run_id, now, false)?
+        };
         let action = bridge::action_from_permission(permission, &context.prompt);
         let meta = ProposalMeta {
             summary: permission.summary.clone(),
@@ -56,7 +61,11 @@ impl PolicyGate {
         proposal: &ActionProposal,
         now: &str,
     ) -> Result<GateOutcome, String> {
-        let context = self.context(run_id, now, true)?;
+        let context = if self.private.is_private(run_id) {
+            self.private_context(run_id, now, true)?
+        } else {
+            self.context(run_id, now, true)?
+        };
         let meta = ProposalMeta {
             summary: proposal.summary.clone(),
             summary_truncated: proposal.summary_truncated,
@@ -99,6 +108,7 @@ impl PolicyGate {
             allowed_tools,
             request_id: self.next_id("policy-request"),
             decision_id: self.next_id("policy-decision"),
+            private: false,
         })
     }
 
@@ -148,12 +158,18 @@ impl PolicyGate {
             intent_check: IntentCheck::NotRun,
             allowed_tools: context.allowed_tools.as_deref(),
         });
-        let outcome = self.record(run_id, &request, &meta, decision, now)?;
-        self.count_use(run_id, &outcome)?;
+        let outcome = if context.private {
+            self.record_private(run_id, &request, &meta, decision, now)?
+        } else {
+            self.record(run_id, &request, &meta, decision, now)?
+        };
+        if !context.private {
+            self.count_use(run_id, &outcome)?;
+        }
         Ok(outcome)
     }
 
-    fn bot_scope(&self, bot_id: &str) -> Result<(String, Option<Vec<String>>), String> {
+    pub(super) fn bot_scope(&self, bot_id: &str) -> Result<(String, Option<Vec<String>>), String> {
         let bot = crate::bots::config::load_optional(&self.app_data, bot_id)
             .map_err(|error| format!("bot config: {error}"))?;
         Ok(match bot {
@@ -165,7 +181,10 @@ impl PolicyGate {
         })
     }
 
-    fn bot_scope_strict(&self, bot_id: &str) -> Result<(String, Option<Vec<String>>), String> {
+    pub(super) fn bot_scope_strict(
+        &self,
+        bot_id: &str,
+    ) -> Result<(String, Option<Vec<String>>), String> {
         let bot = crate::bots::config::load_optional(&self.app_data, bot_id)
             .map_err(|error| format!("bot config: {error}"))?;
         Ok(match bot {
@@ -294,7 +313,10 @@ impl PolicyGate {
     }
 }
 
-fn command_for(request: &hutch_policy::PolicyRequest, truncated: bool) -> Option<String> {
+pub(super) fn command_for(
+    request: &hutch_policy::PolicyRequest,
+    truncated: bool,
+) -> Option<String> {
     if truncated {
         return None;
     }

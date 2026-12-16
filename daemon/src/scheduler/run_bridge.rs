@@ -36,6 +36,7 @@ pub(super) fn start_bot_run(
                 reason: record_reason,
                 raw: record_raw,
             }),
+            private: None,
         },
     )
 }
