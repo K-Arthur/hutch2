@@ -1,0 +1,46 @@
+{
+  "app_data": "/tmp/hutch-setup-local.ksxCAK",
+  "mode": "local",
+  "provider": "ollama",
+  "workspace": "/tmp/hutch-setup-local.ksxCAK/workspace",
+  "assistant_name": "Ollie",
+  "steps": {
+    "daemon_found": true,
+    "engine_started": true,
+    "local_listed": true,
+    "provider_connected": true,
+    "workspace_set": true,
+    "assistant_named": true,
+    "first_run_completed": true
+  },
+  "frames": [
+    "first-run-fresh-120x40.txt",
+    "first-run-model-120x40.txt",
+    "first-run-workspace-120x40.txt",
+    "first-run-completed-120x40.txt",
+    "first-run-80x24.txt"
+  ],
+  "records": {
+    "provider": "ollama",
+    "key_ref": "env:HUTCH_LOCAL_AUTH_NONE",
+    "auth_method": "none",
+    "model": "llama3.2:3b",
+    "workspace": "/tmp/hutch-setup-local.ksxCAK/workspace",
+    "assistant": "Ollie",
+    "assistant_workspace": "/tmp/hutch-setup-local.ksxCAK/workspace",
+    "test_run_id": "run-router-1797410552309-1"
+  },
+  "key_material": {
+    "found": false,
+    "files_searched": 36,
+    "hits": []
+  },
+  "run": {
+    "id": "run-1797410562772-1",
+    "state": "completed",
+    "terminal": true,
+    "prompt": "Reply with the single word READY. Do not call any tools."
+  },
+  "processes_left": [],
+  "ok": true
+}

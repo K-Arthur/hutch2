@@ -1,0 +1,104 @@
+use crate::app::{App, Focus, Screen, SetupMode};
+use crate::model::{BotView, ConnectResult, Problem, SetupView, WorkspaceResult};
+
+impl App {
+    pub(super) fn apply_setup(&mut self, result: Result<SetupView, Problem>) {
+        match result {
+            Ok(setup) => {
+                if let Some(bot) = &setup.bot {
+                    self.main_bot = Some(bot.clone());
+                }
+                let complete = setup.setup_complete;
+                self.setup = Some(setup);
+                self.setup_error = None;
+                if complete && self.screen == Screen::FirstRun {
+                    self.screen = Screen::Start;
+                    self.focus = Focus::Composer;
+                    self.set_notice("setup complete");
+                }
+            }
+            Err(problem) => self.setup_error = Some(problem.text()),
+        }
+    }
+
+    pub(super) fn apply_provider_connected(&mut self, result: Result<ConnectResult, Problem>) {
+        match result {
+            Ok(value) if value.connected => {
+                self.setup_mode = SetupMode::Idle;
+                self.setup_input.clear();
+                self.setup_error = None;
+                let model = value.model.unwrap_or_else(|| "a model".to_string());
+                self.set_notice(format!("connected: {} / {model}", value.provider));
+            }
+            Ok(value) => self.set_notice(format!("{} did not report a connection", value.provider)),
+            Err(problem) => self.set_notice(format!("connect failed: {}", problem.text())),
+        }
+    }
+
+    pub(super) fn apply_local_probed(&mut self, result: Result<ConnectResult, Problem>) {
+        match result {
+            Ok(value) if value.connected => self.apply_local_success(value),
+            Ok(value) => {
+                self.setup_local_models = value.models;
+                if self.setup_local_models.is_empty() {
+                    self.set_notice(format!(
+                        "{} is running but serves no models",
+                        value.provider
+                    ));
+                } else {
+                    self.set_notice(format!(
+                        "{} serves {} model(s); press a number to connect",
+                        value.provider,
+                        self.setup_local_models.len()
+                    ));
+                }
+            }
+            Err(problem) => self.set_notice(format!("local probe failed: {}", problem.text())),
+        }
+    }
+
+    pub(super) fn apply_local_connected(&mut self, result: Result<ConnectResult, Problem>) {
+        match result {
+            Ok(value) if value.connected => self.apply_local_success(value),
+            Ok(value) => self.set_notice(format!("{} did not report a connection", value.provider)),
+            Err(problem) => self.set_notice(format!("local connect failed: {}", problem.text())),
+        }
+    }
+
+    fn apply_local_success(&mut self, value: ConnectResult) {
+        self.setup_mode = SetupMode::Idle;
+        self.setup_local_models.clear();
+        self.setup_input.clear();
+        self.setup_error = None;
+        let model = value.model.unwrap_or_else(|| "a model".to_string());
+        self.set_notice(format!("connected: {} / {model}", value.provider));
+    }
+
+    pub(super) fn apply_workspace_set(&mut self, result: Result<WorkspaceResult, Problem>) {
+        match result {
+            Ok(value) => {
+                self.setup_mode = SetupMode::Idle;
+                self.setup_input.clear();
+                self.set_notice(format!("workspace set to {}", value.workspace));
+            }
+            Err(problem) => self.set_notice(format!("workspace not set: {}", problem.text())),
+        }
+    }
+
+    pub(super) fn apply_main_bot_created(&mut self, result: Result<BotView, Problem>) {
+        match result {
+            Ok(bot) => {
+                self.main_bot = Some(bot.clone());
+                if let Some(existing) = self.bots.iter_mut().find(|item| item.id == bot.id) {
+                    *existing = bot.clone();
+                } else {
+                    self.bots.push(bot.clone());
+                }
+                self.rename_input.clear();
+                self.setup_mode = SetupMode::Idle;
+                self.set_notice(format!("main assistant is now {}", bot.name));
+            }
+            Err(problem) => self.set_notice(format!("create failed: {}", problem.text())),
+        }
+    }
+}

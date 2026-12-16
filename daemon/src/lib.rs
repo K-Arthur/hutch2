@@ -8,6 +8,7 @@ pub mod policy;
 pub mod private;
 pub mod provider;
 pub mod scheduler;
+pub mod setup;
 pub mod sha256;
 pub mod skills;
 pub mod store;

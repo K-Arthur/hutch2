@@ -8,7 +8,7 @@ use crate::api;
 use crate::api_work;
 use crate::channel::DaemonClient;
 use crate::events::AppEvent;
-use crate::model::{RunDetail, RunSummary};
+use crate::model::{RunDetail, RunSummary, SetupView};
 use crate::work::approval::ApprovalView;
 use crate::work::rules::StandingRule;
 
@@ -22,6 +22,8 @@ pub(super) struct WorkerState {
     pub(super) stops: Vec<Arc<AtomicBool>>,
     last_status: Option<crate::model::DaemonStatus>,
     last_status_error: Option<String>,
+    last_setup: Option<SetupView>,
+    last_setup_error: Option<String>,
     last_approvals: Option<Vec<ApprovalView>>,
     last_approvals_error: Option<String>,
     last_rules: Option<Vec<StandingRule>>,
@@ -41,6 +43,8 @@ impl WorkerState {
             stops: Vec::new(),
             last_status: None,
             last_status_error: None,
+            last_setup: None,
+            last_setup_error: None,
             last_approvals: None,
             last_approvals_error: None,
             last_rules: None,
@@ -69,6 +73,7 @@ impl WorkerState {
 
 pub(super) fn poll_tick(client: &DaemonClient, tx: &Sender<AppEvent>, work: &mut WorkerState) {
     poll_status(client, tx, work);
+    poll_setup(client, tx, work);
     let approvals_changed = refresh_approvals(client, tx, work);
     refresh_rules(client, tx, work);
     if Instant::now() >= work.next_runs {
@@ -98,6 +103,37 @@ fn poll_status(client: &DaemonClient, tx: &Sender<AppEvent>, work: &mut WorkerSt
             }
         }
     }
+}
+
+fn poll_setup(client: &DaemonClient, tx: &Sender<AppEvent>, work: &mut WorkerState) {
+    match api::fetch_setup(client) {
+        Ok(setup) => {
+            work.last_setup_error = None;
+            if work.last_setup.as_ref() != Some(&setup) {
+                work.last_setup = Some(setup.clone());
+                let _ = tx.send(AppEvent::Setup(Ok(setup)));
+            }
+        }
+        Err(problem) => {
+            let text = problem.text();
+            if work.last_setup_error.as_deref() != Some(text.as_str()) {
+                work.last_setup_error = Some(text);
+                let _ = tx.send(AppEvent::Setup(Err(problem)));
+            }
+        }
+    }
+}
+
+pub(super) fn refresh_setup_state(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    work: &mut WorkerState,
+) {
+    poll_setup(client, tx, work);
+    let _ = tx.send(AppEvent::DefaultBot(api::fetch_default_bot(client)));
+    let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
+    let _ = tx.send(AppEvent::Providers(api::fetch_providers(client)));
+    let _ = tx.send(AppEvent::Status(api::fetch_status(client)));
 }
 
 pub(super) fn refresh_approvals(
@@ -235,6 +271,7 @@ pub(super) fn refresh_work(client: &DaemonClient, tx: &Sender<AppEvent>, work: &
 
 pub(super) fn refresh_all(client: &DaemonClient, tx: &Sender<AppEvent>, work: &mut WorkerState) {
     let _ = tx.send(AppEvent::Status(api::fetch_status(client)));
+    poll_setup(client, tx, work);
     let _ = tx.send(AppEvent::DefaultBot(api::fetch_default_bot(client)));
     let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
     let _ = tx.send(AppEvent::Providers(api::fetch_providers(client)));

@@ -1,14 +1,15 @@
-use crate::app::{App, Focus};
-use crate::cell::{
-    CellBuffer, Line, Style, draw_line, line_width, push_span, wrap_spans, wrap_text,
-};
+use crate::app::App;
+use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span};
 use crate::logo::{
     draw_logo, draw_wordmark_only, logo_height, logo_width, wordmark_height, wordmark_width,
 };
 use crate::theme::Role;
-use crate::ui::components::{
-    PanelStyle, centered_x, draw_hints, draw_notice, draw_panel, fit_line,
-};
+use crate::ui::components::{centered_x, draw_notice, fit_line};
+
+mod inputs;
+mod steps;
+use inputs::{draw_input_box, input_box_height};
+use steps::build_steps;
 
 pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if width < 20 || height < 8 {
@@ -20,7 +21,7 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     } else {
         width.saturating_sub(4).min(84)
     };
-    let steps = build_steps(app, max_w);
+    let steps = build_steps(app, max_w, compact);
     let logo_w = if compact {
         wordmark_width(app.unicode)
     } else {
@@ -153,242 +154,4 @@ fn footer_line() -> Line {
         Style::new().fg(Role::Secondary),
     );
     line
-}
-
-fn build_steps(app: &App, max_w: usize) -> Vec<Line> {
-    let mut lines = step_one(app, max_w);
-    lines.extend(step_two(app, max_w));
-    lines.extend(step_three(max_w));
-    lines.extend(step_four(app, max_w));
-    lines
-}
-
-fn step_one(app: &App, max_w: usize) -> Vec<Line> {
-    let mut lines = Vec::new();
-    let mut first = Line::new();
-    if app.channel_connected {
-        push_span(
-            &mut first,
-            "\u{2713} ",
-            Style::new().fg(Role::Success).bold(),
-        );
-        push_span(
-            &mut first,
-            "1 \u{00b7} Daemon found on this machine (127.0.0.1)",
-            Style::new().fg(Role::Text),
-        );
-    } else {
-        push_span(&mut first, "\u{2715} ", Style::new().fg(Role::Error).bold());
-        push_span(
-            &mut first,
-            "1 \u{00b7} Daemon not found on this machine (127.0.0.1)",
-            Style::new().fg(Role::Text),
-        );
-    }
-    lines.extend(wrap_spans(&first, max_w));
-    if app.channel_connected
-        && let Some(status) = &app.status
-        && !status.is_running()
-    {
-        let mut state = Line::new();
-        push_span(
-            &mut state,
-            format!("    daemon state: {}", status.word),
-            Style::new().fg(Role::Secondary),
-        );
-        lines.extend(wrap_spans(&state, max_w));
-    }
-    lines
-}
-
-fn step_two(app: &App, max_w: usize) -> Vec<Line> {
-    let mut lines = Vec::new();
-    let mut step2 = Line::new();
-    push_span(
-        &mut step2,
-        "\u{25cf} ",
-        Style::new().fg(Role::Primary).bold(),
-    );
-    push_span(
-        &mut step2,
-        "2 \u{00b7} Connect a model",
-        Style::new().fg(Role::Text),
-    );
-    lines.extend(wrap_spans(&step2, max_w));
-    for option in [
-        "    a  paste a provider key \u{2014} not available through this channel yet",
-        "    b  sign in with a subscription \u{2014} no exchange in this build",
-        "    c  use a local model (Ollama) \u{2014} not available through this channel",
-    ] {
-        push_wrapped(&mut lines, option, Style::new().fg(Role::Secondary), max_w);
-    }
-    if app.is_configured() {
-        let text = format!(
-            "    configured: {} / {} (from the channel; not verified here)",
-            app.provider_label(),
-            app.model_label()
-        );
-        push_wrapped(&mut lines, &text, Style::new().fg(Role::Secondary), max_w);
-    }
-    lines
-}
-
-fn step_three(max_w: usize) -> Vec<Line> {
-    let mut lines = Vec::new();
-    let mut step3 = Line::new();
-    push_span(
-        &mut step3,
-        "\u{25cb} ",
-        Style::new().fg(Role::Secondary).bold(),
-    );
-    push_span(
-        &mut step3,
-        "3 \u{00b7} Choose the workspace folder",
-        Style::new().fg(Role::Text),
-    );
-    lines.extend(wrap_spans(&step3, max_w));
-    push_wrapped(
-        &mut lines,
-        "    not available through this channel yet",
-        Style::new().fg(Role::Secondary),
-        max_w,
-    );
-    lines
-}
-
-fn step_four(app: &App, max_w: usize) -> Vec<Line> {
-    let mut lines = Vec::new();
-    let mut step4 = Line::new();
-    push_span(
-        &mut step4,
-        "\u{25cb} ",
-        Style::new().fg(Role::Secondary).bold(),
-    );
-    push_span(
-        &mut step4,
-        "4 \u{00b7} Name your main assistant",
-        Style::new().fg(Role::Text),
-    );
-    lines.extend(wrap_spans(&step4, max_w));
-    let current = format!("    current: {}", app.bot_name());
-    push_wrapped(
-        &mut lines,
-        &current,
-        Style::new().fg(Role::Secondary),
-        max_w,
-    );
-    lines
-}
-
-fn push_wrapped(lines: &mut Vec<Line>, text: &str, style: Style, max_w: usize) {
-    let mut line = Line::new();
-    push_span(&mut line, text.to_string(), style);
-    lines.extend(wrap_spans(&line, max_w));
-}
-
-fn input_box_height(app: &App, box_w: usize) -> usize {
-    if app.can_rename_bot() {
-        return 4;
-    }
-    let inner = box_w.saturating_sub(4).max(2);
-    let lines = wrap_text(
-        "blocked: the main bot is implicit; channel PATCH needs a configured bot",
-        inner,
-        Style::new().fg(Role::Secondary),
-    );
-    lines.len().max(1) + 2
-}
-
-fn draw_input_box(
-    buffer: &mut CellBuffer,
-    app: &App,
-    x: usize,
-    y: usize,
-    width: usize,
-    unicode: bool,
-) {
-    if app.can_rename_bot() {
-        draw_configured_input_box(buffer, app, x, y, width, unicode);
-    } else {
-        draw_blocked_input_box(buffer, app, x, y, width, unicode);
-    }
-}
-
-fn draw_configured_input_box(
-    buffer: &mut CellBuffer,
-    app: &App,
-    x: usize,
-    y: usize,
-    width: usize,
-    unicode: bool,
-) {
-    let inner = width.saturating_sub(4).max(2);
-    let focused = app.focus == Focus::Composer;
-    let border = if focused { Role::Focus } else { Role::Tertiary };
-    draw_panel(
-        buffer,
-        x,
-        y,
-        width,
-        4,
-        PanelStyle::new(Role::Panel, border, unicode, focused),
-    );
-    let mut input = Line::new();
-    push_span(&mut input, "> ", Style::new().fg(Role::Primary).bold());
-    let text = if app.rename_input.is_empty() {
-        "type the assistant's name"
-    } else {
-        app.rename_input.as_str()
-    };
-    let text_style = if app.rename_input.is_empty() {
-        Style::new().fg(Role::Secondary)
-    } else {
-        Style::new().fg(Role::Text)
-    };
-    push_span(&mut input, text.to_string(), text_style);
-    if focused {
-        push_span(
-            &mut input,
-            "\u{258c}",
-            Style::new().fg(Role::Primary).bold(),
-        );
-    }
-    draw_line(buffer, x + 2, y + 1, &fit_line(&input, inner), inner);
-    draw_hints(
-        buffer,
-        x + 2,
-        y + 2,
-        inner,
-        &[("enter", "save name")],
-        1,
-        false,
-    );
-}
-
-fn draw_blocked_input_box(
-    buffer: &mut CellBuffer,
-    _app: &App,
-    x: usize,
-    y: usize,
-    width: usize,
-    unicode: bool,
-) {
-    let inner = width.saturating_sub(4).max(2);
-    let lines = wrap_text(
-        "blocked: the main bot is implicit; channel PATCH needs a configured bot",
-        inner,
-        Style::new().fg(Role::Secondary),
-    );
-    let height = lines.len().max(1) + 2;
-    draw_panel(
-        buffer,
-        x,
-        y,
-        width,
-        height,
-        PanelStyle::new(Role::Panel, Role::Tertiary, unicode, false),
-    );
-    for (index, line) in lines.iter().enumerate() {
-        draw_line(buffer, x + 2, y + 1 + index, line, inner);
-    }
 }

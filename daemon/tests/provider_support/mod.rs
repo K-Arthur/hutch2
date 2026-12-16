@@ -93,6 +93,15 @@ impl CredentialStore for MemoryCredentials {
         self.insert(reference, secret);
         Ok(())
     }
+
+    fn remove(&self, reference: &str) -> Result<bool, String> {
+        Ok(self
+            .values
+            .lock()
+            .expect("credentials")
+            .remove(reference)
+            .is_some())
+    }
 }
 
 pub fn model(

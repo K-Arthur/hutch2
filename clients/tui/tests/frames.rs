@@ -278,16 +278,19 @@ fn first_run_steps_are_honest_about_channel_support() {
             "FIRST RUN \u{00b7} CONNECT HUTCH",
             "Daemon found on this machine (127.0.0.1)",
             "Connect a model",
-            "not available through this channel yet",
-            "sign in with a subscription",
+            "a  paste a provider key",
+            "sign in with a subscription \u{2014} no exchange in this build",
+            "c  use a local model",
             "Choose the workspace folder",
+            "press w to type a folder path",
             "Name your main assistant",
-            "current: Hutch",
-            "blocked: the main bot is implicit",
+            "waiting: connect a model and choose a workspace first",
             "back",
             "daemon runs locally; nothing here leaves the machine",
         ],
     );
+    assert!(!full.contains("not available through this channel"));
+    assert!(!full.contains("blocked: the main bot is implicit"));
     let compact = text(&ui::render(&app, 80, 24));
     assert_contains(
         &compact,
@@ -295,12 +298,15 @@ fn first_run_steps_are_honest_about_channel_support() {
             "FIRST RUN",
             "Daemon found on this machine",
             "Connect a model",
-            "blocked: the main bot",
+            "paste a provider key",
+            "Choose the workspace folder",
+            "waiting: connect a model",
             "daemon runs locally",
             "esc",
         ],
     );
     assert!(!compact.contains("save name"));
+    assert!(!compact.contains("blocked: the main bot"));
 }
 
 #[test]

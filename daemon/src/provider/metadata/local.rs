@@ -2,7 +2,79 @@ use crate::json::Json;
 use crate::provider::http::HttpTransport;
 use crate::provider::types::*;
 
-use super::{ModelSpec, get_json, join_url, now, root_url};
+use super::{LocalModel, ModelSpec, get_json, join_url, now, root_url};
+
+pub(super) fn list_ollama(
+    provider: &ProviderInfo,
+    transport: &dyn HttpTransport,
+) -> Result<Vec<LocalModel>, String> {
+    let root = root_url(&provider.api_base);
+    let payload = get_json(transport, provider, None, &join_url(&root, "api/tags"))?;
+    let entries = payload
+        .get("models")
+        .and_then(Json::as_array)
+        .ok_or_else(|| "Ollama tags response has no models array".to_string())?;
+    Ok(entries
+        .iter()
+        .filter_map(|entry| {
+            let id = entry
+                .get("name")
+                .and_then(Json::as_str)
+                .or_else(|| entry.get("model").and_then(Json::as_str))?;
+            let context = entry
+                .get("details")
+                .and_then(|details| details.get("context_length"))
+                .and_then(Json::as_u64)
+                .or_else(|| entry.get("context_length").and_then(Json::as_u64))
+                .and_then(|value| u32::try_from(value).ok());
+            Some(LocalModel {
+                id: id.to_string(),
+                context_length: context,
+                state: None,
+            })
+        })
+        .collect())
+}
+
+pub(super) fn list_other(
+    provider: &ProviderInfo,
+    transport: &dyn HttpTransport,
+) -> Result<Vec<LocalModel>, String> {
+    let root = root_url(&provider.api_base);
+    let native = get_json(transport, provider, None, &join_url(&root, "api/v0/models")).ok();
+    let payload = match native {
+        Some(value) => value,
+        None => get_json(
+            transport,
+            provider,
+            None,
+            &join_url(&provider.api_base, "models"),
+        )?,
+    };
+    let entries = payload
+        .get("data")
+        .and_then(Json::as_array)
+        .or_else(|| payload.get("models").and_then(Json::as_array))
+        .ok_or_else(|| "local models response has no model array".to_string())?;
+    Ok(entries
+        .iter()
+        .filter_map(|entry| {
+            let id = entry.get("id").and_then(Json::as_str)?;
+            let context = ["context_length", "max_context_length", "context_window"]
+                .iter()
+                .find_map(|key| entry.get(key).and_then(Json::as_u64))
+                .and_then(|value| u32::try_from(value).ok());
+            Some(LocalModel {
+                id: id.to_string(),
+                context_length: context,
+                state: entry
+                    .get("state")
+                    .and_then(Json::as_str)
+                    .map(str::to_string),
+            })
+        })
+        .collect())
+}
 
 pub(super) fn ollama(
     provider: &ProviderInfo,

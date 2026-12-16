@@ -1,0 +1,40 @@
+ Miles · main │ deepseek/deepseek-v4.1-flash-1017 ·…  ✓ completed · run 1  run $0.0002 today $0.00 posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Main chat                                                                      Miles│
+ MAIN                        │  │Started in Main chat · 2 runs in this chat · session live · run 1 completed         │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ● Miles              working│  │ You  08:42                                                                         │
+ CHATS                       │  │ Reply with the single word READY. Do not call any tools.                           │
+ · Main chat                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ THIS CHAT                   │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ model                       │  │ ✓ Miles                                                                            │
+ deepseek/deepseek-v4.1-flash│  │ READY                                                                              │
+ -1017                       │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ provider openrouter         │
+ today $0.00                 │
+ workspace                   │
+ /tmp/hutch-setup-hosted.ljr1│
+ pn/workspace                │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

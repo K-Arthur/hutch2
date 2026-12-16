@@ -77,6 +77,79 @@ impl App {
         }
     }
 
+    pub fn dispatch_connect_provider_key(&mut self) {
+        let key = self.setup_input.trim().to_string();
+        if key.is_empty() {
+            self.set_notice("Paste a provider key first");
+            return;
+        }
+        let Some(tx) = &self.worker_tx else {
+            self.set_notice("Channel is not connected");
+            return;
+        };
+        let provider = self.setup_provider().0.to_string();
+        self.setup_input.clear();
+        self.setup_mode = SetupMode::Idle;
+        let _ = tx.send(WorkerCommand::ConnectProviderKey { provider, key });
+        self.set_notice("connecting the provider; this sends one small test prompt");
+        self.dirty = true;
+    }
+
+    pub fn dispatch_probe_local(&mut self) {
+        let Some(tx) = &self.worker_tx else {
+            self.set_notice("Channel is not connected");
+            return;
+        };
+        let provider = self.setup_local().0.to_string();
+        self.setup_local_models.clear();
+        self.setup_mode = SetupMode::Local;
+        let _ = tx.send(WorkerCommand::ProbeLocalModel { provider });
+        self.set_notice("looking for a running local server");
+        self.dirty = true;
+    }
+
+    pub fn dispatch_connect_local(&mut self, model: String) {
+        let Some(tx) = &self.worker_tx else {
+            self.set_notice("Channel is not connected");
+            return;
+        };
+        let provider = self.setup_local().0.to_string();
+        let _ = tx.send(WorkerCommand::ConnectLocalModel { provider, model });
+        self.set_notice("connecting the local model; this sends one short test prompt");
+        self.dirty = true;
+    }
+
+    pub fn dispatch_set_workspace(&mut self) {
+        let path = self.setup_input.trim().to_string();
+        if path.is_empty() {
+            self.set_notice("Type an existing folder path first");
+            return;
+        }
+        let Some(tx) = &self.worker_tx else {
+            self.set_notice("Channel is not connected");
+            return;
+        };
+        self.setup_input.clear();
+        self.setup_mode = SetupMode::Idle;
+        let _ = tx.send(WorkerCommand::SetWorkspace { path });
+        self.dirty = true;
+    }
+
+    pub fn dispatch_create_main_bot(&mut self) {
+        let name = self.rename_input.trim().to_string();
+        if name.is_empty() {
+            self.set_notice("Type a name for the main assistant");
+            return;
+        }
+        let Some(tx) = &self.worker_tx else {
+            self.set_notice("Channel is not connected");
+            return;
+        };
+        let _ = tx.send(WorkerCommand::CreateMainBot { name });
+        self.set_notice("creating the main assistant");
+        self.dirty = true;
+    }
+
     pub fn dispatch_rename(&mut self) {
         let name = self.rename_input.trim().to_string();
         if name.is_empty() {

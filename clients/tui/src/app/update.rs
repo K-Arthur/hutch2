@@ -1,8 +1,17 @@
 use super::*;
 use crate::events::AppEvent;
 
+mod setup;
+mod sse;
+
 impl App {
     pub fn update(&mut self, event: AppEvent) {
+        self.dispatch(event);
+        self.maybe_send_queued();
+        self.dirty = true;
+    }
+
+    fn dispatch(&mut self, event: AppEvent) {
         match event {
             AppEvent::Input(_) => {}
             AppEvent::Status(result) => self.apply_status(result),
@@ -46,20 +55,16 @@ impl App {
             AppEvent::RunCancelled(result) => self.apply_run_cancelled(result),
             AppEvent::BotRenamed(result) => self.apply_bot_renamed(result),
             AppEvent::BotModelUpdated(result) => self.apply_bot_model_updated(result),
+            AppEvent::Setup(result) => self.apply_setup(result),
+            AppEvent::ProviderConnected(result) => self.apply_provider_connected(result),
+            AppEvent::LocalProbed(result) => self.apply_local_probed(result),
+            AppEvent::LocalConnected(result) => self.apply_local_connected(result),
+            AppEvent::WorkspaceSet(result) => self.apply_workspace_set(result),
+            AppEvent::MainBotCreated(result) => self.apply_main_bot_created(result),
             AppEvent::SseRecord(value) => self.apply_sse_record(&value),
             AppEvent::SseState(value) => self.apply_sse_state(&value),
-            AppEvent::SseError { run_id, message } => {
-                if self
-                    .current_run
-                    .as_ref()
-                    .is_some_and(|run| run.id == run_id)
-                {
-                    self.stream_error = Some(message);
-                }
-            }
+            AppEvent::SseError { run_id, message } => self.apply_sse_error(run_id, message),
         }
-        self.maybe_send_queued();
-        self.dirty = true;
     }
 
     fn apply_spend_result(&mut self, result: Result<SpendSummary, crate::model::Problem>) {

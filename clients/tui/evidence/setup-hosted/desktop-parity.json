@@ -1,0 +1,38 @@
+{
+  "channel": {
+    "setup_complete": true,
+    "provider": "openrouter",
+    "model": "deepseek/deepseek-v4.1-flash-1017",
+    "connected": true,
+    "workspace": "/tmp/hutch-setup-hosted.ljr1pn/workspace",
+    "bot_configured": true,
+    "bot_name": "Miles",
+    "bot_model": {
+      "sticky": true,
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "variant": null,
+      "zdr": null
+    },
+    "bots_default_configured": true,
+    "bots_default_name": "Miles",
+    "bots_default_workspace": "/tmp/hutch-setup-hosted.ljr1pn/workspace"
+  },
+  "desktop_reads": {
+    "selected_engine": {
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "kind": "openrouter"
+    },
+    "key_ref": "keychain:hutch/openrouter",
+    "key_present": true,
+    "test_run_id": "run-router-1797410523419-1",
+    "connected": true,
+    "workspace": "/tmp/hutch-setup-hosted.ljr1pn/workspace",
+    "assistant": "Miles",
+    "assistant_workspace": "/tmp/hutch-setup-hosted.ljr1pn/workspace",
+    "onboarding_state": "new"
+  },
+  "match": true,
+  "note": "The desktop onboarding completion marker is its own decision; the daemon never writes completed_at."
+}

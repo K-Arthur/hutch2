@@ -16,6 +16,7 @@ mod provider;
 mod routes;
 mod run;
 mod server;
+mod setup;
 mod skills;
 mod sse;
 mod status;

@@ -6,8 +6,8 @@ use serde_json::Value;
 
 use crate::events::WorkerCommand;
 use crate::model::{
-    BotView, CapsView, DaemonStatus, ProviderKeys, RunDetail, RunSummary, SpendSummary,
-    ToolCallJoin,
+    BotView, CapsView, DaemonStatus, LocalModel, ProviderKeys, RunDetail, RunSummary, SetupView,
+    SpendSummary, ToolCallJoin,
 };
 use crate::theme::{Theme, theme_index, themes};
 use crate::transcript::{Item, build_timeline};
@@ -49,6 +49,22 @@ pub enum Focus {
     Receipts,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetupMode {
+    Idle,
+    ProviderKey,
+    Local,
+    Workspace,
+}
+
+pub const SETUP_PROVIDERS: [(&str, &str); 3] = [
+    ("openrouter", "OpenRouter"),
+    ("anthropic", "Anthropic"),
+    ("openai", "OpenAI"),
+];
+
+pub const SETUP_LOCALS: [(&str, &str); 2] = [("ollama", "Ollama"), ("lmstudio", "LM Studio")];
+
 pub struct App {
     pub screen: Screen,
     pub channel_connected: bool,
@@ -77,6 +93,13 @@ pub struct App {
     pub history: Vec<String>,
     pub history_index: Option<usize>,
     pub rename_input: String,
+    pub setup: Option<SetupView>,
+    pub setup_error: Option<String>,
+    pub setup_mode: SetupMode,
+    pub setup_input: String,
+    pub setup_provider_index: usize,
+    pub setup_local_index: usize,
+    pub setup_local_models: Vec<LocalModel>,
     pub focus: Focus,
     pub stream_focus: Option<usize>,
     pub collapsed: HashSet<usize>,
@@ -129,6 +152,13 @@ impl App {
             history: Vec::new(),
             history_index: None,
             rename_input: String::new(),
+            setup: None,
+            setup_error: None,
+            setup_mode: SetupMode::Idle,
+            setup_input: String::new(),
+            setup_provider_index: 0,
+            setup_local_index: 0,
+            setup_local_models: Vec::new(),
             focus: Focus::Composer,
             stream_focus: None,
             collapsed: HashSet::new(),
@@ -320,7 +350,7 @@ impl App {
 
     pub fn choose_initial_screen(&mut self) {
         self.focus = Focus::Composer;
-        if self.channel_connected && !self.is_configured() {
+        if self.channel_connected && !self.first_run_complete() {
             self.screen = Screen::FirstRun;
         } else {
             self.screen = Screen::Start;
@@ -341,6 +371,7 @@ mod actions;
 mod models_nav;
 mod navigation;
 mod search_nav;
+mod setup;
 mod switcher;
 mod t5;
 mod t5_events;

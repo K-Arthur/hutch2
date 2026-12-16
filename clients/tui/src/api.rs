@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
 use crate::model::{
-    BotView, CapsView, DaemonStatus, Problem, ProviderKeys, RunDetail, RunSummary, SpendSummary,
+    BotView, CapsView, ConnectResult, DaemonStatus, Problem, ProviderKeys, RunDetail, RunSummary,
+    SetupView, SpendSummary, WorkspaceResult,
 };
 
 static ACTION_COUNTER: AtomicU64 = AtomicU64::new(1);
@@ -98,6 +99,55 @@ pub fn rename_bot(client: &DaemonClient, bot_id: &str, name: &str) -> Result<Bot
         Some(&body),
         Duration::from_secs(5),
     )?)
+}
+
+pub fn fetch_setup(client: &DaemonClient) -> Result<SetupView, Problem> {
+    decode(client.get("/v1/setup", Duration::from_secs(3))?)
+}
+
+pub fn connect_provider_key(
+    client: &DaemonClient,
+    provider: &str,
+    key: &str,
+) -> Result<ConnectResult, Problem> {
+    let body = json!({ "provider": provider, "key": key });
+    decode(client.post(
+        "/v1/setup/provider/key",
+        Some(&body),
+        Duration::from_secs(120),
+    )?)
+}
+
+pub fn probe_local_model(client: &DaemonClient, provider: &str) -> Result<ConnectResult, Problem> {
+    let body = json!({ "provider": provider });
+    decode(client.post(
+        "/v1/setup/provider/local",
+        Some(&body),
+        Duration::from_secs(30),
+    )?)
+}
+
+pub fn connect_local_model(
+    client: &DaemonClient,
+    provider: &str,
+    model: &str,
+) -> Result<ConnectResult, Problem> {
+    let body = json!({ "provider": provider, "model": model });
+    decode(client.post(
+        "/v1/setup/provider/local",
+        Some(&body),
+        Duration::from_secs(180),
+    )?)
+}
+
+pub fn set_workspace(client: &DaemonClient, path: &str) -> Result<WorkspaceResult, Problem> {
+    let body = json!({ "path": path });
+    decode(client.post("/v1/setup/workspace", Some(&body), Duration::from_secs(10))?)
+}
+
+pub fn create_main_bot(client: &DaemonClient, name: &str) -> Result<BotView, Problem> {
+    let body = json!({ "name": name });
+    decode(client.post("/v1/setup/bot", Some(&body), Duration::from_secs(10))?)
 }
 
 pub fn fetch_spend(
