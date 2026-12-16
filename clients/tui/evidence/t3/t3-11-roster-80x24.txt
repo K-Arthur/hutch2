@@ -1,0 +1,24 @@
+ Hutch · main │ ✓ completed               run cost unknown  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Assistants · 7 bots                  1 working · 1 waiting · today unknown│
+  │Each bot keeps its own memory + About You; cross-reading only by an       │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ╭───────────────────────────────────╮  ╭───────────────────────────────────╮
+  │┌╲─────╱┐  > Hutch           ✓ done│  │◇───────◇    Done            ✓ done│
+  ││  – –  │  Main assistant & routing│  ││  – –  │  Done helper             │
+  │└───────┘  model deepseek-v4-flash…│  │◇───────◇  model not configured · …│
+  │           memory: this bot + Abou…│  │           memory: this bot + Abou…│
+  ╰───────────────────────────────────╯  ╰───────────────────────────────────╯
+
+  ╭───────────────────────────────────╮  ╭───────────────────────────────────╮
+  │✦───────✦    Failed        ✕ failed│  │╭───────╮    Idle            ○ idle│
+  ││  × ×  │  Failed helper           │  ││  ● ●  │  Idle helper             │
+  │✦───────✦  model not configured · …│  │╰───────╯  model not configured · …│
+  │           memory: this bot + Abou…│  │           memory: this bot + Abou…│
+  ╰───────────────────────────────────╯  ╰───────────────────────────────────╯
+
+
+
+
+  j/k move  enter open chat  a review approval  esc back

@@ -1,0 +1,24 @@
+ Hutch · main │ ○ idle                               run -  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Main chat                                                            Hutch│
+  │Started in Main chat · 1 run in this chat · session live · no runs yet    │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Runs in this chat · 1  state and cost read from the channel's run records │
+  │> ✓ run main · morning brief and receipts cl… · completed · cost unknown  │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Run main · morning brief and receipts cleanup                             │
+  │state completed · cost cost unknown · bot Hutch · model deepseek-v4-flash │
+  │· provider openrouter                                                     │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  j/k move  enter open run  r receipts  esc back

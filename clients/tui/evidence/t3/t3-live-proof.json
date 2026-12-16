@@ -1,0 +1,796 @@
+{
+  "app_data": "/tmp/hutch-t3-live-1325039-1797400714197",
+  "events_path": "/tmp/hutch-t3-live-1325039-1797400714197/transcript/events.jsonl",
+  "independent_presence": {
+    "default": "done",
+    "idle-bot": "idle",
+    "working-bot": "working",
+    "waiting-bot": "waiting on you",
+    "done-bot": "done",
+    "failed-bot": "failed",
+    "research": "done"
+  },
+  "five_states": {
+    "idle-bot": "idle",
+    "working-bot": "working",
+    "waiting-bot": "waiting on you",
+    "done-bot": "done",
+    "failed-bot": "failed"
+  },
+  "public_chat_count": 6,
+  "search_receipts": {
+    "chats": 2,
+    "bots": 1,
+    "runs": 2,
+    "memory": 2
+  },
+  "handoff": {
+    "run_id": "run-handoff",
+    "from_chat": "main",
+    "to_bot": "research",
+    "task": "receipts cleanup",
+    "items": [
+      {
+        "id": "item-1",
+        "label": "the November receipts folder",
+        "content": "~/notes/receipts"
+      },
+      {
+        "id": "item-2",
+        "label": "your rule: keep the newest of each vendor",
+        "content": "rule body from main"
+      },
+      {
+        "id": "item-3",
+        "label": "the duplicate list from run 11",
+        "content": "duplicate rows"
+      }
+    ]
+  },
+  "private": {
+    "run_id": "run-private",
+    "session_id": "sess-private",
+    "title": "Salary negotiation notes for the private chat",
+    "reply": "private reply about salary"
+  },
+  "provider_models": [
+    "claude-haiku-4.5",
+    "deepseek-v4-flash"
+  ],
+  "model_selection": {
+    "before": "deepseek-v4-flash",
+    "target": "claude-haiku-4.5"
+  },
+  "model_write": {
+    "bot_after": {
+      "sticky": true,
+      "provider": "openrouter",
+      "model": "claude-haiku-4.5",
+      "variant": null,
+      "zdr": null
+    },
+    "router_default": {
+      "sticky": true,
+      "provider": "openrouter",
+      "model": "claude-haiku-4.5",
+      "variant": null,
+      "zdr": null
+    }
+  },
+  "keys_sent": [
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "ctrl+g",
+    "3",
+    "enter",
+    "ctrl+g",
+    "4",
+    "a",
+    "esc",
+    "enter",
+    "esc",
+    "esc",
+    "ctrl+k",
+    "type:model selection",
+    "enter",
+    "k",
+    "enter",
+    "esc",
+    "ctrl+k",
+    "type:runs in this chat",
+    "enter",
+    "enter",
+    "esc",
+    "esc",
+    "ctrl+p",
+    "type:private",
+    "enter",
+    "ctrl+p",
+    "type:receipts",
+    "enter",
+    "esc stream",
+    "v",
+    "esc",
+    "esc",
+    "ctrl+g",
+    "5",
+    "j",
+    "enter",
+    "ctrl+g",
+    "6",
+    "type:receipts",
+    "enter",
+    "ctrl+g",
+    "6",
+    "type:salary",
+    "esc clear",
+    "?",
+    "esc",
+    "esc"
+  ],
+  "mouse_input_sent": false,
+  "assertions": [
+    {
+      "passed": true,
+      "message": "independent store read gives the five presence states"
+    },
+    {
+      "passed": true,
+      "message": "TUI first paint rendered against the real daemon"
+    },
+    {
+      "passed": true,
+      "message": "t3-00-palette: wide frame shows Go to: Assistants"
+    },
+    {
+      "passed": true,
+      "message": "t3-00-palette: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-00-palette: compact frame shows Go to: Assistants"
+    },
+    {
+      "passed": true,
+      "message": "t3-00-palette: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-00-palette: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "palette lists Main chat"
+    },
+    {
+      "passed": true,
+      "message": "palette lists Go to: Assistants"
+    },
+    {
+      "passed": true,
+      "message": "palette lists Go to: All bots"
+    },
+    {
+      "passed": true,
+      "message": "palette lists Go to: Chat history"
+    },
+    {
+      "passed": true,
+      "message": "palette lists Go to: Search"
+    },
+    {
+      "passed": true,
+      "message": "palette lists Model selection"
+    },
+    {
+      "passed": true,
+      "message": "palette lists New chat"
+    },
+    {
+      "passed": true,
+      "message": "palette lists Help"
+    },
+    {
+      "passed": true,
+      "message": "palette lists Quit"
+    },
+    {
+      "passed": true,
+      "message": "palette never shows a private chat"
+    },
+    {
+      "passed": true,
+      "message": "palette never shows a private chat"
+    },
+    {
+      "passed": true,
+      "message": "palette never shows a private chat"
+    },
+    {
+      "passed": true,
+      "message": "palette never shows a private chat"
+    },
+    {
+      "passed": true,
+      "message": "palette Main chat lands in the main chat"
+    },
+    {
+      "passed": true,
+      "message": "t3-11-roster: wide frame shows Assistants"
+    },
+    {
+      "passed": true,
+      "message": "t3-11-roster: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-11-roster: compact frame shows Assistants"
+    },
+    {
+      "passed": true,
+      "message": "t3-11-roster: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-11-roster: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "roster counts the configured bots"
+    },
+    {
+      "passed": true,
+      "message": "roster lists Hutch"
+    },
+    {
+      "passed": true,
+      "message": "roster lists Idle"
+    },
+    {
+      "passed": true,
+      "message": "roster lists Working"
+    },
+    {
+      "passed": true,
+      "message": "roster lists Waiting"
+    },
+    {
+      "passed": true,
+      "message": "roster lists Done"
+    },
+    {
+      "passed": true,
+      "message": "roster lists Failed"
+    },
+    {
+      "passed": true,
+      "message": "roster lists Scout"
+    },
+    {
+      "passed": true,
+      "message": "roster: Hutch card shows done"
+    },
+    {
+      "passed": true,
+      "message": "roster: Idle card shows idle"
+    },
+    {
+      "passed": true,
+      "message": "roster: Working card shows working"
+    },
+    {
+      "passed": true,
+      "message": "roster: Waiting card shows waiting on you"
+    },
+    {
+      "passed": true,
+      "message": "roster: Done card shows done"
+    },
+    {
+      "passed": true,
+      "message": "roster: Failed card shows failed"
+    },
+    {
+      "passed": true,
+      "message": "roster: Scout card shows done"
+    },
+    {
+      "passed": true,
+      "message": "roster Enter opens a chat with the focused bot"
+    },
+    {
+      "passed": true,
+      "message": "t3-13-all-bots: wide frame shows Colony"
+    },
+    {
+      "passed": true,
+      "message": "t3-13-all-bots: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-13-all-bots: compact frame shows Colony"
+    },
+    {
+      "passed": true,
+      "message": "t3-13-all-bots: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-13-all-bots: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "all bots wide: Hutch card shows done"
+    },
+    {
+      "passed": true,
+      "message": "all bots wide: Idle card shows idle"
+    },
+    {
+      "passed": true,
+      "message": "all bots wide: Working card shows working"
+    },
+    {
+      "passed": true,
+      "message": "all bots wide: Waiting card shows waiting on you"
+    },
+    {
+      "passed": true,
+      "message": "all bots wide: Done card shows done"
+    },
+    {
+      "passed": true,
+      "message": "all bots wide: Failed card shows failed"
+    },
+    {
+      "passed": true,
+      "message": "all bots wide: Scout card shows done"
+    },
+    {
+      "passed": true,
+      "message": "all bots compact: Hutch card shows done"
+    },
+    {
+      "passed": true,
+      "message": "all bots compact: Idle card shows idle"
+    },
+    {
+      "passed": true,
+      "message": "all bots compact: Working card shows working"
+    },
+    {
+      "passed": true,
+      "message": "all bots compact: Waiting card shows waiting on you"
+    },
+    {
+      "passed": true,
+      "message": "all bots compact: Done card shows done"
+    },
+    {
+      "passed": true,
+      "message": "all bots compact: Failed card shows failed"
+    },
+    {
+      "passed": true,
+      "message": "all bots compact: Scout card shows done"
+    },
+    {
+      "passed": true,
+      "message": "a opens the parked approval"
+    },
+    {
+      "passed": true,
+      "message": "all bots Enter opens the focused run detail"
+    },
+    {
+      "passed": true,
+      "message": "t3-16-models: wide frame shows Models & Router"
+    },
+    {
+      "passed": true,
+      "message": "t3-16-models: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-16-models: compact frame shows Models & Router"
+    },
+    {
+      "passed": true,
+      "message": "t3-16-models: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-16-models: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "model selection shows live provider model claude-haiku-4.5"
+    },
+    {
+      "passed": true,
+      "message": "model selection shows live provider model deepseek-v4-flash"
+    },
+    {
+      "passed": true,
+      "message": "model selection shows the current model"
+    },
+    {
+      "passed": true,
+      "message": "model selection shows router rules and the current marker"
+    },
+    {
+      "passed": true,
+      "message": "model selection writes through the channel"
+    },
+    {
+      "passed": true,
+      "message": "/v1/bots/default reads back the selected model"
+    },
+    {
+      "passed": true,
+      "message": "router.json on disk carries the selected model"
+    },
+    {
+      "passed": true,
+      "message": "t3-12-runs: wide frame shows Runs in this chat"
+    },
+    {
+      "passed": true,
+      "message": "t3-12-runs: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-12-runs: compact frame shows Runs in this chat"
+    },
+    {
+      "passed": true,
+      "message": "t3-12-runs: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-12-runs: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "runs list shows the current chat's run"
+    },
+    {
+      "passed": true,
+      "message": "runs list keeps unknown cost unknown"
+    },
+    {
+      "passed": true,
+      "message": "runs list shows the store state"
+    },
+    {
+      "passed": true,
+      "message": "run list opens T2 run detail"
+    },
+    {
+      "passed": true,
+      "message": "t3-09-switcher: wide frame shows Private chat \u00b7 not saved"
+    },
+    {
+      "passed": true,
+      "message": "t3-09-switcher: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-09-switcher: compact frame shows Private chat \u00b7 not saved"
+    },
+    {
+      "passed": true,
+      "message": "t3-09-switcher: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-09-switcher: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "switcher lists public job chats and the redacted private row"
+    },
+    {
+      "passed": true,
+      "message": "switcher never leaks a private chat's title, id or content"
+    },
+    {
+      "passed": true,
+      "message": "switcher never leaks a private chat's title, id or content"
+    },
+    {
+      "passed": true,
+      "message": "switcher never leaks a private chat's title, id or content"
+    },
+    {
+      "passed": true,
+      "message": "switcher never leaks a private chat's title, id or content"
+    },
+    {
+      "passed": true,
+      "message": "selecting the private row stays redacted and keeps the current chat"
+    },
+    {
+      "passed": true,
+      "message": "private selection never leaks private content"
+    },
+    {
+      "passed": true,
+      "message": "private selection never leaks private content"
+    },
+    {
+      "passed": true,
+      "message": "private selection never leaks private content"
+    },
+    {
+      "passed": true,
+      "message": "private selection never leaks private content"
+    },
+    {
+      "passed": true,
+      "message": "t3-10-job-handoff: wide frame shows HANDED OFF FROM MAIN CHAT"
+    },
+    {
+      "passed": true,
+      "message": "t3-10-job-handoff: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-10-job-handoff: compact frame shows HANDED OFF FROM MAIN CHAT"
+    },
+    {
+      "passed": true,
+      "message": "t3-10-job-handoff: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-10-job-handoff: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "handoff card lists the record's items in order"
+    },
+    {
+      "passed": true,
+      "message": "compact handoff card lists the same items"
+    },
+    {
+      "passed": true,
+      "message": "handoff card states the declared-only rule"
+    },
+    {
+      "passed": true,
+      "message": "handoff card footer names the source"
+    },
+    {
+      "passed": true,
+      "message": "handoff card shows declared labels only"
+    },
+    {
+      "passed": true,
+      "message": "handoff card shows declared labels only"
+    },
+    {
+      "passed": true,
+      "message": "handoff card shows declared labels only"
+    },
+    {
+      "passed": true,
+      "message": "handoff overlay shows every declared item"
+    },
+    {
+      "passed": true,
+      "message": "handoff overlay shows every declared item"
+    },
+    {
+      "passed": true,
+      "message": "handoff overlay shows every declared item"
+    },
+    {
+      "passed": true,
+      "message": "handoff overlay counts exactly the declared items"
+    },
+    {
+      "passed": true,
+      "message": "t3-17-history: wide frame shows History"
+    },
+    {
+      "passed": true,
+      "message": "t3-17-history: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-17-history: compact frame shows History"
+    },
+    {
+      "passed": true,
+      "message": "t3-17-history: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-17-history: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "history counts public chats only"
+    },
+    {
+      "passed": true,
+      "message": "history never shows a private chat"
+    },
+    {
+      "passed": true,
+      "message": "history never shows a private chat"
+    },
+    {
+      "passed": true,
+      "message": "history never shows a private chat"
+    },
+    {
+      "passed": true,
+      "message": "history never shows a private chat"
+    },
+    {
+      "passed": true,
+      "message": "history lists public chats"
+    },
+    {
+      "passed": true,
+      "message": "history Enter opens the selected chat"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-search: wide frame shows CHATS (2)"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-search: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-search: compact frame shows CHATS (2)"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-search: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-search: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "search renders CHATS (2) from public records"
+    },
+    {
+      "passed": true,
+      "message": "search renders BOTS (1) from public records"
+    },
+    {
+      "passed": true,
+      "message": "search renders RUNS (2) from public records"
+    },
+    {
+      "passed": true,
+      "message": "search renders MEMORY (2) from public records"
+    },
+    {
+      "passed": true,
+      "message": "search never shows a private chat in any form"
+    },
+    {
+      "passed": true,
+      "message": "search never shows a private chat in any form"
+    },
+    {
+      "passed": true,
+      "message": "search never shows a private chat in any form"
+    },
+    {
+      "passed": true,
+      "message": "search never shows a private chat in any form"
+    },
+    {
+      "passed": true,
+      "message": "search Enter opens the selected chat"
+    },
+    {
+      "passed": true,
+      "message": "private title words return no matches and no count"
+    },
+    {
+      "passed": true,
+      "message": "search for private words leaks nothing"
+    },
+    {
+      "passed": true,
+      "message": "search for private words leaks nothing"
+    },
+    {
+      "passed": true,
+      "message": "search for private words leaks nothing"
+    },
+    {
+      "passed": true,
+      "message": "search for private words leaks nothing"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-help: wide frame shows Keyboard"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-help: wide is not min notice"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-help: compact frame shows Keyboard"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-help: compact frame is the real layout"
+    },
+    {
+      "passed": true,
+      "message": "t3-18-help: compact lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "help overlay shows implemented key type in search"
+    },
+    {
+      "passed": true,
+      "message": "help overlay shows implemented key open the result in place"
+    },
+    {
+      "passed": true,
+      "message": "help overlay shows implemented key ctrl+k"
+    },
+    {
+      "passed": true,
+      "message": "help overlay shows implemented key ctrl+m"
+    },
+    {
+      "passed": true,
+      "message": "help overlay shows current context only and no dead keys"
+    },
+    {
+      "passed": true,
+      "message": "compact help overlay shows the Search context"
+    },
+    {
+      "passed": true,
+      "message": "no daemon, engine or TUI process is left running"
+    }
+  ],
+  "frames": {
+    "t3-00-palette-120x40.txt": "t3-00-palette at 120x40",
+    "t3-00-palette-80x24.txt": "t3-00-palette at 80x24",
+    "t3-11-roster-120x40.txt": "t3-11-roster at 120x40",
+    "t3-11-roster-80x24.txt": "t3-11-roster at 80x24",
+    "t3-13-all-bots-120x40.txt": "t3-13-all-bots at 120x40",
+    "t3-13-all-bots-80x24.txt": "t3-13-all-bots at 80x24",
+    "t3-13-approval-record-120x40.txt": "approval record from all bots",
+    "t3-16-models-120x40.txt": "t3-16-models at 120x40",
+    "t3-16-models-80x24.txt": "t3-16-models at 80x24",
+    "t3-16-model-written-120x40.txt": "model written through the channel",
+    "t3-12-runs-120x40.txt": "t3-12-runs at 120x40",
+    "t3-12-runs-80x24.txt": "t3-12-runs at 80x24",
+    "t3-12-run-detail-120x40.txt": "T2 run detail from the run list",
+    "t3-09-switcher-120x40.txt": "t3-09-switcher at 120x40",
+    "t3-09-switcher-80x24.txt": "t3-09-switcher at 80x24",
+    "t3-09-private-redacted-120x40.txt": "private row selected",
+    "t3-10-job-handoff-120x40.txt": "t3-10-job-handoff at 120x40",
+    "t3-10-job-handoff-80x24.txt": "t3-10-job-handoff at 80x24",
+    "t3-10-handoff-items-120x40.txt": "expanded handoff record items",
+    "t3-17-history-120x40.txt": "t3-17-history at 120x40",
+    "t3-17-history-80x24.txt": "t3-17-history at 80x24",
+    "t3-18-search-120x40.txt": "t3-18-search at 120x40",
+    "t3-18-search-80x24.txt": "t3-18-search at 80x24",
+    "t3-18-search-private-120x40.txt": "search query matching private title",
+    "t3-18-help-120x40.txt": "t3-18-help at 120x40",
+    "t3-18-help-80x24.txt": "t3-18-help at 80x24"
+  },
+  "survivors": []
+}

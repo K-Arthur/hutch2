@@ -1,0 +1,39 @@
+
+
+                             ╭────────────────────────────────────────────────────────────╮
+                             │ > ▌                                                        │
+                             │ command Main chat                                          │
+                             │ command Start screen                                       │
+                             │ command First run and connect                              │
+                             │ command Go to: Assistants                                  │
+                             │ command Go to: All bots                                    │
+                             │ command Go to: Runs in this chat                           │
+                             │ command Go to: Chat history                                │
+                             │ command Go to: Search                                      │
+                             │ command Model selection                                    │
+                             │ command New chat                                           │
+                             │ command Activity and standing rules                        │
+                             │ command Spend overlay                                      │
+                             │ command Run detail and receipts                            │
+                             │ command Coding run with diff                               │
+                             │ command Start engine                                       │
+                             │ command Cycle theme                                        │
+                             │ command Help                                               │
+                       The en│ command Quit                                               │ safe.
+                 workspace /t│ chat    Chat · Hutch · Main chat                           │eek-v4-flash
+                             │ chat    Chat · Waiting · waiting work                      │
+                             │ chat    Chat · Failed · failed work                        │
+                             │ chat    Chat · Done · finished work                        │
+                             │ chat    Chat · Working · work in progress                  │
+                             │ chat    Chat · Scout · receipts cleanup                    │
+                 ╭───────────│ bot     Bot · Hutch                                        │───────────╮
+                 │ > Ask Hutc│ bot     Bot · Done                                         │           │
+                 │ enter send│ bot     Bot · Failed                                       │           │
+                 ╰───────────│ bot     Bot · Idle                                         │───────────╯
+                             │ bot     Bot · Scout                                        │
+                          ctr│ bot     Bot · Waiting                                      │elp
+                             │ bot     Bot · Working                                      │
+                             │ j/k move  enter choose  esc close                          │
+                             ╰────────────────────────────────────────────────────────────╯
+
+

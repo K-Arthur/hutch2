@@ -2,12 +2,40 @@ use crate::app::{App, Focus, Overlay, Screen};
 
 use super::PaletteAction;
 
+pub fn palette_kind(action: &PaletteAction) -> &'static str {
+    match action {
+        PaletteAction::OpenChat(_) => "chat",
+        PaletteAction::OpenBot(_) => "bot",
+        _ => "command",
+    }
+}
+
 impl App {
     pub fn palette_entries(&self, filter: &str) -> Vec<(String, PaletteAction)> {
+        let mut items = self.command_entries();
+        items.extend(self.dynamic_entries());
+        let needle = filter.trim().to_lowercase();
+        if needle.is_empty() {
+            return items;
+        }
+        items
+            .into_iter()
+            .filter(|(label, _)| label.to_lowercase().contains(&needle))
+            .collect()
+    }
+
+    fn command_entries(&self) -> Vec<(String, PaletteAction)> {
         let mut items = vec![
             ("Main chat".to_string(), PaletteAction::MainChat),
             ("Start screen".to_string(), PaletteAction::Start),
             ("First run and connect".to_string(), PaletteAction::FirstRun),
+            ("Go to: Assistants".to_string(), PaletteAction::Assistants),
+            ("Go to: All bots".to_string(), PaletteAction::AllBots),
+            ("Go to: Runs in this chat".to_string(), PaletteAction::Runs),
+            ("Go to: Chat history".to_string(), PaletteAction::History),
+            ("Go to: Search".to_string(), PaletteAction::Search),
+            ("Model selection".to_string(), PaletteAction::Models),
+            ("New chat".to_string(), PaletteAction::NewChat),
             (
                 "Activity and standing rules".to_string(),
                 PaletteAction::ActivityRules,
@@ -34,26 +62,30 @@ impl App {
         items.push(("Cycle theme".to_string(), PaletteAction::CycleTheme));
         items.push(("Help".to_string(), PaletteAction::Help));
         items.push(("Quit".to_string(), PaletteAction::Quit));
-        let needle = filter.trim().to_lowercase();
-        if needle.is_empty() {
-            return items;
-        }
         items
-            .into_iter()
-            .filter(|(label, _)| label.to_lowercase().contains(&needle))
-            .collect()
     }
 
-    pub fn switcher_entries(&self) -> Vec<String> {
-        vec![format!("Main chat - {}", self.bot_name())]
+    fn dynamic_entries(&self) -> Vec<(String, PaletteAction)> {
+        let mut items = Vec::new();
+        for chat in self.public_chats() {
+            let bot = self.bot_label(&chat.bot_id);
+            items.push((
+                format!("Chat · {bot} · {}", chat.title),
+                PaletteAction::OpenChat(chat.id),
+            ));
+        }
+        for bot in self.new_chat_bots() {
+            items.push((
+                format!("Bot · {}", bot.name),
+                PaletteAction::OpenBot(bot.id),
+            ));
+        }
+        items
     }
 
     pub(crate) fn run_palette_action(&mut self, action: PaletteAction) {
         match action {
-            PaletteAction::MainChat => {
-                self.screen = Screen::Chat;
-                self.focus = Focus::Composer;
-            }
+            PaletteAction::MainChat => self.goto_main_chat(),
             PaletteAction::Start => {
                 self.screen = Screen::Start;
                 self.focus = Focus::Composer;
@@ -62,6 +94,17 @@ impl App {
                 self.screen = Screen::FirstRun;
                 self.focus = Focus::Composer;
             }
+            PaletteAction::Assistants => self.open_assistants(None),
+            PaletteAction::AllBots => self.open_all_bots(),
+            PaletteAction::Runs => self.open_runs(),
+            PaletteAction::Models => self.open_models(),
+            PaletteAction::History => self.open_history(),
+            PaletteAction::Search => self.open_search(),
+            PaletteAction::NewChat => {
+                self.overlay = Overlay::NewChat { selected: 0 };
+            }
+            PaletteAction::OpenChat(chat_id) => self.open_chat(&chat_id),
+            PaletteAction::OpenBot(bot_id) => self.open_assistants(Some(&bot_id)),
             PaletteAction::ActivityRules => self.open_activity(),
             PaletteAction::SpendOverlay => self.open_spend_overlay(),
             PaletteAction::RunDetail => {
@@ -86,5 +129,17 @@ impl App {
             }
             PaletteAction::Quit => self.quit_requested = true,
         }
+    }
+
+    fn goto_main_chat(&mut self) {
+        self.overlay = Overlay::None;
+        if self.chats().iter().any(|chat| chat.id == "main") {
+            self.open_chat("main");
+            return;
+        }
+        self.active_chat_id = "main".to_string();
+        self.active_bot_id = self.main_bot_id();
+        self.screen = Screen::Chat;
+        self.focus = Focus::Composer;
     }
 }

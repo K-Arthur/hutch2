@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · ope…  ✓ completed · run handoff  run cost unknown today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Search                          chats · bots · runs · memory · private never appears│
+ MAIN                        │  │Results open at the match.                                                          │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ✓ Hutch                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Done                  done│  │> salary▌                                                                           │
+ ✕ Failed              failed│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ Idle                  idle│
+ ✓ Scout                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ◐ Waiting     waiting on you│  │No matches                                                                          │
+ ● Working            working│  │Nothing public matches that search. Private chats are never searched.               │
+ CHATS                       │  │                                                                                    │
+   Main chat                 │  │                                                                                    │
+   Job · waiting work        │  │                                                                                    │
+   Job · failed work         │  │                                                                                    │
+   Job · finished work       │  │                                                                                    │
+ THIS CHAT                   │  │                                                                                    │
+ model claude-haiku-4.5      │  │                                                                                    │
+ provider openrouter         │  │                                                                                    │
+ today unknown               │  │                                                                                    │
+ workspace                   │  │                                                                                    │
+ /tmp/hutch-t3-live-1325039-1│  │                                                                                    │
+ 797400714197/workspace      │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter open  esc back

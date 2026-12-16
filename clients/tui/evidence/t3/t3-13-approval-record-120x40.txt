@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-flash · openrouter                         ○ idle  run - today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Colony · live monitor                       7 bots · 1 running · 1 parked · 1 errors│
+ MAIN                        │  │All 7 · Active 1 · Needs you 1 · Errors 1                                           │
+ · idle                      │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ✓ Hutch        ╭──────────────────────────────────────────────────────────────────────────────────────╮        ✓ done
+ ✓ Done         │ Record · approval approval-waiting                                                   │no provider
+ ✕ Failed       │ Full record · approval approval-waiting                                              │ted · cost un…
+ ○ Idle         │ run: run-waiting                                                                     │
+ ✓ Scout        │ state: waiting on you (raw pending)                                                  │        ○ idle
+ ◐ Waiting     w│ action: class write · tool write_file                                                │no provider
+ ● Working      │ target: path notes.txt                                                               │
+ CHATS          │ command: null                                                                        │
+ · Main chat    │ summary: write notes.txt                                                             │waiting on you
+   Job · waiting│ cost so far: $0.0010 (known=true basis=hutch_computed)                               │no provider
+   Job · failed │ source: backend zeroclaw · source_approval_id src-approval-waiting ·                 │ting on you ·…
+   Job · finishe│ correlated_tool_call_id null · correlation sequence                                  │
+ THIS CHAT      │ options: approve_once (Approve once) · deny (Deny)                                   │
+ model deepseek-│ timing: requested 2026-12-16T05:58:34.000Z · expires 2099-12-31T00:00:00.000Z ·      │
+ provider openro│ decided_at null · decision null · standing_rule_id null                              │
+ today unknown  │ policy fields: policy_reason park_new_consequential_action · decision_id             │
+ workspace      │ pd-approval-waiting                                                                  │essed
+ /tmp/hutch-t3-l│ policy record                                                                        │work · cost u…
+ 797400714197/wo│ policy: no policy.decision record in the fetched run detail                          │
+                │ why: park_new_consequential_action — policy explanation not in the fetched run       │
+                │ detail                                                                               │
+                │ batching: interrupts (low_risk=false batched=false setting=true) — the store         │
+                │ records no park decision to classify                                                 │cost unknown
+                │ regret (30d): No approved decisions in the last 30 days — no regret rate yet ·       │
+                │ source: approval.decided + standing rules revoked; never prompt count                │
+                │ outcome from the store                                                               │
+                │ j/k scroll  esc close                                                                │
+                ╰──────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+ ○ daemon stopped            │  j/k move  enter open run  a review approval  esc back

@@ -1,0 +1,23 @@
+ Hutch · main │ ○ idle                               run -  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Main chat                                                            Hutch│
+  │Starte╭────────────────────────────────────────────────────────────╮et    │
+  ╰──────│ > ▌                                                        │──────╯
+  No runs│ HUTCH                                                      │
+         │ ✓ Main chat · completed                                    │
+         │ WAITING                                                    │
+         │ ◐ Job · waiting work · waiting on you · approval waiting   │
+         │ FAILED                                                     │
+         │ ✕ Job · failed work · failed                               │
+         │ DONE                                                       │
+         │ ✓ Job · finished work · completed                          │
+         │ WORKING                                                    │
+         │ ● Job · work in progress · working                         │
+         │ SCOUT                                                      │
+         │ ✓ Job · receipts cleanup · completed                       │
+         │ PRIVATE                                                    │
+         │ ! Private chat · not saved · open · no preview, ever       │
+  ╭──────│ j/k move  enter open  esc close                            │──────╮
+  │ > Ask╰────────────────────────────────────────────────────────────╯      │
+  │ enter send shift+enter newline ctrl+k commands / actions esc stop        │
+  ╰──────────────────────────────────────────────────────────────────────────╯

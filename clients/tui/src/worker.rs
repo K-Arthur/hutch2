@@ -82,6 +82,13 @@ fn handle_command(
             let result = api::rename_bot(client, &bot_id, &name);
             let _ = tx.send(AppEvent::BotRenamed(result));
         }
+        WorkerCommand::RefreshChats => refresh_chats(client, tx),
+        WorkerCommand::UpdateBotModel {
+            bot_id,
+            provider,
+            model,
+            key,
+        } => update_model(client, tx, &bot_id, &provider, &model, &key),
         WorkerCommand::DecideApproval {
             approval,
             decision,
@@ -99,6 +106,36 @@ fn handle_command(
         }
         WorkerCommand::Stop => {}
     }
+}
+
+fn update_model(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    bot_id: &str,
+    provider: &str,
+    model: &str,
+    key: &str,
+) {
+    let result = api_work::update_bot_model(client, bot_id, provider, model, key);
+    let _ = tx.send(AppEvent::BotModelUpdated(result));
+    let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
+}
+
+fn refresh_chats(client: &DaemonClient, tx: &Sender<AppEvent>) {
+    let runs = match api::fetch_runs(client, 200) {
+        Ok(runs) => runs,
+        Err(problem) => {
+            let _ = tx.send(AppEvent::Runs(Err(problem)));
+            return;
+        }
+    };
+    let details = runs
+        .iter()
+        .filter(|run| !run.id.is_empty())
+        .map(|run| (run.id.clone(), api::fetch_detail(client, &run.id)))
+        .collect();
+    let _ = tx.send(AppEvent::Details(details));
+    let _ = tx.send(AppEvent::Runs(Ok(runs)));
 }
 
 fn subscribe(

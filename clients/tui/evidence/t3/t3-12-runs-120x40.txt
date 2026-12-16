@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · openrouter                          ○ idle  run - today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Main chat                                                                      Hutch│
+ MAIN                        │  │Started in Main chat · 1 run in this chat · session live · no runs yet              │
+ · idle                      │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ✓ Hutch                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Done                  done│  │Runs in this chat · 1  state and cost read from the channel's run records           │
+ ✕ Failed              failed│  │> ✓ run main · morning brief and receipts cl… · completed · cost unknown            │
+ ○ Idle                  idle│  │                                                                                    │
+ ✓ Scout                 done│  │                                                                                    │
+ ◐ Waiting     waiting on you│  │                                                                                    │
+ ● Working            working│  │                                                                                    │
+ CHATS                       │  │                                                                                    │
+ · Main chat                 │  │                                                                                    │
+   Job · waiting work        │  │                                                                                    │
+   Job · failed work         │  │                                                                                    │
+   Job · finished work       │  │                                                                                    │
+ THIS CHAT                   │  │                                                                                    │
+ model claude-haiku-4.5      │  │                                                                                    │
+ provider openrouter         │  │                                                                                    │
+ today unknown               │  │                                                                                    │
+ workspace                   │  │                                                                                    │
+ /tmp/hutch-t3-live-1325039-1│  │                                                                                    │
+ 797400714197/workspace      │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Run main · morning brief and receipts cleanup                                       │
+                             │  │state completed · cost cost unknown · bot Hutch · model deepseek-v4-flash ·         │
+                             │  │provider openrouter                                                                 │
+                             │  │enter run detail and receipts                                                       │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter open run  r receipts  esc back

@@ -197,9 +197,7 @@ impl App {
     }
 
     pub fn open_run_detail(&mut self, run_id: &str) {
-        if !matches!(self.screen, Screen::RunDetail | Screen::Coding) {
-            self.work.return_screen = self.screen;
-        }
+        self.work.run_return = Some(self.screen);
         self.work.run_detail_run = Some(run_id.to_string());
         self.work.step_selected = 0;
         self.work.receipt_selected = 0;
@@ -235,7 +233,15 @@ impl App {
     }
 
     pub fn return_from_sub_screen(&mut self) {
-        self.screen = self.work.return_screen;
+        let target = if self.screen == Screen::RunDetail {
+            self.work
+                .run_return
+                .take()
+                .unwrap_or(self.work.return_screen)
+        } else {
+            self.work.return_screen
+        };
+        self.screen = target;
         self.focus = Focus::Composer;
         self.overlay = Overlay::None;
         self.work.rule_confirm = None;

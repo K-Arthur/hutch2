@@ -17,12 +17,11 @@ impl App {
             self.set_notice("Channel is not connected");
             return;
         };
-        let bot_id = self
-            .main_bot
-            .as_ref()
-            .map(|bot| bot.id.clone())
-            .filter(|id| !id.is_empty())
-            .unwrap_or_else(|| "default".to_string());
+        let bot_id = if self.active_bot_id.trim().is_empty() {
+            self.main_bot_id()
+        } else {
+            self.active_bot_id.clone()
+        };
         self.composer.clear();
         self.composer_expanded = false;
         self.history_index = None;

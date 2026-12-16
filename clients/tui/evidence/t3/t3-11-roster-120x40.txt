@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-flash · openr…  ✓ completed · run main  run cost unknown today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Assistants · 7 bots                            1 working · 1 waiting · today unknown│
+ MAIN                        │  │Each bot keeps its own memory + About You; cross-reading only by an explicit grant. │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ✓ Hutch                 done│  ╭────────────────────────────────────────╮  ╭────────────────────────────────────────╮
+ ✓ Done                  done│  │┌╲─────╱┐  > Hutch                ✓ done│  │◇───────◇    Done                 ✓ done│
+ ✕ Failed              failed│  ││  – –  │  Main assistant & routing     │  ││  – –  │  Done helper                  │
+ ○ Idle                  idle│  │└───────┘  model deepseek-v4-flash · op…│  │◇───────◇  model not configured · no pr…│
+ ✓ Scout                 done│  │           memory: this bot + About You…│  │           memory: this bot + About You…│
+ ◐ Waiting     waiting on you│  ╰────────────────────────────────────────╯  ╰────────────────────────────────────────╯
+ ● Working            working│
+ CHATS                       │  ╭────────────────────────────────────────╮  ╭────────────────────────────────────────╮
+ · Main chat                 │  │✦───────✦    Failed             ✕ failed│  │╭───────╮    Idle                 ○ idle│
+   Job · waiting work        │  ││  × ×  │  Failed helper                │  ││  ● ●  │  Idle helper                  │
+   Job · failed work         │  │✦───────✦  model not configured · no pr…│  │╰───────╯  model not configured · no pr…│
+   Job · finished work       │  │           memory: this bot + About You…│  │           memory: this bot + About You…│
+ THIS CHAT                   │  ╰────────────────────────────────────────╯  ╰────────────────────────────────────────╯
+ model deepseek-v4-flash     │
+ provider openrouter         │  ╭────────────────────────────────────────╮  ╭────────────────────────────────────────╮
+ today unknown               │  │▄───────▄    Scout                ✓ done│  │╱╲─────╱╲    Waiting    ◐ waiting on you│
+ workspace                   │  ││  – –  │  Receipts cleanup and triage  │  ││  ◉ ◉  │  Waiting helper               │
+ /tmp/hutch-t3-live-1325039-1│  │▀──┬─┬──▀  model not configured · no pr…│  │╰───────╯  model not configured · no pr…│
+ 797400714197/workspace      │  │           memory: this bot + About You…│  │           memory: this bot + About You…│
+                             │  ╰────────────────────────────────────────╯  ╰────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────╮
+                             │  │┌╲─────╱┐    Working           ● working│
+                             │  ││  ◐ ◐  │  Working helper               │
+                             │  │└───────┘  model not configured · no pr…│
+                             │  │           memory: this bot + About You…│
+                             │  ╰────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+ ○ daemon stopped            │  j/k move  enter open chat  a review approval  esc back

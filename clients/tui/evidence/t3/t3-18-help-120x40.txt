@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · ope…  ✓ completed · run handoff  run cost unknown today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Search                          chats · bots · runs · memory · private never appears│
+ MAIN             ╭──────────────────────────────────────────────────────────────────────────────────╮               │
+ · completed      │ Keyboard                                                                         │───────────────╯
+ BOTS             │ ctrl+k                    command palette                                        │
+ ✓ Hutch          │ ctrl+p                    switch chat or bot                                     │───────────────╮
+ ✓ Done           │ ctrl+n                    new chat                                               │               │
+ ✕ Failed         │ ctrl+b                    toggle sidebar                                         │───────────────╯
+ ○ Idle           │ ctrl+g                    go to a section                                        │
+ ✓ Scout          │ ctrl+.                    spend overlay                                          │───────────────╮
+ ◐ Waiting     wai│ ctrl+m                    model selection                                        │               │
+ ● Working        │ ctrl+shift+t              cycle theme                                            │               │
+ CHATS            │ ctrl+/ / ?                help                                                   │               │
+   Main chat      │ ctrl+c                    stop the run; second press offers quit                 │               │
+   Job · waiting w│ q                         quit, from the palette or help overlay                 │               │
+   Job · failed wo│ esc                       back out one level; stop a running run                 │               │
+   Job · finished │                                                                                  │               │
+ THIS CHAT        │ Search                                                                           │               │
+ model claude-haik│ j / k or arrows           move between results                                   │               │
+ provider openrout│ enter                     open the result in place                               │               │
+ today unknown    │ type in search            search chats, bots, runs and memory                    │               │
+ workspace        │ esc                       clear the query; else back                             │               │
+ /tmp/hutch-t3-liv│                                                                                  │               │
+ 797400714197/work│ Overlays                                                                         │               │
+                  │ j / k or arrows           move in lists                                          │               │
+                  │ enter                     choose                                                 │               │
+                  │ type to filter            palette, switcher, history, search                     │               │
+                  │ x                         revoke on the standing rules list                      │               │
+                  │ e                         edit on the spend overlay and a standing rule          │               │
+                  │ pgup / pgdn               page through a list or record                          │               │
+                  │ esc                       close the overlay                                      │               │
+                  │                                                                                  │               │
+                  │ Posture and models                                                               │               │
+                  │ ctrl+m                    model selection for the current bot                    │               │
+                  │ ctrl+shift+m              same, for the run about to start                       │               │
+                  ╰──────────────────────────────────────────────────────────────────────────────────╯               │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter open  esc back

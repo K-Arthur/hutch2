@@ -24,6 +24,7 @@ fn test_app() -> (App, mpsc::Receiver<WorkerCommand>) {
         name: "Hutch".into(),
         workspace: None,
         model: None,
+        ..Default::default()
     });
     app.screen = Screen::Start;
     app.focus = Focus::Composer;
@@ -95,6 +96,7 @@ fn first_run_esc_backs_out_and_rename_uses_the_bot_channel() {
         name: "Hutch".into(),
         workspace: None,
         model: None,
+        ..Default::default()
     });
     app.handle_input(InputEvent::Key(key(KeyCode::Esc)));
     assert_eq!(app.screen, Screen::Start);
@@ -108,6 +110,7 @@ fn first_run_esc_backs_out_and_rename_uses_the_bot_channel() {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
         }),
+        ..Default::default()
     });
     app.rename_input = "Miles".into();
     app.handle_input(InputEvent::Key(key(KeyCode::Enter)));

@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · ope…  ✓ completed · run handoff  run cost unknown today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Job chat · receipts cleanup                                                    Scout│
+ MAIN                        │  │Started from Main chat · 1 run in this chat · session live · run handoff completed  │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Hutch       ╭────────────────────────────────────────────────────────────────────────────────────────╮            │
+ ✓ Done        │ Hand-off items                                                                         │            │
+ ✕ Failed      │ task: receipts cleanup · → research from main · 3 item(s) declared                     │            │
+ ○ Idle        │ item 1 · id item-1                                                                     │            │
+ ✓ Scout       │ label: the November receipts folder                                                    │view items  │
+ ◐ Waiting     │ content: ~/notes/receipts                                                              │────────────╯
+ ● Working     │ item 2 · id item-2                                                                     │────────────╮
+ CHATS         │ label: your rule: keep the newest of each vendor                                       │            │
+   Main chat   │ content: rule body from main                                                           │            │
+   Job · waitin│ item 3 · id item-3                                                                     │────────────╯
+   Job · failed│ label: the duplicate list from run 11                                                  │────────────╮
+   Job · finish│ content: duplicate rows                                                                │            │
+ THIS CHAT     │                                                                                        │            │
+ model claude-h│                                                                                        │────────────╯
+ provider openr│                                                                                        │
+ today unknown │                                                                                        │
+ workspace     │                                                                                        │
+ /tmp/hutch-t3-│                                                                                        │
+ 797400714197/w│                                                                                        │
+               │                                                                                        │
+               │                                                                                        │
+               │                                                                                        │
+               │                                                                                        │
+               │                                                                                        │
+               │                                                                                        │
+               │                                                                                        │
+               │ j/k scroll  esc close                                                                  │
+               ╰────────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…                                                  │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │

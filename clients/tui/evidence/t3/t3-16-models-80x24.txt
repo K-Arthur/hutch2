@@ -1,0 +1,24 @@
+ Hutch · main │ ○ idle                               run -  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Settings · Models & Router               for Hutch · applies from next run│
+  │Per-request routing picks difficulty models; prices come from provider me…│
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │NOW SERVING · deepseek-v4-flash · openrouter                              │
+  │ctx 1.0M · tier cheap · $0.09/1M in · $0.36/1M out                        │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │DIFFICULTY ROUTER                                                         │
+  │trivial · cheap → openrouter/deepseek-v4-flash  routine work              │
+  │hard · frontier → openrouter/claude-haiku-4.5  hard work                  │
+  │AVAILABLE MODELS · connected providers                                    │
+  │OpenRouter                                                                │
+  │    claude-haiku-4.5 · OpenRouter · ctx 200k · balanced · $0.80/1M in · $…│
+  │> ✓ deepseek-v4-flash · OpenRouter · ctx 1.0M · cheap · $0.09/1M in · $0.…│
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  j/k move  enter select  r refresh  esc back

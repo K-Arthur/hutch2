@@ -43,6 +43,7 @@ impl App {
             AppEvent::RunCreated(result) => self.apply_run_created(result),
             AppEvent::RunCancelled(result) => self.apply_run_cancelled(result),
             AppEvent::BotRenamed(result) => self.apply_bot_renamed(result),
+            AppEvent::BotModelUpdated(result) => self.apply_bot_model_updated(result),
             AppEvent::SseRecord(value) => self.apply_sse_record(&value),
             AppEvent::SseState(value) => self.apply_sse_state(&value),
             AppEvent::SseError { run_id, message } => {
@@ -89,6 +90,9 @@ impl App {
                 }
                 self.bots = bots;
                 self.bots_error = None;
+                if self.screen == Screen::Models {
+                    self.refresh_models();
+                }
             }
             Err(problem) => self.bots_error = Some(problem.text()),
         }
@@ -153,6 +157,15 @@ impl App {
                 self.cancel_requested = false;
                 self.awaiting_run = None;
                 self.chat_prompt = run.prompt.clone();
+                self.active_bot_id = run.bot_id.clone();
+                self.active_chat_id = if run.bot_id == self.main_bot_id()
+                    || run.bot_id == "default"
+                    || run.bot_id == "hutch"
+                {
+                    "main".to_string()
+                } else {
+                    format!("run:{}", run.id)
+                };
                 self.screen = Screen::Chat;
                 self.focus = Focus::Composer;
                 if let Some(tx) = &self.worker_tx {

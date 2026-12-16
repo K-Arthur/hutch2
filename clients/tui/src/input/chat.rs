@@ -73,6 +73,13 @@ impl App {
         }
         let current = self.stream_focus.unwrap_or(len - 1).min(len - 1);
         let kind = items[current].kind.clone();
+        if key.code == KeyCode::Char('v')
+            && !matches!(kind, ItemKind::Approval(_) | ItemKind::Batch(_))
+            && self.current_chat_handoff().is_some()
+        {
+            self.open_handoff_items();
+            return;
+        }
         match kind {
             ItemKind::Approval(id) => self.key_approval(key, &id),
             ItemKind::Batch(ids) => self.key_batch(key, &ids, current, len),

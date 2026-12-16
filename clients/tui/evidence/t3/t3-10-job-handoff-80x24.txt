@@ -1,0 +1,23 @@
+ Hutch · main │ ✓ completed               run cost unknown  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Job chat · receipts cleanup                                          Scout│
+  │Started from Main chat · 1 run in this chat · session live · run handoff …│
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │⇢ HANDED OFF FROM MAIN CHAT  only what is listed was passed               │
+  │· the November receipts folder                                            │
+  │· your rule: keep the newest of each vendor                               │
+  │· the duplicate list from run 11                                          │
+  │Nothing else from the main chat came with it.               v view items  │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ ✓ Hutch                                                                  │
+  │ all receipts kept                                                        │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ > Ask Hutch, or give a bot a job…▌                                       │
+  │ enter send shift+enter newline ctrl+k commands / actions esc stop        │
+  ╰──────────────────────────────────────────────────────────────────────────╯

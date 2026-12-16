@@ -5,7 +5,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
-use crate::model::{CapsView, Problem, RunDetail, RunSummary, SpendSummary};
+use crate::model::{BotView, CapsView, Problem, RunDetail, RunSummary, SpendSummary};
 use crate::work::approval::{ApprovalView, decision_body};
 use crate::work::rules::StandingRule;
 use crate::work::spend;
@@ -67,6 +67,28 @@ pub fn edit_rule(
 
 pub fn update_caps(client: &DaemonClient, caps: &Value, key: &str) -> Result<CapsView, Problem> {
     decode(client.put_keyed("/v1/policy/caps", Some(caps), WRITE_TIMEOUT, key)?)
+}
+
+pub fn update_bot_model(
+    client: &DaemonClient,
+    bot_id: &str,
+    provider: &str,
+    model: &str,
+    key: &str,
+) -> Result<BotView, Problem> {
+    let body = json!({
+        "model": {
+            "sticky": true,
+            "provider": provider,
+            "model": model
+        }
+    });
+    decode(client.patch_keyed(
+        &format!("/v1/bots/{bot_id}"),
+        Some(&body),
+        WRITE_TIMEOUT,
+        key,
+    )?)
 }
 
 pub fn spend_summary(

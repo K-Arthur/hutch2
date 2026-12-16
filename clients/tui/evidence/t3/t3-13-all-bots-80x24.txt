@@ -1,0 +1,24 @@
+ Hutch · main │ ○ idle                               run -  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Colony · live monitor             7 bots · 1 running · 1 parked · 1 errors│
+  │All 7 · Active 1 · Needs you 1 · Errors 1                                 │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ┌╲─────╱┐  Hutch               ✓ done  ◇───────◇  Done                ✓ done
+  │  – –  │  deepseek-v4-flash · openr…  │  – –  │  not configured · no provi…
+  └───────┘  run private · completed ·…  ◇───────◇  run done · completed · co…
+
+  ✦───────✦  Failed            ✕ failed  ╭───────╮  Idle                ○ idle
+  │  × ×  │  not configured · no provi…  │  ● ●  │  not configured · no provi…
+  ✦───────✦  run failed · failed · cos…  ╰───────╯  no runs yet
+
+  ▄───────▄  Scout               ✓ done  ╱╲─────╱╲  Waiting   ◐ waiting on you
+  │  – –  │  not configured · no provi…  │  ◉ ◉  │  not configured · no provi…
+  ▀──┬─┬──▀  run handoff · completed ·…  ╰───────╯  run waiting · waiting on …
+
+  ┌╲─────╱┐  Working          ● working
+  │  ◐ ◐  │  not configured · no provi…
+  └───────┘  run working · working · c…
+
+
+  j/k move  enter open run  a review approval  esc back

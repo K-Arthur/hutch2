@@ -195,7 +195,7 @@ fn field(label: &str, value: &str, focused: bool) -> Line {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn draw_scroll_panel(
+pub(crate) fn draw_scroll_panel(
     buffer: &mut CellBuffer,
     app: &App,
     width: usize,

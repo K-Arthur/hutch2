@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 …  ◐ waiting on you · run waiting  run cost unknown today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Search                          chats · bots · runs · memory · private never appears│
+ MAIN                        │  │Results open at the match.                                                          │
+ · waiting on you            │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ✓ Hutch                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Done                  done│  │> receipts▌                                                                         │
+ ✕ Failed              failed│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ Idle                  idle│
+ ✓ Scout                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ◐ Waiting     waiting on you│  │CHATS (2)                                                                           │
+ ● Working            working│  │> Scout · receipts cleanup — "all receipts kept"                                    │
+ CHATS                       │  │  Hutch · Main chat — "3 duplicates found in the receipts folder"                   │
+   Main chat                 │  │BOTS (1)                                                                            │
+ · Job · waiting work        │  │  Scout — Receipts cleanup and triage                                               │
+   Job · failed work         │  │RUNS (2)                                                                            │
+   Job · finished work       │  │  run handoff · receipts cleanup — Scout · completed · run-handoff                  │
+ THIS CHAT                   │  │  run main · morning brief and receipts cleanup — Hutch · completed · run-main      │
+ model claude-haiku-4.5      │  │MEMORY (2)                                                                          │
+ provider openrouter         │  │  About you — "Keeps receipts by vendor, newest of each."                           │
+ today unknown               │  │  Hutch memory — "Hutch keeps receipts tidy."                                       │
+ workspace                   │  │                                                                                    │
+ /tmp/hutch-t3-live-1325039-1│  │                                                                                    │
+ 797400714197/workspace      │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter open  esc back

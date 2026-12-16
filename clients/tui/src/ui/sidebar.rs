@@ -35,6 +35,10 @@ pub fn render_sidebar(
     if row >= bottom {
         return;
     }
+    let row = draw_chats(buffer, app, inner_x, inner_w, row, bottom);
+    if row >= bottom {
+        return;
+    }
     let row = draw_this_chat(buffer, app, inner_x, inner_w, row, bottom);
     if row >= bottom {
         return;
@@ -160,6 +164,44 @@ fn draw_bots(
     row
 }
 
+fn draw_chats(
+    buffer: &mut CellBuffer,
+    app: &App,
+    inner_x: usize,
+    inner_w: usize,
+    mut row: usize,
+    bottom: usize,
+) -> usize {
+    if !draw_title(buffer, inner_x, &mut row, bottom, inner_w, "CHATS") {
+        return row;
+    }
+    for chat in app.public_chats().iter().take(4) {
+        let active = chat.id == app.active_chat_id;
+        let label = if chat.kind == crate::work::chats::ChatKind::Main {
+            "Main chat".to_string()
+        } else {
+            format!("Job · {}", chat.title)
+        };
+        let style = if active {
+            Style::new().fg(Role::Text).bg(Role::Sidebar).bold()
+        } else {
+            Style::new().fg(Role::Secondary).bg(Role::Sidebar)
+        };
+        let line = Line::from(vec![
+            push(
+                if active { "· " } else { "  " },
+                Style::new().fg(Role::Primary).bg(Role::Sidebar),
+            ),
+            push(&label, style),
+        ]);
+        draw_row(buffer, inner_x, &mut row, bottom, inner_w, &line);
+        if row >= bottom {
+            return row;
+        }
+    }
+    row
+}
+
 fn draw_this_chat(
     buffer: &mut CellBuffer,
     app: &App,
@@ -251,20 +293,6 @@ fn daemon_word(app: &App) -> String {
 }
 
 fn bot_presence(app: &App, bot_id: &str) -> (&'static str, &'static str) {
-    let run = app.runs.iter().find(|run| run.bot_id == bot_id);
-    let Some(run) = run else {
-        return ("stopped", "idle");
-    };
-    if run.pending_approval_id.is_some() && !run.terminal {
-        return ("waiting_approval", "waiting on you");
-    }
-    if !run.terminal {
-        return ("running", "working");
-    }
-    match run.state.as_str() {
-        "completed" => ("completed", "done"),
-        "failed" | "interrupted" => ("failed", "failed"),
-        "cancelled" => ("stopped", "idle"),
-        _ => ("stopped", "idle"),
-    }
+    let presence = app.presence_for_bot(bot_id);
+    (presence.state_key(), presence.word())
 }
