@@ -64,8 +64,8 @@ pub fn connect_hosted(
     credentials: Arc<dyn CredentialStore>,
 ) -> Result<ConnectOutcome, SetupError> {
     let key = validate_key(raw_key)?;
-    let model = selected_model(model, profile.default_model);
     let key_ref = catalog::credential_ref(&profile);
+    let model = hosted_model(profile, &key_ref, model, &key, transport.as_ref())?;
     let previous = credentials
         .resolve(&key_ref)
         .ok()
@@ -265,12 +265,29 @@ fn validate_key(raw: &str) -> Result<String, SetupError> {
     Ok(key.to_string())
 }
 
-fn selected_model(model: Option<&str>, default_model: &str) -> String {
-    model
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or(default_model)
-        .to_string()
+/// The named model, or the one Hutch suggests for this provider.
+fn hosted_model(
+    profile: catalog::HostedProfile,
+    key_ref: &str,
+    model: Option<&str>,
+    key: &str,
+    transport: &dyn HttpTransport,
+) -> Result<String, SetupError> {
+    if let Some(named) = model.map(str::trim).filter(|value| !value.is_empty()) {
+        return Ok(named.to_string());
+    }
+    let info = ProviderInfo {
+        id: profile.id.to_string(),
+        kind: profile.kind,
+        display_name: profile.display_name.to_string(),
+        api_base: profile.api_base.to_string(),
+        auth: ProviderAuth {
+            method: AuthMethod::ApiKey,
+            credential_ref: key_ref.to_string(),
+        },
+    };
+    metadata::directory::default_model(&info, profile, key, transport)
+        .map_err(|error| provider_failure(error, key))
 }
 
 fn hosted_fetch(profile: &catalog::HostedProfile, key_ref: &str, model: &str) -> FetchOptions {

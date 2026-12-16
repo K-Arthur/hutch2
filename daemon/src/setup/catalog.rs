@@ -1,21 +1,16 @@
-//! The providers first-run setup can connect, with the same defaults the
-//! desktop offers. Metadata and keys are still fetched live; only the address
-//! and the suggested model are declared here.
+//! The providers first-run setup can connect. Hosted providers come from
+//! `provider::directory`; metadata and prices are still fetched live, and only
+//! addresses and suggested models are declared.
 
 use std::path::PathBuf;
 
+use crate::provider::directory::{self, HostedEntry};
 use crate::provider::types::ProviderKind;
 
 use super::SetupError;
 
-#[derive(Clone, Copy, Debug)]
-pub struct HostedProfile {
-    pub id: &'static str,
-    pub kind: ProviderKind,
-    pub display_name: &'static str,
-    pub api_base: &'static str,
-    pub default_model: &'static str,
-}
+/// A hosted provider first-run setup can connect with an API key.
+pub type HostedProfile = &'static HostedEntry;
 
 #[derive(Clone, Copy, Debug)]
 pub struct LocalProfile {
@@ -24,30 +19,6 @@ pub struct LocalProfile {
     pub display_name: &'static str,
     pub api_base: &'static str,
 }
-
-pub const HOSTED: [HostedProfile; 3] = [
-    HostedProfile {
-        id: "openrouter",
-        kind: ProviderKind::OpenRouter,
-        display_name: "OpenRouter",
-        api_base: "https://openrouter.ai/api/v1",
-        default_model: "deepseek/deepseek-v4.1-flash-1017",
-    },
-    HostedProfile {
-        id: "anthropic",
-        kind: ProviderKind::Anthropic,
-        display_name: "Anthropic",
-        api_base: "https://api.anthropic.com/v1",
-        default_model: "claude-sonnet-4-5-20250929",
-    },
-    HostedProfile {
-        id: "openai",
-        kind: ProviderKind::OpenAi,
-        display_name: "OpenAI",
-        api_base: "https://api.openai.com/v1",
-        default_model: "gpt-5.1",
-    },
-];
 
 pub const LOCAL: [LocalProfile; 2] = [
     LocalProfile {
@@ -65,16 +36,12 @@ pub const LOCAL: [LocalProfile; 2] = [
 ];
 
 pub fn hosted(id: &str) -> Result<HostedProfile, SetupError> {
-    HOSTED
-        .iter()
-        .copied()
-        .find(|profile| profile.id == id)
-        .ok_or_else(|| {
-            SetupError::invalid(
-                "unknown_provider",
-                format!("unknown provider {id}; use openrouter, anthropic or openai"),
-            )
-        })
+    directory::find(id).ok_or_else(|| {
+        SetupError::invalid(
+            "unknown_provider",
+            format!("unknown provider {id}; use one of {}", directory::ids()),
+        )
+    })
 }
 
 pub fn local(id: &str) -> Result<LocalProfile, SetupError> {

@@ -5,6 +5,7 @@
 mod cache;
 pub mod credentials;
 mod decision;
+pub mod directory;
 mod encode;
 mod execute;
 pub mod fetch;

@@ -5,9 +5,11 @@ use super::credentials::CredentialStore;
 use super::http::{HttpRequest, HttpTransport};
 use super::types::*;
 
+pub mod directory;
 mod hosted;
 mod local;
 mod openrouter;
+mod rate_sheet;
 
 pub use openrouter::{
     fetch_openrouter_endpoint_rates, fetch_openrouter_endpoint_rates_with_secret,
@@ -58,6 +60,11 @@ pub fn fetch_models(
         return Err("provider fetch needs at least one --model".to_string());
     }
     let secret = resolve_secret(provider, credentials)?;
+    if let Some(entry) = super::directory::entry_for(provider)
+        && provider.kind != ProviderKind::OpenRouter
+    {
+        return directory::models(provider, entry, specs, secret.as_deref(), transport);
+    }
     match provider.kind {
         ProviderKind::OpenRouter => {
             openrouter::models(provider, specs, secret.as_deref(), transport)

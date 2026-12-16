@@ -48,6 +48,14 @@ pub(super) fn route(
             _ => not_allowed(stream),
         });
     }
+    if parts.len() >= 3 && parts[2] == "subscriptions" {
+        return Some(super::subscription::route(
+            state,
+            request,
+            stream,
+            &parts[3..],
+        ));
+    }
     Some(not_found(stream))
 }
 
@@ -229,13 +237,13 @@ fn create_bot(
     }
 }
 
-fn parse_body(request: &http::Request) -> Result<Json, Problem> {
+pub(super) fn parse_body(request: &http::Request) -> Result<Json, Problem> {
     request
         .json()
         .map_err(|error| Problem::new("invalid_json", error.to_string()))
 }
 
-fn fail(stream: &mut TcpStream, error: setup::SetupError) -> Result<(), String> {
+pub(super) fn fail(stream: &mut TcpStream, error: setup::SetupError) -> Result<(), String> {
     respond_problem(
         stream,
         error.status,
@@ -249,7 +257,7 @@ fn reject(stream: &mut TcpStream, status_code: u16, problem: Problem) -> Result<
     Ok(())
 }
 
-fn not_allowed(stream: &mut TcpStream) -> Result<(), String> {
+pub(super) fn not_allowed(stream: &mut TcpStream) -> Result<(), String> {
     respond_problem(
         stream,
         405,
@@ -258,7 +266,7 @@ fn not_allowed(stream: &mut TcpStream) -> Result<(), String> {
     Ok(())
 }
 
-fn not_found(stream: &mut TcpStream) -> Result<(), String> {
+pub(super) fn not_found(stream: &mut TcpStream) -> Result<(), String> {
     respond_problem(stream, 404, Problem::new("not_found", "not found"));
     Ok(())
 }
