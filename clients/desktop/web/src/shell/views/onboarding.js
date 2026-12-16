@@ -47,11 +47,19 @@ function providerOptions(options, selected) {
     .join("");
 }
 
+function catalogError(options) {
+  if (!options.catalog_error) return "";
+  return `<div class="onboarding-error" data-catalog-error role="alert">The provider list could not be read from the daemon: ${escapeHtml(
+    options.catalog_error,
+  )}</div>`;
+}
+
 function keyPath(options, status, ui) {
   const selected = ui.provider || "openrouter";
   const provider = providerById(options, selected);
   const model = ui.model || providerModel(options, selected);
   return `<div class="onboarding-path-panel" data-path-panel="key">
+    ${catalogError(options)}
     <div class="onboarding-grid">
       <div class="onboarding-field">
         <label class="onboarding-label" for="onboarding-provider">Provider</label>
@@ -65,14 +73,20 @@ function keyPath(options, status, ui) {
         <label class="onboarding-label" for="onboarding-model">Model</label>
         <input class="onboarding-input" id="onboarding-model" data-provider-model value="${escapeHtml(
           model,
-        )}" spellcheck="false">
-        <p class="onboarding-hint">Edit this if your account names the model differently. The record is refreshed from the provider's live metadata.</p>
+        )}" placeholder="Leave empty and Hutch chooses" spellcheck="false">
+        <p class="onboarding-hint">${
+          model
+            ? "Edit this if your account names the model differently."
+            : "Leave this empty and Hutch picks the newest model your key can use that has a live price and calls tools."
+        } Prices and limits come from live metadata, never typed in.</p>
       </div>
     </div>
     <div class="onboarding-field">
       <label class="onboarding-label" for="onboarding-key">Provider key</label>
       <input class="onboarding-input" id="onboarding-key" data-provider-key type="password" autocomplete="off" spellcheck="false" placeholder="Paste the key here. It goes to the OS keychain, not a file.">
-      <p class="onboarding-hint">The key is passed to the keychain on this computer. It never appears in a config file, a log, a transcript or the evidence.</p>
+      <p class="onboarding-hint">The key goes to the keychain on this computer and to ${escapeHtml(
+        provider?.name || "the provider",
+      )} for the test call. It never appears in a config file, a log, a transcript or the evidence.</p>
     </div>
     ${provider?.id === "openrouter" ? `<p class="onboarding-disclosure">OpenRouter sends every request through OpenRouter's servers. That is the trade for one key and many models; direct provider keys and local models are presented as equals.</p>` : ""}
     <div class="onboarding-error" data-onboarding-error role="alert" hidden></div>
@@ -166,18 +180,36 @@ function localPath(options, ui) {
   </div>`;
 }
 
-function subscriptionPath() {
+function subscriptionRow(plan) {
+  const runs = plan.can_run_tasks && plan.setup_provider;
+  const prohibited = plan.method === "prohibited";
+  const badge = runs
+    ? `<hutch-badge state="ready" label="Connects with a plan key"></hutch-badge>`
+    : prohibited
+      ? `<hutch-badge state="idle" label="Not allowed"></hutch-badge>`
+      : `<hutch-badge state="idle" label="Cannot run tasks yet"></hutch-badge>`;
+  const action = runs
+    ? `<hutch-button kind="secondary" data-onboarding-plan="${escapeHtml(plan.setup_provider)}">Use ${escapeHtml(
+        plan.name,
+      )} plan key</hutch-button>`
+    : "";
+  return `<div class="onboarding-subscription" data-subscription="${escapeHtml(plan.id)}" data-subscription-method="${escapeHtml(
+    plan.method,
+  )}">
+    <div><strong>${escapeHtml(plan.name)}</strong><span class="onboarding-hint">${escapeHtml(plan.plans)}</span><span class="onboarding-hint">${escapeHtml(
+      plan.note,
+    )}</span></div>
+    ${badge}
+    ${action}
+  </div>`;
+}
+
+function subscriptionPath(options) {
+  const plans = options.subscriptions || [];
   return `<div class="onboarding-path-panel" data-path-panel="subscription">
-    <p class="onboarding-copy">A subscription route would reuse an existing Claude or ChatGPT subscription instead of a metered API key. S1.7 in this build has no subscription sign-in exchange: it supports API keys and local models. We show the path rather than hide it, and we will not call it connected without a real test call.</p>
-    <div class="onboarding-subscription" data-subscription="claude">
-      <div><strong>Claude subscription</strong><span class="onboarding-hint">Not available in this build. Needs a daemon route.</span></div>
-      <hutch-badge state="idle" label="Needs a daemon route"></hutch-badge>
-    </div>
-    <div class="onboarding-subscription" data-subscription="chatgpt">
-      <div><strong>ChatGPT subscription</strong><span class="onboarding-hint">Not available in this build. Needs a daemon route.</span></div>
-      <hutch-badge state="idle" label="Needs a daemon route"></hutch-badge>
-    </div>
-    <p class="onboarding-hint">Friction for Lane A: a subscription exchange and C4 auth semantics do not exist yet. Use your own key or a local model for this first run.</p>
+    <p class="onboarding-copy">Some AI plans can pay for Hutch's work instead of a metered API key. Each plan below says how it connects today. A plan is called connected only after a real test request on it succeeds.</p>
+    ${catalogError(options)}
+    ${plans.map(subscriptionRow).join("")}
     <div class="onboarding-actions">
       <hutch-button kind="primary" data-onboarding-path="key">Use an API key</hutch-button>
       <hutch-button kind="secondary" data-onboarding-path="local">Use a local model</hutch-button>
@@ -201,11 +233,11 @@ function providerStep(status, options, ui) {
   return `<section class="onboarding-card" aria-labelledby="provider-title">
     <span class="onboarding-kicker">Step 1</span>
     <h2 class="onboarding-title" id="provider-title">Connect a provider</h2>
-    <p class="onboarding-copy">Pick one path. Hutch proves the connection with a real test call before it says connected. The key lives in the OS keychain, never in an app file.</p>
+    <p class="onboarding-copy">Pick one path. Hutch proves the connection with a real test call before it says connected. A key lives in the OS keychain, never in an app file.</p>
     ${connectedSummary(status)}
     <div class="onboarding-paths" role="tablist" aria-label="Connect paths">${tabs}</div>
     ${path === "key" ? keyPath(options, status, ui) : ""}
-    ${path === "subscription" ? subscriptionPath() : ""}
+    ${path === "subscription" ? subscriptionPath(options) : ""}
     ${path === "local" ? localPath(options, ui) : ""}
     ${
       status.connected

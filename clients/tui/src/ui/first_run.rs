@@ -150,7 +150,7 @@ fn footer_line() -> Line {
     );
     push_span(
         &mut line,
-        " back \u{00b7} the daemon runs locally; nothing here leaves the machine",
+        " back \u{00b7} keys stay in the keychain; a hosted model gets one test call",
         Style::new().fg(Role::Secondary),
     );
     line

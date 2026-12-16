@@ -11,7 +11,7 @@ pub fn list(app_data: &Path) -> Result<Value, String> {
     let selected = setup::selected_engine(app_data);
     let mut entries = Vec::new();
     let mut seen = BTreeSet::new();
-    if let Some(items) = provider_setup::options().as_array() {
+    if let Some(items) = provider_setup::options()?.as_array() {
         for option in items {
             let id = option.get("id").and_then(Value::as_str).unwrap_or("");
             if id.is_empty() {
@@ -68,17 +68,25 @@ pub fn save_key(
             "{provider_id} is a local provider; it has no key to store. Configure it in Setup."
         ));
     }
-    let model = chosen_model(&profile, model);
-    if model.is_empty() {
-        return Err("Choose a model for this provider.".to_string());
-    }
-    let reference = keychain::reference(provider_id);
-    keychain::store(&reference, secret)?;
-    match prepare_connection(app_data, &profile, &reference, &model, secret) {
-        Ok(test) => record_success(app_data, provider_id, &model, &reference, test),
+    match provider_setup::connect_key(app_data, provider_id, secret, model) {
+        Ok(outcome) => {
+            provider_setup::ensure_policy(app_data)?;
+            let model = outcome
+                .get("model")
+                .and_then(Value::as_str)
+                .unwrap_or(model.trim())
+                .to_string();
+            let reference = outcome
+                .get("key_ref")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(|| keychain::reference(provider_id));
+            let test = outcome.get("test_run").cloned().unwrap_or(Value::Null);
+            record_success(app_data, provider_id, &model, &reference, test)
+        }
         Err(error) => {
-            invalidate_marker(app_data, provider_id, &model);
-            Err(provider_setup::redact(&error, secret))
+            invalidate_marker(app_data, provider_id, model.trim());
+            Err(error)
         }
     }
 }
@@ -166,20 +174,6 @@ fn finish_test(
     }
 }
 
-fn prepare_connection(
-    app_data: &Path,
-    profile: &Value,
-    reference: &str,
-    model: &str,
-    secret: &str,
-) -> Result<Value, String> {
-    let provider_id = profile.get("id").and_then(Value::as_str).unwrap_or("");
-    let record = provider_setup::fetch_provider(app_data, profile, reference, model)?;
-    provider_setup::write_router(app_data, &record)?;
-    provider_setup::ensure_policy(app_data)?;
-    provider_setup::test_call(app_data, provider_id, model, secret)
-}
-
 fn record_success(
     app_data: &Path,
     provider_id: &str,
@@ -220,18 +214,6 @@ fn invalidate_marker(app_data: &Path, provider_id: &str, model: &str) {
             "skipped_at": Value::Null,
         }),
     );
-}
-
-fn chosen_model(profile: &Value, model: &str) -> String {
-    if !model.trim().is_empty() {
-        return model.trim().to_string();
-    }
-    profile
-        .get("default_model")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim()
-        .to_string()
 }
 
 fn credential_ref(record: &Value) -> (String, &str) {

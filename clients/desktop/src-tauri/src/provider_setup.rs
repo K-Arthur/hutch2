@@ -1,38 +1,11 @@
+use std::io::Write;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
+pub(crate) use crate::provider_catalog::{hosted, options};
 use crate::{keychain, setup};
-
-pub fn options() -> Value {
-    json!([
-        {
-            "id": "openrouter",
-            "name": "OpenRouter",
-            "kind": "openrouter",
-            "api_base": "https://openrouter.ai/api/v1",
-            "default_model": "deepseek/deepseek-v4.1-flash-1214",
-            "note": "One key, many models. Every OpenRouter request passes through OpenRouter's servers; direct provider keys and local models are equally supported."
-        },
-        {
-            "id": "anthropic",
-            "name": "Anthropic",
-            "kind": "anthropic",
-            "api_base": "https://api.anthropic.com/v1",
-            "default_model": "claude-sonnet-4-5-20250929",
-            "note": "Your own Anthropic key. Direct provider keys and OpenRouter are presented as equals."
-        },
-        {
-            "id": "openai",
-            "name": "OpenAI",
-            "kind": "openai",
-            "api_base": "https://api.openai.com/v1",
-            "default_model": "gpt-5.1",
-            "note": "Your own OpenAI key. Direct provider keys and OpenRouter are presented as equals."
-        }
-    ])
-}
 
 pub fn summary(app_data: &Path) -> Value {
     let engine = setup::selected_engine(app_data);
@@ -68,35 +41,47 @@ pub fn connect_own_key(
     secret: &str,
     model: &str,
 ) -> Result<Value, String> {
-    let profile = hosted(provider_id)?;
-    let model = model.trim();
-    if model.is_empty() {
-        return Err("Choose a model for this provider.".to_string());
-    }
-    let reference = keychain::reference(provider_id);
-    keychain::store(&reference, secret)?;
-    let record = fetch_provider(app_data, &profile, &reference, model)?;
-    write_router(app_data, &record)?;
+    hosted(provider_id)?;
+    let outcome = connect_key(app_data, provider_id, secret, model)?;
     ensure_policy(app_data)?;
-    let test = test_call(app_data, provider_id, model, secret)?;
-    let marker = setup::update_marker(
-        app_data,
-        json!({
-            "provider": provider_id,
-            "model": model,
-            "test_run_id": test.get("run_id").cloned().unwrap_or(Value::Null),
-            "connected_at": setup::now_unix(),
-            "skipped_at": Value::Null,
-        }),
-    )?;
     Ok(json!({
-        "connected": true,
+        "connected": outcome.get("connected").and_then(Value::as_bool).unwrap_or(false),
         "provider": provider_id,
-        "model": model,
-        "key_ref": reference,
-        "test_run": test,
-        "marker": marker,
+        "model": outcome.get("model").cloned().unwrap_or(Value::Null),
+        "key_ref": outcome.get("key_ref").cloned().unwrap_or(Value::Null),
+        "test_run": outcome.get("test_run").cloned().unwrap_or(Value::Null),
+        "marker": setup::load_marker(app_data),
     }))
+}
+
+/// Connects a hosted provider through the daemon's own setup code. The key goes
+/// to the daemon on standard input, never as an argument, and the daemon stores
+/// it in the keychain, reads live metadata, writes the router and records the
+/// real test run in the shared setup marker. An empty model lets the daemon
+/// choose its suggested model.
+pub(crate) fn connect_key(
+    app_data: &Path,
+    provider_id: &str,
+    secret: &str,
+    model: &str,
+) -> Result<Value, String> {
+    let mut args = vec![
+        "setup".to_string(),
+        "connect-key".to_string(),
+        "--app-data".to_string(),
+        app_data.to_string_lossy().to_string(),
+        "--provider".to_string(),
+        provider_id.to_string(),
+    ];
+    let model = model.trim();
+    if !model.is_empty() {
+        args.push("--model".to_string());
+        args.push(model.to_string());
+    }
+    let (stdout, _) =
+        run_cli_with_input(&args, Some(secret)).map_err(|error| redact(&error, secret))?;
+    serde_json::from_str(&stdout)
+        .map_err(|error| format!("the connect call returned no usable result: {error}"))
 }
 
 pub fn connect_local(
@@ -134,58 +119,6 @@ pub fn connect_local(
         "test_run": test,
         "marker": marker,
     }))
-}
-
-pub(crate) fn hosted(provider_id: &str) -> Result<Value, String> {
-    options()
-        .as_array()
-        .and_then(|items| {
-            items
-                .iter()
-                .find(|item| item.get("id").and_then(Value::as_str) == Some(provider_id))
-        })
-        .cloned()
-        .ok_or_else(|| format!("unknown provider {provider_id}"))
-}
-
-pub(crate) fn fetch_provider(
-    app_data: &Path,
-    profile: &Value,
-    reference: &str,
-    model: &str,
-) -> Result<Value, String> {
-    let provider_id = field(profile, "id")?;
-    let kind = field(profile, "kind")?;
-    let name = field(profile, "name")?;
-    let api_base = field(profile, "api_base")?;
-    let args = vec![
-        "provider".to_string(),
-        "fetch".to_string(),
-        "--app-data".to_string(),
-        app_data.to_string_lossy().to_string(),
-        "--provider".to_string(),
-        provider_id.to_string(),
-        "--kind".to_string(),
-        kind.to_string(),
-        "--display-name".to_string(),
-        name.to_string(),
-        "--api-base".to_string(),
-        api_base.to_string(),
-        "--auth-method".to_string(),
-        "api_key".to_string(),
-        "--credential-ref".to_string(),
-        reference.to_string(),
-        "--model".to_string(),
-        format!("{model}=balanced"),
-        "--json".to_string(),
-    ];
-    let (stdout, stderr) = run_cli(&args)?;
-    serde_json::from_str(&stdout).map_err(|error| {
-        format!(
-            "the provider metadata call returned no usable record: {error}; {}",
-            short(&stderr)
-        )
-    })
 }
 
 fn fetch_local(app_data: &Path, kind: &str, api_base: &str, model: &str) -> Result<Value, String> {
@@ -308,10 +241,32 @@ pub(crate) fn test_call(
 }
 
 pub fn run_cli(args: &[String]) -> Result<(String, String), String> {
+    run_cli_with_input(args, None)
+}
+
+pub fn run_cli_with_input(
+    args: &[String],
+    input: Option<&str>,
+) -> Result<(String, String), String> {
     let binary = crate::daemon_service::find_binary();
-    let output = Command::new(&binary)
+    let mut child = Command::new(&binary)
         .args(args)
-        .output()
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("cannot run {}: {error}", binary.display()))?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|error| format!("cannot pass input to {}: {error}", binary.display()))?;
+    }
+    let output = child
+        .wait_with_output()
         .map_err(|error| format!("cannot run {}: {error}", binary.display()))?;
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
@@ -326,14 +281,7 @@ pub fn run_cli(args: &[String]) -> Result<(String, String), String> {
     ))
 }
 
-fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .ok_or_else(|| format!("provider option has no {key}"))
-}
-
-fn short(text: &str) -> String {
+pub(crate) fn short(text: &str) -> String {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         "no detail".to_string()
@@ -352,20 +300,6 @@ pub(crate) fn redact(text: &str, secret: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn options_include_the_three_connect_paths() {
-        let options = options();
-        let ids: Vec<&str> = options
-            .as_array()
-            .expect("options")
-            .iter()
-            .filter_map(|item| item.get("id").and_then(Value::as_str))
-            .collect();
-        assert!(ids.contains(&"openrouter"));
-        assert!(ids.contains(&"anthropic"));
-        assert!(ids.contains(&"openai"));
-    }
 
     #[test]
     fn redacts_a_secret_in_a_provider_error() {

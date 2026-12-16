@@ -105,6 +105,24 @@ Expiry is always printed on the card as a countdown. An expired approval cannot 
 | e | Edit, on the spend overlay (caps) and on a standing rule |
 | esc | Close the overlay, back to where you were |
 
+## First run
+
+Shown until a model is connected, a workspace is set and the main assistant
+exists. Each key works only while its step is still open.
+
+| Key | Action |
+|---|---|
+| s or enter | Start the daemon, when it is not running |
+| a | Paste a provider key; tab cycles the fourteen providers, enter connects |
+| c | Look for a local model; tab cycles the local servers, 1 to 9 picks a model |
+| w | Type the workspace folder path, enter saves it |
+| enter | Save the assistant's name once the model and workspace are set |
+| esc | Leave the current field, then back to the start screen |
+
+A key is read from the field into the OS keychain and is never shown again.
+Connecting a hosted provider sends one test request to that provider; a local
+model stays on this machine.
+
 ## Posture and models
 
 | Key | Action |

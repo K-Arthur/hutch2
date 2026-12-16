@@ -26,6 +26,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "policy" => cli::policy::run(rest),
         "provider" => cli::provider::run(rest),
         "bot" => cli::bot::run(rest),
+        "setup" => cli::setup::run(rest),
         "memory" => cli::memory::run(rest),
         "handoff" => cli::handoff::run(rest),
         "channel" => cli::channel::run(rest),
@@ -86,6 +87,9 @@ Commands:
       run a routed task with request-time cost records, or manage per-bot keys.
   bot <list|show|set> [...]
       Create, edit and list named bots (persona, tools, workspace, schedule).
+  setup <options|state|connect-key> [...]
+      First-run setup for a client that runs before the channel: the providers
+      and plans on offer, the setup state, and an API-key connect (key on stdin).
   memory <show|write> [...]
       Show a bot's memory files or record a run's memory write as transcript events.
   handoff --chat FILE --bot ID --task TEXT --item ID [...]

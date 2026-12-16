@@ -66,7 +66,8 @@ choose another.
 - Amazon Bedrock and Azure OpenAI: different signing and per-deployment URLs.
 - ZeroClaw's ACP proxy still only forwards chat completions, so agent runs on
   the Anthropic route fail closed as before (direct router runs work).
-- The desktop onboarding list is unchanged; the TUI first-run picker lists all
-  fourteen.
+- None of these are hidden from a client: the TUI first-run picker lists all
+  fourteen, and the desktop onboarding and Settings lists read the same list
+  from `hutch-daemon setup options`.
 - None of these were connected live from the build machine; the first live
   connect of each happens on Kevin's machine.

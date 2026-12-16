@@ -1,4 +1,3 @@
-use std::io::Write;
 use std::process::{Command, Stdio};
 
 pub fn service() -> String {
@@ -38,60 +37,6 @@ pub fn exists(reference: &str) -> bool {
         .status()
         .map(|status| status.success())
         .unwrap_or(false)
-}
-
-pub fn store(reference: &str, secret: &str) -> Result<(), String> {
-    if secret.trim().is_empty() {
-        return Err("refusing to store an empty provider key".to_string());
-    }
-    let parsed = parse(reference)?;
-    if !cfg!(target_os = "linux") {
-        return Err(
-            "S1.7 reads provider keys from the Linux Secret Service; the macOS and Windows credential managers are not wired yet."
-                .to_string(),
-        );
-    }
-    let label = match parsed.bot.as_deref() {
-        Some(bot) => format!("Hutch {} {bot} provisioning key", parsed.provider),
-        None => format!("Hutch {} credential", parsed.provider),
-    };
-    let mut command = Command::new("secret-tool");
-    command.args([
-        "store",
-        "--label",
-        label.as_str(),
-        "service",
-        parsed.service.as_str(),
-        "provider",
-        parsed.provider.as_str(),
-    ]);
-    if let Some(bot) = parsed.bot.as_deref() {
-        command.args(["bot", bot]);
-    }
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("secret-tool store failed: {error}"))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(secret.as_bytes())
-            .and_then(|_| stdin.write_all(b"\n"))
-            .map_err(|error| format!("cannot pass the key to the OS keychain: {error}"))?;
-    }
-    let output = child
-        .wait_with_output()
-        .map_err(|error| format!("cannot finish the OS keychain write: {error}"))?;
-    if output.status.success() {
-        return Ok(());
-    }
-    let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    Err(if detail.is_empty() {
-        "the OS keychain refused the key (is its Secret Service unlocked?)".to_string()
-    } else {
-        format!("the OS keychain refused the key: {detail}")
-    })
 }
 
 pub fn remove(reference: &str) -> Result<bool, String> {

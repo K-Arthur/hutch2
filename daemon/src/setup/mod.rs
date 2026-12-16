@@ -4,6 +4,7 @@
 
 pub mod bot;
 pub mod catalog;
+pub mod options;
 pub mod provider;
 mod router;
 pub mod state;

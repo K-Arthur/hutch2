@@ -179,6 +179,7 @@ export function bindOnboarding(main, ctx) {
   view.addEventListener("click", async (event) => {
     if (ui.busy) return;
     const keys = [
+      "onboardingPlan",
       "onboardingPath",
       "onboardingGo",
       "connectKey",
@@ -202,6 +203,14 @@ export function bindOnboarding(main, ctx) {
       .find((item) => item?.dataset && keys.some((key) => item.dataset[key] !== undefined));
     if (!node) return;
     const data = node.dataset;
+    if (data.onboardingPlan) {
+      ui.path = "key";
+      ui.step = 1;
+      ui.provider = data.onboardingPlan;
+      ui.model = providerModel(ctx.data.options, ui.provider);
+      await ctx.refreshRoute();
+      return;
+    }
     if (data.onboardingPath !== undefined) {
       ui.path = data.onboardingPath;
       ui.step = data.onboardingPath === "key" ? 1 : ui.step;

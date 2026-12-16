@@ -57,8 +57,29 @@ pub fn local(id: &str) -> Result<LocalProfile, SetupError> {
         })
 }
 
+/// The keychain service provider keys are stored under. `HUTCH_KEYCHAIN_SERVICE`
+/// moves it, the same override the desktop shell reads, so a desktop and the
+/// daemon it starts always agree on where a key lives.
+pub fn keychain_service() -> String {
+    std::env::var("HUTCH_KEYCHAIN_SERVICE")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| {
+            !value.is_empty()
+                && value
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
+        })
+        .unwrap_or_else(|| "hutch".to_string())
+}
+
 pub fn credential_ref(profile: &HostedProfile) -> String {
-    format!("keychain:hutch/{}", profile.id)
+    key_ref_for(profile.id)
+}
+
+/// The keychain reference a hosted provider's key is stored under.
+pub fn key_ref_for(provider_id: &str) -> String {
+    format!("keychain:{}/{}", keychain_service(), provider_id)
 }
 
 pub fn local_credential_ref() -> String {

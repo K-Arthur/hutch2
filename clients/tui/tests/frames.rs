@@ -286,11 +286,12 @@ fn first_run_steps_are_honest_about_channel_support() {
             "Name your main assistant",
             "waiting: connect a model and choose a workspace first",
             "back",
-            "daemon runs locally; nothing here leaves the machine",
+            "keys stay in the keychain; a hosted model gets one test call",
         ],
     );
     assert!(!full.contains("not available through this channel"));
     assert!(!full.contains("blocked: the main bot is implicit"));
+    assert!(!full.contains("nothing here leaves the machine"));
     let compact = text(&ui::render(&app, 80, 24));
     assert_contains(
         &compact,
@@ -301,7 +302,7 @@ fn first_run_steps_are_honest_about_channel_support() {
             "paste a provider key",
             "Choose the workspace folder",
             "waiting: connect a model",
-            "daemon runs locally",
+            "keys stay in the keychain",
             "esc",
         ],
     );
