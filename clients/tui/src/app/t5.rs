@@ -90,6 +90,10 @@ impl App {
     }
 
     pub fn open_routines(&mut self) {
+        self.open_routines_at(now_secs());
+    }
+
+    pub fn open_routines_at(&mut self, now_epoch: i64) {
         self.remember_t5_return();
         self.screen = Screen::Routines;
         self.overlay = Overlay::None;
@@ -97,7 +101,7 @@ impl App {
         self.focus = Focus::Composer;
         self.refresh_store_records();
         self.work.routines_watchers = load_watchers(&self.app_data);
-        self.refresh_routines_view();
+        self.refresh_routines_view_at(now_epoch);
         if let Some(tx) = &self.worker_tx {
             let _ = tx.send(WorkerCommand::RefreshRoutines);
         }
@@ -105,11 +109,15 @@ impl App {
     }
 
     pub fn refresh_routines_view(&mut self) {
+        self.refresh_routines_view_at(now_secs());
+    }
+
+    fn refresh_routines_view_at(&mut self, now_epoch: i64) {
         self.work.routines = build_routines(
             &self.bots,
             &self.work.store_records,
             &self.work.routines_watchers,
-            now_secs(),
+            now_epoch,
         );
         let count = self.work.routines.len();
         self.work.routines_selected = self.work.routines_selected.min(count.saturating_sub(1));

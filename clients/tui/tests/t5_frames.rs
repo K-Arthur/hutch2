@@ -3,6 +3,7 @@ mod support;
 use hutch_tui::app::App;
 use hutch_tui::events::AppEvent;
 use hutch_tui::model::Problem;
+use hutch_tui::work::parse_rfc3339_secs;
 use support::t3::{press, wired};
 use support::t5::*;
 use support::t5_data::*;
@@ -122,7 +123,7 @@ fn routines_screen_shows_schedule_trigger_watcher_skips_and_digest() {
     write_watchers_config(&app.app_data);
     app.bots.push(routine_bot());
     app.update(AppEvent::Digest(Ok(digest_value())));
-    app.open_routines();
+    app.open_routines_at(parse_rfc3339_secs("2026-12-16T13:00:00Z").expect("fixed clock"));
     let wide_needles = [
         "Routines",
         "read-only · no pause flag in bot records",
