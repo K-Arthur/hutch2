@@ -1,0 +1,109 @@
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use crate::channel::DaemonClient;
+use crate::model::{CapsView, Problem, RunDetail, RunSummary, SpendSummary};
+use crate::work::approval::{ApprovalView, decision_body};
+use crate::work::rules::StandingRule;
+use crate::work::spend;
+
+const QUERY_TIMEOUT: Duration = Duration::from_secs(3);
+const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+
+pub fn decision_key(approval_id: &str, decision: &str) -> String {
+    format!(
+        "hutch-tui-decision-{approval_id}-{decision}-{}",
+        crate::api::idempotency_key()
+    )
+}
+
+pub fn change_key(kind: &str, target: &str) -> String {
+    format!(
+        "hutch-tui-{kind}-{target}-{}",
+        crate::api::idempotency_key()
+    )
+}
+
+pub fn fetch_approvals(client: &DaemonClient) -> Result<Vec<ApprovalView>, Problem> {
+    decode(client.get("/v1/approvals", QUERY_TIMEOUT)?)
+}
+
+pub fn fetch_rules(client: &DaemonClient) -> Result<Vec<StandingRule>, Problem> {
+    decode(client.get("/v1/standing-rules", QUERY_TIMEOUT)?)
+}
+
+pub fn decide_approval(
+    client: &DaemonClient,
+    approval: &ApprovalView,
+    decision: &str,
+    key: &str,
+) -> Result<ApprovalView, Problem> {
+    let path = format!("/v1/approvals/{}/decision", approval.id);
+    let body = decision_body(approval, decision);
+    decode(client.post_keyed(&path, Some(&body), WRITE_TIMEOUT, key)?)
+}
+
+pub fn revoke_rule(
+    client: &DaemonClient,
+    rule_id: &str,
+    key: &str,
+) -> Result<StandingRule, Problem> {
+    let path = format!("/v1/standing-rules/{rule_id}/revoke");
+    decode(client.post_keyed(&path, Some(&json!({})), WRITE_TIMEOUT, key)?)
+}
+
+pub fn edit_rule(
+    client: &DaemonClient,
+    rule_id: &str,
+    patch: &Value,
+    key: &str,
+) -> Result<StandingRule, Problem> {
+    let path = format!("/v1/standing-rules/{rule_id}");
+    decode(client.patch_keyed(&path, Some(patch), WRITE_TIMEOUT, key)?)
+}
+
+pub fn update_caps(client: &DaemonClient, caps: &Value, key: &str) -> Result<CapsView, Problem> {
+    decode(client.put_keyed("/v1/policy/caps", Some(caps), WRITE_TIMEOUT, key)?)
+}
+
+pub fn spend_summary(
+    runs: &[RunSummary],
+    details: &BTreeMap<String, RunDetail>,
+    caps: Option<&CapsView>,
+    today: &str,
+) -> SpendSummary {
+    let view = spend::compute_spend(runs, details, caps, today);
+    SpendSummary {
+        today_usd: if view.today.known {
+            view.today.amount_usd
+        } else {
+            None
+        },
+        today_unknown: !view.today.known,
+        day_cap_usd: view.day_cap_usd,
+        cost_records: view.today.records,
+        unpriced_records: view.today.unpriced_records,
+    }
+}
+
+fn decode<T: DeserializeOwned>(value: Value) -> Result<T, Problem> {
+    serde_json::from_value(value)
+        .map_err(|error| Problem::new(0, "invalid_payload", error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idempotency_keys_are_distinct_and_long_enough() {
+        let first = decision_key("a-1", "approve_once");
+        let second = decision_key("a-1", "approve_once");
+        assert!(first.len() >= 8);
+        assert_ne!(first, second);
+        assert!(change_key("caps", "policy").len() >= 8);
+    }
+}

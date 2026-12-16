@@ -8,11 +8,20 @@ pub enum PaletteAction {
     MainChat,
     Start,
     FirstRun,
+    ActivityRules,
+    SpendOverlay,
+    RunDetail,
+    CodingDiff,
     StartDaemon,
     CycleTheme,
     Help,
     Quit,
 }
+
+mod chat;
+mod overlay;
+mod palette;
+mod screens;
 
 impl App {
     pub fn handle_input(&mut self, event: InputEvent) {
@@ -42,40 +51,64 @@ impl App {
             return;
         }
         self.quit_armed = false;
+        if ctrl && matches!(key.code, KeyCode::Char('.')) {
+            self.open_spend_overlay();
+            return;
+        }
         if self.overlay != Overlay::None {
             self.overlay_key(key);
             return;
         }
+        if self.global_key(key, ctrl, alt, shift) {
+            return;
+        }
+        match self.screen {
+            Screen::Start => self.key_start(key, ctrl, alt, shift),
+            Screen::FirstRun => self.key_first_run(key, ctrl, alt, shift),
+            Screen::Chat => self.key_chat(key, ctrl, alt, shift),
+            Screen::Activity => self.key_activity(key, ctrl, alt),
+            Screen::RunDetail => self.key_run_detail(key, ctrl, alt),
+            Screen::Coding => self.key_coding(key, ctrl, alt),
+        }
+        self.dirty = true;
+    }
+
+    fn global_key(&mut self, key: KeyEvent, ctrl: bool, alt: bool, shift: bool) -> bool {
         if ctrl && matches!(key.code, KeyCode::Char('k')) {
             self.overlay = Overlay::Palette {
                 filter: String::new(),
                 selected: 0,
             };
-            return;
+            return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('p')) {
             self.overlay = Overlay::Switcher { selected: 0 };
-            return;
+            return true;
+        }
+        if ctrl && matches!(key.code, KeyCode::Char('g')) {
+            self.open_go_to();
+            return true;
         }
         if ctrl && shift && matches!(key.code, KeyCode::Char('t' | 'T')) {
             self.cycle_theme();
-            return;
+            return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('/' | '?')) {
             self.overlay = Overlay::Help;
-            return;
+            self.work.help_scroll = 0;
+            return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('e' | 'E')) {
             if self.screen != Screen::FirstRun {
                 self.composer_expanded = !self.composer_expanded;
             }
-            return;
+            return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('b')) {
             if self.screen == Screen::Chat {
                 self.sidebar_visible = !self.sidebar_visible;
             }
-            return;
+            return true;
         }
         if shift
             && matches!(key.code, KeyCode::Char('?'))
@@ -83,14 +116,11 @@ impl App {
             && self.focus != Focus::Composer
         {
             self.overlay = Overlay::Help;
-            return;
+            self.work.help_scroll = 0;
+            return true;
         }
-        match self.screen {
-            Screen::Start => self.key_start(key, ctrl, alt, shift),
-            Screen::FirstRun => self.key_first_run(key, ctrl, alt, shift),
-            Screen::Chat => self.key_chat(key, ctrl, alt, shift),
-        }
-        self.dirty = true;
+        let _ = alt;
+        false
     }
 
     fn handle_quit_key(&mut self) {
@@ -196,111 +226,6 @@ impl App {
         }
     }
 
-    fn key_chat(&mut self, key: KeyEvent, ctrl: bool, alt: bool, shift: bool) {
-        if self.focus == Focus::Stream {
-            self.key_stream(key);
-            return;
-        }
-        if ctrl && matches!(key.code, KeyCode::Char('j' | 'J')) {
-            self.insert_newline();
-            return;
-        }
-        match key.code {
-            KeyCode::Esc => self.handle_esc_chat(),
-            KeyCode::Enter => {
-                if shift {
-                    self.insert_newline();
-                } else if !self.composer.is_empty() {
-                    let prompt = self.composer.clone();
-                    self.dispatch_send(prompt);
-                }
-            }
-            KeyCode::Char(ch) if !ctrl && !alt => self.insert_char(ch),
-            KeyCode::Backspace => {
-                self.composer.pop();
-                self.history_index = None;
-            }
-            KeyCode::Up => {
-                if self.composer.is_empty() {
-                    self.recall_history(-1);
-                }
-            }
-            KeyCode::Down => {
-                if self.composer.is_empty() {
-                    self.recall_history(1);
-                }
-            }
-            KeyCode::Tab => {}
-            _ => {}
-        }
-    }
-
-    fn handle_esc_chat(&mut self) {
-        if self.active_run().is_some() {
-            self.dispatch_cancel();
-            return;
-        }
-        if self.focus == Focus::Stream {
-            self.focus = Focus::Composer;
-            self.stream_focus = None;
-            return;
-        }
-        if !self.composer.is_empty() {
-            self.composer.clear();
-            self.history_index = None;
-            return;
-        }
-        let items = self.timeline();
-        if !items.is_empty() {
-            self.focus = Focus::Stream;
-            self.stream_focus = Some(items.len() - 1);
-        }
-    }
-
-    fn key_stream(&mut self, key: KeyEvent) {
-        if key.code == KeyCode::Esc {
-            self.handle_esc_chat();
-            return;
-        }
-        let items = self.timeline();
-        let len = items.len();
-        if len == 0 {
-            return;
-        }
-        let current = self.stream_focus.unwrap_or(len - 1).min(len - 1);
-        match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                self.stream_focus = Some((current + 1).min(len - 1));
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                self.stream_focus = Some(current.saturating_sub(1));
-            }
-            KeyCode::Char('g') | KeyCode::End => {
-                self.stream_focus = Some(len - 1);
-            }
-            KeyCode::Char('G') | KeyCode::Home => {
-                self.stream_focus = Some(0);
-            }
-            KeyCode::Char('x') | KeyCode::Enter | KeyCode::Char('o') => {
-                if self.collapsed.contains(&current) {
-                    self.collapsed.remove(&current);
-                } else {
-                    self.collapsed.insert(current);
-                }
-            }
-            KeyCode::Char('s') => self.dispatch_cancel(),
-            KeyCode::Char('r') => self.set_notice("receipts view arrives with T2"),
-            KeyCode::Char('d') => self.set_notice("diff view arrives with T2"),
-            KeyCode::PageUp => {
-                self.stream_focus = Some(current.saturating_sub(5));
-            }
-            KeyCode::PageDown => {
-                self.stream_focus = Some((current + 5).min(len - 1));
-            }
-            _ => {}
-        }
-    }
-
     fn recall_history(&mut self, step: isize) {
         if self.history.is_empty() {
             return;
@@ -343,6 +268,7 @@ impl App {
                     self.history_index = None;
                 }
             }
+            Screen::Activity | Screen::RunDetail | Screen::Coding => {}
         }
     }
 
@@ -379,5 +305,3 @@ impl App {
         }
     }
 }
-
-mod overlay;

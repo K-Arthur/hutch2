@@ -14,6 +14,7 @@ use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode,
 };
 use hutch_tui::api;
+use hutch_tui::api_work;
 use hutch_tui::app::{App, Focus, Screen};
 use hutch_tui::cell::{CellBuffer, Style, render_diff};
 use hutch_tui::channel::DaemonClient;
@@ -74,6 +75,7 @@ fn prepare(
 ) -> (App, Option<DaemonClient>, Option<ServiceHandle>) {
     let (app_data, screen_override) = parse_args(args);
     let mut app = App::new(unicode_ok());
+    app.set_app_data(app_data.clone());
     let mut service = None;
     let mut client = None;
     match ServiceHandle::connect(&app_data) {
@@ -182,6 +184,18 @@ fn prefetch(client: &DaemonClient, app: &mut App) {
     let caps = api::fetch_caps(client);
     let caps_snapshot = caps.as_ref().ok().cloned();
     app.update(AppEvent::Caps(caps));
+    let approvals = api_work::fetch_approvals(client);
+    let approval_runs: Vec<String> = approvals
+        .as_ref()
+        .ok()
+        .map(|list| {
+            list.iter()
+                .map(|approval| approval.run_id.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    app.update(AppEvent::Approvals(approvals));
+    app.update(AppEvent::Rules(api_work::fetch_rules(client)));
     let runs = api::fetch_runs(client, 200);
     let runs_snapshot = runs.as_ref().ok().cloned();
     app.update(AppEvent::Runs(runs));
@@ -189,6 +203,24 @@ fn prefetch(client: &DaemonClient, app: &mut App) {
         if let Some(run) = worker::latest_main_run(&runs) {
             app.update(AppEvent::Detail(api::fetch_detail(client, &run.id)));
         }
+        let mut ids: Vec<String> = approval_runs;
+        let today = api::today_utc();
+        for run in runs.iter().filter(|run| api::is_today(run, &today)) {
+            ids.push(run.id.clone());
+        }
+        for run in runs.iter().take(8) {
+            ids.push(run.id.clone());
+        }
+        ids.sort();
+        ids.dedup();
+        let details = ids
+            .into_iter()
+            .map(|run_id| {
+                let result = api::fetch_detail(client, &run_id);
+                (run_id, result)
+            })
+            .collect();
+        app.update(AppEvent::Details(details));
         app.update(AppEvent::Spend(api::fetch_spend(
             client,
             &runs,
@@ -213,6 +245,7 @@ fn parse_args(args: &[String]) -> (PathBuf, Option<Screen>) {
                     "chat" => Some(Screen::Chat),
                     "first-run" => Some(Screen::FirstRun),
                     "start" => Some(Screen::Start),
+                    "activity" => Some(Screen::Activity),
                     _ => screen,
                 };
                 index += 2;

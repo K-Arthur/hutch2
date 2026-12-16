@@ -5,6 +5,7 @@ use crate::cell::{
 use crate::glyphs::{action_for, run_glyph, tool_glyph, tool_word};
 use crate::theme::Role;
 use crate::transcript::{Item, ItemKind, ToolState, ToolView};
+use crate::ui::approval::{approval_lines, batch_lines};
 
 pub fn render_transcript(
     buffer: &mut CellBuffer,
@@ -136,8 +137,19 @@ fn build_block(app: &App, item: &Item, index: usize, width: usize, terminal: boo
             let wrapped = wrap_spans(&lines, inner_width);
             (wrapped, Role::Panel, Role::Warning)
         }
+        ItemKind::Approval(id) => {
+            let (lines, border) = approval_lines(app, id, inner_width);
+            (lines, Role::Panel, border)
+        }
+        ItemKind::Batch(ids) => {
+            let lines = batch_lines(app, ids, inner_width);
+            (lines, Role::Panel, Role::Warning)
+        }
     };
-    trim_block(&mut content, collapsed);
+    let preserve = matches!(item.kind, ItemKind::Approval(_) | ItemKind::Batch(_));
+    if !preserve {
+        trim_block(&mut content, collapsed);
+    }
     let height = content.len() + 2;
     Block {
         content,

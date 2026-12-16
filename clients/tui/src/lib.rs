@@ -1,4 +1,5 @@
 pub mod api;
+pub mod api_work;
 pub mod app;
 pub mod cell;
 pub mod channel;
@@ -12,4 +13,5 @@ pub mod sse;
 pub mod theme;
 pub mod transcript;
 pub mod ui;
+pub mod work;
 pub mod worker;

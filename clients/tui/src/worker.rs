@@ -7,12 +7,19 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::api;
+use crate::api_work;
 use crate::channel::DaemonClient;
 use crate::events::{AppEvent, WorkerCommand};
 use crate::model::RunSummary;
 use crate::sse::{SseEvent, open_run_stream, pump_events};
+use crate::work::approval::ApprovalView;
 
-const POLL_INTERVAL: Duration = Duration::from_secs(1);
+mod poll;
+
+use poll::{
+    WorkerState, poll_tick, refresh_all, refresh_approvals, refresh_rules, refresh_spend,
+    refresh_work,
+};
 
 pub fn spawn_worker(client: DaemonClient, tx: Sender<AppEvent>) -> Sender<WorkerCommand> {
     let (command_tx, command_rx) = mpsc::channel();
@@ -21,60 +28,35 @@ pub fn spawn_worker(client: DaemonClient, tx: Sender<AppEvent>) -> Sender<Worker
 }
 
 fn run_worker(client: DaemonClient, rx: Receiver<WorkerCommand>, tx: Sender<AppEvent>) {
-    let mut stops: Vec<Arc<AtomicBool>> = Vec::new();
-    let mut last_status: Option<crate::model::DaemonStatus> = None;
-    let mut last_status_error: Option<String> = None;
-    let mut next_poll = Instant::now() + POLL_INTERVAL;
+    let mut work = WorkerState::new();
     loop {
-        let timeout = next_poll.saturating_duration_since(Instant::now());
+        let timeout = work.next_poll().saturating_duration_since(Instant::now());
         match rx.recv_timeout(timeout) {
             Ok(WorkerCommand::Stop) => break,
-            Ok(command) => handle_command(&client, &tx, &mut stops, command),
+            Ok(command) => handle_command(&client, &tx, &mut work, command),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }
-        if Instant::now() >= next_poll {
-            poll_status(&client, &tx, &mut last_status, &mut last_status_error);
-            next_poll = Instant::now() + POLL_INTERVAL;
+        if work.poll_due() {
+            poll_tick(&client, &tx, &mut work);
+            work.schedule_next();
         }
     }
-    for stop in stops {
+    for stop in work.stops {
         stop.store(true, Ordering::SeqCst);
-    }
-}
-
-fn poll_status(
-    client: &DaemonClient,
-    tx: &Sender<AppEvent>,
-    last_status: &mut Option<crate::model::DaemonStatus>,
-    last_error: &mut Option<String>,
-) {
-    match api::fetch_status(client) {
-        Ok(status) => {
-            *last_error = None;
-            if last_status.as_ref() != Some(&status) {
-                *last_status = Some(status.clone());
-                let _ = tx.send(AppEvent::Status(Ok(status)));
-            }
-        }
-        Err(problem) => {
-            let text = problem.text();
-            if last_error.as_deref() != Some(text.as_str()) {
-                *last_error = Some(text);
-                let _ = tx.send(AppEvent::Status(Err(problem)));
-            }
-        }
     }
 }
 
 fn handle_command(
     client: &DaemonClient,
     tx: &Sender<AppEvent>,
-    stops: &mut Vec<Arc<AtomicBool>>,
+    work: &mut WorkerState,
     command: WorkerCommand,
 ) {
     match command {
-        WorkerCommand::RefreshAll => refresh_all(client, tx),
+        WorkerCommand::RefreshAll => refresh_all(client, tx, work),
+        WorkerCommand::RefreshWork => refresh_work(client, tx, work),
+        WorkerCommand::RefreshSpend => refresh_spend(client, tx, work),
         WorkerCommand::StartDaemon => {
             let result = api::start_daemon(client);
             let _ = tx.send(AppEvent::DaemonStarted(result));
@@ -87,46 +69,103 @@ fn handle_command(
             let result = api::cancel_run(client, &run_id);
             let _ = tx.send(AppEvent::RunCancelled(result));
         }
-        WorkerCommand::Subscribe { run_id, after } => {
-            for stop in stops.drain(..) {
-                stop.store(true, Ordering::SeqCst);
-            }
-            let stop = Arc::new(AtomicBool::new(false));
-            stops.push(Arc::clone(&stop));
-            let client = client.clone();
-            let tx = tx.clone();
-            thread::spawn(move || stream_run(client, run_id, after, stop, tx));
-        }
+        WorkerCommand::Subscribe { run_id, after } => subscribe(client, tx, work, run_id, after),
         WorkerCommand::RefreshDetail { run_id } => {
             let result = api::fetch_detail(client, &run_id);
             let _ = tx.send(AppEvent::Detail(result));
+        }
+        WorkerCommand::FetchRunDetail { run_id } => {
+            let result = api::fetch_detail(client, &run_id);
+            let _ = tx.send(AppEvent::RunDetail { run_id, result });
         }
         WorkerCommand::RenameBot { bot_id, name } => {
             let result = api::rename_bot(client, &bot_id, &name);
             let _ = tx.send(AppEvent::BotRenamed(result));
         }
+        WorkerCommand::DecideApproval {
+            approval,
+            decision,
+            key,
+        } => decide(client, tx, work, approval, decision, key),
+        WorkerCommand::RevokeRule { rule_id, key } => revoke(client, tx, work, rule_id, key),
+        WorkerCommand::EditRule {
+            rule_id,
+            patch,
+            key,
+        } => edit(client, tx, work, rule_id, patch, key),
+        WorkerCommand::UpdateCaps { caps, key } => {
+            let result = api_work::update_caps(client, &caps, &key);
+            let _ = tx.send(AppEvent::CapsUpdated(result));
+        }
         WorkerCommand::Stop => {}
     }
 }
 
-fn refresh_all(client: &DaemonClient, tx: &Sender<AppEvent>) {
-    let _ = tx.send(AppEvent::Status(api::fetch_status(client)));
-    let _ = tx.send(AppEvent::DefaultBot(api::fetch_default_bot(client)));
-    let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
-    let _ = tx.send(AppEvent::Providers(api::fetch_providers(client)));
-    let caps = api::fetch_caps(client);
-    let caps_snapshot = caps.as_ref().ok().cloned();
-    let _ = tx.send(AppEvent::Caps(caps));
-    let runs = api::fetch_runs(client, 200);
-    let runs_snapshot = runs.as_ref().ok().cloned();
-    let _ = tx.send(AppEvent::Runs(runs));
-    if let Some(runs) = runs_snapshot {
-        if let Some(run) = latest_main_run(&runs) {
-            let _ = tx.send(AppEvent::Detail(api::fetch_detail(client, &run.id)));
-        }
-        let spend = api::fetch_spend(client, &runs, caps_snapshot.as_ref());
-        let _ = tx.send(AppEvent::Spend(spend));
+fn subscribe(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    work: &mut WorkerState,
+    run_id: String,
+    after: u32,
+) {
+    for stop in work.stops.drain(..) {
+        stop.store(true, Ordering::SeqCst);
     }
+    let stop = Arc::new(AtomicBool::new(false));
+    work.stops.push(Arc::clone(&stop));
+    let client = client.clone();
+    let tx = tx.clone();
+    thread::spawn(move || stream_run(client, run_id, after, stop, tx));
+}
+
+fn decide(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    work: &mut WorkerState,
+    approval: ApprovalView,
+    decision: String,
+    key: String,
+) {
+    let result = api_work::decide_approval(client, &approval, &decision, &key);
+    let _ = tx.send(AppEvent::ApprovalDecided {
+        approval_id: approval.id.clone(),
+        decision,
+        key,
+        result,
+    });
+    refresh_approvals(client, tx, work);
+    refresh_rules(client, tx, work);
+    let run_id = approval.run_id.clone();
+    let detail = api::fetch_detail(client, &run_id);
+    let _ = tx.send(AppEvent::RunDetail {
+        run_id,
+        result: detail,
+    });
+}
+
+fn revoke(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    work: &mut WorkerState,
+    rule_id: String,
+    key: String,
+) {
+    let result = api_work::revoke_rule(client, &rule_id, &key);
+    let _ = tx.send(AppEvent::RuleChanged { rule_id, result });
+    refresh_rules(client, tx, work);
+}
+
+fn edit(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    work: &mut WorkerState,
+    rule_id: String,
+    patch: Value,
+    key: String,
+) {
+    let result = api_work::edit_rule(client, &rule_id, &patch, &key);
+    let _ = tx.send(AppEvent::RuleChanged { rule_id, result });
+    refresh_rules(client, tx, work);
 }
 
 pub fn latest_main_run(runs: &[RunSummary]) -> Option<&RunSummary> {

@@ -82,6 +82,45 @@ impl DaemonClient {
         self.request("PATCH", path, body, timeout)
     }
 
+    pub fn put(
+        &self,
+        path: &str,
+        body: Option<&Value>,
+        timeout: Duration,
+    ) -> Result<Value, Problem> {
+        self.request("PUT", path, body, timeout)
+    }
+
+    pub fn post_keyed(
+        &self,
+        path: &str,
+        body: Option<&Value>,
+        timeout: Duration,
+        key: &str,
+    ) -> Result<Value, Problem> {
+        self.request_with_key("POST", path, body, timeout, Some(key))
+    }
+
+    pub fn patch_keyed(
+        &self,
+        path: &str,
+        body: Option<&Value>,
+        timeout: Duration,
+        key: &str,
+    ) -> Result<Value, Problem> {
+        self.request_with_key("PATCH", path, body, timeout, Some(key))
+    }
+
+    pub fn put_keyed(
+        &self,
+        path: &str,
+        body: Option<&Value>,
+        timeout: Duration,
+        key: &str,
+    ) -> Result<Value, Problem> {
+        self.request_with_key("PUT", path, body, timeout, Some(key))
+    }
+
     pub fn request(
         &self,
         method: &str,
@@ -89,17 +128,29 @@ impl DaemonClient {
         body: Option<&Value>,
         timeout: Duration,
     ) -> Result<Value, Problem> {
+        self.request_with_key(method, path, body, timeout, None)
+    }
+
+    pub fn request_with_key(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+        timeout: Duration,
+        key: Option<&str>,
+    ) -> Result<Value, Problem> {
         let mut stream = self.connect(timeout)?;
         stream
             .set_read_timeout(Some(timeout))
             .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
         let body_text = body.map(Value::to_string).unwrap_or_default();
+        let key = key.map(str::to_string).unwrap_or_else(request_key);
         let request = format!(
             "{method} {path} HTTP/1.1\r\nHost: {}:{}\r\nAuthorization: Bearer {}\r\nIdempotency-Key: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body_text}",
             self.host,
             self.port,
             self.token,
-            request_key(),
+            key,
             body_text.len()
         );
         stream
