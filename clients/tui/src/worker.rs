@@ -98,7 +98,26 @@ fn handle_command(
             patch,
             key,
         } => edit(client, tx, work, rule_id, patch, key),
+        WorkerCommand::PatchBot { .. } | WorkerCommand::CreateBot { .. } => {
+            handle_bot_command(client, tx, command);
+        }
         WorkerCommand::Stop => {}
+        _ => {}
+    }
+}
+
+fn handle_bot_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: WorkerCommand) {
+    match command {
+        WorkerCommand::PatchBot { bot_id, patch, key } => {
+            let _ = tx.send(AppEvent::BotPatched(api_work::patch_bot(
+                client, &bot_id, &patch, &key,
+            )));
+        }
+        WorkerCommand::CreateBot { body, key } => {
+            let _ = tx.send(AppEvent::BotCreated(api_work::create_bot(
+                client, &body, &key,
+            )));
+        }
         _ => {}
     }
 }

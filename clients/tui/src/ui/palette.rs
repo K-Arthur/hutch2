@@ -91,14 +91,22 @@ fn draw_entries(
         } else {
             Style::new().fg(Role::Secondary).bg(Role::Panel)
         };
+        let kind = palette_kind(action);
+        let kind_fg = match (selected_row, kind) {
+            (true, _) => Role::Primary,
+            (false, "command") => Role::Focus,
+            (false, "bot") => Role::Primary,
+            (false, "chat") => Role::Secondary,
+            _ => Role::Tertiary,
+        };
         let kind_style = if selected_row {
-            Style::new().fg(Role::Primary).bg(Role::Selection).bold()
+            Style::new().fg(kind_fg).bg(Role::Selection).bold()
         } else {
-            Style::new().fg(Role::Tertiary).bg(Role::Panel)
+            Style::new().fg(kind_fg).bg(Role::Panel)
         };
         let mut line = Line::new();
-        let kind = format!("{:<8}", palette_kind(action));
-        push_span(&mut line, kind, kind_style);
+        let kind_pad = format!("{kind:<8}");
+        push_span(&mut line, kind_pad, kind_style);
         push_span(&mut line, label.clone(), base);
         draw_line(buffer, x, y + offset, &fit_line(&line, width), width);
     }

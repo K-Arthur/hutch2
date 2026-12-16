@@ -11,6 +11,7 @@ use crate::work::providers::ProvidersView;
 use crate::work::routines::{DigestView, RoutineView, WatchersView};
 use crate::work::rules::StandingRule;
 use crate::work::search::{MemoryDoc, SearchResult};
+use crate::work::t6_state::T6Work;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActivityPane {
@@ -104,6 +105,21 @@ pub enum Overlay {
         index: usize,
         scroll: usize,
     },
+    ModelPicker {
+        filter: String,
+        selected: usize,
+        for_next_run: bool,
+    },
+    PostureSwitcher {
+        selected: usize,
+    },
+    NewBot {
+        name: String,
+        role: String,
+        face_index: usize,
+        field: usize,
+        error: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -149,6 +165,7 @@ pub struct WorkState {
     pub memory_error: Option<String>,
     pub spend_store_records: Vec<serde_json::Value>,
     pub t5: T5Work,
+    pub t6: T6Work,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -179,6 +196,7 @@ pub struct T5Work {
     pub providers_selected: usize,
     pub providers_scroll: usize,
     pub themes_selected: usize,
+    pub clock_override: Option<i64>,
 }
 
 impl std::ops::Deref for WorkState {
@@ -239,6 +257,7 @@ impl Default for WorkState {
             memory_error: None,
             spend_store_records: Vec::new(),
             t5: T5Work::default(),
+            t6: T6Work::default(),
         }
     }
 }

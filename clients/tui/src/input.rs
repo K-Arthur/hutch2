@@ -33,16 +33,25 @@ pub enum PaletteAction {
     Themes,
     Theme(String),
     PrivateChat,
+    Posture,
+    ModelPicker,
+    BotSettings,
+    ToggleDensity,
+    OpenFile(usize),
     PerformanceMode,
 }
 
+mod bot_settings;
 mod chat;
 mod editing;
 mod first_run;
+pub(crate) mod mention;
+mod mouse;
 mod navigation_keys;
 mod overlay;
 mod overlay_nav;
 mod palette;
+mod pickers;
 mod private;
 mod screens;
 mod stream_nav;
@@ -59,6 +68,10 @@ impl App {
                 }
                 self.dirty = true;
                 self.on_key(key);
+            }
+            InputEvent::Mouse(mouse) => {
+                self.handle_mouse(mouse);
+                self.dirty = true;
             }
             InputEvent::Paste(text) => {
                 self.insert_paste(&text);
@@ -114,66 +127,68 @@ impl App {
             Screen::Files => self.key_files(key, ctrl, alt),
             Screen::Feed => self.key_feed(key, ctrl, alt),
             Screen::PrivateChat => self.key_private(key, ctrl, alt, shift),
+            Screen::BotSettings => self.key_bot_settings(key, ctrl, alt),
         }
         self.dirty = true;
     }
 
     fn global_key(&mut self, key: KeyEvent, ctrl: bool, alt: bool, shift: bool) -> bool {
-        if ctrl && matches!(key.code, KeyCode::Char('k')) {
-            self.overlay = Overlay::Palette {
-                filter: String::new(),
-                selected: 0,
-            };
-            return true;
-        }
-        if ctrl
-            && ((matches!(key.code, KeyCode::Char('p' | 'P')) && shift)
-                || matches!(key.code, KeyCode::Char('P')))
-        {
-            self.open_private_chat();
-            return true;
-        }
-        if ctrl && !shift && matches!(key.code, KeyCode::Char('p')) {
-            self.open_switcher();
-            return true;
-        }
-        if ctrl
-            && matches!(key.code, KeyCode::Char('w' | 'W'))
-            && self.screen == Screen::PrivateChat
-        {
-            self.close_private_chat();
-            return true;
-        }
-        if ctrl && matches!(key.code, KeyCode::Char('n')) {
-            self.overlay = Overlay::NewChat { selected: 0 };
-            return true;
-        }
-        if ctrl && matches!(key.code, KeyCode::Char('g')) {
-            self.open_go_to();
-            return true;
-        }
-        if ctrl && matches!(key.code, KeyCode::Char('m' | 'M')) {
-            self.open_models();
-            return true;
-        }
-        if ctrl && matches!(key.code, KeyCode::Char(',')) {
-            self.open_settings();
-            return true;
-        }
-        if ctrl && shift && matches!(key.code, KeyCode::Char('t' | 'T')) {
-            self.cycle_theme();
-            return true;
-        }
-        if ctrl && matches!(key.code, KeyCode::Char('/' | '?')) {
-            self.overlay = Overlay::Help;
-            self.work.help_scroll = 0;
+        if ctrl && self.global_ctrl_key(key, shift) {
             return true;
         }
         if self.global_view_key(key, ctrl) {
             return true;
         }
-        let _ = shift;
         self.global_typed_key(key, ctrl, alt)
+    }
+
+    fn global_ctrl_key(&mut self, key: KeyEvent, shift: bool) -> bool {
+        match key.code {
+            KeyCode::Char('k') => {
+                self.overlay = Overlay::Palette {
+                    filter: String::new(),
+                    selected: 0,
+                }
+            }
+            KeyCode::Char('p' | 'P') if shift || matches!(key.code, KeyCode::Char('P')) => {
+                self.open_private_chat()
+            }
+            KeyCode::Char('p') if !shift => self.open_switcher(),
+            KeyCode::Char('w' | 'W') if self.screen == Screen::PrivateChat => {
+                self.close_private_chat()
+            }
+            KeyCode::Char('n') => self.overlay = Overlay::NewChat { selected: 0 },
+            KeyCode::Char('g') => self.open_go_to(),
+            KeyCode::Char('a' | 'A') if shift || matches!(key.code, KeyCode::Char('A')) => {
+                self.open_posture_switcher()
+            }
+            KeyCode::Char('m' | 'M') if shift || matches!(key.code, KeyCode::Char('M')) => {
+                self.open_model_picker(true)
+            }
+            KeyCode::Char('m') if !shift => self.open_models(),
+            KeyCode::Char('u' | 'U') if self.is_chat_composer() => self.clear_composer(),
+            KeyCode::Char('w')
+                if matches!(self.screen, Screen::Start | Screen::Chat)
+                    && self.focus == Focus::Composer =>
+            {
+                self.delete_prev_word()
+            }
+            KeyCode::Char(',') => self.open_settings(),
+            KeyCode::Char('t' | 'T') if shift => self.cycle_theme(),
+            KeyCode::Char('/' | '?') => {
+                self.overlay = Overlay::Help;
+                self.work.help_scroll = 0;
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    fn is_chat_composer(&self) -> bool {
+        matches!(
+            self.screen,
+            Screen::Start | Screen::Chat | Screen::PrivateChat
+        ) && self.focus == Focus::Composer
     }
 
     fn global_view_key(&mut self, key: KeyEvent, ctrl: bool) -> bool {
@@ -194,10 +209,27 @@ impl App {
         false
     }
 
+    pub fn is_typing_text(&self) -> bool {
+        match self.screen {
+            Screen::Start | Screen::PrivateChat => self.focus == Focus::Composer,
+            Screen::Chat => {
+                self.focus == Focus::Composer
+                    || (self.focus == Focus::Stream && self.work.t6.question_typing_custom)
+            }
+            Screen::FirstRun => {
+                self.setup_mode != SetupMode::Idle || self.can_rename_bot() || self.can_create_bot()
+            }
+            Screen::History => !self.work.history_filter.is_empty(),
+            Screen::Search => !self.work.search_query.is_empty(),
+            Screen::Settings => self.work.settings_caps_edit.is_some(),
+            Screen::Themes => self.work.t6.themes_filtering,
+            Screen::BotSettings => self.work.t6.bot_settings_edit.is_some(),
+            _ => false,
+        }
+    }
+
     fn global_typed_key(&mut self, key: KeyEvent, ctrl: bool, alt: bool) -> bool {
-        let composing =
-            matches!(self.screen, Screen::Start | Screen::Chat) && self.focus == Focus::Composer;
-        if !ctrl && !alt && matches!(key.code, KeyCode::Char('?')) && !composing {
+        if !ctrl && !alt && matches!(key.code, KeyCode::Char('?')) && !self.is_typing_text() {
             self.overlay = Overlay::Help;
             self.work.help_scroll = 0;
             return true;
@@ -242,36 +274,15 @@ impl App {
     }
 
     fn key_start(&mut self, key: KeyEvent, ctrl: bool, alt: bool, shift: bool) {
+        if self.focus == Focus::Composer && self.handle_mention_key(key) {
+            return;
+        }
         if ctrl && matches!(key.code, KeyCode::Char('j' | 'J')) {
             self.insert_newline();
             return;
         }
         match key.code {
-            KeyCode::Esc => {
-                if self.focus == Focus::StartAction {
-                    self.focus = Focus::Composer;
-                } else {
-                    self.composer.clear();
-                }
-            }
-            KeyCode::Enter => {
-                if shift {
-                    self.insert_newline();
-                } else if self.focus == Focus::StartAction
-                    && self
-                        .status
-                        .as_ref()
-                        .is_some_and(|status| status.needs_start())
-                {
-                    self.dispatch_start_daemon();
-                } else if !self.composer.is_empty() {
-                    let prompt = self.composer.clone();
-                    self.dispatch_send(prompt);
-                } else if self.current_run.is_some() || !self.chat_prompt.is_empty() {
-                    self.screen = Screen::Chat;
-                    self.focus = Focus::Composer;
-                }
-            }
+            KeyCode::Enter => self.key_start_enter(shift),
             KeyCode::Char(ch) if !ctrl && !alt => {
                 if self.focus == Focus::StartAction {
                     self.focus = Focus::Composer;
@@ -280,19 +291,41 @@ impl App {
             }
             KeyCode::Backspace => {
                 self.composer.pop();
+                self.work.t6.mention_dismissed = false;
             }
-            KeyCode::Up => {
-                if self.composer.is_empty() {
-                    self.recall_history(-1);
-                }
+            _ => self.key_start_nav(key),
+        }
+    }
+
+    fn key_start_enter(&mut self, shift: bool) {
+        if shift {
+            self.insert_newline();
+        } else if self.focus == Focus::StartAction
+            && self.status.as_ref().is_some_and(|s| s.needs_start())
+        {
+            self.dispatch_start_daemon();
+        } else if !self.composer.is_empty() {
+            let prompt = self.composer.clone();
+            self.dispatch_send(prompt);
+        } else if self.current_run.is_some() || !self.chat_prompt.is_empty() {
+            self.screen = Screen::Chat;
+            self.focus = Focus::Composer;
+        }
+    }
+
+    fn key_start_nav(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Esc if self.focus == Focus::StartAction => self.focus = Focus::Composer,
+            KeyCode::Esc => self.composer.clear(),
+            KeyCode::Up if self.composer.is_empty() || self.history_index.is_some() => {
+                self.recall_history(-1);
             }
-            KeyCode::Down => {
-                if self.composer.is_empty() {
-                    self.recall_history(1);
-                }
+            KeyCode::Down if self.composer.is_empty() || self.history_index.is_some() => {
+                self.recall_history(1);
             }
-            KeyCode::Tab if self.focus == Focus::StartAction => {
-                self.focus = Focus::Composer;
+            KeyCode::Tab if self.focus == Focus::StartAction => self.focus = Focus::Composer,
+            KeyCode::Tab => {
+                let _ = self.try_tab_complete();
             }
             _ => {}
         }

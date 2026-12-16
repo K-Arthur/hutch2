@@ -17,6 +17,12 @@ impl App {
             KeyCode::Char('k') | KeyCode::Up => {
                 self.work.roster_selected = current.saturating_sub(1);
             }
+            KeyCode::Char('l') | KeyCode::Right if count > 0 => {
+                self.work.roster_selected = (current + 1).min(count - 1);
+            }
+            KeyCode::Char('h') | KeyCode::Left => {
+                self.work.roster_selected = current.saturating_sub(1);
+            }
             KeyCode::Char('g') | KeyCode::End if count > 0 => {
                 self.work.roster_selected = count - 1;
             }
@@ -31,6 +37,13 @@ impl App {
                     self.open_new_chat_with(&bot_id);
                 }
             }
+            KeyCode::Char('c') => {
+                if let Some(bot) = self.bots.get(current) {
+                    let bot_id = bot.id.clone();
+                    self.open_bot_settings(&bot_id);
+                }
+            }
+            KeyCode::Char('n') => self.open_new_bot_overlay(),
             KeyCode::Char('a') => {
                 if let Some(bot) = self.bots.get(current) {
                     let bot_id = bot.id.clone();
@@ -71,6 +84,18 @@ impl App {
                 }
             }
             KeyCode::Char('a') => self.review_run_approval(runs.get(current)),
+            KeyCode::Char('1') => self.work.t6.allbots_filter = crate::work::AllBotsFilter::All,
+            KeyCode::Char('2') => self.work.t6.allbots_filter = crate::work::AllBotsFilter::Active,
+            KeyCode::Char('3') => {
+                self.work.t6.allbots_filter = crate::work::AllBotsFilter::NeedsYou
+            }
+            KeyCode::Char('4') => self.work.t6.allbots_filter = crate::work::AllBotsFilter::Errors,
+            KeyCode::Char('n') => {
+                if let Some(run) = runs.get(current) {
+                    let bot_id = run.bot_id.clone();
+                    self.open_new_chat_with(&bot_id);
+                }
+            }
             _ => {}
         }
     }
@@ -135,15 +160,15 @@ impl App {
                 self.work.models_selected = (current + 5).min(count - 1);
             }
             KeyCode::PageUp => self.work.models_selected = current.saturating_sub(5),
-            KeyCode::Enter => self.dispatch_model_select(),
+            KeyCode::Enter | KeyCode::Char('p') => self.dispatch_model_select(),
+            KeyCode::Char('s') => self.select_model_for_next_run(),
             KeyCode::Char('r') => {
                 self.refresh_models();
                 self.set_notice("provider metadata reloaded from the router records");
             }
-            KeyCode::Char('1') | KeyCode::Char('3') | KeyCode::Char('4') => {
-                if let KeyCode::Char(digit) = key.code {
-                    self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
-                }
+            KeyCode::Tab => self.switch_settings_tab(3),
+            KeyCode::Char(digit @ '1'..='5') => {
+                self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
             }
             _ => {}
         }
@@ -162,16 +187,26 @@ impl App {
                     self.work.history_selected = 0;
                 }
             }
-            KeyCode::Char('j') | KeyCode::Down if count > 0 => {
+            KeyCode::Down if count > 0 => {
                 self.work.history_selected = (current + 1).min(count - 1);
             }
-            KeyCode::Char('k') | KeyCode::Up => {
+            KeyCode::Up => {
                 self.work.history_selected = current.saturating_sub(1);
             }
-            KeyCode::Char('g') | KeyCode::End if count > 0 => {
+            KeyCode::Char('j') if self.work.history_filter.is_empty() && count > 0 => {
+                self.work.history_selected = (current + 1).min(count - 1);
+            }
+            KeyCode::Char('k') if self.work.history_filter.is_empty() => {
+                self.work.history_selected = current.saturating_sub(1);
+            }
+            KeyCode::End if count > 0 => self.work.history_selected = count - 1,
+            KeyCode::Home => self.work.history_selected = 0,
+            KeyCode::Char('g') if self.work.history_filter.is_empty() && count > 0 => {
                 self.work.history_selected = count - 1;
             }
-            KeyCode::Char('G') | KeyCode::Home => self.work.history_selected = 0,
+            KeyCode::Char('G') if self.work.history_filter.is_empty() => {
+                self.work.history_selected = 0;
+            }
             KeyCode::PageDown if count > 0 => {
                 self.work.history_selected = (current + 5).min(count - 1);
             }
@@ -213,16 +248,26 @@ impl App {
                     self.refresh_search();
                 }
             }
-            KeyCode::Char('j') | KeyCode::Down if count > 0 => {
+            KeyCode::Down if count > 0 => {
                 self.work.search_selected = (current + 1).min(count - 1);
             }
-            KeyCode::Char('k') | KeyCode::Up => {
+            KeyCode::Up => {
                 self.work.search_selected = current.saturating_sub(1);
             }
-            KeyCode::Char('g') | KeyCode::End if count > 0 => {
+            KeyCode::Char('j') if self.work.search_query.is_empty() && count > 0 => {
+                self.work.search_selected = (current + 1).min(count - 1);
+            }
+            KeyCode::Char('k') if self.work.search_query.is_empty() => {
+                self.work.search_selected = current.saturating_sub(1);
+            }
+            KeyCode::End if count > 0 => self.work.search_selected = count - 1,
+            KeyCode::Home => self.work.search_selected = 0,
+            KeyCode::Char('g') if self.work.search_query.is_empty() && count > 0 => {
                 self.work.search_selected = count - 1;
             }
-            KeyCode::Char('G') | KeyCode::Home => self.work.search_selected = 0,
+            KeyCode::Char('G') if self.work.search_query.is_empty() => {
+                self.work.search_selected = 0;
+            }
             KeyCode::PageDown if count > 0 => {
                 self.work.search_selected = (current + 5).min(count - 1);
             }

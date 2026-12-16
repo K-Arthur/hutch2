@@ -75,8 +75,31 @@ impl Builder {
             Some("tool.proposed") => self.apply_proposed(record),
             Some("tool.executed") | Some("receipt.stored") => self.apply_result(record),
             Some("approval.requested") => self.apply_approval_requested(record),
+            Some("run.question") | Some("question.asked") => self.apply_question(record),
+            Some("question.answered") => self.apply_question_answered(record),
             Some("run.ended") => self.apply_ended(record),
             _ => {}
+        }
+    }
+
+    fn apply_question(&mut self, record: &Value) {
+        if let Some(q) = crate::work::question::parse_question(record) {
+            self.close_assistant();
+            self.items.push(Item {
+                kind: ItemKind::Question(q),
+                time: record_time(record),
+            });
+        }
+    }
+
+    fn apply_question_answered(&mut self, record: &Value) {
+        if let Some(ans) = crate::work::question::parse_answered(record) {
+            self.items
+                .retain(|item| !matches!(&item.kind, ItemKind::Question(q) if q.id == ans.id));
+            self.items.push(Item {
+                kind: ItemKind::QuestionAnswered(ans),
+                time: record_time(record),
+            });
         }
     }
 

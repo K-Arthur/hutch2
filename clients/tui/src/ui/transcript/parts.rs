@@ -16,6 +16,28 @@ pub(super) struct PanelBlock {
     pub pulse: bool,
 }
 
+pub(super) fn block_line_count(app: &App, items: &[Item], index: usize, width: usize) -> usize {
+    let Some(item) = items.get(index) else {
+        return 0;
+    };
+    let view = TranscriptView {
+        items,
+        collapsed: &app.collapsed,
+        expanded: &app.compact_expanded,
+        stream_focus: Some(index),
+        focused: true,
+        run_state: app
+            .current_run
+            .as_ref()
+            .map(|r| r.state.as_str())
+            .unwrap_or("completed"),
+        run: app.current_run.as_ref(),
+        records: &app.records,
+        compact: app.compact_density(),
+    };
+    build_panel(app, &view, item, index, width).content.len()
+}
+
 pub(super) fn build_panel(
     app: &App,
     view: &TranscriptView<'_>,
@@ -57,28 +79,17 @@ fn item_panel(
     inner_width: usize,
     compact_expanded: bool,
 ) -> (Vec<Line>, Role, Role, bool) {
+    let compact = view.compact && !compact_expanded;
     match &item.kind {
         ItemKind::User(text) => (
-            user_lines(
-                app,
-                text,
-                item.time.as_deref(),
-                inner_width,
-                view.compact && !compact_expanded,
-            ),
+            user_lines(app, text, item.time.as_deref(), inner_width, compact),
             Role::Raised,
             Role::Tertiary,
             false,
         ),
         ItemKind::Assistant(text) => {
-            let (lines, bg, border) = assistant_block(
-                app,
-                view,
-                text,
-                item.time.as_deref(),
-                inner_width,
-                view.compact && !compact_expanded,
-            );
+            let (lines, bg, border) =
+                assistant_block(app, view, text, item.time.as_deref(), inner_width, compact);
             (lines, bg, border, false)
         }
         ItemKind::Tool(tool) => (
@@ -98,6 +109,18 @@ fn item_panel(
             batch_lines(app, ids, inner_width),
             Role::Panel,
             Role::Warning,
+            false,
+        ),
+        ItemKind::Question(q) => (
+            crate::ui::question::question_lines(app, q, inner_width),
+            Role::Panel,
+            Role::Focus,
+            false,
+        ),
+        ItemKind::QuestionAnswered(ans) => (
+            crate::ui::question::answered_lines(ans, inner_width, app.unicode),
+            Role::Panel,
+            Role::Tertiary,
             false,
         ),
     }
@@ -186,7 +209,7 @@ fn assistant_block(
         }
         return (vec![line], Role::Panel, Role::Tertiary);
     }
-    let mut lines = header_line(app, &app.bot_name(), Some((&glyph, role)), time, Role::Text);
+    let mut lines = vec![assistant_header(app, view, time, terminal)];
     let mut body = wrap_text(text, inner_width, Style::new().fg(Role::Text));
     if !terminal
         && crate::work::motion::cursor_visible(app.motion_active(), app.motion_time_ms)
@@ -199,6 +222,38 @@ fn assistant_block(
     }
     lines.extend(body);
     (lines, Role::Panel, Role::Tertiary)
+}
+
+fn assistant_header(
+    app: &App,
+    view: &TranscriptView<'_>,
+    time: Option<&str>,
+    terminal: bool,
+) -> Line {
+    let bot_id = view
+        .run
+        .map(|run| run.bot_id.as_str())
+        .unwrap_or(&app.active_bot_id);
+    let bot = app.bot_by_id(bot_id);
+    let face = bot.map(|b| b.face.as_str()).unwrap_or("hutch");
+    let name = bot.map(|b| b.name.as_str()).unwrap_or("Hutch");
+    let presence = if !terminal {
+        crate::work::presence::Presence::Working
+    } else {
+        app.presence_for_bot(bot_id)
+    };
+    let stilled = app.reduced_motion || app.performance_mode;
+    let mut header =
+        crate::ui::botface::inline_badge_with_motion(face, presence, name, app.unicode, stilled);
+    push_span(&mut header, "  bot", Style::new().fg(Role::Tertiary));
+    if let Some(time) = time {
+        push_span(
+            &mut header,
+            format!(" · {time}"),
+            Style::new().fg(Role::Tertiary),
+        );
+    }
+    header
 }
 
 fn compact_message_line(

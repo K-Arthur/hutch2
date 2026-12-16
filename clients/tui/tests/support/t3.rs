@@ -28,6 +28,7 @@ pub fn bot_view(id: &str, name: &str, face: &str, configured: bool) -> BotView {
         model: Some(BotModel {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
+            zdr: false,
         }),
         schedule: None,
         triggers: None,

@@ -155,20 +155,9 @@ fn status_run(app: &App) -> Option<&RunSummary> {
 }
 
 fn full_center_line(app: &App) -> Line {
-    let (state_glyph, state_role, state_word) = status_state(app);
     let mut center = Line::new();
-    push_span(
-        &mut center,
-        format!("{state_glyph} {state_word}"),
-        Style::new().fg(state_role).bg(Role::Panel).bold(),
-    );
-    if let Some(run) = status_run(app) {
-        push_span(
-            &mut center,
-            format!(" \u{00b7} run {}", short_run_id(&run.id)),
-            Style::new().fg(Role::Secondary).bg(Role::Panel),
-        );
-    }
+    let short = status_run(app).map(|run| short_run_id(&run.id));
+    crate::ui::status_line::push_center_status(&mut center, app, short.as_deref());
     center
 }
 
@@ -179,27 +168,25 @@ fn full_right_line(app: &App) -> Line {
         run_cost_label(app),
         Style::new().fg(Role::Secondary).bg(Role::Panel),
     );
-    push_span(
-        &mut right,
-        format!(" {}", status_spend_label(app)),
-        Style::new().fg(Role::Secondary).bg(Role::Panel),
-    );
-    push_span(
-        &mut right,
-        " posture ask",
-        Style::new().fg(Role::Secondary).bg(Role::Panel),
-    );
+    let spend = status_spend_label(app);
+    crate::ui::status_line::push_spend_and_posture(&mut right, app, &spend);
+    let offline = crate::ui::status_line::daemon_offline(app);
     let daemon_state = app
         .status
         .as_ref()
         .map(|status| status.state.as_str())
         .unwrap_or("unreachable");
-    let daemon = daemon_glyph(daemon_state, app.unicode);
-    push_span(
-        &mut right,
-        format!(" daemon {daemon}"),
-        Style::new().fg(Role::Secondary).bg(Role::Panel),
-    );
+    let daemon = if offline {
+        if app.unicode { '×' } else { 'x' }
+    } else {
+        daemon_glyph(daemon_state, app.unicode)
+    };
+    let daemon_style = if offline {
+        Style::new().fg(Role::Error).bg(Role::Panel).bold()
+    } else {
+        Style::new().fg(Role::Secondary).bg(Role::Panel)
+    };
+    push_span(&mut right, format!(" daemon {daemon}"), daemon_style);
     right
 }
 
@@ -221,6 +208,16 @@ fn render_compact_status(buffer: &mut CellBuffer, app: &App, width: usize) {
         format!("{state_glyph} {state_word}"),
         Style::new().fg(state_role).bg(Role::Panel).bold(),
     );
+    if app.screen == Screen::Chat
+        && app.focus == crate::app::Focus::Stream
+        && app.work.t6.stream_new_below > 0
+    {
+        push_span(
+            &mut left,
+            format!(" · {} new", app.work.t6.stream_new_below),
+            Style::new().fg(Role::Warning).bg(Role::Panel).bold(),
+        );
+    }
     let mut right = Line::new();
     push_span(
         &mut right,

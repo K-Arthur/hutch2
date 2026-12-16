@@ -1,12 +1,14 @@
 pub mod activity;
 pub mod all_bots;
 pub mod approval;
+pub mod bot_settings;
 pub mod botface;
 pub mod chat;
 pub mod chrome;
 pub mod coding;
 pub mod components;
 pub mod conversation;
+pub mod edge_cases;
 pub mod feed;
 pub mod feed_cards;
 pub mod files;
@@ -14,12 +16,15 @@ pub mod first_run;
 pub mod handoff;
 pub mod help;
 pub mod history;
+pub mod mention;
 pub mod models;
 pub mod navigation_overlays;
 pub mod overlays;
 pub mod palette;
+pub mod pickers;
 pub mod private;
 pub mod providers;
+pub mod question;
 pub mod roster;
 pub mod routines;
 pub mod run_detail;
@@ -29,14 +34,17 @@ pub mod settings;
 mod settings_common;
 mod settings_motion;
 pub mod sidebar;
+pub mod sidebar_sections;
 pub mod spend;
 pub mod start;
 pub mod status;
+pub mod status_line;
 pub mod switcher;
 pub mod t5_common;
 pub mod t5_overlays;
 pub mod text;
 pub mod themes;
+pub mod themes_preview;
 pub mod transcript;
 
 use crate::app::{App, Screen};
@@ -71,6 +79,7 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::Files => files::render(&mut buffer, app, width, height),
         Screen::Feed => feed::render(&mut buffer, app, width, height),
         Screen::PrivateChat => private::render(&mut buffer, app, width, height),
+        Screen::BotSettings => bot_settings::render(&mut buffer, app, width, height),
     }
     overlays::render(&mut buffer, app, width, height);
     buffer

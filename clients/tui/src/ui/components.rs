@@ -182,8 +182,9 @@ pub fn composer_lines(app: &App, inner_width: usize, mode: ComposerMode) -> Vec<
     } else {
         composer_input_lines(app, width, mode == ComposerMode::Focused)
     };
-    if lines.len() > 4 {
-        lines.truncate(4);
+    let max_lines = if app.composer_expanded { 8 } else { 4 };
+    if lines.len() > max_lines {
+        lines.truncate(max_lines);
         if let Some(last) = lines.last_mut() {
             push_span(last, "\u{2026}", Style::new().fg(Role::Secondary));
         }
@@ -230,7 +231,16 @@ fn composer_input_lines(app: &App, width: usize, focused: bool) -> Vec<Line> {
     } else {
         Style::new().fg(Role::Secondary)
     };
-    let placeholder = "Ask Hutch, or give a bot a job\u{2026}";
+    let placeholder = if !app.channel_connected
+        || app
+            .status
+            .as_ref()
+            .is_some_and(|status| status.needs_start())
+    {
+        "Daemon offline — press s to start daemon or r to retry\u{2026}"
+    } else {
+        "Ask Hutch, or give a bot a job\u{2026}"
+    };
     let text = if app.composer.is_empty() {
         placeholder
     } else {

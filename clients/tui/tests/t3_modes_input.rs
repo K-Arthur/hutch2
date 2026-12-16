@@ -95,6 +95,7 @@ fn model_selection_writes_through_the_channel_for_a_configured_bot() {
         model: Some(BotModel {
             provider: Some(selected.provider.clone()),
             model: Some(selected.id.clone()),
+            zdr: false,
         }),
         ..Default::default()
     };

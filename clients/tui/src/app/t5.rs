@@ -8,6 +8,10 @@ use crate::work::routines::{build_routines, load_store_records, load_watchers};
 use crate::work::time::now_secs;
 
 impl App {
+    pub fn current_epoch_secs(&self) -> i64 {
+        self.work.clock_override.unwrap_or_else(now_secs)
+    }
+
     fn remember_t5_return(&mut self) {
         if !matches!(
             self.screen,
@@ -28,6 +32,11 @@ impl App {
             2 => self.open_models(),
             3 => self.open_providers(),
             4 => self.open_themes(),
+            5 => {
+                self.open_activity();
+                self.work.activity_focus = crate::work::ActivityPane::Rules;
+                self.focus = Focus::RulesList;
+            }
             _ => {}
         }
     }
@@ -52,7 +61,7 @@ impl App {
     pub fn refresh_feed_local(&mut self) {
         self.refresh_store_records();
         self.work.feed_watchers = load_watchers(&self.app_data);
-        self.work.feed_next_look = Some(next_look(&self.app_data, now_secs()));
+        self.work.feed_next_look = Some(next_look(&self.app_data, self.current_epoch_secs()));
     }
 
     fn refresh_store_records(&mut self) {
@@ -109,7 +118,7 @@ impl App {
     }
 
     pub fn refresh_routines_view(&mut self) {
-        self.refresh_routines_view_at(now_secs());
+        self.refresh_routines_view_at(self.current_epoch_secs());
     }
 
     fn refresh_routines_view_at(&mut self, now_epoch: i64) {

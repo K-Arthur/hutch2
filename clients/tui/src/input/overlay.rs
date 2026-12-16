@@ -79,6 +79,21 @@ impl App {
             Overlay::Deliverable { index, scroll } => {
                 self.scroll_deliverable_overlay(key, index, scroll)
             }
+            Overlay::ModelPicker {
+                filter,
+                selected,
+                for_next_run,
+            } => self.model_picker_overlay_key(key, filter, selected, for_next_run),
+            Overlay::PostureSwitcher { selected } => {
+                self.posture_switcher_overlay_key(key, selected)
+            }
+            Overlay::NewBot {
+                name,
+                role,
+                face_index,
+                field,
+                error,
+            } => self.new_bot_overlay_key(key, name, role, face_index, field, error),
         }
     }
 

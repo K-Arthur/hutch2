@@ -14,6 +14,10 @@ mod parts;
 
 pub use folding::{group_for_index, navigation_starts};
 
+pub fn block_content_len(app: &App, items: &[Item], index: usize, width: usize) -> usize {
+    parts::block_line_count(app, items, index, width)
+}
+
 use folding::{DisplayItem, display_items};
 use parts::{PanelBlock, build_panel};
 
@@ -293,13 +297,22 @@ fn draw_panel_block(
             focused || panel.pulse,
         ),
     );
+    let limit = max_height.saturating_sub(2);
+    let scroll = if focused {
+        app.work
+            .t6
+            .stream_inner_scroll
+            .min(panel.content.len().saturating_sub(limit))
+    } else {
+        0
+    };
     draw_panel_content(
         buffer,
-        x,
+        x + 2,
         y + 1,
         width.saturating_sub(4),
-        &panel.content,
-        max_height.saturating_sub(2),
+        &panel.content[scroll..],
+        limit,
     );
 }
 

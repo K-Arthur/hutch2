@@ -13,6 +13,13 @@ impl App {
         }
         self.flush_stream_before(&event);
         self.dispatch(event);
+        if self.focus == Focus::Stream && self.screen == Screen::Chat {
+            let items = self.timeline();
+            if let Some(cur) = self.stream_focus {
+                let last = items.len().saturating_sub(1);
+                self.work.t6.stream_new_below = last.saturating_sub(cur);
+            }
+        }
         self.maybe_send_queued();
         self.dirty = true;
     }
@@ -63,6 +70,8 @@ impl App {
             AppEvent::RunCancelled(result) => self.apply_run_cancelled(result),
             AppEvent::BotRenamed(result) => self.apply_bot_renamed(result),
             AppEvent::BotModelUpdated(result) => self.apply_bot_model_updated(result),
+            AppEvent::BotPatched(result) => self.apply_bot_patched(result, "bot updated"),
+            AppEvent::BotCreated(result) => self.apply_bot_created(result),
             AppEvent::Setup(result) => self.apply_setup(result),
             AppEvent::ProviderConnected(result) => self.apply_provider_connected(result),
             AppEvent::LocalProbed(result) => self.apply_local_probed(result),

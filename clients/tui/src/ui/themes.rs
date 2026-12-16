@@ -1,14 +1,17 @@
 use crate::app::App;
-use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span, wrap_text};
+use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span};
 use crate::theme::{Role, Theme};
 use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::t5_common::{draw_header, settings_tabs};
+use crate::ui::themes_preview::draw_preview_body;
 
-const HINTS: [(&str, &str); 5] = [
+const HINTS: [(&str, &str); 7] = [
     ("j/k", "move"),
     ("enter", "apply & save"),
-    ("1-4", "tabs"),
+    ("/", "filter"),
+    ("r", "reset"),
+    ("1-5", "tabs"),
     ("ctrl+shift+t", "cycle"),
     ("esc", "back"),
 ];
@@ -44,7 +47,7 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if content_h < 4 {
         return;
     }
-    let left_w = if inner_w >= 80 { 32 } else { 30 };
+    let left_w = if inner_w >= 80 { 34 } else { 30 };
     let right_w = inner_w.saturating_sub(left_w + 2);
     draw_theme_list(buffer, app, inner_x, y, left_w, content_h);
     if right_w >= 20 {
@@ -74,9 +77,10 @@ fn draw_theme_list(
         return;
     }
     let mut title = Line::new();
+    let title_text = themes_title_text(app);
     push_span(
         &mut title,
-        format!("THEMES · {}", app.themes.len()),
+        title_text,
         Style::new().fg(Role::Tertiary).bold(),
     );
     draw_line(buffer, x + 1, y + 1, &fit_line(&title, inner_w), inner_w);
@@ -111,11 +115,26 @@ fn draw_theme_list(
     }
 }
 
-fn theme_row(theme: &Theme, selected: bool, active: bool, width: usize, unicode: bool) -> Line {
-    let base = if selected {
-        Style::new().fg(Role::Text).bg(Role::Selection).bold()
+fn themes_title_text(app: &App) -> String {
+    if app.work.t6.themes_filtering {
+        format!("FILTER > {}\u{258c}", app.work.t6.themes_filter)
+    } else if !app.work.t6.themes_filter.is_empty() {
+        format!("THEMES · {}", app.work.t6.themes_filter)
     } else {
-        Style::new().fg(Role::Secondary).bg(Role::Panel)
+        format!("THEMES · {}", app.themes.len())
+    }
+}
+
+fn theme_row(theme: &Theme, selected: bool, active: bool, width: usize, unicode: bool) -> Line {
+    let bg = if selected {
+        Role::Selection
+    } else {
+        Role::Panel
+    };
+    let base = if selected {
+        Style::new().fg(Role::Text).bg(bg).bold()
+    } else {
+        Style::new().fg(Role::Secondary).bg(bg)
     };
     let mut line = Line::new();
     push_span(&mut line, if selected { "> " } else { "  " }, base);
@@ -138,11 +157,21 @@ fn theme_row(theme: &Theme, selected: bool, active: bool, width: usize, unicode:
     } else {
         ""
     };
-    if !tag.is_empty() {
-        let used = line_width(&line);
-        if used + 1 + tag.len() <= width {
-            push_span(&mut line, " ".repeat(width - used - tag.len()), base);
-            push_span(&mut line, tag, base);
+    let swatch_w = 5usize;
+    let tag_w = if tag.is_empty() { 0 } else { tag.len() + 1 };
+    let used = line_width(&line);
+    if used + swatch_w + tag_w < width {
+        push_span(&mut line, " ".repeat(width - used - swatch_w - tag_w), base);
+        let sq = if unicode { '■' } else { '#' };
+        for role in [Role::Ground, Role::Primary, Role::Success, Role::Warning] {
+            push_span(
+                &mut line,
+                sq.to_string(),
+                Style::new().fg_rgb(theme.color(role)).bg(bg),
+            );
+        }
+        if !tag.is_empty() {
+            push_span(&mut line, format!(" {tag}"), base);
         }
     }
     line
@@ -174,159 +203,14 @@ fn draw_preview(
         return;
     };
     let active = selected == app.theme_index;
-    let lines = preview_lines(theme, active, app.unicode, inner_w, inner_h);
-    for (offset, line) in lines.iter().take(inner_h).enumerate() {
-        draw_line(
-            buffer,
-            x + 1,
-            y + 1 + offset,
-            &fit_line(line, inner_w),
-            inner_w,
-        );
-    }
-}
-
-fn preview_lines(
-    theme: &Theme,
-    active: bool,
-    unicode: bool,
-    width: usize,
-    max_h: usize,
-) -> Vec<Line> {
-    let mut lines = Vec::new();
-    let mut header = Line::new();
-    push_span(
-        &mut header,
-        if active {
-            "LIVE PREVIEW · "
-        } else {
-            "PREVIEW · "
-        },
-        Style::new().fg(Role::Tertiary).bold(),
+    draw_preview_body(
+        buffer,
+        theme,
+        active,
+        app.unicode,
+        x + 1,
+        y + 1,
+        inner_w,
+        inner_h,
     );
-    push_span(
-        &mut header,
-        theme.name.to_string(),
-        Style::new().fg(Role::Text).bold(),
-    );
-    if !active {
-        push_span(
-            &mut header,
-            " · enter applies",
-            Style::new().fg(Role::Secondary),
-        );
-    }
-    lines.extend(crate::cell::wrap_spans(&header, width));
-    push_contrast(&mut lines, theme, unicode, width);
-    push_role_values(&mut lines, theme, width, max_h);
-    push_preview_sample(&mut lines, unicode, width, max_h);
-    lines
-}
-
-fn push_contrast(lines: &mut Vec<Line>, theme: &Theme, unicode: bool, width: usize) {
-    let verdict = if theme.passes_contrast_bar() && unicode {
-        "AA ✓"
-    } else if theme.passes_contrast_bar() {
-        "AA ok"
-    } else {
-        "LOW CONTRAST"
-    };
-    let text = format!(
-        "{} · {} · contrast text {:.2} · secondary {:.2} · tertiary {:.2} · {verdict}",
-        theme.appearance(),
-        theme.name,
-        theme.contrast_ratio(Role::Text, Role::Ground),
-        theme.contrast_ratio(Role::Secondary, Role::Ground),
-        theme.contrast_ratio(Role::Tertiary, Role::Ground),
-    );
-    lines.extend(wrap_text(&text, width, Style::new().fg(Role::Secondary)));
-}
-
-fn push_role_values(lines: &mut Vec<Line>, theme: &Theme, width: usize, max_h: usize) {
-    if lines.len() + 2 > max_h {
-        return;
-    }
-    let mut heading = Line::new();
-    push_span(
-        &mut heading,
-        "SEMANTIC TOKEN ROLES",
-        Style::new().fg(Role::Tertiary).bold(),
-    );
-    lines.push(fit_line(&heading, width));
-    let roles = [
-        (Role::Ground, "ground"),
-        (Role::Panel, "panel"),
-        (Role::Raised, "raised"),
-        (Role::Text, "text"),
-        (Role::Primary, "primary"),
-        (Role::Success, "success"),
-        (Role::Warning, "warning"),
-        (Role::Error, "error"),
-    ];
-    for pair in roles.chunks(2) {
-        if lines.len() >= max_h {
-            break;
-        }
-        let mut line = Line::new();
-        for (index, (role, name)) in pair.iter().enumerate() {
-            if index > 0 {
-                push_span(&mut line, " · ", Style::new().fg(Role::Tertiary));
-            }
-            push_span(
-                &mut line,
-                format!("{name} "),
-                Style::new().fg(Role::Secondary),
-            );
-            push_span(
-                &mut line,
-                theme.color(*role).to_string(),
-                Style::new().fg(Role::Text),
-            );
-        }
-        lines.push(fit_line(&line, width));
-    }
-}
-
-fn push_preview_sample(lines: &mut Vec<Line>, unicode: bool, width: usize, max_h: usize) {
-    let samples = [
-        (
-            if unicode {
-                "hutch · main  ● working 3/5 · posture ask"
-            } else {
-                "hutch · main  * working 3/5 · posture ask"
-            },
-            Role::Primary,
-            true,
-        ),
-        ("Grouped November receipts by vendor.", Role::Text, false),
-        (
-            if unicode {
-                "● file.read · receipts-nov.pdf   running · 1.2s"
-            } else {
-                "* file.read · receipts-nov.pdf   running · 1.2s"
-            },
-            Role::Success,
-            false,
-        ),
-        (
-            if unicode {
-                "◐ WAITING ON YOU · delete duplicate.pdf   a approve · d deny"
-            } else {
-                "~ WAITING ON YOU · delete duplicate.pdf   a approve · d deny"
-            },
-            Role::Warning,
-            false,
-        ),
-    ];
-    for (text, role, bold) in samples {
-        if lines.len() >= max_h {
-            return;
-        }
-        let style = if bold {
-            Style::new().fg(role).bold()
-        } else {
-            Style::new().fg(role)
-        };
-        lines.extend(wrap_text(text, width, style));
-    }
 }

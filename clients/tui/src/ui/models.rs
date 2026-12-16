@@ -6,9 +6,11 @@ use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::text::push_wrapped;
 use crate::work::models::{ModelChoice, ModelsView, RouterRule};
 
-const HINTS: [(&str, &str); 4] = [
+const HINTS: [(&str, &str); 6] = [
     ("j/k", "move"),
-    ("enter", "select"),
+    ("enter/p", "pin for bot"),
+    ("s", "next run"),
+    ("1-5", "tabs"),
     ("r", "refresh"),
     ("esc", "back"),
 ];
@@ -32,6 +34,11 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     let header_h = draw_header(buffer, app, inner_x, frame.y, inner_w);
     let mut y = frame.y + header_h + 1;
     if y >= content_bottom || inner_w < 20 {
+        return;
+    }
+    crate::ui::t5_common::settings_tabs(buffer, app, inner_x, y, inner_w, 2);
+    y += 2;
+    if y >= content_bottom {
         return;
     }
     let view = app.work.models.clone().unwrap_or_default();

@@ -10,7 +10,7 @@ const HINTS: [(&str, &str); 5] = [
     ("j/k", "move"),
     ("enter", "edit"),
     ("s", "save"),
-    ("1-4", "tabs"),
+    ("1-5", "tabs"),
     ("esc", "back"),
 ];
 
@@ -116,7 +116,23 @@ fn build_entries(app: &App, width: usize) -> Built {
         row_desktop_action(app, width, 6),
     );
     crate::ui::settings_motion::push_motion_rows(&mut entries, &mut ranges, app, width);
+    push_profile_section(&mut entries, &mut ranges, app, width);
     Built { entries, ranges }
+}
+
+fn push_profile_section(
+    entries: &mut Vec<Entry>,
+    ranges: &mut [(usize, usize)],
+    app: &App,
+    width: usize,
+) {
+    entries.push(Entry { line: Line::new() });
+    entries.push(Entry {
+        line: section_header("PROFILE, POSTURE & KEYBOARD", width),
+    });
+    for row in 11..=14 {
+        push_row(entries, ranges, row, row_profile_action(app, width, row));
+    }
 }
 
 pub(crate) fn push_row(
@@ -325,6 +341,39 @@ fn row_desktop_action(app: &App, width: usize, row: usize) -> Vec<Line> {
         )
     };
     let mut lines = vec![label_line(label, "desktop action", selected, width)];
+    for line in wrapped(detail, Style::new().fg(Role::Secondary), width) {
+        lines.push(tint_selected(line, selected));
+    }
+    lines
+}
+
+fn row_profile_action(app: &App, width: usize, row: usize) -> Vec<Line> {
+    let selected = app.work.settings_selected == row;
+    let bot_name = app.bot_name();
+    let rules_count = app.work.rules.len();
+    let (label, val, detail) = match row {
+        11 => (
+            "Main assistant",
+            format!("{bot_name} →"),
+            "name, resident face, pinned model and workspace in Bot settings",
+        ),
+        12 => (
+            "Approval posture",
+            "ask ▾".to_string(),
+            "pay, sign, delete & new sends always park for your decision",
+        ),
+        13 => (
+            "Standing rules",
+            format!("{rules_count} active →"),
+            "scoped & expiring rules in Activity (ctrl+g 2)",
+        ),
+        _ => (
+            "Keybindings",
+            "default →".to_string(),
+            "full keyboard map available via ctrl+/ or ?",
+        ),
+    };
+    let mut lines = vec![label_line(label, &val, selected, width)];
     for line in wrapped(detail, Style::new().fg(Role::Secondary), width) {
         lines.push(tint_selected(line, selected));
     }
