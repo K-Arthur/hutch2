@@ -3,7 +3,7 @@
                              │  │Run 1                    default · T2_WRITE_ONE · ✓ completed · not recorded · 1 st…│
  MAIN                        │  │read from the store, not from memory · completed · stop_reason end_turn             │
  · completed                 │  │TOTAL not recorded · model deepseek/deepseek-v4.1-flash-1017 · provider openrouter ·│
- BOTS                        │  │started 2026-12-16T03:17:15Z · ended 2026-12-16T03:17:15Z                           │
+ BOTS                        │  │started 2026-12-16T03:26:58Z · ended 2026-12-16T03:26:58Z                           │
  ✓ Hutch                 done│  │✓ completed · terminal true                                                         │
  THIS CHAT                   │  ╰────────────────────────────────────────────────────────────────────────────────────╯
  model not configured        │  · run.started · started · zeroclaw · run.started · run seq 1 · store #3 · supervisor
@@ -28,8 +28,8 @@
                              │
                              │  ╭────────────────────────────────────────────────────────────────────────────────────╮
                              │  │ Receipts · run 1  every action, joined to its decision · every line traced to a s… │
-                             │  │   ✎ receipt-call-2 · execution · executed · notes-one.txt                    03:17 │
-                             │  │   approval hutch-approval-1797391035472-3 · tool_call call-2 · source_form embedd… │
+                             │  │   ✎ receipt-call-2 · execution · executed · notes-one.txt                    03:26 │
+                             │  │   approval hutch-approval-1797391618410-3 · tool_call call-2 · source_form embedd… │
                              │  │                                                                                    │
                              │  │                                                                                    │
                              │  │                                                                                    │

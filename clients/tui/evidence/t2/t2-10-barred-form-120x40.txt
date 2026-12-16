@@ -1,6 +1,6 @@
  Hutch · main │ not configured · not co…  ◐ waiting on you · run 6  run cost unknown today unknown posture ask daemon ●
  > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
-                             │  │ You  03:17                                                                         │
+                             │  │ You  03:27                                                                         │
  MAIN                        │  │ T2_DELETE                                                                          │
  · waiting on you            │  ╰────────────────────────────────────────────────────────────────────────────────────╯
  BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
@@ -11,7 +11,7 @@
  today unknown               │  │ approve once or deny.                                                              │
  workspace not set           │  │ barred class · delete · scope command rm -f disposable.txt · expiry Dec 16         │
                              │  │ Why: park_new_consequential_action — command rm still needs supervised approval    │
-                             │  │ Cost so far $0.0000 · requested 03:17 · expiry Dec 16                              │
+                             │  │ Cost so far $0.0000 · requested 03:27 · expiry Dec 16                              │
                              │  │ policy record: policy.decision · run seq 2 · store #40 · policy                    │
                              │  │ request record: approval.requested · run seq 3 · store #41 · policy                │
                              │  │ a approve once  d deny  v view record  r receipts  esc leave                       │

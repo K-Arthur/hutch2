@@ -111,7 +111,9 @@ def main() -> int:
         "app_data": str(app_data),
         "workspace": str(workspace),
         "source": str(source),
+        "loop": [],
     }
+    loop = payload["loop"]
     session: Session | None = None
     try:
         service.start_engine()
@@ -154,6 +156,11 @@ def main() -> int:
         check(len(executions) == 1, "store has exactly one execution receipt for the approval")
         receipt_one = executions[0]["receipt_id"]
         check(receipt_one in text, "the TUI card names the store receipt id")
+        loop.append({"run_id": run_one, "approval_id": parked["id"], "decision": "approve_once",
+                     "state": detail_one["run"]["state"],
+                     "approval_decided": len(decisions),
+                     "execution_receipts": [item["receipt_id"] for item in executions],
+                     "denial_receipts": []})
 
         session.send("r")
         text = wait_text(session, "Receipts · run", 20)
@@ -171,6 +178,9 @@ def main() -> int:
               "Screen 06 names the missing S1.11 artifact")
         check("notes-one.txt" in text, "Screen 06 shows the record-derived change set")
         frame(out, "t2-05-coding-diff-120x40.txt", session, "coding run with record-derived diff")
+        payload["screen06"] = {"diff_source": "record-derived from tool.proposed/tool.executed records",
+                               "artifact_available": False,
+                               "gap": "S1.11 diff artifact not on this daemon build"}
         session.send("\x1b")
         time.sleep(0.4)
         session.pump(0.4)
@@ -194,6 +204,13 @@ def main() -> int:
             receipt.get("kind") == "denial"
             for _, receipt in receipt_events(detail_two)
         ), "store records a standalone denial receipt")
+        loop.append({"run_id": run_two, "approval_id": denied["id"], "decision": "deny",
+                     "state": detail_two["run"]["state"],
+                     "approval_decided": len(events(detail_two, "approval.decided")),
+                     "execution_receipts": [],
+                     "denial_receipts": [receipt.get("receipt_id") for _, receipt in receipt_events(detail_two)]})
+        time.sleep(0.8)
+        session.pump(0.5)
         session.send("\x1b")
         time.sleep(0.3)
         session.pump(0.3)
@@ -212,7 +229,15 @@ def main() -> int:
         rule = rule_by_id(service, rule_id)
         check(rule is not None and rule.get("state") == "active",
               "the standing rule is active in the store")
+        payload["rule_active"] = rule
+        loop.append({"run_id": run_three, "approval_id": class_parked["id"], "decision": "approve_class",
+                     "state": detail_three["run"]["state"],
+                     "approval_decided": len(events(detail_three, "approval.decided")),
+                     "execution_receipts": [item.get("receipt_id") for _, item in receipt_events(detail_three)],
+                     "denial_receipts": [], "standing_rule_id": rule_id})
         frame(out, "t2-07-approve-class-120x40.txt", session, "approve class and rule")
+        time.sleep(0.8)
+        session.pump(0.5)
         session.send("\x1b")
         time.sleep(0.3)
         session.pump(0.3)
@@ -226,6 +251,10 @@ def main() -> int:
         rule = rule_by_id(service, rule_id)
         check(rule is not None and rule.get("uses_used") == 1,
               "the standing rule counted one use in the store")
+        payload["rule_used"] = rule
+        loop.append({"run_id": run_four, "approval_id": None, "decision": "standing rule allow",
+                     "state": detail_four["run"]["state"], "standing_rule_id": rule_id,
+                     "rule_uses_used": rule.get("uses_used") if rule else None})
 
         session.send("\x07")
         session.send("2")
@@ -251,6 +280,7 @@ def main() -> int:
             time.sleep(0.1)
         check(revoked is not None and revoked.get("state") == "revoked",
               "revoking the rule changed the store")
+        payload["rule_revoked"] = revoked
         text = wait_text(session, "revoked", 20)
         check("revoked" in text, "Activity shows the revoked rule")
         frame(out, "t2-09-rule-revoked-120x40.txt", session, "revoked standing rule")
@@ -266,7 +296,11 @@ def main() -> int:
               "the re-parked action is decidable in the TUI")
         session.send("d")
         wait_text(session, "denied · nothing ran", 30)
-        wait_run_terminal(app_data, run_five)
+        detail_five = wait_run_terminal(app_data, run_five)
+        loop.append({"run_id": run_five, "approval_id": re_parked["id"], "decision": "deny",
+                     "state": detail_five["run"]["state"],
+                     "approval_decided": len(events(detail_five, "approval.decided")),
+                     "execution_receipts": []})
         session.send("\x1b")
         time.sleep(0.3)
         session.pump(0.3)
@@ -300,6 +334,11 @@ def main() -> int:
             if receipt.get("approval_id") == barred["id"] and receipt.get("kind") == "execution"
         ]
         check(len(executions) == 1, "barred approval approved once executed exactly once")
+        payload["refusal"] = refusal
+        loop.append({"run_id": run_six, "approval_id": barred["id"], "decision": "approve_once after barred refusal",
+                     "refused_decision": "approve_class", "refusal": refusal,
+                     "state": detail_six["run"]["state"],
+                     "execution_receipts": [item["receipt_id"] for item in executions]})
 
         session.send("\x0b")
         wait_text(session, "Spend overlay", 10)
@@ -312,6 +351,9 @@ def main() -> int:
         check("Per-run cap" in text and "Per-day cap" in text, "spend shows the policy caps")
         frame(out, "t2-11-spend-overlay-120x40.txt", session, "spend overlay with caps")
         payload["rollups"] = rollups(app_data)
+        payload["spend"] = {"frame": "t2-11-spend-overlay-120x40.txt",
+                            "today_shows": "unknown or not recorded, never $0.00",
+                            "caps_source": "/v1/policy/caps"}
 
         session.send("\x03")
         time.sleep(0.2)
