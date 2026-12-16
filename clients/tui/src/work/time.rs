@@ -42,6 +42,47 @@ pub fn parse_rfc3339_secs(value: &str) -> Option<i64> {
     Some(secs)
 }
 
+pub fn parse_rfc3339_millis(value: &str) -> Option<i64> {
+    let secs = parse_rfc3339_secs(value)?;
+    let bytes = value.as_bytes();
+    let mut millis = 0i64;
+    if bytes.get(19) == Some(&b'.') {
+        let mut digits = 0usize;
+        for byte in &bytes[20..] {
+            if !byte.is_ascii_digit() || digits >= 3 {
+                break;
+            }
+            millis = millis * 10 + i64::from(byte - b'0');
+            digits += 1;
+        }
+        while digits < 3 {
+            millis *= 10;
+            digits += 1;
+        }
+    }
+    Some(secs * 1000 + millis)
+}
+
+pub fn duration_text(started: Option<&str>, ended: Option<&str>) -> String {
+    let (Some(start), Some(end)) = (started, ended) else {
+        return "duration unknown".to_string();
+    };
+    let (Some(start_ms), Some(end_ms)) = (parse_rfc3339_millis(start), parse_rfc3339_millis(end))
+    else {
+        return "duration unknown".to_string();
+    };
+    let elapsed = end_ms - start_ms;
+    if elapsed < 0 {
+        return "duration unknown".to_string();
+    }
+    if elapsed < 60_000 {
+        format!("{:.1}s", elapsed as f64 / 1000.0)
+    } else {
+        let secs = elapsed / 1000;
+        format!("{}m {}s", secs / 60, secs % 60)
+    }
+}
+
 pub fn is_expired(expires_at: &str, now: i64) -> bool {
     parse_rfc3339_secs(expires_at).is_some_and(|expires| expires <= now)
 }

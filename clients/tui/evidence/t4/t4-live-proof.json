@@ -1,0 +1,468 @@
+{
+  "app_data": "/tmp/hutch-t4-live-1689517-1797446027126",
+  "workspace": "/tmp/hutch-t4-workspace-1689517-1797446027126",
+  "seed": {
+    "events": "/tmp/hutch-t4-live-1689517-1797446027126/transcript/events.jsonl",
+    "seed_records": 26
+  },
+  "coding_artifact": {
+    "run_id": "run-1797446027586-1",
+    "artifact_id": "diff-run-1797446027586-1",
+    "files": [
+      {
+        "path": "calculator.py",
+        "added": 1,
+        "removed": 1,
+        "hunks": 1
+      }
+    ]
+  },
+  "private": {
+    "run_id": "private-1797446033048-1",
+    "tick": {
+      "event_id": "evt-000051",
+      "schema_version": "1.2.0",
+      "store_seq": 51,
+      "run_id": "private-1797446033048-1",
+      "run_seq": 1,
+      "session_id": null,
+      "type": "budget.tick",
+      "occurred_at": "2026-12-16T18:33:53Z",
+      "recorded_at": "2026-12-16T18:33:53Z",
+      "source": {
+        "kind": "provider",
+        "ref": "proofcloud",
+        "seq": 1,
+        "direction": "in"
+      },
+      "payload": {
+        "cost": {
+          "cost_id": "cost-private-1797446033048-1-private-1",
+          "basis": "hutch_computed",
+          "generation_id": "chatcmpl-t4",
+          "serving_endpoint": "http://127.0.0.1:40389/v1",
+          "model": "proof-model",
+          "provider": "proofcloud",
+          "input_tokens": 100,
+          "output_tokens": 50,
+          "cached_input_tokens": 0,
+          "total_tokens": 150,
+          "priced_tokens": 150,
+          "unpriced_tokens": 0,
+          "pricing_available": true,
+          "unit_prices": {
+            "prompt": 1e-06,
+            "completion": 2e-06,
+            "cache_read": 0
+          },
+          "computed_usd": 0.0002,
+          "provider_cost_usd": null,
+          "reconciliation": "pending"
+        },
+        "run_total_usd": 0.0002,
+        "session_total_usd": 0.0002,
+        "bot_id": "default"
+      }
+    },
+    "expected_usd": 0.0002,
+    "formatted": "$0.0002"
+  },
+  "mock_upstream_calls_during_private": 1,
+  "default_motion_raw_has_pulse": true,
+  "performance_stream_raw_has_pulse": false,
+  "reduced_motion_still": true,
+  "keys_sent": [
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "ctrl+k",
+    "type:private chat",
+    "enter",
+    "type:private prompt",
+    "enter",
+    "a approve once",
+    "ctrl+w",
+    "ctrl+p",
+    "esc",
+    "ctrl+g",
+    "5",
+    "esc",
+    "ctrl+g",
+    "6",
+    "type:search private reply",
+    "esc",
+    "esc",
+    "ctrl+k",
+    "type:spend overlay",
+    "enter",
+    "esc",
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "type:T4_LONG",
+    "enter",
+    "k to assistant message",
+    "k to failed step",
+    "k to tool group line",
+    "g newest",
+    "a approve once",
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "ctrl+g",
+    "5",
+    "type:history filter",
+    "enter",
+    "ctrl+k",
+    "type:coding run with diff",
+    "enter",
+    "esc",
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "ctrl+k",
+    "type:coding run with diff",
+    "enter",
+    "esc",
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "type:T4_STREAM",
+    "enter",
+    "ctrl+k",
+    "type:performance mode",
+    "enter",
+    "ctrl+g",
+    "5",
+    "esc",
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "type:T4_STREAM",
+    "enter",
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "type:T4_LONG performance",
+    "enter",
+    "a approve once",
+    "ctrl+k",
+    "type:quit",
+    "enter",
+    "ctrl+k",
+    "type:main chat",
+    "enter",
+    "type:T4_STREAM reduced",
+    "enter"
+  ],
+  "assertions": [
+    {
+      "passed": true,
+      "message": "coding run starts through the real daemon: 201 {'id': 'run-1797446027586-1', 'session_id': 'sess-2', 'bot_id': 'coding-bot', 'backend': 'opencode', 'state': 'running', 'terminal': False, 'prompt': 'Fix the planted bug in calculator.py.', 'model': 'proof-model', 'provider': 'proofcloud', 'created_at': '2026-12-16T18:33:47Z', 'started_at': '2026-12-16T18:33:47Z', 'ended_at': None, 'stop_reason': None, 'pending_approval_id': None, 'event_cursor': 6, 'cost': {'known': False, 'amount_usd': None, 'basis': 'unknown'}}"
+    },
+    {
+      "passed": true,
+      "message": "coding run completes: {'id': 'run-1797446027586-1', 'session_id': 'sess-2', 'bot_id': 'coding-bot', 'backend': 'opencode', 'state': 'completed', 'terminal': True, 'prompt': 'Fix the planted bug in calculator.py.', 'model': 'proof-model', 'provider': 'proofcloud', 'created_at': '2026-12-16T18:33:47Z', 'started_at': '2026-12-16T18:33:47Z', 'ended_at': '2026-12-16T18:33:47Z', 'stop_reason': 'end_turn', 'pending_approval_id': None, 'event_cursor': 22, 'cost': {'known': False, 'amount_usd': None, 'basis': 'unknown'}}"
+    },
+    {
+      "passed": true,
+      "message": "run detail carries a real S1.11 coding_diff artifact"
+    },
+    {
+      "passed": true,
+      "message": "S1.11 artifact carries calculator.py +1 -1"
+    },
+    {
+      "passed": true,
+      "message": "S1.11 artifact carries real hunks"
+    },
+    {
+      "passed": true,
+      "message": "coding run fixed the workspace file"
+    },
+    {
+      "passed": true,
+      "message": "daemon coding diff projection is applied: applied"
+    },
+    {
+      "passed": true,
+      "message": "sidebar shows the Private chat action with its key chip"
+    },
+    {
+      "passed": true,
+      "message": "private frame label present before send"
+    },
+    {
+      "passed": true,
+      "message": "model state names the model and cloud provider from GET /v1/private/model"
+    },
+    {
+      "passed": true,
+      "message": "warning names the provider before anything is sent"
+    },
+    {
+      "passed": true,
+      "message": "private composer and frame state nothing is saved"
+    },
+    {
+      "passed": true,
+      "message": "compact private warning carries label and unsaved hint"
+    },
+    {
+      "passed": true,
+      "message": "compact private warning lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "private run parks an approval through the approvals moment"
+    },
+    {
+      "passed": true,
+      "message": "private approval state keeps the dashed label"
+    },
+    {
+      "passed": true,
+      "message": "private approval compact frame holds 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "private finished state keeps the dashed label"
+    },
+    {
+      "passed": true,
+      "message": "private finished frame keeps the session transcript"
+    },
+    {
+      "passed": true,
+      "message": "private run wrote records under one private id: {'private-1797446033048-1'}"
+    },
+    {
+      "passed": true,
+      "message": "the only persisted private record is its budget.tick cost"
+    },
+    {
+      "passed": true,
+      "message": "private budget tick carries priced cost from the daemon"
+    },
+    {
+      "passed": true,
+      "message": "store never contains private 'T4_PRIVATE private salary question'"
+    },
+    {
+      "passed": true,
+      "message": "store never contains private 'PRIVATE-ECHO'"
+    },
+    {
+      "passed": true,
+      "message": "store never contains private 'private-secret.txt'"
+    },
+    {
+      "passed": true,
+      "message": "daemon private detail reports cost equal to the budget tick"
+    },
+    {
+      "passed": true,
+      "message": "a private run never appears in the channel runs list"
+    },
+    {
+      "passed": true,
+      "message": "closing private chat states nothing was saved"
+    },
+    {
+      "passed": true,
+      "message": "closed private screen leaves no 'T4_PRIVATE private salary question'"
+    },
+    {
+      "passed": true,
+      "message": "closed private screen leaves no 'PRIVATE-ECHO'"
+    },
+    {
+      "passed": true,
+      "message": "closed private screen leaves no 'private-1797446033048-1'"
+    },
+    {
+      "passed": true,
+      "message": "sidebar stays and the close notice names the private label"
+    },
+    {
+      "passed": true,
+      "message": "private run invoked the daemon provider proxy"
+    },
+    {
+      "passed": true,
+      "message": "switcher never lists the closed private chat"
+    },
+    {
+      "passed": true,
+      "message": "history names private exclusion"
+    },
+    {
+      "passed": true,
+      "message": "history never lists the closed private chat"
+    },
+    {
+      "passed": true,
+      "message": "search for private text returns no matches"
+    },
+    {
+      "passed": true,
+      "message": "search never surfaces private content"
+    },
+    {
+      "passed": true,
+      "message": "spend shows private rows as cost only"
+    },
+    {
+      "passed": true,
+      "message": "spend today matches the private budget tick ($0.0002)"
+    },
+    {
+      "passed": true,
+      "message": "spend never shows private content"
+    },
+    {
+      "passed": true,
+      "message": "long run parks an approval"
+    },
+    {
+      "passed": true,
+      "message": "compact frame shows the parked approval"
+    },
+    {
+      "passed": true,
+      "message": "compact approval frame lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "compact approval frame keeps status line and composer"
+    },
+    {
+      "passed": true,
+      "message": "failed step stays unfolded as a full card in compact"
+    },
+    {
+      "passed": true,
+      "message": "failed-step frame keeps chrome at 80x24"
+    },
+    {
+      "passed": true,
+      "message": "compact frame shows one tool group line"
+    },
+    {
+      "passed": true,
+      "message": "group line counts and icons:    \u25d0 4 tools \u00b7 \u22612 \u270e1 \u276f1 \u00b7 run $0.0002 \u00b7 duration unknown \u00b7 enter show"
+    },
+    {
+      "passed": true,
+      "message": "group line carries cost, duration and show key:    \u25d0 4 tools \u00b7 \u22612 \u270e1 \u276f1 \u00b7 run $0.0002 \u00b7 duration unknown \u00b7 enter show"
+    },
+    {
+      "passed": true,
+      "message": "approval is never hidden inside the group line"
+    },
+    {
+      "passed": true,
+      "message": "group frame keeps chrome at 80x24"
+    },
+    {
+      "passed": true,
+      "message": "finished compact frame lines stay within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "Screen 06 binds to the real S1.11 artifact"
+    },
+    {
+      "passed": true,
+      "message": "artifact file and hunks render"
+    },
+    {
+      "passed": true,
+      "message": "artifact hunk lines render"
+    },
+    {
+      "passed": true,
+      "message": "artifact present: gap note is gone"
+    },
+    {
+      "passed": true,
+      "message": "compact Screen 06 shows the artifact"
+    },
+    {
+      "passed": true,
+      "message": "compact Screen 06 stays within 80 columns"
+    },
+    {
+      "passed": true,
+      "message": "a run without an artifact states the absence plainly"
+    },
+    {
+      "passed": true,
+      "message": "default motion emits presence pulse frames while working"
+    },
+    {
+      "passed": true,
+      "message": "working state shown mid-stream"
+    },
+    {
+      "passed": true,
+      "message": "performance mode persists in tui-preferences"
+    },
+    {
+      "passed": true,
+      "message": "performance mode pages history instead of drawing every page"
+    },
+    {
+      "passed": true,
+      "message": "no pulse frames emitted when motion is stilled"
+    },
+    {
+      "passed": true,
+      "message": "performance mode turns compact density on even at 120x40"
+    },
+    {
+      "passed": true,
+      "message": "reduced motion shows a steady cursor"
+    },
+    {
+      "passed": true,
+      "message": "reduced motion uses static working glyph"
+    },
+    {
+      "passed": true,
+      "message": "reduced motion cursor never blinks away"
+    },
+    {
+      "passed": true,
+      "message": "reduced motion emits no pulse frames with performance mode off"
+    },
+    {
+      "passed": true,
+      "message": "no daemon, engine or TUI process is left running"
+    }
+  ],
+  "frames": {
+    "t4-01-private-warning-120x40.txt": "private warning before send",
+    "t4-02-private-warning-80x24.txt": "private warning at 80x24",
+    "t4-03-private-approval-120x40.txt": "private parked approval",
+    "t4-04-private-approval-80x24.txt": "private parked approval 80x24",
+    "t4-05-private-finished-120x40.txt": "private run completed",
+    "t4-06-private-closed-120x40.txt": "private chat closed",
+    "t4-07-spend-private-cost-120x40.txt": "spend shows private cost only",
+    "t4-08-long-run-120x40.txt": "long run parked approval 120x40",
+    "t4-09-long-run-approval-80x24.txt": "long run parked approval 80x24",
+    "t4-10-long-run-failed-80x24.txt": "failed step unfolded",
+    "t4-11-long-run-group-80x24.txt": "folded tool group line",
+    "t4-12-long-run-finished-80x24.txt": "long run finished compact",
+    "t4-13-coding-artifact-120x40.txt": "real S1.11 artifact Screen 06",
+    "t4-14-coding-artifact-80x24.txt": "real S1.11 artifact 80x24",
+    "t4-15-coding-absent-120x40.txt": "Screen 06 states absence plainly",
+    "t4-16-default-stream-mid-120x40.txt": "T4_STREAM mid-stream",
+    "t4-17-performance-mode-on-120x40.txt": "performance mode on",
+    "t4-18-performance-history-page-120x40.txt": "history pages in perf",
+    "t4-19-performance-stream-mid-120x40.txt": "T4_STREAM mid-stream",
+    "t4-20-performance-compact-density-120x40.txt": "compact density active in performance mode at 120x40",
+    "t4-21-reduced-motion-stream-120x40.txt": "reduced motion stream steady cursor"
+  },
+  "survivors": []
+}

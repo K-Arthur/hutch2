@@ -1,0 +1,23 @@
+ Hutch · main │ ◐ waiting on you               run $0.0002  ask  ctrl+b sidebar
+  Main chat · Started in Main chat · 2 runs in this chat · session live · r…
+   ◐ 4 tools · ≡2 ✎1 ❯1 · run $0.0002 · duration unknown · enter show
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  ✕ ❯ shell                                                         failed   │
+  failed in proof                                                            │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+   ● Hutch  Long run working.▌
+
+
+
+
+
+
+
+
+
+  ◐ Hutch is waiting on you                                           esc stop
+  ! approval parked · waiting on you
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ ● Hutch is working · you can type ahead                                  │
+  │ enter send shift+enter newline ctrl+k commands / actions esc stop        │
+  ╰──────────────────────────────────────────────────────────────────────────╯

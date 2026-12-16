@@ -2,10 +2,16 @@ use super::*;
 use crate::events::AppEvent;
 
 mod setup;
+mod shell;
 mod sse;
+mod t4;
 
 impl App {
     pub fn update(&mut self, event: AppEvent) {
+        if self.defer_stream_event(&event) {
+            return;
+        }
+        self.flush_stream_before(&event);
         self.dispatch(event);
         self.maybe_send_queued();
         self.dirty = true;
@@ -35,7 +41,7 @@ impl App {
                     self.set_notice(format!("run detail unavailable: {}", problem.text()))
                 }
             },
-            AppEvent::RunDetail { run_id, result } => self.apply_run_detail_event(run_id, result),
+            AppEvent::RunDetail { run_id, result } => self.route_run_detail(run_id, result),
             AppEvent::Details(results) => self.apply_details(results),
             AppEvent::Approvals(result) => self.apply_approvals(result),
             AppEvent::ApprovalDecided {
@@ -52,6 +58,8 @@ impl App {
             AppEvent::Digest(result) => self.apply_digest(result),
             AppEvent::DaemonStarted(result) => self.apply_daemon_started(result),
             AppEvent::RunCreated(result) => self.apply_run_created(result),
+            AppEvent::PrivateModel(result) => self.apply_private_model(result),
+            AppEvent::PrivateRunCreated(result) => self.apply_private_run_created(result),
             AppEvent::RunCancelled(result) => self.apply_run_cancelled(result),
             AppEvent::BotRenamed(result) => self.apply_bot_renamed(result),
             AppEvent::BotModelUpdated(result) => self.apply_bot_model_updated(result),
@@ -61,101 +69,9 @@ impl App {
             AppEvent::LocalConnected(result) => self.apply_local_connected(result),
             AppEvent::WorkspaceSet(result) => self.apply_workspace_set(result),
             AppEvent::MainBotCreated(result) => self.apply_main_bot_created(result),
-            AppEvent::SseRecord(value) => self.apply_sse_record(&value),
-            AppEvent::SseState(value) => self.apply_sse_state(&value),
+            AppEvent::SseRecord(value) => self.route_sse_record(&value),
+            AppEvent::SseState(value) => self.route_sse_state(&value),
             AppEvent::SseError { run_id, message } => self.apply_sse_error(run_id, message),
-        }
-    }
-
-    fn apply_spend_result(&mut self, result: Result<SpendSummary, crate::model::Problem>) {
-        match result {
-            Ok(spend) => {
-                self.spend = Some(spend);
-                self.spend_error = None;
-            }
-            Err(problem) => self.spend_error = Some(problem.text()),
-        }
-    }
-
-    fn apply_default_bot(&mut self, result: Result<BotView, crate::model::Problem>) {
-        match result {
-            Ok(bot) => {
-                if bot.id == "default" || self.main_bot.is_none() {
-                    self.main_bot = Some(bot);
-                }
-                self.bots_error = None;
-            }
-            Err(problem) => self.bots_error = Some(problem.text()),
-        }
-    }
-
-    fn apply_bots(&mut self, result: Result<Vec<BotView>, crate::model::Problem>) {
-        match result {
-            Ok(bots) => {
-                if let Some(default) = bots.iter().find(|bot| bot.id == "default") {
-                    self.main_bot = Some(default.clone());
-                }
-                self.bots = bots;
-                self.bots_error = None;
-                if self.screen == Screen::Models {
-                    self.refresh_models();
-                }
-                if self.screen == Screen::Routines {
-                    self.refresh_routines_view();
-                }
-                if self.screen == Screen::Providers {
-                    self.refresh_providers_view();
-                }
-            }
-            Err(problem) => self.bots_error = Some(problem.text()),
-        }
-    }
-
-    fn apply_providers(&mut self, result: Result<ProviderKeys, crate::model::Problem>) {
-        match result {
-            Ok(providers) => {
-                self.providers = Some(providers);
-                self.providers_error = None;
-                if self.screen == Screen::Providers {
-                    self.refresh_providers_view();
-                }
-            }
-            Err(problem) => self.providers_error = Some(problem.text()),
-        }
-    }
-
-    fn apply_status(&mut self, result: Result<DaemonStatus, crate::model::Problem>) {
-        match result {
-            Ok(status) => {
-                self.channel_connected = true;
-                self.channel_error = None;
-                let running = status.is_running();
-                self.status = Some(status);
-                if running && self.screen == Screen::Start && self.focus == Focus::StartAction {
-                    self.focus = Focus::Composer;
-                }
-            }
-            Err(problem) => {
-                self.channel_connected = false;
-                self.status = None;
-                self.channel_error = Some(problem.text());
-            }
-        }
-    }
-
-    fn apply_daemon_started(&mut self, result: Result<DaemonStatus, crate::model::Problem>) {
-        self.daemon_starting = false;
-        match result {
-            Ok(status) => {
-                self.channel_connected = true;
-                self.channel_error = None;
-                self.status = Some(status.clone());
-                if status.is_running() && self.focus == Focus::StartAction {
-                    self.focus = Focus::Composer;
-                }
-                self.notice = None;
-            }
-            Err(problem) => self.set_notice(format!("start failed: {}", problem.text())),
         }
     }
 
@@ -202,6 +118,11 @@ impl App {
     }
 
     fn apply_run_cancelled(&mut self, result: Result<RunSummary, crate::model::Problem>) {
+        if let Ok(run) = &result
+            && self.apply_private_run_cancelled(run)
+        {
+            return;
+        }
         match result {
             Ok(run) => {
                 self.cancel_requested = false;

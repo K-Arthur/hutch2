@@ -15,11 +15,13 @@ use crate::sse::{SseEvent, open_run_stream, pump_events};
 use crate::work::approval::ApprovalView;
 
 mod poll;
+mod private;
 
 use poll::{
     WorkerState, poll_tick, refresh_all, refresh_approvals, refresh_rules, refresh_setup_state,
     refresh_spend, refresh_work,
 };
+use private::handle_private_command;
 
 pub fn spawn_worker(client: DaemonClient, tx: Sender<AppEvent>) -> Sender<WorkerCommand> {
     let (command_tx, command_rx) = mpsc::channel();
@@ -53,7 +55,9 @@ fn handle_command(
     work: &mut WorkerState,
     command: WorkerCommand,
 ) {
-    if handle_setup_command(client, tx, work, &command) {
+    if handle_setup_command(client, tx, work, &command)
+        || handle_private_command(client, tx, work, &command)
+    {
         return;
     }
     match command {

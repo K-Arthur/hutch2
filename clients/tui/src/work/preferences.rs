@@ -8,17 +8,7 @@ pub fn preferences_path(app_data: &Path) -> PathBuf {
 }
 
 pub fn load_theme(app_data: &Path) -> Result<Option<String>, String> {
-    if app_data.as_os_str().is_empty() {
-        return Ok(None);
-    }
-    let path = preferences_path(app_data);
-    let text = match fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(format!("read {}: {error}", path.display())),
-    };
-    let value: Value =
-        serde_json::from_str(&text).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let value = read_document(app_data)?;
     let theme = value
         .get("theme")
         .and_then(Value::as_str)
@@ -29,12 +19,32 @@ pub fn load_theme(app_data: &Path) -> Result<Option<String>, String> {
 }
 
 pub fn save_theme(app_data: &Path, name: &str) -> Result<(), String> {
+    write_field(app_data, "theme", Value::String(name.to_string()))
+}
+
+pub fn load_performance_mode(app_data: &Path) -> Result<Option<bool>, String> {
+    let value = read_document(app_data)?;
+    Ok(value.get("performance_mode").and_then(Value::as_bool))
+}
+
+pub fn save_performance_mode(app_data: &Path, on: bool) -> Result<(), String> {
+    write_field(app_data, "performance_mode", Value::Bool(on))
+}
+
+fn read_document(app_data: &Path) -> Result<Map<String, Value>, String> {
+    if app_data.as_os_str().is_empty() {
+        return Ok(Map::new());
+    }
+    existing_document(&preferences_path(app_data))
+}
+
+fn write_field(app_data: &Path, key: &str, value: Value) -> Result<(), String> {
     if app_data.as_os_str().is_empty() {
         return Ok(());
     }
     let path = preferences_path(app_data);
     let mut document = existing_document(&path)?;
-    document.insert("theme".to_string(), Value::String(name.to_string()));
+    document.insert(key.to_string(), value);
     let text = serde_json::to_string_pretty(&Value::Object(document))
         .map_err(|error| format!("encode TUI preferences: {error}"))?;
     let parent = path
@@ -82,6 +92,22 @@ mod tests {
         fs::write(preferences_path(&base), "not json").expect("write");
         assert!(load_theme(&base).is_err());
         assert!(save_theme(&base, "Nord").is_err());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn performance_mode_round_trips_without_losing_the_theme() {
+        let base =
+            std::env::temp_dir().join(format!("hutch-tui-prefs-perf-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        assert_eq!(load_performance_mode(&base), Ok(None));
+        save_theme(&base, "Nord").expect("theme");
+        save_performance_mode(&base, true).expect("save");
+        assert_eq!(load_performance_mode(&base), Ok(Some(true)));
+        assert_eq!(load_theme(&base), Ok(Some("Nord".to_string())));
+        save_performance_mode(&base, false).expect("save");
+        assert_eq!(load_performance_mode(&base), Ok(Some(false)));
+        assert_eq!(load_theme(&base), Ok(Some("Nord".to_string())));
         let _ = fs::remove_dir_all(&base);
     }
 }

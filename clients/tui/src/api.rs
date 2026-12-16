@@ -9,6 +9,7 @@ use crate::model::{
     BotView, CapsView, ConnectResult, DaemonStatus, Problem, ProviderKeys, RunDetail, RunSummary,
     SetupView, SpendSummary, WorkspaceResult,
 };
+use crate::work::private::PrivateModelView;
 
 static ACTION_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -82,6 +83,43 @@ pub fn shutdown_daemon(client: &DaemonClient) -> Result<(), Problem> {
 pub fn start_run(client: &DaemonClient, prompt: &str, bot_id: &str) -> Result<RunSummary, Problem> {
     let body = json!({ "prompt": prompt, "bot_id": bot_id });
     decode(client.post("/v1/runs", Some(&body), Duration::from_secs(20))?)
+}
+
+pub fn fetch_private_model(
+    client: &DaemonClient,
+    bot_id: &str,
+) -> Result<PrivateModelView, Problem> {
+    let path = format!("/v1/private/model?bot_id={}", encode_query(bot_id));
+    decode(client.get(&path, Duration::from_secs(3))?)
+}
+
+pub fn start_private_run(
+    client: &DaemonClient,
+    prompt: &str,
+    bot_id: &str,
+    provider: &str,
+    model: &str,
+) -> Result<RunSummary, Problem> {
+    let body = json!({
+        "prompt": prompt,
+        "bot_id": bot_id,
+        "private": true,
+        "provider": provider,
+        "model_override": model,
+    });
+    decode(client.post("/v1/runs", Some(&body), Duration::from_secs(20))?)
+}
+
+fn encode_query(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
 }
 
 pub fn cancel_run(client: &DaemonClient, run_id: &str) -> Result<RunSummary, Problem> {

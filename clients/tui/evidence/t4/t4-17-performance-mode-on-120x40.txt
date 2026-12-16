@@ -1,0 +1,40 @@
+ Hutch · main │ proof-model · proofcloud         ✓ completed · run 2  run cost unknown today $0.00 posture ask daemon ●
+ > Main chat                 │  Main chat · Started in Main chat · 3 runs in this chat · session live · run 2 compl…
+   Private chat ctrl+shift+p │   You  18:34  T4_STREAM
+                             │   ✓ Hutch  T4CHUNK1 T4CHUNK2 T4CHUNK3 T4CHUNK4 T4CHUNK5 T4CHUNK6 T4CHUNK7 T4CHUNK8
+ MAIN                        │
+ · completed                 │
+ BOTS                        │
+ ✓ Coding bot            done│
+ ✓ Hutch                 done│
+ CHATS                       │
+ · Main chat                 │
+   Job · Fix the planted bug…│
+   Job · Seed job chat 12    │
+   Job · Seed job chat 11    │
+ THIS CHAT                   │
+ model proof-model           │
+ provider proofcloud         │
+ today $0.00                 │
+ workspace                   │
+ /tmp/hutch-t4-workspace-1689│
+ 517-1797446027126           │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ! Performance mode: on
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

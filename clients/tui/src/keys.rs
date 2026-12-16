@@ -43,6 +43,7 @@ pub const GLOBAL: &[KeyEntry] = &[
     entry("ctrl+k", "command palette"),
     entry("ctrl+p", "switch chat or bot"),
     entry("ctrl+n", "new chat"),
+    entry("ctrl+e", "switch density: full or compact"),
     entry("ctrl+b", "toggle sidebar"),
     entry("ctrl+g", "go to a section"),
     entry("ctrl+.", "spend overlay"),
@@ -59,6 +60,7 @@ pub const GLOBAL_QUESTION: &[KeyEntry] = &[
     entry("ctrl+k", "command palette"),
     entry("ctrl+p", "switch chat or bot"),
     entry("ctrl+n", "new chat"),
+    entry("ctrl+e", "switch density: full or compact"),
     entry("ctrl+b", "toggle sidebar"),
     entry("ctrl+g", "go to a section"),
     entry("ctrl+.", "spend overlay"),
@@ -76,7 +78,6 @@ pub const COMPOSER: &[KeyEntry] = &[
     entry("shift+enter / ctrl+j", "new line"),
     entry("/", "actions list when the composer is empty"),
     entry("up / down", "recall earlier messages when empty"),
-    entry("ctrl+e", "expand the composer"),
     entry("esc", "stop the running run; else clear the composer"),
 ];
 
@@ -188,6 +189,20 @@ pub const CODING: &[KeyEntry] = &[
     entry("enter / o", "open the full diff"),
     entry("r", "open run detail and receipts"),
     entry("esc", "back"),
+];
+
+pub const PRIVATE: &[KeyEntry] = &[
+    entry("enter", "send the private message"),
+    entry("ctrl+w / esc", "close the private chat; nothing is saved"),
+    entry("tab", "move between composer and stream"),
+    entry(
+        "a / c / d",
+        "approve once, approve class, deny a parked approval",
+    ),
+    entry(
+        "v / r",
+        "view the record; receipts are not kept for private runs",
+    ),
 ];
 
 pub const FEED: &[KeyEntry] = &[
@@ -322,6 +337,7 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         Screen::Providers => Some(("Providers", PROVIDERS)),
         Screen::Routines => Some(("Routines", ROUTINES)),
         Screen::Files => Some(("Files", FILES)),
+        Screen::PrivateChat => Some(("Private chat", PRIVATE)),
         _ => None,
     };
     if let Some((title, entries)) = section {

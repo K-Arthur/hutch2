@@ -3,6 +3,7 @@ use crate::glyphs::{daemon_glyph, run_glyph, run_word};
 use crate::model::RunSummary;
 use crate::theme::Role;
 use crate::work::chats::Chat;
+use crate::work::motion::presence_cycle_char;
 use crate::work::presence::{Presence, presence_from_state};
 
 pub fn presence_glyph(unicode: bool, presence: Presence) -> char {
@@ -13,6 +14,19 @@ pub fn presence_glyph(unicode: bool, presence: Presence) -> char {
         Presence::Done => run_glyph("completed", unicode),
         Presence::Failed => run_glyph("failed", unicode),
     }
+}
+
+pub fn presence_glyph_for(app: &App, presence: Presence) -> char {
+    if presence == Presence::Working
+        && let Some(ch) = presence_cycle_char(app.unicode, app.motion_active(), app.motion_time_ms)
+    {
+        return ch;
+    }
+    presence_glyph(app.unicode, presence)
+}
+
+pub fn presence_label_for(app: &App, presence: Presence) -> String {
+    format!("{} {}", presence_glyph_for(app, presence), presence.word())
 }
 
 pub fn presence_role(presence: Presence) -> Role {

@@ -1,0 +1,40 @@
+ Hutch · main │ proof-model · proofcloud         ◐ waiting on you · run 4  run $0.0002 today $0.00 posture ask daemon ●
+ > Main chat                 │  Main chat · Started in Main chat · 5 runs in this chat · session live · run 4 waiti…
+   Private chat ctrl+shift+p │   You  18:34  T4_LONG
+                             │   ◐ 4 tools · ≡2 read ✎1 write ❯1 shell · run $0.0002 · duration unknown · enter show
+ MAIN                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ · waiting on you            │  ✕ ❯ shell                                                                   failed   │
+ BOTS                        │  failed in proof                                                                      │
+ ✓ Coding bot            done│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ◐ Hutch       waiting on you│   ● Hutch  Long run working.▌
+ CHATS                       │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ · Main chat                 │  ⧗ WAITING ON YOU  approval 11 · expires in 01:58                                     │
+   Job · Fix the planted bug…│  Write parked-notes.txt                                                               │
+   Job · Seed job chat 12    │  class write · scope path parked-notes.txt · tool write_file · expiry Dec 16          │
+   Job · Seed job chat 11    │  record: path: parked-notes.txt                                                       │
+ THIS CHAT                   │  Why: park_new_consequential_action — write on an allowlisted path still needs        │
+ model proof-model           │  approval                                                                             │
+ provider proofcloud         │  Cost so far $0.0002 · requested 18:34 · expiry Dec 16                                │
+ today $0.00                 │  policy record: policy.decision · run seq 16 · store #110 · policy                    │
+ workspace                   │  request record: approval.requested · run seq 18 · store #112 · policy                │
+ /tmp/hutch-t4-workspace-1689│  Recommendation: Hutch recommends approve class: low-risk write, cost so far          │
+ 517-1797446027126           │  $0.0002 is known, and a class rule is permitted.                                     │
+                             │  a approve once  c approve class  d deny  v view record  r receipts  esc leave        │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ◐ Hutch is waiting on you                                                     esc stop
+                             │  ! approval parked · waiting on you
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ● Hutch is working · you can type ahead                                            │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

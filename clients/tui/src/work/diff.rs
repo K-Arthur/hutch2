@@ -58,6 +58,8 @@ pub struct DiffView {
     pub run_id: String,
     pub entries: Vec<ChangeEntry>,
     pub artifact_available: bool,
+    pub artifact_id: Option<String>,
+    pub artifact_state: Option<String>,
     pub note: String,
 }
 
@@ -87,6 +89,24 @@ pub fn is_change_tool(tool_name: &str, raw_input: &Value) -> bool {
 }
 
 pub fn build_diff(detail: &RunDetail, approvals: &[ApprovalView]) -> DiffView {
+    if let Some(artifact) = artifact::artifact_from_detail(detail) {
+        let note = format!(
+            "S1.11 diff artifact {} · state {}",
+            artifact.id, artifact.state
+        );
+        return artifact::finish_view(&detail.run.id, artifact, note);
+    }
+    DiffView {
+        run_id: detail.run.id.clone(),
+        entries: record_entries(detail, approvals),
+        artifact_available: false,
+        artifact_id: None,
+        artifact_state: None,
+        note: DIFF_GAP_NOTE.to_string(),
+    }
+}
+
+fn record_entries(detail: &RunDetail, approvals: &[ApprovalView]) -> Vec<ChangeEntry> {
     let receipts = receipts_in(detail);
     let mut entries = Vec::new();
     for event in &detail.events {
@@ -114,31 +134,49 @@ pub fn build_diff(detail: &RunDetail, approvals: &[ApprovalView]) -> DiffView {
             .iter()
             .find(|join| join.tool_call_id == tool_call_id);
         let receipt = find_receipt(&receipts, detail, join, &tool_call_id);
-        let approval_id = join
-            .and_then(|join| join.approval.as_ref().map(|item| item.approval_id.clone()))
-            .or_else(|| receipt.as_ref().and_then(|item| item.approval_id.clone()));
-        let path = change_path(raw, receipt.as_ref(), tool_name);
-        let (lines, additions, deletions) = change_lines(raw, receipt.as_ref(), tool_name, &path);
-        entries.push(ChangeEntry {
-            path,
-            tool: tool_name.to_string(),
+        entries.push(record_entry(
+            event,
+            detail,
+            approvals,
+            join,
+            receipt,
+            raw,
+            tool_name,
             tool_call_id,
-            state: step_state(join, detail, receipt.as_ref()),
-            approval: approval_label(&approval_id, approvals, join),
-            additions,
-            deletions,
-            lines,
-            trace: receipt
-                .as_ref()
-                .map(|receipt| receipt.trace.clone())
-                .or_else(|| Some(TraceRef::from_event(event))),
-        });
+        ));
     }
-    DiffView {
-        run_id: detail.run.id.clone(),
-        entries,
-        artifact_available: false,
-        note: DIFF_GAP_NOTE.to_string(),
+    entries
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_entry(
+    event: &Value,
+    detail: &RunDetail,
+    approvals: &[ApprovalView],
+    join: Option<&crate::model::ToolCallJoin>,
+    receipt: Option<ReceiptView>,
+    raw: &Value,
+    tool_name: &str,
+    tool_call_id: String,
+) -> ChangeEntry {
+    let approval_id = join
+        .and_then(|join| join.approval.as_ref().map(|item| item.approval_id.clone()))
+        .or_else(|| receipt.as_ref().and_then(|item| item.approval_id.clone()));
+    let path = change_path(raw, receipt.as_ref(), tool_name);
+    let (lines, additions, deletions) = change_lines(raw, receipt.as_ref(), tool_name, &path);
+    ChangeEntry {
+        path,
+        tool: tool_name.to_string(),
+        tool_call_id,
+        state: step_state(join, detail, receipt.as_ref()),
+        approval: approval_label(&approval_id, approvals, join),
+        additions,
+        deletions,
+        lines,
+        trace: receipt
+            .as_ref()
+            .map(|receipt| receipt.trace.clone())
+            .or_else(|| Some(TraceRef::from_event(event))),
     }
 }
 
@@ -256,6 +294,7 @@ fn step_state(
     }
 }
 
+mod artifact;
 mod lines;
 
 use lines::{change_lines, change_path};

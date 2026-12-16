@@ -1,0 +1,40 @@
+ Hutch · main │ proof-model · proofcloud      ✓ completed · run main  run cost unknown today $0.00 posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Private chat ctrl+shift+p │  │Main chat                                                                      Hutch│
+                             │  │Started in Main chat · 1 run in this chat · session live · run main completed       │
+ MAIN                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ · completed                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ BOTS             ╭──────────────────────────────────────────────────────────────────────────────────╮               │
+ ✓ Coding bot     │ Spend · today                                                                    │               │
+ ✓ Hutch          │ Today: $0.0002 · day cap not set                                                 │───────────────╯
+ CHATS            │ Per run · from run detail budget.tick records                                    │───────────────╮
+ · Main chat      │ 1 coding-bot · completed · Fix the planted bug in … · not recorded               │               │
+   Job · Fix the p│ 12 helper · completed · Seed job chat 12 · not recorded                          │               │
+   Job · Seed job │ 11 helper · completed · Seed job chat 11 · not recorded                          │───────────────╯
+   Job · Seed job │ 10 helper · completed · Seed job chat 10 · not recorded                          │
+ THIS CHAT        │ 09 helper · completed · Seed job chat 09 · not recorded                          │
+ model proof-model│ 08 helper · completed · Seed job chat 08 · not recorded                          │
+ provider proofclo│ 07 helper · completed · Seed job chat 07 · not recorded                          │
+ today $0.00      │ 06 helper · completed · Seed job chat 06 · not recorded                          │
+ workspace        │ 05 helper · completed · Seed job chat 05 · not recorded                          │
+ /tmp/hutch-t4-wor│ 04 helper · completed · Seed job chat 04 · not recorded                          │
+ 517-1797446027126│ 03 helper · completed · Seed job chat 03 · not recorded                          │
+                  │ 02 helper · completed · Seed job chat 02 · not recorded                          │
+                  │ 01 helper · completed · Seed job chat 01 · not recorded                          │
+                  │ main default · completed · Seed main chat run · not recorded                     │
+                  │ Private runs · cost only (from budget.tick, no content)                          │
+                  │ 1 default · cost only · private · not saved · $0.0002                    $0.0002 │
+                  │ Unpriced runs: 14 · shown as unknown                                             │
+                  │ Per-run cap: not set   e edit                                                    │
+                  │ Per-day cap: not set · $0.0002 used   e edit                                     │
+                  │ Computed from run detail records + /v1/policy/caps at read time. Unpriced runs   │
+                  │ are never shown as $0.00.                                                        │
+                  │ e edit caps  j/k scroll  esc close                                               │
+                  │                                                                                  │
+                  ╰──────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │

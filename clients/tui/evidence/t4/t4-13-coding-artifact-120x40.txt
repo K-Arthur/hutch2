@@ -1,0 +1,40 @@
+ Hutch · main │ proof-model · proofcloud         ✓ completed · run 1  run cost unknown today $0.00 posture ask daemon ●
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Private chat ctrl+shift+p │  │ You  1 · coding run 1 · completed                                                  │
+                             │  │ Fix the planted bug in calculator.py.                                              │
+ MAIN                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ · completed                 │
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Coding bot            done│  │ Tool cards · state order · 1 step(s)  run 1                                        │
+ ✓ Hutch                 done│  │ ✓ ± edit  done                                                                     │
+ CHATS                       │  │   applied · tool.executed · run seq 11 · store #39 · opencode                      │
+   Main chat                 │  │                                                                                    │
+ · Job · Fix the planted bug…│  │                                                                                    │
+   Job · Seed job chat 12    │  │                                                                                    │
+   Job · Seed job chat 11    │  │                                                                                    │
+ THIS CHAT                   │  │                                                                                    │
+ model proof-model           │  │                                                                                    │
+ provider proofcloud         │  │                                                                                    │
+ today $0.00                 │  │                                                                                    │
+ workspace                   │  │                                                                                    │
+ /tmp/hutch-t4-workspace-1689│  │                                                                                    │
+ 517-1797446027126           │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ Diff · S1.11 artifact  enter full diff                                             │
+                             │  │ S1.11 diff artifact diff-run-1797446027586-1 · state applied · 1 file(s)           │
+                             │  │ calculator.py · applied · approval hutch-approval-1797446027628-3 ± coding_diff ·… │
+                             │  │ -1 · hutch:coding artifact · store #45 · hutch:coding                              │
+                             │  │ · @@ -1,5 +1,5 @@                                                                  │
+                             │  │   def add(a, b):                                                                   │
+                             │  │ -     return a - b                                                                 │
+                             │  │ +     return a + b                                                                 │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │   def multiply(a, b):                                                              │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● daemon running            │  j/k scroll diff  enter full diff  esc back to chat  ctrl+. spend

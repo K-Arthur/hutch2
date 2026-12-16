@@ -1,7 +1,5 @@
 use std::collections::HashSet;
 
-use crate::api;
-use crate::api_work;
 use crate::app::{App, Focus, Overlay, Screen};
 use crate::model::{Problem, RunDetail};
 use crate::work::approval::ApprovalView;
@@ -38,10 +36,15 @@ impl App {
                     .filter(|approval| approval.is_decidable(now))
                     .map(|approval| approval.id.clone())
                     .collect();
+                for id in &newly_pending {
+                    self.record_approval_attention(id);
+                }
                 self.work.refusals.retain(|id, _| pending.contains(id));
                 self.work.inflight.retain(|id, _| pending.contains(id));
+                self.approval_attention.retain(|id, _| pending.contains(id));
                 self.clamp_batch_selected();
                 self.focus_new_pending(&newly_pending);
+                self.focus_new_private_pending(&newly_pending);
             }
             Err(problem) => self.work.approvals_error = Some(problem.text()),
         }
@@ -69,6 +72,28 @@ impl App {
             } else {
                 self.set_notice("approval parked · waiting on you");
             }
+        }
+    }
+
+    fn focus_new_private_pending(&mut self, newly_pending: &[String]) {
+        if self.screen != crate::app::Screen::PrivateChat
+            || self.overlay != Overlay::None
+            || self.focus != Focus::Composer
+        {
+            return;
+        }
+        let Some(run_id) = self.private.run_id().map(str::to_string) else {
+            return;
+        };
+        let target = newly_pending.iter().rev().find(|id| {
+            self.work.approvals.iter().any(|approval| {
+                &approval.id == *id && approval.run_id == run_id && approval.state == "pending"
+            })
+        });
+        if let Some(id) = target
+            && self.focus_private_approval(id)
+        {
+            self.set_notice("approval parked · waiting on you · content drops when the run ends");
         }
     }
 
@@ -112,7 +137,9 @@ impl App {
             Err(problem) => {
                 if matches!(
                     problem.code.as_str(),
-                    "denied_barred_class" | "denied_send_not_reply"
+                    "denied_barred_class"
+                        | "denied_send_not_reply"
+                        | "private_approval_class_not_supported"
                 ) {
                     self.work.refusals.insert(
                         approval_id.clone(),
@@ -225,6 +252,10 @@ impl App {
 
     pub(crate) fn apply_details(&mut self, results: Vec<(String, Result<RunDetail, Problem>)>) {
         for (run_id, result) in results {
+            if self.private.run_id() == Some(run_id.as_str()) {
+                self.apply_private_detail(run_id, result);
+                continue;
+            }
             match result {
                 Ok(detail) => self.store_detail_snapshot(detail),
                 Err(problem) => {
@@ -246,6 +277,10 @@ impl App {
 
     fn store_detail_snapshot(&mut self, detail: RunDetail) {
         let run_id = detail.run.id.clone();
+        if self.private.run_id() == Some(run_id.as_str()) {
+            self.apply_private_detail(run_id, Ok(detail));
+            return;
+        }
         self.work.details.insert(run_id.clone(), detail.clone());
         self.work.detail_errors.remove(&run_id);
         if self
@@ -289,12 +324,7 @@ impl App {
     }
 
     pub fn refresh_spend_snapshot(&mut self) {
-        let summary = api_work::spend_summary(
-            &self.runs,
-            &self.work.details,
-            self.caps.as_ref(),
-            &api::today_utc(),
-        );
+        let summary = self.spend_summary_from_store();
         self.spend = Some(summary);
         self.spend_error = None;
     }

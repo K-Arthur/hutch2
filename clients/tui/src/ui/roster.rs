@@ -5,7 +5,7 @@ use crate::theme::Role;
 use crate::ui::botface;
 use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
-use crate::ui::status::{presence_label, presence_role};
+use crate::ui::status::{presence_label_for, presence_role};
 use crate::ui::text::push_wrapped;
 
 const HINTS: [(&str, &str); 4] = [
@@ -237,7 +237,7 @@ fn bot_name_line(
     selected: bool,
     width: usize,
 ) -> Line {
-    let state = presence_label(app.unicode, presence);
+    let state = presence_label_for(app, presence);
     let mut name_line = Line::new();
     push_span(
         &mut name_line,

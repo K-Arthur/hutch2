@@ -30,6 +30,7 @@ pub(super) struct WorkerState {
     last_rules_error: Option<String>,
     last_runs: Option<Vec<RunSummary>>,
     last_runs_error: Option<String>,
+    pub(super) tracked_private: Option<String>,
     detail_markers: BTreeMap<String, (u32, String, bool, Option<String>)>,
     next_poll: Instant,
     next_runs: Instant,
@@ -51,6 +52,7 @@ impl WorkerState {
             last_rules_error: None,
             last_runs: None,
             last_runs_error: None,
+            tracked_private: None,
             detail_markers: BTreeMap::new(),
             next_poll: now + POLL_INTERVAL,
             next_runs: now,
@@ -220,6 +222,9 @@ fn detail_ids(work: &WorkerState) -> Vec<String> {
                 ids.insert(approval.run_id.clone());
             }
         }
+    }
+    if let Some(private_id) = work.tracked_private.as_ref() {
+        ids.insert(private_id.clone());
     }
     ids.into_iter().collect()
 }

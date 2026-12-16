@@ -1,0 +1,23 @@
+ Hutch · main │ ✓ completed                    run $0.0002  ask  ctrl+b sidebar
+  Main chat · Started in Main chat · 2 runs in this chat · session live · r…
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  ✓ EXECUTED ONCE  approval 8 · decided 18:34                                │
+  Write parked-notes.txt                                                     │
+  class write · scope path parked-notes.txt · tool write_file · expiry       │
+  Dec 16                                                                     │
+  record: path: parked-notes.txt                                             │
+  Why: park_new_consequential_action — write on an allowlisted path still    │
+  needs approval                                                             │
+  Cost so far $0.0002 · requested 18:34 · expiry Dec 16                      │
+  policy record: policy.decision · run seq 16 · store #67 · policy           │
+  request record: approval.requested · run seq 18 · store #69 · policy       │
+  Outcome: executed once · receipt receipt-call-long-park · tool.executed    │
+  · run seq 21 · store #72 · acp · executed                                  │
+  v view record  r receipts  esc leave                                       │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ > Ask Hutch, or give a bot a job…                                        │
+  │ enter send shift+enter newline ctrl+k commands / actions esc stop        │
+  ╰──────────────────────────────────────────────────────────────────────────╯

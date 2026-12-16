@@ -1,0 +1,40 @@
+ Hutch · Private, not saved │ proof-model · Proof C…  ✓ completed · run 1  run $0.0002 today $0.00 posture ask daemon ●
+ > Main chat                 │ ┌┄ Private, not saved ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+   Private chat ctrl+shift+p │ ┆ model proof-model · Proof Cloud · cloud · not private from Proof Cloud               ┆
+                             │ ┆ ╭──────────────────────────────────────────────────────────────────────────────────╮ ┆
+ MAIN                        │ ┆ You  18:33                                                                         │ ┆
+ · completed                 │ ┆ T4_PRIVATE private salary question                                                 │ ┆
+ BOTS                        │ ┆ ╰──────────────────────────────────────────────────────────────────────────────────╯ ┆
+ ✓ Coding bot            done│ ┆ ╭──────────────────────────────────────────────────────────────────────────────────╮ ┆
+ ✓ Hutch                 done│ ┆ ✓ Hutch                                                                            │ ┆
+ CHATS                       │ ┆ PRIVATE-ECHO one PRIVATE-ECHO two                                                  │ ┆
+ · Main chat                 │ ┆ ╰──────────────────────────────────────────────────────────────────────────────────╯ ┆
+   Job · Fix the planted bug…│ ┆                                                                                      ┆
+   Job · Seed job chat 12    │ ┆                                                                                      ┆
+   Job · Seed job chat 11    │ ┆                                                                                      ┆
+ THIS CHAT                   │ ┆                                                                                      ┆
+ model proof-model           │ ┆                                                                                      ┆
+ provider proofcloud         │ ┆                                                                                      ┆
+ today $0.00                 │ ┆                                                                                      ┆
+ workspace                   │ ┆                                                                                      ┆
+ /tmp/hutch-t4-workspace-1689│ ┆                                                                                      ┆
+ 517-1797446027126           │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆                                                                                      ┆
+                             │ ┆ ✓ Hutch is completed · Private, not saved                                            ┆
+                             │ ┆ ┌┄ private · not saved ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ┆
+                             │ ┆ ┆ > Private message… (not saved)                                                   ┆ ┆
+                             │ ┆ ┆ nothing typed here is saved  enter send  ctrl+w close  esc close                 ┆ ┆
+                             │ ┆ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ┆
+ ● daemon running            │ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘

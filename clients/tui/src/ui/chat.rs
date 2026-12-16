@@ -25,10 +25,17 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if main_w < 8 {
         return;
     }
-    render_main(buffer, app, main_x, main_w, height);
+    render_main(buffer, app, main_x, main_w, height, compact);
 }
 
-fn render_main(buffer: &mut CellBuffer, app: &App, main_x: usize, main_w: usize, height: usize) {
+fn render_main(
+    buffer: &mut CellBuffer,
+    app: &App,
+    main_x: usize,
+    main_w: usize,
+    height: usize,
+    compact_layout: bool,
+) {
     let composer_w = main_w.saturating_sub(4);
     let composer_h = composer_height(app, composer_w);
     let composer_y = height.saturating_sub(1 + composer_h);
@@ -43,19 +50,21 @@ fn render_main(buffer: &mut CellBuffer, app: &App, main_x: usize, main_w: usize,
     let indicator_y = avail_bottom.saturating_sub(indicator_h);
     let content_x = main_x + 2;
     let content_w = main_w.saturating_sub(4);
-    let mut y = 1usize;
-    if content_w >= 20 {
-        let header_h = conversation::render(buffer, app, content_x, y, content_w);
-        y += header_h;
-        if let Some(card) = app.current_chat_handoff() {
-            let card_h = handoff::render_card(buffer, app, content_x, y, content_w, &card);
-            y += card_h;
-        }
-    }
+    let y = render_header(buffer, app, content_x, content_w, compact_layout);
     let transcript_h = indicator_y.saturating_sub(y);
     if content_w > 0 && transcript_h > 0 {
         let items = app.timeline();
-        render_transcript(buffer, app, &items, content_x, y, content_w, transcript_h);
+        let compact_density = app.compact_density();
+        render_transcript(
+            buffer,
+            app,
+            &items,
+            compact_density,
+            content_x,
+            y,
+            content_w,
+            transcript_h,
+        );
     }
     if indicator_h > 0 {
         render_indicator(buffer, app, content_x, indicator_y, content_w);
@@ -67,6 +76,29 @@ fn render_main(buffer: &mut CellBuffer, app: &App, main_x: usize, main_w: usize,
     if composer_y + composer_h <= height && composer_w > 0 {
         draw_composer(buffer, app, composer_x, composer_y, composer_w, app.unicode);
     }
+}
+
+fn render_header(
+    buffer: &mut CellBuffer,
+    app: &App,
+    content_x: usize,
+    content_w: usize,
+    compact_layout: bool,
+) -> usize {
+    let mut y = 1usize;
+    if content_w < 20 {
+        return y;
+    }
+    let compact = compact_layout || app.compact_density();
+    y += if compact {
+        conversation::render_compact(buffer, app, content_x, y, content_w)
+    } else {
+        conversation::render(buffer, app, content_x, y, content_w)
+    };
+    if let Some(card) = app.current_chat_handoff() {
+        y += handoff::render_card(buffer, app, content_x, y, content_w, &card);
+    }
+    y
 }
 
 fn render_indicator(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, width: usize) {

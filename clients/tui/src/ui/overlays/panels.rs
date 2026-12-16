@@ -102,9 +102,19 @@ pub(super) fn full_diff(
 ) {
     let box_w = width.saturating_sub(4).clamp(20, 92);
     let inner_w = box_w.saturating_sub(4);
-    let lines = match app.diff_view(run_id) {
-        Some(diff) => diff_lines(app, &diff, inner_w),
-        None => vec![plain_line("run detail is not loaded for this run")],
+    let (lines, suffix) = match app.diff_view(run_id) {
+        Some(diff) => {
+            let suffix = if diff.artifact_available {
+                "S1.11 artifact"
+            } else {
+                "record-derived"
+            };
+            (diff_lines(app, &diff, inner_w), suffix)
+        }
+        None => (
+            vec![plain_line("run detail is not loaded for this run")],
+            "record-derived",
+        ),
     };
     draw_scroll_panel(
         buffer,
@@ -112,7 +122,7 @@ pub(super) fn full_diff(
         width,
         height,
         box_w,
-        &format!("Full diff · run {run_id} · record-derived"),
+        &format!("Full diff · run {run_id} · {suffix}"),
         &lines,
         scroll,
         &[("j/k", "scroll"), ("esc", "close")],

@@ -3,6 +3,7 @@ use crate::cell::{CellBuffer, Line, Style, draw_line, push_span};
 use crate::glyphs::daemon_glyph;
 use crate::theme::Role;
 use crate::ui::components::fit_line;
+use crate::ui::status::presence_glyph_for;
 
 pub fn render_sidebar(
     buffer: &mut CellBuffer,
@@ -66,6 +67,20 @@ fn draw_main_rows(
     ]);
     draw_row(buffer, inner_x, &mut row, bottom, inner_w, &selected);
 
+    let private = Line::from(vec![
+        push("  ", Style::new().fg(Role::Tertiary).bg(Role::Sidebar)),
+        push(
+            "Private chat",
+            Style::new().fg(Role::Secondary).bg(Role::Sidebar),
+        ),
+        push(
+            " ctrl+shift+p",
+            Style::new().fg(Role::Text).bg(Role::Raised).bold(),
+        ),
+    ]);
+    if row < bottom {
+        draw_row(buffer, inner_x, &mut row, bottom, inner_w, &private);
+    }
     row += 1;
     draw_title(buffer, inner_x, &mut row, bottom, inner_w, "MAIN");
     let state_word = run_state_word(app);
@@ -132,8 +147,9 @@ fn draw_bots(
         return row;
     }
     for bot in app.bots.iter().take(8) {
-        let (glyph_state, word) = bot_presence(app, &bot.id);
-        let glyph = daemon_glyph(glyph_state, app.unicode);
+        let presence = app.presence_for_bot(&bot.id);
+        let glyph = presence_glyph_for(app, presence);
+        let word = presence.word();
         let mut line = Line::new();
         push_span(
             &mut line,
@@ -290,9 +306,4 @@ fn daemon_word(app: &App) -> String {
         Some(status) => status.state.clone(),
         None => "unreachable".to_string(),
     }
-}
-
-fn bot_presence(app: &App, bot_id: &str) -> (&'static str, &'static str) {
-    let presence = app.presence_for_bot(bot_id);
-    (presence.state_key(), presence.word())
 }

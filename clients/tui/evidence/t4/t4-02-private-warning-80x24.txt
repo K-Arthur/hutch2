@@ -1,0 +1,24 @@
+ Hutch · main │ ○ idle                               run -  ask  ctrl+b sidebar
+ ┌┄ Private, not saved ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+ ┆ ╭────────────────────────────────────────────────────────────────────────╮ ┆
+ ┆ │ model proof-model · provider Proof Cloud · cloud                       │ ┆
+ ┆ │ not private from Proof Cloud                                           │ ┆
+ ┆ │ This private chat sends your messages to Proof Cloud. Hutch saves      │ ┆
+ ┆ │ nothing, reads no memory and syncs nothing, but Proof Cloud sees the   │ ┆
+ ┆ │ conversation.                                                          │ ┆
+ ┆ │ Nothing typed here is saved. Approval content is dropped when the run  │ ┆
+ ┆ │ ends.                                                                  │ ┆
+ ┆ ╰────────────────────────────────────────────────────────────────────────╯ ┆
+ ┆ Private chat · nothing typed here is saved or shown anywhere else.         ┆
+ ┆ Type a message below and press Enter when the model state above is clear.  ┆
+ ┆                                                                            ┆
+ ┆                                                                            ┆
+ ┆                                                                            ┆
+ ┆                                                                            ┆
+ ┆                                                                            ┆
+ ┆                                                                            ┆
+ ┆ ┌┄ private · not saved ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐ ┆
+ ┆ ┆ > Private message… (not saved)                                         ┆ ┆
+ ┆ ┆ nothing typed here is saved  enter send  ctrl+w close  esc close       ┆ ┆
+ ┆ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘ ┆
+ └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘

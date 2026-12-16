@@ -18,6 +18,7 @@ pub mod models;
 pub mod navigation_overlays;
 pub mod overlays;
 pub mod palette;
+pub mod private;
 pub mod providers;
 pub mod roster;
 pub mod routines;
@@ -25,6 +26,8 @@ pub mod run_detail;
 pub mod runs;
 pub mod search;
 pub mod settings;
+mod settings_common;
+mod settings_motion;
 pub mod sidebar;
 pub mod spend;
 pub mod start;
@@ -67,6 +70,7 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::Routines => routines::render(&mut buffer, app, width, height),
         Screen::Files => files::render(&mut buffer, app, width, height),
         Screen::Feed => feed::render(&mut buffer, app, width, height),
+        Screen::PrivateChat => private::render(&mut buffer, app, width, height),
     }
     overlays::render(&mut buffer, app, width, height);
     buffer

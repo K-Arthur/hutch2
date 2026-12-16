@@ -5,6 +5,7 @@ use crate::model::{
     SetupView, SpendSummary, WorkspaceResult,
 };
 use crate::work::approval::ApprovalView;
+use crate::work::private::PrivateModelView;
 use crate::work::rules::StandingRule;
 
 #[derive(Debug, Clone)]
@@ -29,6 +30,18 @@ pub enum WorkerCommand {
     SendPrompt {
         prompt: String,
         bot_id: String,
+    },
+    FetchPrivateModel {
+        bot_id: String,
+    },
+    StartPrivateRun {
+        prompt: String,
+        bot_id: String,
+        provider: String,
+        model: String,
+    },
+    TrackPrivateRun {
+        run_id: Option<String>,
     },
     CancelRun {
         run_id: String,
@@ -125,6 +138,8 @@ pub enum AppEvent {
     Digest(Result<Value, Problem>),
     DaemonStarted(Result<DaemonStatus, Problem>),
     RunCreated(Result<RunSummary, Problem>),
+    PrivateModel(Result<PrivateModelView, Problem>),
+    PrivateRunCreated(Result<RunSummary, Problem>),
     RunCancelled(Result<RunSummary, Problem>),
     BotRenamed(Result<BotView, Problem>),
     BotModelUpdated(Result<BotView, Problem>),
