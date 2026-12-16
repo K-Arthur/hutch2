@@ -135,6 +135,17 @@ pub fn choose_file() -> Result<String, String> {
 pub fn open_folder(path: &Path) -> Result<(), String> {
     std::fs::create_dir_all(path)
         .map_err(|error| format!("cannot open {}: {error}", path.display()))?;
+    launch_opener(path)
+}
+
+pub fn open_path(path: &Path) -> Result<(), String> {
+    if !path.exists() {
+        return Err(format!("{} no longer exists.", path.display()));
+    }
+    launch_opener(path)
+}
+
+fn launch_opener(path: &Path) -> Result<(), String> {
     let (program, arg) = if cfg!(target_os = "macos") {
         ("open", path.as_os_str())
     } else if cfg!(target_os = "windows") {

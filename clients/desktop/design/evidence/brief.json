@@ -1,0 +1,686 @@
+{
+  "date": "2026-12-15 22:04:57 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "scope": {
+    "source": "/tmp/hutch-brief-source-1273516-1797397497563/scripted-acp",
+    "source_kind": "scripted ACP source, real supervisor, policy gate, watchers, scheduler, channel, transcript store and desktop shell"
+  },
+  "production": {
+    "app_data": "/tmp/hutch-brief-1273516-1797397497565",
+    "brief": {
+      "brief_id": "brief:2026-12-16T05:05:00Z",
+      "kind": "morning_brief",
+      "scheduled_for": "2026-12-16T05:05:00Z",
+      "scheduled_for_local": "2026-12-15T22:05:00",
+      "timezone": "America/Vancouver",
+      "prepared_at": "2026-12-16T05:05:00Z",
+      "window_start": "2026-12-15T05:05:00Z",
+      "window_end": "2026-12-16T05:05:00Z",
+      "skipped_occurrences": 0,
+      "no_changes": false,
+      "summary": "Morning brief: 1 priorities, 4 overnight changes, 1 waiting approvals.",
+      "priorities": [
+        {
+          "line_id": "priority:approval:hutch-approval-1797397499293-3",
+          "kind": "priority",
+          "subject_kind": "approval",
+          "ref": "approval:hutch-approval-1797397499293-3",
+          "text": "Priority: Waiting approval hutch-approval-1797397499293-3: path: notes.txt (write on notes.txt).",
+          "source": {
+            "kind": "approval",
+            "id": "hutch-approval-1797397499293-3",
+            "run_id": "run-1797397499291-1",
+            "store_seq": 10,
+            "action_class": "write",
+            "action_tool": "write_file",
+            "target_kind": "path",
+            "target_value": "notes.txt",
+            "summary": "path: notes.txt",
+            "requested_at": "2026-12-16T05:04:59Z",
+            "expires_at": "2026-12-16T05:14:59Z",
+            "policy_reason": "park_new_consequential_action",
+            "href": "#/approvals?approval=hutch-approval-1797397499293-3"
+          }
+        }
+      ],
+      "overnight_changes": [
+        {
+          "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:added:fresh.txt",
+          "kind": "watcher_change",
+          "text": "folder watched-docs: added fresh.txt",
+          "source": {
+            "kind": "folder",
+            "id": "fresh.txt",
+            "watcher_id": "watched-docs",
+            "path": "/tmp/hutch-brief-1273516-1797397497565/watched/fresh.txt",
+            "change": "added",
+            "fingerprint_before": null,
+            "fingerprint_after": "402d6567cf4259df5d1ab0af4009e483a3f7abe52bbf1b7fbdbd9b5e5284fde8",
+            "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+            "store_seq": 11,
+            "observed_at": "2026-12-16T05:05:00Z"
+          }
+        },
+        {
+          "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:removed:gone.txt",
+          "kind": "watcher_change",
+          "text": "folder watched-docs: removed gone.txt",
+          "source": {
+            "kind": "folder",
+            "id": "gone.txt",
+            "watcher_id": "watched-docs",
+            "path": "/tmp/hutch-brief-1273516-1797397497565/watched/gone.txt",
+            "change": "removed",
+            "fingerprint_before": "e92613d23d5d3a17ee8d7cd334b9ad4d84d5a2bfdb0e6c02d03af4feddab20cc",
+            "fingerprint_after": null,
+            "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+            "store_seq": 11,
+            "observed_at": "2026-12-16T05:05:00Z"
+          }
+        },
+        {
+          "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:modified:keep.txt",
+          "kind": "watcher_change",
+          "text": "folder watched-docs: modified keep.txt",
+          "source": {
+            "kind": "folder",
+            "id": "keep.txt",
+            "watcher_id": "watched-docs",
+            "path": "/tmp/hutch-brief-1273516-1797397497565/watched/keep.txt",
+            "change": "modified",
+            "fingerprint_before": "310c3b1f10b8964468e6710b4f9eebc5024dc0ceb6c6f0713ba13bfdec23f629",
+            "fingerprint_after": "02f1fadc36a8fb8fcb756a6ce44934d7798a57fa0b9d68c3fb1bf020e1c21c7d",
+            "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+            "store_seq": 11,
+            "observed_at": "2026-12-16T05:05:00Z"
+          }
+        },
+        {
+          "line_id": "digest:digest:2026-12-16T05:05:00Z:run:run-1797397499291-1",
+          "kind": "overnight_run",
+          "text": "Overnight run run-1797397499291-1 (hutch) ended waiting_approval.",
+          "source": {
+            "kind": "run",
+            "id": "run-1797397499291-1",
+            "digest_id": "digest:2026-12-16T05:05:00Z",
+            "store_seq": 12,
+            "run_records": [
+              8,
+              9,
+              10
+            ],
+            "href": "#/runs/run-1797397499291-1"
+          }
+        }
+      ],
+      "waiting_approvals": [
+        {
+          "line_id": "approval:hutch-approval-1797397499293-3",
+          "kind": "approval",
+          "text": "Waiting approval hutch-approval-1797397499293-3: path: notes.txt (write on notes.txt).",
+          "source": {
+            "kind": "approval",
+            "id": "hutch-approval-1797397499293-3",
+            "run_id": "run-1797397499291-1",
+            "store_seq": 10,
+            "action_class": "write",
+            "action_tool": "write_file",
+            "target_kind": "path",
+            "target_value": "notes.txt",
+            "summary": "path: notes.txt",
+            "requested_at": "2026-12-16T05:04:59Z",
+            "expires_at": "2026-12-16T05:14:59Z",
+            "policy_reason": "park_new_consequential_action",
+            "href": "#/approvals?approval=hutch-approval-1797397499293-3"
+          }
+        }
+      ],
+      "standing_rules": {
+        "line_id": "standing-rule-audit:2026-12-16T05:05:00Z",
+        "kind": "standing_rule_audit",
+        "text": "Standing rules in the last 24 hours: 1 created, 0 used, 0 expired, 1 revoked.",
+        "counts": {
+          "created": 1,
+          "used": 0,
+          "expired": 0,
+          "revoked": 1
+        },
+        "source": {
+          "kind": "standing_rule",
+          "id": "standing-rules:2026-12-15T05:05:00Z..2026-12-16T05:05:00Z",
+          "rule_ids": [
+            "rule-1797397499241-1"
+          ],
+          "records": [
+            6,
+            7
+          ],
+          "window_start": "2026-12-15T05:05:00Z",
+          "window_end": "2026-12-16T05:05:00Z"
+        }
+      },
+      "approval_ids": [
+        "hutch-approval-1797397499293-3"
+      ],
+      "records": [
+        6,
+        7,
+        10,
+        11,
+        12
+      ]
+    },
+    "brief_response": {
+      "brief_id": "brief:2026-12-16T05:05:00Z",
+      "kind": "morning_brief",
+      "scheduled_for": "2026-12-16T05:05:00Z",
+      "scheduled_for_local": "2026-12-15T22:05:00",
+      "timezone": "America/Vancouver",
+      "prepared_at": "2026-12-16T05:05:00Z",
+      "window_start": "2026-12-15T05:05:00Z",
+      "window_end": "2026-12-16T05:05:00Z",
+      "skipped_occurrences": 0,
+      "no_changes": false,
+      "summary": "Morning brief: 1 priorities, 4 overnight changes, 1 waiting approvals.",
+      "priorities": [
+        {
+          "line_id": "priority:approval:hutch-approval-1797397499293-3",
+          "kind": "priority",
+          "subject_kind": "approval",
+          "ref": "approval:hutch-approval-1797397499293-3",
+          "text": "Priority: Waiting approval hutch-approval-1797397499293-3: path: notes.txt (write on notes.txt).",
+          "source": {
+            "kind": "approval",
+            "id": "hutch-approval-1797397499293-3",
+            "run_id": "run-1797397499291-1",
+            "store_seq": 10,
+            "action_class": "write",
+            "action_tool": "write_file",
+            "target_kind": "path",
+            "target_value": "notes.txt",
+            "summary": "path: notes.txt",
+            "requested_at": "2026-12-16T05:04:59Z",
+            "expires_at": "2026-12-16T05:14:59Z",
+            "policy_reason": "park_new_consequential_action",
+            "href": "#/approvals?approval=hutch-approval-1797397499293-3"
+          }
+        }
+      ],
+      "overnight_changes": [
+        {
+          "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:added:fresh.txt",
+          "kind": "watcher_change",
+          "text": "folder watched-docs: added fresh.txt",
+          "source": {
+            "kind": "folder",
+            "id": "fresh.txt",
+            "watcher_id": "watched-docs",
+            "path": "/tmp/hutch-brief-1273516-1797397497565/watched/fresh.txt",
+            "change": "added",
+            "fingerprint_before": null,
+            "fingerprint_after": "402d6567cf4259df5d1ab0af4009e483a3f7abe52bbf1b7fbdbd9b5e5284fde8",
+            "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+            "store_seq": 11,
+            "observed_at": "2026-12-16T05:05:00Z"
+          }
+        },
+        {
+          "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:removed:gone.txt",
+          "kind": "watcher_change",
+          "text": "folder watched-docs: removed gone.txt",
+          "source": {
+            "kind": "folder",
+            "id": "gone.txt",
+            "watcher_id": "watched-docs",
+            "path": "/tmp/hutch-brief-1273516-1797397497565/watched/gone.txt",
+            "change": "removed",
+            "fingerprint_before": "e92613d23d5d3a17ee8d7cd334b9ad4d84d5a2bfdb0e6c02d03af4feddab20cc",
+            "fingerprint_after": null,
+            "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+            "store_seq": 11,
+            "observed_at": "2026-12-16T05:05:00Z"
+          }
+        },
+        {
+          "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:modified:keep.txt",
+          "kind": "watcher_change",
+          "text": "folder watched-docs: modified keep.txt",
+          "source": {
+            "kind": "folder",
+            "id": "keep.txt",
+            "watcher_id": "watched-docs",
+            "path": "/tmp/hutch-brief-1273516-1797397497565/watched/keep.txt",
+            "change": "modified",
+            "fingerprint_before": "310c3b1f10b8964468e6710b4f9eebc5024dc0ceb6c6f0713ba13bfdec23f629",
+            "fingerprint_after": "02f1fadc36a8fb8fcb756a6ce44934d7798a57fa0b9d68c3fb1bf020e1c21c7d",
+            "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+            "store_seq": 11,
+            "observed_at": "2026-12-16T05:05:00Z"
+          }
+        },
+        {
+          "line_id": "digest:digest:2026-12-16T05:05:00Z:run:run-1797397499291-1",
+          "kind": "overnight_run",
+          "text": "Overnight run run-1797397499291-1 (hutch) ended waiting_approval.",
+          "source": {
+            "kind": "run",
+            "id": "run-1797397499291-1",
+            "digest_id": "digest:2026-12-16T05:05:00Z",
+            "store_seq": 12,
+            "run_records": [
+              8,
+              9,
+              10
+            ],
+            "href": "#/runs/run-1797397499291-1"
+          }
+        }
+      ],
+      "waiting_approvals": [
+        {
+          "line_id": "approval:hutch-approval-1797397499293-3",
+          "kind": "approval",
+          "text": "Waiting approval hutch-approval-1797397499293-3: path: notes.txt (write on notes.txt).",
+          "source": {
+            "kind": "approval",
+            "id": "hutch-approval-1797397499293-3",
+            "run_id": "run-1797397499291-1",
+            "store_seq": 10,
+            "action_class": "write",
+            "action_tool": "write_file",
+            "target_kind": "path",
+            "target_value": "notes.txt",
+            "summary": "path: notes.txt",
+            "requested_at": "2026-12-16T05:04:59Z",
+            "expires_at": "2026-12-16T05:14:59Z",
+            "policy_reason": "park_new_consequential_action",
+            "href": "#/approvals?approval=hutch-approval-1797397499293-3"
+          }
+        }
+      ],
+      "standing_rules": {
+        "line_id": "standing-rule-audit:2026-12-16T05:05:00Z",
+        "kind": "standing_rule_audit",
+        "text": "Standing rules in the last 24 hours: 1 created, 0 used, 0 expired, 1 revoked.",
+        "counts": {
+          "created": 1,
+          "used": 0,
+          "expired": 0,
+          "revoked": 1
+        },
+        "source": {
+          "kind": "standing_rule",
+          "id": "standing-rules:2026-12-15T05:05:00Z..2026-12-16T05:05:00Z",
+          "rule_ids": [
+            "rule-1797397499241-1"
+          ],
+          "records": [
+            6,
+            7
+          ],
+          "window_start": "2026-12-15T05:05:00Z",
+          "window_end": "2026-12-16T05:05:00Z"
+        }
+      },
+      "approval_ids": [
+        "hutch-approval-1797397499293-3"
+      ],
+      "records": [
+        6,
+        7,
+        10,
+        11,
+        12
+      ]
+    },
+    "selftest": {
+      "steps": [
+        "summary matches the daemon verbatim: Morning brief: 1 priorities, 4 overnight changes, 1 waiting approvals.",
+        "priorities: 1 lines match GET /v1/brief exactly",
+        "overnight-changes: 4 lines match GET /v1/brief exactly",
+        "waiting-approvals: 1 lines match GET /v1/brief exactly",
+        "standing-rules audit line matches the daemon wording and counts",
+        "2 approval links point at #/approvals?approval=hutch-approval-1797397499293-3",
+        "run source link points at #/runs/run-1797397499291-1",
+        "removed watcher line opens its source record",
+        "watcher change line opens its source record",
+        "standing-rules audit line opens its source record",
+        "a line absent from the current brief renders the honest missing state",
+        "waiting-approval line opened the focused pending card hutch-approval-1797397499293-3 in the inbox",
+        "deciding it there approved once and run run-1797397499291-1 settled completed"
+      ],
+      "details": {
+        "brief": {
+          "approval_ids": [
+            "hutch-approval-1797397499293-3"
+          ],
+          "brief_id": "brief:2026-12-16T05:05:00Z",
+          "kind": "morning_brief",
+          "no_changes": false,
+          "overnight_changes": [
+            {
+              "kind": "watcher_change",
+              "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:added:fresh.txt",
+              "source": {
+                "change": "added",
+                "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+                "fingerprint_after": "402d6567cf4259df5d1ab0af4009e483a3f7abe52bbf1b7fbdbd9b5e5284fde8",
+                "fingerprint_before": null,
+                "id": "fresh.txt",
+                "kind": "folder",
+                "observed_at": "2026-12-16T05:05:00Z",
+                "path": "/tmp/hutch-brief-1273516-1797397497565/watched/fresh.txt",
+                "store_seq": 11,
+                "watcher_id": "watched-docs"
+              },
+              "text": "folder watched-docs: added fresh.txt"
+            },
+            {
+              "kind": "watcher_change",
+              "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:removed:gone.txt",
+              "source": {
+                "change": "removed",
+                "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+                "fingerprint_after": null,
+                "fingerprint_before": "e92613d23d5d3a17ee8d7cd334b9ad4d84d5a2bfdb0e6c02d03af4feddab20cc",
+                "id": "gone.txt",
+                "kind": "folder",
+                "observed_at": "2026-12-16T05:05:00Z",
+                "path": "/tmp/hutch-brief-1273516-1797397497565/watched/gone.txt",
+                "store_seq": 11,
+                "watcher_id": "watched-docs"
+              },
+              "text": "folder watched-docs: removed gone.txt"
+            },
+            {
+              "kind": "watcher_change",
+              "line_id": "change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:modified:keep.txt",
+              "source": {
+                "change": "modified",
+                "diff_id": "watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1",
+                "fingerprint_after": "02f1fadc36a8fb8fcb756a6ce44934d7798a57fa0b9d68c3fb1bf020e1c21c7d",
+                "fingerprint_before": "310c3b1f10b8964468e6710b4f9eebc5024dc0ceb6c6f0713ba13bfdec23f629",
+                "id": "keep.txt",
+                "kind": "folder",
+                "observed_at": "2026-12-16T05:05:00Z",
+                "path": "/tmp/hutch-brief-1273516-1797397497565/watched/keep.txt",
+                "store_seq": 11,
+                "watcher_id": "watched-docs"
+              },
+              "text": "folder watched-docs: modified keep.txt"
+            },
+            {
+              "kind": "overnight_run",
+              "line_id": "digest:digest:2026-12-16T05:05:00Z:run:run-1797397499291-1",
+              "source": {
+                "digest_id": "digest:2026-12-16T05:05:00Z",
+                "href": "#/runs/run-1797397499291-1",
+                "id": "run-1797397499291-1",
+                "kind": "run",
+                "run_records": [
+                  8,
+                  9,
+                  10
+                ],
+                "store_seq": 12
+              },
+              "text": "Overnight run run-1797397499291-1 (hutch) ended waiting_approval."
+            }
+          ],
+          "prepared_at": "2026-12-16T05:05:00Z",
+          "priorities": [
+            {
+              "kind": "priority",
+              "line_id": "priority:approval:hutch-approval-1797397499293-3",
+              "ref": "approval:hutch-approval-1797397499293-3",
+              "source": {
+                "action_class": "write",
+                "action_tool": "write_file",
+                "expires_at": "2026-12-16T05:14:59Z",
+                "href": "#/approvals?approval=hutch-approval-1797397499293-3",
+                "id": "hutch-approval-1797397499293-3",
+                "kind": "approval",
+                "policy_reason": "park_new_consequential_action",
+                "requested_at": "2026-12-16T05:04:59Z",
+                "run_id": "run-1797397499291-1",
+                "store_seq": 10,
+                "summary": "path: notes.txt",
+                "target_kind": "path",
+                "target_value": "notes.txt"
+              },
+              "subject_kind": "approval",
+              "text": "Priority: Waiting approval hutch-approval-1797397499293-3: path: notes.txt (write on notes.txt)."
+            }
+          ],
+          "records": [
+            6,
+            7,
+            10,
+            11,
+            12
+          ],
+          "scheduled_for": "2026-12-16T05:05:00Z",
+          "scheduled_for_local": "2026-12-15T22:05:00",
+          "skipped_occurrences": 0,
+          "standing_rules": {
+            "counts": {
+              "created": 1,
+              "expired": 0,
+              "revoked": 1,
+              "used": 0
+            },
+            "kind": "standing_rule_audit",
+            "line_id": "standing-rule-audit:2026-12-16T05:05:00Z",
+            "source": {
+              "id": "standing-rules:2026-12-15T05:05:00Z..2026-12-16T05:05:00Z",
+              "kind": "standing_rule",
+              "records": [
+                6,
+                7
+              ],
+              "rule_ids": [
+                "rule-1797397499241-1"
+              ],
+              "window_end": "2026-12-16T05:05:00Z",
+              "window_start": "2026-12-15T05:05:00Z"
+            },
+            "text": "Standing rules in the last 24 hours: 1 created, 0 used, 0 expired, 1 revoked."
+          },
+          "summary": "Morning brief: 1 priorities, 4 overnight changes, 1 waiting approvals.",
+          "timezone": "America/Vancouver",
+          "waiting_approvals": [
+            {
+              "kind": "approval",
+              "line_id": "approval:hutch-approval-1797397499293-3",
+              "source": {
+                "action_class": "write",
+                "action_tool": "write_file",
+                "expires_at": "2026-12-16T05:14:59Z",
+                "href": "#/approvals?approval=hutch-approval-1797397499293-3",
+                "id": "hutch-approval-1797397499293-3",
+                "kind": "approval",
+                "policy_reason": "park_new_consequential_action",
+                "requested_at": "2026-12-16T05:04:59Z",
+                "run_id": "run-1797397499291-1",
+                "store_seq": 10,
+                "summary": "path: notes.txt",
+                "target_kind": "path",
+                "target_value": "notes.txt"
+              },
+              "text": "Waiting approval hutch-approval-1797397499293-3: path: notes.txt (write on notes.txt)."
+            }
+          ],
+          "window_end": "2026-12-16T05:05:00Z",
+          "window_start": "2026-12-15T05:05:00Z"
+        },
+        "decision": {
+          "approval_id": "hutch-approval-1797397499293-3",
+          "decision": "approve_once",
+          "run_id": "run-1797397499291-1",
+          "run_state": "completed"
+        },
+        "sections": [
+          "priorities",
+          "overnight-changes",
+          "waiting-approvals"
+        ],
+        "summary": "Morning brief: 1 priorities, 4 overnight changes, 1 waiting approvals."
+      }
+    },
+    "store": {
+      "run_id": "run-1797397499291-1",
+      "approval_id": "hutch-approval-1797397499293-3",
+      "decided": 1,
+      "executed": 1
+    }
+  },
+  "not_ready": {
+    "brief_response": {
+      "status": 404,
+      "body": {
+        "code": "brief_not_ready",
+        "message": "no morning brief has been produced yet",
+        "retryable": false
+      }
+    },
+    "selftest": {
+      "steps": [
+        "404 brief_not_ready shows the no-brief-yet state and no fixture content"
+      ],
+      "details": {
+        "brief_view": {
+          "message": "no morning brief has been produced yet",
+          "status": "not_ready"
+        },
+        "state_text": "No brief yetHutch prepares the morning brief from your local records. When the first one is produced, it appears here."
+      }
+    }
+  },
+  "daemon_down": {
+    "stopped": {
+      "steps": [
+        "daemon stopped: engine panel shown, no brief and no fixture content"
+      ],
+      "details": {
+        "brief_view": {
+          "error": {
+            "code": "channel_unavailable",
+            "details": null,
+            "message": "the Hutch engine service is not connected.",
+            "retryable": true,
+            "status": 0
+          },
+          "status": "unavailable"
+        },
+        "engine_text": "Needs you The Hutch engine stopped. Nothing is running. Your chats, files and rules are safe on this computer, and nothing was lost. Restart Restart the engine The engine has not reported state on this computer yet. Your chats and files are safe. Open Why did it stop? The last recorded reason is kept, with its log tail. The engine service is unreachable. Start the Hutch service to control the engine. Why did it stop? No failure was recorded. The engine was stopped deliberately, or its state file is no longer current. State: stopped \u00b7 Log: /tmp/hutch-brief-stopped-1273516-1797397509251/logs/zeroclaw.log Close",
+        "expected": "stopped"
+      }
+    },
+    "unreachable": {
+      "steps": [
+        "daemon unreachable: engine panel shown, no brief and no fixture content"
+      ],
+      "details": {
+        "brief_view": {
+          "error": {
+            "code": "channel_unavailable",
+            "details": null,
+            "message": "the Hutch engine service is not connected.",
+            "retryable": true,
+            "status": 0
+          },
+          "status": "unavailable"
+        },
+        "engine_text": "Needs you Hutch cannot reach the engine. Its last recorded state is stale. Your chats and files remain on this computer. Restart Restart the engine The engine reports an unknown state: ready. Open Why did it stop? The last recorded reason is kept, with its log tail. The engine service is unreachable. Start the Hutch service to control the engine. Why did it stop? No failure was recorded. The engine was stopped deliberately, or its state file is no longer current. State: unreachable \u00b7 Log: /tmp/hutch-brief-unreachable-1273516-1797397512030/logs/zeroclaw.log Close",
+        "expected": "unreachable"
+      }
+    }
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "the brief approval is pending before the brief"
+    },
+    {
+      "passed": true,
+      "message": "GET /v1/brief returned the produced brief"
+    },
+    {
+      "passed": true,
+      "message": "waiting_approvals carries the real approval id"
+    },
+    {
+      "passed": true,
+      "message": "priorities carries the approval priority line"
+    },
+    {
+      "passed": true,
+      "message": "overnight_changes carries a run line with its source link"
+    },
+    {
+      "passed": true,
+      "message": "standing-rules audit counts match the created and revoked rule"
+    },
+    {
+      "passed": true,
+      "message": "audit line names the standing rule id"
+    },
+    {
+      "passed": true,
+      "message": "the wired brief selftest passed: {'details': {'brief': {'approval_ids': ['hutch-approval-1797397499293-3'], 'brief_id': 'brief:2026-12-16T05:05:00Z', 'kind': 'morning_brief', 'no_changes': False, 'overnight_changes': [{'kind': 'watcher_change', 'line_id': 'change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:added:fresh.txt', 'source': {'change': 'added', 'diff_id': 'watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1', 'fingerprint_after': '402d6567cf4259df5d1ab0af4009e483a3f7abe52bbf1b7fbdbd9b5e5284fde8', 'fingerprint_before': None, 'id': 'fresh.txt', 'kind': 'folder', 'observed_at': '2026-12-16T05:05:00Z', 'path': '/tmp/hutch-brief-1273516-1797397497565/watched/fresh.txt', 'store_seq': 11, 'watcher_id': 'watched-docs'}, 'text': 'folder watched-docs: added fresh.txt'}, {'kind': 'watcher_change', 'line_id': 'change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:removed:gone.txt', 'source': {'change': 'removed', 'diff_id': 'watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1', 'fingerprint_after': None, 'fingerprint_before': 'e92613d23d5d3a17ee8d7cd334b9ad4d84d5a2bfdb0e6c02d03af4feddab20cc', 'id': 'gone.txt', 'kind': 'folder', 'observed_at': '2026-12-16T05:05:00Z', 'path': '/tmp/hutch-brief-1273516-1797397497565/watched/gone.txt', 'store_seq': 11, 'watcher_id': 'watched-docs'}, 'text': 'folder watched-docs: removed gone.txt'}, {'kind': 'watcher_change', 'line_id': 'change:watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1:modified:keep.txt', 'source': {'change': 'modified', 'diff_id': 'watch-diff:watched-docs:2026-12-16T05:05:00Z:1797397500124-1', 'fingerprint_after': '02f1fadc36a8fb8fcb756a6ce44934d7798a57fa0b9d68c3fb1bf020e1c21c7d', 'fingerprint_before': '310c3b1f10b8964468e6710b4f9eebc5024dc0ceb6c6f0713ba13bfdec23f629', 'id': 'keep.txt', 'kind': 'folder', 'observed_at': '2026-12-16T05:05:00Z', 'path': '/tmp/hutch-brief-1273516-1797397497565/watched/keep.txt', 'store_seq': 11, 'watcher_id': 'watched-docs'}, 'text': 'folder watched-docs: modified keep.txt'}, {'kind': 'overnight_run', 'line_id': 'digest:digest:2026-12-16T05:05:00Z:run:run-1797397499291-1', 'source': {'digest_id': 'digest:2026-12-16T05:05:00Z', 'href': '#/runs/run-1797397499291-1', 'id': 'run-1797397499291-1', 'kind': 'run', 'run_records': [8, 9, 10], 'store_seq': 12}, 'text': 'Overnight run run-1797397499291-1 (hutch) ended waiting_approval.'}], 'prepared_at': '2026-12-16T05:05:00Z', 'priorities': [{'kind': 'priority', 'line_id': 'priority:approval:hutch-approval-1797397499293-3', 'ref': 'approval:hutch-approval-1797397499293-3', 'source': {'action_class': 'write', 'action_tool': 'write_file', 'expires_at': '2026-12-16T05:14:59Z', 'href': '#/approvals?approval=hutch-approval-1797397499293-3', 'id': 'hutch-approval-1797397499293-3', 'kind': 'approval', 'policy_reason': 'park_new_consequential_action', 'requested_at': '2026-12-16T05:04:59Z', 'run_id': 'run-1797397499291-1', 'store_seq': 10, 'summary': 'path: notes.txt', 'target_kind': 'path', 'target_value': 'notes.txt'}, 'subject_kind': 'approval', 'text': 'Priority: Waiting approval hutch-approval-1797397499293-3: path: notes.txt (write on notes.txt).'}], 'records': [6, 7, 10, 11, 12], 'scheduled_for': '2026-12-16T05:05:00Z', 'scheduled_for_local': '2026-12-15T22:05:00', 'skipped_occurrences': 0, 'standing_rules': {'counts': {'created': 1, 'expired': 0, 'revoked': 1, 'used': 0}, 'kind': 'standing_rule_audit', 'line_id': 'standing-rule-audit:2026-12-16T05:05:00Z', 'source': {'id': 'standing-rules:2026-12-15T05:05:00Z..2026-12-16T05:05:00Z', 'kind': 'standing_rule', 'records': [6, 7], 'rule_ids': ['rule-1797397499241-1'], 'window_end': '2026-12-16T05:05:00Z', 'window_start': '2026-12-15T05:05:00Z'}, 'text': 'Standing rules in the last 24 hours: 1 created, 0 used, 0 expired, 1 revoked.'}, 'summary': 'Morning brief: 1 priorities, 4 overnight changes, 1 waiting approvals.', 'timezone': 'America/Vancouver', 'waiting_approvals': [{'kind': 'approval', 'line_id': 'approval:hutch-approval-1797397499293-3', 'source': {'action_class': 'write', 'action_tool': 'write_file', 'expires_at': '2026-12-16T05:14:59Z', 'href': '#/approvals?approval=hutch-approval-1797397499293-3', 'id': 'hutch-approval-1797397499293-3', 'kind': 'approval', 'policy_reason': 'park_new_consequential_action', 'requested_at': '2026-12-16T05:04:59Z', 'run_id': 'run-1797397499291-1', 'store_seq': 10, 'summary': 'path: notes.txt', 'target_kind': 'path', 'target_value': 'notes.txt'}, 'text': 'Waiting approval hutch-approval-1797397499293-3: path: notes.txt (write on notes.txt).'}], 'window_end': '2026-12-16T05:05:00Z', 'window_start': '2026-12-15T05:05:00Z'}, 'decision': {'approval_id': 'hutch-approval-1797397499293-3', 'decision': 'approve_once', 'run_id': 'run-1797397499291-1', 'run_state': 'completed'}, 'sections': ['priorities', 'overnight-changes', 'waiting-approvals'], 'summary': 'Morning brief: 1 priorities, 4 overnight changes, 1 waiting approvals.'}, 'passed': True, 'selftest': 'brief', 'steps': ['summary matches the daemon verbatim: Morning brief: 1 priorities, 4 overnight changes, 1 waiting approvals.', 'priorities: 1 lines match GET /v1/brief exactly', 'overnight-changes: 4 lines match GET /v1/brief exactly', 'waiting-approvals: 1 lines match GET /v1/brief exactly', 'standing-rules audit line matches the daemon wording and counts', '2 approval links point at #/approvals?approval=hutch-approval-1797397499293-3', 'run source link points at #/runs/run-1797397499291-1', 'removed watcher line opens its source record', 'watcher change line opens its source record', 'standing-rules audit line opens its source record', 'a line absent from the current brief renders the honest missing state', 'waiting-approval line opened the focused pending card hutch-approval-1797397499293-3 in the inbox', 'deciding it there approved once and run run-1797397499291-1 settled completed'], 'exit_code': 0}"
+    },
+    {
+      "passed": true,
+      "message": "the rendered brief matches the GET /v1/brief response"
+    },
+    {
+      "passed": true,
+      "message": "store records exactly one approve_once decision for the brief approval"
+    },
+    {
+      "passed": true,
+      "message": "store records exactly one tool execution for the approved run"
+    },
+    {
+      "passed": true,
+      "message": "the decided run settled completed"
+    },
+    {
+      "passed": true,
+      "message": "selftest decided the brief's approval id"
+    },
+    {
+      "passed": true,
+      "message": "no production harness process is left running"
+    },
+    {
+      "passed": true,
+      "message": "GET /v1/brief before production returned 404 {'code': 'brief_not_ready', 'message': 'no morning brief has been produced yet', 'retryable': False}"
+    },
+    {
+      "passed": true,
+      "message": "the no-brief-yet selftest passed: {'details': {'brief_view': {'message': 'no morning brief has been produced yet', 'status': 'not_ready'}, 'state_text': 'No brief yetHutch prepares the morning brief from your local records. When the first one is produced, it appears here.'}, 'passed': True, 'selftest': 'brief-not-ready', 'steps': ['404 brief_not_ready shows the no-brief-yet state and no fixture content'], 'exit_code': 0}"
+    },
+    {
+      "passed": true,
+      "message": "no empty-state harness process is left running"
+    },
+    {
+      "passed": true,
+      "message": "the stopped-daemon selftest passed: {'details': {'brief_view': {'error': {'code': 'channel_unavailable', 'details': None, 'message': 'the Hutch engine service is not connected.', 'retryable': True, 'status': 0}, 'status': 'unavailable'}, 'engine_text': 'Needs you The Hutch engine stopped. Nothing is running. Your chats, files and rules are safe on this computer, and nothing was lost. Restart Restart the engine The engine has not reported state on this computer yet. Your chats and files are safe. Open Why did it stop? The last recorded reason is kept, with its log tail. The engine service is unreachable. Start the Hutch service to control the engine. Why did it stop? No failure was recorded. The engine was stopped deliberately, or its state file is no longer current. State: stopped \u00b7 Log: /tmp/hutch-brief-stopped-1273516-1797397509251/logs/zeroclaw.log Close', 'expected': 'stopped'}, 'passed': True, 'selftest': 'brief-daemon-down', 'steps': ['daemon stopped: engine panel shown, no brief and no fixture content'], 'exit_code': 0}"
+    },
+    {
+      "passed": true,
+      "message": "the unreachable-daemon selftest passed: {'details': {'brief_view': {'error': {'code': 'channel_unavailable', 'details': None, 'message': 'the Hutch engine service is not connected.', 'retryable': True, 'status': 0}, 'status': 'unavailable'}, 'engine_text': 'Needs you Hutch cannot reach the engine. Its last recorded state is stale. Your chats and files remain on this computer. Restart Restart the engine The engine reports an unknown state: ready. Open Why did it stop? The last recorded reason is kept, with its log tail. The engine service is unreachable. Start the Hutch service to control the engine. Why did it stop? No failure was recorded. The engine was stopped deliberately, or its state file is no longer current. State: unreachable \u00b7 Log: /tmp/hutch-brief-unreachable-1273516-1797397512030/logs/zeroclaw.log Close', 'expected': 'unreachable'}, 'passed': True, 'selftest': 'brief-daemon-down', 'steps': ['daemon unreachable: engine panel shown, no brief and no fixture content'], 'exit_code': 0}"
+    }
+  ],
+  "survivors": []
+}

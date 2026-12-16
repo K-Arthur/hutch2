@@ -320,13 +320,14 @@ def main() -> int:
               "the Approval channel shape carries the card's decision_id")
         check(card.get("why", {}).get("reason_code") == channel_shape.get("policy_reason"),
               "the card why reason reads the Approval channel shape's policy_reason")
-        check(details["write_run"]["brief"]["brief_text"].find("Waiting in the morning brief") >= 0,
-              "batched item appears in the morning brief")
+        check(details["write_run"]["brief"]["brief_state"] == "not_ready",
+              "main chat shows the no-brief-yet state when no brief has been produced")
         write_id = details["write_run"]["approval_id"]
         check(details["write_run"]["brief"]["feed_link"] == f"#/approvals?approval={write_id}",
               "batched Feed card links one tap to the approval card")
-        check("Expired — cannot be decided" in details["expiry"]["brief_text"],
-              "expired batched item is shown as expired in the brief")
+        check("Expired" in details["expiry"]["feed_text"]
+              and "cannot be decided" in details["expiry"]["feed_text"],
+              "expired batched item is shown as expired in the Feed brief card")
         check("cannot be decided" in details["expiry"]["settled_text"],
               "expired card is settled and not decidable")
         rules = service.request("GET", "/v1/standing-rules")[1]

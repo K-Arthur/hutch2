@@ -1,5 +1,6 @@
 mod approvals;
 mod attachments;
+mod brief;
 mod channel;
 mod channel_jobs;
 mod commands;
@@ -142,6 +143,8 @@ macro_rules! build_hutch_app {
                 commands::selftest_data,
                 commands::selftest_report,
                 commands::shell_first_frame,
+                brief::brief_view,
+                brief::open_brief_source,
                 commands_run::daemon_start,
                 commands_run::daemon_stop,
                 commands_run::create_run,

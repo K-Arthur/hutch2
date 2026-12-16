@@ -13,8 +13,20 @@ import { renderSettings } from "./views/settings.js";
 import { renderSpend } from "./views/spend.js";
 import { renderApprovals } from "./views/approvals.js";
 import { renderOnboarding } from "./views/onboarding.js";
+import { renderBriefSource } from "./views/brief-source.js";
 import { renderGallery } from "./views/gallery.js";
 import { renderNotFound } from "./views/not-found.js";
+
+async function loadBrief(api) {
+  try {
+    return await api.briefView();
+  } catch (error) {
+    return {
+      status: "unavailable",
+      error: { code: "unavailable", message: error?.message || String(error) },
+    };
+  }
+}
 
 async function loadApprovals(api, practice = false) {
   try {
@@ -35,11 +47,20 @@ export async function loadScreen(route, state, api) {
     case "chat": {
       const chat = await api.getChat(route.id);
       const needsApprovals = route.id === "main" || Boolean(chat.task);
-      const approvals = needsApprovals ? await loadApprovals(api) : null;
+      const briefRequest = route.id === "main" ? loadBrief(api) : Promise.resolve(null);
+      const approvalsRequest = needsApprovals ? loadApprovals(api) : Promise.resolve(null);
+      const [approvals, brief] = await Promise.all([approvalsRequest, briefRequest]);
       const notices = state.approvalNotices || {};
       return {
-        data: { chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices },
-        html: renderChat({ chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices }),
+        data: { chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices, brief },
+        html: renderChat({
+          chat,
+          chats: state.chats,
+          daemon: state.daemon,
+          approvals,
+          approvalNotices: notices,
+          brief,
+        }),
       };
     }
     case "feed": {
@@ -149,6 +170,11 @@ export async function loadScreen(route, state, api) {
         data: { status, options, practice },
         html: renderOnboarding(status, options, state.onboardingUi || {}, practice),
       };
+    }
+    case "source": {
+      const lineId = route.query.get("line") || "";
+      const brief = await loadBrief(api);
+      return { data: { brief, lineId }, html: renderBriefSource(brief, lineId) };
     }
     case "gallery":
       return { data: {}, html: renderGallery(resolvedTheme()) };

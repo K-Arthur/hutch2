@@ -44,9 +44,7 @@ const state = {
     firstRun: null,
   },
 };
-
-let firstFrameSent = false;
-
+let firstFrameSent = false, routeGeneration = 0;
 function foldSaved() {
   try {
     return localStorage.getItem("hutch.sidebar") === "folded";
@@ -94,9 +92,11 @@ async function refreshAll() {
 }
 
 async function renderRoute() {
+  const generation = ++routeGeneration;
   state.route = parseHash();
   try {
     const { data, html } = await loadScreen(state.route, state, api);
+    if (generation !== routeGeneration) return;
     state.data = data;
     if (state.route.name === "spend" && data.spend) {
       state.spend = data.spend;
@@ -111,6 +111,7 @@ async function renderRoute() {
     focusScreen();
     bindScreen({ route: state.route, state, data, api, refreshAll, refreshRoute: renderRoute, navigate, showError });
   } catch (error) {
+    if (generation !== routeGeneration) return;
     showRouteError(error);
   }
 }

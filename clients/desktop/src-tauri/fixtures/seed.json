@@ -85,12 +85,6 @@
       "summary": "Main chat",
       "messages": [
         {
-          "kind": "brief",
-          "time": "08:00",
-          "assistant_id": "hutch",
-          "text": "Good morning. Two of your assistants are waiting on you and two are working. Nothing failed overnight."
-        },
-        {
           "kind": "user",
           "time": "09:52",
           "text": "Find me standing desks under $600 and compare their warranties."
@@ -582,18 +576,6 @@
     "since": "07:58",
     "summary": "2 need you in Feed - 2 working - $4.10 of $5.00 today",
     "updates": [
-      {
-        "id": "upd-brief",
-        "kind": "brief",
-        "time": "08:00",
-        "title": "Good morning. Two things wait on you, and the desk comparison finished overnight.",
-        "body": "Spent $0.62 yesterday, all recorded. Nothing changed in your rules.",
-        "source": "Hutch - from last night's jobs and your watchers",
-        "receipt": "",
-        "file_id": "",
-        "chat_id": "main",
-        "action": "Read the brief"
-      },
       {
         "id": "upd-desk",
         "kind": "finished",
