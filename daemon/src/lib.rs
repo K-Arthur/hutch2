@@ -6,6 +6,7 @@ pub mod json;
 pub mod mcp;
 pub mod policy;
 pub mod private;
+pub mod proposals;
 pub mod provider;
 pub mod scheduler;
 pub mod setup;

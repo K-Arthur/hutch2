@@ -31,6 +31,7 @@ pub(super) struct ProposalMeta {
     pub(super) summary_truncated: bool,
     pub(super) source_approval_id: String,
     pub(super) correlated_tool_call_id: Option<String>,
+    pub(super) command: Option<String>,
 }
 
 impl PolicyGate {
@@ -51,6 +52,7 @@ impl PolicyGate {
             summary_truncated: permission.summary_truncated,
             source_approval_id: permission.source_approval_id.clone(),
             correlated_tool_call_id: None,
+            command: None,
         };
         self.evaluate_action_with(run_id, action, meta, context, now)
     }
@@ -71,11 +73,17 @@ impl PolicyGate {
             summary_truncated: proposal.summary_truncated,
             source_approval_id: proposal.source_approval_id.clone(),
             correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
+            command: None,
         };
         self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
     }
 
-    fn context(&self, run_id: &str, now: &str, strict_tools: bool) -> Result<RunContext, String> {
+    pub(super) fn context(
+        &self,
+        run_id: &str,
+        now: &str,
+        strict_tools: bool,
+    ) -> Result<RunContext, String> {
         let detail = self
             .store
             .run(run_id)
@@ -142,8 +150,13 @@ impl PolicyGate {
             day: context.spend.day,
             by_class: context.spend.by_class.clone(),
         };
-        let (decision, intent_outcome) =
-            self.checked_decision(run_id, &request, &meta, &context, &snapshot, now);
+        let (decision, intent_outcome) = if let Some(deny) =
+            super::proposal_guard::protected_write_decision(self, &request, &context, now)
+        {
+            (deny, None)
+        } else {
+            self.checked_decision(run_id, &request, &meta, &context, &snapshot, now)
+        };
         let outcome = if context.private {
             self.record_private(run_id, &request, &meta, decision, now)?
         } else {
@@ -162,7 +175,7 @@ impl PolicyGate {
         Ok(outcome)
     }
 
-    fn policy_request(
+    pub(super) fn policy_request(
         &self,
         run_id: &str,
         mut action: Action,

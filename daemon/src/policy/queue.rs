@@ -148,7 +148,7 @@ impl PolicyQueue {
                 ));
             }
         }
-        if self.run_ended(&approval)? {
+        if !approval.is_proposal() && self.run_ended(&approval)? {
             self.record_state_locked(&approval, "withdrawn", "run ended before a decision")?;
             return Err(format!(
                 "approval {approval_id} was withdrawn: its run already ended"
@@ -207,7 +207,7 @@ impl PolicyQueue {
                 self.record_state(&approval, "withdrawn", "daemon stopped")?;
                 return self.require(approval_id);
             }
-            if self.run_ended(&approval)? {
+            if !approval.is_proposal() && self.run_ended(&approval)? {
                 self.record_state(&approval, "withdrawn", "run ended before a decision")?;
                 return self.require(approval_id);
             }
@@ -227,7 +227,7 @@ impl PolicyQueue {
         let approvals = self
             .all(Some(ApprovalState::Pending))?
             .into_iter()
-            .filter(|approval| approval.run_id == run_id)
+            .filter(|approval| approval.run_id == run_id && !approval.is_proposal())
             .collect::<Vec<_>>();
         for approval in approvals {
             self.record_state_locked(&approval, "withdrawn", reason)?;
@@ -237,7 +237,11 @@ impl PolicyQueue {
 
     pub fn withdraw_all(&self, reason: &str) -> Result<(), String> {
         let _guard = lock(&self.transition);
-        let approvals = self.all(Some(ApprovalState::Pending))?;
+        let approvals = self
+            .all(Some(ApprovalState::Pending))?
+            .into_iter()
+            .filter(|approval| !approval.is_proposal())
+            .collect::<Vec<_>>();
         for approval in approvals {
             self.record_state_locked(&approval, "withdrawn", reason)?;
         }

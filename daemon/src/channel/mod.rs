@@ -12,6 +12,7 @@ mod hub;
 mod ingest;
 mod private_route;
 mod problem;
+mod proposals;
 mod provider;
 mod routes;
 mod run;

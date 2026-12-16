@@ -90,7 +90,10 @@ impl PolicyGate {
             .iter()
             .map(|option| option.as_str().to_string())
             .collect();
-        let command = command_for(request, meta.summary_truncated);
+        let command = meta
+            .command
+            .clone()
+            .or_else(|| command_for(request, meta.summary_truncated));
         let park = queue::ParkRequest {
             approval_id: approval_id.clone(),
             run_id: run_id.to_string(),

@@ -1,4 +1,6 @@
+use crate::json::Json;
 use crate::policy::{Approval, ApprovalState, GateError, RuleError, RulePatch, RuleSpec, RuleView};
+use crate::proposals::ProposalError;
 
 use super::{Supervisor, SupervisorError};
 
@@ -25,6 +27,10 @@ impl Supervisor {
         self.shared
             .policy
             .decide_with_rule(approval_id, decision, decided_by, rule)
+    }
+
+    pub fn submit_proposal(&self, body: &Json) -> Result<Json, ProposalError> {
+        self.shared.policy.submit_proposal(body)
     }
 
     pub fn approvals(

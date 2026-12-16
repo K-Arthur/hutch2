@@ -122,7 +122,11 @@ pub fn parse_config(root: &Path, files: &[String]) -> Result<SkillConfig, String
     };
     let text = std::fs::read_to_string(root.join(relative))
         .map_err(|error| format!("cannot read {}: {error}", config_file()))?;
-    let value = parse_json(&text)?;
+    parse_config_text(&text)
+}
+
+pub fn parse_config_text(text: &str) -> Result<SkillConfig, String> {
+    let value = parse_json(text)?;
     let object = value
         .as_object()
         .ok_or_else(|| format!("{} must be an object", config_file()))?;
@@ -298,7 +302,7 @@ fn ensure_inside(root: &Path, path: &Path) -> Result<(), String> {
     }
 }
 
-fn validate_relative_path(path: &str) -> Result<(), String> {
+pub(super) fn validate_relative_path(path: &str) -> Result<(), String> {
     if path.is_empty() || path.starts_with('/') || path.contains('\\') {
         return Err(format!("script path {path} must be a relative POSIX path"));
     }

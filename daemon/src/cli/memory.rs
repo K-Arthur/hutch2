@@ -13,8 +13,8 @@ Commands:
   show --bot ID [--app-data PATH]
       Print the bot's memory paths and the exact memory string loaded for a run.
   write --run-id ID (--text TEXT | --file PATH) [--app-data PATH]
-      Write the run's own bot memory file and append memory.write tool events
-      (file and diff) to that run's transcript.";
+      Propose an approval-gated edit to the run's own bot memory file; nothing
+      is written until the approval is decided.";
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let command = args.first().map(String::as_str).unwrap_or("help");
@@ -77,7 +77,15 @@ fn write(args: &[String]) -> Result<(), String> {
     let store = Arc::new(
         Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())?,
     );
-    let outcome = bots::memory::write_for_run(&app_data, &store, run_id, &content)?;
-    println!("{}", outcome.to_json());
+    let gate = hutch_daemon::policy::PolicyGate::open(&app_data, Arc::clone(&store))?;
+    let body = Json::object(vec![
+        ("kind", Json::string("memory_edit")),
+        ("run_id", Json::string(run_id)),
+        ("content", Json::string(content)),
+    ]);
+    let view = gate
+        .submit_proposal(&body)
+        .map_err(|error| format!("{}: {}", error.code, error.message))?;
+    println!("{view}");
     Ok(())
 }

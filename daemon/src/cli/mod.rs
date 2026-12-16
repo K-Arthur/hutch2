@@ -7,6 +7,7 @@ pub mod memory;
 pub mod options;
 pub mod policy;
 pub mod probe;
+pub mod proposals;
 pub mod provider;
 pub mod provider_help;
 pub mod serve;

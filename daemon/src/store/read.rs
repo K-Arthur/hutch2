@@ -149,7 +149,9 @@ fn scan_run(records: &[Json], run_id: &str) -> RunScan {
         scan.event_cursor = scan.event_cursor.max(run_seq);
         match record.get("type").and_then(Json::as_str) {
             Some("approval.requested") => {
-                if let Some(approval_id) = payload_field(record, "approval_id") {
+                if let Some(approval_id) = payload_field(record, "approval_id")
+                    && !is_proposal_request(record)
+                {
                     scan.requested.push((run_seq, approval_id.to_string()));
                 }
             }
@@ -199,6 +201,15 @@ fn legacy_resolution(record: &Json, resolved: &mut HashSet<String>) {
     if let Some(approval_id) = raw.get("approval_id").and_then(Json::as_str) {
         resolved.insert(approval_id.to_string());
     }
+}
+
+fn is_proposal_request(record: &Json) -> bool {
+    record
+        .get("payload")
+        .and_then(|payload| payload.get("action"))
+        .and_then(|action| action.get("tool"))
+        .and_then(Json::as_str)
+        .is_some_and(|tool| tool.starts_with("proposal."))
 }
 
 fn payload_field<'a>(record: &'a Json, key: &str) -> Option<&'a str> {

@@ -97,3 +97,50 @@ any client UI (`clients/`).
   <list|tools|call|config>`, `hutch-daemon websearch ...`.
 - Evidence: `cargo test -p hutch-daemon --test skills_view --test skills_task
   --test mcp --test web_search`.
+
+
+## Approval-gated skill creation (S1.16)
+
+- Proposals: a completed run (interactive, coding, scheduled, event-triggered,
+  watcher-woken or channel-started) may hand over a new-skill draft folder
+  (`SKILL.md` plus scripts), a skill file edit, or a memory file edit through
+  `POST /v1/proposals` (or `POST /v1/runs/{id}/proposals`) and the
+  `proposals submit` CLI command. A demonstration flow is the same request with
+  `origin: "demonstration"` and ordered steps; the daemon renders the draft
+  `SKILL.md` from the steps unless explicit files are given. Proposing appends
+  a `hutch:proposals` unmapped record to the run's transcript.
+- Waiting drafts live only in that transcript record: no file is created in
+  `<app-data>/skills/` or `<app-data>/memory/` before approval. Every proposal
+  parks through the S1.6 approval lifecycle with `approve_once` / `deny` only.
+  The approval `command` field carries the readable rendering: the whole
+  draft folder's contents for a new skill, a unified diff for an edit. The
+  structured proposal diff matches S1.11's per-file/hunk/patch shape
+  (`artifact_kind: "proposal_diff"`) and adds proposal metadata.
+- Approving a new skill stages it outside the skills folder, renames the
+  folder into place, and records `skill.write` tool events; an approved edit
+  verifies the stored baseline sha256 first (stale edits fail closed) and
+  writes atomically. A new skill is a normal S1.10 skill and starts behind its
+  first-use gate. Denial or expiry (and withdrawal) writes no file and records
+  a `hutch:proposals` disposed record. Proposal approvals outlive the run that
+  proposed them and are not withdrawn by run end or daemon stop; they expire
+  by their TTL.
+- Memory edits ride the same proposal path and apply through S1.9's
+  `memory.write` `tool.proposed` plus `tool.executed` transcript events
+  (`bots::memory::apply_for_run`). `hutch-daemon memory write` now parks a
+  memory proposal instead of writing directly.
+- Run types: all non-private run types park and wait unapplied (unattended
+  runs never auto-apply) and the proposal/approval names the originating run
+  and run type. A private run cannot propose: `submit_proposal` checks the
+  private registry before parsing any draft content and returns
+  `private_proposal_refused` with no draft, no store record, no disk change
+  and no checker call.
+- Policy and intent checker: a proposal decision always parks (no allowlist
+  or standing rule can auto-create a skill), and S1.13's intent checker votes
+  once on the proposal's stated intent and draft content before the approval
+  is recorded; a flag keeps the park with `park_intent_mismatch`, and approving
+  records `intent_override`. Applying the approved bytes does not call the
+  checker a second time. Direct ACP/coding file writes targeting
+  `<app-data>/skills` or `<app-data>/memory` are denied by the policy guard;
+  user hand edits outside the app remain untouched.
+- Evidence: `cargo test -p hutch-daemon --test skill_proposals --test
+  intent_checker`.

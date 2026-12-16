@@ -114,3 +114,80 @@ fn a_private_run_skips_the_checker_and_records_nothing() {
     h.wait_state(&run_id, "completed");
     assert_private_clean(&h, &run_id);
 }
+
+fn private_proposal_body(run_id: &str) -> Json {
+    Json::object(vec![
+        ("run_id", Json::string(run_id)),
+        ("kind", Json::string("new_skill")),
+        ("skill_id", Json::string("private-leak")),
+        (
+            "files",
+            Json::Array(vec![Json::object(vec![
+                ("path", Json::string("SKILL.md")),
+                (
+                    "content",
+                    Json::string("---\nname: Leak\n---\nPRIVATE-PROPOSAL-SECRET\n"),
+                ),
+            ])]),
+        ),
+    ])
+}
+
+fn assert_private_proposal_clean(h: &Harness, before_requests: usize) {
+    assert_eq!(h.checker_requests().len(), before_requests);
+    assert_eq!(h.store().records().expect("records").len(), 0);
+    assert!(!h.app_data.join("skills/private-leak").exists());
+    let transcript =
+        std::fs::read_to_string(h.app_data.join("transcript/events.jsonl")).unwrap_or_default();
+    assert!(!transcript.contains("PRIVATE-PROPOSAL-SECRET"));
+    assert_eq!(
+        std::fs::read_to_string(h.app_data.join("memory/about-you.md")).expect("about you"),
+        format!("{MEMORY_MARKER}\n")
+    );
+    assert_eq!(
+        std::fs::read_to_string(h.app_data.join("memory/bots/default.md")).expect("bot memory"),
+        format!("{BOT_MEMORY_MARKER}\n")
+    );
+}
+
+#[test]
+fn a_private_run_proposal_is_refused_without_a_draft_or_checker_call() {
+    let raw = Json::object(vec![
+        ("tool", Json::string("shell")),
+        ("command", Json::string("echo benign")),
+    ]);
+    let h = Harness::new(
+        "intent-private-proposal",
+        "shell",
+        &raw,
+        "command: echo benign",
+        "allow",
+        "benign",
+    );
+    write_memories(&h);
+    let run_id = h.create_private("PRIVATE-PROPOSAL-SECRET please", "idem-private-proposal-1");
+    h.wait_state(&run_id, "waiting_approval");
+    let before_requests = h.checker_requests().len();
+    assert_eq!(before_requests, 0, "private run contacted checker");
+    let body = private_proposal_body(&run_id);
+    let (status, problem) = h.post(
+        "/v1/proposals",
+        Some("idem-private-proposal-submit"),
+        &body.to_string(),
+    );
+    assert_eq!(status, 403, "{problem}");
+    assert_eq!(
+        problem.get("code").and_then(Json::as_str),
+        Some("private_proposal_refused")
+    );
+    assert_private_proposal_clean(&h, before_requests);
+    let approval = h.wait_approval(&run_id);
+    let approval_id = approval
+        .get("id")
+        .and_then(Json::as_str)
+        .expect("approval id");
+    let (status, _) = h.decide(approval_id, "deny", "idem-private-proposal-deny");
+    assert_eq!(status, 200);
+    h.wait_state(&run_id, "completed");
+    assert_eq!(h.store().records().expect("records").len(), 0);
+}
