@@ -1,6 +1,11 @@
 use hutch_policy::{ActionClass, class_can_have_standing_rule};
 
-use super::{Approval, GateError, PolicyGate, RuleError, RulePatch, RuleSpec, RuleView};
+use crate::json::Json;
+use crate::proposals::records as proposal_records;
+
+use super::{
+    Approval, ApprovalState, GateError, PolicyGate, RuleError, RulePatch, RuleSpec, RuleView,
+};
 
 impl PolicyGate {
     pub fn decide(
@@ -24,6 +29,14 @@ impl PolicyGate {
         {
             return result;
         }
+        if let Some(approval) = self
+            .queue
+            .get(approval_id)
+            .map_err(|message| GateError::new("approval_decision_failed", message))?
+            && approval.is_proposal()
+        {
+            return self.decide_proposal(approval, decision, decided_by, rule.is_some());
+        }
         if decision != "approve_class" {
             let approval = self
                 .queue
@@ -45,6 +58,85 @@ impl PolicyGate {
             .map_err(|message| GateError::new("approval_decision_failed", message))?;
         self.record_override(&decided, decision, decided_by)?;
         Ok(decided)
+    }
+
+    fn decide_proposal(
+        &self,
+        approval: Approval,
+        decision: &str,
+        decided_by: &str,
+        rule_present: bool,
+    ) -> Result<Approval, GateError> {
+        if decision == "approve_class" || rule_present {
+            return Err(GateError::new(
+                "proposal_requires_once",
+                "a proposal is approved once or denied; it cannot create a standing rule",
+            ));
+        }
+        if !matches!(decision, "approve_once" | "deny") {
+            return Err(GateError::new(
+                "approval_decision_failed",
+                format!("unknown approval decision {decision}"),
+            ));
+        }
+        if approval.state == ApprovalState::Expired {
+            let _ = self
+                .queue
+                .record_state(&approval, "expired", "approval timeout; fail closed");
+            self.dispose_proposal(&approval, "expired", "approval timeout; fail closed")?;
+            return Err(GateError::new(
+                "approval_decision_failed",
+                format!("approval {} expired; it fails closed", approval.id),
+            ));
+        }
+        if approval.state != ApprovalState::Pending {
+            return self
+                .queue
+                .decide(&approval.id, decision, decided_by)
+                .map_err(|message| GateError::new("approval_decision_failed", message));
+        }
+        let proposed = proposal_records::find_proposed(&self.store, &approval.source_approval_id)
+            .map_err(|message| GateError::new("approval_decision_failed", message))?
+            .ok_or_else(|| GateError::new("unknown_proposal", "proposal record is missing"))?;
+        if decision == "approve_once" {
+            crate::proposals::apply::verify_ready(&self.app_data, &proposed)
+                .map_err(|error| GateError::new(error.code, error.message))?;
+        }
+        let decided = self
+            .queue
+            .decide(&approval.id, decision, decided_by)
+            .map_err(|message| GateError::new("approval_decision_failed", message))?;
+        self.record_override(&decided, decision, decided_by)?;
+        self.settle_proposal(&decided, decision, &proposed)?;
+        Ok(decided)
+    }
+
+    fn settle_proposal(
+        &self,
+        approval: &Approval,
+        decision: &str,
+        proposed: &Json,
+    ) -> Result<(), GateError> {
+        if decision == "deny" {
+            return self.dispose_proposal(approval, "denied", "the user denied the proposal");
+        }
+        match crate::proposals::apply::apply(&self.app_data, &self.store, approval, proposed) {
+            Ok(detail) => self.dispose_proposal(approval, "applied", &detail),
+            Err(error) => {
+                let _ = self.dispose_proposal(approval, "apply_failed", &error.message);
+                Err(GateError::new("proposal_apply_failed", error.message))
+            }
+        }
+    }
+
+    fn dispose_proposal(
+        &self,
+        approval: &Approval,
+        disposition: &str,
+        detail: &str,
+    ) -> Result<(), GateError> {
+        proposal_records::dispose_for_approval(&self.store, approval, disposition, detail)
+            .map_err(|message| GateError::new("approval_decision_failed", message))
     }
 
     fn record_override(

@@ -72,6 +72,12 @@ impl Approval {
         self.state == ApprovalState::Pending
     }
 
+    /// Proposal approvals outlive the run that proposed them: the run has
+    /// usually already completed when a skill or memory proposal parks.
+    pub fn is_proposal(&self) -> bool {
+        self.action_tool.starts_with("proposal.")
+    }
+
     pub fn to_json(&self) -> Json {
         let options = self
             .options

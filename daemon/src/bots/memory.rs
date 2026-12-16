@@ -96,6 +96,84 @@ impl MemoryWrite {
     }
 }
 
+/// Validates a memory file path relative to app-data: only About You and a
+/// named bot's own memory file are valid targets.
+pub fn validate_relative_file(file: &str) -> Result<(), String> {
+    let parts: Vec<&str> = file.split('/').collect();
+    match parts.as_slice() {
+        ["memory", "about-you.md"] => Ok(()),
+        ["memory", "bots", name] if name.ends_with(".md") => {
+            let bot = &name[..name.len() - 3];
+            config::validate_bot_id(bot)
+        }
+        _ => Err("memory file must be memory/about-you.md or memory/bots/<bot>.md".to_string()),
+    }
+}
+
+/// Resolves a validated relative memory path under app-data.
+pub fn file_path(app_data: &Path, file: &str) -> Result<PathBuf, String> {
+    validate_relative_file(file)?;
+    Ok(app_data.join(file))
+}
+
+/// Applies a memory write after an approval and records it as S1.9's
+/// memory.write tool.proposed and tool.executed transcript events.
+pub fn apply_for_run(
+    app_data: &Path,
+    store: &Store,
+    run_id: &str,
+    file: &str,
+    new_content: &str,
+    approval_id: Option<&str>,
+) -> Result<MemoryWrite, String> {
+    let detail = store
+        .run(run_id)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| format!("run {run_id} is not in the transcript store"))?;
+    let bot_id = detail.run.bot_id.clone();
+    config::validate_bot_id(&bot_id)?;
+    let path = file_path(app_data, file)?;
+    let before = read_optional(&path)?.unwrap_or_default();
+    let diff = diff_lines(&before, new_content);
+    paths::write_atomic(&path, new_content)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    let now = now_rfc3339();
+    let counter = WRITE_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let call_id = format!("memory-write-{}-{counter}", unix_millis());
+    let proposed = proposed_draft(
+        run_id,
+        &detail.run.session_id,
+        &now,
+        &call_id,
+        &bot_id,
+        file,
+        &diff,
+        approval_id,
+    );
+    let executed = executed_draft(
+        run_id,
+        &detail.run.session_id,
+        &now,
+        &call_id,
+        file,
+        &diff,
+        approval_id,
+    );
+    let proposed_record = store.append(proposed).map_err(|error| error.to_string())?;
+    let executed_record = store.append(executed).map_err(|error| error.to_string())?;
+    Ok(MemoryWrite {
+        run_id: run_id.to_string(),
+        bot_id,
+        file: file.to_string(),
+        diff,
+        proposed_seq: record_seq(&proposed_record),
+        executed_seq: record_seq(&executed_record),
+    })
+}
+
+/// Kept for the S1.9 writer contract: writes the run's own bot memory file and
+/// records memory.write events. Run-proposed edits reach this only after the
+/// S1.16 approval writes through apply_for_run.
 pub fn write_for_run(
     app_data: &Path,
     store: &Store,
@@ -108,41 +186,15 @@ pub fn write_for_run(
         .ok_or_else(|| format!("run {run_id} is not in the transcript store"))?;
     let bot_id = detail.run.bot_id.clone();
     config::validate_bot_id(&bot_id)?;
-    let path = bot_memory_path(app_data, &bot_id);
-    let before = read_optional(&path)?.unwrap_or_default();
-    let diff = diff_lines(&before, new_content);
     let file = relative_bot_file(&bot_id);
-    paths::write_atomic(&path, new_content)
-        .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
-    let now = now_rfc3339();
-    let counter = WRITE_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let call_id = format!("memory-write-{}-{counter}", unix_millis());
-    let proposed = proposed_draft(
-        run_id,
-        &detail.run.session_id,
-        &now,
-        &call_id,
-        &bot_id,
-        &file,
-        &diff,
-    );
-    let executed = executed_draft(run_id, &detail.run.session_id, &now, &call_id, &file, &diff);
-    let proposed_record = store.append(proposed).map_err(|error| error.to_string())?;
-    let executed_record = store.append(executed).map_err(|error| error.to_string())?;
-    Ok(MemoryWrite {
-        run_id: run_id.to_string(),
-        bot_id,
-        file,
-        diff,
-        proposed_seq: record_seq(&proposed_record),
-        executed_seq: record_seq(&executed_record),
-    })
+    apply_for_run(app_data, store, run_id, &file, new_content, None)
 }
 
 fn record_seq(record: &Json) -> u64 {
     record.get("store_seq").and_then(Json::as_u64).unwrap_or(0)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn proposed_draft(
     run_id: &str,
     session_id: &Option<String>,
@@ -151,6 +203,7 @@ fn proposed_draft(
     bot_id: &str,
     file: &str,
     diff: &str,
+    approval_id: Option<&str>,
 ) -> RecordDraft {
     let raw_input = Json::object(vec![
         ("bot_id", Json::string(bot_id)),
@@ -162,7 +215,7 @@ fn proposed_draft(
         tool_name: "memory.write",
         raw_input,
         status: "completed",
-        approval_id: None,
+        approval_id,
         proposed_at: now,
     });
     let mut draft = RecordDraft::new(
@@ -185,12 +238,13 @@ fn executed_draft(
     call_id: &str,
     file: &str,
     diff: &str,
+    approval_id: Option<&str>,
 ) -> RecordDraft {
     let receipt = payload::Receipt {
         receipt_id: format!("receipt-{call_id}"),
         kind: "execution".to_string(),
         tool_call_id: call_id.to_string(),
-        approval_id: None,
+        approval_id: approval_id.map(str::to_string),
         outcome: "executed".to_string(),
         command: None,
         target: Some(file.to_string()),

@@ -23,54 +23,96 @@ pub(crate) fn route(
         .split('/')
         .filter(|part| !part.is_empty())
         .collect();
-    if parts.len() == 3 && parts[0] == "v1" && parts[1] == "daemon" {
-        return match (request.method.as_str(), parts[2]) {
-            ("GET", "status") => daemon_status(state, stream),
-            ("POST", "start") => daemon_start(state, stream),
-            ("POST", "stop") => daemon_stop(state, stream),
-            ("POST", "shutdown") => daemon_shutdown(state, stream),
-            _ => not_found(stream, &request.path),
-        };
-    }
-    if let Some(result) = super::automation::route(state, request, stream, &parts)
-        .or_else(|| lifecycle_route(state, request, stream, &parts))
-        .or_else(|| super::setup::route(state, request, stream, &parts))
-    {
+    if let Some(result) = daemon_route(state, request, stream, &parts) {
         return result;
     }
-    if let Some(result) = super::provider::extension_route(state, request, stream, &parts) {
+    if let Some(result) = extension_route(state, request, stream, &parts) {
         return result;
     }
-    if let Some(result) = super::coding::route(state, request, stream, &parts) {
+    if let Some(result) = super::proposals::route(state, request, stream, &parts) {
         return result;
     }
-    if parts.len() == 2 && parts[0] == "v1" && parts[1] == "runs" {
-        return match request.method.as_str() {
-            "GET" => runs_list(state, request, stream),
-            "POST" => runs_create(state, request, stream),
-            _ => not_found(stream, &request.path),
-        };
-    }
-    if parts.len() >= 3 && parts[0] == "v1" && parts[1] == "runs" {
-        let run_id = parts[2];
-        if parts.len() == 3 {
-            return match request.method.as_str() {
-                "GET" => stream::respond_run(state, stream, run_id, 200),
-                _ => not_found(stream, &request.path),
-            };
-        }
-        if parts.len() == 4 {
-            return match (request.method.as_str(), parts[3]) {
-                ("POST", "cancel") => runs_cancel(state, run_id, stream),
-                ("GET", "events") => stream::runs_events(state, request, run_id, stream),
-                ("GET", "detail") => stream::runs_detail(state, run_id, stream),
-                ("GET", "transcript") => stream::runs_transcript(state, request, run_id, stream),
-                _ => not_found(stream, &request.path),
-            };
-        }
+    if let Some(result) = runs_route(state, request, stream, &parts) {
+        return result;
     }
     not_found(stream, &request.path)
 }
+
+fn daemon_route(
+    state: &Arc<ChannelState>,
+    request: &http::Request,
+    stream: &mut TcpStream,
+    parts: &[&str],
+) -> Option<Result<(), String>> {
+    if parts.len() != 3 || parts[0] != "v1" || parts[1] != "daemon" {
+        return None;
+    }
+    Some(match (request.method.as_str(), parts[2]) {
+        ("GET", "status") => daemon_status(state, stream),
+        ("POST", "start") => daemon_start(state, stream),
+        ("POST", "stop") => daemon_stop(state, stream),
+        ("POST", "shutdown") => daemon_shutdown(state, stream),
+        _ => not_found(stream, &request.path),
+    })
+}
+
+fn extension_route(
+    state: &Arc<ChannelState>,
+    request: &http::Request,
+    stream: &mut TcpStream,
+    parts: &[&str],
+) -> Option<Result<(), String>> {
+    super::automation::route(state, request, stream, parts)
+        .or_else(|| lifecycle_route(state, request, stream, parts))
+        .or_else(|| super::setup::route(state, request, stream, parts))
+        .or_else(|| super::provider::extension_route(state, request, stream, parts))
+        .or_else(|| super::coding::route(state, request, stream, parts))
+}
+
+fn runs_route(
+    state: &Arc<ChannelState>,
+    request: &http::Request,
+    stream: &mut TcpStream,
+    parts: &[&str],
+) -> Option<Result<(), String>> {
+    if parts.len() == 2 && parts[0] == "v1" && parts[1] == "runs" {
+        return Some(match request.method.as_str() {
+            "GET" => runs_list(state, request, stream),
+            "POST" => runs_create(state, request, stream),
+            _ => not_found(stream, &request.path),
+        });
+    }
+    if parts.len() < 3 || parts[0] != "v1" || parts[1] != "runs" {
+        return None;
+    }
+    Some(run_item_route(state, request, stream, parts))
+}
+
+fn run_item_route(
+    state: &Arc<ChannelState>,
+    request: &http::Request,
+    stream: &mut TcpStream,
+    parts: &[&str],
+) -> Result<(), String> {
+    let run_id = parts[2];
+    if parts.len() == 3 {
+        return match request.method.as_str() {
+            "GET" => stream::respond_run(state, stream, run_id, 200),
+            _ => not_found(stream, &request.path),
+        };
+    }
+    if parts.len() == 4 {
+        return match (request.method.as_str(), parts[3]) {
+            ("POST", "cancel") => runs_cancel(state, run_id, stream),
+            ("GET", "events") => stream::runs_events(state, request, run_id, stream),
+            ("GET", "detail") => stream::runs_detail(state, run_id, stream),
+            ("GET", "transcript") => stream::runs_transcript(state, request, run_id, stream),
+            _ => not_found(stream, &request.path),
+        };
+    }
+    not_found(stream, &request.path)
+}
+
 fn lifecycle_route(
     state: &Arc<ChannelState>,
     request: &http::Request,

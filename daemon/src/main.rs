@@ -24,6 +24,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "rollups" => cli::store::rollups(rest),
         "replay" => cli::store::replay(rest),
         "policy" => cli::policy::run(rest),
+        "proposals" => cli::proposals::run(rest),
         "provider" => cli::provider::run(rest),
         "bot" => cli::bot::run(rest),
         "setup" => cli::setup::run(rest),
@@ -82,6 +83,8 @@ Commands:
   policy <check|decide|queue> [...]
       Evaluate ACP permission requests through the real C2 engine, apply a
       decision to a parked approval, or print the approval queue.
+  proposals submit --file FILE [--run-id ID] [--app-data PATH]
+      Park a skill or memory proposal from a completed run for approval.
   provider <fetch|validate|limits|route|run|provision-key> [...]
       Configure C4 providers from live models APIs, show routing decisions,
       run a routed task with request-time cost records, or manage per-bot keys.

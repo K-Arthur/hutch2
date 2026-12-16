@@ -10,6 +10,7 @@ mod coding_harness;
 mod dispositions;
 mod harness;
 mod private_run;
+mod proposal;
 mod safety_pack;
 mod safety_pack_pass;
 mod scheduled;

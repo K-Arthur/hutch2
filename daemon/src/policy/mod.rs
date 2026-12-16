@@ -10,6 +10,8 @@ mod evaluate_record;
 mod intent;
 mod private;
 mod projection;
+mod proposal;
+mod proposal_guard;
 pub mod queue;
 mod rule_audit;
 pub mod rules;
@@ -146,6 +148,7 @@ impl PolicyGate {
     }
 
     pub fn approvals(&self, state: Option<ApprovalState>) -> Result<Vec<Approval>, String> {
+        self.reconcile(&crate::time::now_rfc3339())?;
         let mut approvals = self.queue.all(state)?;
         approvals.extend(self.private.approvals(state));
         approvals.sort_by(|left, right| left.requested_at.cmp(&right.requested_at));
@@ -161,7 +164,26 @@ impl PolicyGate {
         if self.private.has_approval(approval_id) {
             return self.private.wait_for(approval_id, ttl_seconds, shutdown);
         }
-        self.queue.wait_for(approval_id, ttl_seconds, shutdown)
+        let approval = self.queue.wait_for(approval_id, ttl_seconds, shutdown)?;
+        if approval.is_proposal()
+            && matches!(
+                approval.state,
+                ApprovalState::Expired | ApprovalState::Withdrawn
+            )
+        {
+            let reason = if approval.state == ApprovalState::Expired {
+                "approval timeout; fail closed"
+            } else {
+                "run ended before a decision"
+            };
+            crate::proposals::records::dispose_for_approval(
+                &self.store,
+                &approval,
+                approval.state.as_str(),
+                reason,
+            )?;
+        }
+        Ok(approval)
     }
 
     pub fn withdraw_run(&self, run_id: &str, reason: &str) -> Result<(), String> {
@@ -175,31 +197,60 @@ impl PolicyGate {
     }
 
     fn reconcile(&self, now: &str) -> Result<(), String> {
-        for approval in self.queue.all(Some(ApprovalState::Pending))? {
-            match self
-                .store
-                .run(&approval.run_id)
-                .map_err(|error| error.to_string())?
-            {
-                None => self.queue.record_state(
+        for approval in self.queue.all(None)? {
+            match approval.state {
+                ApprovalState::Pending => self.reconcile_pending(&approval, now)?,
+                ApprovalState::Expired => self.reconcile_expired(&approval)?,
+                ApprovalState::Withdrawn => crate::proposals::records::dispose_for_approval(
+                    &self.store,
                     &approval,
                     "withdrawn",
-                    "run missing from the transcript store",
+                    "withdrawn before a decision",
                 )?,
-                Some(detail) if detail.run.terminal => self.queue.record_state(
-                    &approval,
-                    "withdrawn",
-                    "run ended before a decision",
-                )?,
-                Some(_) if is_expired(&approval.expires_at, now) => self.queue.record_state(
-                    &approval,
-                    "expired",
-                    "approval timeout; fail closed",
-                )?,
-                Some(_) => {}
+                _ => {}
             }
         }
         Ok(())
+    }
+
+    fn reconcile_pending(&self, approval: &Approval, now: &str) -> Result<(), String> {
+        if approval.is_proposal() {
+            if is_expired(&approval.expires_at, now) {
+                self.reconcile_expired(approval)?;
+            }
+            return Ok(());
+        }
+        match self
+            .store
+            .run(&approval.run_id)
+            .map_err(|error| error.to_string())?
+        {
+            None => self.queue.record_state(
+                approval,
+                "withdrawn",
+                "run missing from the transcript store",
+            ),
+            Some(detail) if detail.run.terminal => {
+                self.queue
+                    .record_state(approval, "withdrawn", "run ended before a decision")
+            }
+            Some(_) if is_expired(&approval.expires_at, now) => {
+                self.queue
+                    .record_state(approval, "expired", "approval timeout; fail closed")
+            }
+            Some(_) => Ok(()),
+        }
+    }
+
+    fn reconcile_expired(&self, approval: &Approval) -> Result<(), String> {
+        self.queue
+            .record_state(approval, "expired", "approval timeout; fail closed")?;
+        crate::proposals::records::dispose_for_approval(
+            &self.store,
+            approval,
+            "expired",
+            "approval timeout; fail closed",
+        )
     }
 
     pub(super) fn next_id(&self, prefix: &str) -> String {

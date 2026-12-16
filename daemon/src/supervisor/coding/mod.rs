@@ -1,5 +1,5 @@
 mod config;
-mod diff;
+pub(crate) mod diff;
 mod finalize;
 mod permission;
 mod process;

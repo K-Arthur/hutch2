@@ -1,6 +1,7 @@
 //! SKILL.md folders: loader, full-contents view, first-use gate, skills layer
 //! and script execution as policy-gated tool proposals.
 
+pub mod draft;
 pub mod gate;
 pub mod layer;
 pub mod loader;
@@ -10,6 +11,7 @@ pub mod runner;
 
 use std::path::{Path, PathBuf};
 
+pub use draft::{validate_draft, validate_draft_path};
 pub use gate::{GateStatus, pass_gate, record_refusal};
 pub use layer::{available_skills, layer_for_bot};
 pub use loader::{load_skill, load_skills};
