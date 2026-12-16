@@ -7,7 +7,9 @@ use serde::Deserialize;
 use crate::app::Screen;
 use crate::model::RunDetail;
 use crate::work::approval::ApprovalView;
+use crate::work::models::ModelsView;
 use crate::work::rules::StandingRule;
+use crate::work::search::{MemoryDoc, SearchResult};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActivityPane {
@@ -50,6 +52,13 @@ pub enum Overlay {
         selected: usize,
     },
     Switcher {
+        filter: String,
+        selected: usize,
+    },
+    NewChat {
+        selected: usize,
+    },
+    Actions {
         selected: usize,
     },
     Spend {
@@ -58,6 +67,14 @@ pub enum Overlay {
     },
     GoTo {
         selected: usize,
+    },
+    HandoffItems {
+        chat_id: String,
+        scroll: usize,
+    },
+    Memory {
+        index: usize,
+        scroll: usize,
     },
     Record {
         approval_id: String,
@@ -103,10 +120,23 @@ pub struct WorkState {
     pub receipt_selected: usize,
     pub run_focus: RunPane,
     pub return_screen: Screen,
+    pub run_return: Option<Screen>,
     pub diff_run: Option<String>,
     pub diff_scroll: usize,
     pub help_scroll: usize,
     pub pending_focus_approval: Option<String>,
+    pub roster_selected: usize,
+    pub allbots_selected: usize,
+    pub runs_selected: usize,
+    pub models: Option<ModelsView>,
+    pub models_selected: usize,
+    pub history_filter: String,
+    pub history_selected: usize,
+    pub search_query: String,
+    pub search_result: SearchResult,
+    pub search_selected: usize,
+    pub memory_docs: Vec<MemoryDoc>,
+    pub memory_error: Option<String>,
 }
 
 impl Default for WorkState {
@@ -134,10 +164,23 @@ impl Default for WorkState {
             receipt_selected: 0,
             run_focus: RunPane::Steps,
             return_screen: Screen::Chat,
+            run_return: None,
             diff_run: None,
             diff_scroll: 0,
             help_scroll: 0,
             pending_focus_approval: None,
+            roster_selected: 0,
+            allbots_selected: 0,
+            runs_selected: 0,
+            models: None,
+            models_selected: 0,
+            history_filter: String::new(),
+            history_selected: 0,
+            search_query: String::new(),
+            search_result: SearchResult::default(),
+            search_selected: 0,
+            memory_docs: Vec::new(),
+            memory_error: None,
         }
     }
 }

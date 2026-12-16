@@ -1,0 +1,24 @@
+ Hutch · main │ ✓ completed               run cost unknown  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │ Keyboard                                                                 │
+  │ ctrl+k                    command palette                                │
+  │ ctrl+p                    switch chat or bot                             │
+  │ ctrl+n                    new chat                                       │
+  │ ctrl+b                    toggle sidebar                                 │
+  │ ctrl+g                    go to a section                                │
+  │ ctrl+.                    spend overlay                                  │
+  │ ctrl+m                    model selection                                │
+  │ ctrl+shift+t              cycle theme                                    │
+  │ ctrl+/ / ?                help                                           │
+  │ ctrl+c                    stop the run; second press offers quit         │
+  │ q                         quit, from the palette or help overlay         │
+  │ esc                       back out one level; stop a running run         │
+  │                                                                          │
+  │ Search                                                                   │
+  │ j / k or arrows           move between results                           │
+  │ enter                     open the result in place                       │
+  │ type in search            search chats, bots, runs and memory            │
+  │ esc                       clear the query; else back                     │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  j/k move  enter open  esc back

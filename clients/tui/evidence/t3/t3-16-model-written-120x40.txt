@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · openrouter                          ○ idle  run - today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Settings · Models & Router                         for Hutch · applies from next run│
+ MAIN                        │  │Per-request routing picks difficulty models; prices come from provider metadata; un…│
+ · idle                      │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ✓ Hutch                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Done                  done│  │NOW SERVING · claude-haiku-4.5 · openrouter                                         │
+ ✕ Failed              failed│  │ctx 200k · tier balanced · $0.80/1M in · $4.00/1M out                               │
+ ○ Idle                  idle│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ✓ Scout                 done│
+ ◐ Waiting     waiting on you│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ● Working            working│  │DIFFICULTY ROUTER                                                                   │
+ CHATS                       │  │trivial · cheap → openrouter/deepseek-v4-flash  routine work                        │
+ · Main chat                 │  │hard · frontier → openrouter/claude-haiku-4.5  hard work                            │
+   Job · waiting work        │  │AVAILABLE MODELS · connected providers                                              │
+   Job · failed work         │  │OpenRouter                                                                          │
+   Job · finished work       │  │> ✓ claude-haiku-4.5 · OpenRouter · ctx 200k · balanced · $0.80/1M in · $4.00/1M out│
+ THIS CHAT                   │  │    deepseek-v4-flash · OpenRouter · ctx 1.0M · cheap · $0.09/1M in · $0.36/1M out  │
+ model claude-haiku-4.5      │  │                                                                                    │
+ provider openrouter         │  │                                                                                    │
+ today unknown               │  │                                                                                    │
+ workspace                   │  │                                                                                    │
+ /tmp/hutch-t3-live-1317398-1│  │                                                                                    │
+ 797400384082/workspace      │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ! model set to claude-haiku-4.5 · openrouter · applies from next run
+ ○ daemon stopped            │  j/k move  enter select  r refresh  esc back

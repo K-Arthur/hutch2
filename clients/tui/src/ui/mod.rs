@@ -1,15 +1,29 @@
 pub mod activity;
+pub mod all_bots;
 pub mod approval;
+pub mod botface;
 pub mod chat;
 pub mod chrome;
 pub mod coding;
 pub mod components;
+pub mod conversation;
 pub mod first_run;
+pub mod handoff;
+pub mod help;
+pub mod history;
+pub mod models;
+pub mod navigation_overlays;
 pub mod overlays;
+pub mod palette;
+pub mod roster;
 pub mod run_detail;
+pub mod runs;
+pub mod search;
 pub mod sidebar;
 pub mod spend;
 pub mod start;
+pub mod status;
+pub mod switcher;
 pub mod text;
 pub mod transcript;
 
@@ -32,6 +46,12 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::Activity => activity::render(&mut buffer, app, width, height),
         Screen::RunDetail => run_detail::render(&mut buffer, app, width, height),
         Screen::Coding => coding::render(&mut buffer, app, width, height),
+        Screen::Assistants => roster::render(&mut buffer, app, width, height),
+        Screen::AllBots => all_bots::render(&mut buffer, app, width, height),
+        Screen::Runs => runs::render(&mut buffer, app, width, height),
+        Screen::Models => models::render(&mut buffer, app, width, height),
+        Screen::History => history::render(&mut buffer, app, width, height),
+        Screen::Search => search::render(&mut buffer, app, width, height),
     }
     overlays::render(&mut buffer, app, width, height);
     buffer

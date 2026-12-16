@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · openrouter                          ○ idle  run - today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Main chat                                                                      Hutch│
+ MAIN                        │  │Started in Main chat · 1 run in this chat · session live · no runs yet              │
+ · idle                      │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  No runs yet in the main chat. Type a message below and send it.
+ ✓ Hutch                 done│
+ ✓ Done                  done│
+ ✕ Failed              failed│
+ ○ Idle                  idle│
+ ✓ Scout                 done│
+ ◐ Waiting     waiting on you╭────────────────────────────────────────────────────────────╮
+ ● Working            working│ > ▌                                                        │
+ CHATS                       │ HUTCH                                                      │
+ · Main chat                 │ ✓ Main chat · completed                                    │
+   Job · waiting work        │ WAITING                                                    │
+   Job · failed work         │ ◐ Job · waiting work · waiting on you · approval waiting   │
+   Job · finished work       │ FAILED                                                     │
+ THIS CHAT                   │ ✕ Job · failed work · failed                               │
+ model claude-haiku-4.5      │ DONE                                                       │
+ provider openrouter         │ ✓ Job · finished work · completed                          │
+ today unknown               │ WORKING                                                    │
+ workspace                   │ ● Job · work in progress · working                         │
+ /tmp/hutch-t3-live-1317398-1│ SCOUT                                                      │
+ 797400384082/workspace      │ ✓ Job · receipts cleanup · completed                       │
+                             │ PRIVATE                                                    │
+                             │ ! Private chat · not saved · open · no preview, ever       │
+                             │ j/k move  enter open  esc close                            │
+                             ╰────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │

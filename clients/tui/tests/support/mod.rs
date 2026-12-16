@@ -8,6 +8,7 @@ use hutch_tui::model::{
 use hutch_tui::work::approval::ApprovalView;
 use hutch_tui::work::rules::{RuleScope, StandingRule};
 pub mod fixtures;
+pub mod t3;
 
 use serde_json::{Value, json};
 
@@ -32,6 +33,7 @@ pub fn base_app() -> App {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
         }),
+        ..Default::default()
     });
     app.bots = app.main_bot.clone().into_iter().collect();
     app.caps = Some(CapsView {

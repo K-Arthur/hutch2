@@ -23,6 +23,12 @@ pub enum Screen {
     Activity,
     RunDetail,
     Coding,
+    Assistants,
+    AllBots,
+    Runs,
+    Models,
+    History,
+    Search,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +87,8 @@ pub struct App {
     pub worker_tx: Option<Sender<WorkerCommand>>,
     pub work: WorkState,
     pub app_data: PathBuf,
+    pub active_chat_id: String,
+    pub active_bot_id: String,
 }
 
 impl App {
@@ -130,6 +138,8 @@ impl App {
             worker_tx: None,
             work: WorkState::default(),
             app_data: PathBuf::new(),
+            active_chat_id: "main".to_string(),
+            active_bot_id: "default".to_string(),
         }
     }
 
@@ -275,5 +285,11 @@ impl App {
 }
 
 mod actions;
+mod models_nav;
+mod navigation;
+mod search_nav;
+mod switcher;
 mod update;
 mod work;
+
+pub use switcher::SwitcherEntry;

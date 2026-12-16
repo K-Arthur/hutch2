@@ -4,6 +4,8 @@ use crate::glyphs::{run_glyph, run_word};
 use crate::theme::Role;
 use crate::ui::chrome::render_status;
 use crate::ui::components::{composer_height, draw_composer, draw_hints, draw_notice, fit_line};
+use crate::ui::conversation;
+use crate::ui::handoff;
 use crate::ui::sidebar::render_sidebar;
 use crate::ui::transcript::render_transcript;
 
@@ -23,6 +25,10 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if main_w < 8 {
         return;
     }
+    render_main(buffer, app, main_x, main_w, height);
+}
+
+fn render_main(buffer: &mut CellBuffer, app: &App, main_x: usize, main_w: usize, height: usize) {
     let composer_w = main_w.saturating_sub(4);
     let composer_h = composer_height(app, composer_w);
     let composer_y = height.saturating_sub(1 + composer_h);
@@ -35,26 +41,27 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     let notice_y = composer_y.saturating_sub(1);
     let avail_bottom = composer_y.saturating_sub(notice_h);
     let indicator_y = avail_bottom.saturating_sub(indicator_h);
-    let transcript_h = indicator_y.saturating_sub(1);
-    let transcript_x = main_x + 2;
-    let transcript_w = main_w.saturating_sub(4);
-    if transcript_w > 0 && transcript_h > 0 {
+    let content_x = main_x + 2;
+    let content_w = main_w.saturating_sub(4);
+    let mut y = 1usize;
+    if content_w >= 20 {
+        let header_h = conversation::render(buffer, app, content_x, y, content_w);
+        y += header_h;
+        if let Some(card) = app.current_chat_handoff() {
+            let card_h = handoff::render_card(buffer, app, content_x, y, content_w, &card);
+            y += card_h;
+        }
+    }
+    let transcript_h = indicator_y.saturating_sub(y);
+    if content_w > 0 && transcript_h > 0 {
         let items = app.timeline();
-        render_transcript(
-            buffer,
-            app,
-            &items,
-            transcript_x,
-            1,
-            transcript_w,
-            transcript_h,
-        );
+        render_transcript(buffer, app, &items, content_x, y, content_w, transcript_h);
     }
     if indicator_h > 0 {
-        render_indicator(buffer, app, transcript_x, indicator_y, transcript_w);
+        render_indicator(buffer, app, content_x, indicator_y, content_w);
     }
     if notice_h > 0 && notice_y < height {
-        draw_notice(buffer, app, transcript_x, notice_y, transcript_w);
+        draw_notice(buffer, app, content_x, notice_y, content_w);
     }
     let composer_x = main_x + 2;
     if composer_y + composer_h <= height && composer_w > 0 {
@@ -88,7 +95,7 @@ fn render_indicator(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, widt
     if state != "waiting_approval" {
         push_span(
             &mut line,
-            " \u{00b7} text arrives as it comes \u{00b7} no fake progress",
+            " · text arrives as it comes · no fake progress",
             Style::new().fg(Role::Secondary),
         );
     }

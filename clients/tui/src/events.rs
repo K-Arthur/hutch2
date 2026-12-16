@@ -41,6 +41,13 @@ pub enum WorkerCommand {
         bot_id: String,
         name: String,
     },
+    RefreshChats,
+    UpdateBotModel {
+        bot_id: String,
+        provider: String,
+        model: String,
+        key: String,
+    },
     DecideApproval {
         approval: ApprovalView,
         decision: String,
@@ -95,6 +102,7 @@ pub enum AppEvent {
     RunCreated(Result<RunSummary, Problem>),
     RunCancelled(Result<RunSummary, Problem>),
     BotRenamed(Result<BotView, Problem>),
+    BotModelUpdated(Result<BotView, Problem>),
     SseRecord(Value),
     SseState(Value),
     SseError {

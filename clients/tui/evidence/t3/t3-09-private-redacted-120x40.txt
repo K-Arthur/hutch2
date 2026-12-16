@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · openrouter                          ○ idle  run - today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Main chat                                                                      Hutch│
+ MAIN                        │  │Started in Main chat · 1 run in this chat · session live · no runs yet              │
+ · idle                      │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  No runs yet in the main chat. Type a message below and send it.
+ ✓ Hutch                 done│
+ ✓ Done                  done│
+ ✕ Failed              failed│
+ ○ Idle                  idle│
+ ✓ Scout                 done│
+ ◐ Waiting     waiting on you│
+ ● Working            working│
+ CHATS                       │
+ · Main chat                 │
+   Job · waiting work        │
+   Job · failed work         │
+   Job · finished work       │
+ THIS CHAT                   │
+ model claude-haiku-4.5      │
+ provider openrouter         │
+ today unknown               │
+ workspace                   │
+ /tmp/hutch-t3-live-1317398-1│
+ 797400384082/workspace      │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ! Private chat · not saved
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │

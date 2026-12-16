@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · openrouter                          ○ idle  run - today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Run main  default · morning brief and receipts clea… · ✓ completed · not recorded ·…│
+ MAIN                        │  │read from the store, not from memory · completed · stop_reason end_turn             │
+ · idle                      │  │TOTAL not recorded · model deepseek-v4-flash · provider openrouter · started        │
+ BOTS                        │  │2026-12-16T05:53:04.000Z · ended 2026-12-16T05:53:04.000Z                           │
+ ✓ Hutch                 done│  │✓ completed · terminal true                                                         │
+ ✓ Done                  done│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ✕ Failed              failed│  · run.started · started · zeroclaw · run.started · run seq 1 · store #1 · supervisor
+ ○ Idle                  idle│  · run.ended · completed · stop_reason end_turn · run.ended · run seq 2 · store #2 · s…
+ ✓ Scout                 done│
+ ◐ Waiting     waiting on you│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ● Working            working│  │ Run steps & approvals · 0 tools · 0 approvals  state order · joined to approvals … │
+ CHATS                       │  │ No tool steps or approvals recorded for this run.                                  │
+ · Main chat                 │  │                                                                                    │
+   Job · waiting work        │  │                                                                                    │
+   Job · failed work         │  │                                                                                    │
+   Job · finished work       │  │                                                                                    │
+ THIS CHAT                   │  │                                                                                    │
+ model claude-haiku-4.5      │  │                                                                                    │
+ provider openrouter         │  │                                                                                    │
+ today unknown               │  │                                                                                    │
+ workspace                   │  │                                                                                    │
+ /tmp/hutch-t3-live-1317398-1│  │                                                                                    │
+ 797400384082/workspace      │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ Receipts · run main  every action, joined to its decision · every line traced to … │
+                             │  │ No receipts recorded for this run (nothing executed or denied).                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter open record  r receipts  tab switch list  v full record  esc back

@@ -1,0 +1,23 @@
+
+         ╭────────────────────────────────────────────────────────────╮
+         │ > ▌                                                        │
+         │ command Main chat                                          │
+         │ command Start screen                                       │
+         │ command First run and connect                              │
+         │ command Go to: Assistants                                  │
+         │ command Go to: All bots                                    │
+         │ command Go to: Runs in this chat                           │
+         │ command Go to: Chat history                                │
+      wor│ command Go to: Search                                      │del
+         │ command Model selection                                    │
+         │ command New chat                                           │
+         │ command Activity and standing rules                        │
+         │ command Spend overlay                                      │
+         │ command Run detail and receipts                            │
+  ╭──────│ command Coding run with diff                               │──────╮
+  │ > Ask│ command Start engine                                       │      │
+  │ enter│ command Cycle theme                                        │      │
+  ╰──────│ command Help                                               │──────╯
+         │ command Quit                                               │
+      ctr│ j/k move  enter choose  esc close                          │elp
+         ╰────────────────────────────────────────────────────────────╯

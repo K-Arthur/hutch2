@@ -238,6 +238,9 @@ impl App {
         self.clamp_run_selection();
         self.apply_pending_focus();
         self.refresh_spend_snapshot();
+        if self.screen == Screen::Search {
+            self.refresh_search();
+        }
         self.dirty = true;
     }
 

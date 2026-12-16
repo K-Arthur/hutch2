@@ -28,6 +28,7 @@ fn bot(configured: bool) -> hutch_tui::model::BotView {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
         }),
+        ..Default::default()
     }
 }
 
@@ -267,6 +268,7 @@ fn first_run_steps_are_honest_about_channel_support() {
         name: "Hutch".into(),
         workspace: None,
         model: None,
+        ..Default::default()
     });
     app.bots = vec![app.main_bot.clone().expect("bot")];
     let full = text(&ui::render(&app, 120, 40));

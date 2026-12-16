@@ -3,7 +3,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crate::app::{App, Focus, Overlay, Screen};
 use crate::events::InputEvent;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PaletteAction {
     MainChat,
     Start,
@@ -16,12 +16,25 @@ pub enum PaletteAction {
     CycleTheme,
     Help,
     Quit,
+    Assistants,
+    AllBots,
+    Runs,
+    Models,
+    History,
+    Search,
+    NewChat,
+    OpenChat(String),
+    OpenBot(String),
 }
 
 mod chat;
+mod navigation_keys;
 mod overlay;
+mod overlay_nav;
 mod palette;
 mod screens;
+
+pub use palette::palette_kind;
 
 impl App {
     pub fn handle_input(&mut self, event: InputEvent) {
@@ -69,6 +82,12 @@ impl App {
             Screen::Activity => self.key_activity(key, ctrl, alt),
             Screen::RunDetail => self.key_run_detail(key, ctrl, alt),
             Screen::Coding => self.key_coding(key, ctrl, alt),
+            Screen::Assistants => self.key_assistants(key),
+            Screen::AllBots => self.key_all_bots(key),
+            Screen::Runs => self.key_runs(key),
+            Screen::Models => self.key_models(key),
+            Screen::History => self.key_history(key),
+            Screen::Search => self.key_search(key),
         }
         self.dirty = true;
     }
@@ -82,11 +101,19 @@ impl App {
             return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('p')) {
-            self.overlay = Overlay::Switcher { selected: 0 };
+            self.open_switcher();
+            return true;
+        }
+        if ctrl && matches!(key.code, KeyCode::Char('n')) {
+            self.overlay = Overlay::NewChat { selected: 0 };
             return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('g')) {
             self.open_go_to();
+            return true;
+        }
+        if ctrl && matches!(key.code, KeyCode::Char('m' | 'M')) {
+            self.open_models();
             return true;
         }
         if ctrl && shift && matches!(key.code, KeyCode::Char('t' | 'T')) {
@@ -105,21 +132,33 @@ impl App {
             return true;
         }
         if ctrl && matches!(key.code, KeyCode::Char('b')) {
-            if self.screen == Screen::Chat {
+            if !matches!(self.screen, Screen::Start | Screen::FirstRun) {
                 self.sidebar_visible = !self.sidebar_visible;
             }
             return true;
         }
-        if shift
-            && matches!(key.code, KeyCode::Char('?'))
-            && self.screen != Screen::FirstRun
-            && self.focus != Focus::Composer
-        {
+        let _ = shift;
+        self.global_typed_key(key, ctrl, alt)
+    }
+
+    fn global_typed_key(&mut self, key: KeyEvent, ctrl: bool, alt: bool) -> bool {
+        let composing =
+            matches!(self.screen, Screen::Start | Screen::Chat) && self.focus == Focus::Composer;
+        if !ctrl && !alt && matches!(key.code, KeyCode::Char('?')) && !composing {
             self.overlay = Overlay::Help;
             self.work.help_scroll = 0;
             return true;
         }
-        let _ = alt;
+        if !ctrl
+            && !alt
+            && matches!(key.code, KeyCode::Char('/'))
+            && matches!(self.screen, Screen::Start | Screen::Chat)
+            && self.focus == Focus::Composer
+            && self.composer.is_empty()
+        {
+            self.overlay = Overlay::Actions { selected: 0 };
+            return true;
+        }
         false
     }
 
@@ -268,7 +307,15 @@ impl App {
                     self.history_index = None;
                 }
             }
-            Screen::Activity | Screen::RunDetail | Screen::Coding => {}
+            Screen::Activity
+            | Screen::RunDetail
+            | Screen::Coding
+            | Screen::Assistants
+            | Screen::AllBots
+            | Screen::Runs
+            | Screen::Models
+            | Screen::History
+            | Screen::Search => {}
         }
     }
 

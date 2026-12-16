@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-flash · openrouter                         ○ idle  run - today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Colony · live monitor                       7 bots · 1 running · 1 parked · 1 errors│
+ MAIN                        │  │All 7 · Active 1 · Needs you 1 · Errors 1                                           │
+ · idle                      │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │
+ ✓ Hutch                 done│  ┌╲─────╱┐  Hutch                    ✓ done  ◇───────◇  Done                     ✓ done
+ ✓ Done                  done│  │  – –  │  deepseek-v4-flash · openrouter   │  – –  │  not configured · no provider
+ ✕ Failed              failed│  └───────┘  run private · completed · cost…  ◇───────◇  run done · completed · cost un…
+ ○ Idle                  idle│
+ ✓ Scout                 done│  ✦───────✦  Failed                 ✕ failed  ╭───────╮  Idle                     ○ idle
+ ◐ Waiting     waiting on you│  │  × ×  │  not configured · no provider     │  ● ●  │  not configured · no provider
+ ● Working            working│  ✦───────✦  run failed · failed · cost unk…  ╰───────╯  no runs yet
+ CHATS                       │
+ · Main chat                 │  ▄───────▄  Scout                    ✓ done  ╱╲─────╱╲  Waiting        ◐ waiting on you
+   Job · waiting work        │  │  – –  │  not configured · no provider     │  ◉ ◉  │  not configured · no provider
+   Job · failed work         │  ▀──┬─┬──▀  run handoff · completed · cost…  ╰───────╯  run waiting · waiting on you ·…
+   Job · finished work       │
+ THIS CHAT                   │  ┌╲─────╱┐  Working               ● working
+ model deepseek-v4-flash     │  │  ◐ ◐  │  not configured · no provider
+ provider openrouter         │  └───────┘  run working · working · cost u…
+ today unknown               │
+ workspace                   │  ACTIVITY · 6 run(s) across bots  state and cost from the store, never guessed
+ /tmp/hutch-t3-live-1317398-1│  > ◐ waiting on you · approval waiting · Waiting · run waiting · waiting work · cost u…
+ 797400384082/workspace      │    ✕ failed · Failed · run failed · failed work · cost unknown
+                             │    ✓ completed · Done · run done · finished work · cost unknown
+                             │    ● working · Working · run working · work in progress · cost unknown
+                             │    ✓ completed · Scout · run handoff · receipts cleanup · cost unknown
+                             │    ✓ completed · Hutch · run main · morning brief and receipts cleanup · cost unknown
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+ ○ daemon stopped            │  j/k move  enter open run  a review approval  esc back

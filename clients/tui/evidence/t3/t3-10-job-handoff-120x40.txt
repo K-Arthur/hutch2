@@ -1,0 +1,40 @@
+ Hutch · main │ claude-haiku-4.5 · ope…  ✓ completed · run handoff  run cost unknown today unknown posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Job chat · receipts cleanup                                                    Scout│
+ MAIN                        │  │Started from Main chat · 1 run in this chat · session live · run handoff completed  │
+ · completed                 │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Hutch                 done│  │⇢ HANDED OFF FROM MAIN CHAT  only what is listed was passed                         │
+ ✓ Done                  done│  │· the November receipts folder                                                      │
+ ✕ Failed              failed│  │· your rule: keep the newest of each vendor                                         │
+ ○ Idle                  idle│  │· the duplicate list from run 11                                                    │
+ ✓ Scout                 done│  │Nothing else from the main chat came with it.                         v view items  │
+ ◐ Waiting     waiting on you│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ● Working            working│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ CHATS                       │  │ You  05:53                                                                         │
+   Main chat                 │  │ receipts cleanup                                                                   │
+   Job · waiting work        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+   Job · failed work         │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Job · finished work       │  │ ✓ Hutch                                                                            │
+ THIS CHAT                   │  │ all receipts kept                                                                  │
+ model claude-haiku-4.5      │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ provider openrouter         │
+ today unknown               │
+ workspace                   │
+ /tmp/hutch-t3-live-1317398-1│
+ 797400384082/workspace      │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ > Ask Hutch, or give a bot a job…▌                                                 │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │

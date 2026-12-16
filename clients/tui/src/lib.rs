@@ -6,6 +6,7 @@ pub mod channel;
 pub mod events;
 pub mod glyphs;
 pub mod input;
+pub mod keys;
 pub mod logo;
 pub mod model;
 pub mod service;

@@ -98,6 +98,12 @@ pub struct BotModel {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct BotMemory {
+    #[serde(default)]
+    pub shared_with: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 pub struct BotView {
     #[serde(default)]
     pub id: String,
@@ -106,7 +112,15 @@ pub struct BotView {
     #[serde(default)]
     pub name: String,
     #[serde(default)]
+    pub face: String,
+    #[serde(default)]
+    pub job_description: String,
+    #[serde(default)]
+    pub tools: Option<Vec<String>>,
+    #[serde(default)]
     pub workspace: Option<String>,
+    #[serde(default)]
+    pub memory: Option<BotMemory>,
     #[serde(default)]
     pub model: Option<BotModel>,
 }
@@ -166,11 +180,15 @@ pub struct RunSummary {
     #[serde(default)]
     pub id: String,
     #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
     pub bot_id: String,
     #[serde(default)]
     pub state: String,
     #[serde(default)]
     pub terminal: bool,
+    #[serde(default)]
+    pub private: bool,
     #[serde(default)]
     pub prompt: String,
     #[serde(default)]
