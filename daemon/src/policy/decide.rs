@@ -33,9 +33,16 @@ impl PolicyGate {
             .queue
             .get(approval_id)
             .map_err(|message| GateError::new("approval_decision_failed", message))?
-            && approval.is_proposal()
         {
-            return self.decide_proposal(approval, decision, decided_by, rule.is_some());
+            if approval.is_proposal() {
+                return self.decide_proposal(approval, decision, decided_by, rule.is_some());
+            }
+            if approval.is_proof() && decision == "approve_class" {
+                return Err(GateError::new(
+                    "proof_requires_once",
+                    "a push proof approval is approved once or denied; it cannot create a standing rule",
+                ));
+            }
         }
         if decision != "approve_class" {
             let approval = self

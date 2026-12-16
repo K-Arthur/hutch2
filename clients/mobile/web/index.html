@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hutch Push Proof</title>
+  <link rel="stylesheet" href="proof.css">
+</head>
+<body>
+  <main>
+    <h1>Hutch Push Proof</h1>
+    <p class="note">S3.1 Android FCM proof surface. Not a designed screen.</p>
+
+    <section>
+      <h2>Transport</h2>
+      <label>Daemon base URL <input id="base-url" value="http://127.0.0.1:8787" autocomplete="off"></label>
+      <label>Channel token <input id="channel-token" type="password" autocomplete="off" placeholder="from channel-token or --token"></label>
+      <p class="note">Loopback only: pair with <code>adb reverse tcp:8787 tcp:8787</code>. The token is kept in memory and never logged.</p>
+    </section>
+
+    <section>
+      <h2>Registration</h2>
+      <button id="enable-notifications">Set up channel and actions + register FCM</button>
+      <button id="register-device">Register device with daemon</button>
+      <button id="check-state">Check registration state</button>
+      <p id="registration-state">Checking…</p>
+    </section>
+
+    <section>
+      <h2>Test approval</h2>
+      <label>Summary <input id="summary" value="Push proof approval" maxlength="200"></label>
+      <button id="trigger-one">Trigger one test approval</button>
+      <button id="trigger-ten">Trigger 10 test approvals</button>
+      <p id="trigger-state">No test approval sent yet.</p>
+    </section>
+
+    <section>
+      <h2>Events</h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+  <script src="proof.js"></script>
+</body>
+</html>

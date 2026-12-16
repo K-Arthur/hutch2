@@ -114,6 +114,6 @@ impl PolicyGate {
             decision_id: decision.decision_id.clone(),
             policy_reason: decision.reason_code.as_str().to_string(),
         };
-        self.queue.enqueue(park)
+        self.enqueue_and_notify(park)
     }
 }

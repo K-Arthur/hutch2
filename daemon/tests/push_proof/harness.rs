@@ -1,0 +1,210 @@
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use hutch_daemon::channel::{Channel, ChannelConfig};
+use hutch_daemon::json::Json;
+use hutch_daemon::store::Store;
+use hutch_daemon::supervisor::{Supervisor, paths};
+
+use crate::harness_support::{self, TOKEN};
+use crate::support::{TestDir, pin_for, write_fake, write_policy};
+use crate::transport::FakeTransport;
+
+pub use crate::harness_support::APPROVAL_SCRIPT;
+
+pub struct Harness {
+    _dir: TestDir,
+    app_data: std::path::PathBuf,
+    channel: Option<Channel>,
+    pub port: u16,
+    pub transport: Arc<FakeTransport>,
+}
+
+impl Harness {
+    pub fn new(name: &str, script: &str) -> Self {
+        Self::build(name, script, false, 60)
+    }
+
+    pub fn new_with_providers(name: &str, script: &str) -> Self {
+        Self::build(name, script, true, 60)
+    }
+
+    pub fn new_with_ttl(name: &str, script: &str, ttl: u32) -> Self {
+        Self::build(name, script, false, ttl)
+    }
+
+    fn build(name: &str, script: &str, providers: bool, ttl: u32) -> Self {
+        let dir = TestDir::new(name);
+        let app_data = dir.app_data();
+        write_policy(&app_data, &dir.path().join("workspace"), ttl);
+        if providers {
+            harness_support::write_providers(&app_data);
+        }
+        let binary = write_fake(dir.path(), "acp", script);
+        let pin = pin_for(&binary, "0.9.1", name);
+        let transport = FakeTransport::new();
+        let settings = harness_support::settings(&dir, &binary, &pin, Arc::clone(&transport));
+        let mut supervisor = Supervisor::new(settings).expect("supervisor");
+        supervisor.start().expect("start");
+        let channel = Channel::start(
+            supervisor,
+            ChannelConfig {
+                port: 0,
+                token: TOKEN.to_string(),
+                provider: "test".to_string(),
+                model: "fake".to_string(),
+            },
+        )
+        .expect("channel");
+        let port = channel.port();
+        Self {
+            app_data,
+            _dir: dir,
+            channel: Some(channel),
+            port,
+            transport,
+        }
+    }
+
+    pub fn app_data(&self) -> &Path {
+        &self.app_data
+    }
+
+    pub fn store(&self) -> Store {
+        Store::open(paths::transcript_path(&self.app_data)).expect("store")
+    }
+
+    pub fn get(&self, path: &str) -> (u16, Json) {
+        harness_support::call(self.port, "GET", path, None, &[], "")
+    }
+
+    pub fn get_ok(&self, path: &str) -> Json {
+        let (status, value) = self.get(path);
+        assert_eq!(status, 200, "{path}: {value}");
+        value
+    }
+
+    pub fn post(&self, path: &str, key: Option<&str>, body: &str) -> (u16, Json) {
+        harness_support::call(self.port, "POST", path, key, &[], body)
+    }
+
+    pub fn post_with_headers(
+        &self,
+        path: &str,
+        key: Option<&str>,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> (u16, Json) {
+        harness_support::call(self.port, "POST", path, key, headers, body)
+    }
+
+    pub fn register(&self, token: &str) -> Json {
+        let body = Json::object(vec![
+            ("platform", Json::string("android")),
+            ("token", Json::string(token)),
+        ])
+        .to_string();
+        let (status, value) = self.post("/v1/push/devices", None, &body);
+        assert_eq!(status, 200, "{value}");
+        value
+    }
+
+    pub fn create_run(&self, prompt: &str, key: &str) -> String {
+        let body = Json::object(vec![
+            ("prompt", Json::string(prompt)),
+            ("bot_id", Json::string("test")),
+        ])
+        .to_string();
+        let (status, value) = self.post("/v1/runs", Some(key), &body);
+        assert_eq!(status, 201, "{value}");
+        value
+            .get("id")
+            .and_then(Json::as_str)
+            .expect("run id")
+            .to_string()
+    }
+
+    pub fn create_private(&self, prompt: &str, key: &str) -> (u16, Json) {
+        let body = Json::object(vec![
+            ("prompt", Json::string(prompt)),
+            ("bot_id", Json::string("default")),
+            ("private", Json::from(true)),
+            ("model_override", Json::string("cloud-model")),
+            ("provider", Json::string("openrouter")),
+        ]);
+        self.post("/v1/runs", Some(key), &body.to_string())
+    }
+
+    pub fn decide(&self, approval_id: &str, key: &str, decision: &str, phone: bool) -> (u16, Json) {
+        let headers: Vec<(&str, &str)> = if phone {
+            vec![("X-Hutch-Client", "android")]
+        } else {
+            Vec::new()
+        };
+        let body = Json::object(vec![("decision", Json::string(decision))]).to_string();
+        self.post_with_headers(
+            &format!("/v1/approvals/{approval_id}/decision"),
+            Some(key),
+            &headers,
+            &body,
+        )
+    }
+
+    pub fn wait_for_run_state(&self, run_id: &str, wanted: &str) -> Json {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let (status, value) = self.get(&format!("/v1/runs/{run_id}"));
+            if status == 200 && value.get("state").and_then(Json::as_str) == Some(wanted) {
+                return value;
+            }
+            if Instant::now() >= deadline {
+                panic!("run {run_id} never reached {wanted}: status {status} {value}");
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    pub fn wait_for_pending(&self, run_id: Option<&str>) -> Json {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let approvals = self.get_ok("/v1/approvals?state=pending");
+            let found = approvals.as_array().and_then(|items| {
+                items.iter().find(|item| {
+                    run_id.is_none_or(|wanted| {
+                        item.get("run_id").and_then(Json::as_str) == Some(wanted)
+                    })
+                })
+            });
+            if let Some(approval) = found {
+                return approval.clone();
+            }
+            if Instant::now() >= deadline {
+                panic!("no pending approval appeared");
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    pub fn wait_for_fcm_sends(&self, count: usize) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while self.transport.fcm_count() < count {
+            if Instant::now() >= deadline {
+                panic!(
+                    "expected {count} FCM sends, saw {}",
+                    self.transport.fcm_count()
+                );
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+impl Drop for Harness {
+    fn drop(&mut self) {
+        if let Some(channel) = self.channel.take() {
+            channel.shutdown();
+            channel.wait();
+        }
+    }
+}
