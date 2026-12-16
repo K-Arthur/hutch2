@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use hutch_policy::{ActionClass, Money};
 
 use crate::json::Json;
-use crate::store::{Total, run_total, usd_to_pico};
+use crate::store::{Total, aggregate_spend};
 
 pub struct SpendBook {
     pub run: Money,
@@ -13,84 +13,17 @@ pub struct SpendBook {
 
 impl SpendBook {
     pub fn build(records: &[Json], run_id: &str, day: &str) -> Self {
-        let mut current_class: HashMap<String, ActionClass> = HashMap::new();
-        let mut day_total = Total::new();
-        let mut classes: BTreeMap<ActionClass, Total> = ActionClass::ALL
-            .into_iter()
-            .map(|class| (class, Total::new()))
-            .collect();
-        for record in records {
-            match record.get("type").and_then(Json::as_str) {
-                Some("approval.requested") => track_class(record, &mut current_class),
-                Some("budget.tick") => {
-                    let Some(cost) = record
-                        .get("payload")
-                        .and_then(|payload| payload.get("cost"))
-                    else {
-                        continue;
-                    };
-                    if record
-                        .get("occurred_at")
-                        .and_then(Json::as_str)
-                        .is_some_and(|timestamp| timestamp.starts_with(day))
-                    {
-                        day_total = add_cost(day_total, cost);
-                    }
-                    let class = record
-                        .get("run_id")
-                        .and_then(Json::as_str)
-                        .and_then(|run| current_class.get(run))
-                        .copied()
-                        .unwrap_or(ActionClass::Other);
-                    let total = classes.get(&class).copied().unwrap_or_else(Total::new);
-                    classes.insert(class, add_cost(total, cost));
-                }
-                _ => {}
-            }
-        }
+        let aggregation = aggregate_spend(records);
         Self {
-            run: money(&run_total(records, run_id)),
-            day: money(&day_total),
-            by_class: classes
+            run: money(&aggregation.run_total(run_id)),
+            day: money(&aggregation.day_total(day)),
+            by_class: aggregation
+                .action_classes
                 .into_iter()
                 .map(|(class, total)| (class, money(&total)))
                 .collect(),
         }
     }
-}
-
-fn track_class(record: &Json, current: &mut HashMap<String, ActionClass>) {
-    let Some(run_id) = record.get("run_id").and_then(Json::as_str) else {
-        return;
-    };
-    let Some(class) = record
-        .get("payload")
-        .and_then(|payload| payload.get("action"))
-        .and_then(|action| action.get("class"))
-        .and_then(Json::as_str)
-        .and_then(ActionClass::parse)
-    else {
-        return;
-    };
-    current.insert(run_id.to_string(), class);
-}
-
-fn add_cost(total: Total, cost: &Json) -> Total {
-    total.added(
-        cost.get("computed_usd")
-            .and_then(Json::as_f64)
-            .map(usd_to_pico)
-            .unwrap_or(0),
-        cost.get("priced_tokens")
-            .and_then(Json::as_u64)
-            .unwrap_or(0),
-        cost.get("unpriced_tokens")
-            .and_then(Json::as_u64)
-            .unwrap_or(0),
-        cost.get("pricing_available")
-            .and_then(Json::as_bool)
-            .unwrap_or(false),
-    )
 }
 
 fn money(total: &Total) -> Money {
@@ -175,5 +108,53 @@ mod tests {
         assert!(book.day.pico().is_some());
         assert!(book.by_class[&ActionClass::Pay].pico().is_some());
         assert_eq!(book.by_class[&ActionClass::Other].pico(), Some(0));
+    }
+
+    #[test]
+    fn spend_book_matches_the_shared_aggregation_for_private_and_unknown_ticks() {
+        let records = [
+            Json::object(vec![
+                ("run_id", Json::string("run-1")),
+                ("type", Json::string("approval.requested")),
+                (
+                    "payload",
+                    Json::object(vec![(
+                        "action",
+                        Json::object(vec![("class", Json::string("write"))]),
+                    )]),
+                ),
+            ]),
+            tick("run-1", "2026-12-12T00:00:00Z", Some(0.000000003)),
+            private_tick(
+                "private-1",
+                "2026-12-12T00:00:01Z",
+                Some(0.000000002),
+                "alpha",
+            ),
+            tick("run-2", "2026-12-12T00:00:02Z", None),
+        ];
+        let shared = crate::store::aggregate_spend(&records);
+        let book = SpendBook::build(&records, "private-1", "2026-12-12");
+        assert_eq!(book.run.pico(), Some(2_000));
+        assert_eq!(book.day.pico(), None);
+        assert_eq!(book.by_class[&ActionClass::Write].pico(), Some(3_000));
+        assert_eq!(book.by_class[&ActionClass::Other].pico(), None);
+        assert_eq!(shared.run_total("private-1").pico_usd, 2_000);
+        assert_eq!(
+            shared.day_total("2026-12-12").known_subtotal_usd(),
+            Some(0.000000005)
+        );
+        assert!(!shared.day_total("2026-12-12").pricing_available());
+    }
+
+    fn private_tick(run_id: &str, occurred_at: &str, computed: Option<f64>, bot: &str) -> Json {
+        let mut record = tick(run_id, occurred_at, computed);
+        if let Json::Object(entries) = &mut record
+            && let Some((_, payload)) = entries.iter_mut().find(|(key, _)| key == "payload")
+            && let Json::Object(payload) = payload
+        {
+            payload.push(("bot_id".to_string(), Json::string(bot)));
+        }
+        record
     }
 }

@@ -19,6 +19,7 @@ mod run;
 mod server;
 mod setup;
 mod skills;
+mod spend;
 mod sse;
 mod status;
 mod subscription;

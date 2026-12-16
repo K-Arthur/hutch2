@@ -9,6 +9,7 @@ mod read;
 mod record;
 mod replay;
 mod rollup;
+mod spend;
 mod validate;
 
 use std::collections::{HashMap, HashSet};
@@ -30,6 +31,10 @@ pub use read::{RunDetail, RunView};
 pub use record::{Direction, EventType, RecordDraft, Source, SourceKind};
 pub use replay::{ReplayReport, replay_s0_4};
 pub use rollup::{Rollup, RollupSet, rollups, run_total};
+pub use spend::{
+    PROVIDER_GROUPING, ProviderSpend, SpendAggregation, SpendGroup, aggregate_spend,
+    derive_provider,
+};
 
 #[derive(Debug)]
 pub enum StoreError {

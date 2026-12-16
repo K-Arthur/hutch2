@@ -217,7 +217,7 @@ pub fn bot_attribution(records: &[Json]) -> HashMap<String, String> {
     map
 }
 
-fn day_of(timestamp: &str) -> String {
+pub(super) fn day_of(timestamp: &str) -> String {
     timestamp.get(0..10).unwrap_or(timestamp).to_string()
 }
 
