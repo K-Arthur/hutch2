@@ -28,6 +28,12 @@ impl App {
             };
             return;
         }
+        if let KeyCode::Char(digit @ '1'..='4') = key.code
+            && self.work.activity_focus == ActivityPane::Rules
+        {
+            self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
+            return;
+        }
         match self.work.activity_focus {
             ActivityPane::Stream => self.activity_stream_key(key),
             ActivityPane::Rules => self.activity_rules_key(key),

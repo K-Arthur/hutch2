@@ -16,12 +16,18 @@ const fn entry(key: &'static str, action: &'static str) -> KeyEntry {
     KeyEntry { key, action }
 }
 
-pub const ACTIONS: [(&str, &str); 5] = [
+pub const ACTIONS: [(&str, &str); 11] = [
     ("switch bot", "open the bot picker for a new chat"),
     ("new chat", "start a fresh chat"),
     ("model selection", "open the router's models"),
     ("search", "search chats, bots, runs and memory"),
     ("help", "open the keyboard map"),
+    ("posture", "open permission posture switcher"),
+    ("theme", "cycle colour theme"),
+    ("compact", "toggle compact / full density"),
+    ("private", "start a private unsaved chat"),
+    ("clear", "clear the composer"),
+    ("bot settings", "open settings for the active bot"),
 ];
 
 pub const GO_TO_ENTRIES: [(&str, &str); 12] = [
@@ -43,11 +49,14 @@ pub const GLOBAL: &[KeyEntry] = &[
     entry("ctrl+k", "command palette"),
     entry("ctrl+p", "switch chat or bot"),
     entry("ctrl+n", "new chat"),
+    entry("ctrl+shift+p", "new private chat"),
     entry("ctrl+e", "switch density: full or compact"),
     entry("ctrl+b", "toggle sidebar"),
     entry("ctrl+g", "go to a section"),
     entry("ctrl+.", "spend overlay"),
     entry("ctrl+m", "model selection"),
+    entry("ctrl+shift+m", "quick model picker for next run"),
+    entry("ctrl+shift+a", "permission posture switcher"),
     entry("ctrl+,", "settings"),
     entry("ctrl+shift+t", "cycle theme"),
     entry("ctrl+/", "help"),
@@ -60,11 +69,14 @@ pub const GLOBAL_QUESTION: &[KeyEntry] = &[
     entry("ctrl+k", "command palette"),
     entry("ctrl+p", "switch chat or bot"),
     entry("ctrl+n", "new chat"),
+    entry("ctrl+shift+p", "new private chat"),
     entry("ctrl+e", "switch density: full or compact"),
     entry("ctrl+b", "toggle sidebar"),
     entry("ctrl+g", "go to a section"),
     entry("ctrl+.", "spend overlay"),
     entry("ctrl+m", "model selection"),
+    entry("ctrl+shift+m", "quick model picker for next run"),
+    entry("ctrl+shift+a", "permission posture switcher"),
     entry("ctrl+,", "settings"),
     entry("ctrl+shift+t", "cycle theme"),
     entry("ctrl+/ / ?", "help"),
@@ -77,7 +89,10 @@ pub const COMPOSER: &[KeyEntry] = &[
     entry("enter", "send"),
     entry("shift+enter / ctrl+j", "new line"),
     entry("/", "actions list when the composer is empty"),
+    entry("@", "address a specific bot"),
+    entry("tab", "complete bot, slash command or file"),
     entry("up / down", "recall earlier messages when empty"),
+    entry("ctrl+u / ctrl+w", "clear composer / delete word"),
     entry("esc", "stop the running run; else clear the composer"),
 ];
 
@@ -114,6 +129,7 @@ pub const OVERLAYS: &[KeyEntry] = &[
 ];
 
 pub const POSTURE_MODELS: &[KeyEntry] = &[
+    entry("ctrl+shift+a", "permission posture switcher"),
     entry("ctrl+m", "model selection for the current bot"),
     entry("ctrl+shift+m", "same, for the run about to start"),
 ];
@@ -124,16 +140,20 @@ pub const HANDOFF: &[KeyEntry] = &[
 ];
 
 pub const ASSISTANTS: &[KeyEntry] = &[
-    entry("j / k or arrows", "move between bots"),
+    entry("j / k / h / l", "move between bots"),
     entry("enter", "open a chat with the bot"),
+    entry("c", "open bot settings"),
     entry("a", "review the bot's pending approval"),
+    entry("n", "create a new bot"),
     entry("esc", "back"),
 ];
 
 pub const ALL_BOTS: &[KeyEntry] = &[
     entry("j / k or arrows", "move between active runs"),
+    entry("1-4", "filter: all, active, needs you, errors"),
     entry("enter", "open run detail"),
     entry("a", "review the focused run's pending approval"),
+    entry("n", "start a new run from an interrupted run"),
     entry("esc", "back"),
 ];
 
@@ -222,16 +242,18 @@ pub const SETTINGS: &[KeyEntry] = &[
     entry("j / k or arrows", "move between settings"),
     entry("enter / space", "edit or toggle the selected setting"),
     entry("s", "save the pending change"),
-    entry("tab", "next field while editing caps"),
-    entry("1-4", "switch settings tabs"),
+    entry("tab", "next settings tab or caps field"),
+    entry("1-5", "switch settings tabs"),
     entry("esc", "cancel an edit; else back"),
 ];
 
 pub const THEMES: &[KeyEntry] = &[
     entry("j / k or arrows", "move between themes"),
     entry("enter", "apply and save the selected theme"),
-    entry("1-4", "switch settings tabs"),
-    entry("esc", "back"),
+    entry("/", "filter themes by name"),
+    entry("r", "reset to Hutch Dark"),
+    entry("1-5 / tab", "switch settings tabs"),
+    entry("esc", "clear filter; else back"),
 ];
 
 pub const PROVIDERS: &[KeyEntry] = &[
@@ -241,7 +263,7 @@ pub const PROVIDERS: &[KeyEntry] = &[
     entry("n", "new provider is a desktop action"),
     entry("t", "test key is a desktop action"),
     entry("z", "ZDR is read-only in the terminal"),
-    entry("1-4", "switch settings tabs"),
+    entry("1-5 / tab", "switch settings tabs"),
     entry("esc", "back"),
 ];
 
@@ -255,9 +277,9 @@ pub const ROUTINES: &[KeyEntry] = &[
 
 pub const FILES: &[KeyEntry] = &[
     entry("j / k or arrows", "move between deliverables"),
-    entry("enter / o", "read the deliverable, prompt and sources"),
+    entry("enter", "read the deliverable, prompt and sources"),
+    entry("o / r", "reveal in file manager (desktop action only)"),
     entry("x", "export (desktop action only)"),
-    entry("r", "reveal in file manager (desktop action only)"),
     entry("esc", "back"),
 ];
 
@@ -287,7 +309,20 @@ fn push_screen_sections(
     composing: bool,
 ) {
     match screen {
-        Screen::Start | Screen::FirstRun => push_composer_if(sections, composing),
+        Screen::Start => {
+            push_composer_if(sections, composing);
+            sections.push(KeySection {
+                title: "Start",
+                entries: crate::keys_extra::FIRST_RUN,
+            });
+        }
+        Screen::FirstRun => {
+            push_composer_if(sections, composing);
+            sections.push(KeySection {
+                title: "First run",
+                entries: crate::keys_extra::FIRST_RUN,
+            });
+        }
         Screen::Chat => push_chat_sections(sections, composing, has_handoff),
         other => push_other_screen(sections, other),
     }
@@ -338,6 +373,7 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         Screen::Routines => Some(("Routines", ROUTINES)),
         Screen::Files => Some(("Files", FILES)),
         Screen::PrivateChat => Some(("Private chat", PRIVATE)),
+        Screen::BotSettings => Some(("Bot settings", crate::keys_extra::BOT_SETTINGS)),
         _ => None,
     };
     if let Some((title, entries)) = section {

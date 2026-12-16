@@ -35,6 +35,7 @@ pub fn base_app() -> App {
         model: Some(BotModel {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
+            zdr: false,
         }),
         ..Default::default()
     });

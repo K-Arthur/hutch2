@@ -7,7 +7,10 @@ use std::thread;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crossterm::cursor::{Hide, Show};
-use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind};
+use crossterm::event::{
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    Event, KeyEventKind,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     self, DisableLineWrap, EnableLineWrap, EnterAlternateScreen, LeaveAlternateScreen,
@@ -263,6 +266,11 @@ fn spawn_input_thread(tx: Sender<AppEvent>) {
                         break;
                     }
                 }
+                Ok(Event::Mouse(mouse)) => {
+                    if tx.send(AppEvent::Input(InputEvent::Mouse(mouse))).is_err() {
+                        break;
+                    }
+                }
                 Ok(_) => {}
                 Err(_) => break,
             }
@@ -284,6 +292,9 @@ impl TerminalGuard {
             DisableLineWrap
         )
         .map_err(|error| error.to_string())?;
+        if env::var("HUTCH_TUI_NO_MOUSE").as_deref() != Ok("1") {
+            let _ = execute!(out, EnableMouseCapture);
+        }
         Ok(Self)
     }
 }
@@ -291,6 +302,9 @@ impl TerminalGuard {
 impl Drop for TerminalGuard {
     fn drop(&mut self) {
         let mut out = io::stdout();
+        if env::var("HUTCH_TUI_NO_MOUSE").as_deref() != Ok("1") {
+            let _ = execute!(out, DisableMouseCapture);
+        }
         let _ = execute!(
             out,
             Show,

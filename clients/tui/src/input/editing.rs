@@ -38,6 +38,7 @@ impl App {
                 if self.focus == Focus::Composer {
                     self.composer.push(ch);
                     self.history_index = None;
+                    self.work.t6.mention_dismissed = false;
                 }
             }
             _ => {}
@@ -56,6 +57,33 @@ impl App {
             let text = self.setup_missing_text();
             self.set_notice(text);
         }
+    }
+
+    pub(super) fn clear_composer(&mut self) {
+        if self.focus == Focus::Composer {
+            self.composer.clear();
+            self.history_index = None;
+            self.composer_expanded = false;
+            self.work.t6.mention_dismissed = false;
+        }
+    }
+
+    pub(super) fn delete_prev_word(&mut self) {
+        if self.focus != Focus::Composer || self.composer.is_empty() {
+            return;
+        }
+        while self.composer.ends_with(char::is_whitespace) {
+            self.composer.pop();
+        }
+        while self
+            .composer
+            .chars()
+            .last()
+            .is_some_and(|ch| !ch.is_whitespace())
+        {
+            self.composer.pop();
+        }
+        self.history_index = None;
     }
 
     pub(super) fn insert_newline(&mut self) {

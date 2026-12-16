@@ -10,10 +10,12 @@ use crate::ui::status::{presence_label_for, presence_role, run_state_display};
 use crate::work::presence::Presence;
 use crate::work::run::short_id;
 
-const HINTS: [(&str, &str); 4] = [
+const HINTS: [(&str, &str); 6] = [
     ("j/k", "move"),
+    ("1-4", "filter"),
     ("enter", "open run"),
-    ("a", "review approval"),
+    ("a", "review"),
+    ("n", "new run"),
     ("esc", "back"),
 ];
 
@@ -100,18 +102,32 @@ fn colony_title(app: &App, counts: &PresenceCounts, usable: usize) -> Line {
 }
 
 fn colony_summary(app: &App, counts: &PresenceCounts, usable: usize) -> Line {
-    let mut second = Line::new();
-    push_span(
-        &mut second,
-        format!(
-            "All {} · Active {} · Needs you {} · Errors {}",
-            app.bots.len(),
-            counts.working,
-            counts.waiting,
-            counts.failed
+    use crate::work::AllBotsFilter;
+    let tabs = [
+        (AllBotsFilter::All, format!("1 All {}", app.bots.len())),
+        (
+            AllBotsFilter::Active,
+            format!("2 Active {}", counts.working),
         ),
-        Style::new().fg(Role::Secondary),
-    );
+        (
+            AllBotsFilter::NeedsYou,
+            format!("3 Needs you {}", counts.waiting),
+        ),
+        (AllBotsFilter::Errors, format!("4 Errors {}", counts.failed)),
+    ];
+    let mut second = Line::new();
+    for (idx, (filter, label)) in tabs.iter().enumerate() {
+        if idx > 0 {
+            push_span(&mut second, " · ", Style::new().fg(Role::Tertiary));
+        }
+        let active = app.work.t6.allbots_filter == *filter;
+        let style = if active {
+            Style::new().fg(Role::Text).bg(Role::Raised).bold()
+        } else {
+            Style::new().fg(Role::Secondary)
+        };
+        push_span(&mut second, label.clone(), style);
+    }
     fit_line(&second, usable)
 }
 

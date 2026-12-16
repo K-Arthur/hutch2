@@ -1,7 +1,7 @@
 use crate::app::{App, Overlay};
 use crate::cell::CellBuffer;
 use crate::ui::{
-    handoff, help, navigation_overlays, palette, search, spend, switcher, t5_overlays,
+    handoff, help, navigation_overlays, palette, pickers, search, spend, switcher, t5_overlays,
 };
 
 mod panels;
@@ -36,6 +36,12 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         Overlay::Memory { index, scroll } => {
             search::render_memory_overlay(buffer, app, width, height, *index, *scroll)
         }
+        _ => render_detail_overlay(buffer, app, width, height),
+    }
+}
+
+fn render_detail_overlay(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
+    match &app.overlay {
         Overlay::Record {
             approval_id,
             scroll,
@@ -60,5 +66,45 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         Overlay::Deliverable { index, scroll } => {
             t5_overlays::render_deliverable(buffer, app, width, height, *index, *scroll)
         }
+        _ => render_picker_overlay(buffer, app, width, height),
+    }
+}
+
+fn render_picker_overlay(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
+    match &app.overlay {
+        Overlay::ModelPicker {
+            filter,
+            selected,
+            for_next_run,
+        } => pickers::render_model_picker(
+            buffer,
+            app,
+            width,
+            height,
+            filter,
+            *selected,
+            *for_next_run,
+        ),
+        Overlay::PostureSwitcher { selected } => {
+            pickers::render_posture_switcher(buffer, app, width, height, *selected)
+        }
+        Overlay::NewBot {
+            name,
+            role,
+            face_index,
+            field,
+            error,
+        } => pickers::render_new_bot(
+            buffer,
+            app,
+            width,
+            height,
+            name,
+            role,
+            *face_index,
+            *field,
+            error.as_deref(),
+        ),
+        _ => {}
     }
 }

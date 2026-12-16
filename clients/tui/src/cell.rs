@@ -1,12 +1,14 @@
 use std::io::{self, Write};
 
-use crate::theme::{Role, Theme};
+use crate::theme::{Rgb, Role, Theme};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Style {
     pub fg: Role,
     pub bg: Role,
     pub bold: bool,
+    pub fg_rgb: Option<Rgb>,
+    pub bg_rgb: Option<Rgb>,
 }
 
 impl Style {
@@ -15,6 +17,8 @@ impl Style {
             fg: Role::Text,
             bg: Role::Ground,
             bold: false,
+            fg_rgb: None,
+            bg_rgb: None,
         }
     }
 
@@ -30,6 +34,16 @@ impl Style {
 
     pub const fn bold(mut self) -> Self {
         self.bold = true;
+        self
+    }
+
+    pub const fn fg_rgb(mut self, rgb: Rgb) -> Self {
+        self.fg_rgb = Some(rgb);
+        self
+    }
+
+    pub const fn bg_rgb(mut self, rgb: Rgb) -> Self {
+        self.bg_rgb = Some(rgb);
         self
     }
 }
@@ -143,7 +157,7 @@ impl CellBuffer {
         }
         let (tl, tr, bl, br, h, v) = if unicode {
             (
-                '\u{256d}', '\u{256e}', '\u{2570}', '\u{256f}', '\u{2500}', '\u{2502}',
+                '\u{250c}', '\u{2510}', '\u{2514}', '\u{2518}', '\u{2500}', '\u{2502}',
             )
         } else {
             ('+', '+', '+', '+', '-', '|')
@@ -351,8 +365,14 @@ fn append_row(output: &mut String, row: usize, cells: &[Cell], theme: &Theme, co
         if active != Some(cell.style) {
             output.push_str("\x1b[0m");
             if color {
-                let fg = theme.color(cell.style.fg);
-                let bg = theme.color(cell.style.bg);
+                let fg = cell
+                    .style
+                    .fg_rgb
+                    .unwrap_or_else(|| theme.color(cell.style.fg));
+                let bg = cell
+                    .style
+                    .bg_rgb
+                    .unwrap_or_else(|| theme.color(cell.style.bg));
                 let _ = write!(
                     output,
                     "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m",

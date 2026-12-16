@@ -8,14 +8,16 @@ use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::status::{presence_label_for, presence_role};
 use crate::ui::text::push_wrapped;
 
-const HINTS: [(&str, &str); 4] = [
-    ("j/k", "move"),
+const HINTS: [(&str, &str); 6] = [
+    ("↑↓←→", "move"),
     ("enter", "open chat"),
-    ("a", "review approval"),
+    ("c", "settings"),
+    ("a", "review"),
+    ("n", "new bot"),
     ("esc", "back"),
 ];
 
-const CARD_H: usize = 6;
+const CARD_H: usize = 7;
 const CARD_GAP: usize = 1;
 const FACE_W: usize = 9;
 
@@ -155,8 +157,11 @@ fn draw_card(
     y: usize,
     width: usize,
 ) {
+    let presence = app.presence_for_bot(&bot.id);
     let border = if selected {
         Role::Focus
+    } else if presence == crate::work::presence::Presence::Waiting {
+        Role::Warning
     } else {
         Role::Tertiary
     };
@@ -227,7 +232,44 @@ fn card_content(app: &App, bot: &BotView, selected: bool, width: usize) -> Vec<L
             Style::new().fg(Role::Tertiary),
         );
     }
-    vec![name_line, role_line, model_line, memory_line]
+    vec![
+        name_line,
+        role_line,
+        model_line,
+        memory_line,
+        action_line(presence, width),
+    ]
+}
+
+fn action_line(presence: crate::work::presence::Presence, width: usize) -> Line {
+    let mut line = Line::new();
+    let (key, label, role) = if presence == crate::work::presence::Presence::Waiting {
+        ("a", " review", Role::Warning)
+    } else {
+        ("enter", " open chat", Role::Secondary)
+    };
+    push_span(
+        &mut line,
+        key,
+        Style::new().fg(Role::Text).bg(Role::Raised).bold(),
+    );
+    push_span(&mut line, label, Style::new().fg(role));
+    let right = "c settings";
+    let used = line_width(&line);
+    if used + 2 + right.len() <= width {
+        push_span(
+            &mut line,
+            " ".repeat(width - used - right.len()),
+            Style::new(),
+        );
+        push_span(
+            &mut line,
+            "c",
+            Style::new().fg(Role::Text).bg(Role::Raised).bold(),
+        );
+        push_span(&mut line, " settings", Style::new().fg(Role::Secondary));
+    }
+    line
 }
 
 fn bot_name_line(

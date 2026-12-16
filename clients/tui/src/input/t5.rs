@@ -9,8 +9,18 @@ impl App {
         if ctrl || alt {
             return;
         }
+        if self.work.t6.themes_filtering {
+            self.key_themes_filter(key);
+            return;
+        }
         match key.code {
-            KeyCode::Esc => self.return_from_sub_screen(),
+            KeyCode::Esc => {
+                if self.work.t6.themes_filter.is_empty() {
+                    self.return_from_sub_screen();
+                } else {
+                    self.work.t6.themes_filter.clear();
+                }
+            }
             KeyCode::Char('j') | KeyCode::Down => self.themes_move(1),
             KeyCode::Char('k') | KeyCode::Up => self.themes_move(-1),
             KeyCode::Char('g') | KeyCode::End => self.themes_move(17),
@@ -18,10 +28,55 @@ impl App {
             KeyCode::PageDown => self.themes_move(6),
             KeyCode::PageUp => self.themes_move(-6),
             KeyCode::Enter | KeyCode::Char('o') => self.themes_commit(),
-            KeyCode::Char(digit @ '1'..='4') => {
+            KeyCode::Char('/') => {
+                self.work.t6.themes_filtering = true;
+            }
+            KeyCode::Char('r') => {
+                self.work.themes_selected = 0;
+                self.apply_theme(0, true);
+            }
+            KeyCode::Tab => self.switch_settings_tab(5),
+            KeyCode::Char(digit @ '1'..='5') => {
                 self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
             }
             _ => {}
+        }
+    }
+
+    fn key_themes_filter(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Esc => {
+                self.work.t6.themes_filtering = false;
+                self.work.t6.themes_filter.clear();
+            }
+            KeyCode::Enter => {
+                self.work.t6.themes_filtering = false;
+                self.work.t6.themes_filter.clear();
+                self.themes_commit();
+            }
+            KeyCode::Down => self.themes_move(1),
+            KeyCode::Up => self.themes_move(-1),
+            KeyCode::Backspace => {
+                self.work.t6.themes_filter.pop();
+                self.select_matching_theme();
+            }
+            KeyCode::Char(ch) if !ch.is_control() => {
+                self.work.t6.themes_filter.push(ch);
+                self.select_matching_theme();
+            }
+            _ => {}
+        }
+    }
+
+    fn select_matching_theme(&mut self) {
+        let needle = self.work.t6.themes_filter.to_ascii_lowercase();
+        if let Some((index, _)) = self
+            .themes
+            .iter()
+            .enumerate()
+            .find(|(_, t)| t.name.to_ascii_lowercase().contains(&needle))
+        {
+            self.work.themes_selected = index;
         }
     }
 
@@ -45,7 +100,8 @@ impl App {
             KeyCode::Char('k') | KeyCode::Up => self.settings_move(-1),
             KeyCode::Char('g') | KeyCode::End => self.settings_select(usize::MAX),
             KeyCode::Char('G') | KeyCode::Home => self.work.settings_selected = 0,
-            KeyCode::Char('1'..='4') => {
+            KeyCode::Tab => self.switch_settings_tab(2),
+            KeyCode::Char('1'..='5') => {
                 if let KeyCode::Char(digit) = key.code {
                     self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
                 }
@@ -109,6 +165,16 @@ impl App {
                 "unavailable: desktop-shared motion has no desktop or daemon store in this build",
             ),
             10 => self.toggle_density(),
+            11 => {
+                let id = self.main_bot_id();
+                self.open_bot_settings(&id);
+            }
+            12 => self.open_posture_switcher(),
+            13 => self.switch_settings_tab(5),
+            14 => {
+                self.overlay = crate::work::Overlay::Help;
+                self.work.help_scroll = 0;
+            }
             _ => {}
         }
     }
@@ -169,7 +235,8 @@ impl App {
                 }
                 self.set_notice("provider metadata reloaded from router and provider records");
             }
-            KeyCode::Char('1'..='4') => {
+            KeyCode::Tab => self.switch_settings_tab(4),
+            KeyCode::Char('1'..='5') => {
                 if let KeyCode::Char(digit) = key.code {
                     self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
                 }
@@ -222,11 +289,11 @@ impl App {
             KeyCode::Char('G') | KeyCode::Home => self.files_move(-100),
             KeyCode::PageDown => self.files_move(5),
             KeyCode::PageUp => self.files_move(-5),
-            KeyCode::Enter | KeyCode::Char('o') => self.open_deliverable(),
+            KeyCode::Enter => self.open_deliverable(),
             KeyCode::Char('x') => self.set_notice(
                 "desktop action: export copies the deliverable and its prompt/sources sidecar from the desktop; this terminal writes nothing to your folders",
             ),
-            KeyCode::Char('r') => self.set_notice(
+            KeyCode::Char('o') | KeyCode::Char('r') => self.set_notice(
                 "desktop action: reveal in the file manager is available in the desktop only",
             ),
             _ => {}

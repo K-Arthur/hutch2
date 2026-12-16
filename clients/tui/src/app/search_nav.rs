@@ -126,6 +126,14 @@ impl App {
         self.runs
             .iter()
             .filter(|run| ids.contains(&run.id))
+            .filter(|run| match self.work.t6.allbots_filter {
+                crate::work::AllBotsFilter::All => true,
+                crate::work::AllBotsFilter::Active => !run.terminal,
+                crate::work::AllBotsFilter::NeedsYou => run.state == "waiting_approval",
+                crate::work::AllBotsFilter::Errors => {
+                    matches!(run.state.as_str(), "failed" | "interrupted")
+                }
+            })
             .cloned()
             .collect()
     }

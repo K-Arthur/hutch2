@@ -111,6 +111,7 @@ fn first_run_esc_backs_out_and_rename_uses_the_bot_channel() {
         model: Some(hutch_tui::model::BotModel {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
+            zdr: false,
         }),
         ..Default::default()
     });

@@ -89,6 +89,43 @@ pub fn face_color(face: &str) -> Role {
     face_for(face).color
 }
 
+pub fn inline_badge(face: &str, presence: Presence, name: &str, unicode: bool) -> Line {
+    inline_badge_with_motion(face, presence, name, unicode, false)
+}
+
+pub fn inline_badge_with_motion(
+    face: &str,
+    presence: Presence,
+    name: &str,
+    unicode: bool,
+    stilled: bool,
+) -> Line {
+    let spec = face_for(face);
+    let eye_role = super::status::presence_role(presence);
+    let mut line = Line::new();
+    let effective = if stilled && presence == Presence::Working {
+        Presence::Idle
+    } else {
+        presence
+    };
+    let badge = if unicode {
+        format!("[{}]", eyes(effective, true))
+    } else {
+        format!("[{}]", eyes(effective, false))
+    };
+    push_span(
+        &mut line,
+        badge,
+        Style::new().fg(eye_role).bg(Role::Raised).bold(),
+    );
+    push_span(
+        &mut line,
+        format!(" {name}"),
+        Style::new().fg(spec.color).bg(Role::Raised).bold(),
+    );
+    line
+}
+
 fn face_for(face: &str) -> FaceSpec {
     let normalized = normalize(face);
     if normalized.contains("hutch") || normalized.contains("main") {

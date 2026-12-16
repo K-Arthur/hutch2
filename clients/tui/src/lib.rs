@@ -7,6 +7,7 @@ pub mod events;
 pub mod glyphs;
 pub mod input;
 pub mod keys;
+pub mod keys_extra;
 pub mod logo;
 pub mod model;
 pub mod service;

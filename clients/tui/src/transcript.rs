@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use crate::model::ToolCallJoin;
+use crate::work::question::{AnsweredQuestion, QuestionCard};
 
 mod build;
 
@@ -69,6 +70,8 @@ pub enum ItemKind {
     System(SystemKind),
     Approval(String),
     Batch(Vec<String>),
+    Question(QuestionCard),
+    QuestionAnswered(AnsweredQuestion),
 }
 
 #[derive(Clone, Debug)]

@@ -91,6 +91,24 @@ pub fn update_bot_model(
     )?)
 }
 
+pub fn patch_bot(
+    client: &DaemonClient,
+    bot_id: &str,
+    patch: &Value,
+    key: &str,
+) -> Result<BotView, Problem> {
+    decode(client.patch_keyed(
+        &format!("/v1/bots/{bot_id}"),
+        Some(patch),
+        WRITE_TIMEOUT,
+        key,
+    )?)
+}
+
+pub fn create_bot(client: &DaemonClient, body: &Value, key: &str) -> Result<BotView, Problem> {
+    decode(client.post_keyed("/v1/bots", Some(body), WRITE_TIMEOUT, key)?)
+}
+
 pub fn spend_summary(
     runs: &[RunSummary],
     details: &BTreeMap<String, RunDetail>,

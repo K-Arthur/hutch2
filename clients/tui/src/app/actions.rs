@@ -2,12 +2,16 @@ use super::*;
 
 impl App {
     pub fn dispatch_send(&mut self, prompt: String) {
-        let prompt = prompt.trim().to_string();
-        if prompt.is_empty() {
+        let trimmed = prompt.trim().to_string();
+        if trimmed.is_empty() {
+            return;
+        }
+        if trimmed.starts_with('/') && !trimmed.contains(' ') && !trimmed.contains('\n') {
+            self.execute_slash_command(&trimmed);
             return;
         }
         if self.active_run().is_some() || self.sending {
-            self.queue = Some(prompt);
+            self.queue = Some(trimmed);
             self.composer.clear();
             self.composer_expanded = false;
             self.set_notice("message queued for when the run ends");
@@ -17,14 +21,12 @@ impl App {
             self.set_notice("Channel is not connected");
             return;
         };
-        let bot_id = if self.active_bot_id.trim().is_empty() {
-            self.main_bot_id()
-        } else {
-            self.active_bot_id.clone()
-        };
+        let (bot_id, prompt) = self.resolve_send_target(&trimmed);
         self.composer.clear();
         self.composer_expanded = false;
         self.history_index = None;
+        self.work.t6.mention_dismissed = false;
+        self.work.t6.reset_question_ui();
         self.history.push(prompt.clone());
         self.chat_prompt = prompt.clone();
         self.awaiting_run = Some(prompt.clone());

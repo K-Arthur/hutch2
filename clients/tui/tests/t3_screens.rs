@@ -276,9 +276,9 @@ fn help_overlay_renders_context_keys_and_never_promises_dead_keys() {
     ] {
         assert!(help.contains(label), "missing {label:?}\n{help}");
     }
-    assert!(!help.contains("ctrl+shift+a"), "{help}");
-    assert!(!help.contains("ctrl+shift+p"), "{help}");
-    assert!(!help.contains("posture switcher"), "{help}");
+    assert!(help.contains("ctrl+shift+a"), "{help}");
+    assert!(help.contains("ctrl+shift+p"), "{help}");
+    assert!(help.contains("posture"), "{help}");
     let help_compact = ui::render(&app, 80, 24);
     for line in help_compact.lines() {
         assert_eq!(line.chars().count(), 80);

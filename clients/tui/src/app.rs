@@ -38,6 +38,7 @@ pub enum Screen {
     Files,
     Feed,
     PrivateChat,
+    BotSettings,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -351,8 +352,10 @@ impl App {
 }
 
 mod actions;
+pub(crate) mod bot_settings;
 mod models_nav;
 mod navigation;
+pub(crate) mod pickers;
 mod private;
 mod search_nav;
 mod setup;

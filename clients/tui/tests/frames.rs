@@ -27,6 +27,7 @@ fn bot(configured: bool) -> hutch_tui::model::BotView {
         model: Some(BotModel {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
+            zdr: false,
         }),
         ..Default::default()
     }

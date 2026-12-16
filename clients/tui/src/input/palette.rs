@@ -6,6 +6,7 @@ pub fn palette_kind(action: &PaletteAction) -> &'static str {
     match action {
         PaletteAction::OpenChat(_) => "chat",
         PaletteAction::OpenBot(_) => "bot",
+        PaletteAction::OpenFile(_) => "file",
         _ => "command",
     }
 }
@@ -26,60 +27,58 @@ impl App {
 
     fn command_entries(&self) -> Vec<(String, PaletteAction)> {
         let mut items = vec![
-            ("Main chat".to_string(), PaletteAction::MainChat),
-            ("Start screen".to_string(), PaletteAction::Start),
-            ("First run and connect".to_string(), PaletteAction::FirstRun),
-            ("Go to: Assistants".to_string(), PaletteAction::Assistants),
-            ("Go to: All bots".to_string(), PaletteAction::AllBots),
-            ("Go to: Runs in this chat".to_string(), PaletteAction::Runs),
-            ("Go to: Chat history".to_string(), PaletteAction::History),
-            ("Go to: Search".to_string(), PaletteAction::Search),
-            ("Model selection".to_string(), PaletteAction::Models),
-            ("New chat".to_string(), PaletteAction::NewChat),
+            ("Main chat".into(), PaletteAction::MainChat),
+            ("Start screen".into(), PaletteAction::Start),
+            ("First run and connect".into(), PaletteAction::FirstRun),
+            ("Go to: Assistants".into(), PaletteAction::Assistants),
+            ("Go to: All bots".into(), PaletteAction::AllBots),
+            ("Go to: Runs in this chat".into(), PaletteAction::Runs),
+            ("Go to: Chat history".into(), PaletteAction::History),
+            ("Go to: Search".into(), PaletteAction::Search),
+            ("Model selection".into(), PaletteAction::Models),
+            ("New chat".into(), PaletteAction::NewChat),
             (
-                "Activity and standing rules".to_string(),
+                "Activity and standing rules".into(),
                 PaletteAction::ActivityRules,
             ),
-            ("Spend overlay".to_string(), PaletteAction::SpendOverlay),
-            ("Go to: Feed".to_string(), PaletteAction::Feed),
-            ("Go to: Routines".to_string(), PaletteAction::Routines),
-            ("Go to: Files".to_string(), PaletteAction::Files),
-            ("Settings".to_string(), PaletteAction::Settings),
-            ("Providers".to_string(), PaletteAction::Providers),
-            ("Themes".to_string(), PaletteAction::Themes),
-            ("Private chat".to_string(), PaletteAction::PrivateChat),
+            ("Spend overlay".into(), PaletteAction::SpendOverlay),
+            ("Go to: Feed".into(), PaletteAction::Feed),
+            ("Go to: Routines".into(), PaletteAction::Routines),
+            ("Go to: Files".into(), PaletteAction::Files),
+            ("Settings".into(), PaletteAction::Settings),
+            ("Providers".into(), PaletteAction::Providers),
+            ("Themes".into(), PaletteAction::Themes),
+            ("Private chat".into(), PaletteAction::PrivateChat),
+            ("Permission posture".into(), PaletteAction::Posture),
+            ("Quick model picker".into(), PaletteAction::ModelPicker),
+            ("Bot settings".into(), PaletteAction::BotSettings),
             (
-                "Performance mode".to_string(),
-                PaletteAction::PerformanceMode,
+                "Switch density (full / compact)".into(),
+                PaletteAction::ToggleDensity,
             ),
+            ("Performance mode".into(), PaletteAction::PerformanceMode),
         ];
+        self.append_contextual_commands(&mut items);
+        items
+    }
+
+    fn append_contextual_commands(&self, items: &mut Vec<(String, PaletteAction)>) {
         if self.selected_run_id().is_some() {
-            items.push((
-                "Run detail and receipts".to_string(),
-                PaletteAction::RunDetail,
-            ));
-            items.push((
-                "Coding run with diff".to_string(),
-                PaletteAction::CodingDiff,
-            ));
+            items.push(("Run detail and receipts".into(), PaletteAction::RunDetail));
+            items.push(("Coding run with diff".into(), PaletteAction::CodingDiff));
         }
-        if self
-            .status
-            .as_ref()
-            .is_some_and(|status| status.needs_start())
-        {
-            items.push(("Start engine".to_string(), PaletteAction::StartDaemon));
+        if self.status.as_ref().is_some_and(|s| s.needs_start()) {
+            items.push(("Start engine".into(), PaletteAction::StartDaemon));
         }
-        items.push(("Cycle theme".to_string(), PaletteAction::CycleTheme));
-        items.push(("Help".to_string(), PaletteAction::Help));
-        items.push(("Quit".to_string(), PaletteAction::Quit));
+        items.push(("Cycle theme".into(), PaletteAction::CycleTheme));
+        items.push(("Help".into(), PaletteAction::Help));
+        items.push(("Quit".into(), PaletteAction::Quit));
         for theme in &self.themes {
             items.push((
                 format!("Theme: {}", theme.name),
                 PaletteAction::Theme(theme.name.to_string()),
             ));
         }
-        items
     }
 
     fn dynamic_entries(&self) -> Vec<(String, PaletteAction)> {
@@ -96,6 +95,9 @@ impl App {
                 format!("Bot · {}", bot.name),
                 PaletteAction::OpenBot(bot.id),
             ));
+        }
+        for (index, file) in self.work.deliverables.iter().take(10).enumerate() {
+            items.push((file.name.clone(), PaletteAction::OpenFile(index)));
         }
         items
     }
@@ -117,9 +119,7 @@ impl App {
             PaletteAction::Models => self.open_models(),
             PaletteAction::History => self.open_history(),
             PaletteAction::Search => self.open_search(),
-            PaletteAction::NewChat => {
-                self.overlay = Overlay::NewChat { selected: 0 };
-            }
+            PaletteAction::NewChat => self.overlay = Overlay::NewChat { selected: 0 },
             PaletteAction::OpenChat(chat_id) => self.open_chat(&chat_id),
             PaletteAction::OpenBot(bot_id) => self.open_assistants(Some(&bot_id)),
             PaletteAction::ActivityRules => self.open_activity(),
@@ -130,23 +130,35 @@ impl App {
             PaletteAction::Settings => self.open_settings(),
             PaletteAction::Providers => self.open_providers(),
             PaletteAction::Themes => self.open_themes(),
+            other => self.run_palette_secondary(other),
+        }
+    }
+
+    fn run_palette_secondary(&mut self, action: PaletteAction) {
+        match action {
             PaletteAction::Theme(name) => self.apply_theme_by_name(&name),
             PaletteAction::PrivateChat => self.open_private_chat(),
+            PaletteAction::Posture => self.open_posture_switcher(),
+            PaletteAction::ModelPicker => self.open_model_picker(false),
+            PaletteAction::BotSettings => {
+                let id = self.active_bot_id.clone();
+                self.open_bot_settings(&id);
+            }
+            PaletteAction::ToggleDensity => self.toggle_density(),
+            PaletteAction::OpenFile(index) => {
+                self.open_files();
+                self.work.files_selected = index;
+                self.open_deliverable();
+            }
             PaletteAction::PerformanceMode => self.toggle_performance_mode(),
-            PaletteAction::RunDetail => {
-                if let Some(run_id) = self.selected_run_id() {
-                    self.open_run_detail(&run_id);
-                } else {
-                    self.set_notice("no run selected for receipts");
-                }
-            }
-            PaletteAction::CodingDiff => {
-                if let Some(run_id) = self.current_run_id() {
-                    self.open_coding(&run_id);
-                } else {
-                    self.set_notice("no run selected for the diff");
-                }
-            }
+            PaletteAction::RunDetail => match self.selected_run_id() {
+                Some(run_id) => self.open_run_detail(&run_id),
+                None => self.set_notice("no run selected for receipts"),
+            },
+            PaletteAction::CodingDiff => match self.current_run_id() {
+                Some(run_id) => self.open_coding(&run_id),
+                None => self.set_notice("no run selected for the diff"),
+            },
             PaletteAction::StartDaemon => self.dispatch_start_daemon(),
             PaletteAction::CycleTheme => self.cycle_theme(),
             PaletteAction::Help => {
@@ -154,6 +166,7 @@ impl App {
                 self.work.help_scroll = 0;
             }
             PaletteAction::Quit => self.quit_requested = true,
+            _ => {}
         }
     }
 

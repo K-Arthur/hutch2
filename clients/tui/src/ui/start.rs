@@ -65,6 +65,17 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     }
     y += 1;
     let composer_x = centered_x(width, layout.composer_w);
+    let mention_h = crate::ui::mention::mention_height(app);
+    if mention_h > 0 && y > mention_h {
+        crate::ui::mention::render(
+            buffer,
+            app,
+            composer_x,
+            y - mention_h,
+            layout.composer_w,
+            mention_h,
+        );
+    }
     draw_composer(buffer, app, composer_x, y, layout.composer_w, app.unicode);
     y += layout.composer_h + 1;
     let hint_w = layout.hints_total.min(width.saturating_sub(2));

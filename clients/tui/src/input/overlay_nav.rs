@@ -54,8 +54,10 @@ impl App {
             }
             KeyCode::Down if len > 0 => selected = (selected + 1).min(len - 1),
             KeyCode::Up => selected = selected.saturating_sub(1),
-            KeyCode::Char('j') if filter.is_empty() && len > 0 => {
-                selected = (selected + 1).min(len - 1);
+            KeyCode::Char('j') if filter.is_empty() => {
+                if len > 0 {
+                    selected = (selected + 1).min(len - 1);
+                }
             }
             KeyCode::Char('k') if filter.is_empty() => {
                 selected = selected.saturating_sub(1);
@@ -100,10 +102,12 @@ impl App {
                 self.choose_switcher(selected.min(len.saturating_sub(1)));
                 return;
             }
-            KeyCode::Down | KeyCode::Char('j') if len > 0 => {
-                selected = (selected + 1).min(len - 1);
+            KeyCode::Down => {
+                if len > 0 {
+                    selected = (selected + 1).min(len - 1);
+                }
             }
-            KeyCode::Up | KeyCode::Char('k') => selected = selected.saturating_sub(1),
+            KeyCode::Up => selected = selected.saturating_sub(1),
             KeyCode::PageDown if len > 0 => selected = (selected + 5).min(len - 1),
             KeyCode::PageUp => selected = selected.saturating_sub(5),
             KeyCode::Backspace => {
@@ -177,8 +181,23 @@ impl App {
                         self.overlay = Overlay::Help;
                         self.work.help_scroll = 0;
                     }
+                    5 => self.open_posture_switcher(),
+                    6 => self.cycle_theme(),
+                    7 => self.toggle_density(),
+                    8 => self.open_private_chat(),
+                    9 => self.clear_composer(),
+                    10 => {
+                        let id = self.active_bot_id.clone();
+                        self.open_bot_settings(&id);
+                    }
                     _ => {}
                 }
+            }
+            KeyCode::Char(ch) if !ch.is_control() => {
+                self.overlay = Overlay::None;
+                self.composer = format!("/{ch}");
+                self.work.t6.mention_dismissed = false;
+                self.work.t6.mention_selected = 0;
             }
             _ => {}
         }
@@ -208,16 +227,25 @@ impl App {
             }
             KeyCode::Char(ch) => {
                 let index = match ch.to_ascii_lowercase() {
-                    'm' => Some(0),
+                    'c' => Some(0),
                     'a' => Some(1),
-                    's' => Some(2),
+                    'u' => Some(2),
                     'b' => Some(3),
                     'h' => Some(4),
-                    'f' => Some(5),
+                    '/' => Some(5),
+                    'f' => Some(6),
+                    'r' => Some(7),
+                    'l' => Some(8),
+                    's' => Some(9),
                     'p' => Some(10),
                     't' => Some(11),
+                    'm' => Some(12),
                     _ => None,
                 };
+                if index == Some(12) {
+                    self.open_models();
+                    return;
+                }
                 if let Some(index) = index {
                     self.choose_go_to(index);
                     return;
@@ -242,6 +270,7 @@ impl App {
             9 => self.open_settings(),
             10 => self.open_providers(),
             11 => self.open_themes(),
+            12 => self.open_models(),
             _ => self.overlay = Overlay::None,
         }
     }

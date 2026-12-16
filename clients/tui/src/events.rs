@@ -11,6 +11,7 @@ use crate::work::rules::StandingRule;
 #[derive(Debug, Clone)]
 pub enum InputEvent {
     Key(crossterm::event::KeyEvent),
+    Mouse(crossterm::event::MouseEvent),
     Paste(String),
     Resize(u16, u16),
 }
@@ -102,6 +103,15 @@ pub enum WorkerCommand {
         caps: Value,
         key: String,
     },
+    PatchBot {
+        bot_id: String,
+        patch: Value,
+        key: String,
+    },
+    CreateBot {
+        body: Value,
+        key: String,
+    },
     Stop,
 }
 
@@ -143,6 +153,8 @@ pub enum AppEvent {
     RunCancelled(Result<RunSummary, Problem>),
     BotRenamed(Result<BotView, Problem>),
     BotModelUpdated(Result<BotView, Problem>),
+    BotPatched(Result<BotView, Problem>),
+    BotCreated(Result<BotView, Problem>),
     Setup(Result<SetupView, Problem>),
     ProviderConnected(Result<ConnectResult, Problem>),
     LocalProbed(Result<ConnectResult, Problem>),
