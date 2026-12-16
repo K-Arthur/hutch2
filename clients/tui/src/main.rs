@@ -16,11 +16,11 @@ use crossterm::terminal::{
 use hutch_tui::api;
 use hutch_tui::api_work;
 use hutch_tui::app::{App, Focus, Screen};
-use hutch_tui::cell::{CellBuffer, Style, render_diff};
+use hutch_tui::cell::{CellBuffer, Style, render_diff_mode};
 use hutch_tui::channel::DaemonClient;
 use hutch_tui::events::{AppEvent, InputEvent, WorkerCommand};
 use hutch_tui::service::{self, ServiceHandle};
-use hutch_tui::theme::Role;
+use hutch_tui::theme::{Role, detect_color};
 use hutch_tui::ui;
 use hutch_tui::worker;
 
@@ -47,7 +47,7 @@ fn run() -> Result<(), String> {
         .unwrap_or((120, 40));
     let mut previous = force_full(width, height);
     let mut out = io::stdout();
-    render_once(&mut app, &mut previous, &mut out, width, height)?;
+    render_once(&mut app, &mut previous, &mut out, width, height, true)?;
     log.mark("first_frame");
     event_loop(
         &mut app,
@@ -75,6 +75,7 @@ fn prepare(
 ) -> (App, Option<DaemonClient>, Option<ServiceHandle>) {
     let (app_data, screen_override) = parse_args(args);
     let mut app = App::new(unicode_ok());
+    app.set_color(detect_color());
     app.set_app_data(app_data.clone());
     let mut service = None;
     let mut client = None;
@@ -92,11 +93,8 @@ fn prepare(
     if let Some(connected) = &client {
         prefetch(connected, &mut app);
     }
+    app.load_theme_preference();
     app.choose_initial_screen();
-    if let Some(screen) = screen_override {
-        app.screen = screen;
-        app.focus = Focus::Composer;
-    }
     if let Some(connected) = &client {
         let worker_tx = worker::spawn_worker(connected.clone(), input_tx);
         if let Some(run) = app.current_run.as_ref().filter(|run| !run.terminal) {
@@ -113,8 +111,26 @@ fn prepare(
         }
         app.worker_tx = Some(worker_tx);
     }
+    if let Some(screen) = screen_override {
+        apply_screen_override(&mut app, screen);
+    }
     log.mark("worker_started");
     (app, client, service)
+}
+
+fn apply_screen_override(app: &mut App, screen: Screen) {
+    match screen {
+        Screen::Feed => app.open_feed(),
+        Screen::Routines => app.open_routines(),
+        Screen::Files => app.open_files(),
+        Screen::Settings => app.open_settings(),
+        Screen::Providers => app.open_providers(),
+        Screen::Themes => app.open_themes(),
+        other => {
+            app.screen = other;
+            app.focus = Focus::Composer;
+        }
+    }
 }
 
 fn render_once(
@@ -123,9 +139,11 @@ fn render_once(
     out: &mut io::Stdout,
     width: usize,
     height: usize,
+    force: bool,
 ) -> Result<(), String> {
     let buffer = ui::render(app, width, height);
-    render_diff(previous, &buffer, out, app.theme()).map_err(|error| error.to_string())?;
+    render_diff_mode(previous, &buffer, out, app.theme(), app.color, force)
+        .map_err(|error| error.to_string())?;
     app.dirty = false;
     Ok(())
 }
@@ -138,6 +156,7 @@ fn event_loop(
     width: &mut usize,
     height: &mut usize,
 ) -> Result<(), String> {
+    let mut last_theme = app.theme_index;
     while !app.quit_requested {
         let event = match rx.recv() {
             Ok(event) => event,
@@ -156,13 +175,23 @@ fn event_loop(
         let (next_width, next_height) = terminal::size()
             .map(|(w, h)| (usize::from(w), usize::from(h)))
             .unwrap_or((*width, *height));
-        if next_width != *width || next_height != *height {
+        let resized = next_width != *width || next_height != *height;
+        if resized {
             *width = next_width;
             *height = next_height;
             let _ = out.write_all(b"\x1b[2J");
             *previous = force_full(*width, *height);
         }
-        render_once(app, previous, out, *width, *height)?;
+        let theme_changed = app.theme_index != last_theme;
+        last_theme = app.theme_index;
+        render_once(
+            app,
+            previous,
+            out,
+            *width,
+            *height,
+            resized || theme_changed,
+        )?;
     }
     Ok(())
 }
@@ -246,6 +275,12 @@ fn parse_args(args: &[String]) -> (PathBuf, Option<Screen>) {
                     "first-run" => Some(Screen::FirstRun),
                     "start" => Some(Screen::Start),
                     "activity" => Some(Screen::Activity),
+                    "feed" => Some(Screen::Feed),
+                    "routines" => Some(Screen::Routines),
+                    "files" => Some(Screen::Files),
+                    "settings" => Some(Screen::Settings),
+                    "providers" => Some(Screen::Providers),
+                    "themes" => Some(Screen::Themes),
                     _ => screen,
                 };
                 index += 2;

@@ -74,6 +74,59 @@ impl App {
         self.dirty = true;
     }
 
+    pub fn open_approval_moment(&mut self, approval_id: &str) -> bool {
+        let Some(approval) = self
+            .work
+            .approvals
+            .iter()
+            .find(|approval| approval.id == approval_id)
+            .cloned()
+        else {
+            self.set_notice(format!(
+                "approval {approval_id} is not in the channel snapshot"
+            ));
+            return false;
+        };
+        let run_id = approval.run_id.clone();
+        self.open_run_chat(&run_id);
+        self.overlay = Overlay::None;
+        if approval.state != "pending" {
+            self.set_notice(format!("approval {approval_id} is {}", approval.state));
+            return true;
+        }
+        if self.focus_approval_item(approval_id) {
+            self.set_notice(format!("approval {approval_id} · waiting on you"));
+        } else {
+            self.work.pending_focus_approval = Some(approval_id.to_string());
+            self.focus = Focus::Composer;
+            self.set_notice(format!("approval {approval_id} · waiting on you"));
+        }
+        true
+    }
+
+    pub fn open_run_chat(&mut self, run_id: &str) {
+        let Some(run) = self.runs.iter().find(|run| run.id == run_id).cloned() else {
+            self.set_notice(format!("run {run_id} is not in the channel snapshot"));
+            return;
+        };
+        let chat_id = self
+            .chats()
+            .into_iter()
+            .find(|chat| chat.run_ids.iter().any(|id| id == run_id))
+            .map(|chat| chat.id);
+        if let Some(chat_id) = chat_id {
+            self.open_chat(&chat_id);
+        }
+        if self.current_run.as_ref().map(|current| current.id.as_str()) != Some(run_id) {
+            self.active_bot_id = run.bot_id.clone();
+            self.screen = Screen::Chat;
+            self.overlay = Overlay::None;
+            self.focus = Focus::Composer;
+            self.load_chat_run(run);
+            self.dirty = true;
+        }
+    }
+
     fn apply_chat_latest(&mut self, run: Option<RunSummary>) {
         self.stream_focus = None;
         self.collapsed.clear();

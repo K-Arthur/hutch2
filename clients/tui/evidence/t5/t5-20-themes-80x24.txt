@@ -1,0 +1,24 @@
+ Hutch · main │ ◐ waiting on you          run cost unknown  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Settings · Themes                 18 themes · applies live · saved locally│
+  │18 colour-role tables. Enter applies and saves; ctrl+shift+t cycles from  │
+  │any screen. Contrast is measured, not eyeballed.                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  1 General  2 Models  3 Providers  ▸4 Themes            1-4 switch · tab next
+
+  ╭────────────────────────────╮  ╭──────────────────────────────────────────╮
+  │THEMES · 18                 │  │LIVE PREVIEW · Hutch Dark                 │
+  │> ● Hutch Dark        active│  │dark · Hutch Dark · contrast text 17.03 · │
+  │  ○ Hutch Light             │  │secondary 7.97 · tertiary 6.14 · AA ✓     │
+  │  ○ Dracula                 │  │SEMANTIC TOKEN ROLES                      │
+  │  ○ Nord                    │  │ground #09090b · panel #101013            │
+  │  ○ Gruvbox Dark            │  │raised #17171b · text #ededf0             │
+  │  ○ Solarized Dark          │  │primary #34d399 · success #34d399         │
+  │  ○ Tokyo Night             │  │warning #fbbf24 · error #f87171           │
+  │  ○ Catppuccin Mocha        │  │hutch · main  ● working 3/5 · posture ask │
+  │  ○ One Dark                │  │Grouped November receipts by vendor.      │
+  │  ○ Monokai                 │  │● file.read · receipts-nov.pdf   running  │
+  │  ○ Ayu Dark                │  │· 1.2s                                    │
+  ╰────────────────────────────╯  ╰──────────────────────────────────────────╯
+  j/k move  enter apply & save  1-4 tabs  ctrl+shift+t cycle  esc back

@@ -104,6 +104,28 @@ pub struct BotMemory {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct BotSchedule {
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub expression: Option<String>,
+    #[serde(default)]
+    pub timezone: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct BotTrigger {
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub subject_contains: Option<String>,
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 pub struct BotView {
     #[serde(default)]
     pub id: String,
@@ -123,9 +145,13 @@ pub struct BotView {
     pub memory: Option<BotMemory>,
     #[serde(default)]
     pub model: Option<BotModel>,
+    #[serde(default)]
+    pub schedule: Option<BotSchedule>,
+    #[serde(default)]
+    pub triggers: Option<Vec<BotTrigger>>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct ProviderRecord {
     #[serde(default)]
     pub provider: String,
@@ -135,6 +161,26 @@ pub struct ProviderRecord {
     pub key_ref: String,
     #[serde(default)]
     pub limit_enforced_by: String,
+    #[serde(default)]
+    pub provider_spend_limit_usd: Option<f64>,
+    #[serde(default)]
+    pub hutch_cap_usd: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+pub struct ProviderZdr {
+    #[serde(default)]
+    pub provider: String,
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub enforcement: String,
+    #[serde(default)]
+    pub scope: String,
+    #[serde(default)]
+    pub excludes: Vec<String>,
+    #[serde(default)]
+    pub note: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -143,6 +189,8 @@ pub struct ProviderKeys {
     pub active: bool,
     #[serde(default)]
     pub records: Vec<ProviderRecord>,
+    #[serde(default)]
+    pub zdr: Vec<ProviderZdr>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]

@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-fl…  ✓ completed · run private  run cost unknown today unknown / $3.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Settings · Providers & Keys                             keys stay in the OS keychain│
+ MAIN                        │  │Configured providers, models and routing from live provider and router records;     │
+ · completed                 │  │credentials are desktop-only.                                                       │
+ BOTS                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ◐ Mail     ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Hutch    │ Provider · OpenRouter                                                                        │· tab next
+ CHATS      │ provider: OpenRouter (openrouter)                                                            │
+   Job · Web│ kind: openrouter                                                                             │─────────╮
+   Job · Sch│ api base: https://openrouter.ai/api/v1                                                       │         │
+   Job · Rev│ auth method: api_key                                                                         │         │
+   Job · wai│ key reference: keychain:hutch/openrouter/default                                             │         │
+ THIS CHAT  │ zdr: ZDR on · per_request                                                                    │ched     │
+ model deeps│ zdr scope: inference_routing_only                                                            │         │
+ provider op│ models: deepseek-v4-flash, claude-haiku-4.5                                                  │         │
+ today unkno│ bot default · key keychain:hutch/openrouter/default · provider limit $2.00 · provider ·      │.00 ·    │
+ workspace n│ hutch cap $0.50                                                                              │         │
+            │ credential state: verified and tested in the desktop keychain layer, never here              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │t        │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │ j/k scroll  esc close                                                                        │         │
+            ╰──────────────────────────────────────────────────────────────────────────────────────────────╯         │
+                             │  │n new provider (desktop)  t test key (desktop)  z ZDR (desktop)                     │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter details  r reload  1-4 tabs  pgup/pgdn scroll  esc back

@@ -24,13 +24,19 @@ pub const ACTIONS: [(&str, &str); 5] = [
     ("help", "open the keyboard map"),
 ];
 
-pub const GO_TO_ENTRIES: [(&str, &str); 6] = [
+pub const GO_TO_ENTRIES: [(&str, &str); 12] = [
     ("1", "Main chat"),
     ("2", "Activity"),
     ("3", "Assistants"),
     ("4", "All bots"),
     ("5", "Chat history"),
     ("6", "Search"),
+    ("7", "Feed"),
+    ("8", "Routines"),
+    ("9", "Files"),
+    ("0", "Settings"),
+    ("p", "Providers"),
+    ("t", "Themes"),
 ];
 
 pub const GLOBAL: &[KeyEntry] = &[
@@ -41,6 +47,7 @@ pub const GLOBAL: &[KeyEntry] = &[
     entry("ctrl+g", "go to a section"),
     entry("ctrl+.", "spend overlay"),
     entry("ctrl+m", "model selection"),
+    entry("ctrl+,", "settings"),
     entry("ctrl+shift+t", "cycle theme"),
     entry("ctrl+/", "help"),
     entry("ctrl+c", "stop the run; second press offers quit"),
@@ -56,6 +63,7 @@ pub const GLOBAL_QUESTION: &[KeyEntry] = &[
     entry("ctrl+g", "go to a section"),
     entry("ctrl+.", "spend overlay"),
     entry("ctrl+m", "model selection"),
+    entry("ctrl+,", "settings"),
     entry("ctrl+shift+t", "cycle theme"),
     entry("ctrl+/ / ?", "help"),
     entry("ctrl+c", "stop the run; second press offers quit"),
@@ -182,6 +190,62 @@ pub const CODING: &[KeyEntry] = &[
     entry("esc", "back"),
 ];
 
+pub const FEED: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between cards"),
+    entry("enter / o", "open the card source"),
+    entry("i", "why this: source facts in place of the rail"),
+    entry("x", "close the why panel"),
+    entry("d", "discuss: open a draft chat"),
+    entry("l", "let's do it (no plan route in this build)"),
+    entry("e", "edit instructions (no store in this build)"),
+    entry("r", "remind me later (no store in this build)"),
+    entry("m", "manage stopped showing (no store in this build)"),
+    entry("esc", "close panel; else back"),
+];
+
+pub const SETTINGS: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between settings"),
+    entry("enter / space", "edit or toggle the selected setting"),
+    entry("s", "save the pending change"),
+    entry("tab", "next field while editing caps"),
+    entry("1-4", "switch settings tabs"),
+    entry("esc", "cancel an edit; else back"),
+];
+
+pub const THEMES: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between themes"),
+    entry("enter", "apply and save the selected theme"),
+    entry("1-4", "switch settings tabs"),
+    entry("esc", "back"),
+];
+
+pub const PROVIDERS: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between configured providers"),
+    entry("enter", "show provider key reference and limits"),
+    entry("r", "reload live router and provider records"),
+    entry("n", "new provider is a desktop action"),
+    entry("t", "test key is a desktop action"),
+    entry("z", "ZDR is read-only in the terminal"),
+    entry("1-4", "switch settings tabs"),
+    entry("esc", "back"),
+];
+
+pub const ROUTINES: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between routines"),
+    entry("enter / o", "open the last run; else the bot"),
+    entry("p", "pause or resume (read-only: no pause flag)"),
+    entry("n", "new routine (read-only in this build)"),
+    entry("esc", "back"),
+];
+
+pub const FILES: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between deliverables"),
+    entry("enter / o", "read the deliverable, prompt and sources"),
+    entry("x", "export (desktop action only)"),
+    entry("r", "reveal in file manager (desktop action only)"),
+    entry("esc", "back"),
+];
+
 pub fn sections_for(screen: Screen, focus: Focus, has_handoff: bool) -> Vec<KeySection> {
     let composing = matches!(screen, Screen::Chat | Screen::Start) && focus == Focus::Composer;
     let global = if composing { GLOBAL } else { GLOBAL_QUESTION };
@@ -252,6 +316,12 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         Screen::Activity => Some(("Activity", ACTIVITY)),
         Screen::RunDetail => Some(("Run detail", RUN_DETAIL)),
         Screen::Coding => Some(("Coding run", CODING)),
+        Screen::Feed => Some(("Feed", FEED)),
+        Screen::Settings => Some(("Settings", SETTINGS)),
+        Screen::Themes => Some(("Themes", THEMES)),
+        Screen::Providers => Some(("Providers", PROVIDERS)),
+        Screen::Routines => Some(("Routines", ROUTINES)),
+        Screen::Files => Some(("Files", FILES)),
         _ => None,
     };
     if let Some((title, entries)) = section {

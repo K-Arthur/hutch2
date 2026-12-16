@@ -1,0 +1,24 @@
+ Hutch · main │ ✓ completed               run cost unknown  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Files                             deliverables · drafts folder · read-only│
+  │S2.10 deliverables from the drafts folder sidecars, with the prompt and   │
+  │sources each sidecar names. Opening reads in place; nothing is written to │
+  │your folders.                                                             │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │> ⧗ Overnight review.md · Draft · 94 B · needs-you                        │
+  │    made by Mail · 2026-12-16T14:00:05Z · run run-report · chat           │
+  │task-schedule-alpha                                                       │
+  │    prompt: Review the overnight inbox                                    │
+  │    sources: tool write_file notes.txt (seq 3) · tool shell echo hello    │
+  │(seq 4)                                                                   │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  j/k move  enter read  x export desktop  r reveal desktop  esc back

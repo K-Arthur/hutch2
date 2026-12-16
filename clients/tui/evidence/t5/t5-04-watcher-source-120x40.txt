@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-fl…  ✓ completed · run private  run cost unknown today unknown / $3.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Feed                                          e edit · l plan · r remind · m stopped│
+ MAIN                        │  │Records from the brief job, watchers and digest. Instructions, reminders and        │
+ · completed                 │  │stopped-showing have no store in this build; no fixture card renders here.          │
+ BOTS                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ◐ Mail     ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Hutch    │ Source · change:watch-diff:watched-docs:live-1:added:fresh.txt                               │14:00:00Z
+ CHATS      │ kind: folder                                                                                 │f $3.00
+   Job · Web│ id: fresh.txt                                                                                │─────────╮
+   Job · Sch│ store_seq: 15                                                                                │         │
+   Job · Rev│ watcher: watched-docs                                                                        │atched · │
+   Job · wai│ path: /tmp/hutch-t5-live-1482912-1797410103591/watched/fresh.txt                             │60s ·    │
+ THIS CHAT  │ change: added                                                                                │         │
+ model deeps│ diff: watch-diff:watched-docs:live-1                                                         │store    │
+ provider op│ observed: 2026-12-16T08:35:03.000Z                                                           │D        │
+ today unkno│ brief line: folder watched-docs: added fresh.txt                                             │07:00:00 │
+ workspace n│ line id: change:watch-diff:watched-docs:live-1:added:fresh.txt                               │ ·       │
+            │ store record #15                                                                             │         │
+            │ unmapped · source hutch:watcher · reason watch diff · raw                                    │03.000Z  │
+            │ {"changes":[{"change":"added","fingerprint_after":"abc123","fingerprint_before":null,"item_i │         │
+            │ d":"fresh.txt","path":"/tmp/hutch-t5-live-1482912-1797410103591/watched/fresh.txt"}],"diff_i │00Z ·    │
+            │ d":"watch-diff:watched-docs:live-1","observed_at":"2026-12-16T08:35:03.000Z","snapshot":{}," │00       │
+            │ source_fingerprint":"folder|/tmp/hutch-t5-live-1482912-1797410103591/watched","source_id":"w │ ·       │
+            │ atched-docs","wake_required":false,"watcher_kind":"folder"}                                  │*        │
+            │                                                                                              │         │
+            │                                                                                              │.00 a    │
+            │                                                                                              │day      │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │ the     │
+            │                                                                                              │created, │
+            │ j/k scroll  esc close                                                                        │, 1      │
+            ╰──────────────────────────────────────────────────────────────────────────────────────────────╯         │
+                             │  │    run records 5, 6                                  │  │records 2, 15             │
+                             │  │    source record store_seq 16                        │  │STOPPED SHOWING           │
+                             │  │                                                      │  │no stopped-showing store  │
+                             │  │  ✓ OVERNIGHT RUN · Mail                              │  │in this build             │
+                             │  ╰──────────────────────────────────────────────────────╯  ╰──────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter open  i why  x close  d discuss  pgup/pgdn scroll  esc back

@@ -81,9 +81,45 @@ impl Theme {
         self.colors[role.index()]
     }
 
-    #[cfg(test)]
     pub fn contrast_ratio(&self, fg: Role, bg: Role) -> f64 {
         contrast(self.color(fg), self.color(bg))
+    }
+
+    pub fn appearance(&self) -> &'static str {
+        if luminance(self.color(Role::Ground)) < 0.5 {
+            "dark"
+        } else {
+            "light"
+        }
+    }
+
+    pub fn passes_contrast_bar(&self) -> bool {
+        let bar = [
+            (Role::Text, Role::Ground, 4.5),
+            (Role::Text, Role::Panel, 4.5),
+            (Role::Secondary, Role::Ground, 4.5),
+            (Role::Secondary, Role::Panel, 4.5),
+            (Role::Tertiary, Role::Ground, 3.0),
+            (Role::Tertiary, Role::Panel, 3.0),
+            (Role::Focus, Role::Ground, 3.0),
+            (Role::Focus, Role::Panel, 3.0),
+            (Role::Primary, Role::Ground, 3.0),
+            (Role::Primary, Role::Panel, 3.0),
+            (Role::Success, Role::Ground, 3.0),
+            (Role::Success, Role::Panel, 3.0),
+            (Role::Warning, Role::Ground, 3.0),
+            (Role::Warning, Role::Panel, 3.0),
+            (Role::Error, Role::Ground, 3.0),
+            (Role::Error, Role::Panel, 3.0),
+            (Role::Text, Role::Raised, 4.5),
+            (Role::Text, Role::Sidebar, 4.5),
+            (Role::Text, Role::Selection, 4.5),
+            (Role::Secondary, Role::Sidebar, 4.5),
+            (Role::Primary, Role::Selection, 3.0),
+            (Role::Warning, Role::Raised, 3.0),
+        ];
+        bar.iter()
+            .all(|(fg, bg, minimum)| self.contrast_ratio(*fg, *bg) >= *minimum)
     }
 }
 
@@ -91,7 +127,6 @@ fn hexes(colors: [&str; 13]) -> [Rgb; 13] {
     colors.map(Rgb::from_hex)
 }
 
-#[cfg(test)]
 fn luminance(rgb: Rgb) -> f64 {
     fn channel(value: u8) -> f64 {
         let value = f64::from(value) / 255.0;
@@ -104,7 +139,6 @@ fn luminance(rgb: Rgb) -> f64 {
     0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b)
 }
 
-#[cfg(test)]
 fn contrast(a: Rgb, b: Rgb) -> f64 {
     let left = luminance(a);
     let right = luminance(b);
@@ -119,6 +153,32 @@ pub fn themes() -> Vec<Theme> {
             colors: hexes(*colors),
         })
         .collect()
+}
+
+pub fn theme_index(name: &str) -> Option<usize> {
+    THEME_TABLE
+        .iter()
+        .position(|(candidate, _)| candidate.eq_ignore_ascii_case(name.trim()))
+}
+
+pub fn color_enabled(no_color: Option<&str>, term: Option<&str>) -> bool {
+    if no_color.is_some_and(|value| !value.is_empty()) {
+        return false;
+    }
+    let Some(term) = term.map(str::trim).filter(|value| !value.is_empty()) else {
+        return false;
+    };
+    let lower = term.to_ascii_lowercase();
+    !matches!(
+        lower.as_str(),
+        "dumb" | "vt100" | "vt102" | "vt220" | "vt320" | "vt420" | "mono" | "monochrome"
+    ) && !lower.contains("mono")
+}
+
+pub fn detect_color() -> bool {
+    let no_color = std::env::var("NO_COLOR").ok();
+    let term = std::env::var("TERM").ok();
+    color_enabled(no_color.as_deref(), term.as_deref())
 }
 
 type ThemeRow = (
@@ -152,7 +212,7 @@ const THEME_TABLE: &[ThemeRow] = &[
         "Nord",
         [
             "#2e3440", "#3b4252", "#434c5e", "#272c36", "#eceff4", "#d8dee9", "#8892a8", "#88c0d0",
-            "#a3be8c", "#ebcb8b", "#bf616a", "#81a1c1", "#4c566a",
+            "#a3be8c", "#ebcb8b", "#d07f89", "#81a1c1", "#4c566a",
         ],
     ),
     (
@@ -165,8 +225,8 @@ const THEME_TABLE: &[ThemeRow] = &[
     (
         "Solarized Dark",
         [
-            "#002b36", "#073642", "#0a4050", "#00222b", "#eee8d5", "#93a1a1", "#657b83", "#268bd2",
-            "#859900", "#b58900", "#dc322f", "#2aa198", "#0d4a5c",
+            "#002b36", "#073642", "#0a4050", "#00222b", "#eee8d5", "#93a1a1", "#6f8690", "#268bd2",
+            "#859900", "#b58900", "#e1564f", "#2aa198", "#0b4050",
         ],
     ),
     (
@@ -193,7 +253,7 @@ const THEME_TABLE: &[ThemeRow] = &[
     (
         "Monokai",
         [
-            "#272822", "#2d2e27", "#3e3d32", "#1e1f1a", "#f8f8f2", "#cfcfc2", "#75715e", "#66d9ef",
+            "#272822", "#2d2e27", "#3e3d32", "#1e1f1a", "#f8f8f2", "#cfcfc2", "#82806b", "#66d9ef",
             "#a6e22e", "#e6db74", "#f92672", "#ae81ff", "#49483e",
         ],
     ),
@@ -229,7 +289,7 @@ const THEME_TABLE: &[ThemeRow] = &[
         "GitHub Dark",
         [
             "#0d1117", "#161b22", "#1c2128", "#090c10", "#e6edf3", "#c9d1d9", "#7d8590", "#2f81f7",
-            "#3fb950", "#d29922", "#f85149", "#58a6ff", "#26425f",
+            "#3fb950", "#d29922", "#f85149", "#58a6ff", "#233b54",
         ],
     ),
     (
@@ -243,7 +303,7 @@ const THEME_TABLE: &[ThemeRow] = &[
         "Palenight",
         [
             "#292d3e", "#232635", "#32374a", "#1e2030", "#a6accd", "#959dcb", "#7e86b0", "#82aaff",
-            "#c3e88d", "#ffcb6b", "#f07178", "#89ddff", "#444267",
+            "#c3e88d", "#ffcb6b", "#f07178", "#89ddff", "#3d3c5c",
         ],
     ),
     (
@@ -260,26 +320,61 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_theme_has_a_colour_for_every_role() {
+    fn every_theme_passes_the_measured_contrast_bar() {
         let all = themes();
         assert_eq!(all.len(), 18);
         for theme in &all {
             for role in Role::ALL {
                 let _ = theme.color(role);
             }
+            assert!(
+                theme.passes_contrast_bar(),
+                "{} fails the contrast bar",
+                theme.name
+            );
         }
     }
 
     #[test]
-    fn core_text_role_holds_the_contrast_bar_in_every_theme() {
-        for theme in themes() {
-            let ratio = theme.contrast_ratio(Role::Text, Role::Ground);
-            assert!(
-                ratio >= 4.5,
-                "{} text on ground has contrast {:.2}",
-                theme.name,
-                ratio
-            );
-        }
+    fn theme_names_and_corrected_values_match_the_contract() {
+        let names: Vec<&str> = themes().iter().map(|theme| theme.name).collect();
+        assert_eq!(
+            names,
+            vec![
+                "Hutch Dark",
+                "Hutch Light",
+                "Dracula",
+                "Nord",
+                "Gruvbox Dark",
+                "Solarized Dark",
+                "Tokyo Night",
+                "Catppuccin Mocha",
+                "One Dark",
+                "Monokai",
+                "Ayu Dark",
+                "Rose Pine",
+                "Kanagawa",
+                "Everforest Dark",
+                "GitHub Dark",
+                "Night Owl",
+                "Palenight",
+                "Synthwave 84",
+            ]
+        );
+        let index = theme_index("dracula").expect("case-insensitive lookup");
+        assert_eq!(themes()[index].name, "Dracula");
+        assert_eq!(themes()[0].appearance(), "dark");
+        assert_eq!(themes()[1].appearance(), "light");
+    }
+
+    #[test]
+    fn no_color_and_monochrome_terminals_disable_colour() {
+        assert!(!color_enabled(Some("1"), Some("xterm-256color")));
+        assert!(!color_enabled(None, Some("dumb")));
+        assert!(!color_enabled(None, Some("vt100")));
+        assert!(!color_enabled(None, Some("xterm-mono")));
+        assert!(!color_enabled(None, None));
+        assert!(color_enabled(None, Some("xterm-256color")));
+        assert!(color_enabled(Some(""), Some("screen-256color")));
     }
 }

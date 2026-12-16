@@ -39,6 +39,8 @@ impl App {
             AppEvent::RuleChanged { rule_id, result } => self.apply_rule_changed(rule_id, result),
             AppEvent::CapsUpdated(result) => self.apply_caps_updated(result),
             AppEvent::Spend(result) => self.apply_spend_result(result),
+            AppEvent::Brief(result) => self.apply_brief(result),
+            AppEvent::Digest(result) => self.apply_digest(result),
             AppEvent::DaemonStarted(result) => self.apply_daemon_started(result),
             AppEvent::RunCreated(result) => self.apply_run_created(result),
             AppEvent::RunCancelled(result) => self.apply_run_cancelled(result),
@@ -93,6 +95,12 @@ impl App {
                 if self.screen == Screen::Models {
                     self.refresh_models();
                 }
+                if self.screen == Screen::Routines {
+                    self.refresh_routines_view();
+                }
+                if self.screen == Screen::Providers {
+                    self.refresh_providers_view();
+                }
             }
             Err(problem) => self.bots_error = Some(problem.text()),
         }
@@ -103,6 +111,9 @@ impl App {
             Ok(providers) => {
                 self.providers = Some(providers);
                 self.providers_error = None;
+                if self.screen == Screen::Providers {
+                    self.refresh_providers_view();
+                }
             }
             Err(problem) => self.providers_error = Some(problem.text()),
         }

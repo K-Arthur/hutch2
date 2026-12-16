@@ -41,6 +41,12 @@ impl App {
                 PaletteAction::ActivityRules,
             ),
             ("Spend overlay".to_string(), PaletteAction::SpendOverlay),
+            ("Go to: Feed".to_string(), PaletteAction::Feed),
+            ("Go to: Routines".to_string(), PaletteAction::Routines),
+            ("Go to: Files".to_string(), PaletteAction::Files),
+            ("Settings".to_string(), PaletteAction::Settings),
+            ("Providers".to_string(), PaletteAction::Providers),
+            ("Themes".to_string(), PaletteAction::Themes),
         ];
         if self.selected_run_id().is_some() {
             items.push((
@@ -62,6 +68,12 @@ impl App {
         items.push(("Cycle theme".to_string(), PaletteAction::CycleTheme));
         items.push(("Help".to_string(), PaletteAction::Help));
         items.push(("Quit".to_string(), PaletteAction::Quit));
+        for theme in &self.themes {
+            items.push((
+                format!("Theme: {}", theme.name),
+                PaletteAction::Theme(theme.name.to_string()),
+            ));
+        }
         items
     }
 
@@ -107,6 +119,13 @@ impl App {
             PaletteAction::OpenBot(bot_id) => self.open_assistants(Some(&bot_id)),
             PaletteAction::ActivityRules => self.open_activity(),
             PaletteAction::SpendOverlay => self.open_spend_overlay(),
+            PaletteAction::Feed => self.open_feed(),
+            PaletteAction::Routines => self.open_routines(),
+            PaletteAction::Files => self.open_files(),
+            PaletteAction::Settings => self.open_settings(),
+            PaletteAction::Providers => self.open_providers(),
+            PaletteAction::Themes => self.open_themes(),
+            PaletteAction::Theme(name) => self.apply_theme_by_name(&name),
             PaletteAction::RunDetail => {
                 if let Some(run_id) = self.selected_run_id() {
                     self.open_run_detail(&run_id);

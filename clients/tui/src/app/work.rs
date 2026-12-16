@@ -21,6 +21,7 @@ mod events;
 impl App {
     pub fn set_app_data(&mut self, app_data: std::path::PathBuf) {
         self.app_data = app_data;
+        self.load_theme_preference();
         self.work.refresh_batch_setting(&self.app_data);
     }
 

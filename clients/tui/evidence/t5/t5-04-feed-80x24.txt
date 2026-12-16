@@ -1,0 +1,24 @@
+ Hutch · main │ ✓ completed               run cost unknown  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Feed                                e edit · l plan · r remind · m stopped│
+  │Records from the brief job, watchers and digest. Instructions, reminders  │
+  │and stopped-showing have no store in this build; no fixture card renders  │
+  │here.                                                                     │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  LOOKED AT 2026-12-16T08:35:03.000Z America/Vancouver · NEXT LOOK
+  2026-12-16T14:00:00Z · 2026-12-16T07:00:00 America/Vancouver (default
+  schedule) · today unknown of $3.00
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │NEEDS YOU · 1                                                             │
+  │> ◐ NEEDS YOU · Mail · priority                                           │
+  │Waiting approval approval-live: write notes.txt (write on notes.txt).     │
+  │    action write · write_file · target path notes.txt                     │
+  │    summary: write notes.txt                                              │
+  │    approvals moment · pending · expires 2099-12-31T00:00:00.000Z         │
+  │    source record store_seq 2                                             │
+  │                                                                          │
+  │NEW FOR YOU · 1                                                           │
+  │  ≡ NEW FOR YOU · folder watched-docs                                     │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  j/k move  enter open  i why  x close  d discuss  pgup/pgdn scroll  esc back

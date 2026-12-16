@@ -7,6 +7,9 @@ pub mod chrome;
 pub mod coding;
 pub mod components;
 pub mod conversation;
+pub mod feed;
+pub mod feed_cards;
+pub mod files;
 pub mod first_run;
 pub mod handoff;
 pub mod help;
@@ -15,16 +18,22 @@ pub mod models;
 pub mod navigation_overlays;
 pub mod overlays;
 pub mod palette;
+pub mod providers;
 pub mod roster;
+pub mod routines;
 pub mod run_detail;
 pub mod runs;
 pub mod search;
+pub mod settings;
 pub mod sidebar;
 pub mod spend;
 pub mod start;
 pub mod status;
 pub mod switcher;
+pub mod t5_common;
+pub mod t5_overlays;
 pub mod text;
+pub mod themes;
 pub mod transcript;
 
 use crate::app::{App, Screen};
@@ -52,6 +61,12 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::Models => models::render(&mut buffer, app, width, height),
         Screen::History => history::render(&mut buffer, app, width, height),
         Screen::Search => search::render(&mut buffer, app, width, height),
+        Screen::Themes => themes::render(&mut buffer, app, width, height),
+        Screen::Settings => settings::render(&mut buffer, app, width, height),
+        Screen::Providers => providers::render(&mut buffer, app, width, height),
+        Screen::Routines => routines::render(&mut buffer, app, width, height),
+        Screen::Files => files::render(&mut buffer, app, width, height),
+        Screen::Feed => feed::render(&mut buffer, app, width, height),
     }
     overlays::render(&mut buffer, app, width, height);
     buffer

@@ -9,6 +9,8 @@ use hutch_tui::work::approval::ApprovalView;
 use hutch_tui::work::rules::{RuleScope, StandingRule};
 pub mod fixtures;
 pub mod t3;
+pub mod t5;
+pub mod t5_data;
 
 use serde_json::{Value, json};
 

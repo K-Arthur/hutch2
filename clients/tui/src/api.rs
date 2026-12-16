@@ -40,6 +40,14 @@ pub fn fetch_caps(client: &DaemonClient) -> Result<CapsView, Problem> {
     decode(client.get("/v1/policy/caps", Duration::from_secs(2))?)
 }
 
+pub fn fetch_brief(client: &DaemonClient) -> Result<Value, Problem> {
+    client.get("/v1/brief", Duration::from_secs(3))
+}
+
+pub fn fetch_digest(client: &DaemonClient) -> Result<Value, Problem> {
+    client.get("/v1/digest", Duration::from_secs(3))
+}
+
 pub fn fetch_runs(client: &DaemonClient, limit: u32) -> Result<Vec<RunSummary>, Problem> {
     let path = format!("/v1/runs?limit={}", limit.clamp(1, 200));
     decode(client.get(&path, Duration::from_secs(3))?)

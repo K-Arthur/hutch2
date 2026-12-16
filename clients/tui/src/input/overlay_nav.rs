@@ -52,10 +52,14 @@ impl App {
                 }
                 return;
             }
-            KeyCode::Down | KeyCode::Char('j') if len > 0 => {
+            KeyCode::Down if len > 0 => selected = (selected + 1).min(len - 1),
+            KeyCode::Up => selected = selected.saturating_sub(1),
+            KeyCode::Char('j') if filter.is_empty() && len > 0 => {
                 selected = (selected + 1).min(len - 1);
             }
-            KeyCode::Up | KeyCode::Char('k') => selected = selected.saturating_sub(1),
+            KeyCode::Char('k') if filter.is_empty() => {
+                selected = selected.saturating_sub(1);
+            }
             KeyCode::Backspace => {
                 filter.pop();
                 selected = 0;
@@ -193,11 +197,13 @@ impl App {
                 self.choose_go_to(selected.min(len - 1));
                 return;
             }
-            KeyCode::Char('1'..='6') => {
-                if let KeyCode::Char(ch) = key.code {
-                    let index = ch.to_digit(10).unwrap_or(1) as usize - 1;
-                    self.choose_go_to(index.min(len - 1));
-                }
+            KeyCode::Char(ch @ '0'..='9') => {
+                let index = if ch == '0' {
+                    9
+                } else {
+                    ch.to_digit(10).unwrap_or(1) as usize - 1
+                };
+                self.choose_go_to(index);
                 return;
             }
             KeyCode::Char(ch) => {
@@ -208,6 +214,8 @@ impl App {
                     'b' => Some(3),
                     'h' => Some(4),
                     'f' => Some(5),
+                    'p' => Some(10),
+                    't' => Some(11),
                     _ => None,
                 };
                 if let Some(index) = index {
@@ -228,6 +236,12 @@ impl App {
             3 => self.open_all_bots(),
             4 => self.open_history(),
             5 => self.open_search(),
+            6 => self.open_feed(),
+            7 => self.open_routines(),
+            8 => self.open_files(),
+            9 => self.open_settings(),
+            10 => self.open_providers(),
+            11 => self.open_themes(),
             _ => self.overlay = Overlay::None,
         }
     }
