@@ -34,6 +34,7 @@ pub(super) fn upsert_router(
             difficulty_rules: Vec::new(),
             bots: BTreeMap::new(),
             pinned_notes: BTreeMap::new(),
+            intent_checker: None,
         }
     };
     router.provider_order.retain(|id| id != provider);

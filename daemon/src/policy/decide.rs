@@ -25,10 +25,12 @@ impl PolicyGate {
             return result;
         }
         if decision != "approve_class" {
-            return self
+            let approval = self
                 .queue
                 .decide(approval_id, decision, decided_by)
-                .map_err(|message| GateError::new("approval_decision_failed", message));
+                .map_err(|message| GateError::new("approval_decision_failed", message))?;
+            self.record_override(&approval, decision, decided_by)?;
+            return Ok(approval);
         }
         let approval = self.pending_approval(approval_id)?;
         self.check_rule_class(&approval)?;
@@ -37,8 +39,21 @@ impl PolicyGate {
             .rules
             .create(&spec, decided_by, Some(&approval.run_id))
             .map_err(GateError::from)?;
-        self.queue
+        let decided = self
+            .queue
             .decide_with_rule(approval_id, decision, decided_by, Some(&created.id))
+            .map_err(|message| GateError::new("approval_decision_failed", message))?;
+        self.record_override(&decided, decision, decided_by)?;
+        Ok(decided)
+    }
+
+    fn record_override(
+        &self,
+        approval: &Approval,
+        decision: &str,
+        decided_by: &str,
+    ) -> Result<(), GateError> {
+        super::intent::record_override(&self.store, approval, decision, decided_by)
             .map_err(|message| GateError::new("approval_decision_failed", message))
     }
 

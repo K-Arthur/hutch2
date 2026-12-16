@@ -16,6 +16,7 @@ pub fn parse_router_config(value: &Json) -> Result<RouterConfig, String> {
             "difficulty_rules",
             "bots",
             "pinned_notes",
+            "intent_checker",
         ],
         "router config",
     )?;
@@ -29,7 +30,27 @@ pub fn parse_router_config(value: &Json) -> Result<RouterConfig, String> {
         )?)?,
         bots: parse_bots(required_object(value, "bots", "router config")?)?,
         pinned_notes: parse_notes(required_object(value, "pinned_notes", "router config")?)?,
+        intent_checker: parse_intent_checker(value.get("intent_checker"))?,
     })
+}
+
+fn parse_intent_checker(value: Option<&Json>) -> Result<Option<IntentCheckerChoice>, String> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    if matches!(value, Json::Null) {
+        return Ok(None);
+    }
+    check_keys(value, &["provider", "model"], "intent_checker")?;
+    let provider = required_str(value, "provider", "intent_checker")?;
+    let model = required_str(value, "model", "intent_checker")?;
+    if provider.is_empty() || model.is_empty() {
+        return Err("intent_checker provider and model must not be empty".to_string());
+    }
+    Ok(Some(IntentCheckerChoice {
+        provider: provider.to_string(),
+        model: model.to_string(),
+    }))
 }
 
 fn parse_rules(value: &Json) -> Result<Vec<DifficultyRule>, String> {
@@ -141,14 +162,27 @@ pub fn router_config_to_json(config: &RouterConfig) -> Json {
         .iter()
         .map(|(provider, note)| (provider.clone(), Json::string(note)))
         .collect();
-    Json::object(vec![
-        ("contract_version", Json::string(&config.contract_version)),
+    let mut entries: Vec<(String, Json)> = vec![
         (
-            "provider_order",
+            "contract_version".to_string(),
+            Json::string(&config.contract_version),
+        ),
+        (
+            "provider_order".to_string(),
             Json::Array(config.provider_order.iter().map(Json::string).collect()),
         ),
-        ("difficulty_rules", Json::Array(rules)),
-        ("bots", Json::Object(bots)),
-        ("pinned_notes", Json::Object(notes)),
-    ])
+        ("difficulty_rules".to_string(), Json::Array(rules)),
+        ("bots".to_string(), Json::Object(bots)),
+        ("pinned_notes".to_string(), Json::Object(notes)),
+    ];
+    if let Some(checker) = &config.intent_checker {
+        entries.push((
+            "intent_checker".to_string(),
+            Json::object(vec![
+                ("provider", Json::string(&checker.provider)),
+                ("model", Json::string(&checker.model)),
+            ]),
+        ));
+    }
+    Json::Object(entries)
 }

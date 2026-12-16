@@ -210,6 +210,7 @@ fn redact(approval: &mut Approval) {
     approval.correlated_tool_call_id = None;
     approval.policy_reason = None;
     approval.decision_id = None;
+    approval.intent_flag = None;
     approval.options.clear();
     approval.cost_so_far = Money::unknown();
 }

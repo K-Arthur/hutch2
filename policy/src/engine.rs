@@ -1,5 +1,5 @@
 use crate::caps::apply_caps;
-use crate::input::CheckInput;
+use crate::input::{CheckInput, IntentCheck};
 use crate::model::{
     ActionClass, ApprovalOption, ApprovalRequirement, Decision, EffectiveProfile, MatchedRule,
     MatchedRuleKind, PolicyDecision, ProfileTier, ReasonCode, Receipt, Scope, ScopeKind,
@@ -111,7 +111,27 @@ fn pipeline(
     let assessment = assess_rule(input);
     let outcome = base_outcome(input, &assessment);
     let outcome = apply_caps(input, outcome);
-    apply_profile(input, profile, outcome)
+    let outcome = apply_profile(input, profile, outcome);
+    apply_intent(input, outcome)
+}
+
+fn apply_intent(
+    input: &CheckInput<'_>,
+    outcome: crate::outcome::Outcome,
+) -> crate::outcome::Outcome {
+    if input.intent_check != IntentCheck::Flagged
+        || !input.request.action.class.is_consequential()
+        || outcome.decision == Decision::Deny
+        || outcome.reason == ReasonCode::ParkIntentMismatch
+    {
+        return outcome;
+    }
+    crate::outcome::Outcome {
+        decision: Decision::Park,
+        reason: ReasonCode::ParkIntentMismatch,
+        matched: outcome.matched,
+        explanation: "the intent checker flagged this action".to_string(),
+    }
 }
 
 fn resolve_profile<'a>(input: &'a CheckInput<'a>) -> Result<Option<&'a PermissionProfile>, String> {

@@ -26,21 +26,24 @@ pub fn project_approvals(records: &[Json], now: &str) -> Vec<Approval> {
     let backends = run_backends(records);
     let decisions = decisions(records);
     let meta = policy_meta(records);
+    let flags = intent_flags(records);
     records
         .iter()
-        .filter_map(|record| project_one(record, &decisions, &meta, &backends, now))
+        .filter_map(|record| project_one(record, &decisions, &meta, &backends, &flags, now))
         .collect()
 }
 
 type Decisions = HashMap<String, DecisionRecord>;
 type Meta = HashMap<String, PolicyMeta>;
 type Backends = HashMap<String, String>;
+type Flags = HashMap<String, String>;
 
 fn project_one(
     record: &Json,
     decisions: &Decisions,
     meta: &Meta,
     backends: &Backends,
+    flags: &Flags,
     now: &str,
 ) -> Option<Approval> {
     if record.get("type").and_then(Json::as_str) != Some("approval.requested") {
@@ -88,6 +91,7 @@ fn project_one(
             .or_else(|| policy.and_then(|meta| meta.reason.clone())),
         decision_id: string_option(payload, "decision_id")
             .or_else(|| policy.and_then(|meta| meta.decision_id.clone())),
+        intent_flag: flags.get(id).cloned(),
         run_seq: record.get("run_seq").and_then(Json::as_u32).unwrap_or(0),
         store_seq: record.get("store_seq").and_then(Json::as_u64).unwrap_or(0),
     })
@@ -277,6 +281,28 @@ fn run_backends(records: &[Json]) -> HashMap<String, String> {
             .and_then(Json::as_str)
         {
             map.insert(run_id.to_string(), backend.to_string());
+        }
+    }
+    map
+}
+
+fn intent_flags(records: &[Json]) -> Flags {
+    let mut map = HashMap::new();
+    for record in records {
+        if record.get("record_kind").and_then(Json::as_str) != Some("unmapped")
+            || record.get("source").and_then(Json::as_str) != Some("hutch:intent")
+            || record.get("reason").and_then(Json::as_str) != Some("intent flag")
+        {
+            continue;
+        }
+        let Some(raw) = record.get("raw") else {
+            continue;
+        };
+        let Some(approval_id) = raw.get("approval_id").and_then(Json::as_str) else {
+            continue;
+        };
+        if let Some(reason) = raw.get("reason").and_then(Json::as_str) {
+            map.insert(approval_id.to_string(), reason.to_string());
         }
     }
     map

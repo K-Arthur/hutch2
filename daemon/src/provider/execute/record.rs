@@ -267,7 +267,7 @@ fn build_cost(
     )
 }
 
-pub(super) fn build_cost_with_id(
+pub(crate) fn build_cost_with_id(
     cost_id: String,
     decision: &RouteDecision,
     model: &ModelMetadata,

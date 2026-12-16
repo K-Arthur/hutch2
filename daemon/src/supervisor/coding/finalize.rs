@@ -128,12 +128,38 @@ fn policy_action(change: &FileChange, prompt: &str) -> Action {
             display: Some(change.display_path.clone()),
         },
         intent: prompt.to_string(),
-        content_summary: Some(format!("{} {}", change.change, change.display_path)),
+        content_summary: Some(change_content(change)),
         recipients: Vec::new(),
         attachments: Vec::new(),
         amount: None,
         reversible: !is_delete,
     }
+}
+
+fn change_content(change: &FileChange) -> String {
+    let mut text = format!(
+        "{} {} (+{} -{})\n",
+        change.change, change.display_path, change.added, change.removed
+    );
+    for hunk in &change.hunks {
+        for line in &hunk.lines {
+            let prefix = match line.op.as_str() {
+                "add" => "+",
+                "remove" => "-",
+                _ => " ",
+            };
+            if text.len() + line.text.len() + 2 > 1500 {
+                text.push('…');
+                return text;
+            }
+            text.push_str(prefix);
+            text.push_str(&line.text);
+            if !line.text.ends_with('\n') {
+                text.push('\n');
+            }
+        }
+    }
+    text
 }
 
 fn immediate_outcome(decision: &hutch_policy::PolicyDecision) -> PolicyOutcome {

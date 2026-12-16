@@ -286,7 +286,6 @@ fn finish_prompt(
         &payload.workspace,
         context.settings.teardown_timeout,
     );
-    let cost = finalize::cost_summary(&context.store, &payload.run_id);
     let input = FinalizeInput {
         store: &context.store,
         policy: &context.policy,
@@ -304,6 +303,7 @@ fn finish_prompt(
     };
     match finalize::finalize(&input) {
         Ok(_) => {
+            let cost = finalize::cost_summary(&context.store, &payload.run_id);
             let stop = map_stop_reason(&outcome.stop_reason);
             active
                 .trace
@@ -319,6 +319,7 @@ fn finish_prompt(
                     ("code", Json::string(error.code)),
                 ]),
             );
+            let cost = finalize::cost_summary(&context.store, &payload.run_id);
             active
                 .trace
                 .emit_run_ended(outcome, "error", &outcome.content, outcome.matches, cost);

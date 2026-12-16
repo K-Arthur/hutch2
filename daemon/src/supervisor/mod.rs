@@ -284,9 +284,19 @@ fn open_store_and_policy(config: &SupervisorConfig) -> Result<Core, SupervisorEr
             .map_err(|error| SupervisorError::Store(error.to_string()))?,
     );
     let private = Arc::new(crate::private::PrivateRuns::new());
+    let credentials = config
+        .credential_store
+        .clone()
+        .unwrap_or_else(|| Arc::new(crate::provider::SystemCredentials));
     let policy = Arc::new(
-        PolicyGate::open_with_private(&config.app_data, Arc::clone(&store), Arc::clone(&private))
-            .map_err(SupervisorError::Policy)?,
+        PolicyGate::open_with_checker(
+            &config.app_data,
+            Arc::clone(&store),
+            Arc::clone(&private),
+            Arc::new(crate::provider::SystemHttp),
+            credentials,
+        )
+        .map_err(SupervisorError::Policy)?,
     );
     Ok((store, private, policy))
 }
