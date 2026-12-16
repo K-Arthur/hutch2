@@ -4,6 +4,7 @@ import {
   ACTION_CLASSES,
   capGoverned,
   formatCapInput,
+  knownSubtotal,
   rollupKind,
   rollupNote,
   rollupText,
@@ -34,7 +35,7 @@ function groupMeta(scope, group) {
   if (scope === "provider" && Array.isArray(group.provider_fields) && group.provider_fields.length) {
     return `provider field: ${escapeHtml(group.provider_fields.join(", "))}`;
   }
-  if (scope === "bot") return "Bot from run.started";
+  if (scope === "bot") return "Bot attribution from run.started or the cost record";
   if (scope === "day") return "UTC day of the cost record";
   return "";
 }
@@ -42,6 +43,7 @@ function groupMeta(scope, group) {
 function groupRow(scope, group) {
   const text = rollupText(group);
   const kind = rollupKind(group);
+  const subtotal = knownSubtotal(group);
   const id = String(group.scope_id ?? "unknown");
   const label =
     scope === "run"
@@ -54,7 +56,9 @@ function groupRow(scope, group) {
     id,
   )}" data-pricing-available="${group.pricing_available === true}" data-unpriced-records="${Number(
     group.unpriced_records || 0,
-  )}" data-cost-records="${Number(group.cost_records || 0)}" data-spend-kind="${kind}">
+  )}" data-cost-records="${Number(group.cost_records || 0)}" data-known-subtotal="${
+    subtotal === null ? "" : escapeHtml(String(subtotal))
+  }" data-spend-kind="${kind}">
     <div class="spend-group-main">${label}${meta ? `<span class="spend-group-meta">${meta}</span>` : ""}</div>
     <div class="spend-group-side">
       <span class="spend-group-total ${kind}" data-group-total title="${escapeHtml(rollupNote(group))}">${escapeHtml(text)}</span>
@@ -83,19 +87,20 @@ function renderTotal(spend) {
     );
   }
   const kind = rollupKind(totals);
+  const subtotal = knownSubtotal(totals);
   return panel(
     "Total spend",
     `<div class="spend-total-row" data-spend-total data-spend-kind="${kind}" data-pricing-available="${
       totals.pricing_available === true
     }" data-unpriced-records="${Number(totals.unpriced_records || 0)}" data-cost-records="${Number(
       totals.cost_records || 0,
-    )}">
+    )}" data-known-subtotal="${subtotal === null ? "" : escapeHtml(String(subtotal))}">
       <span class="spend-total-value ${kind}" data-total-text>${escapeHtml(rollupText(totals))}</span>
       <span class="spend-total-note">${escapeHtml(rollupNote(totals))}</span>
     </div>
     <p class="spend-trace-note" data-provider-grouping>Provider grouping uses ${escapeHtml(
       spend.provider_grouping || "serving_endpoint, fallback provider",
-    )}. Every figure is Hutch-computed from stored cost records; nothing is estimated.</p>`,
+    )}. Every figure is Hutch-computed from stored cost records; private cost ticks are included in the figures and private runs are never listed. Nothing is estimated.</p>`,
   );
 }
 
@@ -308,18 +313,11 @@ export function renderSpend(spend, error = "") {
     : "";
   const header = pageHeader(
     "Spend",
-    "Spend by bot, provider, day and run, computed by Hutch from the transcript store. No figure is estimated; unknown cost is never zero.",
+    "Spend by bot, provider, day and run from GET /v1/spend, including private cost ticks. No figure is estimated; unknown cost is never zero.",
     `<a class="row-action" href="#/runs">Receipts</a>`,
   );
   const views = available
     ? `${renderTotal(spend)}
-      ${
-        spend.truncated
-          ? `<p class="spend-trace-note" data-spend-truncated>The newest ${Number(
-              spend.run_limit || 200,
-            )} runs are included; older cost records are not part of these totals.</p>`
-          : ""
-      }
       <div class="spend-grid">
         ${panel("By bot", groupList("bot", spend.bots, "No bot spend recorded."))}
         ${panel("By provider", groupList("provider", spend.providers, "No provider spend recorded."))}

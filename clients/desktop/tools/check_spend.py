@@ -2,9 +2,15 @@
 """Prove the S2.6 spend dashboard, cap loop and reconciliation surface.
 
 Scenarios:
-  * S0.4 replay store: the screen's spend views match independent store reads
-    (CLI rollups and the raw transcript records), and unpriced/empty totals
-    stay truthful.
+  * S0.4 replay store: the screen's spend views match the GET /v1/spend route
+    JSON, CLI rollups, and the raw transcript records; unpriced and empty
+    totals stay truthful.
+  * Seeded route: priced, unpriced and private ticks across bots and days match
+    the route JSON exactly, the private figure lands in totals/groupings and
+    never in the run list, and unpriced buckets show their known subtotal with
+    the unknown marker.
+  * Unavailable surface: a stopped daemon shows the unavailable state with no
+    fixture spend figures.
   * Cap loop: a cap is read and changed through the screen; the policy engine
     (S1.5 scenario shape, no daemon restart) allows under the old cap, denies
     under the new cap with the denial record in the store, and allows again
@@ -36,11 +42,8 @@ from channel_harness import (
 )
 from spend_compare import (
     compare_cli_rollups,
-    compare_groups,
-    compare_total,
-    load_records,
+    compare_route_view,
     reference_governed,
-    reference_spend,
     rollup_text,
 )
 from spend_check_support import (
@@ -51,6 +54,7 @@ from spend_check_support import (
     write_permission,
     write_policy,
 )
+from spend_route_check import seeded_scenario, unavailable_scenario
 
 ASSERTIONS: list[dict] = []
 S0_4_RUN_USD = 0.00012408
@@ -69,27 +73,23 @@ def spend_checks(service: Serve, app_data: Path) -> tuple[dict, dict]:
     details = report.get("details") or {}
     check(details.get("hash") == "#/spend", "the sidebar spend entry opened #/spend")
     check(details.get("source") == "transcript_store", "spend is sourced from the transcript store")
-    records = load_records(app_data)
-    expected = reference_spend(records)
+    status, route = service.request("GET", "/v1/spend")
+    check(status == 200 and route.get("available") is True, "GET /v1/spend answered 200")
     raw = details.get("raw") or {}
-    compare_total(raw.get("totals") or {}, expected["totals"], "total")
-    counts = {}
-    for raw_key, scope in [
-        ("runs", "run"),
-        ("days", "day"),
-        ("bots", "bot"),
-        ("providers", "provider"),
-    ]:
-        counts[raw_key] = compare_groups(raw.get(raw_key) or [], expected[raw_key], scope)
-    for action_class, group in expected["action_classes"].items():
-        compare_total((raw.get("action_classes") or {}).get(action_class) or {}, group, f"class[{action_class}]")
+    try:
+        compare_route_view(raw, route)
+    except AssertionError as error:
+        check(False, f"desktop spend view matches GET /v1/spend: {error}")
+    else:
+        check(True, "desktop spend totals, days, bots, providers and classes match GET /v1/spend")
+    counts = {key: len(route.get(key) or []) for key in ("runs", "days", "bots", "providers")}
     check(
-        details.get("total", {}).get("text") == rollup_text(expected["totals"]),
-        "the rendered total text matches the store's computed total",
+        details.get("total", {}).get("text") == rollup_text(route["totals"]),
+        "the rendered total text matches the route's computed total",
     )
     check(
-        details.get("caps", {}).get("current") == reference_governed(expected),
-        "every cap's governed spend text matches the store",
+        details.get("caps", {}).get("current") == reference_governed(route),
+        "every cap's governed spend text matches the route",
     )
     rollups = cli_json([str(DAEMON), "rollups", "--app-data", str(app_data), "--json"])
     cli_checked = compare_cli_rollups(raw, rollups)
@@ -155,16 +155,20 @@ def spend_checks(service: Serve, app_data: Path) -> tuple[dict, dict]:
     check("$0.00" not in synthetic.get("mixed", ""), "mixed unpriced total is never zeroed")
     check("Unknown" in synthetic.get("unknown_day", ""), "an entirely unpriced day shows unknown")
     check(synthetic.get("empty") == "No cost records", "an empty grouping shows empty, not zero")
+    check(
+        "known subtotal $0.00000005" in synthetic.get("known_mixed", ""),
+        "a mixed unpriced total shows its known subtotal",
+    )
     print(
         f"spend: {counts['runs']} runs, {counts['days']} days, {counts['bots']} bots, "
-        f"{counts['providers']} providers match store reads; {cli_checked} CLI rollups agree"
+        f"{counts['providers']} providers match GET /v1/spend; {cli_checked} CLI rollups agree"
     )
     summary = {
         "counts": counts,
         "cli_rollups_checked": cli_checked,
         "run_usd": run_total["spent_usd"],
         "day_usd": day_total["spent_usd"],
-        "categories": expected,
+        "categories": route,
         "governed_texts": details.get("caps", {}).get("current"),
         "failed_edit": details.get("failed_edit"),
         "reconciliation": {
@@ -300,6 +304,8 @@ def main() -> int:
         payload["scenarios"]["spend"] = summary
         payload["scenarios"]["cap_loop"] = cap_loop(service, app_data, run, request_path, policy_path, policy_doc)
         payload["scenarios"]["cap_route"] = route_validation(service, policy_path)
+        payload["scenarios"]["seeded"] = seeded_scenario(check, initial_caps)
+        payload["scenarios"]["unavailable"] = unavailable_scenario(check)
     except Exception as error:
         ASSERTIONS.append({"passed": False, "message": str(error)})
     finally:

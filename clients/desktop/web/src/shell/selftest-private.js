@@ -171,7 +171,11 @@ async function globalExclusion(api, approvalId, runId, steps) {
 }
 
 async function refusalAndApprove(api, host, approvalId, steps, shots) {
-  host.dispatchEvent(new CustomEvent("hutch-approval", {
+  const currentHost = await waitFor(
+    () => document.querySelector(`[data-private-approval="${approvalId}"] hutch-approval-card`),
+    5000,
+  );
+  currentHost.dispatchEvent(new CustomEvent("hutch-approval", {
     bubbles: true,
     composed: true,
     detail: { approvalId, decision: "approve_class" },
@@ -187,7 +191,6 @@ async function refusalAndApprove(api, host, approvalId, steps, shots) {
   assert(still?.dataset.approvalState === "pending", "refused class decision settled the approval");
   steps.push("approve class refusal shows private_approval_class_not_supported and the standing-rule reason, pending kept");
   await marker(api, "refused", shots, steps);
-
   const card = await waitFor(
     () => document.querySelector(`[data-private-approval="${approvalId}"] hutch-approval-card`),
     5000,
@@ -211,7 +214,12 @@ async function closeAndInspect(api, runId, approvalId, baseline, steps) {
   const notice = await waitFor(() => document.querySelector("[data-private-closed-notice]"), 8000);
   const noticeText = textOf(notice);
   assert(noticeText.includes("closed") && noticeText.includes("nothing was saved"), `close notice: ${noticeText}`);
-  assert(noticeText.includes("cost record remains") && noticeText.includes("spend dashboard shows no private figure"), `close cost copy: ${noticeText}`);
+  assert(
+    noticeText.includes("cost record remains") &&
+      noticeText.includes("spend totals include it") &&
+      noticeText.includes("no private run is listed"),
+    `close cost copy: ${noticeText}`,
+  );
   assert(!document.querySelector("[data-private-screen]"), "private screen still mounted after close");
   const chats = await api.listChats();
   const chatsText = JSON.stringify(chats);
@@ -233,9 +241,26 @@ async function closeAndInspect(api, runId, approvalId, baseline, steps) {
   const spend = await api.spendView();
   const spendText = JSON.stringify(spend);
   assert(!spendText.includes(runId) && !spendText.includes(PRIVATE_PROMPT), "spend view kept private content");
-  assert(JSON.stringify(spend.totals) === JSON.stringify(baseline.spend.totals), "desktop spend reflected the private run");
-  steps.push("closed: notice shown, chat list and history unchanged, search/brief/Feed/spend clean");
-  return { notice: noticeText, chats_count: chats.length, spend_totals: spend.totals };
+  assert(
+    (spend.runs || []).every((group) => group.scope_id !== runId),
+    "private run appeared in the spend run list",
+  );
+  assert(
+    Number(spend.totals?.cost_records || 0) > Number(baseline.spend?.totals?.cost_records || 0),
+    "desktop spend totals missed the private cost tick",
+  );
+  assert(
+    spend.totals?.pricing_available === true && Number(spend.totals?.spent_usd) > 0,
+    `desktop spend total did not include the priced private tick: ${JSON.stringify(spend.totals)}`,
+  );
+  const botIds = (spend.bots || []).map((group) => group.scope_id);
+  assert(botIds.includes("hutch") || botIds.includes("default"), `private cost bot bucket missing: ${botIds}`);
+  assert(
+    Number(spend.action_classes?.other?.cost_records || 0) >= 1,
+    "private cost did not land in the other action class",
+  );
+  steps.push("closed: notice shown, chat list and history unchanged, private cost in spend totals, no private run row, search/brief/Feed clean");
+  return { notice: noticeText, chats_count: chats.length, spend_totals: spend.totals, spend_runs: spend.runs };
 }
 
 export async function privateChatTest(api, ctx, steps) {

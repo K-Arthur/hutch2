@@ -26,7 +26,8 @@ EVIDENCE = ROOT / "clients" / "desktop" / "design" / "evidence"
 SHOTS = EVIDENCE / "private-chat"
 
 
-def window_id(display: str) -> str:
+def window_geometry(display: str) -> tuple[str, int, int, int, int] | None:
+    """Return the newest viewable Hutch window id and root geometry."""
     try:
         from Xlib import display as xdisplay
         connection = xdisplay.Display(display)
@@ -34,46 +35,73 @@ def window_id(display: str) -> str:
         atom = connection.intern_atom("_NET_CLIENT_LIST")
         prop = root.get_full_property(atom, 0)
         candidates = list(prop.value) if prop else []
-        for window_id in candidates:
-            window = connection.create_resource_object("window", window_id)
-            name = window.get_wm_name()
-            if name and "Hutch" in str(name):
-                return hex(window_id)
+        found = None
+        for candidate in candidates:
+            try:
+                window = connection.create_resource_object("window", candidate)
+                name = window.get_wm_name()
+                attributes = window.get_attributes()
+                if name and "Hutch" in str(name) and attributes.map_state == 2:
+                    geometry = window.get_geometry()
+                    origin = root.translate_coords(window, 0, 0)
+                    found = (hex(candidate), origin.x, origin.y,
+                             geometry.width, geometry.height)
+            except Exception:
+                continue
+        if found:
+            return found
         for window in root.query_tree().children:
-            name = window.get_wm_name()
-            if name and "Hutch" in str(name):
-                return hex(window.id)
+            try:
+                name = window.get_wm_name()
+                if name and "Hutch" in str(name) and window.get_attributes().map_state == 2:
+                    geometry = window.get_geometry()
+                    origin = root.translate_coords(window, 0, 0)
+                    found = (hex(window.id), origin.x, origin.y,
+                             geometry.width, geometry.height)
+            except Exception:
+                continue
+        return found
     except Exception:
-        return ""
-    return ""
+        return None
 
 
 def capture_window(path: Path) -> None:
+    """Capture the Hutch window, cropping a full-screen fallback to its frame."""
     path.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env.setdefault("DISPLAY", ":0")
-    wid = ""
-    deadline = time.time() + 2.0
-    while not wid and time.time() < deadline:
-        wid = window_id(env["DISPLAY"])
-        if not wid:
+    info = None
+    deadline = time.time() + 6.0
+    while info is None and time.time() < deadline:
+        info = window_geometry(env["DISPLAY"])
+        if info is None:
             time.sleep(0.1)
-    commands = []
-    if wid:
-        commands.append(["import", "-display", env["DISPLAY"], "-window", wid, str(path)])
-    commands.extend([
-        ["import", "-display", env["DISPLAY"], "-window", "root", str(path)],
-        ["spectacle", "-b", "-n", "-o", str(path)],
-    ])
-    for command in commands:
-        try:
-            completed = subprocess.run(command, env=env, capture_output=True,
-                                       text=True, timeout=15, check=False)
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        if path.exists() and path.stat().st_size > 1000:
+    if info:
+        window, _x, _y, _width, _height = info
+        subprocess.run(
+            ["import", "-display", env["DISPLAY"], "-window", window, str(path)],
+            env=env, capture_output=True, text=True, timeout=15, check=False)
+        if path.exists() and path.stat().st_size > 5000:
             return
-    raise RuntimeError("no screenshot backend could capture the visible window")
+    root_path = path.with_name(path.name + ".root.png")
+    subprocess.run(["spectacle", "-b", "-n", "-o", str(root_path)],
+                   env=env, capture_output=True, text=True, timeout=20, check=False)
+    if info and root_path.exists():
+        _window, x, y, width, height = info
+        subprocess.run(
+            ["convert", str(root_path), "-crop", f"{width}x{height}+{x}+{y}",
+             "+repage", str(path)],
+            env=env, capture_output=True, text=True, timeout=15, check=False)
+        root_path.unlink(missing_ok=True)
+        if path.exists() and path.stat().st_size > 5000:
+            return
+        if root_path.exists():
+            root_path.rename(path)
+    if root_path.exists() and not path.exists():
+        root_path.rename(path)
+    if not path.exists() or path.stat().st_size <= 5000:
+        raise RuntimeError("no screenshot backend could capture the visible window")
+
 
 
 def selftest_with_shots(service, app_data: Path, name: str, shot_dir: Path | None,

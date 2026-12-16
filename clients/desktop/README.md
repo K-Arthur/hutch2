@@ -111,13 +111,18 @@ Evidence: `design/evidence/receipts.json` and
 
 ## Spend dashboard, caps and reconciliation (S2.6)
 
-`#/spend`, opened from the sidebar's spend entry, renders spend by bot,
-provider, day and run from the store's cost records. Provider grouping uses
-each cost record's `serving_endpoint` (URL host when it is a URL, otherwise the
-recorded endpoint label), falling back to its `provider` field, then `unknown`.
-Unknown cost is never zero: totals that include unpriced records say so with the
-unpriced count, a day or bot with only unpriced records shows unknown, and an
-empty grouping stays empty rather than zero-filled.
+`#/spend`, opened from the sidebar's spend entry, reads `GET /v1/spend` for its
+totals, days, bots, providers, action classes and public-run list. The route
+includes private cost ticks in the figures (totals, days, bots, providers and
+action classes) and its run list carries public run ids only, so the desktop
+renders no private run row and no label implying a viewable private record.
+Provider grouping uses each cost record's `serving_endpoint` (URL host when it
+is a URL, otherwise the recorded endpoint label), falling back to its
+`provider` field, then `unknown`. Unknown cost is never zero: a bucket with
+unpriced records shows its known priced subtotal with the unpriced count beside
+the unknown marker, a day or bot with only unpriced records shows unknown, and
+an empty grouping stays empty rather than zero-filled. A stopped daemon or a
+failed route shows the unavailable state, never fixture spend figures.
 
 The per-run, per-day and per-action-class caps are read and edited in the
 screen, beside the current spend each cap governs. Saves go through the
@@ -143,7 +148,15 @@ python3 clients/desktop/tools/check_spend.py
 python3 clients/desktop/tools/measure_spend_first_frame.py
 ```
 
-Evidence: `design/evidence/spend.json` and
+`check_spend.py` compares the desktop view with `GET /v1/spend` against the
+S0.4 replay store and against a seeded daemon holding priced, unpriced and
+private ticks across bots and days. The same seed proves the private figure is
+in the totals and absent from the run list, the unpriced bucket renders unknown
+with its known subtotal, and a stopped daemon leaves no fixture spend figure on
+the surface.
+
+Evidence: `design/evidence/spend.json`,
+`design/evidence/spend/seeded.png` and
 `design/evidence/first-frame-s2.6.md`.
 
 ## Mascot and roster presence (S2.9)
@@ -397,8 +410,8 @@ outlive the run) instead of offering a control that cannot work; approve once
 and deny work normally. Private approvals never enter the global approvals
 inbox, brief, Feed or presence snapshot. The run header shows cost so far from
 the daemon's run view (unknown is shown as unknown, never zero); the desktop
-spend dashboard still aggregates `/v1/runs` details and therefore shows no
-private figure in this slice, per Kevin's December 16, 2026 ruling. The
+spend dashboard reads `GET /v1/spend`, so the private run's cost tick is
+included in the totals and groupings while no private run row is listed. The
 daemon-side proof is the single `budget.tick` record with no content that a
 closed private run leaves in the transcript store.
 
@@ -406,7 +419,7 @@ A reload mid-chat starts the private screen empty and says that nothing is
 restored, because private live events are memory-only. Reconnect notices say
 the same while the stream retries. The close notice tells the user the
 conversation was discarded, only the cost record remains as budget ticks with
-no content, and the spend dashboard shows no private figure in this build.
+no content, the spend totals include it, and no private run is listed.
 
 ```sh
 python3 clients/desktop/tools/check_private_chat.py

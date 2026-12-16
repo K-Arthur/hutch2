@@ -32,13 +32,22 @@ export function rollupKind(group) {
   return "unknown";
 }
 
+export function knownSubtotal(group) {
+  const value = group?.known_subtotal_usd;
+  if (value === null || value === undefined) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
 export function rollupText(group) {
   const kind = rollupKind(group);
   if (kind === "empty") return "No cost records";
   if (kind === "known") return usd(group.spent_usd);
+  const parts = ["Unknown"];
+  const subtotal = knownSubtotal(group);
+  if (subtotal !== null) parts.push(`known subtotal ${usd(subtotal)}`);
   const count = Number(group.unpriced_records || 0);
   const tokens = Number(group.unpriced_tokens || 0);
-  const parts = ["Unknown"];
   if (count > 0) {
     parts.push(`${count} unpriced record${count === 1 ? "" : "s"} (${tokens} unpriced token${tokens === 1 ? "" : "s"})`);
   }
@@ -48,7 +57,7 @@ export function rollupText(group) {
 export function rollupNote(group) {
   const kind = rollupKind(group);
   if (kind === "empty") return "No cost records in this grouping.";
-  if (kind === "unknown") return "Unknown cost is never zero. Unpriced records are counted beside the total.";
+  if (kind === "unknown") return "Unknown cost is never zero. The known subtotal counts priced records only; unpriced records are counted beside it.";
   return `Computed by Hutch from ${Number(group.cost_records || 0)} cost record${Number(group.cost_records || 0) === 1 ? "" : "s"}.`;
 }
 

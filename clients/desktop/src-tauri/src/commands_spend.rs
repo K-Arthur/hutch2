@@ -16,27 +16,11 @@ fn client(state: &AppState) -> Result<DaemonClient, String> {
         .ok_or_else(|| "The Hutch engine service is not connected.".to_string())
 }
 
-const RUN_LIMIT: usize = 200;
+const SPEND_TIMEOUT: Duration = Duration::from_secs(5);
 
-fn fetch_details(client: &DaemonClient) -> Result<(Vec<Value>, bool), String> {
-    let runs = client.get(
-        &format!("/v1/runs?limit={RUN_LIMIT}"),
-        Duration::from_secs(5),
-    )?;
-    let list = runs
-        .as_array()
-        .ok_or_else(|| "the daemon returned a non-array run list".to_string())?;
-    let truncated = list.len() >= RUN_LIMIT;
-    let mut details = Vec::with_capacity(list.len());
-    for run in list {
-        let id = run
-            .get("id")
-            .and_then(Value::as_str)
-            .ok_or_else(|| "a run in the list has no id".to_string())?;
-        let detail = client.get(&format!("/v1/runs/{id}/detail"), Duration::from_secs(5))?;
-        details.push(detail);
-    }
-    Ok((details, truncated))
+fn fetch_spend(client: &DaemonClient) -> Result<Value, String> {
+    let route = client.get("/v1/spend", SPEND_TIMEOUT)?;
+    spend::from_route(route)
 }
 
 fn fetch_caps(client: &DaemonClient) -> Value {
@@ -70,15 +54,15 @@ fn fetch_key_limits(client: &DaemonClient) -> Value {
     }
 }
 
+/// Read spend totals, days, bots, providers, action classes and the public run
+/// list from `GET /v1/spend`, then attach caps and provider-limit context. A
+/// stopped daemon or a failed route returns an error for the unavailable state.
 pub fn spend_view_from(state: &AppState) -> Result<Value, String> {
     let client = client(state)?;
-    let (details, truncated) = fetch_details(&client)?;
-    let mut view = spend::aggregate_details(&details);
+    let mut view = fetch_spend(&client)?;
     let object = view
         .as_object_mut()
         .ok_or_else(|| "the spend view could not be assembled".to_string())?;
-    object.insert("truncated".to_string(), json!(truncated));
-    object.insert("run_limit".to_string(), json!(RUN_LIMIT));
     object.insert("caps".to_string(), fetch_caps(&client));
     object.insert(
         "provider_reconciliation".to_string(),
