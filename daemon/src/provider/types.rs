@@ -317,6 +317,11 @@ pub struct BotChoice {
     pub zdr: Option<bool>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IntentCheckerChoice {
+    pub provider: String,
+    pub model: String,
+}
 #[derive(Clone, Debug)]
 pub struct RouterConfig {
     pub contract_version: String,
@@ -324,6 +329,7 @@ pub struct RouterConfig {
     pub difficulty_rules: Vec<DifficultyRule>,
     pub bots: BTreeMap<String, BotChoice>,
     pub pinned_notes: BTreeMap<String, String>,
+    pub intent_checker: Option<IntentCheckerChoice>,
 }
 
 pub const CONTRACT_VERSION: &str = "1.0.0";

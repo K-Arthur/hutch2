@@ -151,7 +151,11 @@ fn next_run_seq(inner: &Inner, run_id: &str, requested: Option<u32>) -> Result<u
 }
 
 fn write_record(inner: &mut Inner, record: &Json) -> Result<(), StoreError> {
-    let outcome = writeln!(inner.file, "{record}")
+    let mut line = record.to_string();
+    line.push('\n');
+    let outcome = inner
+        .file
+        .write_all(line.as_bytes())
         .and_then(|_| inner.file.flush())
         .and_then(|_| inner.file.sync_data());
     if let Err(source) = outcome {

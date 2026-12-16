@@ -6,6 +6,8 @@ pub mod bridge;
 pub mod config;
 mod decide;
 mod evaluate;
+mod evaluate_record;
+mod intent;
 mod private;
 mod projection;
 pub mod queue;
@@ -19,6 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use hutch_policy::is_expired;
 
+use crate::provider::{CredentialStore, HttpTransport, Router, SystemCredentials, SystemHttp};
 use crate::store::Store;
 use crate::time::unix_millis;
 
@@ -37,6 +40,7 @@ pub struct PolicyGate {
     queue: PolicyQueue,
     rules: RuleStore,
     private: Arc<crate::private::PrivateRuns>,
+    checker: Router,
     counter: AtomicU64,
 }
 
@@ -95,8 +99,30 @@ impl PolicyGate {
         store: Arc<Store>,
         private: Arc<crate::private::PrivateRuns>,
     ) -> Result<Self, String> {
+        Self::open_with_checker(
+            app_data,
+            store,
+            private,
+            Arc::new(SystemHttp),
+            Arc::new(SystemCredentials),
+        )
+    }
+
+    pub fn open_with_checker(
+        app_data: &Path,
+        store: Arc<Store>,
+        private: Arc<crate::private::PrivateRuns>,
+        transport: Arc<dyn HttpTransport>,
+        credentials: Arc<dyn CredentialStore>,
+    ) -> Result<Self, String> {
         let files = config::PolicyFiles::load(app_data);
         let rules = RuleStore::open(Arc::clone(&store))?;
+        let checker = Router::new(
+            app_data.to_path_buf(),
+            Arc::clone(&store),
+            transport,
+            credentials,
+        );
         let gate = Self {
             app_data: app_data.to_path_buf(),
             queue: PolicyQueue::new(Arc::clone(&store)),
@@ -104,6 +130,7 @@ impl PolicyGate {
             files,
             rules,
             private,
+            checker,
             counter: AtomicU64::new(1),
         };
         gate.reconcile(&crate::time::now_rfc3339())?;

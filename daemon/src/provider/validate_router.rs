@@ -33,6 +33,9 @@ pub fn validate_router_config(
     for (bot_id, choice) in &config.bots {
         validate_bot_choice(bot_id, choice, providers)?;
     }
+    if let Some(checker) = &config.intent_checker {
+        validate_intent_checker(checker, providers)?;
+    }
     for (provider_id, record) in providers {
         let pinned = record
             .models
@@ -85,6 +88,28 @@ fn validate_rule(
             }
         }
         (None, None) => {}
+    }
+    Ok(())
+}
+
+fn validate_intent_checker(
+    checker: &IntentCheckerChoice,
+    providers: &std::collections::BTreeMap<String, ProviderRecord>,
+) -> Result<(), String> {
+    let record = providers
+        .get(&checker.provider)
+        .ok_or_else(|| format!("intent_checker names unknown provider {}", checker.provider))?;
+    let model = record.model(&checker.model).ok_or_else(|| {
+        format!(
+            "intent_checker names model {} not declared by {}",
+            checker.model, checker.provider
+        )
+    })?;
+    if !matches!(model.tier, Tier::Cheap | Tier::Local) {
+        return Err(format!(
+            "intent_checker model {} must be a cheap or local tier model",
+            checker.model
+        ));
     }
     Ok(())
 }

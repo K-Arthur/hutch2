@@ -2,7 +2,6 @@ use hutch_policy::{Decision, PolicyDecision, ProfileLookup};
 
 use super::evaluate::{ProposalMeta, RunContext, command_for};
 use super::{Approval, ApprovalState, GateError, GateOutcome, PolicyGate, spend};
-
 impl PolicyGate {
     pub(super) fn private_context(
         &self,
@@ -27,8 +26,8 @@ impl PolicyGate {
         } else {
             self.bot_scope(&snapshot.bot_id)?
         };
+        let prompt = snapshot.prompt.unwrap_or_default();
         Ok(RunContext {
-            prompt: snapshot.prompt.unwrap_or_default(),
             session_id: snapshot.session_id,
             bot_id: snapshot.bot_id,
             profile_id,
@@ -41,6 +40,8 @@ impl PolicyGate {
             request_id: self.next_id("policy-request"),
             decision_id: self.next_id("policy-decision"),
             private: true,
+            stated_intent: prompt,
+            channel: None,
         })
     }
 
@@ -90,6 +91,7 @@ impl PolicyGate {
             standing_rule_id: None,
             policy_reason: Some(decision.reason_code.as_str().to_string()),
             decision_id: Some(decision.decision_id.clone()),
+            intent_flag: None,
             run_seq: 0,
             store_seq: 0,
         };

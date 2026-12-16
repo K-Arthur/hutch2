@@ -18,8 +18,12 @@ use super::routing::{self, RouteDecision, RunRequest};
 use super::store_config::{self, LoadedConfig};
 use super::types::{ModelMetadata, ProviderRecord};
 
+mod checker;
+mod checker_support;
 mod proxy;
 mod record;
+pub use checker::{IntentCheckCall, IntentCheckOutcome, IntentCheckVote, IntentVote};
+pub use checker_support::CHECKER_CRITERIA;
 pub use proxy::ProxyResponse;
 use record::SuccessInput;
 

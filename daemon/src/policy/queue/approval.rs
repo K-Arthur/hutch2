@@ -62,6 +62,7 @@ pub struct Approval {
     pub standing_rule_id: Option<String>,
     pub policy_reason: Option<String>,
     pub decision_id: Option<String>,
+    pub intent_flag: Option<String>,
     pub run_seq: u32,
     pub store_seq: u64,
 }
@@ -127,6 +128,7 @@ impl Approval {
             ),
             ("policy_reason", Json::from(self.policy_reason.clone())),
             ("decision_id", Json::from(self.decision_id.clone())),
+            ("intent_flag", Json::from(self.intent_flag.clone())),
         ])
     }
 }

@@ -34,7 +34,10 @@ pub mod zeroclaw;
 pub use credentials::{CredentialStore, SystemCredentials};
 pub use decision::decision_json;
 pub use encode::{bot_key_json, provider_record_to_json};
-pub use execute::{ProxyResponse, Router, RouterError, RunOutcome};
+pub use execute::{
+    CHECKER_CRITERIA, IntentCheckCall, IntentCheckOutcome, IntentCheckVote, IntentVote,
+    ProxyResponse, Router, RouterError, RunOutcome,
+};
 pub use fetch::{FetchOptions, fetch_provider};
 pub use http::{HttpRequest, HttpResponse, HttpTransport, SystemHttp};
 pub use metadata::{EndpointRate, LocalModel, ModelSpec};

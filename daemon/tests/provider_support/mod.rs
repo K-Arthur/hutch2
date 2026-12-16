@@ -232,6 +232,7 @@ pub fn router_config(
         difficulty_rules: rules,
         bots,
         pinned_notes: BTreeMap::new(),
+        intent_checker: None,
     }
 }
 
