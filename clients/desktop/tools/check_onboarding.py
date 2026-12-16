@@ -262,12 +262,12 @@ def main() -> int:
             "the download control repeats the stated size",
         )
         check(
-            "Not available in this build" in (local_details.get("subscription") or ""),
-            "the subscription path is honest about its state",
+            "cannot run tasks" in (local_details.get("subscription") or ""),
+            "the subscription path says which plans cannot run tasks",
         )
         check(
-            "Needs a daemon route" in (local_details.get("subscription") or ""),
-            "the subscription path names the missing daemon route",
+            "OpenCode Go" in (local_details.get("subscription") or ""),
+            "the subscription path lists the plans the daemon reports",
         )
         check(
             local_details.get("local_connected") is True,

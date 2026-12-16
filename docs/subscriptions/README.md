@@ -98,5 +98,9 @@ Claude answers `403 route_prohibited` with the reason on every action.
   the Responses API, and ChatGPT plan usage has no per-token price, so it also
   needs a plan-cost rule under policy. OpenCode Go and Command Code keys now
   run work through `POST /v1/setup/provider/key`; see `docs/providers/README.md`.
-- Desktop and TUI screens for these routes.
+- A ChatGPT sign-in screen in either client. The desktop's subscription tab
+  lists every plan from `hutch-daemon setup options`, says which can run tasks,
+  and sends OpenCode Go and Command Code to the key path with that provider
+  chosen; ChatGPT is shown as not able to run tasks yet and Claude as not
+  allowed. The TUI reaches the two plan-key providers through its key picker.
 - C1 contract ratification of the new routes.

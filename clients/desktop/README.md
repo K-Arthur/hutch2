@@ -264,14 +264,19 @@ instead of the chat. The steps are: connect a provider, choose the workspace,
 see the minimum permission set, decide a practice approval, then run a real
 first task.
 
-The own-key path stores the key in the OS keychain under
-`keychain:<service>/<provider>` (service `hutch` by default), exactly the
-reference S1.7 parses. The provider record at `<app-data>/providers/<id>.json`
-carries only that reference. The live provider metadata is fetched through
-`hutch-daemon provider fetch`, the first-run router is written to
-`<app-data>/router.json`, and the connection is reported only after a real
-`hutch-daemon provider run` call through S1.7's router. A failed call stays in
-the step.
+The provider list comes from the daemon (`hutch-daemon setup options`), so the
+desktop offers the same fourteen hosted providers as the TUI and the daemon's
+own setup routes, plus the subscription plans with what each can do. The
+own-key path hands the key to `hutch-daemon setup connect-key` on standard
+input, never as an argument. The daemon stores it in the OS keychain under
+`keychain:<service>/<provider>` (service `hutch` by default, or
+`HUTCH_KEYCHAIN_SERVICE`), exactly the reference S1.7 parses, prices the model
+from live metadata, writes the first-run router to `<app-data>/router.json`,
+and reports the connection only after a real test call through S1.7's router.
+The model field is optional: left empty, the daemon picks the newest model the
+key can use that has a live price and calls tools. A failed call stays in the
+step, and the keychain goes back to the key it held before. Settings > Providers uses the
+same command when a key is added or replaced.
 
 The workspace step writes `<app-data>/policy/policy.json`: the canonical folder
 as `workspace` and a path allowlist for read/write with `auto_allow: false`, so

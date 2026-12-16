@@ -229,11 +229,13 @@ export async function onboardingLocalTest(api, ctx, steps) {
   clickHost('[data-onboarding-path="subscription"]');
   await waitFor(() => document.querySelector('[data-path-panel="subscription"]'), 10000);
   const subscription = document.querySelector('[data-path-panel="subscription"]')?.textContent || "";
-  assert(subscription.includes("Not available in this build"), "the subscription path is not honest about its state");
-  assert(subscription.includes("Needs a daemon route"), "the subscription path does not name the missing daemon route");
-  assert(document.querySelector('[data-subscription="claude"]'), "the Claude subscription route is not shown");
-  assert(document.querySelector('[data-subscription="chatgpt"]'), "the ChatGPT subscription route is not shown");
-  steps.push("subscription path is reachable and states its missing daemon route");
+  assert(document.querySelector('[data-subscription="claude"][data-subscription-method="prohibited"]'), "the Claude plan is not shown as not allowed");
+  assert(document.querySelector('[data-subscription="chatgpt"]'), "the ChatGPT plan is not shown");
+  assert(document.querySelector('[data-onboarding-plan="opencode-go"]'), "the OpenCode Go plan key is not offered");
+  assert(!document.querySelector('[data-onboarding-plan="chatgpt"]'), "ChatGPT is offered as if it could run tasks");
+  assert(subscription.includes("cannot run tasks"), "the subscription path does not say which plans cannot run tasks");
+  assert(document.querySelector('[data-subscription="chatgpt"] hutch-badge[label="Cannot run tasks yet"]'), "the ChatGPT plan is not marked as unable to run tasks");
+  steps.push("subscription path lists the daemon plans and says which can run tasks");
 
   clickHost('[data-onboarding-path="local"]');
   await waitFor(() => document.querySelector('[data-path-panel="local"]'), 10000);

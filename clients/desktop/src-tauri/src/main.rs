@@ -20,6 +20,7 @@ mod platform;
 mod practice;
 mod practice_acp;
 mod presence;
+mod provider_catalog;
 mod provider_setup;
 mod search;
 mod selftest;

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, State};
 
 use crate::AppState;
-use crate::{local_models, platform, practice, provider_setup, service, setup};
+use crate::{local_models, platform, practice, provider_catalog, provider_setup, service, setup};
 
 #[tauri::command]
 pub fn onboarding_status(state: State<'_, AppState>) -> Value {
@@ -14,8 +14,18 @@ pub fn onboarding_status(state: State<'_, AppState>) -> Value {
 
 #[tauri::command]
 pub fn onboarding_options(state: State<'_, AppState>) -> Value {
+    let (providers, subscriptions, catalog_error) = match provider_catalog::catalog() {
+        Ok(catalog) => (
+            provider_catalog::hosted_options(&catalog),
+            catalog.get("subscriptions").cloned().unwrap_or(json!([])),
+            Value::Null,
+        ),
+        Err(error) => (json!([]), json!([]), json!(error)),
+    };
     json!({
-        "providers": provider_setup::options(),
+        "providers": providers,
+        "subscriptions": subscriptions,
+        "catalog_error": catalog_error,
         "default_workspace": setup::default_workspace().to_string_lossy(),
         "permissions": platform::permissions(&state.app_data),
         "first_run_prompt": "Reply with one short sentence about what you can help with. Do not call any tools.",

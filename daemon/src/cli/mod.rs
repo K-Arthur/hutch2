@@ -10,6 +10,7 @@ pub mod probe;
 pub mod provider;
 pub mod provider_help;
 pub mod serve;
+pub mod setup;
 pub mod skills;
 pub mod store;
 pub mod websearch;
