@@ -1,6 +1,8 @@
 use crate::app::{App, Overlay};
 use crate::cell::CellBuffer;
-use crate::ui::{handoff, help, navigation_overlays, palette, search, spend, switcher};
+use crate::ui::{
+    handoff, help, navigation_overlays, palette, search, spend, switcher, t5_overlays,
+};
 
 mod panels;
 
@@ -49,6 +51,14 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         } => panels::receipt(buffer, app, width, height, run_id, receipt_id, *scroll),
         Overlay::FullDiff { run_id, scroll } => {
             panels::full_diff(buffer, app, width, height, run_id, *scroll)
+        }
+        Overlay::Source {
+            title,
+            lines,
+            scroll,
+        } => t5_overlays::render_source(buffer, app, width, height, title, lines, *scroll),
+        Overlay::Deliverable { index, scroll } => {
+            t5_overlays::render_deliverable(buffer, app, width, height, *index, *scroll)
         }
     }
 }

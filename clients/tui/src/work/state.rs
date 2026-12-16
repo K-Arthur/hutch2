@@ -1,13 +1,14 @@
 use std::collections::{BTreeMap, HashMap};
-use std::fs;
 use std::path::Path;
-
-use serde::Deserialize;
 
 use crate::app::Screen;
 use crate::model::RunDetail;
 use crate::work::approval::ApprovalView;
+use crate::work::feed::{BriefView, NextLook};
+use crate::work::files::Deliverable;
 use crate::work::models::ModelsView;
+use crate::work::providers::ProvidersView;
+use crate::work::routines::{DigestView, RoutineView, WatchersView};
 use crate::work::rules::StandingRule;
 use crate::work::search::{MemoryDoc, SearchResult};
 
@@ -94,6 +95,15 @@ pub enum Overlay {
         run_id: String,
         scroll: usize,
     },
+    Source {
+        title: String,
+        lines: Vec<String>,
+        scroll: usize,
+    },
+    Deliverable {
+        index: usize,
+        scroll: usize,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -137,6 +147,51 @@ pub struct WorkState {
     pub search_selected: usize,
     pub memory_docs: Vec<MemoryDoc>,
     pub memory_error: Option<String>,
+    pub t5: T5Work,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct T5Work {
+    pub brief: Option<BriefView>,
+    pub brief_error: Option<String>,
+    pub brief_not_ready: Option<String>,
+    pub feed_selected: usize,
+    pub feed_why_open: bool,
+    pub feed_why_scroll: usize,
+    pub feed_watchers: WatchersView,
+    pub feed_next_look: Option<NextLook>,
+    pub store_records: Vec<serde_json::Value>,
+    pub store_records_error: Option<String>,
+    pub routines: Vec<RoutineView>,
+    pub routines_selected: usize,
+    pub routines_watchers: WatchersView,
+    pub digest: Option<DigestView>,
+    pub digest_error: Option<String>,
+    pub digest_not_ready: Option<String>,
+    pub deliverables: Vec<Deliverable>,
+    pub deliverables_error: Option<String>,
+    pub files_selected: usize,
+    pub settings_selected: usize,
+    pub settings_caps_edit: Option<CapsEdit>,
+    pub settings_batch_pending: Option<bool>,
+    pub providers_view: Option<ProvidersView>,
+    pub providers_selected: usize,
+    pub providers_scroll: usize,
+    pub themes_selected: usize,
+}
+
+impl std::ops::Deref for WorkState {
+    type Target = T5Work;
+
+    fn deref(&self) -> &T5Work {
+        &self.t5
+    }
+}
+
+impl std::ops::DerefMut for WorkState {
+    fn deref_mut(&mut self) -> &mut T5Work {
+        &mut self.t5
+    }
 }
 
 impl Default for WorkState {
@@ -181,27 +236,13 @@ impl Default for WorkState {
             search_selected: 0,
             memory_docs: Vec::new(),
             memory_error: None,
+            t5: T5Work::default(),
         }
     }
 }
 
-#[derive(Deserialize)]
-struct BatchSettingsFile {
-    batch_low_risk: bool,
-}
-
 pub fn load_batch_setting(app_data: &Path) -> Result<bool, String> {
-    if app_data.as_os_str().is_empty() {
-        return Ok(true);
-    }
-    let path = app_data.join("desktop").join("approvals-settings.json");
-    match fs::read_to_string(&path) {
-        Ok(text) => serde_json::from_str::<BatchSettingsFile>(&text)
-            .map(|file| file.batch_low_risk)
-            .map_err(|error| format!("read {}: {error}", path.display())),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
-        Err(error) => Err(format!("read {}: {error}", path.display())),
-    }
+    crate::work::settings::load_batch_setting(app_data)
 }
 
 impl WorkState {
@@ -222,6 +263,7 @@ impl WorkState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn missing_batch_setting_defaults_on_and_malformed_fails_closed_with_error() {

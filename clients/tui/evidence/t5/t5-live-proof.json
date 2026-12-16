@@ -1,0 +1,1022 @@
+{
+  "app_data": "/tmp/hutch-t5-live-1482912-1797410103591",
+  "source": "/tmp/hutch-t5-source-1482912-1797410103591/scripted-acp",
+  "contrast_evidence": "clients/tui/evidence/t5/theme-contrast.md",
+  "contrast_json": "clients/tui/evidence/t5/theme-contrast.json",
+  "theme_corrections": [
+    {
+      "theme": "Nord",
+      "role": "error",
+      "table_value": "#bf616a",
+      "shipped_value": "#d07f89",
+      "reason": "3:1 on surface-panel"
+    },
+    {
+      "theme": "Solarized Dark",
+      "role": "error",
+      "table_value": "#dc322f",
+      "shipped_value": "#e1564f",
+      "reason": "3:1 on surface-panel"
+    },
+    {
+      "theme": "Solarized Dark",
+      "role": "tertiary",
+      "table_value": "#657b83",
+      "shipped_value": "#6f8690",
+      "reason": "3:1 on surface-panel"
+    },
+    {
+      "theme": "Monokai",
+      "role": "tertiary",
+      "table_value": "#75715e",
+      "shipped_value": "#82806b",
+      "reason": "3:1 on surface-panel"
+    },
+    {
+      "theme": "Solarized Dark",
+      "role": "selection",
+      "table_value": "#0d4a5c",
+      "shipped_value": "#0b4050",
+      "reason": "primary 3:1 on selection"
+    },
+    {
+      "theme": "Palenight",
+      "role": "selection",
+      "table_value": "#444267",
+      "shipped_value": "#3d3c5c",
+      "reason": "text 4.5:1 on selection"
+    },
+    {
+      "theme": "GitHub Dark",
+      "role": "selection",
+      "table_value": "#26425f",
+      "shipped_value": "#233b54",
+      "reason": "primary 3:1 on selection"
+    }
+  ],
+  "settings": {
+    "approvals_store_path": "/tmp/hutch-t5-live-1482912-1797410103591/desktop/approvals-settings.json",
+    "approvals_store": {
+      "batch_low_risk": false
+    },
+    "desktop_module": "clients/desktop/src-tauri/src/approvals/settings.rs",
+    "caps_policy": {
+      "per_run_usd": 0.75,
+      "per_day_usd": 3,
+      "per_action_class_usd": {
+        "read": 0.2
+      }
+    },
+    "caps_channel": {
+      "available": true,
+      "unavailable_reason": null,
+      "caps": {
+        "per_run_usd": 0.75,
+        "per_day_usd": 3,
+        "per_action_class_usd": {
+          "read": 0.2
+        }
+      }
+    }
+  },
+  "providers": {
+    "provider_file": {
+      "id": "openrouter",
+      "kind": "openrouter",
+      "display_name": "OpenRouter",
+      "api_base": "https://openrouter.ai/api/v1",
+      "auth": {
+        "method": "api_key",
+        "credential_ref": "keychain:hutch/openrouter/default"
+      }
+    },
+    "key_ref": "keychain:hutch/openrouter/default",
+    "keys_route": [
+      {
+        "provider": "openrouter",
+        "bot_id": "default",
+        "key_ref": "keychain:hutch/openrouter/default",
+        "provider_spend_limit_usd": 2,
+        "limit_enforced_by": "provider",
+        "hutch_cap_usd": 0.5
+      }
+    ],
+    "router_rule": {
+      "id": "routine",
+      "difficulty": "trivial",
+      "tier": "cheap",
+      "provider": "openrouter",
+      "model": "deepseek-v4-flash",
+      "reason": "routine work"
+    }
+  },
+  "routines": {
+    "scheduler_records": 4,
+    "latest_outcome": {
+      "schema_version": "1.2.0",
+      "store_seq": 13,
+      "session_id": "scheduler",
+      "record_kind": "unmapped",
+      "source": "hutch:scheduler",
+      "reason": "schedule skipped",
+      "raw": {
+        "bot_id": "alpha",
+        "schedule_key": "schedule:alpha",
+        "fingerprint": "0 7 * * *|America/Vancouver",
+        "expression": "0 7 * * *",
+        "timezone": "America/Vancouver",
+        "scheduled_for": "2026-12-16T14:00:00Z",
+        "scheduled_for_local": "2026-12-16T07:00:00",
+        "status": "skipped",
+        "reason": "bot_busy",
+        "existing_run_id": "run-sched",
+        "existing_run_state": "failed",
+        "skipped_occurrences": 1,
+        "firing_id": "schedule:alpha:2026-12-16T14:00:00Z:2"
+      },
+      "mapped": false,
+      "recorded_at": "2026-12-16T08:35:03.000Z"
+    },
+    "digest": {
+      "status": 200,
+      "digest_id": "digest:2026-12-16T14:00:00Z"
+    },
+    "next_independent": {
+      "utc": "2026-12-16T14:00:00Z",
+      "local": "2026-12-16T07:00:00"
+    }
+  },
+  "files": {
+    "sidecar": {
+      "id": "draft-run-report",
+      "name": "Overnight review.md",
+      "kind": "Draft",
+      "size": "94 B",
+      "status": "needs-you",
+      "made_by": "alpha",
+      "made_by_name": "Mail",
+      "from_chat_id": "task-schedule-alpha",
+      "from_chat_title": "Overnight review",
+      "when": "2026-12-16T14:00:05Z",
+      "filter": "drafts",
+      "summary": "Scheduled report",
+      "body": [
+        "Scheduled report",
+        "Checked the overnight inbox, wrote notes.txt and confirmed the command ran."
+      ],
+      "columns": [],
+      "rows": [],
+      "sources": "Sources: 2 records from this run.",
+      "source_items": [
+        {
+          "kind": "tool",
+          "label": "write_file",
+          "detail": "notes.txt",
+          "seq": 3,
+          "href": "#/runs/run-report"
+        },
+        {
+          "kind": "tool",
+          "label": "shell",
+          "detail": "echo hello",
+          "seq": 4,
+          "href": "#/runs/run-report"
+        }
+      ],
+      "versions": [
+        {
+          "label": "Version 1 - 2026-12-16T14:00:05Z",
+          "note": "Produced by this run",
+          "current": true
+        }
+      ],
+      "exports": [
+        {
+          "label": "Markdown",
+          "note": "The same file, as it is"
+        },
+        {
+          "label": "Prompt and sources",
+          "note": "Attached as a sidecar"
+        }
+      ],
+      "prompt": "Review the overnight inbox",
+      "run_id": "run-report",
+      "chat_id": "task-schedule-alpha"
+    },
+    "sidecar_path": "/tmp/hutch-t5-live-1482912-1797410103591/drafts/draft-run-report.meta.json",
+    "markdown_path": "/tmp/hutch-t5-live-1482912-1797410103591/drafts/draft-run-report.md",
+    "markdown_size": 94
+  },
+  "feed": {
+    "brief_id": "brief:2026-12-16T14:00:00Z",
+    "brief_lines": 5,
+    "source_records": [
+      2,
+      15,
+      16
+    ],
+    "private_excluded": "run-private",
+    "cards": {
+      "needs_you": 1,
+      "new_for_you": 1,
+      "overnight_runs": 2
+    }
+  },
+  "keys_sent": [
+    "ctrl+g",
+    "0",
+    "j",
+    "space",
+    "s",
+    "k",
+    "enter",
+    "backspace",
+    "backspace",
+    "backspace",
+    "type:0.75",
+    "tab",
+    "backspace",
+    "type:3",
+    "enter",
+    "esc",
+    "ctrl+g",
+    "p",
+    "enter",
+    "esc",
+    "n",
+    "esc",
+    "ctrl+g",
+    "8",
+    "p",
+    "esc",
+    "ctrl+g",
+    "9",
+    "enter",
+    "esc",
+    "x",
+    "esc",
+    "ctrl+g",
+    "7",
+    "j",
+    "enter",
+    "esc",
+    "i",
+    "x",
+    "k",
+    "enter",
+    "ctrl+g",
+    "t",
+    "ctrl+k",
+    "type:Theme: Hutch Light",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Hutch Dark",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Hutch Light",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Dracula",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Nord",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Gruvbox Dark",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Solarized Dark",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Tokyo Night",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Catppuccin Mocha",
+    "enter",
+    "ctrl+k",
+    "type:Theme: One Dark",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Monokai",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Ayu Dark",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Rose Pine",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Kanagawa",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Everforest Dark",
+    "enter",
+    "ctrl+k",
+    "type:Theme: GitHub Dark",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Night Owl",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Palenight",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Synthwave 84",
+    "enter",
+    "ctrl+k",
+    "type:Theme: Nord",
+    "enter"
+  ],
+  "mouse_input_sent": false,
+  "assertions": [
+    {
+      "passed": true,
+      "message": "theme table has all 18 themes"
+    },
+    {
+      "passed": true,
+      "message": "every theme passes every measured contrast pair"
+    },
+    {
+      "passed": true,
+      "message": "TUI first paint rendered against the real daemon"
+    },
+    {
+      "passed": true,
+      "message": "TUI connected to the real daemon"
+    },
+    {
+      "passed": true,
+      "message": "t5-19-settings: wide frame shows Settings \u00b7 General"
+    },
+    {
+      "passed": true,
+      "message": "t5-19-settings: wide is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-19-settings: compact frame shows Settings \u00b7 General"
+    },
+    {
+      "passed": true,
+      "message": "t5-19-settings: compact is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-19-settings: compact width holds"
+    },
+    {
+      "passed": true,
+      "message": "Settings shows Settings \u00b7 General"
+    },
+    {
+      "passed": true,
+      "message": "Settings shows Spend caps"
+    },
+    {
+      "passed": true,
+      "message": "Settings shows Approvals batching"
+    },
+    {
+      "passed": true,
+      "message": "Settings shows Notifications"
+    },
+    {
+      "passed": true,
+      "message": "Settings shows Sync"
+    },
+    {
+      "passed": true,
+      "message": "Settings shows honest gaps"
+    },
+    {
+      "passed": true,
+      "message": "Settings states explicit save"
+    },
+    {
+      "passed": true,
+      "message": "Settings names the batching store"
+    },
+    {
+      "passed": true,
+      "message": "independent store read sees batching off"
+    },
+    {
+      "passed": true,
+      "message": "batching store path and shape match the desktop module"
+    },
+    {
+      "passed": true,
+      "message": "independent policy.json sees per_run 0.75"
+    },
+    {
+      "passed": true,
+      "message": "independent policy.json sees per_day 3.0"
+    },
+    {
+      "passed": true,
+      "message": "caps class read preserved"
+    },
+    {
+      "passed": true,
+      "message": "desktop caps channel view agrees with the terminal write"
+    },
+    {
+      "passed": true,
+      "message": "Settings repaints with saved caps"
+    },
+    {
+      "passed": true,
+      "message": "t5-24-providers: wide frame shows Settings \u00b7 Providers & Keys"
+    },
+    {
+      "passed": true,
+      "message": "t5-24-providers: wide is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-24-providers: compact frame shows Settings \u00b7 Providers & Keys"
+    },
+    {
+      "passed": true,
+      "message": "t5-24-providers: compact is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-24-providers: compact width holds"
+    },
+    {
+      "passed": true,
+      "message": "providers keys route returns the record"
+    },
+    {
+      "passed": true,
+      "message": "keys route key_ref agrees with provider file"
+    },
+    {
+      "passed": true,
+      "message": "Providers lists model deepseek-v4-flash"
+    },
+    {
+      "passed": true,
+      "message": "Providers lists model claude-haiku-4.5"
+    },
+    {
+      "passed": true,
+      "message": "Providers lists difficulty rule"
+    },
+    {
+      "passed": true,
+      "message": "Providers routing agrees with router.json"
+    },
+    {
+      "passed": true,
+      "message": "Providers shows key reference and ZDR state"
+    },
+    {
+      "passed": true,
+      "message": "Providers marks credentials desktop-only"
+    },
+    {
+      "passed": true,
+      "message": "Providers shows active provider"
+    },
+    {
+      "passed": true,
+      "message": "provider detail is read-only about credentials"
+    },
+    {
+      "passed": true,
+      "message": "t5-21-routines: wide frame shows Routines"
+    },
+    {
+      "passed": true,
+      "message": "t5-21-routines: wide is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-21-routines: compact frame shows Routines"
+    },
+    {
+      "passed": true,
+      "message": "t5-21-routines: compact is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-21-routines: compact width holds"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows read-only \u00b7 no pause flag"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows cron 0 7 * * * \u00b7 America/Vancouver"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows last: skipped \u00b7 skipped (bot_busy)"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows existing run run-sched"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows event trigger \u00b7 webhook /hooks/job"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows Watch docs"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows watcher \u00b7 folder watched"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows digest:2026-12-16T14:00:00Z"
+    },
+    {
+      "passed": true,
+      "message": "digest route returns the seeded digest"
+    },
+    {
+      "passed": true,
+      "message": "independent scheduler record read matches screen outcome"
+    },
+    {
+      "passed": true,
+      "message": "Routines shows next run"
+    },
+    {
+      "passed": true,
+      "message": "next run agrees with independent zoneinfo cron computation"
+    },
+    {
+      "passed": true,
+      "message": "t5-22-files: wide frame shows Files"
+    },
+    {
+      "passed": true,
+      "message": "t5-22-files: wide is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-22-files: compact frame shows Files"
+    },
+    {
+      "passed": true,
+      "message": "t5-22-files: compact is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-22-files: compact width holds"
+    },
+    {
+      "passed": true,
+      "message": "Files shows sidecar field Overnight review.md"
+    },
+    {
+      "passed": true,
+      "message": "Files shows sidecar field Draft"
+    },
+    {
+      "passed": true,
+      "message": "Files shows sidecar field 94 B"
+    },
+    {
+      "passed": true,
+      "message": "Files shows sidecar field needs-you"
+    },
+    {
+      "passed": true,
+      "message": "Files shows sidecar field Mail"
+    },
+    {
+      "passed": true,
+      "message": "Files shows sidecar field Review the overnight inbox"
+    },
+    {
+      "passed": true,
+      "message": "Files shows sidecar field write_file notes.txt"
+    },
+    {
+      "passed": true,
+      "message": "Files shows sidecar field shell echo hello"
+    },
+    {
+      "passed": true,
+      "message": "Files marks desktop-only actions"
+    },
+    {
+      "passed": true,
+      "message": "sidecar source seq traces to a seeded store record"
+    },
+    {
+      "passed": true,
+      "message": "sidecar source seq traces to a seeded store record"
+    },
+    {
+      "passed": true,
+      "message": "deliverable overlay shows prompt"
+    },
+    {
+      "passed": true,
+      "message": "deliverable overlay shows sidecar sources"
+    },
+    {
+      "passed": true,
+      "message": "deliverable overlay shows markdown content read-only"
+    },
+    {
+      "passed": true,
+      "message": "deliverable markdown read from drafts folder"
+    },
+    {
+      "passed": true,
+      "message": "t5-04-feed: wide frame shows NEEDS YOU"
+    },
+    {
+      "passed": true,
+      "message": "t5-04-feed: wide is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-04-feed: compact frame shows NEEDS YOU"
+    },
+    {
+      "passed": true,
+      "message": "t5-04-feed: compact is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-04-feed: compact width holds"
+    },
+    {
+      "passed": true,
+      "message": "Feed shows NEEDS YOU \u00b7 1"
+    },
+    {
+      "passed": true,
+      "message": "Feed shows NEW FOR YOU"
+    },
+    {
+      "passed": true,
+      "message": "Feed shows Waiting approval approval-live"
+    },
+    {
+      "passed": true,
+      "message": "Feed shows folder watched-docs: added fresh.txt"
+    },
+    {
+      "passed": true,
+      "message": "Feed shows WATCHED SOURCES"
+    },
+    {
+      "passed": true,
+      "message": "Feed shows folder docs \u00b7 watched"
+    },
+    {
+      "passed": true,
+      "message": "Feed shows STANDING RULES"
+    },
+    {
+      "passed": true,
+      "message": "Feed shows STOPPED SHOWING"
+    },
+    {
+      "passed": true,
+      "message": "Feed excludes 'run-private'"
+    },
+    {
+      "passed": true,
+      "message": "Feed excludes 'Salary negotiation notes for the private chat'"
+    },
+    {
+      "passed": true,
+      "message": "Feed excludes 'private reply about salary'"
+    },
+    {
+      "passed": true,
+      "message": "Feed excludes 'Shopify'"
+    },
+    {
+      "passed": true,
+      "message": "Feed excludes 'Northwind'"
+    },
+    {
+      "passed": true,
+      "message": "Feed excludes 'Whitecaps'"
+    },
+    {
+      "passed": true,
+      "message": "Feed excludes 'Design jobs, free meetups'"
+    },
+    {
+      "passed": true,
+      "message": "brief route returns the record"
+    },
+    {
+      "passed": true,
+      "message": "brief line approval:approval-live names a real store record"
+    },
+    {
+      "passed": true,
+      "message": "brief line change:watch-diff:watched-docs:live-1:added:fresh.txt names a real store record"
+    },
+    {
+      "passed": true,
+      "message": "brief line digest:digest:2026-12-16T14:00:00Z:run:run-sched names a real store record"
+    },
+    {
+      "passed": true,
+      "message": "brief line digest:digest:2026-12-16T14:00:00Z:run:run-report names a real store record"
+    },
+    {
+      "passed": true,
+      "message": "brief line digest:digest:2026-12-16T14:00:00Z:run:run-private names a real store record"
+    },
+    {
+      "passed": true,
+      "message": "daemon brief carries the seeded records"
+    },
+    {
+      "passed": true,
+      "message": "source overlay resolves store_seq"
+    },
+    {
+      "passed": true,
+      "message": "source overlay shows the watcher record"
+    },
+    {
+      "passed": true,
+      "message": "why panel has source facts"
+    },
+    {
+      "passed": true,
+      "message": "why panel resolves the source record"
+    },
+    {
+      "passed": true,
+      "message": "why panel shows recorded cost state"
+    },
+    {
+      "passed": true,
+      "message": "approval moment names the approval"
+    },
+    {
+      "passed": true,
+      "message": "t5-20-themes: wide frame shows Settings \u00b7 Themes"
+    },
+    {
+      "passed": true,
+      "message": "t5-20-themes: wide is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-20-themes: compact frame shows Settings \u00b7 Themes"
+    },
+    {
+      "passed": true,
+      "message": "t5-20-themes: compact is real layout"
+    },
+    {
+      "passed": true,
+      "message": "t5-20-themes: compact width holds"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Hutch Dark"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Hutch Light"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Dracula"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Nord"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Gruvbox Dark"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Solarized Dark"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Tokyo Night"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Catppuccin Mocha"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists One Dark"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Monokai"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Ayu Dark"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Rose Pine"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Kanagawa"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Everforest Dark"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists GitHub Dark"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Night Owl"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Palenight"
+    },
+    {
+      "passed": true,
+      "message": "Themes lists Synthwave 84"
+    },
+    {
+      "passed": true,
+      "message": "Themes preview measures 17.03"
+    },
+    {
+      "passed": true,
+      "message": "Themes preview measures 7.97"
+    },
+    {
+      "passed": true,
+      "message": "Themes preview measures 6.14"
+    },
+    {
+      "passed": true,
+      "message": "Themes preview measures AA \u2713"
+    },
+    {
+      "passed": true,
+      "message": "Themes preview measures SEMANTIC TOKEN ROLES"
+    },
+    {
+      "passed": true,
+      "message": "Themes preview measures ground #09090b"
+    },
+    {
+      "passed": true,
+      "message": "theme switch repainted with the new theme colours"
+    },
+    {
+      "passed": true,
+      "message": "theme saved to tui-preferences.json"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Hutch Dark once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Hutch Light once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Dracula once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Nord once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Gruvbox Dark once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Solarized Dark once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Tokyo Night once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Catppuccin Mocha once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces One Dark once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Monokai once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Ayu Dark once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Rose Pine once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Kanagawa once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Everforest Dark once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces GitHub Dark once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Night Owl once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Palenight once"
+    },
+    {
+      "passed": true,
+      "message": "theme switch announces Synthwave 84 once"
+    },
+    {
+      "passed": true,
+      "message": "restarted TUI loads the persisted theme"
+    },
+    {
+      "passed": true,
+      "message": "no-color terminal receives no RGB colour escapes"
+    },
+    {
+      "passed": true,
+      "message": "no-color still renders themes with glyphs/layout"
+    },
+    {
+      "passed": true,
+      "message": "no-color renders the real layout"
+    },
+    {
+      "passed": true,
+      "message": "monochrome terminal receives no RGB colour escapes"
+    },
+    {
+      "passed": true,
+      "message": "monochrome still renders themes with glyphs/layout"
+    },
+    {
+      "passed": true,
+      "message": "monochrome renders the real layout"
+    },
+    {
+      "passed": true,
+      "message": "no daemon, engine or TUI process is left running"
+    }
+  ],
+  "frames": {
+    "t5-19-settings-120x40.txt": "t5-19-settings at 120x40",
+    "t5-19-settings-80x24.txt": "t5-19-settings at 80x24",
+    "t5-24-providers-120x40.txt": "t5-24-providers at 120x40",
+    "t5-24-providers-80x24.txt": "t5-24-providers at 80x24",
+    "t5-24-provider-detail-120x40.txt": "provider detail overlay",
+    "t5-21-routines-120x40.txt": "t5-21-routines at 120x40",
+    "t5-21-routines-80x24.txt": "t5-21-routines at 80x24",
+    "t5-21-routines-readonly-120x40.txt": "routines pause is read-only",
+    "t5-22-files-120x40.txt": "t5-22-files at 120x40",
+    "t5-22-files-80x24.txt": "t5-22-files at 80x24",
+    "t5-22-deliverable-120x40.txt": "deliverable overlay read-only",
+    "t5-04-feed-120x40.txt": "t5-04-feed at 120x40",
+    "t5-04-feed-80x24.txt": "t5-04-feed at 80x24",
+    "t5-04-watcher-source-120x40.txt": "watcher source record resolved",
+    "t5-04-why-panel-120x40.txt": "why this panel",
+    "t5-04-approval-moment-120x40.txt": "approval card opens T2 moment",
+    "t5-20-themes-120x40.txt": "t5-20-themes at 120x40",
+    "t5-20-themes-80x24.txt": "t5-20-themes at 80x24",
+    "t5-20-themes-restart-120x40.txt": "theme persisted across restart",
+    "t5-20-themes-no-color-80x24.txt": "themes on no-color terminal",
+    "t5-20-themes-monochrome-80x24.txt": "themes on monochrome terminal"
+  },
+  "survivors": []
+}

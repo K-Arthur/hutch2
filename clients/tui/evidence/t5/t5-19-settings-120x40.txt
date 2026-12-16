@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-fl…  ✓ completed · run private  run cost unknown today unknown / $2.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Settings · General                               explicit save · confirmed on screen│
+ MAIN                        │  │Budgets and caps come from /v1/policy/caps; approvals batching is the desktop       │
+ · completed                 │  │approvals-settings.json; notifications and sync have no readable store in this      │
+ BOTS                        │  │build.                                                                              │
+ ◐ Mail        waiting on you│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ✓ Hutch                 done│
+ CHATS                       │  ▸1 General  2 Models  3 Providers  4 Themes                      1-4 switch · tab next
+   Job · Webhook job         │
+   Job · Scheduled task      │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Job · Review the overnigh…│  │APPROVALS & SPEND · policy guardrails                                               │
+   Job · waiting work        │  │> Spend caps                                                              enter edit│
+ THIS CHAT                   │  │per-run $0.50 · per-day $2.00 · today unknown of $2.00                              │
+ model deepseek-v4-flash     │  │  Approvals batching                                              enter/space toggle│
+ provider openrouter         │  │low-risk approvals batched: on · desktop/approvals-settings.json                    │
+ today unknown of $2.00      │  │                                                                                    │
+ workspace not set           │  │DELIVERY & SYNC · store-backed · honest where absent                                │
+                             │  │  Notifications                                                          unavailable│
+                             │  │not available in this build · no desktop or daemon store holds a notifications      │
+                             │  │setting                                                                             │
+                             │  │  Sync                                                             not in this build│
+                             │  │relay and sync land with S4.2; no store or channel route exists here                │
+                             │  │                                                                                    │
+                             │  │DATA & SAFETY · local ownership · desktop actions                                   │
+                             │  │  Data location                                                            read-only│
+                             │  │/tmp/hutch-t5-live-1482912-1797410103591                                            │
+                             │  │  Export everything                                                   desktop action│
+                             │  │runs in the desktop Settings (Tauri export); the terminal has no copy route and     │
+                             │  │writes nothing                                                                      │
+                             │  │  Delete everything                                                   desktop action│
+                             │  │typed confirmation lives in the desktop Settings; this terminal never deletes app   │
+                             │  │data                                                                                │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter edit  s save  1-4 tabs  esc back

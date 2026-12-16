@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-fl…  ✓ completed · run private  run cost unknown today unknown / $3.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Settings · Themes                           18 themes · applies live · saved locally│
+ MAIN                        │  │18 colour-role tables. Enter applies and saves; ctrl+shift+t cycles from any        │
+ · completed                 │  │screen. Contrast is measured, not eyeballed.                                        │
+ BOTS                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ◐ Mail        waiting on you│
+ ✓ Hutch                 done│  1 General  2 Models  3 Providers  ▸4 Themes                      1-4 switch · tab next
+ CHATS                       │
+   Job · Webhook job         │  ╭──────────────────────────────╮  ╭──────────────────────────────────────────────────╮
+   Job · Scheduled task      │  │THEMES · 18                   │  │LIVE PREVIEW · Nord                               │
+   Job · Review the overnigh…│  │  ○ Hutch Dark                │  │dark · Nord · contrast text 10.84 · secondary     │
+   Job · waiting work        │  │  ○ Hutch Light               │  │9.25 · tertiary 4.00 · AA ✓                       │
+ THIS CHAT                   │  │  ○ Dracula                   │  │SEMANTIC TOKEN ROLES                              │
+ model deepseek-v4-flash     │  │> ● Nord                active│  │ground #2e3440 · panel #3b4252                    │
+ provider openrouter         │  │  ○ Gruvbox Dark              │  │raised #434c5e · text #eceff4                     │
+ today unknown of $3.00      │  │  ○ Solarized Dark            │  │primary #88c0d0 · success #a3be8c                 │
+ workspace not set           │  │  ○ Tokyo Night               │  │warning #ebcb8b · error #d07f89                   │
+                             │  │  ○ Catppuccin Mocha          │  │hutch · main  ● working 3/5 · posture ask         │
+                             │  │  ○ One Dark                  │  │Grouped November receipts by vendor.              │
+                             │  │  ○ Monokai                   │  │● file.read · receipts-nov.pdf   running · 1.2s   │
+                             │  │  ○ Ayu Dark                  │  │◐ WAITING ON YOU · delete duplicate.pdf   a       │
+                             │  │  ○ Rose Pine                 │  │approve · d deny                                  │
+                             │  │  ○ Kanagawa                  │  │                                                  │
+                             │  │  ○ Everforest Dark           │  │                                                  │
+                             │  │  ○ GitHub Dark               │  │                                                  │
+                             │  │  ○ Night Owl                 │  │                                                  │
+                             │  │  ○ Palenight                 │  │                                                  │
+                             │  │  ○ Synthwave 84              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  │                              │  │                                                  │
+                             │  ╰──────────────────────────────╯  ╰──────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter apply & save  1-4 tabs  ctrl+shift+t cycle  esc back

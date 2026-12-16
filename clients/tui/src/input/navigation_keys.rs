@@ -140,6 +140,11 @@ impl App {
                 self.refresh_models();
                 self.set_notice("provider metadata reloaded from the router records");
             }
+            KeyCode::Char('1') | KeyCode::Char('3') | KeyCode::Char('4') => {
+                if let KeyCode::Char(digit) = key.code {
+                    self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
+                }
+            }
             _ => {}
         }
     }

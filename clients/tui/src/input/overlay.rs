@@ -71,6 +71,14 @@ impl App {
             Overlay::FullDiff { run_id, scroll } => {
                 self.scroll_full_diff_overlay(key, run_id, scroll)
             }
+            Overlay::Source {
+                title,
+                lines,
+                scroll,
+            } => self.scroll_source_overlay(key, title, lines, scroll),
+            Overlay::Deliverable { index, scroll } => {
+                self.scroll_deliverable_overlay(key, index, scroll)
+            }
         }
     }
 
@@ -217,6 +225,39 @@ impl App {
         if let Some(op) = scroll_op(&key) {
             self.overlay = Overlay::FullDiff {
                 run_id,
+                scroll: adjust(scroll, op),
+            };
+        }
+    }
+
+    fn scroll_source_overlay(
+        &mut self,
+        key: KeyEvent,
+        title: String,
+        lines: Vec<String>,
+        scroll: usize,
+    ) {
+        if key.code == KeyCode::Esc {
+            self.overlay = Overlay::None;
+            return;
+        }
+        if let Some(op) = scroll_op(&key) {
+            self.overlay = Overlay::Source {
+                title,
+                lines,
+                scroll: adjust(scroll, op),
+            };
+        }
+    }
+
+    fn scroll_deliverable_overlay(&mut self, key: KeyEvent, index: usize, scroll: usize) {
+        if key.code == KeyCode::Esc {
+            self.overlay = Overlay::None;
+            return;
+        }
+        if let Some(op) = scroll_op(&key) {
+            self.overlay = Overlay::Deliverable {
+                index,
                 scroll: adjust(scroll, op),
             };
         }

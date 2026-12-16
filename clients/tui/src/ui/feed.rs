@@ -1,0 +1,261 @@
+use crate::app::App;
+use crate::cell::{CellBuffer, Line, Style, draw_line, push_span, wrap_spans, wrap_text};
+use crate::theme::Role;
+use crate::ui::chrome::{reserve_footer, screen_frame};
+use crate::ui::components::{PanelStyle, draw_panel, fit_line};
+use crate::ui::feed_cards::draw_cards;
+use crate::ui::t5_common::draw_header;
+
+mod rail;
+mod why;
+
+const HINTS: [(&str, &str); 7] = [
+    ("j/k", "move"),
+    ("enter", "open"),
+    ("i", "why"),
+    ("x", "close"),
+    ("d", "discuss"),
+    ("pgup/pgdn", "scroll"),
+    ("esc", "back"),
+];
+
+pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
+    let frame = screen_frame(buffer, app, width, height);
+    if frame.width < 16 || frame.height < 8 {
+        return;
+    }
+    let content_bottom = reserve_footer(buffer, app, &frame, &HINTS, false);
+    let inner_x = frame.x + 2;
+    let inner_w = frame.width.saturating_sub(4);
+    let header_h = draw_header(
+        buffer,
+        app,
+        inner_x,
+        frame.y,
+        inner_w,
+        "Feed",
+        "e edit · l plan · r remind · m stopped",
+        "Records from the brief job, watchers and digest. Instructions, reminders and stopped-showing have no store in this build; no fixture card renders here.",
+    );
+    let mut y = frame.y + header_h + 1;
+    if y >= content_bottom || inner_w < 20 {
+        return;
+    }
+    y = draw_meta(buffer, app, inner_x, y, inner_w, content_bottom);
+    if y >= content_bottom {
+        return;
+    }
+    if app.work.brief.is_none() {
+        draw_empty_state(buffer, app, inner_x, y, inner_w, content_bottom - y);
+        return;
+    }
+    let area_h = content_bottom.saturating_sub(y);
+    if area_h < 3 {
+        return;
+    }
+    draw_body(
+        buffer,
+        app,
+        inner_x,
+        y,
+        inner_w,
+        area_h,
+        !frame.compact && inner_w >= 78,
+    );
+}
+
+fn draw_body(
+    buffer: &mut CellBuffer,
+    app: &App,
+    inner_x: usize,
+    y: usize,
+    inner_w: usize,
+    area_h: usize,
+    split: bool,
+) {
+    if split {
+        draw_split(buffer, app, inner_x, y, inner_w, area_h);
+    } else if app.work.feed_why_open {
+        match app.feed_selected_card() {
+            Some(card) => why::draw_why(
+                buffer,
+                app,
+                inner_x,
+                y,
+                inner_w,
+                area_h,
+                &card,
+                app.work.feed_why_scroll,
+            ),
+            None => rail::draw_rail(buffer, app, inner_x, y, inner_w, area_h),
+        }
+    } else {
+        draw_cards(buffer, app, inner_x, y, inner_w, area_h);
+    }
+}
+
+fn draw_split(
+    buffer: &mut CellBuffer,
+    app: &App,
+    inner_x: usize,
+    y: usize,
+    inner_w: usize,
+    area_h: usize,
+) {
+    let rail_w = 28;
+    let cards_w = inner_w.saturating_sub(rail_w + 2);
+    draw_cards(buffer, app, inner_x, y, cards_w, area_h);
+    let right_x = inner_x + cards_w + 2;
+    if app.work.feed_why_open {
+        if let Some(card) = app.feed_selected_card() {
+            why::draw_why(
+                buffer,
+                app,
+                right_x,
+                y,
+                rail_w,
+                area_h,
+                &card,
+                app.work.feed_why_scroll,
+            );
+        }
+    } else {
+        rail::draw_rail(buffer, app, right_x, y, rail_w, area_h);
+    }
+}
+
+fn draw_meta(
+    buffer: &mut CellBuffer,
+    app: &App,
+    x: usize,
+    y: usize,
+    width: usize,
+    bottom: usize,
+) -> usize {
+    let lines = meta_lines(app, width);
+    let mut cursor = y;
+    for line in lines {
+        if cursor >= bottom {
+            break;
+        }
+        draw_line(buffer, x, cursor, &fit_line(&line, width), width);
+        cursor += 1;
+    }
+    cursor
+}
+
+fn meta_lines(app: &App, width: usize) -> Vec<Line> {
+    let looked = app
+        .work
+        .brief
+        .as_ref()
+        .map(|brief| {
+            if !brief.prepared_at.trim().is_empty() {
+                format!("{} {}", brief.prepared_at.trim(), brief.timezone)
+            } else if !brief.scheduled_for_local.trim().is_empty() {
+                format!("{} {}", brief.scheduled_for_local.trim(), brief.timezone)
+            } else {
+                "not recorded".to_string()
+            }
+        })
+        .unwrap_or_else(|| "not yet".to_string());
+    let next = match &app.work.feed_next_look {
+        Some(look) => {
+            if let Some(error) = &look.error {
+                format!("unknown ({error})")
+            } else if look.next_label.trim().is_empty() {
+                "not recorded".to_string()
+            } else if look.configured {
+                look.next_label.clone()
+            } else {
+                format!("{} (default schedule)", look.next_label)
+            }
+        }
+        None => "not loaded".to_string(),
+    };
+    let mut line = Line::new();
+    push_span(
+        &mut line,
+        "LOOKED AT ",
+        Style::new().fg(Role::Tertiary).bold(),
+    );
+    push_span(&mut line, looked, Style::new().fg(Role::Secondary));
+    push_span(
+        &mut line,
+        " · NEXT LOOK ",
+        Style::new().fg(Role::Tertiary).bold(),
+    );
+    push_span(&mut line, next, Style::new().fg(Role::Secondary));
+    push_span(&mut line, " · ", Style::new().fg(Role::Tertiary));
+    push_span(&mut line, app.spend_label(), Style::new().fg(Role::Text));
+    let mut lines = wrap_spans(&line, width.max(1));
+    if let Some(error) = &app.work.brief_error
+        && app.work.brief.is_some()
+    {
+        lines.extend(wrap_text(
+            &format!("brief refresh error: {error}"),
+            width.max(1),
+            Style::new().fg(Role::Warning),
+        ));
+    }
+    lines
+}
+
+fn draw_empty_state(
+    buffer: &mut CellBuffer,
+    app: &App,
+    x: usize,
+    y: usize,
+    width: usize,
+    height: usize,
+) {
+    if height < 3 {
+        return;
+    }
+    draw_panel(
+        buffer,
+        x,
+        y,
+        width,
+        height,
+        PanelStyle::new(Role::Panel, Role::Tertiary, app.unicode, false),
+    );
+    let inner_w = width.saturating_sub(4);
+    let mut lines = Vec::new();
+    let heading = "Tell Hutch what to look for";
+    let mut header = Line::new();
+    push_span(
+        &mut header,
+        format!("◎ {heading}"),
+        Style::new().fg(Role::Text).bold(),
+    );
+    lines.extend(wrap_spans(&header, inner_w.max(1)));
+    let body = if let Some(message) = &app.work.brief_not_ready {
+        format!(
+            "No morning brief has been produced yet ({message}). Feed instructions have no store or channel route in this build, so instructions and starter chips are not invented here. Cards appear once the brief job and watchers produce records."
+        )
+    } else if let Some(error) = &app.work.brief_error {
+        format!(
+            "The morning brief could not be read ({error}). No fixture cards render in the real client path."
+        )
+    } else {
+        "No morning brief is loaded yet. Cards appear once the brief job and watchers produce records; nothing is fixtured."
+            .to_string()
+    };
+    lines.extend(wrap_text(
+        &body,
+        inner_w.max(1),
+        Style::new().fg(Role::Secondary),
+    ));
+    let lines = lines;
+    let visible = height.saturating_sub(2);
+    for (offset, line) in lines.iter().take(visible).enumerate() {
+        draw_line(
+            buffer,
+            x + 2,
+            y + 1 + offset,
+            &fit_line(line, inner_w),
+            inner_w,
+        );
+    }
+}

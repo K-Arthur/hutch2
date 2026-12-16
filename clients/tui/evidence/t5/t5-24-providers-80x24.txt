@@ -1,0 +1,24 @@
+ Hutch · main │ ✓ completed               run cost unknown  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Settings · Providers & Keys                   keys stay in the OS keychain│
+  │Configured providers, models and routing from live provider and router    │
+  │records; credentials are desktop-only.                                    │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  1 General  2 Models  ▸3 Providers  4 Themes            1-4 switch · tab next
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │CONFIGURED PROVIDERS · 1                                                  │
+  │> ● OpenRouter · openrouter · selected for runs                           │
+  │    api base: https://openrouter.ai/api/v1                                │
+  │    key ref: keychain:hutch/openrouter/default · ZDR on · per_request ·   │
+  │fetched 2026-12-15T00:00:00.000Z                                          │
+  │    models: deepseek-v4-flash, claude-haiku-4.5                           │
+  │    bot default · key keychain:hutch/openrouter/default · provider limit  │
+  │$2.00 · enforced by provider · hutch cap $0.50                            │
+  │                                                                          │
+  │CURRENT ROUTING · router.json                                             │
+  │bot default → openrouter/deepseek-v4-flash · zdr not set · sticky true    │
+  │rule trivial · cheap → openrouter/deepseek-v4-flash · routine work        │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  j/k move  enter details  r reload  1-4 tabs  pgup/pgdn scroll  esc back

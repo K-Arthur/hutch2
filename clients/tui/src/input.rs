@@ -25,6 +25,13 @@ pub enum PaletteAction {
     NewChat,
     OpenChat(String),
     OpenBot(String),
+    Feed,
+    Routines,
+    Files,
+    Settings,
+    Providers,
+    Themes,
+    Theme(String),
 }
 
 mod chat;
@@ -33,6 +40,7 @@ mod overlay;
 mod overlay_nav;
 mod palette;
 mod screens;
+mod t5;
 
 pub use palette::palette_kind;
 
@@ -43,6 +51,7 @@ impl App {
                 if key.kind == KeyEventKind::Release {
                     return;
                 }
+                self.dirty = true;
                 self.on_key(key);
             }
             InputEvent::Paste(text) => {
@@ -61,6 +70,10 @@ impl App {
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         if ctrl && matches!(key.code, KeyCode::Char('c' | 'C')) {
             self.handle_quit_key();
+            return;
+        }
+        if ctrl && shift && matches!(key.code, KeyCode::Char('t' | 'T')) {
+            self.cycle_theme();
             return;
         }
         self.quit_armed = false;
@@ -88,6 +101,12 @@ impl App {
             Screen::Models => self.key_models(key),
             Screen::History => self.key_history(key),
             Screen::Search => self.key_search(key),
+            Screen::Themes => self.key_themes(key, ctrl, alt),
+            Screen::Settings => self.key_settings(key, ctrl, alt),
+            Screen::Providers => self.key_providers(key, ctrl, alt),
+            Screen::Routines => self.key_routines(key, ctrl, alt),
+            Screen::Files => self.key_files(key, ctrl, alt),
+            Screen::Feed => self.key_feed(key, ctrl, alt),
         }
         self.dirty = true;
     }
@@ -114,6 +133,10 @@ impl App {
         }
         if ctrl && matches!(key.code, KeyCode::Char('m' | 'M')) {
             self.open_models();
+            return true;
+        }
+        if ctrl && matches!(key.code, KeyCode::Char(',')) {
+            self.open_settings();
             return true;
         }
         if ctrl && shift && matches!(key.code, KeyCode::Char('t' | 'T')) {
@@ -315,7 +338,13 @@ impl App {
             | Screen::Runs
             | Screen::Models
             | Screen::History
-            | Screen::Search => {}
+            | Screen::Search
+            | Screen::Themes
+            | Screen::Settings
+            | Screen::Providers
+            | Screen::Routines
+            | Screen::Files
+            | Screen::Feed => {}
         }
     }
 

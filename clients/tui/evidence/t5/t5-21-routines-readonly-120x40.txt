@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-fl…  ✓ completed · run private  run cost unknown today unknown / $3.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Routines                                    read-only · no pause flag in bot records│
+ MAIN                        │  │Schedules and event triggers from /v1/bots, scheduler records and /v1/digest. A     │
+ · completed                 │  │routine is a standing instruction, not a standing approval; barred classes still    │
+ BOTS                        │  │park every time.                                                                    │
+ ◐ Mail        waiting on you│  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ✓ Hutch                 done│
+ CHATS                       │  DIGEST · 2026-12-16T07:00:00 America/Vancouver · digest:2026-12-16T14:00:00Z 2 runs ·
+   Job · Webhook job         │  1 parked · 1 failed or interrupted · spend unknown
+   Job · Scheduled task      │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Job · Review the overnigh…│  │> ◐ Morning brief · Mail · schedule · skipped                                       │
+   Job · waiting work        │  │    cadence: cron 0 7 * * * · America/Vancouver                                     │
+ THIS CHAT                   │  │    next: 2026-12-16T14:00:00Z · 2026-12-16T07:00:00 America/Vancouver              │
+ model deepseek-v4-flash     │  │    last: skipped · skipped (bot_busy) · existing run run-sched (failed) · 1 missed │
+ provider openrouter         │  │occurrence(s) · 2026-12-16T07:00:00                                                 │
+ today unknown of $3.00      │  │    mode: read-only · no pause or enable flag in the bot record                     │
+ workspace not set           │  │                                                                                    │
+                             │  │  ✓ Morning brief · Mail · trigger · fired                                          │
+                             │  │    cadence: event trigger · webhook /hooks/job                                     │
+                             │  │    next: on event                                                                  │
+                             │  │    last: fired · fired → run run-trig · 2026-12-16T08:35:03.000Z                   │
+                             │  │    mode: read-only · no pause or enable flag in the bot record                     │
+                             │  │                                                                                    │
+                             │  │  ○ Watch docs · Mail · watch · not run yet                                         │
+                             │  │    cadence: watcher · folder watched                                               │
+                             │  │    next: on change · poll 60s · wake bar 2                                         │
+                             │  │    last: no scheduler record yet                                                   │
+                             │  │    mode: read-only · no pause or enable flag in the bot record                     │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │  ! read-only: bot records have no pause or enable flag; edit the schedule and triggers…
+ ○ daemon stopped            │  j/k move  enter open run or bot  p pause (read-only)  esc back

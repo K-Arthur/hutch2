@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-fl…  ✓ completed · run private  run cost unknown today unknown / $3.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Files                                       deliverables · drafts folder · read-only│
+ MAIN                        │  │S2.10 deliverables from the drafts folder sidecars, with the prompt and sources     │
+ · completed                 │  │each sidecar names. Opening reads in place; nothing is written to your folders.     │
+ BOTS                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ◐ Mail        waiting on you│
+ ✓ Hutch                 done│  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ CHATS                       │  │> ⧗ Overnight review.md · Draft · 94 B · needs-you                                  │
+   Job · Webhook job         │  │    made by Mail · 2026-12-16T14:00:05Z · run run-report · chat task-schedule-alpha │
+   Job · Scheduled task      │  │    prompt: Review the overnight inbox                                              │
+   Job · Review the overnigh…│  │    sources: tool write_file notes.txt (seq 3) · tool shell echo hello (seq 4)      │
+   Job · waiting work        │  │                                                                                    │
+ THIS CHAT                   │  │                                                                                    │
+ model deepseek-v4-flash     │  │                                                                                    │
+ provider openrouter         │  │                                                                                    │
+ today unknown of $3.00      │  │                                                                                    │
+ workspace not set           │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter read  x export desktop  r reveal desktop  esc back

@@ -57,30 +57,21 @@ fn handle_command(
         WorkerCommand::RefreshAll => refresh_all(client, tx, work),
         WorkerCommand::RefreshWork => refresh_work(client, tx, work),
         WorkerCommand::RefreshSpend => refresh_spend(client, tx, work),
-        WorkerCommand::StartDaemon => {
-            let result = api::start_daemon(client);
-            let _ = tx.send(AppEvent::DaemonStarted(result));
-        }
-        WorkerCommand::SendPrompt { prompt, bot_id } => {
-            let result = api::start_run(client, &prompt, &bot_id);
-            let _ = tx.send(AppEvent::RunCreated(result));
-        }
-        WorkerCommand::CancelRun { run_id } => {
-            let result = api::cancel_run(client, &run_id);
-            let _ = tx.send(AppEvent::RunCancelled(result));
-        }
+        command @ (WorkerCommand::RefreshBrief
+        | WorkerCommand::RefreshDigest
+        | WorkerCommand::RefreshSettings
+        | WorkerCommand::RefreshProviders
+        | WorkerCommand::RefreshRoutines) => handle_t5_command(client, tx, command),
+        command @ (WorkerCommand::StartDaemon
+        | WorkerCommand::SendPrompt { .. }
+        | WorkerCommand::CancelRun { .. }
+        | WorkerCommand::RefreshDetail { .. }
+        | WorkerCommand::RenameBot { .. }
+        | WorkerCommand::UpdateCaps { .. }) => handle_simple_command(client, tx, command),
         WorkerCommand::Subscribe { run_id, after } => subscribe(client, tx, work, run_id, after),
-        WorkerCommand::RefreshDetail { run_id } => {
-            let result = api::fetch_detail(client, &run_id);
-            let _ = tx.send(AppEvent::Detail(result));
-        }
         WorkerCommand::FetchRunDetail { run_id } => {
             let result = api::fetch_detail(client, &run_id);
             let _ = tx.send(AppEvent::RunDetail { run_id, result });
-        }
-        WorkerCommand::RenameBot { bot_id, name } => {
-            let result = api::rename_bot(client, &bot_id, &name);
-            let _ = tx.send(AppEvent::BotRenamed(result));
         }
         WorkerCommand::RefreshChats => refresh_chats(client, tx),
         WorkerCommand::UpdateBotModel {
@@ -100,11 +91,60 @@ fn handle_command(
             patch,
             key,
         } => edit(client, tx, work, rule_id, patch, key),
+        WorkerCommand::Stop => {}
+    }
+}
+
+fn handle_t5_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: WorkerCommand) {
+    match command {
+        WorkerCommand::RefreshBrief => {
+            let _ = tx.send(AppEvent::Brief(api::fetch_brief(client)));
+        }
+        WorkerCommand::RefreshDigest => {
+            let _ = tx.send(AppEvent::Digest(api::fetch_digest(client)));
+        }
+        WorkerCommand::RefreshSettings => {
+            let _ = tx.send(AppEvent::Caps(api::fetch_caps(client)));
+        }
+        WorkerCommand::RefreshProviders => {
+            let _ = tx.send(AppEvent::Providers(api::fetch_providers(client)));
+            let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
+        }
+        WorkerCommand::RefreshRoutines => {
+            let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
+            let _ = tx.send(AppEvent::Digest(api::fetch_digest(client)));
+        }
+        _ => {}
+    }
+}
+
+fn handle_simple_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: WorkerCommand) {
+    match command {
+        WorkerCommand::StartDaemon => {
+            let result = api::start_daemon(client);
+            let _ = tx.send(AppEvent::DaemonStarted(result));
+        }
+        WorkerCommand::SendPrompt { prompt, bot_id } => {
+            let result = api::start_run(client, &prompt, &bot_id);
+            let _ = tx.send(AppEvent::RunCreated(result));
+        }
+        WorkerCommand::CancelRun { run_id } => {
+            let result = api::cancel_run(client, &run_id);
+            let _ = tx.send(AppEvent::RunCancelled(result));
+        }
+        WorkerCommand::RefreshDetail { run_id } => {
+            let result = api::fetch_detail(client, &run_id);
+            let _ = tx.send(AppEvent::Detail(result));
+        }
+        WorkerCommand::RenameBot { bot_id, name } => {
+            let result = api::rename_bot(client, &bot_id, &name);
+            let _ = tx.send(AppEvent::BotRenamed(result));
+        }
         WorkerCommand::UpdateCaps { caps, key } => {
             let result = api_work::update_caps(client, &caps, &key);
             let _ = tx.send(AppEvent::CapsUpdated(result));
         }
-        WorkerCommand::Stop => {}
+        _ => {}
     }
 }
 

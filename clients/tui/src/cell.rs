@@ -309,6 +309,17 @@ pub fn render_diff(
     out: &mut impl Write,
     theme: &Theme,
 ) -> io::Result<()> {
+    render_diff_mode(previous, next, out, theme, true, false)
+}
+
+pub fn render_diff_mode(
+    previous: &mut CellBuffer,
+    next: &CellBuffer,
+    out: &mut impl Write,
+    theme: &Theme,
+    color: bool,
+    force: bool,
+) -> io::Result<()> {
     if previous.width != next.width || previous.height != next.height {
         *previous = CellBuffer::new(next.width, next.height, Style::new());
         out.write_all(b"\x1b[2J")?;
@@ -317,10 +328,10 @@ pub fn render_diff(
     for row in 0..next.height {
         let start = row * next.width;
         let end = start + next.width;
-        if previous.cells[start..end] == next.cells[start..end] {
+        if !force && previous.cells[start..end] == next.cells[start..end] {
             continue;
         }
-        append_row(&mut output, row, &next.cells[start..end], theme);
+        append_row(&mut output, row, &next.cells[start..end], theme, color);
     }
     if !output.is_empty() {
         out.write_all(output.as_bytes())?;
@@ -332,20 +343,22 @@ pub fn render_diff(
     Ok(())
 }
 
-fn append_row(output: &mut String, row: usize, cells: &[Cell], theme: &Theme) {
+fn append_row(output: &mut String, row: usize, cells: &[Cell], theme: &Theme, color: bool) {
     use std::fmt::Write as _;
     let _ = write!(output, "\x1b[{};1H\x1b[0m", row + 1);
     let mut active: Option<Style> = None;
     for cell in cells {
         if active != Some(cell.style) {
             output.push_str("\x1b[0m");
-            let fg = theme.color(cell.style.fg);
-            let bg = theme.color(cell.style.bg);
-            let _ = write!(
-                output,
-                "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m",
-                fg.r, fg.g, fg.b, bg.r, bg.g, bg.b
-            );
+            if color {
+                let fg = theme.color(cell.style.fg);
+                let bg = theme.color(cell.style.bg);
+                let _ = write!(
+                    output,
+                    "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m",
+                    fg.r, fg.g, fg.b, bg.r, bg.g, bg.b
+                );
+            }
             if cell.style.bold {
                 output.push_str("\x1b[1m");
             }

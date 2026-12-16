@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-fl…  ✓ completed · run private  run cost unknown today unknown / $3.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Files                                       deliverables · drafts folder · read-only│
+ MAIN                        │  │S2.10 deliverables from the drafts folder sidecars, with the prompt and sources     │
+ · completed                 │  │each sidecar names. Opening reads in place; nothing is written to your folders.     │
+ BOTS                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ◐ Mail     ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+ ✓ Hutch    │ Deliverable · Overnight review.md                                                            │─────────╮
+ CHATS      │ Overnight review.md  · needs-you                                                             │         │
+   Job · Web│ kind Draft · size 94 B · made by Mail · 2026-12-16T14:00:05Z                                 │le-alpha │
+   Job · Sch│ from chat Overnight review (task-schedule-alpha) · run run-report                            │         │
+   Job · Rev│ PROMPT                                                                                       │ 4)      │
+   Job · wai│ Review the overnight inbox                                                                   │         │
+ THIS CHAT  │                                                                                              │         │
+ model deeps│ SOURCES                                                                                      │         │
+ provider op│ - tool · write_file · notes.txt · seq 3                                                      │         │
+ today unkno│ - tool · shell · echo hello · seq 4                                                          │         │
+ workspace n│                                                                                              │         │
+            │ CONTENT · READ-ONLY                                                                          │         │
+            │ Scheduled report                                                                             │         │
+            │                                                                                              │         │
+            │ Checked the overnight inbox, wrote notes.txt and confirmed the command ran.                  │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │                                                                                              │         │
+            │ j/k scroll  esc close                                                                        │         │
+            ╰──────────────────────────────────────────────────────────────────────────────────────────────╯         │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  │                                                                                    │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter read  x export desktop  r reveal desktop  esc back

@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-…  ◐ waiting on you · run wait  run cost unknown today unknown / $3.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Job chat · waiting work                                                         Mail│
+ MAIN                        │  │1 run in this chat · session live · run wait waiting on you                         │
+ · waiting on you            │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ BOTS                        │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+ ◐ Mail        waiting on you│  │ You  08:35                                                                         │
+ ✓ Hutch                 done│  │ waiting work                                                                       │
+ CHATS                       │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+   Job · Webhook job         │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+   Job · Scheduled task      │  │ ⧗ WAITING ON YOU  approval live · expires in 640263:24:42                          │
+   Job · Review the overnigh…│  │ Write notes.txt                                                                    │
+ · Job · waiting work        │  │ class write · scope path notes.txt · tool write_file · expiry Dec 31               │
+ THIS CHAT                   │  │ record: write notes.txt                                                            │
+ model deepseek-v4-flash     │  │ Why: park_new_consequential_action — policy explanation not in the fetched run     │
+ provider openrouter         │  │ detail                                                                             │
+ today unknown of $3.00      │  │ Cost so far $0.0010 · requested 08:35 · expiry Dec 31                              │
+ workspace not set           │  │ request record: approval.requested · run seq 2 · store #2 · policy                 │
+                             │  │ Recommendation: none — the store records no policy decision for this approval.     │
+                             │  │ a approve once  d deny  v view record  r receipts  esc leave                       │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │
+                             │  ◐ Hutch is waiting on you                                                     esc stop
+                             │  ! approval approval-live · waiting on you
+                             │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │ ● Hutch is working · you can type ahead                                            │
+                             │  │ enter send shift+enter newline ctrl+k commands / actions esc stop                  │
+                             │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ○ daemon stopped            │

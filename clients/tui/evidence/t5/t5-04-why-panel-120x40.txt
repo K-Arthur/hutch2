@@ -1,0 +1,40 @@
+ Hutch · main │ deepseek-v4-fl…  ✓ completed · run private  run cost unknown today unknown / $3.00 posture ask daemon ○
+ > Main chat                 │  ╭────────────────────────────────────────────────────────────────────────────────────╮
+                             │  │Feed                                          e edit · l plan · r remind · m stopped│
+ MAIN                        │  │Records from the brief job, watchers and digest. Instructions, reminders and        │
+ · completed                 │  │stopped-showing have no store in this build; no fixture card renders here.          │
+ BOTS                        │  ╰────────────────────────────────────────────────────────────────────────────────────╯
+ ◐ Mail        waiting on you│
+ ✓ Hutch                 done│  LOOKED AT 2026-12-16T08:35:03.000Z America/Vancouver · NEXT LOOK 2026-12-16T14:00:00Z
+ CHATS                       │  · 2026-12-16T07:00:00 America/Vancouver (default schedule) · today unknown of $3.00
+   Job · Webhook job         │  ╭──────────────────────────────────────────────────────╮  ╭──────────────────────────╮
+   Job · Scheduled task      │  │NEEDS YOU · 1                                         │  │WHY THIS IS IN YOUR FEED  │
+   Job · Review the overnigh…│  │  ◐ NEEDS YOU · Mail · priority                       │  │folder watched-docs:      │
+   Job · waiting work        │  │Waiting approval approval-live: write notes.txt       │  │added fresh.txt           │
+ THIS CHAT                   │  │(write on notes.txt).                                 │  │YOU ASKED FOR             │
+ model deepseek-v4-flash     │  │    action write · write_file · target path notes.txt │  │no feed instructions      │
+ provider openrouter         │  │    summary: write notes.txt                          │  │store in this build       │
+ today unknown of $3.00      │  │    approvals moment · pending · expires              │  │WHERE HUTCH FOUND IT      │
+ workspace not set           │  │2099-12-31T00:00:00.000Z                              │  │watcher watched-docs ·    │
+                             │  │    source record store_seq 2                         │  │added                     │
+                             │  │                                                      │  │/tmp/hutch-t5-live-1482912│
+                             │  │NEW FOR YOU · 1                                       │  │-1797410103591/watched/fre│
+                             │  │> ≡ NEW FOR YOU · folder watched-docs                 │  │sh.txt                    │
+                             │  │folder watched-docs: added fresh.txt                  │  │observed                  │
+                             │  │    watcher watched-docs · added                      │  │2026-12-16T08:35:03.000Z  │
+                             │  │/tmp/hutch-t5-live-1482912-1797410103591/watched/fresh│  │diff                      │
+                             │  │.txt · observed 2026-12-16T08:35:03.000Z              │  │watch-diff:watched-docs:li│
+                             │  │    diff watch-diff:watched-docs:live-1               │  │ve-1                      │
+                             │  │    source record store_seq 15                        │  │store record #15:         │
+                             │  │                                                      │  │resolved in the           │
+                             │  │OVERNIGHT RUN · 2                                     │  │transcript store          │
+                             │  │  ✕ OVERNIGHT RUN · Mail                              │  │WHY IT MATCHED            │
+                             │  │Overnight run run-sched (alpha) ended failed.         │  │morning brief line · NEW  │
+                             │  │    run run-sched · failed · cost unknown             │  │FOR YOU                   │
+                             │  │    digest digest:2026-12-16T14:00:00Z                │  │RECORDED COST             │
+                             │  │    run records 5, 6                                  │  │not recorded on this card │
+                             │  │    source record store_seq 16                        │  │(unknown)                 │
+                             │  │                                                      │  │less like this, edit      │
+                             │  │  ✓ OVERNIGHT RUN · Mail                              │  │instructions and stop     │
+                             │  ╰──────────────────────────────────────────────────────╯  ╰──────────────────────────╯
+ ○ daemon stopped            │  j/k move  enter open  i why  x close  d discuss  pgup/pgdn scroll  esc back

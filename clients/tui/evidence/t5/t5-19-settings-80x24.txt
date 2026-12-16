@@ -1,0 +1,24 @@
+ Hutch · main │ ✓ completed               run cost unknown  ask  ctrl+b sidebar
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │Settings · General                     explicit save · confirmed on screen│
+  │Budgets and caps come from /v1/policy/caps; approvals batching is the     │
+  │desktop approvals-settings.json; notifications and sync have no readable  │
+  │store in this build.                                                      │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ▸1 General  2 Models  3 Providers  4 Themes            1-4 switch · tab next
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │APPROVALS & SPEND · policy guardrails                                     │
+  │> Spend caps                                                    enter edit│
+  │per-run $0.50 · per-day $2.00 · today unknown of $2.00                    │
+  │  Approvals batching                                    enter/space toggle│
+  │low-risk approvals batched: on · desktop/approvals-settings.json          │
+  │                                                                          │
+  │DELIVERY & SYNC · store-backed · honest where absent                      │
+  │  Notifications                                                unavailable│
+  │not available in this build · no desktop or daemon store holds a          │
+  │notifications setting                                                     │
+  │  Sync                                                   not in this build│
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  j/k move  enter edit  s save  1-4 tabs  esc back
