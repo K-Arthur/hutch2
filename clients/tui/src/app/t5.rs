@@ -216,6 +216,8 @@ impl App {
         self.overlay = Overlay::None;
         self.notice = None;
         self.focus = Focus::Composer;
+        self.work.t6.themes_filtering = false;
+        self.work.t6.themes_filter.clear();
         self.work.themes_selected = self.theme_index.min(self.themes.len().saturating_sub(1));
         self.dirty = true;
     }

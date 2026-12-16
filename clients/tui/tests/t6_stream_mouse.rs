@@ -22,11 +22,11 @@ fn long_ended_record() -> serde_json::Value {
     json!({ "type": "run.ended", "run_seq": 9, "store_seq": 9, "payload": { "content": lines.join("\n") } })
 }
 
-fn sample_question(id: &str, prompt: &str) -> serde_json::Value {
+fn sample_question(id: &str, prompt: &str, seq: u64) -> serde_json::Value {
     json!({
         "type": "run.question",
-        "run_seq": 10,
-        "store_seq": 10,
+        "run_seq": seq,
+        "store_seq": seq,
         "payload": {
             "question_id": id,
             "bot_name": "Hutch",
@@ -121,6 +121,7 @@ fn question_preset_and_custom_answers_dispatch() {
     app.update(AppEvent::SseRecord(sample_question(
         "q-1",
         "Archive duplicates?",
+        10,
     )));
     app.focus = Focus::Stream;
     let q_idx = app
@@ -143,6 +144,7 @@ fn question_preset_and_custom_answers_dispatch() {
     app.update(AppEvent::SseRecord(sample_question(
         "q-2",
         "Pick backup policy?",
+        11,
     )));
     let q_idx2 = app
         .timeline()
@@ -162,4 +164,50 @@ fn question_preset_and_custom_answers_dispatch() {
             .iter()
             .any(|c| send_prompt_text(c) == Some(("default", "Skip backups?")))
     );
+    assert!(!app.work.t6.question_typing_custom);
+    assert!(app.work.t6.question_custom.is_empty());
+}
+
+#[test]
+fn page_keys_reset_inner_scroll_and_multi_question_counts() {
+    let (mut app, _rx) = wired(keyboard_app());
+    app.set_viewport(120, 40);
+    app.open_chat("main");
+    let run = main_run("run-t6-pg", "default", "check", "completed", true, None);
+    app.update(AppEvent::RunCreated(Ok(run)));
+    app.update(AppEvent::SseRecord(sample_question(
+        "q-a",
+        "First question?",
+        10,
+    )));
+    app.update(AppEvent::SseRecord(sample_question(
+        "q-b",
+        "Second question?",
+        11,
+    )));
+    let frame = hutch_tui::ui::render(&app, 120, 40).lines().join("\n");
+    assert!(frame.contains("1 of 2"), "{frame}");
+    assert!(frame.contains("2 of 2"), "{frame}");
+
+    let run2 = main_run("run-t6-pg2", "default", "check2", "completed", true, None);
+    app.update(AppEvent::RunCreated(Ok(run2)));
+    app.update(AppEvent::SseRecord(long_ended_record()));
+    app.update(AppEvent::SseRecord(sample_question(
+        "q-c",
+        "Follow up?",
+        12,
+    )));
+    app.focus = Focus::Stream;
+    let a_idx = app
+        .timeline()
+        .iter()
+        .rposition(|i| matches!(i.kind, ItemKind::Assistant(_)))
+        .expect("assistant");
+    app.stream_focus = Some(a_idx);
+    app.work.t6.stream_inner_scroll = 3;
+    press(&mut app, KeyCode::PageUp);
+    assert_eq!(app.work.t6.stream_inner_scroll, 0);
+    assert!(app.work.t6.stream_new_below >= 1);
+    press(&mut app, KeyCode::PageDown);
+    assert_eq!(app.work.t6.stream_new_below, 0);
 }

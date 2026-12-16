@@ -73,7 +73,15 @@ fn question_header(app: &App, q: &QuestionCard, width: usize) -> Line {
         Style::new().fg(Role::Text).bold(),
     );
     let req = if q.required { "required" } else { "optional" };
-    let right = format!("1 of 1 · {req}");
+    let pending = crate::work::question::pending_questions(&app.records);
+    let total = pending.len().max(1);
+    let pos = pending
+        .iter()
+        .position(|p| p.id == q.id)
+        .map(|idx| idx + 1)
+        .unwrap_or(1)
+        .min(total);
+    let right = format!("{pos} of {total} · {req}");
     let used = line_width(&head);
     if used + 2 + right.len() <= width {
         push_span(

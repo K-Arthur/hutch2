@@ -93,6 +93,7 @@ impl App {
                 self.records.clear();
                 self.tool_calls.clear();
                 self.stream_focus = None;
+                self.work.t6.reset_question_ui();
                 self.collapsed.clear();
                 self.stream_error = None;
                 self.cancel_requested = false;

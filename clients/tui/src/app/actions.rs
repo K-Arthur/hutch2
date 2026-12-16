@@ -26,6 +26,7 @@ impl App {
         self.composer_expanded = false;
         self.history_index = None;
         self.work.t6.mention_dismissed = false;
+        self.work.t6.reset_question_ui();
         self.history.push(prompt.clone());
         self.chat_prompt = prompt.clone();
         self.awaiting_run = Some(prompt.clone());

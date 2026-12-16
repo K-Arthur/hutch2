@@ -331,11 +331,14 @@ impl App {
                     self.set_notice("no run to open the diff for");
                 }
             }
-            KeyCode::PageUp => {
-                self.stream_focus = Some(super::stream_nav::step(self, items, current, -5, false));
-            }
-            KeyCode::PageDown => {
-                self.stream_focus = Some(super::stream_nav::step(self, items, current, 5, false));
+            KeyCode::PageUp | KeyCode::PageDown => {
+                let delta = if key.code == KeyCode::PageUp { -5 } else { 5 };
+                let target = super::stream_nav::step(self, items, current, delta, false);
+                self.stream_focus = Some(target);
+                if target != current {
+                    self.work.t6.stream_inner_scroll = 0;
+                }
+                super::stream_nav::update_new_below(self, items);
             }
             _ => {}
         }

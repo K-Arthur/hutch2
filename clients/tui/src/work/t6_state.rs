@@ -40,3 +40,12 @@ pub struct T6Work {
     pub question_index: usize,
     pub pending_next_run_model: Option<(String, String)>,
 }
+
+impl T6Work {
+    pub fn reset_question_ui(&mut self) {
+        self.question_selected = 0;
+        self.question_custom.clear();
+        self.question_typing_custom = false;
+        self.question_index = 0;
+    }
+}

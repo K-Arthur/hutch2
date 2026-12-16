@@ -51,6 +51,7 @@ impl App {
             }
             KeyCode::Enter => {
                 self.work.t6.themes_filtering = false;
+                self.work.t6.themes_filter.clear();
                 self.themes_commit();
             }
             KeyCode::Down => self.themes_move(1),

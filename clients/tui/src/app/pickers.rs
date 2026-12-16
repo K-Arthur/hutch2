@@ -80,6 +80,10 @@ impl App {
             self.set_notice(reason);
             return;
         }
+        if self.worker_tx.is_none() {
+            self.set_notice("channel offline — cannot update model");
+            return;
+        }
         self.work.t6.pending_next_run_model = Some((choice.provider.clone(), choice.id.clone()));
         if let Some(idx) = self.work.models.as_ref().and_then(|view| {
             view.choices

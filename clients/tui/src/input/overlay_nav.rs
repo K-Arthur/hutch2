@@ -54,8 +54,10 @@ impl App {
             }
             KeyCode::Down if len > 0 => selected = (selected + 1).min(len - 1),
             KeyCode::Up => selected = selected.saturating_sub(1),
-            KeyCode::Char('j') if filter.is_empty() && len > 0 => {
-                selected = (selected + 1).min(len - 1);
+            KeyCode::Char('j') if filter.is_empty() => {
+                if len > 0 {
+                    selected = (selected + 1).min(len - 1);
+                }
             }
             KeyCode::Char('k') if filter.is_empty() => {
                 selected = selected.saturating_sub(1);

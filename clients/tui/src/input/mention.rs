@@ -270,7 +270,6 @@ impl App {
 }
 
 fn trailing_at_token(text: &str) -> Option<&str> {
-    let last_ws = text.rfind(char::is_whitespace).map(|i| i + 1).unwrap_or(0);
-    let tail = &text[last_ws..];
+    let tail = text.rsplit(char::is_whitespace).next().unwrap_or(text);
     tail.strip_prefix('@')
 }

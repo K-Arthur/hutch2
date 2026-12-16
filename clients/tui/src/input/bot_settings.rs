@@ -139,17 +139,15 @@ impl App {
                 self.overlay = Overlay::None;
                 return;
             }
-            KeyCode::Tab | KeyCode::BackTab => field = (field + 1) % 3,
-            KeyCode::Down if field == 2 => {
+            KeyCode::Tab => field = (field + 1) % 3,
+            KeyCode::BackTab => field = (field + 2) % 3,
+            KeyCode::Down | KeyCode::Char(' ') if field == 2 => {
                 face_index = (face_index + 1) % RESIDENT_FACES.len();
             }
             KeyCode::Up if field == 2 => {
                 face_index = face_index
                     .checked_sub(1)
                     .unwrap_or(RESIDENT_FACES.len() - 1);
-            }
-            KeyCode::Char(' ') if field == 2 => {
-                face_index = (face_index + 1) % RESIDENT_FACES.len();
             }
             KeyCode::Enter => {
                 self.submit_new_bot(name, role, face_index);

@@ -64,6 +64,7 @@ impl App {
         }
         self.active_chat_id = chat.id.clone();
         self.active_bot_id = chat.bot_id.clone();
+        self.work.t6.reset_question_ui();
         self.overlay = Overlay::None;
         self.notice = None;
         self.screen = Screen::Chat;

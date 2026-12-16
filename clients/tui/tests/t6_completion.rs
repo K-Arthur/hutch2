@@ -278,3 +278,33 @@ fn edge_cases_offline_and_daily_cap_recovery() {
     press(&mut app, KeyCode::Char('e'));
     assert!(matches!(app.overlay, Overlay::Spend { form: Some(_), .. }));
 }
+
+#[test]
+fn utf8_mention_themes_filter_reset_and_new_bot_backtab_regressions() {
+    let (mut app, _rx) = wired(keyboard_app());
+    app.open_chat("main");
+    app.handle_input(hutch_tui::events::InputEvent::Paste(
+        "hi\u{00A0}@Sco".into(),
+    ));
+    let state = app.active_mention().expect("utf8 mention");
+    assert_eq!(state.bots.len(), 1);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.composer, "hi\u{00A0}@Scout ");
+
+    app.open_themes();
+    press(&mut app, KeyCode::Char('/'));
+    type_text(&mut app, "nord");
+    assert!(app.work.t6.themes_filtering);
+    press(&mut app, KeyCode::Enter);
+    assert!(!app.work.t6.themes_filtering);
+    assert!(app.work.t6.themes_filter.is_empty());
+    press(&mut app, KeyCode::Char('/'));
+    type_text(&mut app, "drac");
+    app.open_themes();
+    assert!(!app.work.t6.themes_filtering);
+    assert!(app.work.t6.themes_filter.is_empty());
+
+    app.open_new_bot_overlay();
+    press(&mut app, KeyCode::BackTab);
+    assert!(matches!(app.overlay, Overlay::NewBot { field: 2, .. }));
+}
