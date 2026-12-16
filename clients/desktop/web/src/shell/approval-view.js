@@ -35,7 +35,7 @@ function previewText(card) {
   return preview;
 }
 
-export function approvalCardHtml(card, notice = "", focused = false, practice = false) {
+export function approvalCardHtml(card, notice = "", focused = false, practice = false, privateRun = false) {
   const why = card.why || {};
   const consequence = card.consequence || {};
   const cost = card.cost || {};
@@ -76,7 +76,7 @@ export function approvalCardHtml(card, notice = "", focused = false, practice = 
       recommendation="${escapeHtml(recommendationValue)}"
       reason="${escapeHtml(recommendation.reason || "")}"
       state="${escapeHtml(state)}"
-      details="expanded"${practice ? " practice" : ""}${notice ? ` notice="${escapeHtml(notice)}"` : ""}
+      details="expanded"${practice ? " practice" : ""}${privateRun || card.private ? " private-chat" : ""}${notice ? ` notice="${escapeHtml(notice)}"` : ""}
     ></hutch-approval-card>
   </div>`;
 }

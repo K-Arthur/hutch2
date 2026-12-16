@@ -51,7 +51,44 @@ function commandOf(input) {
   return input.command || input.url || input.path || "";
 }
 
-export function buildTimeline({ prompt, records, toolCalls, terminal, waiting }) {
+function rawToolUpdate(update, items, tools) {
+  const id = update.toolCallId || update.tool_call_id || "";
+  if (!id) return;
+  let tool = tools.get(id);
+  if (!tool) {
+    tool = {
+      kind: "tool",
+      id,
+      name: update.name || update.title || "tool",
+      args: update.rawInput || {},
+      command: commandOf(update.rawInput),
+      output: "",
+      status: "proposed",
+      approval: "",
+    };
+    tools.set(id, tool);
+    items.push(tool);
+  }
+  if (update.name) tool.name = update.name;
+  if (update.rawInput) {
+    tool.args = update.rawInput;
+    tool.command = commandOf(update.rawInput);
+  }
+  const status = String(update.status || "");
+  if (status === "pending") tool.status = "waiting";
+  else if (status === "in_progress") tool.status = "running";
+  else if (status === "completed") tool.status = "executed";
+  else if (status === "failed") tool.status = "failed";
+  if (update.rawOutput) tool.output = String(update.rawOutput);
+  if (!tool.output && Array.isArray(update.content)) {
+    tool.output = update.content
+      .map((item) => item?.content?.text || "")
+      .filter(Boolean)
+      .join("\n");
+  }
+}
+
+export function buildTimeline({ prompt, records, toolCalls, terminal, waiting, rawOnly = false }) {
   const items = [{ kind: "user", text: prompt || "" }];
   let assistant = null;
   const open = () => {
@@ -79,6 +116,12 @@ export function buildTimeline({ prompt, records, toolCalls, terminal, waiting })
           event: "turn-cancelled",
           text: "Turn cancelled. The engine stopped this turn at your request.",
         });
+      } else if (
+        rawOnly &&
+        (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update")
+      ) {
+        close();
+        rawToolUpdate(update, items, tools);
       }
       continue;
     }

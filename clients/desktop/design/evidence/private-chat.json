@@ -1,0 +1,564 @@
+{
+  "date": "2026-12-16 14:24:30 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401600 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "scope": {
+    "app_data": "/tmp/hutch-s211-1969705-1797456270061/app-data",
+    "workspace": "/tmp/hutch-s211-1969705-1797456270061/workspace",
+    "provider": "proofcloud (fixture OpenAI-compatible upstream through the daemon proxy)",
+    "local_provider": "ollama (explicit model choice, no real Ollama call)",
+    "screenshots": "clients/desktop/design/evidence/private-chat"
+  },
+  "main": {
+    "steps": [
+      "the Private switch on New chat flipped on",
+      "New chat opened the private screen with its dashed outline and label",
+      "private_model_required blocked sending and offered the picker; no saved run started",
+      "screenshot captured: empty",
+      "choosing the cloud model fetched GET /v1/private/model and showed the provider warning before send",
+      "screenshot captured: warning",
+      "screenshot captured: compact",
+      "switching to the local model re-ran the preview, removed the warning and said why it is fully private",
+      "screenshot captured: local",
+      "changing the model mid-chat re-ran the preview and showed the warning again",
+      "the private run streamed live text and kept the label and dashed outline",
+      "screenshot captured: streaming",
+      "private run parked private-approval-1797456281136-2; the existing card rendered with approve class refused as itself",
+      "screenshot captured: approval",
+      "while parked: global approvals, brief, Feed, Activity, runs and search excluded the private run",
+      "approve class refusal shows private_approval_class_not_supported and the standing-rule reason, pending kept",
+      "screenshot captured: refused",
+      "approve once ran the private run to completion; the live transcript and label stayed visible",
+      "screenshot captured: finished",
+      "closed: notice shown, chat list and history unchanged, search/brief/Feed/spend clean"
+    ],
+    "details": {
+      "approval_id": "private-approval-1797456281136-2",
+      "close": {
+        "chats_count": 8,
+        "notice": "Private chat closed. The conversation was discarded and nothing was saved. Only its cost record remains as budget ticks with no content; the spend dashboard shows no private figure in this build.",
+        "spend_totals": {
+          "cost_records": 0,
+          "limit_usd": null,
+          "priced_tokens": 0,
+          "pricing_available": false,
+          "remaining_usd": null,
+          "scope": "total",
+          "scope_id": "all",
+          "spent_usd": null,
+          "unpriced_records": 0,
+          "unpriced_tokens": 0
+        }
+      },
+      "model_preview": {
+        "cloud": "Proof Cloud",
+        "initial": "private_model_required",
+        "local": "fully private"
+      },
+      "run_id": "private-1797456278527-1",
+      "screenshots": [
+        "empty",
+        "warning",
+        "compact",
+        "local",
+        "streaming",
+        "approval",
+        "refused",
+        "finished"
+      ]
+    },
+    "screenshots": [
+      {
+        "name": "empty",
+        "path": "clients/desktop/design/evidence/private-chat/empty.png",
+        "bytes": 132534
+      },
+      {
+        "name": "warning",
+        "path": "clients/desktop/design/evidence/private-chat/warning.png",
+        "bytes": 147667
+      },
+      {
+        "name": "compact",
+        "path": "clients/desktop/design/evidence/private-chat/compact.png",
+        "bytes": 116806
+      },
+      {
+        "name": "local",
+        "path": "clients/desktop/design/evidence/private-chat/local.png",
+        "bytes": 135951
+      },
+      {
+        "name": "streaming",
+        "path": "clients/desktop/design/evidence/private-chat/streaming.png",
+        "bytes": 131489
+      },
+      {
+        "name": "approval",
+        "path": "clients/desktop/design/evidence/private-chat/approval.png",
+        "bytes": 141368
+      },
+      {
+        "name": "refused",
+        "path": "clients/desktop/design/evidence/private-chat/refused.png",
+        "bytes": 164294
+      },
+      {
+        "name": "finished",
+        "path": "clients/desktop/design/evidence/private-chat/finished.png",
+        "bytes": 147644
+      }
+    ],
+    "mock_upstream_calls": 1,
+    "transcript": {
+      "record": {
+        "event_id": "evt-000003",
+        "schema_version": "1.2.0",
+        "store_seq": 3,
+        "run_id": "private-1797456278527-1",
+        "run_seq": 1,
+        "session_id": null,
+        "type": "budget.tick",
+        "occurred_at": "2026-12-16T21:24:38Z",
+        "recorded_at": "2026-12-16T21:24:38Z",
+        "source": {
+          "kind": "provider",
+          "ref": "proofcloud",
+          "seq": 1,
+          "direction": "in"
+        },
+        "payload": {
+          "cost": {
+            "cost_id": "cost-private-1797456278527-1-private-1",
+            "basis": "hutch_computed",
+            "generation_id": "chatcmpl-s211",
+            "serving_endpoint": "http://127.0.0.1:32917/v1",
+            "model": "proof-model",
+            "provider": "proofcloud",
+            "input_tokens": 100,
+            "output_tokens": 50,
+            "cached_input_tokens": 0,
+            "total_tokens": 150,
+            "priced_tokens": 150,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "unit_prices": {
+              "prompt": 1e-06,
+              "completion": 2e-06,
+              "cache_read": 0
+            },
+            "computed_usd": 0.0002,
+            "provider_cost_usd": null,
+            "reconciliation": "pending"
+          },
+          "run_total_usd": 0.0002,
+          "session_total_usd": 0.0002,
+          "bot_id": "hutch"
+        }
+      },
+      "expected_usd": 0.0002,
+      "private_records": 1
+    },
+    "rollup": {
+      "bot": {
+        "scope": "bot",
+        "scope_id": "hutch",
+        "limit_usd": null,
+        "spent_usd": 0.0002,
+        "remaining_usd": null,
+        "priced_tokens": 150,
+        "unpriced_tokens": 0,
+        "pricing_available": true,
+        "entries": [
+          {
+            "generation_id": "chatcmpl-s211",
+            "serving_endpoint": "http://127.0.0.1:32917/v1",
+            "model": "proof-model",
+            "input_tokens": 100,
+            "output_tokens": 50,
+            "cached_input_tokens": 0,
+            "computed_usd": 0.0002,
+            "provider_cost_usd": null,
+            "pricing_available": true,
+            "reconciliation": "pending"
+          }
+        ]
+      },
+      "day_spent_usd": 0.0002
+    }
+  },
+  "reload": {
+    "source": {
+      "approval_id": "private-approval-1797456292505-4",
+      "prompt": "S211_PRIVATE private salary question",
+      "run_id": "private-1797456289985-3"
+    },
+    "reload": {
+      "restored_approval": false,
+      "restored_run": false,
+      "screenshots": [
+        "reload-empty"
+      ]
+    },
+    "screenshot": {
+      "name": "reload-empty",
+      "path": "clients/desktop/design/evidence/private-chat/reload-empty.png",
+      "bytes": 132534
+    },
+    "daemon_live_before_reload": {
+      "state": "waiting_approval",
+      "approval": "private-approval-1797456292505-4"
+    }
+  },
+  "unavailable": {
+    "steps": [
+      "preview failure blocked sending with the channel error shown",
+      "screenshot captured: unavailable"
+    ],
+    "details": {
+      "error_code": "channel_unavailable",
+      "screenshots": [
+        "unavailable"
+      ]
+    },
+    "screenshot": {
+      "name": "unavailable",
+      "path": "clients/desktop/design/evidence/private-chat/unavailable.png",
+      "bytes": 538107
+    }
+  },
+  "survivors": [],
+  "assertions": [
+    {
+      "passed": true,
+      "message": "private-chat selftest passed: {'approval_id': 'private-approval-1797456281136-2', 'close': {'chats_count': 8, 'notice': 'Private chat closed. The conversation was discarded and nothing was saved. Only its cost record remains as budget ticks with no content; the spend dashboard shows no private figure in this build.', 'spend_totals': {'cost_records': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'total', 'scope_id': 'all', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}}, 'model_preview': {'cloud': 'Proof Cloud', 'initial': 'private_model_required', 'local': 'fully private'}, 'run_id': 'private-1797456278527-1', 'screenshots': ['empty', 'warning', 'compact', 'local', 'streaming', 'approval', 'refused', 'finished']} steps=['the Private switch on New chat flipped on', 'New chat opened the private screen with its dashed outline and label', 'private_model_required blocked sending and offered the picker; no saved run started', 'screenshot captured: empty', 'choosing the cloud model fetched GET /v1/private/model and showed the provider warning before send', 'screenshot captured: warning', 'screenshot captured: compact', 'switching to the local model re-ran the preview, removed the warning and said why it is fully private', 'screenshot captured: local', 'changing the model mid-chat re-ran the preview and showed the warning again', 'the private run streamed live text and kept the label and dashed outline', 'screenshot captured: streaming', 'private run parked private-approval-1797456281136-2; the existing card rendered with approve class refused as itself', 'screenshot captured: approval', 'while parked: global approvals, brief, Feed, Activity, runs and search excluded the private run', 'approve class refusal shows private_approval_class_not_supported and the standing-rule reason, pending kept', 'screenshot captured: refused', 'approve once ran the private run to completion; the live transcript and label stayed visible', 'screenshot captured: finished', 'closed: notice shown, chat list and history unchanged, search/brief/Feed/spend clean']"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for empty"
+    },
+    {
+      "passed": true,
+      "message": "screenshot empty.png exists"
+    },
+    {
+      "passed": true,
+      "message": "empty.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "empty.png has visible content (132534 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for warning"
+    },
+    {
+      "passed": true,
+      "message": "screenshot warning.png exists"
+    },
+    {
+      "passed": true,
+      "message": "warning.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "warning.png has visible content (147667 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for compact"
+    },
+    {
+      "passed": true,
+      "message": "screenshot compact.png exists"
+    },
+    {
+      "passed": true,
+      "message": "compact.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "compact.png has visible content (116806 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for local"
+    },
+    {
+      "passed": true,
+      "message": "screenshot local.png exists"
+    },
+    {
+      "passed": true,
+      "message": "local.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "local.png has visible content (135951 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for streaming"
+    },
+    {
+      "passed": true,
+      "message": "screenshot streaming.png exists"
+    },
+    {
+      "passed": true,
+      "message": "streaming.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "streaming.png has visible content (131489 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for approval"
+    },
+    {
+      "passed": true,
+      "message": "screenshot approval.png exists"
+    },
+    {
+      "passed": true,
+      "message": "approval.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "approval.png has visible content (141368 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for refused"
+    },
+    {
+      "passed": true,
+      "message": "screenshot refused.png exists"
+    },
+    {
+      "passed": true,
+      "message": "refused.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "refused.png has visible content (164294 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for finished"
+    },
+    {
+      "passed": true,
+      "message": "screenshot finished.png exists"
+    },
+    {
+      "passed": true,
+      "message": "finished.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "finished.png has visible content (147644 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "the private run invoked the daemon provider proxy"
+    },
+    {
+      "passed": true,
+      "message": "closed private run never appears in /v1/runs"
+    },
+    {
+      "passed": true,
+      "message": "closed private approval no longer exists"
+    },
+    {
+      "passed": true,
+      "message": "one private record persisted (got 1)"
+    },
+    {
+      "passed": true,
+      "message": "the private record is a budget.tick"
+    },
+    {
+      "passed": true,
+      "message": "private tick names the bot: hutch"
+    },
+    {
+      "passed": true,
+      "message": "private tick carries priced cost: {'cost_id': 'cost-private-1797456278527-1-private-1', 'basis': 'hutch_computed', 'generation_id': 'chatcmpl-s211', 'serving_endpoint': 'http://127.0.0.1:32917/v1', 'model': 'proof-model', 'provider': 'proofcloud', 'input_tokens': 100, 'output_tokens': 50, 'cached_input_tokens': 0, 'total_tokens': 150, 'priced_tokens': 150, 'unpriced_tokens': 0, 'pricing_available': True, 'unit_prices': {'prompt': 1e-06, 'completion': 2e-06, 'cache_read': 0}, 'computed_usd': 0.0002, 'provider_cost_usd': None, 'reconciliation': 'pending'}"
+    },
+    {
+      "passed": true,
+      "message": "private tick has no prompt field"
+    },
+    {
+      "passed": true,
+      "message": "private tick has no content field"
+    },
+    {
+      "passed": true,
+      "message": "private tick has no summary field"
+    },
+    {
+      "passed": true,
+      "message": "private tick has no target field"
+    },
+    {
+      "passed": true,
+      "message": "private tick has no command field"
+    },
+    {
+      "passed": true,
+      "message": "private tick has no approval_id field"
+    },
+    {
+      "passed": true,
+      "message": "private tick has no response field"
+    },
+    {
+      "passed": true,
+      "message": "private tick contains no private 'S211_PRIVATE private salary question'"
+    },
+    {
+      "passed": true,
+      "message": "private tick contains no private 'S211-PRIVATE stream one'"
+    },
+    {
+      "passed": true,
+      "message": "private tick contains no private 'S211-PRIVATE stream two'"
+    },
+    {
+      "passed": true,
+      "message": "private tick contains no private 'S211-PRIVATE-REPLY'"
+    },
+    {
+      "passed": true,
+      "message": "private tick contains no private 'private-secret.txt'"
+    },
+    {
+      "passed": true,
+      "message": "private tick contains no private 'private-approval-1797456281136-2'"
+    },
+    {
+      "passed": true,
+      "message": "transcript store contains no private 'S211_PRIVATE private salary question'"
+    },
+    {
+      "passed": true,
+      "message": "transcript store contains no private 'S211-PRIVATE stream one'"
+    },
+    {
+      "passed": true,
+      "message": "transcript store contains no private 'S211-PRIVATE stream two'"
+    },
+    {
+      "passed": true,
+      "message": "transcript store contains no private 'S211-PRIVATE-REPLY'"
+    },
+    {
+      "passed": true,
+      "message": "transcript store contains no private 'private-secret.txt'"
+    },
+    {
+      "passed": true,
+      "message": "engine log contains no private 'S211_PRIVATE private salary question'"
+    },
+    {
+      "passed": true,
+      "message": "engine log contains no private 'S211-PRIVATE-REPLY'"
+    },
+    {
+      "passed": true,
+      "message": "daemon bot rollup includes the private cost tick"
+    },
+    {
+      "passed": true,
+      "message": "daemon day rollup includes only the private cost tick"
+    },
+    {
+      "passed": true,
+      "message": "daemon rollups carry no private content"
+    },
+    {
+      "passed": true,
+      "message": "private-reload-source selftest passed: {'approval_id': 'private-approval-1797456292505-4', 'prompt': 'S211_PRIVATE private salary question', 'run_id': 'private-1797456289985-3'}"
+    },
+    {
+      "passed": true,
+      "message": "the daemon still holds the live private run before reload"
+    },
+    {
+      "passed": true,
+      "message": "the daemon still holds the pending private approval before reload"
+    },
+    {
+      "passed": true,
+      "message": "private-reload selftest passed: {'restored_approval': False, 'restored_run': False, 'screenshots': ['reload-empty']}"
+    },
+    {
+      "passed": true,
+      "message": "reload restored no private run or approval"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for reload-empty"
+    },
+    {
+      "passed": true,
+      "message": "screenshot reload-empty.png exists"
+    },
+    {
+      "passed": true,
+      "message": "reload-empty.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "reload-empty.png has visible content (132534 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "the reload left the live daemon memory intact but unread by the new shell"
+    },
+    {
+      "passed": true,
+      "message": "cancel of the reload run answered 202"
+    },
+    {
+      "passed": true,
+      "message": "the reload-source private run ended after cancel"
+    },
+    {
+      "passed": true,
+      "message": "private-unavailable selftest passed: {'error_code': 'channel_unavailable', 'screenshots': ['unavailable']}"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for unavailable"
+    },
+    {
+      "passed": true,
+      "message": "screenshot unavailable.png exists"
+    },
+    {
+      "passed": true,
+      "message": "unavailable.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "unavailable.png has visible content (538107 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "no daemon, engine or shell process is left running: []"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ mod batching;
 mod card;
 mod consequence;
 mod cost;
+mod private_approval_card;
 mod recommend;
 mod records;
 mod regret;
@@ -19,6 +20,11 @@ use crate::AppState;
 use crate::commands_run::client_wait;
 
 const DECISION_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Builds one private approval card from live in-memory approval data.
+pub(crate) fn private_card(approval: &Value, detail: Option<&Value>) -> Value {
+    private_approval_card::build(approval, detail)
+}
 
 #[tauri::command]
 pub fn approvals_view(practice: Option<bool>, state: State<'_, AppState>) -> Result<Value, String> {

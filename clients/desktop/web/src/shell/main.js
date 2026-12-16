@@ -16,6 +16,7 @@ import {
 } from "./presence.js";
 import { escapeHtml } from "./util.js";
 import { setupBanner } from "./setup-banner.js";
+import { chatWith, newChat, openPrivateChat, togglePrivateNew } from "./new-chat-action.js";
 
 const state = {
   info: null,
@@ -32,6 +33,7 @@ const state = {
   presence: null,
   approvalNotices: {},
   settingsUi: { busy: {}, testResults: {}, notices: {} },
+  privateNewChat: false,
   onboardingUi: {
     step: null,
     path: "key",
@@ -172,28 +174,6 @@ function toggleFold() {
   refreshTopbar();
 }
 
-async function newChat() {
-  try {
-    const chat = await api.createChat("hutch");
-    state.chats = await api.listChats();
-    refreshSidebar();
-    navigate(chat.href);
-  } catch (error) {
-    showError(error);
-  }
-}
-
-async function chatWith(assistantId) {
-  try {
-    const chat = await api.createChat(assistantId);
-    state.chats = await api.listChats();
-    refreshSidebar();
-    navigate(chat.href);
-  } catch (error) {
-    showError(error);
-  }
-}
-
 function applyDaemon(view) {
   state.daemon = view;
   document.querySelectorAll("[data-engine-badge]").forEach((badge) => {
@@ -231,11 +211,14 @@ function bindGlobalClicks() {
     const node = event.composedPath().find((item) => item?.dataset?.action);
     if (!node) return;
     const action = node.dataset.action;
+    const ctx = { state, api, refreshSidebar, navigate, showError };
     if (action === "search") navigate("#/search");
-    else if (action === "new-chat") newChat();
+    else if (action === "new-chat") newChat(ctx);
+    else if (action === "new-private-chat") openPrivateChat(state, refreshSidebar, navigate);
+    else if (action === "toggle-private-new") togglePrivateNew(state, refreshSidebar);
     else if (action === "settings") navigate("#/settings");
     else if (action === "fold") toggleFold();
-    else if (action === "chat-with") chatWith(node.dataset.assistantId);
+    else if (action === "chat-with") chatWith(ctx, node.dataset.assistantId);
     else if (action === "why-engine") {
       const dialog = main()?.querySelector("[data-engine-dialog]");
       if (dialog?.showModal) dialog.showModal();
@@ -261,7 +244,7 @@ function bindKeyboard() {
     }
     if (key.toLowerCase() === "n") {
       event.preventDefault();
-      newChat();
+      newChat({ state, api, refreshSidebar, navigate, showError });
       return;
     }
     if (key === "\\") {
@@ -368,7 +351,12 @@ async function boot() {
   api.onDaemon((view) => applyDaemon(view)).catch((error) => showError(error));
   api.onRunRecord((record) => runView.onRecord(record)).catch((error) => showError(error));
   api.onRunState((state) => runView.onState(state)).catch((error) => showError(error));
-  api.onRunError((error) => runView.onError(error)).catch((error) => showError(error));
+  api
+    .onRunError((error) => {
+      if (state.route.name === "private") return;
+      runView.onError(error);
+    })
+    .catch((error) => showError(error));
   api
     .onPresence((payload) => applySnapshot(payload))
     .catch((error) => showError(error));

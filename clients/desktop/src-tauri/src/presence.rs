@@ -60,7 +60,15 @@ fn unavailable(reason: impl Into<String>) -> Value {
 
 fn snapshot(client: &DaemonClient) -> Result<Value, String> {
     let mut runs = client.get("/v1/runs?limit=200", SNAPSHOT_TIMEOUT)?;
-    let approvals = client.get("/v1/approvals?state=pending", SNAPSHOT_TIMEOUT)?;
+    let mut approvals = client.get("/v1/approvals?state=pending", SNAPSHOT_TIMEOUT)?;
+    if let Some(list) = approvals.as_array_mut() {
+        list.retain(|approval| {
+            !approval
+                .get("run_id")
+                .and_then(Value::as_str)
+                .is_some_and(|run_id| run_id.starts_with("private-"))
+        });
+    }
     add_approval_runs(client, &mut runs, &approvals);
     Ok(json!({
         "available": true,

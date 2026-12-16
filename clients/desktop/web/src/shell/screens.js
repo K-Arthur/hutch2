@@ -16,6 +16,8 @@ import { renderOnboarding } from "./views/onboarding.js";
 import { renderBriefSource } from "./views/brief-source.js";
 import { renderGallery } from "./views/gallery.js";
 import { renderNotFound } from "./views/not-found.js";
+import { consumePrivateNotice } from "./private-notice.js";
+import "./private-chat.js";
 
 async function loadBrief(api) {
   try {
@@ -46,13 +48,14 @@ export async function loadScreen(route, state, api) {
   switch (route.name) {
     case "chat": {
       const chat = await api.getChat(route.id);
+      const privateNotice = consumePrivateNotice();
       const needsApprovals = route.id === "main" || Boolean(chat.task);
       const briefRequest = route.id === "main" ? loadBrief(api) : Promise.resolve(null);
       const approvalsRequest = needsApprovals ? loadApprovals(api) : Promise.resolve(null);
       const [approvals, brief] = await Promise.all([approvalsRequest, briefRequest]);
       const notices = state.approvalNotices || {};
       return {
-        data: { chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices, brief },
+        data: { chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices, brief, privateNotice },
         html: renderChat({
           chat,
           chats: state.chats,
@@ -60,9 +63,12 @@ export async function loadScreen(route, state, api) {
           approvals,
           approvalNotices: notices,
           brief,
+          privateNotice,
         }),
       };
     }
+    case "private":
+      return { data: { route: route.name }, html: "<hutch-private-chat data-private-route></hutch-private-chat>" };
     case "feed": {
       const [feed, approvals] = await Promise.all([api.feed(), loadApprovals(api)]);
       return { data: { feed, approvals }, html: renderFeed(feed, approvals) };
