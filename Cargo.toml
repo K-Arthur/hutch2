@@ -5,6 +5,7 @@ members = [
     "policy",
     "clients/desktop/src-tauri",
     "clients/mobile/src-tauri",
+    "clients/mobile/src-tauri/plugins/hutch-push",
     "clients/tui",
 ]
 

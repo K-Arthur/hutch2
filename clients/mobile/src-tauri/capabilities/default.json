@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Minimum permissions for the Hutch push proof test screen.",
   "windows": ["main"],
-  "permissions": ["core:default", "notifications:default"]
+  "permissions": ["core:default"]
 }

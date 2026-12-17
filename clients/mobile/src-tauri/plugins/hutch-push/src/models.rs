@@ -1,0 +1,98 @@
+//! Wire shapes shared with the Android push bridge.
+//!
+//! Field names are camelCase on the wire because the Kotlin `@InvokeArg`
+//! classes declare camelCase properties. The channel token travels from the
+//! webview into Android storage; the FCM token travels the other way and is
+//! held in Rust state, never returned to the webview.
+
+use serde::{Deserialize, Serialize};
+
+/// The loopback transport and bearer credential the action receiver uses.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigureRequest {
+    pub base_url: String,
+    pub channel_token: String,
+}
+
+/// Whether the bridge stored the transport and whether the system will post.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigureResponse {
+    pub configured: bool,
+    pub notifications_enabled: bool,
+}
+
+/// The FCM registration token, consumed by the Rust app layer only.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RegisterPushResponse {
+    pub token: String,
+}
+
+/// An approval notification posted by the native side.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowApprovalRequest {
+    pub approval_id: String,
+    pub title: String,
+    pub body: String,
+    pub action_class: String,
+    pub summary: String,
+    pub expires_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct ShowApprovalResponse {
+    pub shown: bool,
+}
+
+/// The last native action outcome, already redacted for display.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct LastActionResult {
+    pub result: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_use_the_android_camel_case_keys() {
+        let value = serde_json::to_value(ConfigureRequest {
+            base_url: "http://127.0.0.1:8787".to_string(),
+            channel_token: "channel-token".to_string(),
+        })
+        .expect("configure request json");
+        assert_eq!(value["baseUrl"], "http://127.0.0.1:8787");
+        assert_eq!(value["channelToken"], "channel-token");
+        assert!(value.get("base_url").is_none());
+        assert!(value.get("channel_token").is_none());
+
+        let value = serde_json::to_value(ShowApprovalRequest {
+            approval_id: "approval-1".to_string(),
+            title: "title".to_string(),
+            body: "body".to_string(),
+            action_class: "shell".to_string(),
+            summary: "summary".to_string(),
+            expires_at: "2026-12-16T12:00:00Z".to_string(),
+        })
+        .expect("show request json");
+        assert_eq!(value["approvalId"], "approval-1");
+        assert_eq!(value["actionClass"], "shell");
+        assert_eq!(value["expiresAt"], "2026-12-16T12:00:00Z");
+    }
+
+    #[test]
+    fn responses_read_the_kotlin_keys() {
+        let configured: ConfigureResponse =
+            serde_json::from_str(r#"{"configured":true,"notificationsEnabled":false}"#)
+                .expect("configure response");
+        assert!(configured.configured);
+        assert!(!configured.notifications_enabled);
+
+        let last: LastActionResult =
+            serde_json::from_str(r#"{"result":null}"#).expect("last result");
+        assert_eq!(last.result, None);
+    }
+}

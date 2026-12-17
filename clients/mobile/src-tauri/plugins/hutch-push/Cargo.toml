@@ -1,0 +1,21 @@
+[package]
+name = "hutch-push"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+links = "tauri-plugin-hutch-push"
+build = "build.rs"
+
+[lib]
+name = "hutch_push"
+path = "src/lib.rs"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

@@ -1,0 +1,71 @@
+# hutch-push
+
+The first-party native push bridge for the Hutch Android proof app. Android
+owns FCM receipt, notification display and the lock-screen action receiver; the
+Rust layer in `src/` exposes those to the app's commands.
+
+This is not a third-party dependency: it is code in this repository, built into
+the proof app through Tauri's mobile plugin mechanism.
+
+## Layout
+
+- `src/` — the Rust plugin: `init()` registers the Android plugin class and
+  manages the handle; `configure`, `register_push`, `show_approval` and
+  `last_action_result` call into it. On non-Android hosts every call returns an
+  error so the workspace still builds on the desktop.
+- `android/` — the Gradle library module: the plugin class, the FCM service,
+  the action receiver, the notification builder, the loopback decision client
+  and the transport storage.
+- `ios/` — empty of code; `ios/README.md` records the APNs counterpart
+  contract for when a Mac is available.
+
+## How the generated project keeps it
+
+`build.rs` emits `cargo:android_library_path=<repo>/android` for Android
+targets. `tauri-build` in the app crate turns that (through the
+`tauri-plugin-hutch-push` Cargo `links` key) into `tauri.settings.gradle` and
+`tauri.build.gradle.kts` inside `src-tauri/gen/android/`, so `cargo tauri android
+init` regenerates the project with this module included. Nothing is hand-edited
+in the generated tree.
+
+## The action path
+
+1. `HutchFirebaseMessagingService` receives FCM messages in any app state.
+2. `ApprovalNotifications` posts the approval with Approve and Deny actions.
+   Each action is an explicit broadcast `PendingIntent` to
+   `ApprovalActionReceiver`; no action launches an activity, so a secure lock
+   screen does not force an unlock first.
+3. The receiver runs the decision on a background executor under
+   `goAsync()`: `POST /v1/approvals/<id>/decision` over the adb-reverse
+   loopback, with `X-Hutch-Client: android`, the channel token and a fresh
+   idempotency key.
+4. The redacted outcome is kept for the proof screen; the notification is
+   cancelled once the daemon answers.
+
+Transport configuration (base URL and channel token) is written to
+app-private SharedPreferences by the proof screen's "Arm bridge" button. This
+is proof scaffolding: S3.2 pairing replaces it with a real device credential.
+
+## Payload requirement
+
+The daemon sends data-only FCM messages (`data` plus
+`android.priority=high`). A message that also has a `notification` block is
+displayed by the FCM SDK when the app is backgrounded or killed, and
+`onMessageReceived` is not called, so no actions can be attached. The daemon
+change landed under the widened S3.1b scope; see
+`clients/mobile/S3.1b-STATE-BACK.md`.
+
+## Verification
+
+Host-side: `cargo check -p hutch-push`, `cargo test -p hutch-push` and
+`./scripts/check.sh`. The Kotlin compiles only in the generated Android project:
+
+```sh
+cd clients/mobile/src-tauri
+cargo tauri android init
+cd gen/android
+./gradlew :tauri-plugin-hutch-push:compileDebugKotlin
+```
+
+The live lock-screen proof needs the Samsung A36, Kevin's taps, the running
+daemon with an engine, FCM credentials and the data-only payload above.

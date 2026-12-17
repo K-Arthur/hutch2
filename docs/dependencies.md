@@ -25,14 +25,13 @@ None. The S1.1 scaffold has no third-party dependencies.
   total is 5. `serde` and `serde_json` are reused from the declaration above
   for C1 JSON, with no additional dependency count.
 
-## Mobile push proof (S3.1)
+## Mobile push proof (S3.1 / S3.1b)
 
-- `tauri-plugin-notifications` 0.5.0-rc.18 (`default-features = false`,
-  feature `push-notifications`) — FCM registration, device-token events and
-  local notification action APIs for the Android proof app. It replaces a
-  hand-written native push bridge, which is the S3.1b fallback if this plugin
-  cannot meet the on-device action proof. Its transitive tree is its own
-  (notify-rust and zbus/tokio/uuid on Linux, firebase-messaging on Android,
-  plus serde/time/url); `tauri`, `tauri-build`, `serde` and `serde_json` are
-  reused from the desktop declaration with no additional count. Declared
-  total is 6.
+- `tauri`, `tauri-build`, `serde` and `serde_json` are reused from the desktop
+  declaration with no additional count.
+- `tauri-plugin-notifications` 0.5.0-rc.18 was removed by S3.1b: its Android
+  FCM service cannot coexist deterministically with the bridge's service (two
+  handlers for the same messaging intent), and its action intents launch the
+  app activity, which a secure lock screen turns into an unlock. The native
+  bridge (`clients/mobile/src-tauri/plugins/hutch-push`) is first-party code in
+  this repository, not a dependency. Declared total is 5.

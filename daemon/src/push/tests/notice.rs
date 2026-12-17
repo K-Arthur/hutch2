@@ -1,6 +1,6 @@
 use crate::json::{self, Json};
 
-use super::super::notice::{ApprovalNotice, CHANNEL_ID, clean};
+use super::super::notice::{ApprovalNotice, clean};
 use super::support::approval;
 
 fn assert_data_keys(data: &Json) {
@@ -31,29 +31,31 @@ fn assert_data_keys(data: &Json) {
     assert_eq!(data.get("action_deny").and_then(Json::as_str), Some("deny"));
 }
 
-fn assert_notification_fields(message: &Json, payload: &str) {
+fn assert_data_only_shape(message: &Json, payload: &str) {
     assert!(!payload.contains("SECRET-TARGET-VALUE"));
     assert!(!payload.contains("SECRET-COMMAND-TEXT"));
-    let notification = message.get("notification").expect("notification");
-    assert!(
-        notification
-            .get("title")
-            .and_then(Json::as_str)
-            .is_some_and(|title| title.contains("test-bot"))
-    );
-    let body = notification
-        .get("body")
-        .and_then(Json::as_str)
-        .expect("body");
-    assert!(body.contains("delete"));
-    assert!(body.contains("rm -f disposable.txt"));
+    assert!(message.get("notification").is_none());
     let android = message.get("android").expect("android");
+    assert_eq!(android.get("priority").and_then(Json::as_str), Some("high"));
+    assert!(android.get("notification").is_none());
+    let data = message.get("data").expect("data");
     assert_eq!(
-        android
-            .get("notification")
-            .and_then(|value| value.get("channel_id"))
-            .and_then(Json::as_str),
-        Some(CHANNEL_ID)
+        data.get("approval_id").and_then(Json::as_str),
+        Some("hutch-approval-1")
+    );
+    assert_eq!(data.get("bot_id").and_then(Json::as_str), Some("test-bot"));
+    assert_eq!(
+        data.get("action_class").and_then(Json::as_str),
+        Some("delete")
+    );
+    assert!(
+        data.get("summary")
+            .and_then(Json::as_str)
+            .is_some_and(|summary| summary.contains("rm -f disposable.txt"))
+    );
+    assert_eq!(
+        data.get("expires_at").and_then(Json::as_str),
+        Some("2026-12-16T00:30:00Z")
     );
 }
 
@@ -68,7 +70,7 @@ fn notice_carries_only_the_summary_and_action_fields() {
     let message = value.get("message").expect("message");
     let data = message.get("data").expect("data");
     assert_data_keys(data);
-    assert_notification_fields(message, &payload);
+    assert_data_only_shape(message, &payload);
 }
 
 #[test]
