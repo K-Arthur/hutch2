@@ -121,10 +121,27 @@ pub fn write_router_config(app_data: &Path, router: &RouterConfig) -> Result<Pat
     let providers = load_providers(app_data)?;
     validate_router_config(router, &providers)?;
     let path = router_path(app_data);
-    let text = format!("{}\n", router_config_to_json(router));
+    let value = with_context_management(&path, router_config_to_json(router));
+    let text = format!("{value}\n");
     paths::write_atomic(&path, &text)
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     Ok(path)
+}
+
+fn with_context_management(path: &Path, value: Json) -> Json {
+    let existing = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| json::parse(&text).ok())
+        .and_then(|old| old.get("context_management").cloned());
+    let Json::Object(mut entries) = value else {
+        return value;
+    };
+    let Some(existing) = existing else {
+        return Json::Object(entries);
+    };
+    entries.retain(|(key, _)| key != "context_management");
+    entries.push(("context_management".to_string(), existing));
+    Json::Object(entries)
 }
 
 pub fn provider_json(app_data: &Path, provider_id: &str) -> Result<Json, String> {
