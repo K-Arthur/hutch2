@@ -1,9 +1,7 @@
 import { resolvedTheme } from "./theme.js";
 import { effectiveBindings } from "./shortcuts.js";
 import { runView } from "./run-view.js";
-import { createPrivateSession } from "./private-chat.js";
 import { renderChat } from "./views/chat.js";
-import { renderPrivateChat } from "./views/private-chat.js";
 import { renderFeed } from "./views/feed.js";
 import { renderFeedEditor } from "./views/feed-editor.js";
 import { renderActivity } from "./views/activity.js";
@@ -22,6 +20,8 @@ import { renderOnboarding } from "./views/onboarding.js";
 import { renderBriefSource } from "./views/brief-source.js";
 import { renderGallery } from "./views/gallery.js";
 import { renderNotFound } from "./views/not-found.js";
+import { consumePrivateNotice } from "./private-notice.js";
+import "./private-chat.js";
 
 async function loadBrief(api) {
   try {
@@ -52,6 +52,7 @@ export async function loadScreen(route, state, api) {
   switch (route.name) {
     case "chat": {
       const chat = await api.getChat(route.id);
+      const privateNotice = consumePrivateNotice();
       const needsApprovals = route.id === "main" || Boolean(chat.task);
       const briefRequest = route.id === "main" ? loadBrief(api) : Promise.resolve(null);
       const approvalsRequest = needsApprovals ? loadApprovals(api) : Promise.resolve(null);
@@ -62,19 +63,38 @@ export async function loadScreen(route, state, api) {
       const diffReq = runId
         ? api.codingDiffGet(runId).catch(() => null)
         : Promise.resolve(null);
-      const [approvals, brief, runDetail, codingDiff] = await Promise.all([
+      const capsReq = api.capsView().catch((error) => ({
+        available: false,
+        unavailable_reason: error?.message || String(error),
+        caps: { per_run_usd: null, per_day_usd: null, per_action_class_usd: {} },
+      }));
+      const [approvals, brief, runDetail, codingDiff, capsView] = await Promise.all([
         approvalsRequest,
         briefRequest,
         detailReq,
         diffReq,
+        capsReq,
       ]);
       const notices = state.approvalNotices || {};
       const composerUi = {
         ...(state.composerUi || {}),
         runMode: state.preferences?.models?.run_mode || state.composerUi?.runMode || "hybrid",
+        capsView,
       };
+      if (state.composerUi) state.composerUi.capsView = capsView;
       return {
-        data: { chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices, brief, codingDiff, runDetail },
+        data: {
+          chat,
+          chats: state.chats,
+          daemon: state.daemon,
+          approvals,
+          approvalNotices: notices,
+          brief,
+          privateNotice,
+          codingDiff,
+          runDetail,
+          capsView,
+        },
         html: renderChat({
           chat,
           chats: state.chats,
@@ -82,34 +102,16 @@ export async function loadScreen(route, state, api) {
           approvals,
           approvalNotices: notices,
           brief,
+          privateNotice,
           codingDiff,
           runDetail,
           drawerOpen: Boolean(state.drawerOpen),
-          composerUi,
+          composerUi: { ...composerUi, capsView },
         }),
       };
     }
-    case "private": {
-      const session = (state.privateSession ||= createPrivateSession());
-      const assistant = (state.assistants || []).find((a) => a.id === session.assistantId)
-        || state.assistants?.[0]
-        || { id: "default", name: "Hutch", resident: "capsule" };
-      if (!session.modelInfo) {
-        session.modelInfo = await api
-          .privateModelCheck(assistant.id, session.modelOverride, session.providerOverride)
-          .catch(() => null);
-      }
-      return {
-        data: { session, assistant },
-        html: renderPrivateChat({
-          session,
-          assistant,
-          modelInfo: session.modelInfo,
-          runHtml: runView.htmlFor("private"),
-          daemon: state.daemon,
-        }),
-      };
-    }
+    case "private":
+      return { data: { route: route.name }, html: "<hutch-private-chat data-private-route></hutch-private-chat>" };
     case "feed": {
       const [feed, approvals] = await Promise.all([api.feed(), loadApprovals(api)]);
       return { data: { feed, approvals }, html: renderFeed(feed, approvals, state.feedUi || {}) };

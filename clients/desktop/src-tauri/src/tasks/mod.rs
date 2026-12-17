@@ -35,6 +35,67 @@ struct Collected {
     bots: BTreeMap<String, Value>,
 }
 
+pub fn run_task_view(
+    client: Option<&DaemonClient>,
+    detail: &Value,
+    app_data: &Path,
+    bots: &[Value],
+) -> Value {
+    let bot_id = records::bot_id(detail);
+    let map: BTreeMap<String, Value> = bots
+        .iter()
+        .filter_map(|bot| {
+            bot.get("id")
+                .and_then(Value::as_str)
+                .map(|id| (id.to_string(), bot.clone()))
+        })
+        .collect();
+    details::build(
+        "chat",
+        &bot_id,
+        std::slice::from_ref(detail),
+        app_data,
+        client,
+        &map,
+    )
+}
+
+pub struct TaskList {
+    pub summaries: Vec<ChatSummary>,
+    pub run_ids: std::collections::BTreeSet<String>,
+}
+
+/// Lists every scheduled, triggered and channel task chat derived from the
+/// transcript store, together with the run ids they group, so the sidebar and
+/// the main chat link cards use the same task ids the Tasks view opens.
+pub fn collect_summaries(
+    client: Option<&DaemonClient>,
+    assistants: &[Assistant],
+    _app_data: &Path,
+) -> TaskList {
+    let Some(client) = client else {
+        return TaskList {
+            summaries: Vec::new(),
+            run_ids: std::collections::BTreeSet::new(),
+        };
+    };
+    let collected = collect(client);
+    let mut run_ids = std::collections::BTreeSet::new();
+    for task in &collected.tasks {
+        for run in &task.runs {
+            if let Some(id) = run.detail.pointer("/run/id").and_then(Value::as_str) {
+                run_ids.insert(id.to_string());
+            }
+        }
+    }
+    let summaries = collected
+        .tasks
+        .iter()
+        .map(|task| summary_of(task, assistants, &collected.bots))
+        .collect();
+    TaskList { summaries, run_ids }
+}
+
 pub fn view(
     client: Option<&DaemonClient>,
     id: &str,
@@ -230,7 +291,7 @@ fn assistant_for(
         return Assistant {
             id: bot_id.to_string(),
             name: name.to_string(),
-            resident: face.to_string(),
+            resident: crate::real_bots::resident_for_face(face).to_string(),
             state: String::new(),
             status: String::new(),
             role: String::new(),

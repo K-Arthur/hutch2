@@ -2,15 +2,21 @@ import { escapeHtml as esc } from "../util.js";
 import { api } from "../state.js";
 
 const FACES = [
-  { id: "hutch", label: "Hutch" },
-  { id: "scout", label: "Scout" },
-  { id: "quill", label: "Quill" },
-  { id: "forge", label: "Forge" },
-  { id: "ledger", label: "Ledger" },
-  { id: "hearth", label: "Hearth" },
-  { id: "signal", label: "Signal" },
-  { id: "cipher", label: "Cipher" },
+  { id: "hutch", label: "Hutch", resident: "capsule" },
+  { id: "mail", label: "Mail", resident: "bean" },
+  { id: "research", label: "Research", resident: "drop" },
+  { id: "code", label: "Code", resident: "hex" },
+  { id: "money", label: "Money", resident: "shield" },
+  { id: "orb", label: "Orb", resident: "orb" },
+  { id: "pebble", label: "Pebble", resident: "pebble" },
+  { id: "triangle", label: "Triangle", resident: "triangle" },
 ];
+
+const RESIDENT_BY_FACE = Object.fromEntries(FACES.map((face) => [face.id, face.resident]));
+
+function residentForFace(face) {
+  return RESIDENT_BY_FACE[face] || face || "capsule";
+}
 
 const STARTER_CAPABILITIES = [
   { id: "workspace.read", label: "Read workspace files", desc: "Inspect docs, code, and notes in your folder" },
@@ -23,9 +29,8 @@ function facePickerHtml(selectedFace, botName) {
   return `<div class="face-picker-grid" role="radiogroup" aria-label="Choose a Colony face">${FACES.map((f) => {
     const active = selectedFace === f.id ? " is-selected" : "";
     const checked = selectedFace === f.id ? "true" : "false";
-    return `<button type="button" class="face-pick-btn${active}" role="radio" aria-checked="${checked}" data-pick-face="${esc(f.id)}">
-      <hutch-colony resident="${esc(f.id)}" name="${esc(botName || f.label)}" size="36"></hutch-colony>
-      <span>${esc(f.label)}</span>
+    return `<button type="button" class="face-pick-btn${active}" role="radio" aria-checked="${checked}" data-pick-face="${esc(f.id)}" aria-label="${esc(f.label)}" title="${esc(f.label)}">
+      <hutch-colony resident="${esc(f.resident)}" name="${esc(botName || f.label)}" size="36"></hutch-colony>
     </button>`;
   }).join("")}</div>`;
 }
@@ -36,7 +41,7 @@ export function openEditAssistantModal(bot, { onSaved }) {
   host.id = "assistant-modal-host";
   host.className = "modal-backdrop";
   const isDefault = bot.id === "default" || bot.default;
-  let face = bot.face || "hutch";
+  let face = bot.face && RESIDENT_BY_FACE[bot.face] ? bot.face : "hutch";
   let name = bot.name || (isDefault ? "Hutch" : "Assistant");
   let description = bot.description || "";
   let model = bot.model || "";
@@ -58,6 +63,7 @@ export function openEditAssistantModal(bot, { onSaved }) {
         </div>
         <label class="modal-field"><span>Name</span>
           <input type="text" data-edit-field="name" value="${esc(name)}" placeholder="Assistant name">
+          <small>Short names work best. You can type @${esc(name || "Hutch")} in any chat.</small>
         </label>
         <div class="modal-field"><span>Colony face</span>${facePickerHtml(face, name)}</div>
         <label class="modal-field"><span>What it does</span>
@@ -80,6 +86,9 @@ export function openEditAssistantModal(bot, { onSaved }) {
 
   render();
   document.body.appendChild(host);
+  host.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); host.remove(); }
+  });
   host.addEventListener("input", (e) => {
     const k = e.target?.dataset?.editField;
     if (k === "name") { name = e.target.value; host.querySelector(".assistant-preview-name").textContent = name || "Hutch"; }
@@ -123,7 +132,7 @@ export function openAddAssistantModal({ onCreated, onDescribeInChat }) {
   host.className = "modal-backdrop";
   let step = 0; // 0 = choose how, 1 = identity, 2 = what it can use, 3 = review
   let name = "";
-  let face = "scout";
+  let face = "research";
   let description = "";
   const caps = new Set(["workspace.read", "web.search"]);
   let model = "";
@@ -163,7 +172,7 @@ export function openAddAssistantModal({ onCreated, onDescribeInChat }) {
       </label>`;
     }
     return `<div class="assistant-preview-banner">
-        <hutch-colony resident="${esc(face)}" name="${esc(name || "Assistant")}" size="48"></hutch-colony>
+        <hutch-colony resident="${esc(residentForFace(face))}" name="${esc(name || "Assistant")}" size="48"></hutch-colony>
         <div>
           <div class="assistant-preview-name">${esc(name || "Untitled assistant")}</div>
           <div class="assistant-preview-role">${esc(description || "Custom workspace assistant")}</div>

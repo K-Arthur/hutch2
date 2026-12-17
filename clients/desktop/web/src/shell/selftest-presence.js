@@ -1,4 +1,4 @@
-const BOT = "hutch";
+const BOT = "default";
 const SURFACES = ["roster", "assistant-page", "chat-list"];
 const DELAY = 50;
 const APPROVAL_PROMPT =

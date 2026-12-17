@@ -78,6 +78,19 @@ impl Approval {
         self.action_tool.starts_with("proposal.")
     }
 
+    /// A push proof approval has no backend run: it is minted by the proof
+    /// trigger only to exercise the notification and phone-decision loop, and
+    /// expires by its own TTL.
+    pub fn is_proof(&self) -> bool {
+        self.action_tool == "push.proof"
+    }
+
+    /// Approvals that are not bound to a live backend run are reconciled by
+    /// expiry only, never withdrawn because a run is missing or ended.
+    pub fn outlives_run(&self) -> bool {
+        self.is_proposal() || self.is_proof()
+    }
+
     pub fn to_json(&self) -> Json {
         let options = self
             .options

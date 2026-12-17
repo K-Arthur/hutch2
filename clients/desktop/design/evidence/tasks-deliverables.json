@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-15 15:35:11 -0700",
+  "date": "2026-12-16 18:34:07 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
     "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
-    "memory": "24401600 kB",
+    "memory": "24401588 kB",
     "session": "wayland"
   },
   "binary": "/home/karthur/.cargo/bin/zeroclaw",
@@ -12,26 +12,26 @@
   "source_kind": "scheduled run through the real daemon scheduler, scripted ACP, policy gate and desktop shell",
   "selftest_steps": [
     "needs-you scheduled task task-schedule-alpha listed in Tasks",
-    "task page shows schedule and bot posture: Scheduled to run every minute (UTC). Last scheduled time: 2026-12-15T22:35:00 local.",
-    "approved hutch-approval-1797374100044-3 inside the task chat",
+    "task page shows schedule and bot posture: Scheduled to run every minute (UTC). Last scheduled time: 2026-12-17T01:34:00 local.",
+    "approved hutch-approval-1797471240022-3 inside the task chat (runs: run-1797471240017-1)",
     "the state change decided in the chat showed in Tasks with no second edit",
     "scheduled task names its rule: A standing rule allowed this run to run commands without asking again: you allowed it for up to 100 uses, until 1 Jan 2027 (used 1 of 100 so far).",
-    "action log covers 13 records",
-    "deliverable draft-run-1797374100024-1 opens with its prompt and 2 sources",
+    "action log covers 15 records",
+    "deliverable draft-run-1797471240017-1 opens with its prompt and 2 sources",
     "attaching floor-plan.png outside the Hutch folder asked first",
     "Not this one removed it and recorded nothing",
     "attaching the same outside file asked a second time",
-    "Allow this file recorded attachment-1797374107767-floor-plan-png in Files from-you",
+    "Allow this file recorded attachment-1797471244523-floor-plan-png in Files from-you",
     "the share control is present and honest: no link is made",
-    "explicit Export wrote /tmp/hutch-s210-1073636-1797374084897/exports/SCHEDULED_TASK review the overnight inbox-2.md"
+    "explicit Export wrote /tmp/hutch-s210-297044-1797471216087/exports/SCHEDULED_TASK review the overnight inbox.md"
   ],
   "task": {
     "task_id": "task-schedule-alpha",
     "before_state": "needs-you",
     "after_state": "finished",
-    "run_id": "run-1797374100024-1"
+    "run_id": "run-1797471240017-1"
   },
-  "standing_rule_id": "rule-1797374085332-1",
+  "standing_rule_id": "rule-1797471216275-1",
   "permission": {
     "bot_lines": [
       "Runs as Mail, with tools: write_file, shell, read_file."
@@ -42,14 +42,14 @@
       "Always asks you first: sending messages, deleting files.",
       "Never allowed: making payments, signing, installing software, changing settings, other actions."
     ],
-    "schedule_sentence": "Scheduled to run every minute (UTC). Last scheduled time: 2026-12-15T22:35:00 local.",
+    "schedule_sentence": "Scheduled to run every minute (UTC). Last scheduled time: 2026-12-17T01:34:00 local.",
     "standing_rule": {
-      "decision_id": "policy-decision-1797374105958-5",
+      "decision_id": "policy-decision-1797471242562-5",
       "records": [
-        13,
-        14
+        15,
+        17
       ],
-      "rule_id": "rule-1797374085332-1",
+      "rule_id": "rule-1797471216275-1",
       "sentence": "A standing rule allowed this run to run commands without asking again: you allowed it for up to 100 uses, until 1 Jan 2027 (used 1 of 100 so far)."
     }
   },
@@ -68,11 +68,13 @@
         10,
         11,
         12,
-        13
+        13,
+        14,
+        15
       ],
-      "items": 13,
-      "log_text": "run-1797374100024-1 completed 13 records 1 Run started Request req-run-1797374100024-1 2026-12-15T22:35:00Z 2 Scheduled run Scheduled for 2026-12-15T22:35:00 \u00b7 * * * * * (UTC) 2026-12-15T22:35:00Z 3 Policy decision: parked write on an allowlisted path still needs approval \u00b7 Matched rule kind: allowlist 2026-12-15T22:35:00Z 4 Approval requested \u00b7 write_file path: notes.txt 2026-12-15T22:35:00Z 5 Approval allowed path: notes.txt 2026-12-15T22:35:05Z 6 write_file notes.txt 2026-12-15T22:35:00Z 7 Executed write_file wrote notes.txt 2026-12-15T22:35:05Z 8 Policy decision: allowed standing rule rule-1797374085332-1 covers this action \u00b7 Matched rule kind: standing rule 2026-12-15T22:35:05Z 9 Standing rule used 2026-12-15T22:35:05Z 10 shell echo hello 2026-12-15T22:35:05Z 11 Executed shell hello 2026-12-15T22:35:05Z 12 Assistant Scheduled report Checked the overnight inbox, wrote notes.txt and confirmed the command ran. 2026-12-15T22:35:05Z 13 Run ended Ended with unknown cost 2026-12-15T22:35:05Z",
-      "records": 13,
+      "items": 15,
+      "log_text": "run-1797471240017-1 completed 15 records 1 Run started Request req-run-1797471240017-1 2026-12-17T01:34:00Z 2 Scheduled run Scheduled for 2026-12-17T01:34:00 \u00b7 * * * * * (UTC) 2026-12-17T01:34:00Z 3 Policy decision: parked write on an allowlisted path still needs approval \u00b7 Matched rule kind: allowlist 2026-12-17T01:34:00Z 4 intent check unavailable 2026-12-17T01:34:00Z 5 Approval requested \u00b7 write_file path: notes.txt 2026-12-17T01:34:00Z 6 Approval allowed path: notes.txt 2026-12-17T01:34:02Z 7 write_file notes.txt 2026-12-17T01:34:00Z 8 Executed write_file wrote notes.txt 2026-12-17T01:34:02Z 9 Policy decision: allowed standing rule rule-1797471216275-1 covers this action \u00b7 Matched rule kind: standing rule 2026-12-17T01:34:02Z 10 intent check unavailable 2026-12-17T01:34:02Z 11 Standing rule used 2026-12-17T01:34:02Z 12 shell echo hello 2026-12-17T01:34:02Z 13 Executed shell hello 2026-12-17T01:34:02Z 14 Assistant Scheduled report Checked the overnight inbox, wrote notes.txt and confirmed the command ran. 2026-12-17T01:34:02Z 15 Run ended Ended with unknown cost 2026-12-17T01:34:02Z",
+      "records": 15,
       "rendered": [
         1,
         2,
@@ -86,29 +88,31 @@
         10,
         11,
         12,
-        13
+        13,
+        14,
+        15
       ],
-      "run_id": "run-1797374100024-1"
+      "run_id": "run-1797471240017-1"
     }
   ],
   "deliverable": {
     "chat_href": "#/chat/task-schedule-alpha",
-    "file_id": "draft-run-1797374100024-1",
+    "file_id": "draft-run-1797471240017-1",
     "prompt": "SCHEDULED_TASK review the overnight inbox",
-    "run_href": "#/runs/run-1797374100024-1",
+    "run_href": "#/runs/run-1797471240017-1",
     "sources": [
       {
-        "seq": "12",
+        "seq": "14",
         "text": "write_file notes.txt \u00b7 receipt-call-2 Open record"
       },
       {
-        "seq": "16",
+        "seq": "19",
         "text": "shell echo hello \u00b7 receipt-call-2-2 Open record"
       }
     ],
     "versions": 1,
     "metadata": {
-      "id": "draft-run-1797374100024-1",
+      "id": "draft-run-1797471240017-1",
       "name": "SCHEDULED_TASK review the overnight inbox.md",
       "kind": "Draft",
       "size": "93 B",
@@ -117,7 +121,7 @@
       "made_by_name": "Mail",
       "from_chat_id": "task-schedule-alpha",
       "from_chat_title": "SCHEDULED_TASK review the overnight inbox",
-      "when": "2026-12-15T22:35:05Z",
+      "when": "2026-12-17T01:34:02Z",
       "filter": "drafts",
       "summary": "Scheduled report",
       "body": [
@@ -129,7 +133,7 @@
       "sources": "Sources: 2 records from this run.",
       "versions": [
         {
-          "label": "Version 1 - 2026-12-15T22:35:05Z",
+          "label": "Version 1 - 2026-12-17T01:34:02Z",
           "note": "Produced by this run",
           "current": true
         }
@@ -150,24 +154,24 @@
           "kind": "tool",
           "label": "write_file",
           "detail": "notes.txt \u00b7 receipt-call-2",
-          "seq": 12,
-          "href": "#/runs/run-1797374100024-1"
+          "seq": 14,
+          "href": "#/runs/run-1797471240017-1"
         },
         {
           "kind": "tool",
           "label": "shell",
           "detail": "echo hello \u00b7 receipt-call-2-2",
-          "seq": 16,
-          "href": "#/runs/run-1797374100024-1"
+          "seq": 19,
+          "href": "#/runs/run-1797471240017-1"
         }
       ],
-      "run_id": "run-1797374100024-1",
+      "run_id": "run-1797471240017-1",
       "chat_id": "task-schedule-alpha"
     },
     "export": {
-      "export_path": "/tmp/hutch-s210-1073636-1797374084897/exports/SCHEDULED_TASK review the overnight inbox-2.md",
-      "sidecar_path": "/tmp/hutch-s210-1073636-1797374084897/exports/SCHEDULED_TASK review the overnight inbox-2.md.hutch.json",
-      "share_notice": "Share links are not live in this build. They arrive with the relay in S4.7; nothing has left this computer.",
+      "export_path": "/tmp/hutch-s210-297044-1797471216087/exports/SCHEDULED_TASK review the overnight inbox.md",
+      "sidecar_path": "/tmp/hutch-s210-297044-1797471216087/exports/SCHEDULED_TASK review the overnight inbox.md.hutch.json",
+      "share_notice": "Share links are not live yet: they need the encrypted relay, which is turned off on this computer.",
       "workspace_before": {
         "keep.txt": "c8cca2527960ffdc9ba99d4d77f5fea7c1d79711150de0154837a6316b5fbab2"
       },
@@ -176,19 +180,17 @@
       },
       "export_before": {},
       "export_after": {
-        "SCHEDULED_TASK review the overnight inbox-2.md": "1dcba6e64d0d7a18c94eb6edf688d99567ac2584ad080890834ed83b96d4faf1",
-        "SCHEDULED_TASK review the overnight inbox-2.md.hutch.json": "2b06d5671c82b666b208d3499da48debe6db869a6b58aaf469b52f94ed846b8c",
         "SCHEDULED_TASK review the overnight inbox.md": "1dcba6e64d0d7a18c94eb6edf688d99567ac2584ad080890834ed83b96d4faf1",
-        "SCHEDULED_TASK review the overnight inbox.md.hutch.json": "2b06d5671c82b666b208d3499da48debe6db869a6b58aaf469b52f94ed846b8c"
+        "SCHEDULED_TASK review the overnight inbox.md.hutch.json": "203efcd05be6d6e02a84e2c08e3c2e6cde51e45a6d94e52ac95d8ab144bd37c5"
       }
     }
   },
   "attachment": {
-    "allowed_file_id": "attachment-1797374107767-floor-plan-png",
+    "allowed_file_id": "attachment-1797471244523-floor-plan-png",
     "asked_twice": true,
     "files_visible": true,
     "name": "floor-plan.png",
-    "path": "/tmp/hutch-s210-1073636-1797374084897/outside/floor-plan.png"
+    "path": "/tmp/hutch-s210-297044-1797471216087/outside/floor-plan.png"
   },
   "filesystem": {
     "workspace_before": {
@@ -197,13 +199,11 @@
     "workspace_after": {
       "keep.txt": "c8cca2527960ffdc9ba99d4d77f5fea7c1d79711150de0154837a6316b5fbab2"
     },
-    "drafts_dir": "/tmp/hutch-s210-1073636-1797374084897/app-data/drafts",
+    "drafts_dir": "/tmp/hutch-s210-297044-1797471216087/app-data/drafts",
     "export_before": {},
     "export_after": {
-      "SCHEDULED_TASK review the overnight inbox-2.md": "1dcba6e64d0d7a18c94eb6edf688d99567ac2584ad080890834ed83b96d4faf1",
-      "SCHEDULED_TASK review the overnight inbox-2.md.hutch.json": "2b06d5671c82b666b208d3499da48debe6db869a6b58aaf469b52f94ed846b8c",
       "SCHEDULED_TASK review the overnight inbox.md": "1dcba6e64d0d7a18c94eb6edf688d99567ac2584ad080890834ed83b96d4faf1",
-      "SCHEDULED_TASK review the overnight inbox.md.hutch.json": "2b06d5671c82b666b208d3499da48debe6db869a6b58aaf469b52f94ed846b8c"
+      "SCHEDULED_TASK review the overnight inbox.md.hutch.json": "203efcd05be6d6e02a84e2c08e3c2e6cde51e45a6d94e52ac95d8ab144bd37c5"
     }
   },
   "assertions": [
@@ -217,11 +217,15 @@
     },
     {
       "passed": true,
+      "message": "the routine was paused after its first run (200)"
+    },
+    {
+      "passed": true,
       "message": "export folder absent before any work"
     },
     {
       "passed": true,
-      "message": "tasks selftest passed: {'action_log': [{'expected': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 'items': 13, 'log_text': 'run-1797374100024-1 completed 13 records 1 Run started Request req-run-1797374100024-1 2026-12-15T22:35:00Z 2 Scheduled run Scheduled for 2026-12-15T22:35:00 \u00b7 * * * * * (UTC) 2026-12-15T22:35:00Z 3 Policy decision: parked write on an allowlisted path still needs approval \u00b7 Matched rule kind: allowlist 2026-12-15T22:35:00Z 4 Approval requested \u00b7 write_file path: notes.txt 2026-12-15T22:35:00Z 5 Approval allowed path: notes.txt 2026-12-15T22:35:05Z 6 write_file notes.txt 2026-12-15T22:35:00Z 7 Executed write_file wrote notes.txt 2026-12-15T22:35:05Z 8 Policy decision: allowed standing rule rule-1797374085332-1 covers this action \u00b7 Matched rule kind: standing rule 2026-12-15T22:35:05Z 9 Standing rule used 2026-12-15T22:35:05Z 10 shell echo hello 2026-12-15T22:35:05Z 11 Executed shell hello 2026-12-15T22:35:05Z 12 Assistant Scheduled report Checked the overnight inbox, wrote notes.txt and confirmed the command ran. 2026-12-15T22:35:05Z 13 Run ended Ended with unknown cost 2026-12-15T22:35:05Z', 'records': 13, 'rendered': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 'run_id': 'run-1797374100024-1'}], 'after_state': 'finished', 'attachment': {'allowed_file_id': 'attachment-1797374107767-floor-plan-png', 'asked_twice': True, 'files_visible': True, 'name': 'floor-plan.png', 'path': '/tmp/hutch-s210-1073636-1797374084897/outside/floor-plan.png'}, 'before_state': 'needs-you', 'deliverable': {'chat_href': '#/chat/task-schedule-alpha', 'file_id': 'draft-run-1797374100024-1', 'prompt': 'SCHEDULED_TASK review the overnight inbox', 'run_href': '#/runs/run-1797374100024-1', 'sources': [{'seq': '12', 'text': 'write_file notes.txt \u00b7 receipt-call-2 Open record'}, {'seq': '16', 'text': 'shell echo hello \u00b7 receipt-call-2-2 Open record'}], 'versions': 1}, 'permission': {'bot_lines': ['Runs as Mail, with tools: write_file, shell, read_file.'], 'posture_lines': ['Reads freely: reading files, using the network.', 'Writes need your approval: writing files, running commands.', 'Always asks you first: sending messages, deleting files.', 'Never allowed: making payments, signing, installing software, changing settings, other actions.'], 'schedule_sentence': 'Scheduled to run every minute (UTC). Last scheduled time: 2026-12-15T22:35:00 local.', 'standing_rule': {'decision_id': 'policy-decision-1797374105958-5', 'records': [13, 14], 'rule_id': 'rule-1797374085332-1', 'sentence': 'A standing rule allowed this run to run commands without asking again: you allowed it for up to 100 uses, until 1 Jan 2027 (used 1 of 100 so far).'}}, 'run_id': 'run-1797374100024-1', 'task_id': 'task-schedule-alpha'}"
+      "message": "tasks selftest passed: {'action_log': [{'expected': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 'items': 15, 'log_text': 'run-1797471240017-1 completed 15 records 1 Run started Request req-run-1797471240017-1 2026-12-17T01:34:00Z 2 Scheduled run Scheduled for 2026-12-17T01:34:00 \u00b7 * * * * * (UTC) 2026-12-17T01:34:00Z 3 Policy decision: parked write on an allowlisted path still needs approval \u00b7 Matched rule kind: allowlist 2026-12-17T01:34:00Z 4 intent check unavailable 2026-12-17T01:34:00Z 5 Approval requested \u00b7 write_file path: notes.txt 2026-12-17T01:34:00Z 6 Approval allowed path: notes.txt 2026-12-17T01:34:02Z 7 write_file notes.txt 2026-12-17T01:34:00Z 8 Executed write_file wrote notes.txt 2026-12-17T01:34:02Z 9 Policy decision: allowed standing rule rule-1797471216275-1 covers this action \u00b7 Matched rule kind: standing rule 2026-12-17T01:34:02Z 10 intent check unavailable 2026-12-17T01:34:02Z 11 Standing rule used 2026-12-17T01:34:02Z 12 shell echo hello 2026-12-17T01:34:02Z 13 Executed shell hello 2026-12-17T01:34:02Z 14 Assistant Scheduled report Checked the overnight inbox, wrote notes.txt and confirmed the command ran. 2026-12-17T01:34:02Z 15 Run ended Ended with unknown cost 2026-12-17T01:34:02Z', 'records': 15, 'rendered': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 'run_id': 'run-1797471240017-1'}], 'after_state': 'finished', 'attachment': {'allowed_file_id': 'attachment-1797471244523-floor-plan-png', 'asked_twice': True, 'files_visible': True, 'name': 'floor-plan.png', 'path': '/tmp/hutch-s210-297044-1797471216087/outside/floor-plan.png'}, 'before_state': 'needs-you', 'deliverable': {'chat_href': '#/chat/task-schedule-alpha', 'file_id': 'draft-run-1797471240017-1', 'prompt': 'SCHEDULED_TASK review the overnight inbox', 'run_href': '#/runs/run-1797471240017-1', 'sources': [{'seq': '14', 'text': 'write_file notes.txt \u00b7 receipt-call-2 Open record'}, {'seq': '19', 'text': 'shell echo hello \u00b7 receipt-call-2-2 Open record'}], 'versions': 1}, 'permission': {'bot_lines': ['Runs as Mail, with tools: write_file, shell, read_file.'], 'posture_lines': ['Reads freely: reading files, using the network.', 'Writes need your approval: writing files, running commands.', 'Always asks you first: sending messages, deleting files.', 'Never allowed: making payments, signing, installing software, changing settings, other actions.'], 'schedule_sentence': 'Scheduled to run every minute (UTC). Last scheduled time: 2026-12-17T01:34:00 local.', 'standing_rule': {'decision_id': 'policy-decision-1797471242562-5', 'records': [15, 17], 'rule_id': 'rule-1797471216275-1', 'sentence': 'A standing rule allowed this run to run commands without asking again: you allowed it for up to 100 uses, until 1 Jan 2027 (used 1 of 100 so far).'}}, 'run_id': 'run-1797471240017-1', 'task_id': 'task-schedule-alpha'} steps: ['needs-you scheduled task task-schedule-alpha listed in Tasks', 'task page shows schedule and bot posture: Scheduled to run every minute (UTC). Last scheduled time: 2026-12-17T01:34:00 local.', 'approved hutch-approval-1797471240022-3 inside the task chat (runs: run-1797471240017-1)', 'the state change decided in the chat showed in Tasks with no second edit', 'scheduled task names its rule: A standing rule allowed this run to run commands without asking again: you allowed it for up to 100 uses, until 1 Jan 2027 (used 1 of 100 so far).', 'action log covers 15 records', 'deliverable draft-run-1797471240017-1 opens with its prompt and 2 sources', 'attaching floor-plan.png outside the Hutch folder asked first', 'Not this one removed it and recorded nothing', 'attaching the same outside file asked a second time', 'Allow this file recorded attachment-1797471244523-floor-plan-png in Files from-you']"
     },
     {
       "passed": true,
@@ -433,7 +437,7 @@
     },
     {
       "passed": true,
-      "message": "deliverable-export selftest passed: {'export_path': '/tmp/hutch-s210-1073636-1797374084897/exports/SCHEDULED_TASK review the overnight inbox-2.md', 'file_id': 'draft-run-1797374100024-1', 'notice': 'Exported to /tmp/hutch-s210-1073636-1797374084897/exports/SCHEDULED_TASK review the overnight inbox-2.md', 'share_notice': 'Share links are not live in this build. They arrive with the relay in S4.7; nothing has left this computer.'}"
+      "message": "deliverable-export selftest passed: {'export_path': '/tmp/hutch-s210-297044-1797471216087/exports/SCHEDULED_TASK review the overnight inbox.md', 'file_id': 'draft-run-1797471240017-1', 'notice': 'Exported to /tmp/hutch-s210-297044-1797471216087/exports/SCHEDULED_TASK review the overnight inbox.md', 'share_notice': 'Share links are not live yet: they need the encrypted relay, which is turned off on this computer.'}"
     },
     {
       "passed": true,

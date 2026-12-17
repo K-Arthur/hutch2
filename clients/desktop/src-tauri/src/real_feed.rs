@@ -316,10 +316,34 @@ fn last_look_label(client: Option<&DaemonClient>) -> String {
 }
 
 fn today_cost_label(client: Option<&DaemonClient>) -> String {
-    if client.is_none() {
+    let Some(client) = client else {
+        return "Engine stopped".to_string();
+    };
+    let Ok(view) = client.get("/v1/spend", TIMEOUT) else {
+        return "Unknown".to_string();
+    };
+    let today = real_chats::format_utc_date(real_chats::now_secs() / 86_400);
+    let Some(day) = view.get("days").and_then(Value::as_array).and_then(|days| {
+        days.iter()
+            .find(|group| group.get("scope_id").and_then(Value::as_str) == Some(today.as_str()))
+    }) else {
         return "$0.00".to_string();
+    };
+    let known = day.get("pricing_available").and_then(Value::as_bool) == Some(true);
+    let amount = day.get("spent_usd").and_then(Value::as_f64);
+    if known && let Some(amount) = amount {
+        return if amount >= 0.01 {
+            format!("${amount:.2}")
+        } else {
+            format!("${amount:.4}")
+        };
     }
-    "Recorded".to_string()
+    format!(
+        "Unknown ({} unpriced)",
+        day.get("unpriced_records")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+    )
 }
 
 #[cfg(test)]

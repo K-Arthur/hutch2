@@ -4,7 +4,6 @@ import { chatRow, engineBadge } from "./rows.js";
 import { presenceAvatar } from "./presence.js";
 import { todaySummary } from "./spend-model.js";
 import { detectMac, effectiveBindings, formatCombo } from "./shortcuts.js";
-import { privateSidebarRow } from "./views/private-chat.js";
 
 function engineControl(daemon) {
   if (daemon?.channel === false) {
@@ -37,7 +36,7 @@ export function shellSkeleton() {
 }
 
 export function renderSidebar(state) {
-  const { chats, info, daemon, folded, route, privateSession } = state;
+  const { chats, info, daemon, folded, route, privateNewChat } = state;
   const current = navForRoute(route, state.priorNav);
   const mac = detectMac();
   const bindings = effectiveBindings(state.shortcutOverrides || {});
@@ -62,7 +61,9 @@ export function renderSidebar(state) {
   const list = [
     `<div class="chat-group-label">Pinned</div>`,
     main ? chatRow(main, { current: chatCurrent(main), folded }) : "",
-    privateSession ? privateSidebarRow(route.name === "private", folded) : "",
+    route.name === "private"
+      ? `<a class="chat-row private-row is-current" href="#/private" aria-current="page" data-private-sidebar-row><hutch-icon name="lock" size="sm"></hutch-icon><span class="chat-row-title">Private chat</span>${folded ? "" : '<span class="chat-row-meta">Not saved</span>'}</a>`
+      : "",
     today.length ? `<div class="chat-group-label">Today</div>` : "",
     ...today.map((chat) => chatRow(chat, { current: chatCurrent(chat), folded })),
     yesterday.length ? `<div class="chat-group-label">Yesterday</div>` : "",
@@ -97,6 +98,13 @@ export function renderSidebar(state) {
           <div class="menu-foot">Private chats never show in Feed, Activity, Files, Search or on your phone.</div>
         </div>
       </details>
+    </div>
+    <div class="new-chat-private">
+      <button class="private-switch" type="button" role="switch" aria-checked="${privateNewChat ? "true" : "false"}" data-action="toggle-private-new" aria-label="Start the next new chat as private">
+        <span class="private-switch-track" aria-hidden="true"><span class="private-switch-thumb"></span></span>
+        <span>Private</span>
+      </button>
+      <span class="private-switch-hint">not saved</span>
     </div>
     <nav class="primary-nav" aria-label="Chats" data-nav>${rows}</nav>
     <div class="chat-scroll" data-chat-list>${list}</div>
@@ -205,7 +213,7 @@ export function assistantFace(bot, size = "md") {
   const id = bot?.id || "default";
   const resident = bot?.resident || bot?.face || "capsule";
   const name = bot?.name || "Hutch";
-  return presenceAvatar(id, resident, size, false, name);
+  return presenceAvatar(id, resident, size, true, name);
 }
 
 export function sectionTitle(label) {

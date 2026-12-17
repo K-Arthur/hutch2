@@ -144,3 +144,82 @@ any client UI (`clients/`).
   user hand edits outside the app remain untouched.
 - Evidence: `cargo test -p hutch-daemon --test skill_proposals --test
   intent_checker`.
+
+## Spend rollup route (Lane A follow-up)
+
+- `GET /v1/spend` is a C1 **extension route** (C1 has no spend rollup route;
+  contract amendment is friction for the amendments round, contracts/ is
+  untouched). It reads only the transcript store and recomputes from budget
+  ticks on every request, so a daemon restart loses no cached rollup.
+- Response fields mirror the desktop spend groups: `available`, `source`,
+  `provider_grouping`, `totals`, `runs`, `days`, `bots`, `providers` and
+  `action_classes`. Each bucket has `scope`, `scope_id`, `limit_usd`,
+  `remaining_usd`, `spent_usd`, `amount_usd`, `known_subtotal_usd`, `known`,
+  `pricing_available`, `basis`, `priced_tokens`, `unpriced_tokens`,
+  `cost_records` and `unpriced_records`.
+- Private ticks are included in totals/bots/days/providers/action classes by
+  construction and land in `other` for per-class caps (private runs store no
+  `approval.requested`). They never expose a private run id: `runs` carries only
+  run ids with a `run.started` record, and no content/entry fields are returned.
+- Unknown stays unknown: a bucket with any unpriced tick reports `spent_usd`
+  and `amount_usd` as `null`, `pricing_available`/`known` false, the unpriced
+  counts/tokens, and the known priced subtotal in `known_subtotal_usd`; it is
+  never folded into zero. Caps (`policy/spend.rs`), digest (`run_total`) and
+  this route all call the shared `store/spend.rs` aggregation and `Total`
+  arithmetic.
+- Evidence: `cargo test -p hutch-daemon --test spend_route --test private_run`
+  and `cargo test -p hutch-daemon --lib policy::spend`.
+
+## Push proof (S3.1)
+
+- `src/push/` — Android FCM HTTP v1 delivery for parked approvals plus the
+  phone-origin bridge. A non-private approval park invokes a non-blocking park
+  hook (`PolicyGate::set_park_hook`) that sends one FCM message per registered
+  device on a worker thread. Private approvals live in `PrivateRuns`, never
+  cross `PolicyGate::enqueue_and_notify`, and `PushService::notify_parked` also
+  refuses any approval whose id/run id is private; a private run produces no
+  token request and no push, proven by the integration test. Delivery failures
+  never fail or block the park and are logged without keys, tokens or bodies.
+- Payload: bot id (from the run, `proof` for test approvals), action class and
+  the short human summary the approvals surface already produces, plus the
+  approval id, expiry, action ids and `action_type_id` for the phone buttons.
+  It never carries the command, target value, prompt or private content, and
+  the registry list/registration responses never echo the FCM token. The
+  registry lives at `<app-data>/push/devices.json` with 0600 permissions and
+  fails closed if malformed.
+- Credential: `HUTCH_FCM_CREDENTIAL` names a keychain or `env:` reference
+  (default `env:HUTCH_FCM_SERVICE_ACCOUNT`) resolved through the existing
+  credential store. The Firebase service-account JSON key is never in the
+  repo, app data or logs. The OAuth2 JWT assertion is RS256-signed through the
+  `openssl` CLI (no new crypto dependency; the key is a 0600 temp file removed
+  by a drop guard), and HTTPS uses the existing curl transport. Access tokens
+  are cached in memory until shortly before expiry.
+- Channel extension routes (not in C1 yet; amendment candidate):
+  `POST /v1/push/devices` registers an Android FCM token (platform `android`
+  only; iOS answers `unsupported_push_platform` and waits for a Mac),
+  `GET /v1/push/devices` lists redacted ids/platforms/timestamps, and
+  `POST /v1/push/test` requires an Idempotency-Key (replay returns the same
+  approval without resending) and parks a proof approval with no backend run
+  (`run_id: "push-proof"`, `action.tool: "push.proof"`, same lifecycle and TTL,
+  outliving a run only by its TTL). A proof approval never appears as a
+  phantom run in `/v1/runs`.
+- Phone origin: `POST /v1/approvals/{id}/decision` maps the optional
+  `X-Hutch-Client: android` header to `decided_by: "phone"` in the existing
+  `approval.decided` lifecycle; absent stays `client`, any other value is
+  refused `invalid_client`. `PolicyQueue::decide_with_rule` is reused
+  unchanged, so a decision on an expired or already-decided approval changes
+  nothing and returns `409 approval_decision_failed` (the C1 Approval JSON
+  still omits `decided_by`; recorded as contract friction).
+- APNs attach point: the `"ios"` arm in `src/push/service.rs::send_to_device`
+  and the platform check in `DeviceRegistry`. APNs sending, iOS registration
+  and Apple credentials are deferred until a Mac is available.
+- Auth and dev transport: no channel bind or auth change in this slice. The
+  proof app reaches the daemon only through the loopback channel (adb reverse
+  on Android) with the existing bearer token.
+- Evidence: `cargo test -p hutch-daemon --test push_proof` (registration
+  validation/redaction, parked-approval payload/privacy, phone-origin header,
+  ten-of-ten simulated delivery loop with phone decisions, late/expired
+  refusals, private-run no-push, idempotent proof trigger) and
+  `cargo test -p hutch-daemon --lib push`. Live device proof and real FCM
+  delivery remain blocked on the Android toolchain, phone and Firebase items
+  named in `clients/mobile/README.md`.

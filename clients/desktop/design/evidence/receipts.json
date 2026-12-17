@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-13 09:50:55 -0700",
+  "date": "2026-12-16 20:09:18 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
     "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
-    "memory": "24401600 kB",
+    "memory": "24401584 kB",
     "session": "wayland"
   },
   "binary": "/home/karthur/.cargo/bin/zeroclaw",
@@ -247,18 +247,20 @@
           "state": "running",
           "terminal": false,
           "stop_reason": null,
-          "records": 4,
+          "records": 5,
           "sequence": [
             1,
             2,
             3,
-            4
+            4,
+            5
           ],
           "view_sequence": [
             1,
             2,
             3,
-            4
+            4,
+            5
           ],
           "total": {
             "known": false,
@@ -285,9 +287,9 @@
             "pricedTokens": 0,
             "provider": "unconfigured",
             "receipts": 0,
-            "records": 4,
-            "sessionId": "af9b83d3-aa6e-4068-908e-510ae97f7d77",
-            "startedAt": "2026-12-13T16:51:09Z",
+            "records": 5,
+            "sessionId": "33c7e3a1-fff8-4dc0-b79e-e0c8e01a7c7e",
+            "startedAt": "2026-12-17T03:09:31Z",
             "state": "running",
             "stopReason": null,
             "terminal": false,
@@ -303,15 +305,15 @@
             "workingMs": null
           },
           "replay": {
-            "status": "Replay: step 2 of 4. Nothing has been re-executed.",
-            "steps": 4,
+            "status": "Replay: step 2 of 5. Nothing has been re-executed.",
+            "steps": 5,
             "visible": 2
           },
           "selftest_steps": [
-            "receipts for run-s0.3-send: 4 records in 4 steps",
+            "receipts for run-s0.3-send: 5 records in 5 steps",
             "0 receipts, 0 missing, 0 cost records",
             "replay started with the whole record hidden",
-            "replay stepped to 2 of 4 without re-executing",
+            "replay stepped to 2 of 5 without re-executing",
             "Show all restored the whole record",
             "the run appears in the Receipts index",
             "synthetic: a missing receipt stays missing and an unpriced cost stays unknown, not zero"
@@ -329,18 +331,20 @@
           "state": "running",
           "terminal": false,
           "stop_reason": null,
-          "records": 4,
+          "records": 5,
           "sequence": [
             1,
             2,
             3,
-            4
+            4,
+            5
           ],
           "view_sequence": [
             1,
             2,
             3,
-            4
+            4,
+            5
           ],
           "total": {
             "known": false,
@@ -367,9 +371,9 @@
             "pricedTokens": 0,
             "provider": "unconfigured",
             "receipts": 0,
-            "records": 4,
-            "sessionId": "af9b83d3-aa6e-4068-908e-510ae97f7d77",
-            "startedAt": "2026-12-13T16:51:12Z",
+            "records": 5,
+            "sessionId": "33c7e3a1-fff8-4dc0-b79e-e0c8e01a7c7e",
+            "startedAt": "2026-12-17T03:09:33Z",
             "state": "running",
             "stopReason": null,
             "terminal": false,
@@ -385,15 +389,15 @@
             "workingMs": null
           },
           "replay": {
-            "status": "Replay: step 2 of 4. Nothing has been re-executed.",
-            "steps": 4,
+            "status": "Replay: step 2 of 5. Nothing has been re-executed.",
+            "steps": 5,
             "visible": 2
           },
           "selftest_steps": [
-            "receipts for run-s0.3-delete: 4 records in 4 steps",
+            "receipts for run-s0.3-delete: 5 records in 5 steps",
             "0 receipts, 0 missing, 0 cost records",
             "replay started with the whole record hidden",
-            "replay stepped to 2 of 4 without re-executing",
+            "replay stepped to 2 of 5 without re-executing",
             "Show all restored the whole record",
             "the run appears in the Receipts index",
             "synthetic: a missing receipt stays missing and an unpriced cost stays unknown, not zero"
@@ -407,11 +411,11 @@
           "passes": true
         }
       ],
-      "app_data": "/tmp/hutch-s25-policy-4127736-1797180650223/run-20261213T165107Z-4128298/hutch-app-data",
+      "app_data": "/tmp/hutch-s25-policy-70165-1797476958252/run-20261217T030930Z-70496/hutch-app-data",
       "executions": [
         {
-          "seq": 29,
-          "tool_call_id": "call-37c50a95-ecae-473a-aa51-96100a5e68cf",
+          "seq": 30,
+          "tool_call_id": "call-0b3dbeba-f9f8-4066-a030-519364955aa5",
           "name": "shell",
           "args": {
             "approved": true,
@@ -426,7 +430,7 @@
     "interrupted": {
       "runs": [
         {
-          "run_id": "run-1797180699214-1",
+          "run_id": "run-1797477001209-1",
           "state": "interrupted",
           "terminal": true,
           "stop_reason": "error",
@@ -457,7 +461,7 @@
             "botId": "test",
             "contentMatches": true,
             "costRecords": 0,
-            "endedAt": "2026-12-13T16:51:39Z",
+            "endedAt": "2026-12-17T03:10:01Z",
             "finalContent": "",
             "hasMessages": false,
             "label": "Interrupted",
@@ -468,8 +472,8 @@
             "provider": "openrouter",
             "receipts": 0,
             "records": 3,
-            "sessionId": "94099532-5c43-4b5b-9b59-dd91c890d1a3",
-            "startedAt": "2026-12-13T16:51:39Z",
+            "sessionId": "b203eed0-9515-477c-a9bb-83e8b07fd3ca",
+            "startedAt": "2026-12-17T03:10:01Z",
             "state": "interrupted",
             "stopReason": "error",
             "terminal": true,
@@ -495,7 +499,7 @@
             "visible": 2
           },
           "selftest_steps": [
-            "receipts for run-1797180699214-1: 3 records in 3 steps",
+            "receipts for run-1797477001209-1: 3 records in 3 steps",
             "0 receipts, 0 missing, 0 cost records",
             "replay started with the whole record hidden",
             "replay stepped to 2 of 3 without re-executing",
@@ -512,7 +516,7 @@
           "passes": true
         }
       ],
-      "killed_pid": 4128714
+      "killed_pid": 70965
     }
   },
   "assertions": [
@@ -662,11 +666,11 @@
     },
     {
       "passed": true,
-      "message": "the receipts selftest passed for run-1797180699214-1"
+      "message": "the receipts selftest passed for run-1797477001209-1"
     },
     {
       "passed": true,
-      "message": "the selftest reported run-1797180699214-1"
+      "message": "the selftest reported run-1797477001209-1"
     },
     {
       "passed": true,

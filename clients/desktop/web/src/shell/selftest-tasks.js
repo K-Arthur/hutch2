@@ -138,20 +138,31 @@ export async function tasksTest(api, ctx, steps) {
   assert(runIds.length > 0, "task has no run id");
   const runId = runIds[runIds.length - 1];
   clickDecision(approvalId, "approve_once");
-  steps.push(`approved ${approvalId} inside the task chat`);
-  const detail = await waitFor(
-    async () => {
-      const value = await api.runDetail(runId);
-      return value.run.terminal ? value : null;
-    },
-    30000,
-    200,
-  );
+  steps.push(`approved ${approvalId} inside the task chat (runs: ${runIds.join(", ")})`);
+  let lastSeen = null;
+  let detail = null;
+  try {
+    detail = await waitFor(
+      async () => {
+        const value = await api.runDetail(runId).catch((error) => {
+          lastSeen = { error: String(error) };
+          return null;
+        });
+        if (!value) return null;
+        lastSeen = { state: value.run?.state, terminal: value.run?.terminal };
+        return value.run.terminal ? value : null;
+      },
+      30000,
+      200,
+    );
+  } catch (error) {
+    throw new Error(`run ${runId} did not settle after the approval: ${JSON.stringify(lastSeen)}`);
+  }
   assert(detail.run.state === "completed", `scheduled run ended ${detail.run.state}`);
 
   await goto("#/activity?tab=tasks");
   await waitFor(
-    () => document.querySelector(`section.activity-group[data-state="finished"] a.activity-row[data-chat-id="${taskId}"]`),
+    () => document.querySelector(`[data-state="finished"] a.activity-row[data-chat-id="${taskId}"]`),
     15000,
   );
   steps.push("the state change decided in the chat showed in Tasks with no second edit");

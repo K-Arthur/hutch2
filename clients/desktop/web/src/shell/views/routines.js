@@ -8,8 +8,8 @@ function routineRow(item, byId) {
     resident: item.resident || "capsule",
   };
   const checked = item.enabled !== false;
-  const toggleDisabled = item.source === "local" ? "" : " disabled";
-  const toggleTitle = item.source === "local"
+  const toggleDisabled = item.source === "routine" ? "" : " disabled";
+  const toggleTitle = item.source === "routine"
     ? (checked ? "Pause routine" : "Resume routine")
     : "Bot schedule is configured on the assistant";
   return `<div class="routine-row" data-routine-id="${esc(item.id)}">
@@ -77,6 +77,7 @@ export function openNewRoutineModal(assistants = [], { onCreated }) {
         <span>Schedule presets</span>
         <div class="modal-chip-row">${presetBtns}</div>
       </div>
+      <p class="modal-note">Times use this computer's timezone.</p>
       <label class="modal-field"><span>Cron schedule (5 fields)</span>
         <input type="text" name="cron" value="0 9 * * 1-5" required placeholder="0 9 * * 1-5">
       </label>
@@ -95,6 +96,9 @@ export function openNewRoutineModal(assistants = [], { onCreated }) {
   </div>`;
 
   document.body.appendChild(host);
+  host.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); host.remove(); }
+  });
   const form = host.querySelector("[data-routine-form]");
   const errEl = host.querySelector("[data-routine-error]");
 
@@ -109,11 +113,13 @@ export function openNewRoutineModal(assistants = [], { onCreated }) {
     if (e.target.closest("[data-submit-routine]")) {
       const fd = new FormData(form);
       try {
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
         const created = await api.routineCreate({
           name: String(fd.get("name") || "").trim(),
           assistant_id: String(fd.get("assistant_id") || "default"),
           cron: String(fd.get("cron") || "").trim(),
           schedule: String(fd.get("schedule") || "").trim(),
+          timezone,
           prompt: String(fd.get("prompt") || "").trim(),
         });
         host.remove();

@@ -17,6 +17,10 @@ impl Supervisor {
         self.shared.config.app_data.clone()
     }
 
+    pub fn push(&self) -> Arc<crate::push::PushService> {
+        Arc::clone(&self.shared.push)
+    }
+
     pub fn set_inbound_observer(&self, observer: Option<InboundObserver>) {
         self.shared.set_inbound_observer(observer);
     }

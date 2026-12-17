@@ -75,6 +75,13 @@ pub(super) fn decide(
     request: &crate::channel::http::Request,
     stream: &mut TcpStream,
 ) -> Result<(), String> {
+    let decided_by = match client_origin(request) {
+        Ok(origin) => origin,
+        Err(problem) => {
+            respond_problem(stream, 400, problem);
+            return Ok(());
+        }
+    };
     let Some(key) = idempotency_key(request) else {
         respond_problem(
             stream,
@@ -100,7 +107,21 @@ pub(super) fn decide(
             return Ok(());
         }
     };
-    apply_decision(state, approval_id, key, decision, rule, stream)
+    apply_decision(state, approval_id, key, decision, rule, decided_by, stream)
+}
+
+/// Map the optional `X-Hutch-Client` header to the C3 `decided_by` string.
+/// Absent means the existing generic client; `android` records a
+/// phone-originated decision; anything else is refused rather than echoed.
+fn client_origin(request: &crate::channel::http::Request) -> Result<&'static str, Problem> {
+    match request.header("x-hutch-client") {
+        None => Ok("client"),
+        Some(value) if value.eq_ignore_ascii_case("android") => Ok("phone"),
+        Some(_) => Err(Problem::new(
+            "invalid_client",
+            "X-Hutch-Client must be android when present",
+        )),
+    }
 }
 
 fn replay_decision(
@@ -139,10 +160,11 @@ fn apply_decision(
     key: String,
     decision: &str,
     rule: Option<RuleSpec>,
+    decided_by: &str,
     stream: &mut TcpStream,
 ) -> Result<(), String> {
     let outcome =
-        supervisor(state)?.decide_approval_with_rule(approval_id, decision, "client", rule);
+        supervisor(state)?.decide_approval_with_rule(approval_id, decision, decided_by, rule);
     match outcome {
         Ok(approval) => {
             state

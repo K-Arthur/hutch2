@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::channel::DaemonClient;
 use crate::models::{Assistant, ChatSummary, ChatView};
@@ -31,57 +31,7 @@ pub fn chats_path(app_data: &Path) -> PathBuf {
     app_data.join("desktop").join("chats.json")
 }
 
-pub fn real_user_info(app_data: &Path) -> Value {
-    if let Ok(text) = fs::read_to_string(app_data.join("memory").join("about-you.md"))
-        && let Some(name) = extract_name(&text)
-    {
-        let initial = name
-            .chars()
-            .next()
-            .unwrap_or('Y')
-            .to_uppercase()
-            .to_string();
-        return json!({ "name": name, "initial": initial });
-    }
-    let env_name = std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    let name = env_name
-        .map(|raw| capitalize_word(&raw))
-        .unwrap_or_else(|| "You".to_string());
-    let initial = name
-        .chars()
-        .next()
-        .unwrap_or('Y')
-        .to_uppercase()
-        .to_string();
-    json!({ "name": name, "initial": initial })
-}
-
-fn extract_name(text: &str) -> Option<String> {
-    for line in text.lines() {
-        let trimmed = line.trim();
-        for prefix in ["Name:", "name:", "- Name:", "- name:"] {
-            if let Some(rest) = trimmed.strip_prefix(prefix) {
-                let candidate = rest.trim();
-                if !candidate.is_empty() {
-                    return Some(candidate.to_string());
-                }
-            }
-        }
-    }
-    None
-}
-
-fn capitalize_word(raw: &str) -> String {
-    let mut chars = raw.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-        None => "You".to_string(),
-    }
-}
+pub use crate::real_chats_user::real_user_info;
 
 pub fn load_local_chats(app_data: &Path) -> Vec<LocalChat> {
     fs::read_to_string(chats_path(app_data))
@@ -132,7 +82,7 @@ pub fn create_chat(
     ))
 }
 
-fn local_summary(
+pub fn local_summary(
     id: &str,
     title: &str,
     bot_id: &str,
@@ -143,7 +93,12 @@ fn local_summary(
     ChatSummary {
         id: id.to_string(),
         title: title.to_string(),
-        kind: "chat".to_string(),
+        kind: if id.starts_with("local-") {
+            "chat"
+        } else {
+            "job"
+        }
+        .to_string(),
         assistant_id: bot_id.to_string(),
         assistant_name: bot_name.to_string(),
         resident: resident.to_string(),
@@ -166,8 +121,20 @@ pub fn list_chats(client: Option<&DaemonClient>, app_data: &Path) -> Vec<ChatSum
     let main_name = bot_str(main_bot, "name", "Hutch");
     let main_res = real_bots::resident_for_face(bot_str_ref(main_bot, "face", "capsule"));
     let mut out = vec![main_summary(&main_id, &main_name, main_res)];
+    let mut linked: Vec<String> = load_local_chats(app_data)
+        .into_iter()
+        .flat_map(|chat| chat.linked_run_ids)
+        .collect();
+    let assistants: Vec<Assistant> = bots
+        .iter()
+        .map(|bot| assistant_struct(Some(bot), app_data))
+        .collect();
+    let tasks = tasks::collect_summaries(client, &assistants, app_data);
+    linked.extend(tasks.run_ids.iter().cloned());
+    out.extend(tasks.summaries);
     for run in fetch_runs(client) {
-        if !is_private_run(&run) {
+        let id = run.get("id").and_then(Value::as_str).unwrap_or("");
+        if !is_private_run(&run) && !linked.iter().any(|linked_id| linked_id == id) {
             out.push(run_summary(&run, &bots));
         }
     }
@@ -224,31 +191,19 @@ pub fn get_chat(
         .into_iter()
         .find(|c| c.id == chat_id)
     {
-        let assistant = assistant_struct(find_bot(&bots, &local.assistant_id), app_data);
-        let summary = local_summary(
-            &local.id,
-            &local.title,
-            &assistant.id,
-            &assistant.name,
-            &assistant.resident,
-            local.created_at,
-        );
-        return Ok(ChatView {
-            summary,
-            messages: Vec::new(),
-            assistant,
-            opened_from: String::new(),
-            needs_you: json!([]),
-            status_line: String::new(),
-            task: Value::Null,
-        });
+        return Ok(real_chats_views::local_chat_view(
+            client, app_data, &local, &bots,
+        ));
     }
     if let Some(client) = client
         && let Ok(detail) = client.get(&format!("/v1/runs/{chat_id}/detail"), TIMEOUT)
         && !is_private_run(detail.get("run").unwrap_or(&Value::Null))
     {
         return Ok(real_chats_views::chat_from_run_detail(
-            &detail, &bots, app_data,
+            Some(client),
+            &detail,
+            &bots,
+            app_data,
         ));
     }
     let assistants: Vec<Assistant> = bots
@@ -257,6 +212,54 @@ pub fn get_chat(
         .collect();
     tasks::view(client, chat_id, &assistants, app_data)
         .ok_or_else(|| "That chat is not available.".to_string())
+}
+
+pub fn link_chat_run(
+    app_data: &Path,
+    chat_id: &str,
+    run_id: &str,
+    prompt: &str,
+    assistant_id: &str,
+    title: &str,
+) -> Result<(), String> {
+    if chat_id.is_empty() || chat_id == "main" || run_id.is_empty() {
+        return Ok(());
+    }
+    let mut chats = load_local_chats(app_data);
+    if let Some(chat) = chats.iter_mut().find(|chat| chat.id == chat_id) {
+        if !chat.linked_run_ids.iter().any(|id| id == run_id) {
+            chat.linked_run_ids.push(run_id.to_string());
+        }
+        if chat.title == "New chat" || chat.title.starts_with("Chat with ") {
+            chat.title = truncate(prompt, 56);
+        }
+        if !assistant_id.is_empty() {
+            chat.assistant_id = assistant_id.to_string();
+        }
+        return save_local_chats(app_data, &chats);
+    }
+    let mut linked = Vec::new();
+    if chat_id.starts_with("run-") {
+        linked.push(chat_id.to_string());
+    }
+    linked.push(run_id.to_string());
+    let title = if title.trim().is_empty() || title == "New chat" || title.starts_with("Chat with ")
+    {
+        truncate(prompt, 56)
+    } else {
+        title.trim().to_string()
+    };
+    chats.insert(
+        0,
+        LocalChat {
+            id: chat_id.to_string(),
+            title,
+            assistant_id: assistant_id.to_string(),
+            created_at: now_secs(),
+            linked_run_ids: linked,
+        },
+    );
+    save_local_chats(app_data, &chats)
 }
 
 pub fn run_summary(run: &Value, bots: &[Value]) -> ChatSummary {

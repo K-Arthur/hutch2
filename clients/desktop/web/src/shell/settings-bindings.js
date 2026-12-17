@@ -235,10 +235,14 @@ function bindPreferencesEvents(main, ctx) {
     if (shareBtn) {
       const botId = shareBtn.dataset.botMemoryShare;
       const shared = shareBtn.dataset.shared === "true";
-      const nextSharedWith = shared ? [] : ["*"];
+      const nextSharedWith = shared
+        ? []
+        : (ctx.state.assistants || [])
+          .map((bot) => bot.id)
+          .filter((id) => id && id !== botId);
       try {
         await ctx.api.botUpdate(botId, { memory: { shared_with: nextSharedWith } });
-        ctx.state.assistants = await ctx.api.assistants();
+        ctx.state.assistants = await ctx.api.listAssistants();
         await ctx.refreshRoute();
       } catch (err) { ctx.showError?.(err); }
       return;

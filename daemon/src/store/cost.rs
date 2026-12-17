@@ -196,6 +196,7 @@ pub struct Total {
     pub priced_tokens: u64,
     pub unpriced_tokens: u64,
     pub ticks: u64,
+    pub unpriced_records: u64,
     all_priced: bool,
 }
 
@@ -206,6 +207,7 @@ impl Total {
             priced_tokens: 0,
             unpriced_tokens: 0,
             ticks: 0,
+            unpriced_records: 0,
             all_priced: true,
         }
     }
@@ -221,7 +223,11 @@ impl Total {
         self.priced_tokens = self.priced_tokens.saturating_add(priced_tokens);
         self.unpriced_tokens = self.unpriced_tokens.saturating_add(unpriced_tokens);
         self.ticks += 1;
-        self.all_priced &= available && unpriced_tokens == 0;
+        let unpriced = !available || unpriced_tokens > 0;
+        if unpriced {
+            self.unpriced_records += 1;
+        }
+        self.all_priced &= !unpriced;
         self
     }
 
@@ -234,6 +240,7 @@ impl Total {
         self.priced_tokens = self.priced_tokens.saturating_add(other.priced_tokens);
         self.unpriced_tokens = self.unpriced_tokens.saturating_add(other.unpriced_tokens);
         self.ticks = self.ticks.saturating_add(other.ticks);
+        self.unpriced_records = self.unpriced_records.saturating_add(other.unpriced_records);
         self.all_priced &= other.all_priced;
         self
     }
@@ -244,6 +251,13 @@ impl Total {
         } else {
             None
         }
+    }
+
+    /// Known priced subtotal in USD; `None` when no ticks exist. When any tick
+    /// is unpriced, callers keep `spent_usd()` null and report this subtotal
+    /// beside the unknown markers, never as the bucket total.
+    pub fn known_subtotal_usd(&self) -> Option<f64> {
+        (self.ticks > 0).then(|| pico_to_usd(self.pico_usd))
     }
 }
 

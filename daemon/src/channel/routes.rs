@@ -9,6 +9,8 @@ use super::problem::Problem;
 use super::{ChannelState, http, status};
 
 mod approvals;
+mod push;
+mod push_request;
 mod rules;
 mod stream;
 
@@ -64,8 +66,10 @@ fn extension_route(
 ) -> Option<Result<(), String>> {
     super::automation::route(state, request, stream, parts)
         .or_else(|| lifecycle_route(state, request, stream, parts))
+        .or_else(|| push::route(state, request, stream, parts))
         .or_else(|| super::setup::route(state, request, stream, parts))
         .or_else(|| super::provider::extension_route(state, request, stream, parts))
+        .or_else(|| super::spend::route(state, request, stream, parts))
         .or_else(|| super::coding::route(state, request, stream, parts))
 }
 

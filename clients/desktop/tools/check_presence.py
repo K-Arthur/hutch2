@@ -29,6 +29,7 @@ from channel_harness import (
     run_selftest,
     survivors,
 )
+from channel_fixtures import write_live_provider
 from shell_harness import ROOT, SHELL
 
 ASSERTIONS: list[dict] = []
@@ -81,6 +82,7 @@ def write_policy(app_data: Path, workspace: Path) -> None:
     (directory / "policy.json").write_text(
         json.dumps(document, indent=2) + "\n", encoding="utf-8"
     )
+
 
 
 def write_config(config_dir: Path, live_config: Path) -> Path:
@@ -332,6 +334,7 @@ def main() -> int:
     workspace = fresh_dir("hutch-s29-workspace")
     config_dir = fresh_dir("hutch-s29-config")
     write_policy(app_data, workspace)
+    write_live_provider(app_data)
     write_config(config_dir, args.live_config)
     service = Serve(app_data, config_dir=config_dir)
     payload = base_evidence()

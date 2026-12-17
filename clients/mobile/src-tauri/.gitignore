@@ -1,0 +1,6 @@
+/gen/schemas/
+/gen/android/local.properties
+/gen/android/.gradle/
+/gen/android/build/
+/gen/android/app/build/
+/gen/android/app/google-services.json

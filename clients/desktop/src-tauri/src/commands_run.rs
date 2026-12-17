@@ -78,6 +78,8 @@ pub fn create_run(
     prompt: String,
     model_override: Option<String>,
     provider: Option<String>,
+    chat_id: Option<String>,
+    chat_title: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
     let client = client(&state)?;
@@ -90,11 +92,21 @@ pub fn create_run(
             map.insert("provider".to_string(), json!(prov));
         }
     }
-    let result = client.post("/v1/runs", Some(&body), Duration::from_secs(10));
-    if result.is_ok() {
-        state.presence_wake.notify();
+    let result = client.post("/v1/runs", Some(&body), Duration::from_secs(10))?;
+    if let Some(run_id) = result.get("id").and_then(Value::as_str)
+        && let Some(chat_key) = chat_id.as_deref()
+    {
+        crate::real_chats::link_chat_run(
+            &state.app_data,
+            chat_key,
+            run_id,
+            &prompt,
+            &assistant_id,
+            chat_title.as_deref().unwrap_or(""),
+        )?;
     }
-    result
+    state.presence_wake.notify();
+    Ok(result)
 }
 
 #[tauri::command]

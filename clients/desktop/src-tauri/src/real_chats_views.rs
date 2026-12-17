@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
 use crate::models::{ChatView, Message};
+use crate::real_chats::LocalChat;
 use crate::{real_chats, tasks};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
@@ -12,27 +13,23 @@ const TIMEOUT: Duration = Duration::from_secs(3);
 pub fn main_chat_view(client: Option<&DaemonClient>, app_data: &Path, bots: &[Value]) -> ChatView {
     let main_bot = real_chats::find_bot(bots, "default").or_else(|| bots.first());
     let assistant = real_chats::assistant_struct(main_bot, app_data);
-    let runs: Vec<Value> = real_chats::fetch_runs(client)
-        .into_iter()
-        .filter(|run| !real_chats::is_private_run(run))
-        .collect();
+    let chats = real_chats::list_chats(client, app_data);
     let mut messages = Vec::new();
-    for run in runs.iter().take(6) {
-        let id = run.get("id").and_then(Value::as_str).unwrap_or("");
-        if id.is_empty() {
-            continue;
-        }
+    for chat in chats
+        .iter()
+        .filter(|chat| chat.kind != "main" && chat.kind != "chat")
+        .take(6)
+    {
         messages.push(Message {
             kind: "link".to_string(),
             text: String::new(),
-            time: real_chats::short_time(
-                run.get("created_at").and_then(Value::as_str).unwrap_or(""),
-            ),
-            assistant_id: assistant.id.clone(),
-            job_chat_id: id.to_string(),
+            time: chat.updated.clone(),
+            assistant_id: chat.assistant_id.clone(),
+            job_chat_id: chat.id.clone(),
         });
     }
     let needs_you = pending_approvals(client);
+    let runs = real_chats::fetch_runs(client);
     let status_line = format!("{} recorded runs", runs.len());
     ChatView {
         summary: real_chats::main_summary(&assistant.id, &assistant.name, &assistant.resident),
@@ -45,9 +42,13 @@ pub fn main_chat_view(client: Option<&DaemonClient>, app_data: &Path, bots: &[Va
     }
 }
 
-pub fn chat_from_run_detail(detail: &Value, bots: &[Value], app_data: &Path) -> ChatView {
+pub fn chat_from_run_detail(
+    client: Option<&DaemonClient>,
+    detail: &Value,
+    bots: &[Value],
+    app_data: &Path,
+) -> ChatView {
     let run = detail.get("run").unwrap_or(&Value::Null);
-    let run_id = run.get("id").and_then(Value::as_str).unwrap_or("run");
     let bot_id = tasks::records::bot_id(detail);
     let assistant = real_chats::assistant_struct(real_chats::find_bot(bots, &bot_id), app_data);
     let mut summary = real_chats::run_summary(run, bots);
@@ -84,11 +85,7 @@ pub fn chat_from_run_detail(detail: &Value, bots: &[Value], app_data: &Path) -> 
             ..Message::default()
         });
     }
-    let task_meta = json!({
-        "run_id": run_id,
-        "origin": "chat",
-        "detail": detail,
-    });
+    let task_meta = crate::tasks::run_task_view(client, detail, app_data, bots);
     ChatView {
         summary,
         messages,
@@ -130,6 +127,100 @@ fn pending_approvals(client: Option<&DaemonClient>) -> Value {
         })
         .collect();
     Value::Array(mapped)
+}
+
+/// Builds the multi-run view of a local chat created from New chat or an
+/// assistant page. Runs are linked by id when the chat sends its prompt; the
+/// transcript store remains the source of truth for each turn.
+pub fn local_chat_view(
+    client: Option<&DaemonClient>,
+    app_data: &Path,
+    local: &LocalChat,
+    bots: &[Value],
+) -> ChatView {
+    let assistant =
+        real_chats::assistant_struct(real_chats::find_bot(bots, &local.assistant_id), app_data);
+    let mut summary = real_chats::local_summary(
+        &local.id,
+        &local.title,
+        &local.assistant_id,
+        &assistant.name,
+        &assistant.resident,
+        local.created_at,
+    );
+    let mut messages = Vec::new();
+    let mut last_detail: Option<Value> = None;
+    if let Some(client) = client {
+        for run_id in &local.linked_run_ids {
+            let Ok(detail) = client.get(&format!("/v1/runs/{run_id}/detail"), TIMEOUT) else {
+                continue;
+            };
+            let run = detail.get("run").unwrap_or(&Value::Null);
+            if real_chats::is_private_run(run) {
+                continue;
+            }
+            append_run_messages(&detail, &assistant.id, &mut messages);
+            if let Some(state) = run.get("state").and_then(Value::as_str) {
+                summary.state = match state {
+                    "waiting_approval" => "needs-you",
+                    "running" | "starting" => "running",
+                    "failed" | "interrupted" => "failed",
+                    _ => "finished",
+                }
+                .to_string();
+                summary.detail = state.replace('_', " ");
+            }
+            last_detail = Some(detail);
+        }
+    }
+    let task = last_detail
+        .as_ref()
+        .map(|detail| crate::tasks::run_task_view(client, detail, app_data, bots))
+        .unwrap_or(Value::Null);
+    ChatView {
+        summary,
+        messages,
+        assistant,
+        opened_from: String::new(),
+        needs_you: json!([]),
+        status_line: String::new(),
+        task,
+    }
+}
+
+fn append_run_messages(detail: &Value, assistant_id: &str, messages: &mut Vec<Message>) {
+    let run = detail.get("run").unwrap_or(&Value::Null);
+    let prompt = tasks::records::prompt(detail);
+    let created = scoped_time(run.get("created_at").and_then(Value::as_str).unwrap_or(""));
+    if !prompt.is_empty() {
+        messages.push(Message {
+            kind: "user".to_string(),
+            text: prompt,
+            time: created,
+            ..Message::default()
+        });
+    }
+    if let Some(reply) = tasks::records::ended_content(detail) {
+        messages.push(Message {
+            kind: "assistant".to_string(),
+            text: reply,
+            time: scoped_time(run.get("ended_at").and_then(Value::as_str).unwrap_or("")),
+            assistant_id: assistant_id.to_string(),
+            ..Message::default()
+        });
+    }
+    if run.get("state").and_then(Value::as_str) == Some("cancelled") {
+        messages.push(Message {
+            kind: "record".to_string(),
+            text: "You stopped this run. Nothing after that point ran.".to_string(),
+            time: scoped_time(run.get("ended_at").and_then(Value::as_str).unwrap_or("")),
+            ..Message::default()
+        });
+    }
+}
+
+fn scoped_time(iso: &str) -> String {
+    short_time(iso)
 }
 
 pub fn truncate(text: &str, limit: usize) -> String {

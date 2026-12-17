@@ -1,17 +1,63 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
-use crate::{keychain, local_models, settings_providers, setup};
+use crate::{local_models, settings_providers};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 pub fn list_standing_rules(client: Option<&DaemonClient>) -> Result<Value, String> {
     let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
-    client.get("/v1/standing-rules", TIMEOUT)
+    let value = client.get("/v1/standing-rules", TIMEOUT)?;
+    match value {
+        Value::Array(items) => Ok(Value::Array(items.into_iter().map(enrich_rule).collect())),
+        other => Ok(other),
+    }
+}
+
+/// Adds the display words the desktop needs to the daemon's raw RuleView
+/// shape without altering the fields a PATCH must send back.
+pub fn enrich_rule(rule: Value) -> Value {
+    let mut rule = rule;
+    let Some(map) = rule.as_object_mut() else {
+        return rule;
+    };
+    let class = map
+        .get("action_class")
+        .and_then(Value::as_str)
+        .unwrap_or("action")
+        .to_string();
+    let scope = map.get("scope").cloned().unwrap_or(Value::Null);
+    let scope_label = match scope.get("value").and_then(Value::as_str) {
+        Some(value) if !value.is_empty() => format!(
+            "{}: {}",
+            scope.get("kind").and_then(Value::as_str).unwrap_or("scope"),
+            value
+        ),
+        _ => "All assistants".to_string(),
+    };
+    let state = map
+        .get("state")
+        .and_then(Value::as_str)
+        .unwrap_or("active")
+        .to_string();
+    map.insert(
+        "label".to_string(),
+        json!(format!("{} · {}", class, scope_label)),
+    );
+    map.insert(
+        "effect".to_string(),
+        json!(if state == "active" {
+            "allow".to_string()
+        } else {
+            state
+        }),
+    );
+    map.insert("scope_label".to_string(), json!(scope_label));
+    rule
 }
 
 pub fn edit_standing_rule(
@@ -118,83 +164,4 @@ pub fn models_catalog(client: Option<&DaemonClient>, app_data: &Path) -> Result<
         "setup": setup_state,
         "subscriptions": subscriptions,
     }))
-}
-
-fn channels_path(app_data: &Path) -> PathBuf {
-    app_data.join("channels").join("channels.json")
-}
-
-pub fn list_channels(app_data: &Path) -> Value {
-    let raw = fs::read_to_string(channels_path(app_data))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .unwrap_or_else(|| json!({}));
-    let telegram = raw.get("telegram").cloned().unwrap_or_else(|| json!({}));
-    let email = raw.get("email").cloned().unwrap_or_else(|| json!({}));
-    let tg_ref = keychain::reference("channel-telegram");
-    let tg_has_token = keychain::exists(&tg_ref);
-    json!({
-        "telegram": {
-            "enabled": telegram.get("enabled").and_then(Value::as_bool).unwrap_or(false),
-            "bot_username": telegram.get("bot_username").and_then(Value::as_str).unwrap_or(""),
-            "allowed_accounts": telegram.get("allowed_accounts").cloned().unwrap_or_else(|| json!([])),
-            "token_in_keychain": tg_has_token,
-            "key_ref": tg_ref,
-        },
-        "email": {
-            "enabled": email.get("enabled").and_then(Value::as_bool).unwrap_or(false),
-            "address": email.get("address").and_then(Value::as_str).unwrap_or(""),
-            "allowed_senders": email.get("allowed_senders").cloned().unwrap_or_else(|| json!([])),
-        },
-        "rules": [
-            { "label": "Start a job", "value": "Yes", "note": "Your message becomes a job chat. Never auto-approves." },
-            { "label": "Answer an approval", "value": "Never", "note": "A reply like \"yes\" is ignored. Approvals stay on desktop or paired phone." },
-            { "label": "Send results back", "value": "Summary only", "note": "Files and drafts open only on your devices." }
-        ]
-    })
-}
-
-pub fn save_channel(app_data: &Path, payload: &Value) -> Result<Value, String> {
-    let kind = payload
-        .get("kind")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "channel kind is required".to_string())?;
-    let mut doc = fs::read_to_string(channels_path(app_data))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| json!({}));
-    match kind {
-        "telegram" => {
-            if let Some(token) = payload.get("token").and_then(Value::as_str)
-                && !token.trim().is_empty()
-            {
-                let reference = keychain::reference("channel-telegram");
-                keychain::store_secret(&reference, "Hutch Telegram Bot", token.trim())?;
-            }
-            let entry = json!({
-                "enabled": payload.get("enabled").and_then(Value::as_bool).unwrap_or(true),
-                "bot_username": payload.get("bot_username").and_then(Value::as_str).unwrap_or("").trim(),
-                "allowed_accounts": payload.get("allowed_accounts").cloned().unwrap_or_else(|| json!([])),
-            });
-            if let Some(map) = doc.as_object_mut() {
-                map.insert("telegram".to_string(), entry);
-            }
-        }
-        "email" => {
-            let entry = json!({
-                "enabled": payload.get("enabled").and_then(Value::as_bool).unwrap_or(true),
-                "address": payload.get("address").and_then(Value::as_str).unwrap_or("").trim(),
-                "allowed_senders": payload.get("allowed_senders").cloned().unwrap_or_else(|| json!([])),
-            });
-            if let Some(map) = doc.as_object_mut() {
-                map.insert("email".to_string(), entry);
-            }
-        }
-        other => return Err(format!("unsupported channel kind {other}")),
-    }
-    let encoded = serde_json::to_string_pretty(&doc)
-        .map_err(|error| format!("cannot encode channels: {error}"))?;
-    setup::write_atomic(&channels_path(app_data), &(encoded + "\n"))?;
-    Ok(list_channels(app_data))
 }

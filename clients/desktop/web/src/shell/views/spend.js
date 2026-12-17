@@ -4,9 +4,11 @@ import {
   ACTION_CLASSES,
   capGoverned,
   formatCapInput,
+  knownSubtotal,
   rollupKind,
   rollupNote,
   rollupText,
+  shortUsd,
   signedUsd,
   usd,
 } from "../spend-model.js";
@@ -27,7 +29,7 @@ function groupMeta(scope, group) {
   if (scope === "provider" && Array.isArray(group.provider_fields) && group.provider_fields.length) {
     return `provider field: ${escapeHtml(group.provider_fields.join(", "))}`;
   }
-  if (scope === "bot") return "Bot from run.started";
+  if (scope === "bot") return "Bot attribution from run.started or the cost record";
   if (scope === "day") return "UTC day of the cost record";
   return "";
 }
@@ -35,6 +37,7 @@ function groupMeta(scope, group) {
 function groupRow(scope, group) {
   const text = rollupText(group);
   const kind = rollupKind(group);
+  const subtotal = knownSubtotal(group);
   const id = String(group.scope_id ?? "unknown");
   const label =
     scope === "run"
@@ -47,7 +50,9 @@ function groupRow(scope, group) {
     id,
   )}" data-pricing-available="${group.pricing_available === true}" data-unpriced-records="${Number(
     group.unpriced_records || 0,
-  )}" data-cost-records="${Number(group.cost_records || 0)}" data-spend-kind="${kind}">
+  )}" data-cost-records="${Number(group.cost_records || 0)}" data-known-subtotal="${
+    subtotal === null ? "" : escapeHtml(String(subtotal))
+  }" data-spend-kind="${kind}">
     <div class="spend-group-main">${label}${meta ? `<span class="spend-group-meta">${meta}</span>` : ""}</div>
     <div class="spend-group-side">
       <span class="spend-group-total ${kind}" data-group-total title="${escapeHtml(rollupNote(group))}">${escapeHtml(text)}</span>
@@ -67,33 +72,40 @@ function panel(title, body, extra = "") {
   return `<hutch-panel>${extra}<span slot="header" class="panel-title">${escapeHtml(title)}</span>${body}</hutch-panel>`;
 }
 
+
 function renderTodaySummary(spend) {
   const todayKey = new Date().toISOString().slice(0, 10);
-  const days = Array.isArray(spend?.days) ? spend.days : [];
-  const todayEntry = days.find((d) => String(d.scope_id || "").startsWith(todayKey));
-  const todayUsd = todayEntry ? Number(todayEntry.known_usd ?? todayEntry.total_usd ?? 0) : 0;
-  const cap = spend?.caps?.caps?.per_day_usd;
-  const pct = cap && Number(cap) > 0 ? Math.min(100, Math.round((todayUsd / Number(cap)) * 100)) : 0;
+  const day = (Array.isArray(spend?.days) ? spend.days : []).find((d) =>
+    String(d.scope_id || "").startsWith(todayKey),
+  );
+  const cap = spend?.caps?.available === true ? spend?.caps?.caps?.per_day_usd : null;
+  const known = day && day.pricing_available === true && day.spent_usd !== null && day.spent_usd !== undefined;
+  const todayText = !day || Number(day.cost_records || 0) === 0
+    ? "No spend today"
+    : known
+      ? shortUsd(day.spent_usd)
+      : "Unknown";
+  const pct = known && cap ? Math.min(100, Math.round((Number(day.spent_usd) / Number(cap)) * 100)) : 0;
   const headline = cap !== null && cap !== undefined
-    ? `${usd(todayUsd)} of your ${usd(cap)} daily cap`
-    : `${usd(todayUsd)} spent today · No daily cap set`;
+    ? `${todayText} of your ${shortUsd(cap)} daily cap`
+    : `${todayText} · No daily cap set`;
   return panel(
     "Today",
     `<div class="spend-today-wrap">
       <div class="spend-today-head">
-        <strong>${escapeHtml(headline)}</strong>
-        ${cap ? `<span class="spend-cap-pct">${pct}%</span>` : ""}
+        <strong data-spend-today>${escapeHtml(headline)}</strong>
+        ${known && cap ? `<span class="spend-cap-pct">${pct}%</span>` : ""}
       </div>
-      ${cap ? `<div class="spend-cap-bar"><div class="spend-cap-fill" style="width:${pct}%"></div></div>` : ""}
+      ${known && cap ? `<div class="spend-cap-bar" role="img" aria-label="${pct}% of daily cap used"><div class="spend-cap-fill" style="width:${pct}%"></div></div>` : ""}
     </div>`,
   );
 }
 
 function renderSevenDayChart(spend) {
-  const days = Array.isArray(spend?.days) ? spend.days.slice(-7) : [];
+  const days = Array.isArray(spend?.days) ? spend.days.slice(0, 7).slice().reverse() : [];
   if (!days.length) return "";
-  const values = days.map((d) => Number(d.known_usd ?? d.total_usd ?? 0));
-  const maxVal = Math.max(0.01, ...values);
+  const values = days.map((d) => (d.pricing_available === true && d.spent_usd !== null ? Number(d.spent_usd) : 0));
+  const maxVal = Math.max(0.0001, ...values);
   const cols = days.map((d, idx) => {
     const val = values[idx];
     const h = Math.max(4, Math.round((val / maxVal) * 100));
@@ -115,19 +127,20 @@ function renderTotal(spend) {
     );
   }
   const kind = rollupKind(totals);
+  const subtotal = knownSubtotal(totals);
   return panel(
     "Total spend",
     `<div class="spend-total-row" data-spend-total data-spend-kind="${kind}" data-pricing-available="${
       totals.pricing_available === true
     }" data-unpriced-records="${Number(totals.unpriced_records || 0)}" data-cost-records="${Number(
       totals.cost_records || 0,
-    )}">
+    )}" data-known-subtotal="${subtotal === null ? "" : escapeHtml(String(subtotal))}">
       <span class="spend-total-value ${kind}" data-total-text>${escapeHtml(rollupText(totals))}</span>
       <span class="spend-total-note">${escapeHtml(rollupNote(totals))}</span>
     </div>
     <p class="spend-trace-note" data-provider-grouping>Provider grouping uses ${escapeHtml(
       spend.provider_grouping || "serving_endpoint, fallback provider",
-    )}. Every figure is Hutch-computed from stored cost records; nothing is estimated.</p>`,
+    )}. Every figure is Hutch-computed from stored cost records; private cost ticks are included in the figures and private runs are never listed. Nothing is estimated.</p>`,
   );
 }
 
@@ -307,26 +320,19 @@ export function renderSpend(spend, error = "") {
     : "";
   const header = pageHeader(
     "Spend",
-    "Spend by assistant, provider, day and run, computed by Hutch from the transcript store.",
+    "Today, by assistant and service, with limits. Every figure is computed by Hutch from the transcript store; unknown cost is never zero.",
     `<a class="row-action" href="#/runs">Receipts</a>`,
   );
   const views = available
     ? `${renderTodaySummary(spend)}
-      ${renderTotal(spend)}
       ${renderSevenDayChart(spend)}
-      ${
-        spend.truncated
-          ? `<p class="spend-trace-note" data-spend-truncated>The newest ${Number(
-              spend.run_limit || 200,
-            )} runs are included; older cost records are not part of these totals.</p>`
-          : ""
-      }
       <div class="spend-grid">
         ${panel("By assistant", groupList("bot", spend.bots, "No assistant spend recorded."))}
         ${panel("By AI service", groupList("provider", spend.providers, "No provider spend recorded."))}
         ${panel("By day", groupList("day", spend.days, "No day spend recorded."))}
         ${panel("By run", groupList("run", spend.runs, "No run spend recorded."))}
-      </div>`
+      </div>
+      ${renderTotal(spend)}`
     : "";
   return `<section class="spend-view" data-spend-view data-spend-available="${
     available ? "true" : "false"

@@ -140,17 +140,19 @@ export function feedCard(item) {
         )
         .join("")}</div>`
     : "";
-  const actions = Array.isArray(item.actions) && item.actions.length
-    ? `<div class="actions" slot="actions">${item.actions
-        .map((action) =>
-          action.href
-            ? `<a class="row-action" href="${escapeHtml(action.href)}">${escapeHtml(action.label)}</a>`
-            : `<button class="row-action${action.action === "start" ? " is-primary" : ""}" type="button" data-feed-action="${escapeHtml(
-                action.action || "discuss",
-              )}" data-feed-card-id="${escapeHtml(item.id || "")}">${escapeHtml(action.label)}</button>`,
-        )
-        .join("")}</div>`
-    : "";
+  const list = Array.isArray(item.actions) ? [...item.actions] : [];
+  if (!list.some((action) => action.action === "dismiss")) {
+    list.push({ label: "Not now", action: "dismiss" });
+  }
+  const actions = `<div class="actions" slot="actions">${list
+    .map((action) =>
+      action.href
+        ? `<a class="row-action" href="${escapeHtml(action.href)}">${escapeHtml(action.label)}</a>`
+        : `<button class="row-action${action.action === "start" ? " is-primary" : ""}" type="button" data-feed-action="${escapeHtml(
+            action.action || "discuss",
+          )}" data-feed-card-id="${escapeHtml(item.id || "")}">${escapeHtml(action.label)}</button>`,
+    )
+    .join("")}</div>`;
   return `<hutch-feed-card data-feed-id="${escapeHtml(item.id || "")}" type="${escapeHtml(item.type)}" kind="${escapeHtml(item.kind)}" time="${escapeHtml(
     item.time || "",
   )}" title="${escapeHtml(item.title)}" body="${escapeHtml(item.body)}" source="${escapeHtml(

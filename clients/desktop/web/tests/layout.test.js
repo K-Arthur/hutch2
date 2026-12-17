@@ -14,7 +14,8 @@ test("chat composer is fixed at bottom and only chat-thread scrolls", () => {
   const viewsCss = readRel("web/src/shell/shell-views.css");
   const drawerCss = readRel("web/src/shell/shell-drawer.css");
   const chromeCss = readRel("web/src/shell/shell-chrome.css");
-  const privateView = readRel("web/src/shell/views/private-chat.js");
+  const privateCss = readRel("web/src/shell/shell-private.css");
+  const privateView = readRel("web/src/shell/private-chat.js");
 
   assert.doesNotMatch(composerCss, /^\.composer-wrap\s*\{/m);
   assert.match(viewsCss, /\.chat-view\s*\{[^}]*overflow:\s*hidden/s);
@@ -24,9 +25,11 @@ test("chat composer is fixed at bottom and only chat-thread scrolls", () => {
   assert.match(drawerCss, /\.chat-shell-split\s*\{[^}]*overflow:\s*hidden/s);
   assert.match(chromeCss, /\.shell-main\[data-layout="split"\]\s*\{[^}]*overflow:\s*hidden/s);
 
-  assert.match(privateView, /class="chat-thread"/);
-  assert.match(privateView, /class="composer-wrap"/);
-  assert.doesNotMatch(privateView, /chat-scroll-body|composer-slot/);
+  assert.match(privateView, /class="private-scroll"/);
+  assert.match(privateView, /class="private-composer-wrap"/);
+  assert.match(privateCss, /\.private-chat\s*\{[^}]*overflow:\s*hidden/s);
+  assert.match(privateCss, /\.private-scroll\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/s);
+  assert.match(privateCss, /\.private-composer-wrap\s*\{[^}]*flex:\s*none/s);
 });
 
 test("split-pane views constrain outer container and scroll inner panes", () => {

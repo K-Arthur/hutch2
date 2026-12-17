@@ -103,7 +103,11 @@ function composerHtml(chat, daemon, down, busy, uiState) {
   const modeMap = { hybrid: "Hybrid", local_only: "Local only", strict_offline: "Strict offline" };
   const modeLabel = modeMap[uiState?.runMode || "hybrid"] || "Hybrid";
   const modelLabel = uiState?.modelOverride || assistant.model || "Default model";
-  const capLabel = uiState?.capOverride ? `$${uiState.capOverride} cap` : "$0.50 cap";
+  const caps = uiState?.capsView;
+  const capValue = caps?.available === true ? caps.caps?.per_run_usd : null;
+  const capLabel = caps?.available === true
+    ? (capValue === null || capValue === undefined ? "No cap" : `$${Number(capValue).toFixed(2)} cap`)
+    : "Cap unavailable";
   const placeholder = down
     ? "The engine is stopped. Restart it to keep going."
     : chat.summary.kind === "main"
@@ -114,13 +118,16 @@ function composerHtml(chat, daemon, down, busy, uiState) {
   )}" ${avatarAttrs(assistant)} model="${escapeHtml(modelLabel)}" mode="${escapeHtml(modeLabel)}" cap="${escapeHtml(
     capLabel,
   )}" placeholder="${escapeHtml(placeholder)}"${down ? " disabled" : ""}${busy ? " running" : ""}>
-    ${renderPasteChips(uiState?.pastes)}
+    <div data-composer-chips>
+      <div data-paste-slot>${renderPasteChips(uiState?.pastes)}</div>
+      <div data-attachment-slot></div>
+    </div>
   </hutch-composer>`;
 }
 
 export function renderChat(data) {
   const {
-    chat, chats, daemon, approvals, approvalNotices = {}, brief = null,
+    chat, chats, daemon, approvals, approvalNotices = {}, brief = null, privateNotice = "",
     codingDiff = null, runDetail = null, drawerOpen = false, composerUi = {},
   } = data;
   const messages = chat.messages
@@ -140,13 +147,14 @@ export function renderChat(data) {
       <div class="chat-thread">
         <div class="chat-column">
           <div class="chat-date">Today</div>
+          ${privateNotice ? `<p class="private-closed-notice" data-private-closed-notice role="status">${escapeHtml(privateNotice)}</p>` : ""}
           ${briefSlot}
           ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
           ${codingDiff ? renderCodeDiffCard(codingDiff) : ""}
           <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
           ${stoppedRetryBar(chat, runView.run)}
           ${proposalPending.map((c) => renderProposalCard(c, approvalNotices[c.id]?.message || "")).join("")}
-          ${renderTaskPanel(chat.task)}
+          ${chat.task && chat.task.origin !== "chat" ? renderTaskPanel(chat.task) : ""}
           ${showEngine ? `<div data-engine-slot>${enginePanel(daemon)}</div>` : ""}
         </div>
       </div>

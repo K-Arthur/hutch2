@@ -127,3 +127,43 @@
   color: var(--color-error);
   font: var(--font-meta);
 }
+
+.modal-subtitle {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-10) var(--space-12);
+}
+
+.modal-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-direction: row;
+}
+
+.modal-check input {
+  width: auto;
+}
+
+.modal-note {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.modal-field small {
+  color: var(--color-text-tertiary);
+  font: var(--font-micro);
+}
+
+@media (max-width: 640px) {
+  .modal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

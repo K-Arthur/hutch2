@@ -14,6 +14,7 @@ import json
 import sys
 import time
 
+from channel_fixtures import write_live_provider, write_policy
 from channel_harness import (
     Serve,
     base_evidence,
@@ -26,6 +27,7 @@ from channel_harness import (
     survivors,
 )
 
+
 ASSERTIONS: list[dict] = []
 
 
@@ -33,6 +35,7 @@ def check(condition: bool, message: str) -> None:
     ASSERTIONS.append({"passed": bool(condition), "message": message})
     if not condition:
         raise AssertionError(message)
+
 
 
 def sequence(detail: dict) -> list[int]:
@@ -64,7 +67,10 @@ def main() -> int:
     if not args.skip_build:
         build()
     app_data = fresh_dir("hutch-s23-run")
+    workspace = fresh_dir("hutch-s23-workspace")
     replay(app_data)
+    write_policy(app_data, workspace)
+    write_live_provider(app_data)
     replay_run = run_with_tools(app_data)
     service = Serve(app_data)
     pids = service.pids()
@@ -79,7 +85,7 @@ def main() -> int:
             details = report.get("details", {})
             live_id = details.get("run_id")
             if not report.get("passed") or not live_id:
-                print(f"live attempt {attempt}: selftest did not pass; retrying")
+                print(f"live attempt {attempt}: selftest did not pass: {report}; retrying")
                 time.sleep(1)
                 continue
             live = service.detail(live_id)

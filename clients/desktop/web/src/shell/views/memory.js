@@ -31,6 +31,7 @@ export function renderMemory(item, feedback = "") {
     ${sectionTitle("Notes (Markdown)")}
     <hutch-panel>
       <div class="memory-editor-wrap">
+        <pre class="memory-lines" data-memory-lines>${esc(content || "Nothing saved here yet.")}</pre>
         <textarea class="memory-textarea" rows="16" data-memory-input placeholder="Add durable preferences, context, or facts in Markdown...">${esc(content)}</textarea>
         <div class="memory-editor-foot">${statusLine}</div>
       </div>

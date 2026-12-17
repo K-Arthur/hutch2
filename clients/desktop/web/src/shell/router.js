@@ -90,7 +90,7 @@ export function routeLabel(route, data) {
     case "chat":
       return data?.chat?.summary?.title || (route.id === "main" ? "Hutch" : "Chat");
     case "private":
-      return "Private chat";
+      return "Private chat, not saved";
     case "feed":
       return "Feed";
     case "feed-instructions":

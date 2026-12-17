@@ -245,6 +245,10 @@ def main() -> int:
         rule_id = rule["id"]
         parked = wait_for_parked_run(service)
         check(parked["run"]["state"] == "waiting_approval", "the scheduled run parked for approval")
+        # The every-minute schedule keeps firing; pause it so the Tasks state
+        # after the chat decision is deterministic and no second run starts.
+        status, _ = service.request("PATCH", "/v1/bots/alpha", {"schedule": {"kind": "manual"}})
+        check(status == 200, f"the routine was paused after its first run ({status})")
         initial_workspace = snapshot(paths["workspace"])
         check(paths["export_root"].exists() is False, "export folder absent before any work")
         report = run_selftest(
@@ -257,7 +261,7 @@ def main() -> int:
                 "HUTCH_EXPORT_ROOT": str(paths["export_root"]),
             },
         )
-        check(report.get("passed") is True, f"tasks selftest passed: {report.get('details')}")
+        check(report.get("passed") is True, f"tasks selftest passed: {report.get('details')} steps: {report.get('steps')}")
         details = report["details"]
         details["steps"] = report.get("steps") or []
         run_id = details["run_id"]

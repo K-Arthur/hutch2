@@ -27,7 +27,11 @@ mod provider_catalog;
 mod provider_setup;
 mod real_activity;
 mod real_bots;
+mod real_bots_payload;
+mod real_bots_view;
+mod real_channels;
 mod real_chats;
+mod real_chats_user;
 mod real_chats_views;
 mod real_feed;
 mod real_memory;
@@ -161,8 +165,15 @@ macro_rules! build_hutch_app {
                 commands_run::subscribe_run,
                 commands_run::unsubscribe_run,
                 commands_run::selftest_drop_run_stream,
+                commands_private::private_model_preview,
+                commands_private::private_model_options,
+                commands_private::private_create_run,
+                commands_private::private_approvals,
+                selftest::selftest_marker,
+                selftest::selftest_resize_window,
                 presence::presence_snapshot,
                 commands_spend::spend_view,
+                commands_spend::caps_view,
                 commands_spend::set_caps,
                 commands_settings::settings_view,
                 commands_settings::settings_save_key,
@@ -191,8 +202,6 @@ macro_rules! build_hutch_app {
                 onboarding::onboarding_engine_start,
                 onboarding::onboarding_first_run,
                 onboarding::onboarding_complete,
-                commands_private::private_model_check,
-                commands_private::create_private_run,
                 commands_private::window_close_or_hide,
                 commands_private::app_quit_now,
                 commands_work::preferences_get,

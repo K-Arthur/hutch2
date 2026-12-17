@@ -32,7 +32,7 @@ from channel_harness import (
     run_selftest,
     survivors,
 )
-from receipts_compare import compare
+from receipts_compare import compare, policy_records
 
 ASSERTIONS: list[dict] = []
 AGGREGATE_USD = 0.00015904
@@ -137,10 +137,8 @@ def scenario_s1_5(out: Path) -> dict:
             for event in delete.get("events", [])
             if event.get("type") == "approval.decided"
         ]
-        send_policy = [record for record in send.get("unmapped", []) if record.get("source") == "hutch:policy"]
-        delete_policy = [
-            record for record in delete.get("unmapped", []) if record.get("source") == "hutch:policy"
-        ]
+        send_policy = policy_records(send)
+        delete_policy = policy_records(delete)
         check(any(item.get("decision") == "deny" for item in send_decisions), "the send was denied")
         check(
             any(item.get("decision") == "approve_once" for item in delete_decisions),
@@ -153,22 +151,16 @@ def scenario_s1_5(out: Path) -> dict:
         )
         check(bool(send_policy), "the send has a policy record")
         check(bool(delete_policy), "the delete has a policy record")
-        check(
-            any(
-                (record.get("raw", {}).get("decision", {}).get("receipt") or {}).get("recorded")
-                is True
-                for record in send_policy
-            ),
-            "the send policy decision carries its receipt marker",
-        )
-        check(
-            any(
-                (record.get("raw", {}).get("decision", {}).get("receipt") or {}).get("recorded")
-                is True
-                for record in delete_policy
-            ),
-            "the delete policy decision carries its receipt marker",
-        )
+        def marked(record: dict) -> bool:
+            decision = (record.get("payload") or {}).get("decision") or {}
+            if not isinstance(decision, dict):
+                decision = {}
+            legacy = (record.get("raw", {}).get("decision") or {}).get("receipt") or {}
+            mapped = decision.get("receipt") or {}
+            return (legacy or mapped).get("recorded") is True
+
+        check(any(marked(record) for record in send_policy), "the send policy decision carries its receipt marker")
+        check(any(marked(record) for record in delete_policy), "the delete policy decision carries its receipt marker")
         for name, detail in (("send", send), ("delete", delete)):
             check(
                 not [

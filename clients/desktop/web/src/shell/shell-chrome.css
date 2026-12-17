@@ -125,3 +125,27 @@
   flex: none;
 }
 
+.private-row {
+  border: var(--border-width) dashed var(--color-line-strong);
+  border-radius: var(--radius-8);
+  margin: var(--space-4) 0;
+}
+
+.private-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-2) var(--space-10);
+  border: var(--border-width) dashed var(--color-line-strong);
+  border-radius: var(--radius-full);
+  font: var(--font-meta);
+  color: var(--color-text-secondary);
+}
+
+hutch-private-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}

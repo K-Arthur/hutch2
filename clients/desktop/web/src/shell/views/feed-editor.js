@@ -1,5 +1,18 @@
 import { escapeHtml } from "../util.js";
 
+function previewLines(content) {
+  return String(content || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      if (line.startsWith("#")) return `<h4 class="feed-preview-heading">${escapeHtml(line.replace(/^#+\s*/, ""))}</h4>`;
+      if (/^[-*]\s+/.test(line)) return `<p class="feed-preview-item">• ${escapeHtml(line.replace(/^[-*]\s+/, ""))}</p>`;
+      return `<p class="feed-preview-item">${escapeHtml(line)}</p>`;
+    })
+    .join("");
+}
+
 export function renderFeedEditor(data) {
   const content = data?.content || "";
   const versions = data?.versions || [];
@@ -19,12 +32,16 @@ export function renderFeedEditor(data) {
         <span slot="header" class="panel-title">Feed instructions (Markdown)</span>
         <textarea class="feed-editor-area" rows="16" data-feed-editor-text aria-label="Feed instructions">${escapeHtml(content)}</textarea>
         <div class="feed-editor-foot">
-          <span class="muted">Changes apply on the next scheduled look.</span>
+          <span class="muted">Saved on this computer. The daemon's watchers and morning brief do not read this file yet.</span>
           <div class="actions">
             <a class="row-action" href="#/feed">Cancel</a>
             <hutch-button kind="primary" size="md" data-action="save-feed-instructions">Save</hutch-button>
           </div>
         </div>
+      </hutch-panel>
+      <hutch-panel>
+        <span slot="header" class="panel-title">Preview</span>
+        <div class="feed-preview" data-feed-preview>${previewLines(content)}</div>
       </hutch-panel>
     </div>
     <aside class="feed-rail" aria-label="Earlier versions">

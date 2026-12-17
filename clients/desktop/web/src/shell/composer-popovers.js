@@ -89,7 +89,7 @@ export function renderModelPopover(catalog, { selectedModel = "", runMode = "hyb
       if (!p.configured) {
         return `<div class="popover-row is-dim">
           <span class="popover-main"><span class="popover-title">${escapeHtml(p.name)}</span><span class="popover-sub">Not connected</span></span>
-          <a class="row-action" href="#/settings?section=connections">Connect</a>
+          <a class="row-action" href="#/settings/connections">Connect</a>
         </div>`;
       }
       const models = (p.models?.length ? p.models : [p.model || p.default_model].filter(Boolean))
@@ -122,7 +122,7 @@ export function renderModelPopover(catalog, { selectedModel = "", runMode = "hyb
       <span class="popover-mode-label">Where assistants may run</span>
       <div class="segmented" role="group" aria-label="Run mode">${modeButtons}</div>
     </div>
-    <div class="popover-foot"><a class="text-link" href="#/settings?section=models">Manage models in Settings</a></div>
+    <div class="popover-foot"><a class="text-link" href="#/settings/models">Manage models in Settings</a></div>
   </div>`;
 }
 
@@ -154,12 +154,22 @@ export function renderModePopover(currentMode) {
   </div>`;
 }
 
-export function renderCapPopover(currentCap) {
+export function renderCapPopover(currentCap, available = true) {
   const presets = ["0.10", "0.25", "0.50", "1.00", "2.00"];
+  const current = currentCap === null || currentCap === undefined ? "" : String(currentCap);
+  const disabled = available ? "" : " disabled";
   return `<div class="composer-popover" role="dialog" aria-label="Set spend cap" data-composer-popover="cap">
     <div class="popover-head"><span>PER-RUN SPEND CAP</span></div>
-    <div class="popover-cap-presets">${presets.map((p) => `<button class="chip" type="button" data-pick-cap="${p}" aria-pressed="${String(currentCap) === p}">$${p}</button>`).join("")}</div>
-    <div class="popover-foot"><span>Applies via policy caps</span><a class="text-link" href="#/spend">Open Spend</a></div>
+    <div class="popover-cap-presets">${presets.map((p) => `<button class="chip" type="button" data-pick-cap="${p}" aria-pressed="${Number(current) === Number(p)}"${disabled}>$${p}</button>`).join("")}</div>
+    <div class="popover-cap-custom">
+      <label class="popover-cap-label" for="composer-cap-custom">Custom cap (USD, blank for no cap)</label>
+      <div class="popover-cap-row">
+        <input class="popover-cap-input" id="composer-cap-custom" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(current)}" data-cap-custom${disabled}>
+        <button class="row-action" type="button" data-cap-apply${disabled}>Set cap</button>
+      </div>
+      ${available ? "" : `<p class="popover-empty">Policy caps could not be read, so changes are disabled.</p>`}
+    </div>
+    <div class="popover-foot"><span>Applies via policy caps, preserving day and class caps</span><a class="text-link" href="#/spend">Open Spend</a></div>
   </div>`;
 }
 

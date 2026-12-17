@@ -101,7 +101,7 @@ impl Supervisor {
             }
         })?;
         let installed = install::read_installed(&config.app_data)?;
-        let (store, private, policy) = open_store_and_policy(&config)?;
+        let (store, private, policy, push) = open_store_and_policy(&config)?;
         let (proxy, attribution, proxy_base) = match start_proxy(&config, &store) {
             Ok(value) => value,
             Err(error) => return Err(record_proxy_failure(&config, installed, &log, error)),
@@ -127,6 +127,7 @@ impl Supervisor {
             log,
             store,
             policy,
+            push,
             Arc::clone(&private),
             proxy_base,
             attribution,
@@ -276,6 +277,7 @@ type Core = (
     Arc<crate::store::Store>,
     Arc<crate::private::PrivateRuns>,
     Arc<PolicyGate>,
+    Arc<crate::push::PushService>,
 );
 
 fn open_store_and_policy(config: &SupervisorConfig) -> Result<Core, SupervisorError> {
@@ -288,17 +290,35 @@ fn open_store_and_policy(config: &SupervisorConfig) -> Result<Core, SupervisorEr
         .credential_store
         .clone()
         .unwrap_or_else(|| Arc::new(crate::provider::SystemCredentials));
+    let transport = config
+        .http_transport
+        .clone()
+        .unwrap_or_else(|| Arc::new(crate::provider::SystemHttp));
     let policy = Arc::new(
         PolicyGate::open_with_checker(
             &config.app_data,
             Arc::clone(&store),
             Arc::clone(&private),
-            Arc::new(crate::provider::SystemHttp),
-            credentials,
+            Arc::clone(&transport),
+            Arc::clone(&credentials),
         )
         .map_err(SupervisorError::Policy)?,
     );
-    Ok((store, private, policy))
+    let push = Arc::new(crate::push::PushService::new(
+        &config.app_data,
+        Arc::clone(&store),
+        transport,
+        credentials,
+        config
+            .push_credential_reference
+            .clone()
+            .unwrap_or_else(crate::push::default_credential_reference),
+    ));
+    let hook_push = Arc::clone(&push);
+    policy.set_park_hook(Some(Arc::new(move |approval| {
+        hook_push.notify_parked(approval)
+    })));
+    Ok((store, private, policy, push))
 }
 
 fn start_proxy(

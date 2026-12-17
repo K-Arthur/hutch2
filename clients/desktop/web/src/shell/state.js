@@ -57,12 +57,16 @@ export const api = {
   firstFrame: (at) => invoke("shell_first_frame", { at }),
   daemonStart: () => invoke("daemon_start"),
   daemonStop: () => invoke("daemon_stop"),
-  createRun: (assistantId, prompt, modelOverride = null, provider = null) =>
-    invoke("create_run", { assistantId, prompt, modelOverride, provider }),
-  privateModelCheck: (botId = "default", model = null, provider = null) =>
-    invoke("private_model_check", { botId, model, provider }),
-  createPrivateRun: (assistantId, prompt, modelOverride = null, provider = null) =>
-    invoke("create_private_run", { assistantId, prompt, modelOverride, provider }),
+  createRun: (assistantId, prompt, modelOverride = null, provider = null, chatId = null, chatTitle = null) =>
+    invoke("create_run", { assistantId, prompt, modelOverride, provider, chatId, chatTitle }),
+  privateModelPreview: ({ botId = "default", provider = null, model = null } = {}) =>
+    invoke("private_model_preview", { botId, provider, model }),
+  privateModelOptions: () => invoke("private_model_options"),
+  privateCreateRun: (assistantId, prompt, provider, model) =>
+    invoke("private_create_run", { assistantId, prompt, provider, model }),
+  privateApprovals: (runId) => invoke("private_approvals", { runId }),
+  selftestMarker: (name) => invoke("selftest_marker", { name }),
+  selftestResize: (width, height) => invoke("selftest_resize_window", { width, height }),
   cancelRun: (runId) => invoke("cancel_run", { runId }),
   decideApproval: (approvalId, decision) =>
     invoke("decide_approval", { approvalId, decision }),
@@ -70,6 +74,7 @@ export const api = {
   listRuns: (limit = 50) => invoke("list_runs", { limit }),
   presenceSnapshot: () => invoke("presence_snapshot"),
   spendView: () => invoke("spend_view"),
+  capsView: () => invoke("caps_view"),
   setCaps: (caps) => invoke("set_caps", { caps }),
   approvalsView: (practice = false) => invoke("approvals_view", { practice }),
   setApprovalSettings: (batchLowRisk) => invoke("set_approval_settings", { batchLowRisk }),

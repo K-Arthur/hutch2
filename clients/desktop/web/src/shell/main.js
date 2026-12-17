@@ -18,6 +18,7 @@ import { escapeHtml } from "./util.js";
 import { setupBanner } from "./setup-banner.js";
 import { applyAppearance } from "./appearance.js";
 import { bindGlobalClicks, bindKeyboard } from "./keybindings.js";
+import { chatWith, newChat } from "./new-chat-action.js";
 
 const state = {
   info: null,
@@ -31,7 +32,6 @@ const state = {
   preferences: null,
   shortcutOverrides: {},
   drawerOpen: false,
-  privateSession: null,
   composerUi: {},
   feedUi: {},
   activityBotFilter: "all",
@@ -42,6 +42,7 @@ const state = {
   presence: null,
   approvalNotices: {},
   settingsUi: { busy: {}, testResults: {}, notices: {} },
+  privateNewChat: false,
   onboardingUi: {
     step: null,
     path: "key",
@@ -85,8 +86,19 @@ function refreshSidebar() {
 }
 
 function refreshTopbar() {
-  const slot = document.getElementById("topbar-slot");
-  if (slot) slot.innerHTML = renderTopbar(state);
+  const old = document.getElementById("topbar-slot");
+  if (!old) return;
+  const slot = old.cloneNode(false);
+  old.replaceWith(slot);
+  slot.innerHTML = renderTopbar(state);
+}
+
+function freshMain() {
+  const old = main();
+  if (!old) return null;
+  const outlet = old.cloneNode(false);
+  old.replaceWith(outlet);
+  return outlet;
 }
 
 async function refreshAll() {
@@ -112,11 +124,11 @@ async function renderRoute() {
       state.spend = data.spend;
       refreshSidebar();
     }
-    const outlet = main();
+    const outlet = freshMain();
     if (!outlet) return;
     outlet.innerHTML = setupBanner(state) + html;
     const isSplit = Boolean(
-      outlet.querySelector(".chat-shell-split, .assistants-layout, .settings-layout, .feed-layout, .file-layout"),
+      outlet.querySelector(".chat-shell-split, .assistants-layout, .settings-layout, .feed-layout, .file-layout, hutch-private-chat"),
     );
     outlet.dataset.layout = isSplit ? "split" : "scroll";
     applyPresenceDom(outlet);
@@ -128,7 +140,17 @@ async function renderRoute() {
     const thread = outlet.querySelector(".chat-thread");
     if (thread) thread.scrollTop = thread.scrollHeight;
     focusScreen();
-    bindScreen({ route: state.route, state, data, api, refreshAll, refreshRoute: renderRoute, navigate, showError });
+    bindScreen({
+      route: state.route,
+      state,
+      data,
+      api,
+      refreshAll,
+      refreshSidebar,
+      refreshRoute: renderRoute,
+      navigate,
+      showError,
+    });
   } catch (error) {
     if (generation !== routeGeneration) return;
     showRouteError(error);
@@ -189,28 +211,6 @@ function toggleFold() {
   if (outlet) outlet.dataset.folded = String(state.folded);
   refreshSidebar();
   refreshTopbar();
-}
-
-async function newChat() {
-  try {
-    const chat = await api.createChat("hutch");
-    state.chats = await api.listChats();
-    refreshSidebar();
-    navigate(chat.href);
-  } catch (error) {
-    showError(error);
-  }
-}
-
-async function chatWith(assistantId) {
-  try {
-    const chat = await api.createChat(assistantId);
-    state.chats = await api.listChats();
-    refreshSidebar();
-    navigate(chat.href);
-  } catch (error) {
-    showError(error);
-  }
 }
 
 function applyDaemon(view) {
@@ -355,7 +355,12 @@ async function boot() {
   api.onDaemon((view) => applyDaemon(view)).catch((error) => showError(error));
   api.onRunRecord((record) => runView.onRecord(record)).catch((error) => showError(error));
   api.onRunState((state) => runView.onState(state)).catch((error) => showError(error));
-  api.onRunError((error) => runView.onError(error)).catch((error) => showError(error));
+  api
+    .onRunError((error) => {
+      if (state.route.name === "private") return;
+      runView.onError(error);
+    })
+    .catch((error) => showError(error));
   api
     .onPresence((payload) => applySnapshot(payload))
     .catch((error) => showError(error));

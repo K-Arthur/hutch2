@@ -148,7 +148,7 @@ impl PolicyQueue {
                 ));
             }
         }
-        if !approval.is_proposal() && self.run_ended(&approval)? {
+        if !approval.outlives_run() && self.run_ended(&approval)? {
             self.record_state_locked(&approval, "withdrawn", "run ended before a decision")?;
             return Err(format!(
                 "approval {approval_id} was withdrawn: its run already ended"
@@ -207,7 +207,7 @@ impl PolicyQueue {
                 self.record_state(&approval, "withdrawn", "daemon stopped")?;
                 return self.require(approval_id);
             }
-            if !approval.is_proposal() && self.run_ended(&approval)? {
+            if !approval.outlives_run() && self.run_ended(&approval)? {
                 self.record_state(&approval, "withdrawn", "run ended before a decision")?;
                 return self.require(approval_id);
             }

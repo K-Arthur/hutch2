@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-15 03:56:41 -0700",
+  "date": "2026-12-16 18:34:21 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
     "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
-    "memory": "24401600 kB",
+    "memory": "24401588 kB",
     "session": "wayland"
   },
   "binary": "/home/karthur/.cargo/bin/zeroclaw",
@@ -21,15 +21,22 @@
       "run_usd": 0.0001240772,
       "day_usd": 0.000159042,
       "categories": {
+        "available": true,
+        "source": "transcript_store",
+        "provider_grouping": "serving_endpoint host (when a URL) or recorded endpoint label; fallback: provider field; fallback: unknown",
         "totals": {
           "scope": "total",
           "scope_id": "all",
           "limit_usd": null,
           "spent_usd": 0.000159042,
+          "amount_usd": 0.000159042,
+          "known_subtotal_usd": 0.000159042,
           "remaining_usd": null,
+          "known": true,
+          "pricing_available": true,
+          "basis": "hutch_computed",
           "priced_tokens": 18729,
           "unpriced_tokens": 0,
-          "pricing_available": true,
           "cost_records": 4,
           "unpriced_records": 0
         },
@@ -39,10 +46,14 @@
             "scope_id": "run-5fb1628f-acff-4dbf-b885-1078d05d6704-t1",
             "limit_usd": null,
             "spent_usd": 0.0001240772,
+            "amount_usd": 0.0001240772,
+            "known_subtotal_usd": 0.0001240772,
             "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
             "priced_tokens": 9178,
             "unpriced_tokens": 0,
-            "pricing_available": true,
             "cost_records": 2,
             "unpriced_records": 0
           },
@@ -51,10 +62,14 @@
             "scope_id": "run-5fb1628f-acff-4dbf-b885-1078d05d6704-t2",
             "limit_usd": null,
             "spent_usd": 3.49648e-05,
+            "amount_usd": 3.49648e-05,
+            "known_subtotal_usd": 3.49648e-05,
             "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
             "priced_tokens": 9551,
             "unpriced_tokens": 0,
-            "pricing_available": true,
             "cost_records": 2,
             "unpriced_records": 0
           }
@@ -65,10 +80,14 @@
             "scope_id": "2026-12-11",
             "limit_usd": null,
             "spent_usd": 0.000159042,
+            "amount_usd": 0.000159042,
+            "known_subtotal_usd": 0.000159042,
             "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
             "priced_tokens": 18729,
             "unpriced_tokens": 0,
-            "pricing_available": true,
             "cost_records": 4,
             "unpriced_records": 0
           }
@@ -79,10 +98,14 @@
             "scope_id": "default",
             "limit_usd": null,
             "spent_usd": 0.000159042,
+            "amount_usd": 0.000159042,
+            "known_subtotal_usd": 0.000159042,
             "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
             "priced_tokens": 18729,
             "unpriced_tokens": 0,
-            "pricing_available": true,
             "cost_records": 4,
             "unpriced_records": 0
           }
@@ -93,10 +116,14 @@
             "scope_id": "Sail Research",
             "limit_usd": null,
             "spent_usd": 0.000159042,
+            "amount_usd": 0.000159042,
+            "known_subtotal_usd": 0.000159042,
             "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
             "priced_tokens": 18729,
             "unpriced_tokens": 0,
-            "pricing_available": true,
             "cost_records": 4,
             "unpriced_records": 0,
             "provider_fields": [
@@ -110,10 +137,14 @@
             "scope_id": "read",
             "limit_usd": null,
             "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
             "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
             "priced_tokens": 0,
             "unpriced_tokens": 0,
-            "pricing_available": false,
             "cost_records": 0,
             "unpriced_records": 0
           },
@@ -122,10 +153,14 @@
             "scope_id": "write",
             "limit_usd": null,
             "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
             "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
             "priced_tokens": 0,
             "unpriced_tokens": 0,
-            "pricing_available": false,
             "cost_records": 0,
             "unpriced_records": 0
           },
@@ -134,10 +169,14 @@
             "scope_id": "send",
             "limit_usd": null,
             "spent_usd": 1.80076e-05,
+            "amount_usd": 1.80076e-05,
+            "known_subtotal_usd": 1.80076e-05,
             "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
             "priced_tokens": 4629,
             "unpriced_tokens": 0,
-            "pricing_available": true,
             "cost_records": 1,
             "unpriced_records": 0
           },
@@ -146,10 +185,14 @@
             "scope_id": "pay",
             "limit_usd": null,
             "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
             "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
             "priced_tokens": 0,
             "unpriced_tokens": 0,
-            "pricing_available": false,
             "cost_records": 0,
             "unpriced_records": 0
           },
@@ -158,10 +201,14 @@
             "scope_id": "sign",
             "limit_usd": null,
             "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
             "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
             "priced_tokens": 0,
             "unpriced_tokens": 0,
-            "pricing_available": false,
             "cost_records": 0,
             "unpriced_records": 0
           },
@@ -170,10 +217,14 @@
             "scope_id": "delete",
             "limit_usd": null,
             "spent_usd": 1.15024e-05,
+            "amount_usd": 1.15024e-05,
+            "known_subtotal_usd": 1.15024e-05,
             "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
             "priced_tokens": 4784,
             "unpriced_tokens": 0,
-            "pricing_available": true,
             "cost_records": 1,
             "unpriced_records": 0
           },
@@ -182,10 +233,14 @@
             "scope_id": "network",
             "limit_usd": null,
             "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
             "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
             "priced_tokens": 0,
             "unpriced_tokens": 0,
-            "pricing_available": false,
             "cost_records": 0,
             "unpriced_records": 0
           },
@@ -194,10 +249,14 @@
             "scope_id": "execute",
             "limit_usd": null,
             "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
             "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
             "priced_tokens": 0,
             "unpriced_tokens": 0,
-            "pricing_available": false,
             "cost_records": 0,
             "unpriced_records": 0
           },
@@ -206,10 +265,14 @@
             "scope_id": "install",
             "limit_usd": null,
             "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
             "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
             "priced_tokens": 0,
             "unpriced_tokens": 0,
-            "pricing_available": false,
             "cost_records": 0,
             "unpriced_records": 0
           },
@@ -218,10 +281,14 @@
             "scope_id": "configure",
             "limit_usd": null,
             "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
             "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
             "priced_tokens": 0,
             "unpriced_tokens": 0,
-            "pricing_available": false,
             "cost_records": 0,
             "unpriced_records": 0
           },
@@ -230,10 +297,14 @@
             "scope_id": "other",
             "limit_usd": null,
             "spent_usd": 0.000129532,
+            "amount_usd": 0.000129532,
+            "known_subtotal_usd": 0.000129532,
             "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
             "priced_tokens": 9316,
             "unpriced_tokens": 0,
-            "pricing_available": true,
             "cost_records": 2,
             "unpriced_records": 0
           }
@@ -259,73 +330,17 @@
         "saved_unchanged": true
       },
       "reconciliation": {
-        "fixtures": {
-          "exact-matched": "matched",
-          "exact-mismatch": "mismatch",
-          "matched": "matched",
-          "mismatch": "mismatch",
-          "pending": "pending"
-        },
-        "live_text": "Live comparison: not live. Live OpenRouter usage comparison is not wired in this build. The fixture preview proves matched, mismatch and pending behaviour only.\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed. The fixture preview below is labelled fixture data, not live usage.",
-        "live_badge": "Not live \u2014 fixture-proven only",
-        "mismatch_row": {
-          "difference": "+$0.00007607",
-          "fixture": "true",
-          "hutch": "$0.00015904",
-          "id": "Settled differing pair (fixture)",
-          "provider": "$0.00023511",
-          "status": "mismatch"
-        },
-        "dom": [
-          {
-            "difference": "$0.00000000",
-            "fixture": "true",
-            "hutch": "$0.00015904",
-            "id": "Settled matching pair (fixture)",
-            "provider": "$0.00015904",
-            "status": "matched"
-          },
-          {
-            "difference": "+$0.00007607",
-            "fixture": "true",
-            "hutch": "$0.00015904",
-            "id": "Settled differing pair (fixture)",
-            "provider": "$0.00023511",
-            "status": "mismatch"
-          },
-          {
-            "difference": "Not compared yet \u2014 waiting for a 45 s stable window. Stable for 15 s.",
-            "fixture": "true",
-            "hutch": "$0.00015904",
-            "id": "Unsettled provider figure (fixture)",
-            "provider": "$0.00012345",
-            "status": "pending"
-          },
-          {
-            "difference": "$0.00000000",
-            "fixture": "true",
-            "hutch": "$0.00015904",
-            "id": "Exact generation records matching (fixture)",
-            "provider": "$0.00015904",
-            "status": "matched"
-          },
-          {
-            "difference": "+$0.00015184",
-            "fixture": "true",
-            "hutch": "$0.00049632",
-            "id": "Exact generation records differing (fixture)",
-            "provider": "$0.00064816",
-            "status": "mismatch"
-          }
-        ]
+        "live_text": "OpenRouter per-key usage reconciliation is not wired in this build; it runs when an OpenRouter provisioning key is configured.\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; any mismatch is surfaced directly.",
+        "live_badge": "No comparison yet"
       },
       "key_limits": {
-        "fixture_text": "Fixture key limit \u2014 not live\n    \n    \n        default\n        keychain:hutch/openrouter/default\n        Provider limit $2.00000000\n        Enforced by provider\n        Hutch cap $0.50000000\n      \n    Fixture data \u2014 not live. The key reference is visible; the key itself never appears here. Shaped like C4 bot_keys.",
         "live_text": "No per-bot provisioning keys are configured. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement."
       },
       "synthetic": {
         "empty": "No cost records",
         "known": "$0.00015904",
+        "known_mixed": "Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (40 unpriced tokens)",
+        "known_unknown_day": "Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (12 unpriced tokens)",
         "mixed": "Unknown \u00b7 1 unpriced record (40 unpriced tokens)",
         "unknown_day": "Unknown \u00b7 1 unpriced record (12 unpriced tokens)"
       },
@@ -337,32 +352,31 @@
         "run: 2 groupings match the store view",
         "cap inputs and governed spend are rendered beside each other",
         "a failed cap edit is shown as failed and leaves the saved cap unchanged",
-        "fixture logic: matched, mismatch and pending all behave as specced",
         "unpriced and empty totals stay truthful, never zero-filled"
       ]
     },
     "cap_loop": {
       "baseline": {
-        "decision_id": "policy-decision-1797332241155-2",
-        "request_id": "policy-request-1797332241155-1",
+        "decision_id": "policy-decision-1797471271958-2",
+        "request_id": "policy-request-1797471271958-1",
         "decision": "allow",
         "reason_code": "allowed_by_allowlist",
-        "explanation": "allowlisted path /tmp/hutch-s26-scratch-740748-1797332200905",
-        "decided_at": "2026-12-15T10:57:21Z",
+        "explanation": "allowlisted path /tmp/hutch-s26-scratch-297673-1797471261367",
+        "decided_at": "2026-12-17T01:34:31Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "allowlist",
           "id": "ws",
           "scope": {
             "kind": "path",
-            "value": "/tmp/hutch-s26-scratch-740748-1797332200905"
+            "value": "/tmp/hutch-s26-scratch-297673-1797471261367"
           }
         },
         "approval": null,
         "effective_profile": null,
         "receipt": {
           "recorded": true,
-          "event_id": "store-36"
+          "event_id": "store-38"
         }
       },
       "edit": {
@@ -379,12 +393,12 @@
         "status": "Saved. The policy engine reads these caps on its next check; no daemon restart is needed."
       },
       "denied": {
-        "decision_id": "policy-decision-1797332242758-2",
-        "request_id": "policy-request-1797332242758-1",
+        "decision_id": "policy-decision-1797471273990-2",
+        "request_id": "policy-request-1797471273989-1",
         "decision": "deny",
         "reason_code": "denied_cap_exceeded",
         "explanation": "per_run_usd cap 0.0001 USD would be exceeded by a projected 0.0001240772 USD",
-        "decided_at": "2026-12-15T10:57:22Z",
+        "decided_at": "2026-12-17T01:34:33Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "cap",
@@ -398,19 +412,19 @@
         "effective_profile": null,
         "receipt": {
           "recorded": true,
-          "event_id": "store-37"
+          "event_id": "store-40"
         }
       },
       "denial_record": {
-        "seq": 37,
-        "run_seq": 20,
+        "seq": 40,
+        "run_seq": 21,
         "decision": {
-          "decision_id": "policy-decision-1797332242758-2",
-          "request_id": "policy-request-1797332242758-1",
+          "decision_id": "policy-decision-1797471273990-2",
+          "request_id": "policy-request-1797471273989-1",
           "decision": "deny",
           "reason_code": "denied_cap_exceeded",
           "explanation": "per_run_usd cap 0.0001 USD would be exceeded by a projected 0.0001240772 USD",
-          "decided_at": "2026-12-15T10:57:22Z",
+          "decided_at": "2026-12-17T01:34:33Z",
           "policy_version": "1.0.0",
           "matched_rule": {
             "kind": "cap",
@@ -442,45 +456,45 @@
         "status": "Saved. The policy engine reads these caps on its next check; no daemon restart is needed."
       },
       "restored": {
-        "decision_id": "policy-decision-1797332244271-2",
-        "request_id": "policy-request-1797332244271-1",
+        "decision_id": "policy-decision-1797471276056-2",
+        "request_id": "policy-request-1797471276056-1",
         "decision": "allow",
         "reason_code": "allowed_by_allowlist",
-        "explanation": "allowlisted path /tmp/hutch-s26-scratch-740748-1797332200905",
-        "decided_at": "2026-12-15T10:57:24Z",
+        "explanation": "allowlisted path /tmp/hutch-s26-scratch-297673-1797471261367",
+        "decided_at": "2026-12-17T01:34:36Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "allowlist",
           "id": "ws",
           "scope": {
             "kind": "path",
-            "value": "/tmp/hutch-s26-scratch-740748-1797332200905"
+            "value": "/tmp/hutch-s26-scratch-297673-1797471261367"
           }
         },
         "approval": null,
         "effective_profile": null,
         "receipt": {
           "recorded": true,
-          "event_id": "store-38"
+          "event_id": "store-41"
         }
       },
       "restored_record": {
-        "seq": 38,
-        "run_seq": 21,
+        "seq": 41,
+        "run_seq": 22,
         "decision": {
-          "decision_id": "policy-decision-1797332244271-2",
-          "request_id": "policy-request-1797332244271-1",
+          "decision_id": "policy-decision-1797471276056-2",
+          "request_id": "policy-request-1797471276056-1",
           "decision": "allow",
           "reason_code": "allowed_by_allowlist",
-          "explanation": "allowlisted path /tmp/hutch-s26-scratch-740748-1797332200905",
-          "decided_at": "2026-12-15T10:57:24Z",
+          "explanation": "allowlisted path /tmp/hutch-s26-scratch-297673-1797471261367",
+          "decided_at": "2026-12-17T01:34:36Z",
           "policy_version": "1.0.0",
           "matched_rule": {
             "kind": "allowlist",
             "id": "ws",
             "scope": {
               "kind": "path",
-              "value": "/tmp/hutch-s26-scratch-740748-1797332200905"
+              "value": "/tmp/hutch-s26-scratch-297673-1797471261367"
             }
           },
           "approval": null,
@@ -492,7 +506,7 @@
         }
       },
       "no_restart": {
-        "pid": 740820,
+        "pid": 297678,
         "alive": true
       },
       "policy_after": {
@@ -518,6 +532,455 @@
       },
       "negative_status": 400,
       "unknown_class_status": 400
+    },
+    "seeded": {
+      "route": {
+        "available": true,
+        "source": "transcript_store",
+        "provider_grouping": "serving_endpoint host (when a URL) or recorded endpoint label; fallback: provider field; fallback: unknown",
+        "totals": {
+          "scope": "total",
+          "scope_id": "all",
+          "limit_usd": null,
+          "spent_usd": null,
+          "amount_usd": null,
+          "known_subtotal_usd": 5e-08,
+          "remaining_usd": null,
+          "known": false,
+          "pricing_available": false,
+          "basis": "unknown",
+          "priced_tokens": 5,
+          "unpriced_tokens": 10,
+          "cost_records": 3,
+          "unpriced_records": 1
+        },
+        "runs": [
+          {
+            "scope": "run",
+            "scope_id": "run-alpha",
+            "limit_usd": null,
+            "spent_usd": 3e-08,
+            "amount_usd": 3e-08,
+            "known_subtotal_usd": 3e-08,
+            "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
+            "priced_tokens": 3,
+            "unpriced_tokens": 0,
+            "cost_records": 1,
+            "unpriced_records": 0
+          },
+          {
+            "scope": "run",
+            "scope_id": "run-beta",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": 0,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 10,
+            "cost_records": 1,
+            "unpriced_records": 1
+          }
+        ],
+        "days": [
+          {
+            "scope": "day",
+            "scope_id": "2026-12-11",
+            "limit_usd": null,
+            "spent_usd": 5e-08,
+            "amount_usd": 5e-08,
+            "known_subtotal_usd": 5e-08,
+            "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
+            "priced_tokens": 5,
+            "unpriced_tokens": 0,
+            "cost_records": 2,
+            "unpriced_records": 0
+          },
+          {
+            "scope": "day",
+            "scope_id": "2026-12-12",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": 0,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 10,
+            "cost_records": 1,
+            "unpriced_records": 1
+          }
+        ],
+        "bots": [
+          {
+            "scope": "bot",
+            "scope_id": "alpha",
+            "limit_usd": null,
+            "spent_usd": 5e-08,
+            "amount_usd": 5e-08,
+            "known_subtotal_usd": 5e-08,
+            "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
+            "priced_tokens": 5,
+            "unpriced_tokens": 0,
+            "cost_records": 2,
+            "unpriced_records": 0
+          },
+          {
+            "scope": "bot",
+            "scope_id": "beta",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": 0,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 10,
+            "cost_records": 1,
+            "unpriced_records": 1
+          }
+        ],
+        "providers": [
+          {
+            "scope": "provider",
+            "scope_id": "Sail Research",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": 5e-08,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 5,
+            "unpriced_tokens": 10,
+            "cost_records": 3,
+            "unpriced_records": 1,
+            "provider_fields": [
+              "openrouter"
+            ]
+          }
+        ],
+        "action_classes": {
+          "read": {
+            "scope": "action_class",
+            "scope_id": "read",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "write": {
+            "scope": "action_class",
+            "scope_id": "write",
+            "limit_usd": null,
+            "spent_usd": 3e-08,
+            "amount_usd": 3e-08,
+            "known_subtotal_usd": 3e-08,
+            "remaining_usd": null,
+            "known": true,
+            "pricing_available": true,
+            "basis": "hutch_computed",
+            "priced_tokens": 3,
+            "unpriced_tokens": 0,
+            "cost_records": 1,
+            "unpriced_records": 0
+          },
+          "send": {
+            "scope": "action_class",
+            "scope_id": "send",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "pay": {
+            "scope": "action_class",
+            "scope_id": "pay",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "sign": {
+            "scope": "action_class",
+            "scope_id": "sign",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "delete": {
+            "scope": "action_class",
+            "scope_id": "delete",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "network": {
+            "scope": "action_class",
+            "scope_id": "network",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "execute": {
+            "scope": "action_class",
+            "scope_id": "execute",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "install": {
+            "scope": "action_class",
+            "scope_id": "install",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "configure": {
+            "scope": "action_class",
+            "scope_id": "configure",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": null,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 0,
+            "unpriced_tokens": 0,
+            "cost_records": 0,
+            "unpriced_records": 0
+          },
+          "other": {
+            "scope": "action_class",
+            "scope_id": "other",
+            "limit_usd": null,
+            "spent_usd": null,
+            "amount_usd": null,
+            "known_subtotal_usd": 2e-08,
+            "remaining_usd": null,
+            "known": false,
+            "pricing_available": false,
+            "basis": "unknown",
+            "priced_tokens": 2,
+            "unpriced_tokens": 10,
+            "cost_records": 2,
+            "unpriced_records": 1
+          }
+        }
+      },
+      "counts": {
+        "runs": 2,
+        "days": 2,
+        "bots": 2,
+        "providers": 1
+      },
+      "total_text": "Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)",
+      "groups": {
+        "bots": [
+          {
+            "cost_records": 2,
+            "kind": "known",
+            "known_subtotal": 5e-08,
+            "pricing_available": true,
+            "scope_id": "alpha",
+            "text": "$0.00000005",
+            "unpriced_records": 0
+          },
+          {
+            "cost_records": 1,
+            "kind": "unknown",
+            "known_subtotal": 0,
+            "pricing_available": false,
+            "scope_id": "beta",
+            "text": "Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)",
+            "unpriced_records": 1
+          }
+        ],
+        "days": [
+          {
+            "cost_records": 2,
+            "kind": "known",
+            "known_subtotal": 5e-08,
+            "pricing_available": true,
+            "scope_id": "2026-12-11",
+            "text": "$0.00000005",
+            "unpriced_records": 0
+          },
+          {
+            "cost_records": 1,
+            "kind": "unknown",
+            "known_subtotal": 0,
+            "pricing_available": false,
+            "scope_id": "2026-12-12",
+            "text": "Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)",
+            "unpriced_records": 1
+          }
+        ],
+        "providers": [
+          {
+            "cost_records": 3,
+            "kind": "unknown",
+            "known_subtotal": 5e-08,
+            "pricing_available": false,
+            "scope_id": "Sail Research",
+            "text": "Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)",
+            "unpriced_records": 1
+          }
+        ],
+        "runs": [
+          {
+            "cost_records": 1,
+            "kind": "known",
+            "known_subtotal": 3e-08,
+            "pricing_available": true,
+            "scope_id": "run-alpha",
+            "text": "$0.00000003",
+            "unpriced_records": 0
+          },
+          {
+            "cost_records": 1,
+            "kind": "unknown",
+            "known_subtotal": 0,
+            "pricing_available": false,
+            "scope_id": "run-beta",
+            "text": "Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)",
+            "unpriced_records": 1
+          }
+        ]
+      },
+      "governed_texts": {
+        "class:configure": "No spend recorded",
+        "class:delete": "No spend recorded",
+        "class:execute": "No spend recorded",
+        "class:install": "No spend recorded",
+        "class:network": "No spend recorded",
+        "class:other": "Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (10 unpriced tokens)",
+        "class:pay": "No spend recorded",
+        "class:read": "No spend recorded",
+        "class:send": "No spend recorded",
+        "class:sign": "No spend recorded",
+        "class:write": "$0.00000003",
+        "per_day_usd": "2026-12-12: Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)",
+        "per_run_usd": "Highest run: $0.00000003 \u00b7 1 run with unpriced records (unknown)"
+      },
+      "screenshots": [
+        {
+          "name": "seeded",
+          "path": "clients/desktop/design/evidence/spend/seeded.png",
+          "bytes": 132501
+        }
+      ],
+      "selftest_steps": [
+        "the sidebar spend entry opened #/spend",
+        "bot: 2 groupings match the store view",
+        "provider: 1 grouping match the store view",
+        "day: 2 groupings match the store view",
+        "run: 2 groupings match the store view",
+        "screenshot captured: seeded",
+        "cap inputs and governed spend are rendered beside each other",
+        "a failed cap edit is shown as failed and leaves the saved cap unchanged",
+        "unpriced and empty totals stay truthful, never zero-filled"
+      ],
+      "app_data": "/tmp/hutch-s26-seeded-297673-1797471276144",
+      "survivors": []
+    },
+    "unavailable": {
+      "steps": [
+        "daemon stopped showed spend unavailable with no fixture spend figures"
+      ],
+      "details": {
+        "daemon_state": "stopped",
+        "hash": "#/spend",
+        "unavailable_text": "Spend could not be readThe Hutch engine service is not connected."
+      }
     }
   },
   "survivors": [],
@@ -536,11 +999,19 @@
     },
     {
       "passed": true,
-      "message": "the rendered total text matches the store's computed total"
+      "message": "GET /v1/spend answered 200"
     },
     {
       "passed": true,
-      "message": "every cap's governed spend text matches the store"
+      "message": "desktop spend totals, days, bots, providers and classes match GET /v1/spend"
+    },
+    {
+      "passed": true,
+      "message": "the rendered total text matches the route's computed total"
+    },
+    {
+      "passed": true,
+      "message": "every cap's governed spend text matches the route"
     },
     {
       "passed": true,
@@ -564,75 +1035,11 @@
     },
     {
       "passed": true,
-      "message": "settled matching fixture reads matched"
+      "message": "live reconciliation still renders fixture text"
     },
     {
       "passed": true,
-      "message": "settled differing fixture reads mismatch"
-    },
-    {
-      "passed": true,
-      "message": "the mismatch fixture shows the exact difference"
-    },
-    {
-      "passed": true,
-      "message": "unsettled fixture is pending"
-    },
-    {
-      "passed": true,
-      "message": "exact generation records settle without the stable window"
-    },
-    {
-      "passed": true,
-      "message": "the matched fixture rendered in the reconciliation surface"
-    },
-    {
-      "passed": true,
-      "message": "the mismatch fixture rendered in the reconciliation surface"
-    },
-    {
-      "passed": true,
-      "message": "the pending fixture rendered in the reconciliation surface"
-    },
-    {
-      "passed": true,
-      "message": "the mismatch fixture shows both figures and the difference"
-    },
-    {
-      "passed": true,
-      "message": "live reconciliation is labelled fixture-proven only"
-    },
-    {
-      "passed": true,
-      "message": "live reconciliation says it is not live"
-    },
-    {
-      "passed": true,
-      "message": "live reconciliation has no stale S1.7 label"
-    },
-    {
-      "passed": true,
-      "message": "live reconciliation shows no simulated provider figure"
-    },
-    {
-      "passed": true,
-      "message": "key limits are plainly empty"
-    },
-    {
-      "passed": true,
-      "message": "key limits have no stale S1.7 label"
-    },
-    {
-      "passed": true,
-      "message": "the live key-limit area invents no limit"
-    },
-    {
-      "passed": true,
-      "message": "the key-limit fixture is named fixture data"
-    },
-    {
-      "passed": true,
-      "message": "reconciliation payload has no stale S1.7 reason"
+      "message": "key limits live area still renders fixture text"
     },
     {
       "passed": true,
@@ -653,6 +1060,10 @@
     {
       "passed": true,
       "message": "an empty grouping shows empty, not zero"
+    },
+    {
+      "passed": true,
+      "message": "a mixed unpriced total shows its known subtotal"
     },
     {
       "passed": true,
@@ -753,6 +1164,262 @@
     {
       "passed": true,
       "message": "a rejected cap write leaves the file unchanged"
+    },
+    {
+      "passed": true,
+      "message": "GET /v1/spend answered 200: 200"
+    },
+    {
+      "passed": true,
+      "message": "seeded spend selftest passed: {'caps': {'current': {'class:configure': 'No spend recorded', 'class:delete': 'No spend recorded', 'class:execute': 'No spend recorded', 'class:install': 'No spend recorded', 'class:network': 'No spend recorded', 'class:other': 'Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (10 unpriced tokens)', 'class:pay': 'No spend recorded', 'class:read': 'No spend recorded', 'class:send': 'No spend recorded', 'class:sign': 'No spend recorded', 'class:write': '$0.00000003', 'per_day_usd': '2026-12-12: Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'per_run_usd': 'Highest run: $0.00000003 \u00b7 1 run with unpriced records (unknown)'}, 'input': {'class:configure': '', 'class:delete': '', 'class:execute': '', 'class:install': '', 'class:network': '', 'class:other': '', 'class:pay': '', 'class:read': '', 'class:send': '', 'class:sign': '', 'class:write': '', 'per_day_usd': '0.5', 'per_run_usd': '0.5'}}, 'caps_response': {'available': True, 'caps': {'per_action_class_usd': {}, 'per_day_usd': 0.5, 'per_run_usd': 0.5}, 'unavailable_reason': None}, 'failed_edit': {'error': 'Cap edit failed: Enter a non-negative number in USD, or leave blank for no cap. The cap was not saved.', 'saved_unchanged': True}, 'groups': {'bots': [{'cost_records': 2, 'kind': 'known', 'known_subtotal': 5e-08, 'pricing_available': True, 'scope_id': 'alpha', 'text': '$0.00000005', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': 'beta', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'days': [{'cost_records': 2, 'kind': 'known', 'known_subtotal': 5e-08, 'pricing_available': True, 'scope_id': '2026-12-11', 'text': '$0.00000005', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': '2026-12-12', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'providers': [{'cost_records': 3, 'kind': 'unknown', 'known_subtotal': 5e-08, 'pricing_available': False, 'scope_id': 'Sail Research', 'text': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'runs': [{'cost_records': 1, 'kind': 'known', 'known_subtotal': 3e-08, 'pricing_available': True, 'scope_id': 'run-alpha', 'text': '$0.00000003', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': 'run-beta', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}]}, 'hash': '#/spend', 'key_limits': {'live_text': \"No per-bot provisioning keys are configured. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement.\"}, 'provider_grouping': 'serving_endpoint host (when a URL) or recorded endpoint label; fallback: provider field; fallback: unknown', 'raw': {'action_classes': {'configure': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'configure', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'delete': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'delete', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'execute': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'execute', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'install': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'install', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'network': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'network', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'other': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 2, 'known': False, 'known_subtotal_usd': 2e-08, 'limit_usd': None, 'priced_tokens': 2, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'other', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}, 'pay': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'pay', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'read': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'read', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'send': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'send', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'sign': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'sign', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'write': {'amount_usd': 3e-08, 'basis': 'hutch_computed', 'cost_records': 1, 'known': True, 'known_subtotal_usd': 3e-08, 'limit_usd': None, 'priced_tokens': 3, 'pricing_available': True, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'write', 'spent_usd': 3e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}}, 'bots': [{'amount_usd': 5e-08, 'basis': 'hutch_computed', 'cost_records': 2, 'known': True, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': True, 'remaining_usd': None, 'scope': 'bot', 'scope_id': 'alpha', 'spent_usd': 5e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'bot', 'scope_id': 'beta', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'caps': {'available': True, 'caps': {'per_action_class_usd': {}, 'per_day_usd': 0.5, 'per_run_usd': 0.5}, 'unavailable_reason': None}, 'days': [{'amount_usd': 5e-08, 'basis': 'hutch_computed', 'cost_records': 2, 'known': True, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': True, 'remaining_usd': None, 'scope': 'day', 'scope_id': '2026-12-11', 'spent_usd': 5e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'day', 'scope_id': '2026-12-12', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'provider_key_limits': {'active': True, 'records': [], 'source': 'Provider configuration records from /v1/providers/keys (configured limits, not live usage).', 'zdr': []}, 'provider_reconciliation': {'active': False, 'reason': 'OpenRouter per-key usage reconciliation is not wired in this build; it runs when an OpenRouter provisioning key is configured.'}, 'providers': [{'amount_usd': None, 'basis': 'unknown', 'cost_records': 3, 'known': False, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': False, 'provider_fields': ['openrouter'], 'remaining_usd': None, 'scope': 'provider', 'scope_id': 'Sail Research', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'runs': [{'amount_usd': 3e-08, 'basis': 'hutch_computed', 'cost_records': 1, 'known': True, 'known_subtotal_usd': 3e-08, 'limit_usd': None, 'priced_tokens': 3, 'pricing_available': True, 'remaining_usd': None, 'scope': 'run', 'scope_id': 'run-alpha', 'spent_usd': 3e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'run', 'scope_id': 'run-beta', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'totals': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 3, 'known': False, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': False, 'remaining_usd': None, 'scope': 'total', 'scope_id': 'all', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}}, 'reconciliation': {'live_badge': 'No comparison yet', 'live_text': \"OpenRouter per-key usage reconciliation is not wired in this build; it runs when an OpenRouter provisioning key is configured.\\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; any mismatch is surfaced directly.\"}, 'source': 'transcript_store', 'synthetic': {'empty': 'No cost records', 'known': '$0.00015904', 'known_mixed': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (40 unpriced tokens)', 'known_unknown_day': 'Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (12 unpriced tokens)', 'mixed': 'Unknown \u00b7 1 unpriced record (40 unpriced tokens)', 'unknown_day': 'Unknown \u00b7 1 unpriced record (12 unpriced tokens)'}, 'total': {'cost_records': 3, 'kind': 'unknown', 'known_subtotal': 5e-08, 'pricing_available': False, 'text': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}} steps=['the sidebar spend entry opened #/spend', 'bot: 2 groupings match the store view', 'provider: 1 grouping match the store view', 'day: 2 groupings match the store view', 'run: 2 groupings match the store view', 'screenshot captured: seeded', 'cap inputs and governed spend are rendered beside each other', 'a failed cap edit is shown as failed and leaves the saved cap unchanged', 'unpriced and empty totals stay truthful, never zero-filled']"
+    },
+    {
+      "passed": true,
+      "message": "desktop spend totals, days, bots, providers and classes match route JSON"
+    },
+    {
+      "passed": true,
+      "message": "desktop spend source matches route"
+    },
+    {
+      "passed": true,
+      "message": "bots alpha rendered in the spend surface"
+    },
+    {
+      "passed": true,
+      "message": "bots alpha text '$0.00000005' matches route '$0.00000005'"
+    },
+    {
+      "passed": true,
+      "message": "bots alpha kind 'known' matches route 'known'"
+    },
+    {
+      "passed": true,
+      "message": "bots beta rendered in the spend surface"
+    },
+    {
+      "passed": true,
+      "message": "bots beta text 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)' matches route 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)'"
+    },
+    {
+      "passed": true,
+      "message": "bots beta kind 'unknown' matches route 'unknown'"
+    },
+    {
+      "passed": true,
+      "message": "providers Sail Research rendered in the spend surface"
+    },
+    {
+      "passed": true,
+      "message": "providers Sail Research text 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)' matches route 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)'"
+    },
+    {
+      "passed": true,
+      "message": "providers Sail Research kind 'unknown' matches route 'unknown'"
+    },
+    {
+      "passed": true,
+      "message": "days 2026-12-11 rendered in the spend surface"
+    },
+    {
+      "passed": true,
+      "message": "days 2026-12-11 text '$0.00000005' matches route '$0.00000005'"
+    },
+    {
+      "passed": true,
+      "message": "days 2026-12-11 kind 'known' matches route 'known'"
+    },
+    {
+      "passed": true,
+      "message": "days 2026-12-12 rendered in the spend surface"
+    },
+    {
+      "passed": true,
+      "message": "days 2026-12-12 text 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)' matches route 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)'"
+    },
+    {
+      "passed": true,
+      "message": "days 2026-12-12 kind 'unknown' matches route 'unknown'"
+    },
+    {
+      "passed": true,
+      "message": "runs run-alpha rendered in the spend surface"
+    },
+    {
+      "passed": true,
+      "message": "runs run-alpha text '$0.00000003' matches route '$0.00000003'"
+    },
+    {
+      "passed": true,
+      "message": "runs run-alpha kind 'known' matches route 'known'"
+    },
+    {
+      "passed": true,
+      "message": "runs run-beta rendered in the spend surface"
+    },
+    {
+      "passed": true,
+      "message": "runs run-beta text 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)' matches route 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)'"
+    },
+    {
+      "passed": true,
+      "message": "runs run-beta kind 'unknown' matches route 'unknown'"
+    },
+    {
+      "passed": true,
+      "message": "route totals count all three ticks"
+    },
+    {
+      "passed": true,
+      "message": "route totals stay unknown"
+    },
+    {
+      "passed": true,
+      "message": "route totals include the private priced subtotal"
+    },
+    {
+      "passed": true,
+      "message": "route runs are the public runs only: {'run-alpha', 'run-beta'}"
+    },
+    {
+      "passed": true,
+      "message": "route carries no private run id"
+    },
+    {
+      "passed": true,
+      "message": "desktop spend view carries no private run id"
+    },
+    {
+      "passed": true,
+      "message": "rendered run list is the public runs only"
+    },
+    {
+      "passed": true,
+      "message": "rendered total text equals route totals text"
+    },
+    {
+      "passed": true,
+      "message": "rendered total is marked unknown"
+    },
+    {
+      "passed": true,
+      "message": "rendered total carries the route known subtotal"
+    },
+    {
+      "passed": true,
+      "message": "unpriced day is rendered unknown"
+    },
+    {
+      "passed": true,
+      "message": "unpriced day leads with Unknown: Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)"
+    },
+    {
+      "passed": true,
+      "message": "unpriced day shows its known subtotal: Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)"
+    },
+    {
+      "passed": true,
+      "message": "unpriced day counts its unpriced record: Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)"
+    },
+    {
+      "passed": true,
+      "message": "unpriced day is not rendered as zero"
+    },
+    {
+      "passed": true,
+      "message": "mixed provider row matches the route unknown text"
+    },
+    {
+      "passed": true,
+      "message": "mixed provider row shows its known subtotal"
+    },
+    {
+      "passed": true,
+      "message": "alpha bot includes private cost: $0.00000005"
+    },
+    {
+      "passed": true,
+      "message": "class:read rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:write rendered cap spend matches route '$0.00000003'"
+    },
+    {
+      "passed": true,
+      "message": "class:send rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:pay rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:sign rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:delete rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:network rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:execute rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:install rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:configure rendered cap spend matches route 'No spend recorded'"
+    },
+    {
+      "passed": true,
+      "message": "class:other rendered cap spend matches route 'Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (10 unpriced tokens)'"
+    },
+    {
+      "passed": true,
+      "message": "other class keeps the private known subtotal and unknown: Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (10 unpriced tokens)"
+    },
+    {
+      "passed": true,
+      "message": "cap governed spend matches the route figures"
+    },
+    {
+      "passed": true,
+      "message": "screenshot handshake ran for seeded"
+    },
+    {
+      "passed": true,
+      "message": "screenshot seeded.png exists"
+    },
+    {
+      "passed": true,
+      "message": "seeded.png is a PNG"
+    },
+    {
+      "passed": true,
+      "message": "seeded.png has visible content (132501 bytes)"
+    },
+    {
+      "passed": true,
+      "message": "seeded daemon left no process running: []"
+    },
+    {
+      "passed": true,
+      "message": "spend unavailable selftest passed: {'daemon_state': 'stopped', 'hash': '#/spend', 'unavailable_text': 'Spend could not be readThe Hutch engine service is not connected.'} steps=['daemon stopped showed spend unavailable with no fixture spend figures']"
+    },
+    {
+      "passed": true,
+      "message": "unavailable heading shown: Spend could not be readThe Hutch engine service is not connected."
+    },
+    {
+      "passed": true,
+      "message": "daemon state shown as down: stopped"
     }
   ]
 }

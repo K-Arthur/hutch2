@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-12 04:33:35 -0700",
+  "date": "2026-12-16 19:55:57 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
     "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
-    "memory": "24401600 kB",
+    "memory": "24401584 kB",
     "session": "wayland"
   },
   "binary": {
@@ -15,24 +15,24 @@
   "pin_note": "the probe verifies the S1.3 size and SHA-256 pin before starting",
   "cases": {
     "running": {
-      "app_data": "/tmp/hutch-s22-running-3604196-1797075215473",
+      "app_data": "/tmp/hutch-s22-running-45195-1797476157726",
       "ready": {
         "event": "ready",
-        "pid": 3604281,
-        "start_to_ready_ms": 23,
+        "pid": 45467,
+        "start_to_ready_ms": 26,
         "restart": false
       },
       "state": {
         "intended": "running",
         "daemon": "ready",
-        "pid": 3604281,
+        "pid": 45467,
         "failure": null,
         "active_run": null,
         "runs": [],
-        "start_to_ready_ms": 23,
+        "start_to_ready_ms": 26,
         "last_restart_to_ready_ms": null,
         "restart_count": 0,
-        "log_path": "/tmp/hutch-s22-running-3604196-1797075215473/logs/zeroclaw.log",
+        "log_path": "/tmp/hutch-s22-running-45195-1797476157726/logs/zeroclaw.log",
         "installed": {
           "active": {
             "version": "0.9.0",
@@ -41,9 +41,9 @@
             "sha256": "665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982"
           },
           "previous": null,
-          "active_path": "/tmp/hutch-s22-running-3604196-1797075215473/bin/zeroclaw-6c78ba59bce6",
+          "active_path": "/tmp/hutch-s22-running-45195-1797476157726/bin/zeroclaw-6c78ba59bce6",
           "previous_path": null,
-          "installed_at": "2026-12-12T11:33:44Z",
+          "installed_at": "2026-12-17T02:56:06Z",
           "version_output": "zeroclaw 0.9.0 (6c78ba5)"
         },
         "state_error": null
@@ -51,11 +51,11 @@
       "mapped": {
         "state": "running",
         "word": "Hutch is running",
-        "detail": "The engine answered its initialize handshake in 23 ms.",
+        "detail": "The engine answered its initialize handshake in 26 ms.",
         "intended": "running",
-        "pid": 3604281,
+        "pid": 45467,
         "failure": null,
-        "log_path": "/tmp/hutch-s22-running-3604196-1797075215473/logs/zeroclaw.log",
+        "log_path": "/tmp/hutch-s22-running-45195-1797476157726/logs/zeroclaw.log",
         "restart_count": 0
       },
       "ui": {
@@ -71,29 +71,29 @@
         "exit_code": 0
       },
       "probe_tail": [
-        "{\"event\":\"ready\",\"pid\":3604281,\"start_to_ready_ms\":23,\"restart\":false}"
+        "{\"event\":\"ready\",\"pid\":45467,\"start_to_ready_ms\":26,\"restart\":false}"
       ]
     },
     "crashed": {
-      "app_data": "/tmp/hutch-s22-crashed-3604196-1797075230822",
+      "app_data": "/tmp/hutch-s22-crashed-45195-1797476173260",
       "killed_pids": [
-        3604443,
-        3604469,
-        3604521,
-        3604568
+        46631,
+        46682,
+        46737,
+        46788
       ],
       "first_failure": {
         "kind": "unexpected_exit",
         "message": "daemon exited unexpectedly from signal 9",
         "log_tail": [
-          "2026-12-12T11:34:01Z supervisor | installed ZeroClaw 0.9.0 (6c78ba59bce6) sha256=665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982",
-          "2026-12-12T11:34:01Z supervisor | start requested",
-          "2026-12-12T11:34:06Z supervisor | copied ZeroClaw config from /home/karthur/.zeroclaw/config.toml",
-          "2026-12-12T11:34:06Z supervisor | starting pid=3604443 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-          "2026-12-12T11:34:06Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":1}",
-          "2026-12-12T11:34:06Z supervisor | ready pid=3604443 after 32 ms"
+          "2026-12-17T02:56:22Z supervisor | installed ZeroClaw 0.9.0 (6c78ba59bce6) sha256=665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982",
+          "2026-12-17T02:56:22Z supervisor | start requested",
+          "2026-12-17T02:56:26Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+          "2026-12-17T02:56:26Z supervisor | starting pid=46631 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+          "2026-12-17T02:56:26Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":1}",
+          "2026-12-17T02:56:26Z supervisor | ready pid=46631 after 29 ms"
         ],
-        "at": "2026-12-12T11:34:06Z"
+        "at": "2026-12-17T02:56:26Z"
       },
       "final_state": {
         "intended": "running",
@@ -103,33 +103,36 @@
           "kind": "unexpected_exit",
           "message": "daemon exited unexpectedly from signal 9",
           "log_tail": [
-            "2026-12-12T11:34:01Z supervisor | installed ZeroClaw 0.9.0 (6c78ba59bce6) sha256=665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982",
-            "2026-12-12T11:34:01Z supervisor | start requested",
-            "2026-12-12T11:34:06Z supervisor | copied ZeroClaw config from /home/karthur/.zeroclaw/config.toml",
-            "2026-12-12T11:34:06Z supervisor | starting pid=3604443 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-            "2026-12-12T11:34:06Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":1}",
-            "2026-12-12T11:34:06Z supervisor | ready pid=3604443 after 32 ms",
-            "2026-12-12T11:34:06Z supervisor | daemon exited unexpectedly; restarting",
-            "2026-12-12T11:34:11Z supervisor | starting pid=3604469 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-            "2026-12-12T11:34:11Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":2}",
-            "2026-12-12T11:34:11Z supervisor | ready pid=3604469 after 23 ms",
-            "2026-12-12T11:34:11Z supervisor | daemon exited unexpectedly; restarting",
-            "2026-12-12T11:34:16Z supervisor | starting pid=3604521 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-            "2026-12-12T11:34:16Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":3}",
-            "2026-12-12T11:34:16Z supervisor | ready pid=3604521 after 21 ms",
-            "2026-12-12T11:34:16Z supervisor | daemon exited unexpectedly; restarting",
-            "2026-12-12T11:34:21Z supervisor | starting pid=3604568 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-            "2026-12-12T11:34:21Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":4}",
-            "2026-12-12T11:34:21Z supervisor | ready pid=3604568 after 21 ms"
+            "2026-12-17T02:56:22Z supervisor | installed ZeroClaw 0.9.0 (6c78ba59bce6) sha256=665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982",
+            "2026-12-17T02:56:22Z supervisor | start requested",
+            "2026-12-17T02:56:26Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+            "2026-12-17T02:56:26Z supervisor | starting pid=46631 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-17T02:56:26Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":1}",
+            "2026-12-17T02:56:26Z supervisor | ready pid=46631 after 29 ms",
+            "2026-12-17T02:56:26Z supervisor | daemon exited unexpectedly; restarting",
+            "2026-12-17T02:56:30Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+            "2026-12-17T02:56:30Z supervisor | starting pid=46682 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-17T02:56:30Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":2}",
+            "2026-12-17T02:56:30Z supervisor | ready pid=46682 after 25 ms",
+            "2026-12-17T02:56:30Z supervisor | daemon exited unexpectedly; restarting",
+            "2026-12-17T02:56:34Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+            "2026-12-17T02:56:34Z supervisor | starting pid=46737 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-17T02:56:34Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":3}",
+            "2026-12-17T02:56:34Z supervisor | ready pid=46737 after 18 ms",
+            "2026-12-17T02:56:35Z supervisor | daemon exited unexpectedly; restarting",
+            "2026-12-17T02:56:39Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+            "2026-12-17T02:56:39Z supervisor | starting pid=46788 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-17T02:56:39Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":4}",
+            "2026-12-17T02:56:39Z supervisor | ready pid=46788 after 25 ms"
           ],
-          "at": "2026-12-12T11:34:21Z"
+          "at": "2026-12-17T02:56:39Z"
         },
         "active_run": null,
         "runs": [],
-        "start_to_ready_ms": 21,
-        "last_restart_to_ready_ms": 21,
+        "start_to_ready_ms": 25,
+        "last_restart_to_ready_ms": 25,
         "restart_count": 3,
-        "log_path": "/tmp/hutch-s22-crashed-3604196-1797075230822/logs/zeroclaw.log",
+        "log_path": "/tmp/hutch-s22-crashed-45195-1797476173260/logs/zeroclaw.log",
         "installed": {
           "active": {
             "version": "0.9.0",
@@ -138,9 +141,9 @@
             "sha256": "665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982"
           },
           "previous": null,
-          "active_path": "/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6",
+          "active_path": "/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6",
           "previous_path": null,
-          "installed_at": "2026-12-12T11:34:01Z",
+          "installed_at": "2026-12-17T02:56:22Z",
           "version_output": "zeroclaw 0.9.0 (6c78ba5)"
         },
         "state_error": null
@@ -155,28 +158,31 @@
           "kind": "unexpected_exit",
           "message": "daemon exited unexpectedly from signal 9",
           "log_tail": [
-            "2026-12-12T11:34:01Z supervisor | installed ZeroClaw 0.9.0 (6c78ba59bce6) sha256=665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982",
-            "2026-12-12T11:34:01Z supervisor | start requested",
-            "2026-12-12T11:34:06Z supervisor | copied ZeroClaw config from /home/karthur/.zeroclaw/config.toml",
-            "2026-12-12T11:34:06Z supervisor | starting pid=3604443 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-            "2026-12-12T11:34:06Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":1}",
-            "2026-12-12T11:34:06Z supervisor | ready pid=3604443 after 32 ms",
-            "2026-12-12T11:34:06Z supervisor | daemon exited unexpectedly; restarting",
-            "2026-12-12T11:34:11Z supervisor | starting pid=3604469 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-            "2026-12-12T11:34:11Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":2}",
-            "2026-12-12T11:34:11Z supervisor | ready pid=3604469 after 23 ms",
-            "2026-12-12T11:34:11Z supervisor | daemon exited unexpectedly; restarting",
-            "2026-12-12T11:34:16Z supervisor | starting pid=3604521 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-            "2026-12-12T11:34:16Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":3}",
-            "2026-12-12T11:34:16Z supervisor | ready pid=3604521 after 21 ms",
-            "2026-12-12T11:34:16Z supervisor | daemon exited unexpectedly; restarting",
-            "2026-12-12T11:34:21Z supervisor | starting pid=3604568 binary=/tmp/hutch-s22-crashed-3604196-1797075230822/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
-            "2026-12-12T11:34:21Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":4}",
-            "2026-12-12T11:34:21Z supervisor | ready pid=3604568 after 21 ms"
+            "2026-12-17T02:56:22Z supervisor | installed ZeroClaw 0.9.0 (6c78ba59bce6) sha256=665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982",
+            "2026-12-17T02:56:22Z supervisor | start requested",
+            "2026-12-17T02:56:26Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+            "2026-12-17T02:56:26Z supervisor | starting pid=46631 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-17T02:56:26Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":1}",
+            "2026-12-17T02:56:26Z supervisor | ready pid=46631 after 29 ms",
+            "2026-12-17T02:56:26Z supervisor | daemon exited unexpectedly; restarting",
+            "2026-12-17T02:56:30Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+            "2026-12-17T02:56:30Z supervisor | starting pid=46682 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-17T02:56:30Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":2}",
+            "2026-12-17T02:56:30Z supervisor | ready pid=46682 after 25 ms",
+            "2026-12-17T02:56:30Z supervisor | daemon exited unexpectedly; restarting",
+            "2026-12-17T02:56:34Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+            "2026-12-17T02:56:34Z supervisor | starting pid=46737 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-17T02:56:34Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":3}",
+            "2026-12-17T02:56:34Z supervisor | ready pid=46737 after 18 ms",
+            "2026-12-17T02:56:35Z supervisor | daemon exited unexpectedly; restarting",
+            "2026-12-17T02:56:39Z supervisor | wrote ZeroClaw config through the provider proxy at http://127.0.0.1:41291/v1",
+            "2026-12-17T02:56:39Z supervisor | starting pid=46788 binary=/tmp/hutch-s22-crashed-45195-1797476173260/bin/zeroclaw-6c78ba59bce6 pin=6c78ba59bce6",
+            "2026-12-17T02:56:39Z out | {\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"zeroclaw\":{\"defaultModel\":\"deepseek/deepseek-v4.1-flash-1017\",\"maxSessions\":10,\"sessionTimeoutSecs\":3600}},\"agentCapabilities\":{\"loadSession\":true,\"mcpCapabilities\":{\"http\":false,\"sse\":false},\"promptCapabilities\":{\"audio\":false,\"embeddedContext\":true,\"image\":false},\"sessionCapabilities\":{\"close\":{},\"resume\":{}}},\"agentInfo\":{\"name\":\"zeroclaw-acp\",\"title\":\"ZeroClaw ACP\",\"version\":\"0.9.0\"},\"authMethods\":[],\"protocolVersion\":1},\"id\":4}",
+            "2026-12-17T02:56:39Z supervisor | ready pid=46788 after 25 ms"
           ],
-          "at": "2026-12-12T11:34:21Z"
+          "at": "2026-12-17T02:56:39Z"
         },
-        "log_path": "/tmp/hutch-s22-crashed-3604196-1797075230822/logs/zeroclaw.log",
+        "log_path": "/tmp/hutch-s22-crashed-45195-1797476173260/logs/zeroclaw.log",
         "restart_count": 3
       },
       "ui": {
@@ -195,16 +201,16 @@
       "probe_tail": [
         "{\"event\":\"daemon\",\"state\":\"starting\"}",
         "{\"event\":\"daemon\",\"state\":\"ready\"}",
-        "{\"event\":\"ready\",\"pid\":3604521,\"start_to_ready_ms\":21,\"restart\":true}",
+        "{\"event\":\"ready\",\"pid\":46737,\"start_to_ready_ms\":18,\"restart\":true}",
         "{\"event\":\"daemon\",\"state\":\"restarting\"}",
         "{\"event\":\"daemon\",\"state\":\"starting\"}",
         "{\"event\":\"daemon\",\"state\":\"ready\"}",
-        "{\"event\":\"ready\",\"pid\":3604568,\"start_to_ready_ms\":21,\"restart\":true}",
+        "{\"event\":\"ready\",\"pid\":46788,\"start_to_ready_ms\":25,\"restart\":true}",
         "{\"event\":\"daemon\",\"state\":\"failed\"}"
       ]
     },
     "stopped": {
-      "app_data": "/tmp/hutch-s22-stopped-3604196-1797075262997",
+      "app_data": "/tmp/hutch-s22-stopped-45195-1797476202770",
       "state": {
         "intended": "stopped",
         "daemon": "stopped",
@@ -212,10 +218,10 @@
         "failure": null,
         "active_run": null,
         "runs": [],
-        "start_to_ready_ms": 26,
+        "start_to_ready_ms": 20,
         "last_restart_to_ready_ms": null,
         "restart_count": 0,
-        "log_path": "/tmp/hutch-s22-stopped-3604196-1797075262997/logs/zeroclaw.log",
+        "log_path": "/tmp/hutch-s22-stopped-45195-1797476202770/logs/zeroclaw.log",
         "installed": {
           "active": {
             "version": "0.9.0",
@@ -224,9 +230,9 @@
             "sha256": "665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982"
           },
           "previous": null,
-          "active_path": "/tmp/hutch-s22-stopped-3604196-1797075262997/bin/zeroclaw-6c78ba59bce6",
+          "active_path": "/tmp/hutch-s22-stopped-45195-1797476202770/bin/zeroclaw-6c78ba59bce6",
           "previous_path": null,
-          "installed_at": "2026-12-12T11:34:32Z",
+          "installed_at": "2026-12-17T02:56:51Z",
           "version_output": "zeroclaw 0.9.0 (6c78ba5)"
         },
         "state_error": null
@@ -238,7 +244,7 @@
         "intended": "stopped",
         "pid": null,
         "failure": null,
-        "log_path": "/tmp/hutch-s22-stopped-3604196-1797075262997/logs/zeroclaw.log",
+        "log_path": "/tmp/hutch-s22-stopped-45195-1797476202770/logs/zeroclaw.log",
         "restart_count": 0
       },
       "ui": {
@@ -255,14 +261,14 @@
         "exit_code": 0
       },
       "probe_tail": [
-        "{\"event\":\"ready\",\"pid\":3604716,\"start_to_ready_ms\":26,\"restart\":false}",
+        "{\"event\":\"ready\",\"pid\":48140,\"start_to_ready_ms\":20,\"restart\":false}",
         "{\"event\":\"stopped\",\"was_running\":true}",
-        "{\"event\":\"summary\",\"status\":{\"intended\":\"stopped\",\"daemon\":\"stopped\",\"pid\":null,\"failure\":null,\"active_run\":null,\"runs\":[],\"start_to_ready_ms\":26,\"last_restart_to_ready_ms\":null,\"restart_count\":0,\"log_path\":\"/tmp/hutch-s22-stopped-3604196-1797075262997/logs/zeroclaw.log\",\"installed\":{\"active\":{\"version\":\"0.9.0\",\"commit\":\"6c78ba59bce6a3d5079cf0c0310488770e264ad4\",\"size\":49444960,\"sha256\":\"665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982\"},\"previous\":null,\"active_path\":\"/tmp/hutch-s22-stopped-3604196-1797075262997/bin/zeroclaw-6c78ba59bce6\",\"previous_path\":null,\"installed_at\":\"2026-12-12T11:34:32Z\",\"version_output\":\"zeroclaw 0.9.0 (6c78ba5)\"},\"state_error\":null}}"
+        "{\"event\":\"summary\",\"status\":{\"intended\":\"stopped\",\"daemon\":\"stopped\",\"pid\":null,\"failure\":null,\"active_run\":null,\"runs\":[],\"start_to_ready_ms\":20,\"last_restart_to_ready_ms\":null,\"restart_count\":0,\"log_path\":\"/tmp/hutch-s22-stopped-45195-1797476202770/logs/zeroclaw.log\",\"installed\":{\"active\":{\"version\":\"0.9.0\",\"commit\":\"6c78ba59bce6a3d5079cf0c0310488770e264ad4\",\"size\":49444960,\"sha256\":\"665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982\"},\"previous\":null,\"active_path\":\"/tmp/hutch-s22-stopped-45195-1797476202770/bin/zeroclaw-6c78ba59bce6\",\"previous_path\":null,\"installed_at\":\"2026-12-17T02:56:51Z\",\"version_output\":\"zeroclaw 0.9.0 (6c78ba5)\"},\"state_error\":null}}"
       ]
     },
     "unreachable": {
       "stale": {
-        "app_data": "/tmp/hutch-s22-unreachable-3604196-1797075280162",
+        "app_data": "/tmp/hutch-s22-unreachable-45195-1797476219882",
         "mapped": {
           "state": "unreachable",
           "word": "Engine unreachable",
@@ -270,7 +276,7 @@
           "intended": "running",
           "pid": 999999,
           "failure": null,
-          "log_path": "/tmp/hutch-s22-unreachable-3604196-1797075280162/logs/zeroclaw.log",
+          "log_path": "/tmp/hutch-s22-unreachable-45195-1797476219882/logs/zeroclaw.log",
           "restart_count": 0
         },
         "ui": {
@@ -288,7 +294,7 @@
         }
       },
       "malformed": {
-        "app_data": "/tmp/hutch-s22-malformed-3604196-1797075281047",
+        "app_data": "/tmp/hutch-s22-malformed-45195-1797476222660",
         "mapped": {
           "state": "unreachable",
           "word": "Engine unreachable",
@@ -296,7 +302,7 @@
           "intended": null,
           "pid": null,
           "failure": null,
-          "log_path": "/tmp/hutch-s22-malformed-3604196-1797075281047/logs/zeroclaw.log",
+          "log_path": "/tmp/hutch-s22-malformed-45195-1797476222660/logs/zeroclaw.log",
           "restart_count": 0
         }
       }

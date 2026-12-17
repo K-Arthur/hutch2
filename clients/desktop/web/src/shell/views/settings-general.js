@@ -7,15 +7,15 @@ const THEMES = [
 ];
 
 const CONTRAST_OPTIONS = [
-  ["system", "Match computer"],
+  ["system", "System"],
   ["standard", "Standard"],
-  ["more", "More contrast"],
+  ["more", "More"],
 ];
 
 const TEXT_SIZES = [
-  ["small", "Smaller"],
+  ["small", "Small"],
   ["default", "Default"],
-  ["large", "Larger"],
+  ["large", "Large"],
 ];
 
 const DENSITIES = [
@@ -24,19 +24,19 @@ const DENSITIES = [
 ];
 
 const MOTIONS = [
-  ["system", "Match computer"],
+  ["system", "System"],
   ["reduced", "Reduced"],
   ["full", "Full"],
 ];
 
-function toggleRow(path, label, note, checked) {
+function toggleRow(path, label, note, checked, { disabled = false } = {}) {
   return `<div class="setting-row">
     <div class="setting-copy">
       <span class="setting-name">${escapeHtml(label)}</span>
       <span class="setting-note">${escapeHtml(note)}</span>
     </div>
     <button type="button" class="toggle" role="switch" aria-checked="${checked ? "true" : "false"}"
-      data-pref-toggle="${escapeHtml(path)}"></button>
+      data-pref-toggle="${escapeHtml(path)}"${disabled ? " disabled" : ""}></button>
   </div>`;
 }
 
@@ -53,6 +53,10 @@ function segmentedAppearance(field, label, note, current, options) {
   </div>`;
 }
 
+function panel(title, body, extra = "") {
+  return `<hutch-panel><span slot="header" class="panel-title">${escapeHtml(title)}</span>${extra}${body}</hutch-panel>`;
+}
+
 export function renderGeneralTab(prefs, shortcutsCount, info, daemon) {
   const g = prefs?.general || {};
   const onboarding = info?.onboarding || {};
@@ -61,24 +65,42 @@ export function renderGeneralTab(prefs, shortcutsCount, info, daemon) {
     : onboarding.skipped
       ? "Skipped — runs are not connected"
       : "Not finished";
-  const checkedAt = g.last_update_check ? `Last checked ${g.last_update_check}` : "Automatic checks on launch";
+  const checkedAt = g.last_update_check ? `Last checked ${g.last_update_check}` : "Not checked in this build";
 
-  return `<hutch-panel>
-      <span slot="header" class="panel-title">App behavior</span>
-      ${toggleRow("general.open_at_login", "Open Hutch when you log in", "Launch the tray and engine session at sign-in.", Boolean(g.open_at_login))}
-      ${toggleRow("general.keep_running_on_close", "Keep assistants running when window closes", "Routines and channel replies keep running in the background (⌘W hides the window; ⌘Q quits).", g.keep_running_on_close !== false)}
-      ${toggleRow("general.auto_updates", "Automatic updates", checkedAt, g.auto_updates !== false)}
-      <div class="setting-row">
-        <div class="setting-copy">
-          <span class="setting-name">Keyboard shortcuts</span>
-          <span class="setting-note">${Number(shortcutsCount || 0)} shortcuts configured, including safety-gated approval keys.</span>
-        </div>
-        <hutch-button size="sm" variant="secondary" data-action="open-shortcuts">See all</hutch-button>
+  const startup = `${toggleRow("general.open_at_login", "Open Hutch when you log in", "So routines and the morning brief run on time.", Boolean(g.open_at_login))}
+    ${toggleRow("general.keep_running_on_close", "Keep running when the window is closed", "Hutch keeps routines and channel replies alive in the background. Quit to stop everything.", g.keep_running_on_close !== false)}`;
+  const updates = `<div class="setting-row">
+      <div class="setting-copy">
+        <span class="setting-name">Install updates by themselves</span>
+        <span class="setting-note">Update checks are not wired into this build. Updates are manual until the release channel lands.</span>
       </div>
-    </hutch-panel>
-    <hutch-panel>
-      <span slot="header" class="panel-title">Setup</span>
-      <div class="limit-row"><span>State</span><span data-setup-setting-state>${escapeHtml(setupWord)}</span></div>
+      <button type="button" class="toggle" role="switch" aria-checked="${g.auto_updates !== false ? "true" : "false"}"
+        data-pref-toggle="general.auto_updates" disabled></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <span class="setting-name">${escapeHtml(checkedAt)}</span>
+        <span class="setting-note">Strict offline mode skips update checks.</span>
+      </div>
+      <button type="button" class="row-action" disabled>Check now</button>
+    </div>`;
+  const shortcuts = `<div class="setting-row">
+      <div class="setting-copy">
+        <span class="setting-name">Keyboard shortcuts</span>
+        <span class="setting-note">${Number(shortcutsCount || 0)} shortcuts configured, including safety-gated approval keys.</span>
+      </div>
+      <hutch-button size="sm" variant="secondary" data-action="open-shortcuts">See all</hutch-button>
+    </div>`;
+
+  return `<header class="settings-tab-head">
+      <h1 class="view-title" tabindex="-1">General</h1>
+      <p class="view-subtitle">How Hutch starts and updates. Nothing here changes what assistants may do.</p>
+    </header>
+    ${panel("Start-up", startup)}
+    ${panel("Updates", updates)}
+    ${panel("Shortcuts", shortcuts)}
+    <p class="settings-tab-note">Language follows your computer: English. Appearance and behaviour choices stay on this computer.</p>
+    ${panel("Setup", `<div class="limit-row"><span>State</span><span data-setup-setting-state>${escapeHtml(setupWord)}</span></div>
       <div class="limit-row"><span>Provider</span><span>${escapeHtml(onboarding.provider || "not connected")}</span></div>
       <div class="limit-row"><span>Workspace</span><span class="mono">${escapeHtml(onboarding.workspace || "not chosen")}</span></div>
       <div class="setting-row">
@@ -87,11 +109,8 @@ export function renderGeneralTab(prefs, shortcutsCount, info, daemon) {
           <span class="setting-note">${onboarding.completed ? "Provider, workspace, permissions, and safety check are stored in this app data." : "Connect a provider, choose a workspace, and run your safety check."}</span>
         </div>
         <a class="row-action" href="#/onboarding" data-setup-setting-link>${onboarding.completed ? "Review setup" : "Finish setup"}</a>
-      </div>
-    </hutch-panel>
-    <hutch-panel>
-      <span slot="header" class="panel-title">Engine & build</span>
-      <div class="limit-row"><span>Version</span><span>${escapeHtml(info?.version || "0.1.0")}</span></div>
+      </div>`)}
+    ${panel("Engine & build", `<div class="limit-row"><span>Version</span><span>${escapeHtml(info?.version || "0.1.0")}</span></div>
       <div class="limit-row"><span>Data source</span><span>Live local stores &amp; engine</span></div>
       <div class="limit-row"><span>Engine state</span><span data-engine-word>${escapeHtml(daemon?.word || "Engine stopped")}</span></div>
       <div class="limit-row"><span>Detail</span><span>${escapeHtml(daemon?.detail || "")}</span></div>
@@ -99,8 +118,7 @@ export function renderGeneralTab(prefs, shortcutsCount, info, daemon) {
       <div class="setting-row">
         <div class="setting-copy"><span class="setting-name">Design gallery</span><span class="setting-note">Inspect design system components in the current appearance.</span></div>
         <a class="row-action" href="#/gallery">Open gallery</a>
-      </div>
-    </hutch-panel>`;
+      </div>`)}`;
 }
 
 export function renderAppearanceTab(choice, prefs) {
@@ -108,18 +126,29 @@ export function renderAppearanceTab(choice, prefs) {
   const themeBtns = THEMES
     .map(([value, label]) => `<button class="segment" type="button" data-theme-choice="${value}" aria-pressed="${choice === value}">${label}</button>`)
     .join("");
-  return `<hutch-panel>
-    <span slot="header" class="panel-title">Appearance</span>
-    <div class="setting-row">
+  const colour = `<div class="setting-row">
       <div class="setting-copy">
         <span class="setting-name">Theme</span>
-        <span class="setting-note">System matches your computer and updates live even mid-run.</span>
+        <span class="setting-note">System matches your computer and changes when it does, even in the middle of a job.</span>
       </div>
       <div class="segmented" role="group" aria-label="Theme">${themeBtns}</div>
     </div>
-    ${segmentedAppearance("contrast", "Contrast", "Boosts control edges, dividers, and muted labels.", a.contrast || "system", CONTRAST_OPTIONS)}
-    ${segmentedAppearance("text_size", "Text size", "Scales chat, lists, and settings prose cleanly.", a.text_size || "default", TEXT_SIZES)}
-    ${segmentedAppearance("density", "Density", "Compact tightens padding in long lists and drawers.", a.density || "comfortable", DENSITIES)}
-    ${segmentedAppearance("motion", "Motion", "Disable non-essential UI transitions.", a.motion || "system", MOTIONS)}
-  </hutch-panel>`;
+    ${segmentedAppearance("contrast", "Contrast", "Stronger borders and text. System follows increase contrast on your computer.", a.contrast || "system", CONTRAST_OPTIONS)}`;
+  const textLayout = `${segmentedAppearance("text_size", "Text size", "Chats, Activity and Feed. Menus follow your computer.", a.text_size || "default", TEXT_SIZES)}
+    ${segmentedAppearance("density", "Density", "Compact fits more rows in Activity, Feed and the sidebar.", a.density || "comfortable", DENSITIES)}`;
+  const motion = segmentedAppearance(
+    "motion",
+    "Motion",
+    "Reduced keeps faces still and swaps slides for fades. System follows your computer.",
+    a.motion || "system",
+    MOTIONS,
+  );
+  return `<header class="settings-tab-head">
+      <h1 class="view-title" tabindex="-1">Appearance</h1>
+      <p class="view-subtitle">How Hutch looks on this computer. Your phone has its own Appearance setting.</p>
+    </header>
+    ${panel("Colour", colour)}
+    ${panel("Text and layout", textLayout)}
+    ${panel("Motion", motion)}
+    <p class="settings-tab-note">Cues that show an assistant is working or waiting on you never go away. Reduced motion only stops them moving. These choices stay on this computer.</p>`;
 }

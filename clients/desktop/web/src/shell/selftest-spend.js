@@ -1,5 +1,4 @@
-import { formatCapInput, rollupKind, rollupText } from "./spend-model.js";
-import { compareProviderUsage } from "./spend-reconcile.js";
+import { formatCapInput, knownSubtotal, rollupKind, rollupText } from "./spend-model.js";
 
 function wait(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -41,6 +40,10 @@ function domRows(scope) {
     pricing_available: node.dataset.pricingAvailable === "true",
     unpriced_records: Number(node.dataset.unpricedRecords || 0),
     cost_records: Number(node.dataset.costRecords || 0),
+    known_subtotal:
+      node.dataset.knownSubtotal === "" || node.dataset.knownSubtotal === undefined
+        ? null
+        : Number(node.dataset.knownSubtotal),
   }));
 }
 
@@ -56,12 +59,19 @@ function checkGroups(view, scope, key, steps) {
     assert(row.pricing_available === (group.pricing_available === true), `${scope} ${group.scope_id} pricing flag differs`);
     assert(row.unpriced_records === Number(group.unpriced_records || 0), `${scope} ${group.scope_id} unpriced count differs`);
     assert(row.cost_records === Number(group.cost_records || 0), `${scope} ${group.scope_id} cost record count differs`);
+    assert(row.known_subtotal === knownSubtotal(group), `${scope} ${group.scope_id} known subtotal differs`);
   }
   if (expected.length === 0) {
     assert(document.querySelector(`[data-spend-empty="${scope}"]`), `${scope} empty grouping was not empty`);
   }
   steps.push(`${scope}: ${actual.length} grouping${actual.length === 1 ? "" : "s"} match the store view`);
   return actual;
+}
+
+async function marker(api, name, steps) {
+  await wait(160);
+  const result = await api.selftestMarker(name);
+  if (result?.captured) steps.push(`screenshot captured: ${name}`);
 }
 
 function readCapsDom() {
@@ -93,17 +103,6 @@ function checkCaps(view, screen, steps) {
   return dom;
 }
 
-function reconciliationChecks() {
-  const now = "2026-12-13T12:00:00Z";
-  const matched = compareProviderUsage({ hutch_usd: 0.05, provider_usd: 0.05, settled_at: now, now });
-  assert(matched.status === "matched", "matched reconciliation status failed");
-  const mismatch = compareProviderUsage({ hutch_usd: 0.05, provider_usd: 0.09, settled_at: now, now });
-  assert(mismatch.status === "mismatch" && mismatch.difference_usd !== 0, "mismatch reconciliation status failed");
-  const pending = compareProviderUsage({ hutch_usd: 0.05, provider_usd: null, now });
-  assert(pending.status === "pending" && pending.difference_usd === null, "pending reconciliation status failed");
-  return { matched, mismatch, pending };
-}
-
 function syntheticChecks() {
   const mixed = rollupText({
     cost_records: 2,
@@ -127,7 +126,43 @@ function syntheticChecks() {
   assert(unknownDay.includes("Unknown") && !unknownDay.includes("$0.00"), `unpriced day was "${unknownDay}"`);
   const known = rollupText({ cost_records: 1, pricing_available: true, spent_usd: 0.00015904 });
   assert(known === "$0.00015904", `known total was "${known}"`);
-  return { mixed, empty: emptyText, unknown_day: unknownDay, known };
+  const knownMixed = rollupText({
+    cost_records: 2,
+    pricing_available: false,
+    spent_usd: null,
+    known_subtotal_usd: 0.00000005,
+    unpriced_records: 1,
+    unpriced_tokens: 40,
+  });
+  assert(
+    knownMixed.includes("Unknown") &&
+      knownMixed.includes("known subtotal $0.00000005") &&
+      knownMixed.includes("1 unpriced record"),
+    `known mixed total was "${knownMixed}"`,
+  );
+  assert(!knownMixed.startsWith("$"), "mixed unknown total started with a dollar figure");
+  const knownUnknownDay = rollupText({
+    cost_records: 2,
+    pricing_available: false,
+    spent_usd: null,
+    known_subtotal_usd: 0.00000002,
+    unpriced_records: 1,
+    unpriced_tokens: 12,
+  });
+  assert(
+    knownUnknownDay.includes("Unknown") &&
+      knownUnknownDay.includes("known subtotal $0.00000002") &&
+      !knownUnknownDay.startsWith("$"),
+    `known unpriced day was "${knownUnknownDay}"`,
+  );
+  return {
+    mixed,
+    empty: emptyText,
+    unknown_day: unknownDay,
+    known,
+    known_mixed: knownMixed,
+    known_unknown_day: knownUnknownDay,
+  };
 }
 
 async function failedEdit(screen, steps) {
@@ -173,15 +208,23 @@ export async function spendTest(api, ctx, steps) {
     pricing_available: totalNode?.dataset.pricingAvailable === "true",
     unpriced_records: Number(totalNode?.dataset.unpricedRecords || 0),
     cost_records: Number(totalNode?.dataset.costRecords || 0),
+    known_subtotal:
+      totalNode?.dataset.knownSubtotal === "" || totalNode?.dataset.knownSubtotal === undefined
+        ? null
+        : Number(totalNode.dataset.knownSubtotal),
   };
   assert(total.text === rollupText(view.totals), `total text "${total.text}" differs from view`);
+  assert(total.known_subtotal === knownSubtotal(view.totals), "total known subtotal differs from view");
+  await marker(api, "seeded", steps);
   const caps = checkCaps(view, screen, steps);
   const failed = await failedEdit(screen, steps);
-  const logic = reconciliationChecks();
-  steps.push("reconciliation logic: matched, mismatch and pending behave cleanly");
+  assert(!document.querySelector("[data-reconcile-fixtures]"), "fixture reconciliation preview is still rendered");
+  assert(!document.querySelector("[data-key-limit-fixtures]"), "fixture key-limit preview is still rendered");
   const liveText = document.querySelector("[data-reconcile-live]")?.textContent || "";
   const liveBadge = document.querySelector("[data-reconcile-live] hutch-badge")?.getAttribute("label") || "";
+  assert(!liveText.includes("Fixture"), "live reconciliation still says fixture");
   const keyLive = document.querySelector("[data-key-limits-live]")?.textContent || "";
+  assert(!keyLive.includes("Fixture"), "key limits live area still says fixture");
   const synthetic = syntheticChecks();
   steps.push("unpriced and empty totals stay truthful, never zero-filled");
   return {
@@ -204,16 +247,31 @@ export async function spendTest(api, ctx, steps) {
     caps,
     caps_response: view.caps,
     failed_edit: failed,
-    reconciliation: {
-      logic,
-      live_text: liveText.trim(),
-      live_badge: liveBadge,
-    },
-    key_limits: {
-      live_text: keyLive.trim(),
-    },
+    reconciliation: { live_text: liveText.trim(), live_badge: liveBadge },
+    key_limits: { live_text: keyLive.trim() },
     synthetic,
   };
+}
+
+export async function spendUnavailableTest(api, ctx, steps) {
+  window.location.hash = "#/spend";
+  const screen = await waitFor(() => {
+    const node = document.querySelector("[data-spend-view]");
+    return node?.dataset.spendAvailable === "false" ? node : null;
+  });
+  const unavailable = screen.querySelector("[data-spend-unavailable]");
+  const text = (unavailable?.textContent || "").replace(/\s+/g, " ").trim();
+  assert(text.includes("Spend could not be read"), `unavailable copy: ${text}`);
+  assert(text.includes("not connected") || text.includes("could not be read"), `unavailable reason: ${text}`);
+  assert(!screen.querySelector("[data-spend-total]"), "unavailable spend rendered a total");
+  assert(!screen.querySelector("[data-spend-group]"), "unavailable spend rendered grouping figures");
+  const badge = document.querySelector("[data-engine-badge]");
+  assert(
+    badge && ["stopped", "crashed", "unreachable"].includes(badge.dataset.daemonState),
+    `daemon badge state ${badge?.dataset.daemonState}`,
+  );
+  steps.push("daemon stopped showed spend unavailable with no fixture spend figures");
+  return { unavailable_text: text, daemon_state: badge.dataset.daemonState, hash: window.location.hash };
 }
 
 export async function spendCapTest(api, ctx, steps) {

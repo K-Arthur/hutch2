@@ -10,6 +10,7 @@ mod evaluate_record;
 mod intent;
 mod private;
 mod projection;
+mod proof;
 mod proposal;
 mod proposal_guard;
 pub mod queue;
@@ -18,8 +19,8 @@ pub mod rules;
 mod spend;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use hutch_policy::is_expired;
 
@@ -44,6 +45,7 @@ pub struct PolicyGate {
     private: Arc<crate::private::PrivateRuns>,
     checker: Router,
     counter: AtomicU64,
+    park_hook: Mutex<Option<proof::ParkHook>>,
 }
 
 pub enum GateOutcome {
@@ -134,6 +136,7 @@ impl PolicyGate {
             private,
             checker,
             counter: AtomicU64::new(1),
+            park_hook: Mutex::new(None),
         };
         gate.reconcile(&crate::time::now_rfc3339())?;
         Ok(gate)
@@ -214,7 +217,7 @@ impl PolicyGate {
     }
 
     fn reconcile_pending(&self, approval: &Approval, now: &str) -> Result<(), String> {
-        if approval.is_proposal() {
+        if approval.outlives_run() {
             if is_expired(&approval.expires_at, now) {
                 self.reconcile_expired(approval)?;
             }

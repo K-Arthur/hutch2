@@ -17,16 +17,16 @@ import {
 } from "./settings-work.js";
 
 const SETTINGS_TABS = [
-  { id: "general", label: "General" },
-  { id: "appearance", label: "Appearance" },
-  { id: "rules", label: "Rules" },
-  { id: "connections", label: "Connections" },
-  { id: "channels", label: "Channels" },
-  { id: "models", label: "Models" },
-  { id: "phone", label: "Phone" },
-  { id: "brief", label: "Brief and updates" },
-  { id: "data", label: "Data and privacy" },
-  { id: "relay", label: "Relay and sharing" },
+  { id: "general", label: "General", title: "General", subtitle: "How Hutch starts and updates. Nothing here changes what assistants may do." },
+  { id: "appearance", label: "Appearance", title: "Appearance", subtitle: "How Hutch looks on this computer. Your phone has its own Appearance setting." },
+  { id: "rules", label: "Rules", title: "Standing rules", subtitle: "A rule is made when you choose “Always allow” on an approval. Everything else asks you each time." },
+  { id: "connections", label: "Connections", title: "Connections", subtitle: "What your assistants can reach. Each assistant only uses the ones you give it on its page." },
+  { id: "channels", label: "Channels", title: "Channels", subtitle: "Start work from Telegram or email while you're away. A channel can ask for things. It can never approve one." },
+  { id: "models", label: "Models", title: "Models", subtitle: "Where assistants may run, and which models new chats start with." },
+  { id: "phone", label: "Phone", title: "Phone", subtitle: "Paired phones and how they approve." },
+  { id: "brief", label: "Brief and updates", title: "Brief and updates", subtitle: "When the morning brief is prepared and what Activity shows." },
+  { id: "data", label: "Data and privacy", title: "Data and privacy", subtitle: "Memory, local files, export and delete." },
+  { id: "relay", label: "Relay and sharing", title: "Relay and sharing", subtitle: "Your household and what goes through the relay." },
 ];
 
 function botMemorySharingPanel(assistants, prefs) {
@@ -71,8 +71,11 @@ function botMemorySharingPanel(assistants, prefs) {
   </hutch-panel>`;
 }
 
-function wrapTab(id, activeTab, body) {
-  return `<section class="settings-tab-panel" data-settings-tab="${id}"${activeTab === id ? "" : " hidden"}>${body}</section>`;
+function wrapTab(id, activeTab, body, tab) {
+  return `<section class="settings-tab-panel" data-settings-tab="${id}"${activeTab === id ? "" : " hidden"}>
+    ${body.startsWith("<header") ? "" : `<header class="settings-tab-head"><h1 class="view-title" tabindex="-1">${escapeHtml(tab.title)}</h1><p class="view-subtitle">${escapeHtml(tab.subtitle)}</p></header>`}
+    ${body}
+  </section>`;
 }
 
 export function renderSettings(info, daemon, choice, settings = null, ui = {}, error = "", extras = {}) {
@@ -99,6 +102,8 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
     ${renderExport(settings, ui)}
     ${renderDelete(settings, ui)}`;
 
+  const tabById = Object.fromEntries(SETTINGS_TABS.map((t) => [t.id, t]));
+  const wrap = (id, body) => wrapTab(id, activeTab, body, tabById[id]);
   const content = error || !settings
     ? `<div class="empty" data-settings-error><h2>Settings could not be read</h2><p>${escapeHtml(
         error || "The settings store is unavailable.",
@@ -106,16 +111,16 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
     : `<div class="settings-layout">
         ${nav}
         <div class="settings-content">
-          ${wrapTab("general", activeTab, renderGeneralTab(prefs, extras.shortcutsCount, info, daemon))}
-          ${wrapTab("appearance", activeTab, renderAppearanceTab(choice, prefs))}
-          ${wrapTab("rules", activeTab, renderRulesTab(extras.standingRules, ui.rulesFilter || "all"))}
-          ${wrapTab("connections", activeTab, connectionsBody)}
-          ${wrapTab("channels", activeTab, renderChannelsTab(extras.channels))}
-          ${wrapTab("models", activeTab, renderModelsTab(prefs, extras.modelsCatalog))}
-          ${wrapTab("phone", activeTab, renderPhoneTab())}
-          ${wrapTab("brief", activeTab, renderBriefTab(prefs))}
-          ${wrapTab("data", activeTab, dataBody)}
-          ${wrapTab("relay", activeTab, renderRelayTab())}
+          ${wrap("general", renderGeneralTab(prefs, extras.shortcutsCount, info, daemon))}
+          ${wrap("appearance", renderAppearanceTab(choice, prefs))}
+          ${wrap("rules", renderRulesTab(extras.standingRules, ui.rulesFilter || "all"))}
+          ${wrap("connections", connectionsBody)}
+          ${wrap("channels", renderChannelsTab(extras.channels))}
+          ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog))}
+          ${wrap("phone", renderPhoneTab())}
+          ${wrap("brief", renderBriefTab(prefs))}
+          ${wrap("data", dataBody)}
+          ${wrap("relay", renderRelayTab())}
         </div>
       </div>`;
 
@@ -124,8 +129,6 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
   }" data-keychain-service="${escapeHtml(settings?.keychain_service || "")}" data-export-root="${escapeHtml(
     settings?.export_root || "",
   )}" data-delete-confirmation="${escapeHtml(settings?.delete_confirmation || "DELETE EVERYTHING")}">
-    <h1 class="view-title" tabindex="-1">Settings</h1>
-    <p class="view-subtitle">Preferences, rules, connected AI services, channels, local models, and your workspace data on this computer.</p>
     ${content}
   </div>`;
 }

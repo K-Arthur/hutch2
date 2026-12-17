@@ -194,12 +194,12 @@ pub fn memory_open(memory_id: String, state: State<'_, AppState>) -> Result<Valu
 
 #[tauri::command]
 pub fn channels_list(state: State<'_, AppState>) -> Value {
-    real_rules::list_channels(&state.app_data)
+    crate::real_channels::list_channels(&state.app_data)
 }
 
 #[tauri::command]
 pub fn channel_save(payload: Value, state: State<'_, AppState>) -> Result<Value, String> {
-    real_rules::save_channel(&state.app_data, &payload)
+    crate::real_channels::save_channel(&state.app_data, &payload)
 }
 
 #[tauri::command]

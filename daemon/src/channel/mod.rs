@@ -19,6 +19,7 @@ mod run;
 mod server;
 mod setup;
 mod skills;
+mod spend;
 mod sse;
 mod status;
 mod subscription;
@@ -69,6 +70,7 @@ pub(crate) struct ChannelState {
     pub active_run: Mutex<Option<String>>,
     pub idempotency: Mutex<HashMap<String, String>>,
     pub approval_keys: Mutex<HashMap<String, String>>,
+    pub push_keys: Mutex<HashMap<String, String>>,
     pub rule_keys: Mutex<HashMap<String, String>>,
     pub bot_keys: Mutex<HashMap<String, String>>,
     pub cap_writes: Mutex<HashMap<String, crate::json::Json>>,
@@ -103,6 +105,7 @@ impl Channel {
             active_run: Mutex::new(None),
             idempotency: Mutex::new(HashMap::new()),
             approval_keys: Mutex::new(HashMap::new()),
+            push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
             cap_writes: Mutex::new(HashMap::new()),

@@ -59,8 +59,8 @@ export function comboFromEvent(event) {
   if (ignore.has(event.key)) return null;
   const parts = [];
   if (event.altKey) parts.push("Alt");
-  if (event.shiftKey) parts.push("Shift");
   if (event.metaKey || event.ctrlKey) parts.push("Mod");
+  if (event.shiftKey) parts.push("Shift");
   parts.push(normalizeKey(event.key));
   return parts.join("+");
 }
@@ -145,9 +145,6 @@ export function findMatchedAction(event, bindings) {
       return { action: item.id, approvalNode };
     }
     if (editable && !combo.includes("Mod")) continue;
-    if (editable && ["nav_feed", "nav_activity", "nav_assistants", "nav_routines", "nav_files"].includes(item.id)) {
-      continue;
-    }
     return { action: item.id, approvalNode: null };
   }
   return null;

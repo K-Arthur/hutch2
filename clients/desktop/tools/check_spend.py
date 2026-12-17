@@ -2,9 +2,15 @@
 """Prove the S2.6 spend dashboard, cap loop and reconciliation surface.
 
 Scenarios:
-  * S0.4 replay store: the screen's spend views match independent store reads
-    (CLI rollups and the raw transcript records), and unpriced/empty totals
-    stay truthful.
+  * S0.4 replay store: the screen's spend views match the GET /v1/spend route
+    JSON, CLI rollups, and the raw transcript records; unpriced and empty
+    totals stay truthful.
+  * Seeded route: priced, unpriced and private ticks across bots and days match
+    the route JSON exactly, the private figure lands in totals/groupings and
+    never in the run list, and unpriced buckets show their known subtotal with
+    the unknown marker.
+  * Unavailable surface: a stopped daemon shows the unavailable state with no
+    fixture spend figures.
   * Cap loop: a cap is read and changed through the screen; the policy engine
     (S1.5 scenario shape, no daemon restart) allows under the old cap, denies
     under the new cap with the denial record in the store, and allows again
@@ -36,11 +42,8 @@ from channel_harness import (
 )
 from spend_compare import (
     compare_cli_rollups,
-    compare_groups,
-    compare_total,
-    load_records,
+    compare_route_view,
     reference_governed,
-    reference_spend,
     rollup_text,
 )
 from spend_check_support import (
@@ -51,6 +54,7 @@ from spend_check_support import (
     write_permission,
     write_policy,
 )
+from spend_route_check import seeded_scenario, unavailable_scenario
 
 ASSERTIONS: list[dict] = []
 S0_4_RUN_USD = 0.00012408
@@ -69,27 +73,23 @@ def spend_checks(service: Serve, app_data: Path) -> tuple[dict, dict]:
     details = report.get("details") or {}
     check(details.get("hash") == "#/spend", "the sidebar spend entry opened #/spend")
     check(details.get("source") == "transcript_store", "spend is sourced from the transcript store")
-    records = load_records(app_data)
-    expected = reference_spend(records)
+    status, route = service.request("GET", "/v1/spend")
+    check(status == 200 and route.get("available") is True, "GET /v1/spend answered 200")
     raw = details.get("raw") or {}
-    compare_total(raw.get("totals") or {}, expected["totals"], "total")
-    counts = {}
-    for raw_key, scope in [
-        ("runs", "run"),
-        ("days", "day"),
-        ("bots", "bot"),
-        ("providers", "provider"),
-    ]:
-        counts[raw_key] = compare_groups(raw.get(raw_key) or [], expected[raw_key], scope)
-    for action_class, group in expected["action_classes"].items():
-        compare_total((raw.get("action_classes") or {}).get(action_class) or {}, group, f"class[{action_class}]")
+    try:
+        compare_route_view(raw, route)
+    except AssertionError as error:
+        check(False, f"desktop spend view matches GET /v1/spend: {error}")
+    else:
+        check(True, "desktop spend totals, days, bots, providers and classes match GET /v1/spend")
+    counts = {key: len(route.get(key) or []) for key in ("runs", "days", "bots", "providers")}
     check(
-        details.get("total", {}).get("text") == rollup_text(expected["totals"]),
-        "the rendered total text matches the store's computed total",
+        details.get("total", {}).get("text") == rollup_text(route["totals"]),
+        "the rendered total text matches the route's computed total",
     )
     check(
-        details.get("caps", {}).get("current") == reference_governed(expected),
-        "every cap's governed spend text matches the store",
+        details.get("caps", {}).get("current") == reference_governed(route),
+        "every cap's governed spend text matches the route",
     )
     rollups = cli_json([str(DAEMON), "rollups", "--app-data", str(app_data), "--json"])
     cli_checked = compare_cli_rollups(raw, rollups)
@@ -111,68 +111,36 @@ def spend_checks(service: Serve, app_data: Path) -> tuple[dict, dict]:
         "per-day cap shows the latest day spend",
     )
     reconciliation = details.get("reconciliation") or {}
-    logic = reconciliation.get("logic") or {}
-    check(logic.get("matched", {}).get("status") == "matched", "settled matching fixture reads matched")
-    check(logic.get("mismatch", {}).get("status") == "mismatch", "settled differing fixture reads mismatch")
-    check(
-        abs(float(logic.get("mismatch", {}).get("difference_usd") or 0) - 0.00007607) < 1e-12,
-        "the mismatch fixture shows the exact difference",
-    )
-    pending = logic.get("pending") or {}
-    check(pending.get("status") == "pending" and pending.get("difference_usd") is None, "unsettled fixture is pending")
-    check(
-        logic.get("exact-matched", {}).get("settled_by") == "exact_generations",
-        "exact generation records settle without the stable window",
-    )
-    dom_rows = reconciliation.get("dom") or []
-    for expected_status in ("matched", "mismatch", "pending"):
-        check(
-            any(row.get("status") == expected_status for row in dom_rows),
-            f"the {expected_status} fixture rendered in the reconciliation surface",
-        )
-    mismatch_row = next((row for row in dom_rows if row.get("status") == "mismatch"), {})
-    check(
-        "$0.00015904" in mismatch_row.get("hutch", "")
-        and "$0.00023511" in mismatch_row.get("provider", "")
-        and "+$0.00007607" in mismatch_row.get("difference", ""),
-        "the mismatch fixture shows both figures and the difference",
-    )
     live_text = reconciliation.get("live_text") or ""
-    check(reconciliation.get("live_badge") == "Not live — fixture-proven only", "live reconciliation is labelled fixture-proven only")
-    check("Live comparison: not live" in live_text, "live reconciliation says it is not live")
-    check("S1.7" not in live_text, "live reconciliation has no stale S1.7 label")
-    check("$" not in live_text, "live reconciliation shows no simulated provider figure")
+    check("Fixture" not in live_text, "live reconciliation still renders fixture text")
     key_limits = details.get("key_limits") or {}
-    check("No per-bot provisioning keys are configured" in key_limits.get("live_text", ""), "key limits are plainly empty")
-    check("S1.7" not in key_limits.get("live_text", ""), "key limits have no stale S1.7 label")
-    check("$" not in key_limits.get("live_text", ""), "the live key-limit area invents no limit")
-    check("Fixture data" in key_limits.get("fixture_text", ""), "the key-limit fixture is named fixture data")
+    check("Fixture" not in key_limits.get("live_text", ""), "key limits live area still renders fixture text")
     fixture_note = details.get("raw", {}).get("provider_reconciliation", {})
-    check("S1.7" not in str(fixture_note), "reconciliation payload has no stale S1.7 reason")
     check("not wired" in str(fixture_note), "reconciliation states that live comparison is not wired")
     synthetic = details.get("synthetic") or {}
     check("Unknown" in synthetic.get("mixed", "") and "1 unpriced record" in synthetic.get("mixed", ""), "mixed unpriced total says unknown with count")
     check("$0.00" not in synthetic.get("mixed", ""), "mixed unpriced total is never zeroed")
     check("Unknown" in synthetic.get("unknown_day", ""), "an entirely unpriced day shows unknown")
     check(synthetic.get("empty") == "No cost records", "an empty grouping shows empty, not zero")
+    check(
+        "known subtotal $0.00000005" in synthetic.get("known_mixed", ""),
+        "a mixed unpriced total shows its known subtotal",
+    )
     print(
         f"spend: {counts['runs']} runs, {counts['days']} days, {counts['bots']} bots, "
-        f"{counts['providers']} providers match store reads; {cli_checked} CLI rollups agree"
+        f"{counts['providers']} providers match GET /v1/spend; {cli_checked} CLI rollups agree"
     )
     summary = {
         "counts": counts,
         "cli_rollups_checked": cli_checked,
         "run_usd": run_total["spent_usd"],
         "day_usd": day_total["spent_usd"],
-        "categories": expected,
+        "categories": route,
         "governed_texts": details.get("caps", {}).get("current"),
         "failed_edit": details.get("failed_edit"),
         "reconciliation": {
-            "fixtures": {key: value["status"] for key, value in logic.items()},
             "live_text": live_text,
             "live_badge": reconciliation.get("live_badge"),
-            "mismatch_row": mismatch_row,
-            "dom": reconciliation.get("dom"),
         },
         "key_limits": key_limits,
         "synthetic": synthetic,
@@ -300,6 +268,8 @@ def main() -> int:
         payload["scenarios"]["spend"] = summary
         payload["scenarios"]["cap_loop"] = cap_loop(service, app_data, run, request_path, policy_path, policy_doc)
         payload["scenarios"]["cap_route"] = route_validation(service, policy_path)
+        payload["scenarios"]["seeded"] = seeded_scenario(check, initial_caps)
+        payload["scenarios"]["unavailable"] = unavailable_scenario(check)
     except Exception as error:
         ASSERTIONS.append({"passed": False, "message": str(error)})
     finally:

@@ -9,12 +9,14 @@ from pathlib import Path
 
 from channel_mail_fixture import MailFixture
 from channel_telegram_fixture import TelegramFixture
+from private_chat_fixtures import model_json, provider_record
 
 __all__ = [
     "MailFixture",
     "TelegramFixture",
     "SCRIPTED_ACP",
     "write_channel_config",
+    "write_live_provider",
     "write_policy",
     "write_scripted_acp",
     "wait_until",
@@ -130,6 +132,49 @@ def write_channel_config(app_data: Path, telegram_port: int, mail: MailFixture,
         },
     }
     (directory / "config.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+
+
+LIVE_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+KEY_ENV = "ZEROCLAW_providers__models__openrouter__default__api_key"
+
+
+def write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def write_live_provider(app_data: Path, model: str = LIVE_MODEL) -> None:
+    """Seed the daemon's OpenRouter provider route so the live engine calls
+    through the provider proxy. The key stays in the service environment."""
+    cloud = provider_record(
+        "openrouter",
+        "OpenRouter",
+        "openrouter",
+        "https://openrouter.ai/api/v1",
+        f"env:{KEY_ENV}",
+        model_json(model, "balanced", False),
+    )
+    cloud["provider"]["auth"] = {"method": "api_key", "credential_ref": f"env:{KEY_ENV}"}
+    write_json(app_data / "providers" / "openrouter.json", cloud)
+    write_json(
+        app_data / "router.json",
+        {
+            "contract_version": "1.0.0",
+            "provider_order": ["openrouter"],
+            "difficulty_rules": [
+                {
+                    "id": "standard-balanced",
+                    "difficulty": "standard",
+                    "tier": "balanced",
+                    "provider": None,
+                    "model": None,
+                    "reason": "The live check pins one OpenRouter model.",
+                }
+            ],
+            "bots": {"default": {"sticky": True, "provider": "openrouter", "model": model}},
+            "pinned_notes": {},
+        },
+    )
 
 
 def write_policy(app_data: Path, workspace: Path) -> Path:

@@ -35,7 +35,7 @@ function previewText(card) {
   return preview;
 }
 
-export function approvalCardHtml(card, notice = "", focused = false, practice = false) {
+export function approvalCardHtml(card, notice = "", focused = false, practice = false, privateRun = false) {
   const why = card.why || {};
   const consequence = card.consequence || {};
   const cost = card.cost || {};
@@ -47,6 +47,8 @@ export function approvalCardHtml(card, notice = "", focused = false, practice = 
   const whatMissing = card.what?.missing === true;
   const costKnown = cost.status === "known";
   const recommendationValue = recommendation.supported ? recommendation.label : "none";
+  const flagged = why.reason_code === "park_intent_mismatch" || card.flagged === true;
+  const flaggedReason = "The checker flagged this action. Nothing sends until you decide.";
   const heading = card.what?.title || "Approval requested";
   return `<div class="approval-card-wrap${focused ? " approval-focused" : ""}" data-approval-card="${escapeHtml(
     card.id,
@@ -76,7 +78,7 @@ export function approvalCardHtml(card, notice = "", focused = false, practice = 
       recommendation="${escapeHtml(recommendationValue)}"
       reason="${escapeHtml(recommendation.reason || "")}"
       state="${escapeHtml(state)}"
-      details="expanded"${practice ? " practice" : ""}${notice ? ` notice="${escapeHtml(notice)}"` : ""}
+      details="expanded"${practice ? " practice" : ""}${privateRun || card.private ? " private-chat" : ""}${flagged ? ` flagged flagged-reason="${escapeHtml(flaggedReason)}"` : ""}${notice ? ` notice="${escapeHtml(notice)}"` : ""}
     ></hutch-approval-card>
   </div>`;
 }

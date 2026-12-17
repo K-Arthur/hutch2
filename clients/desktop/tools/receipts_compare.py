@@ -33,6 +33,7 @@ def reference_kind(record: dict) -> str:
             "receipt.stored": "receipt",
             "budget.tick": "budget-tick",
             "run.ended": "run-ended",
+            "policy.decision": "policy",
         }.get(kind, "record")
     if record.get("source") == "hutch:policy":
         return "policy"
@@ -53,6 +54,20 @@ def receipt_of(record: dict) -> dict | None:
     return None
 
 
+def policy_records(detail: dict) -> list[dict]:
+    """Policy decisions are mapped events in current stores and legacy unmapped
+    records in older ones; both are real policy records for receipts."""
+    mapped = [
+        row for row in detail.get("events", []) if row.get("type") == "policy.decision"
+    ]
+    legacy = [
+        row
+        for row in detail.get("unmapped", [])
+        if row.get("source") == "hutch:policy"
+    ]
+    return mapped + legacy
+
+
 def expected_counts(detail: dict) -> dict:
     rows = records(detail)
     receipts = [receipt_of(row) for row in rows if receipt_of(row)]
@@ -63,9 +78,7 @@ def expected_counts(detail: dict) -> dict:
         "records": len(rows),
         "actions": len(tools),
         "approvals": len([row for row in rows if row.get("type") == "approval.requested"]),
-        "policyRecords": len(
-            [row for row in detail.get("unmapped", []) if row.get("source") == "hutch:policy"]
-        ),
+        "policyRecords": len(policy_records(detail)),
         "receipts": len({receipt["receipt_id"] for receipt in receipts}),
         "missingReceipts": len(
             [row for row in tools if row["payload"]["tool_call_id"] not in receipt_tools]
@@ -120,7 +133,11 @@ def compare(view: dict, detail: dict) -> dict:
         if receipt:
             receipt_by_tool[receipt["tool_call_id"]] = receipt
             receipt_seq_by_tool[receipt["tool_call_id"]] = seq
-        if row.get("source") == "hutch:policy" and row.get("raw", {}).get("decision"):
+        if row.get("type") == "policy.decision":
+            decision = (row.get("payload") or {}).get("decision")
+            if decision:
+                policy_by_seq[seq] = decision
+        elif row.get("source") == "hutch:policy" and row.get("raw", {}).get("decision"):
             policy_by_seq[seq] = row["raw"]["decision"]
     for row in rows:
         seq = int(row.get("run_seq", 0))

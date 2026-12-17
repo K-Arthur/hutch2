@@ -1,3 +1,4 @@
+import { escapeHtml } from "./util.js";
 import { navigate } from "./router.js";
 import { openPlanEstimateDialog } from "./views/feed-editor.js";
 import { openAddAssistantModal, openEditAssistantModal } from "./views/assistant-modals.js";
@@ -108,6 +109,21 @@ export function bindFeed(main, ctx) {
 export function bindFeedEditor(main, ctx) {
   const editor = main.querySelector("[data-feed-editor]");
   if (!editor) return;
+  const textarea = editor.querySelector("[data-feed-editor-text]");
+  const preview = editor.querySelector("[data-feed-preview]");
+  textarea?.addEventListener("input", () => {
+    if (!preview) return;
+    preview.innerHTML = String(textarea.value || "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        if (line.startsWith("#")) return `<h4 class="feed-preview-heading">${escapeHtml(line.replace(/^#+\s*/, ""))}</h4>`;
+        if (/^[-*]\s+/.test(line)) return `<p class="feed-preview-item">• ${escapeHtml(line.replace(/^[-*]\s+/, ""))}</p>`;
+        return `<p class="feed-preview-item">${escapeHtml(line)}</p>`;
+      })
+      .join("");
+  });
   editor.addEventListener("click", async (event) => {
     const saveBtn = event.composedPath().find((n) => n?.dataset?.action === "save-feed-instructions");
     if (saveBtn) {
@@ -134,7 +150,7 @@ export function bindAssistants(main, ctx) {
     if (path.find((n) => n?.dataset?.action === "open-add-assistant")) {
       openAddAssistantModal({
         onCreated: async (bot) => {
-          ctx.state.assistants = await ctx.api.assistants();
+          ctx.state.assistants = await ctx.api.listAssistants();
           navigate(`#/assistants/${encodeURIComponent(bot.id)}`);
         },
         onDescribeInChat: async (prompt) => {
@@ -152,7 +168,7 @@ export function bindAssistants(main, ctx) {
       if (view?.assistant) {
         openEditAssistantModal(view.assistant, {
           onSaved: async () => {
-            ctx.state.assistants = await ctx.api.assistants();
+            ctx.state.assistants = await ctx.api.listAssistants();
             await ctx.refreshAll();
           },
         });
@@ -165,7 +181,7 @@ export function bindAssistants(main, ctx) {
       const paused = pauseBtn.dataset.paused !== "true";
       try {
         await ctx.api.botUpdate(botId, { paused });
-        ctx.state.assistants = await ctx.api.assistants();
+        ctx.state.assistants = await ctx.api.listAssistants();
         await ctx.refreshAll();
       } catch (err) { ctx.showError(err); }
       return;
@@ -237,8 +253,11 @@ export function bindMemory(main, ctx) {
       const text = view.querySelector("[data-memory-input]")?.value || "";
       try {
         const updated = await ctx.api.memorySave(id, text);
-        main.innerHTML = renderMemory(updated, "Saved to disk.");
-        bindMemory(main, ctx);
+        const holder = document.createElement("div");
+        holder.innerHTML = renderMemory(updated, "Saved to disk.");
+        const fresh = holder.firstElementChild;
+        view.replaceWith(fresh);
+        bindMemory(fresh.parentElement, ctx);
       } catch (err) { ctx.showError(err); }
       return;
     }

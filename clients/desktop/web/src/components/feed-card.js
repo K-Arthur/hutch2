@@ -73,7 +73,7 @@ class HutchFeedCard extends HutchElement {
       <slot name="details"></slot>
       <div class="foot">
         ${source ? `<span class="source">${escapeHtml(source)}</span>` : ""}
-        ${why ? `<button class="why" type="button" aria-expanded="false">Why this</button>` : ""}
+        ${why ? `<button class="why" type="button" data-feed-action="why" data-feed-card-id="${escapeHtml(this.getAttribute("data-feed-id") || "")}" aria-expanded="false">Why this</button>` : ""}
       </div>
       <div class="actions"><slot name="actions"></slot></div>
     </article>`;

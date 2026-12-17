@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
-use crate::setup;
+use crate::{real_bots_payload as payload, setup};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -152,10 +152,17 @@ pub fn bot_model_label(bot: &Value, app_data: &Path) -> String {
     "Default routing".to_string()
 }
 
+pub fn is_routine_bot(bot: &Value) -> bool {
+    bot.get("id")
+        .and_then(Value::as_str)
+        .is_some_and(|id| id.starts_with("routine-"))
+}
+
 pub fn list_assistant_summaries(client: Option<&DaemonClient>, app_data: &Path) -> Vec<Value> {
     let meta = load_all_meta(app_data);
     raw_bots(client, app_data)
         .into_iter()
+        .filter(|bot| !is_routine_bot(bot))
         .map(|bot| summary_json(&bot, &meta))
         .collect()
 }
@@ -183,67 +190,12 @@ pub fn summary_json(bot: &Value, meta_map: &BTreeMap<String, BotMeta>) -> Value 
         "status": status,
         "paused": paused,
         "role": role,
+        "description": role,
         "href": format!("#/assistants/{id}"),
     })
 }
 
-pub fn get_assistant_view(
-    client: Option<&DaemonClient>,
-    app_data: &Path,
-    bot_id: &str,
-    chats: Vec<Value>,
-) -> Result<Value, String> {
-    let bots = raw_bots(client, app_data);
-    let bot = bots
-        .iter()
-        .find(|item| item.get("id").and_then(Value::as_str) == Some(bot_id))
-        .cloned()
-        .ok_or_else(|| format!("Assistant {bot_id} was not found."))?;
-    let meta_map = load_all_meta(app_data);
-    let meta = meta_map.get(bot_id).cloned().unwrap_or_default();
-    let prefs = crate::preferences::load_preferences(app_data).unwrap_or_default();
-    let summary = summary_json(&bot, &meta_map);
-    let rules = standing_rules_for(client, bot_id);
-    let memory = crate::real_memory::bot_memory_preview(app_data, &bot);
-    let fallback = prefs
-        .models
-        .fallback_model
-        .unwrap_or_else(|| "None configured".to_string());
-    Ok(json!({
-        "summary": summary,
-        "configured": bot.get("configured").and_then(Value::as_bool).unwrap_or(false),
-        "description": bot.get("job_description").and_then(Value::as_str).unwrap_or(""),
-        "persona": bot.get("persona").and_then(Value::as_str).unwrap_or(""),
-        "model": bot_model_label(&bot, app_data),
-        "model_config": bot.get("model").cloned().unwrap_or(Value::Null),
-        "fallback": fallback,
-        "tools": bot.get("tools").cloned().unwrap_or_else(|| json!([])),
-        "workspace": bot.get("workspace").cloned().unwrap_or(Value::Null),
-        "schedule": bot.get("schedule").cloned().unwrap_or_else(|| json!({ "kind": "manual" })),
-        "paused": meta.paused,
-        "daily_cap_usd": meta.daily_cap_usd,
-        "per_run_cap_usd": meta.per_run_cap_usd,
-        "memory": memory,
-        "standing_rules": rules,
-        "chats": chats,
-    }))
-}
-
-fn standing_rules_for(client: Option<&DaemonClient>, bot_id: &str) -> Vec<Value> {
-    let Some(client) = client else {
-        return Vec::new();
-    };
-    let Ok(Value::Array(rules)) = client.get("/v1/standing-rules", TIMEOUT) else {
-        return Vec::new();
-    };
-    rules
-        .into_iter()
-        .filter(|rule| {
-            let scope = rule.get("bot_id").and_then(Value::as_str).unwrap_or("");
-            scope.is_empty() || scope == "*" || scope == bot_id
-        })
-        .collect()
-}
+pub use crate::real_bots_view::get_assistant_view;
 
 pub fn create_bot(
     client: Option<&DaemonClient>,
@@ -253,23 +205,10 @@ pub fn create_bot(
     let client = client.ok_or_else(|| {
         "The Hutch engine is stopped. Start the engine to create an assistant.".to_string()
     })?;
-    let mut body = payload.clone();
-    if let Some(map) = body.as_object_mut() {
-        let workspace = setup::read_workspace(app_data)
-            .unwrap_or_else(|| setup::default_workspace().to_string_lossy().to_string());
-        map.entry("workspace").or_insert_with(|| json!(workspace));
-        map.entry("tools").or_insert_with(|| json!([]));
-        map.entry("schedule")
-            .or_insert_with(|| json!({ "kind": "manual" }));
-        let default_persona = map
-            .get("job_description")
-            .and_then(Value::as_str)
-            .unwrap_or("Helpful assistant.")
-            .to_string();
-        map.entry("persona")
-            .or_insert_with(|| json!(default_persona));
-    }
-    client.post("/v1/bots", Some(&body), Duration::from_secs(5))
+    let body = payload::to_daemon_body(payload, app_data, true);
+    let view = client.post("/v1/bots", Some(&body), Duration::from_secs(5))?;
+    let bot_id = view.get("id").and_then(Value::as_str).unwrap_or("default");
+    get_assistant_view(Some(client), app_data, bot_id, Vec::new())
 }
 
 pub fn update_bot(
@@ -279,7 +218,7 @@ pub fn update_bot(
     payload: &Value,
 ) -> Result<Value, String> {
     apply_meta_patch(app_data, bot_id, payload)?;
-    let daemon_patch = strip_meta_fields(payload);
+    let daemon_patch = payload::to_daemon_body(payload, app_data, false);
     if daemon_patch.as_object().is_none_or(|map| map.is_empty()) {
         return get_assistant_view(client, app_data, bot_id, Vec::new());
     }
@@ -293,12 +232,14 @@ pub fn update_bot(
     if bot_id == "default" && !exists_on_disk {
         return create_default_from_patch(client, app_data, &daemon_patch);
     }
-    client.request(
+    let view = client.request(
         "PATCH",
         &format!("/v1/bots/{bot_id}"),
         Some(&daemon_patch),
         Duration::from_secs(5),
-    )
+    )?;
+    let returned_id = view.get("id").and_then(Value::as_str).unwrap_or(bot_id);
+    get_assistant_view(Some(client), app_data, returned_id, Vec::new())
 }
 
 fn create_default_from_patch(
@@ -309,7 +250,6 @@ fn create_default_from_patch(
     let mut body = implicit_main(app_data);
     if let (Some(target), Some(source)) = (body.as_object_mut(), daemon_patch.as_object()) {
         target.remove("configured");
-        target.remove("triggers");
         for (key, value) in source {
             target.insert(key.clone(), value.clone());
         }
@@ -329,8 +269,16 @@ fn create_default_from_patch(
         if target.get("model") == Some(&Value::Null) {
             target.remove("model");
         }
+        if target.get("memory").is_none_or(Value::is_null) {
+            target.remove("memory");
+        }
+        if target.get("triggers").is_none_or(Value::is_null) {
+            target.remove("triggers");
+        }
     }
-    client.post("/v1/bots", Some(&body), Duration::from_secs(5))
+    let view = client.post("/v1/bots", Some(&body), Duration::from_secs(5))?;
+    let bot_id = view.get("id").and_then(Value::as_str).unwrap_or("default");
+    get_assistant_view(Some(client), app_data, bot_id, Vec::new())
 }
 
 fn apply_meta_patch(app_data: &Path, bot_id: &str, payload: &Value) -> Result<(), String> {
@@ -355,19 +303,6 @@ fn apply_meta_patch(app_data: &Path, bot_id: &str, payload: &Value) -> Result<()
         save_bot_meta(app_data, bot_id, meta)?;
     }
     Ok(())
-}
-
-fn strip_meta_fields(payload: &Value) -> Value {
-    let Some(map) = payload.as_object() else {
-        return json!({});
-    };
-    let mut clean = serde_json::Map::new();
-    for (key, value) in map {
-        if !matches!(key.as_str(), "paused" | "daily_cap_usd" | "per_run_cap_usd") {
-            clean.insert(key.clone(), value.clone());
-        }
-    }
-    Value::Object(clean)
 }
 
 #[cfg(test)]

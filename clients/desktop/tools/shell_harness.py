@@ -3,7 +3,7 @@
 
 The harness drives the real hutch-daemon probe, the real pinned ZeroClaw
 binary, and the shell's headless/status/selftest entry points. No mocks are
-used for daemon state; chat and file data remain named fixtures.
+used for daemon state; each check seeds the local stores it needs.
 """
 
 from __future__ import annotations
@@ -263,9 +263,12 @@ def ui_selftest(app_data: str | Path, name: str, expect: str | None = None, time
     return report
 
 
-def search_json(query: str) -> dict:
+def search_json(query: str, app_data: str | Path | None = None) -> dict:
+    args = [str(SHELL), "--search-json", query]
+    if app_data is not None:
+        args.extend(["--app-data", str(app_data)])
     completed = subprocess.run(
-        [str(SHELL), "--search-json", query],
+        args,
         cwd=ROOT,
         capture_output=True,
         text=True,

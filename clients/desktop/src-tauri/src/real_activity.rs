@@ -16,11 +16,11 @@ pub fn list_activity(client: Option<&DaemonClient>, app_data: &Path) -> Value {
     let mut running = Vec::new();
     let mut failed = Vec::new();
     let mut finished = Vec::new();
-    for run in &runs {
-        if real_chats::is_private_run(run) {
-            continue;
-        }
-        let summary = real_chats::run_summary(run, &bots);
+    let chats = real_chats::list_chats(client, app_data);
+    for summary in chats
+        .into_iter()
+        .filter(|chat| chat.kind != "main" && chat.kind != "chat")
+    {
         let value = serde_json::to_value(&summary).unwrap_or(Value::Null);
         match summary.state.as_str() {
             "needs-you" => needs_you.push(value),

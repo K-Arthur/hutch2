@@ -3,7 +3,7 @@ import { searchBody } from "./views/search.js";
 import { bindSpend } from "./spend-bindings.js";
 import { bindOnboarding } from "./onboarding-bindings.js";
 import { bindSettings } from "./settings-bindings.js";
-import { bindChat, bindPrivateChat } from "./chat-bindings.js";
+import { bindChat } from "./chat-bindings.js";
 import {
   bindActivity,
   bindAddons,
@@ -80,7 +80,7 @@ function bindFile(main, ctx) {
         const result = await ctx.api.exportFile(fileId);
         show(`Exported to ${result.path}`, { exportPath: result.path });
       } else if (node.dataset.action === "share-file") {
-        show("Share links require an encrypted relay, which is turned off on this computer.");
+        show("Share links are not live yet: they need the encrypted relay, which is turned off on this computer.");
       } else if (node.dataset.action === "open-file-folder") {
         const result = await ctx.api.openHutchFolder(fileId);
         show(`Opened ${result.path}`, { folderPath: result.path });
@@ -242,7 +242,6 @@ export function bindScreen(ctx) {
       bindChat(main, ctx);
       break;
     case "private":
-      bindPrivateChat(main, ctx);
       break;
     case "activity":
       bindActivity(main, ctx);

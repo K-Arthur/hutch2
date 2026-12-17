@@ -57,12 +57,15 @@
 .assistant-primary-link {
   display: inline-flex;
   align-items: center;
-  padding: var(--space-6) var(--space-12);
-  border-radius: var(--radius-8);
-  background: var(--color-primary);
-  color: var(--color-surface-ground);
-  font: var(--font-label);
+  min-height: var(--space-24);
+  padding: 0 var(--space-10);
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font: var(--font-meta-strong);
   text-decoration: none;
+  cursor: pointer;
 }
 
 .assistant-cap-pills,
@@ -314,4 +317,73 @@
   margin: var(--space-20) 0 var(--space-8);
   font: var(--font-label-strong);
   color: var(--color-text-secondary);
+}
+
+.assistant-list-head .screen-heading {
+  margin: 0;
+  font: var(--font-title-section);
+  letter-spacing: var(--track-title-section);
+}
+
+.assistant-list-head hutch-button {
+  flex: none;
+}
+
+.addons-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: var(--space-24);
+  align-items: start;
+}
+
+.addons-main,
+.addons-rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.addons-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.addons-title-row .screen-heading {
+  margin: 0;
+}
+
+.addon-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.addon-card--disabled {
+  opacity: 0.8;
+}
+
+.skill-files {
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+}
+
+.skill-files h3 {
+  margin: 0;
+  font: var(--font-label-small);
+  color: var(--color-text-secondary);
+}
+
+.skill-file summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+  cursor: pointer;
+  padding: var(--space-6) 0;
+}
+
+@media (max-width: 900px) {
+  .addons-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

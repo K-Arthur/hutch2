@@ -73,6 +73,7 @@ fn search_chats(client: Option<&DaemonClient>, app_data: &Path, needle: &str) ->
 
 fn search_assistants(bots: &[Value], needle: &str) -> Vec<SearchResult> {
     bots.iter()
+        .filter(|bot| !real_bots::is_routine_bot(bot))
         .filter_map(|bot| {
             let id = bot.get("id").and_then(Value::as_str)?;
             let name = bot.get("name").and_then(Value::as_str).unwrap_or(id);

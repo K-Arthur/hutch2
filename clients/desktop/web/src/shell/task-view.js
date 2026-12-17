@@ -112,10 +112,13 @@ export function renderTaskPanel(task) {
 }
 
 export function pendingCardsForTask(approvals, task) {
-  if (!task || !Array.isArray(task.run_ids) || !task.run_ids.length) return [];
-  const runIds = new Set(task.run_ids);
+  if (!task) return [];
+  const ids = new Set(Array.isArray(task.run_ids) ? task.run_ids : []);
+  if (task.run_id) ids.add(task.run_id);
+  if (task.detail?.run?.id) ids.add(task.detail.run.id);
+  if (!ids.size) return [];
   return (approvals?.cards || []).filter(
-    (card) => card.state === "pending" && runIds.has(card.run_id),
+    (card) => card.state === "pending" && ids.has(card.run_id),
   );
 }
 

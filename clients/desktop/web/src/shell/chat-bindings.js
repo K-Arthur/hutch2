@@ -13,6 +13,8 @@ export function bindChat(main, ctx) {
     !ctx.state.info?.selftest_active && ctx.state.info?.onboarding?.connected !== true;
 
   let composerCtl = null;
+  let sawActive = false;
+  const isMain = chat.summary.kind === "main";
   const sendPrompt = async (rawText) => {
     if (needsSetup) {
       ctx.showError(new Error("Setup is not finished. Connect a provider or choose a local model first."));
@@ -28,9 +30,13 @@ export function bindChat(main, ctx) {
         prompt,
         ui.modelOverride || null,
         ui.providerOverride || null,
+        isMain ? null : chat.summary.id,
+        isMain ? null : chat.summary.title,
       );
       attachments.clear();
       composerCtl?.clearPastes();
+      ctx.state.chats = await ctx.api.listChats();
+      ctx.refreshSidebar();
       await runView.begin(run, prompt);
     } catch (error) {
       ctx.showError(error);
@@ -51,10 +57,17 @@ export function bindChat(main, ctx) {
         if (active) composer.setAttribute("running", "");
         else composer.removeAttribute("running");
       }
+      if (active) sawActive = true;
       if (!active && composerCtl?.getQueued()) {
         const next = composerCtl.getQueued();
         composerCtl.clearQueued();
         sendPrompt(next);
+        return;
+      }
+      if (!active && sawActive && !isMain) {
+        sawActive = false;
+        runView.reset();
+        ctx.refreshRoute();
       }
     },
   });
@@ -137,69 +150,5 @@ export function bindChat(main, ctx) {
       const body = main.querySelector(`[data-code-diff="${copyDiff.dataset.copyDiff}"] .code-diff-body`)?.textContent || "";
       navigator.clipboard?.writeText(body).catch(() => {});
     }
-  });
-}
-
-export function bindPrivateChat(main, ctx) {
-  const composer = main.querySelector("hutch-composer");
-  const session = ctx.state.privateSession;
-  if (!session) return;
-  let targetBot = ctx.state.assistants.find((a) => a.id === session.assistantId) || { id: "default", name: "Hutch", resident: "capsule" };
-
-  const sendPrivate = async (text) => {
-    session.messages.push({ kind: "user", text, time: "Now" });
-    session.running = true;
-    await ctx.refreshRoute();
-    try {
-      const run = await ctx.api.createPrivateRun(
-        targetBot.id,
-        text,
-        session.modelOverride || null,
-        session.providerOverride || null,
-      );
-      session.activeRunId = run.id;
-      await runView.begin(run, text);
-    } catch (error) {
-      session.running = false;
-      ctx.showError(error);
-      await ctx.refreshRoute();
-    }
-  };
-
-  runView.bind({
-    api: ctx.api,
-    chat: { summary: { id: "private" } },
-    assistant: targetBot,
-    onUpdate: (html, active) => {
-      const slot = main.querySelector("[data-run-slot]");
-      if (slot) slot.innerHTML = html;
-      session.running = active;
-      if (composer) {
-        if (active) composer.setAttribute("running", "");
-        else composer.removeAttribute("running");
-      }
-    },
-  });
-
-  bindComposerInteractions({
-    main,
-    composer,
-    ctx,
-    isPrivate: true,
-    getTargetBot: () => targetBot,
-    setTargetBot: (bot) => {
-      targetBot = bot;
-      session.assistantId = bot.id;
-      composer?.setAttribute("assistant", bot.name);
-    },
-    onSend: sendPrivate,
-    onStop: () => runView.cancel(),
-    onOpenModel: (fn) => {
-      ctx.state.openModelPicker = fn;
-    },
-  });
-
-  composer?.addEventListener("hutch-composer-send", (event) => {
-    sendPrivate(event.detail.text);
   });
 }

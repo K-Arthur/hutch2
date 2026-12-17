@@ -18,7 +18,14 @@ const styles = `
   .panel.strong { border-color: var(--color-line-strong); }
   .panel.large { border-radius: var(--surface-radius); }
   .panel.flush { padding: 0; }
-  .panel-head { font: var(--font-label-strong); letter-spacing: var(--track-label-strong); }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+    font: var(--font-label-strong);
+    letter-spacing: var(--track-label-strong);
+  }
   .panel-foot { display: flex; gap: var(--space-8); justify-content: flex-end; flex-wrap: wrap; }
 `;
 

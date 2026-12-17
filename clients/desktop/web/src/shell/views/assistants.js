@@ -1,18 +1,23 @@
 import { escapeHtml as esc } from "../util.js";
 import { assistantFace, sectionTitle } from "../layout.js";
+import { presenceAvatar, presenceBadge, presenceFor, presenceLabel } from "../presence.js";
 
 function rosterRow(bot, activeId) {
   const isDefault = bot.id === "default" || bot.default;
   const current = bot.id === activeId ? ' aria-current="page"' : "";
-  const status = bot.paused ? '<span class="assistant-paused-pill">Paused</span>' : "";
-  const badge = isDefault ? '<hutch-badge tone="neutral">Main</hutch-badge>' : status;
-  return `<a class="assistant-row" href="#/assistants/${esc(bot.id)}"${current}>
-    ${assistantFace(bot, "md")}
+  const state = presenceFor(bot.id).state || "unavailable";
+  const mainBadge = isDefault ? '<hutch-badge tone="neutral">Main</hutch-badge>' : "";
+  return `<a class="assistant-row" href="#/assistants/${esc(bot.id)}"${current} data-presence-bot="${esc(
+    bot.id,
+  )}" data-presence-surface="roster" data-presence-aria="assistant" data-presence-name="${esc(
+    bot.name,
+  )}" data-presence="${esc(state)}" aria-label="${esc(`${bot.name}, ${presenceLabel(bot.id)}`)}">
+    ${presenceAvatar(bot.id, bot.resident || bot.face || "capsule", "md", true, bot.name)}
     <span class="assistant-row-main">
       <span class="assistant-row-name">${esc(bot.name)}</span>
       <span class="assistant-row-role">${esc(bot.description || "Assistant")}</span>
     </span>
-    ${badge}
+    ${mainBadge}${presenceBadge(bot.id)}
   </a>`;
 }
 
@@ -50,8 +55,8 @@ function ruleRows(rules) {
   }
   return `<div class="assistant-rule-list">${rules
     .map((r) => `<div class="assistant-rule-row">
-      <hutch-badge tone="${r.effect === "never" ? "danger" : "accent"}">${esc(r.effect || "allow")}</hutch-badge>
-      <span class="assistant-rule-label">${esc(r.label || r.action || r.id)}</span>
+      <hutch-badge tone="${r.state && r.state !== "active" ? "warning" : "success"}">${esc(r.state === "active" || !r.state ? "Always allow" : r.state)}</hutch-badge>
+      <span class="assistant-rule-label">${esc(r.label || r.action_class || r.action || r.id)}</span>
     </div>`)
     .join("")}</div>`;
 }
@@ -64,6 +69,7 @@ function modelAndLimitsCard(bot) {
   return `<div class="limit-grid">
     <div class="limit-row"><span>Model</span><strong>${esc(model)}</strong></div>
     <div class="limit-row"><span>Provider</span><strong>${esc(provider)}</strong></div>
+    <div class="limit-row"><span>Falls back to</span><strong>${esc(bot.fallback || "None configured")}</strong></div>
     <div class="limit-row"><span>Daily cap</span><strong>${esc(dailyCap)}</strong></div>
     <div class="limit-row"><span>Per-run cap</span><strong>${esc(runCap)}</strong></div>
   </div>`;
@@ -101,23 +107,26 @@ export function assistantDetail(view) {
   const bot = view.assistant;
   const isDefault = bot.id === "default" || bot.default;
   const chatAction = isDefault
-    ? `<a class="assistant-primary-link" href="#/chat">Open main chat</a>`
-    : `<a class="assistant-primary-link" href="#/chat?assistant=${esc(bot.id)}">Chat with ${esc(bot.name)}</a>`;
+    ? `<a class="assistant-primary-link" href="#/chat/main">Open main chat</a>`
+    : `<button class="assistant-primary-link" type="button" data-action="chat-with" data-assistant-id="${esc(bot.id)}">Chat with ${esc(bot.name)}</button>`;
   const pauseLabel = bot.paused ? "Resume" : "Pause";
   const pauseBtn = isDefault
     ? ""
     : `<hutch-button size="sm" variant="ghost" data-action="toggle-pause-assistant" data-bot-id="${esc(bot.id)}" data-paused="${bot.paused ? "true" : "false"}">${pauseLabel}</hutch-button>`;
+  const state = presenceFor(bot.id).state || "unavailable";
   const statusBadge = bot.paused
     ? '<hutch-badge tone="warning">Paused</hutch-badge>'
-    : (isDefault ? '<hutch-badge tone="neutral">Main</hutch-badge>' : '<hutch-badge tone="success">Active</hutch-badge>');
+    : (isDefault ? '<hutch-badge tone="neutral">Main</hutch-badge>' : "");
 
-  return `<div class="assistant-page" data-bot-id="${esc(bot.id)}">
+  return `<div class="assistant-page" data-bot-id="${esc(bot.id)}" data-presence-bot="${esc(
+    bot.id,
+  )}" data-presence-surface="assistant-page" data-presence="${esc(state)}">
     <div class="assistant-hero">
-      ${assistantFace(bot, "lg")}
+      ${presenceAvatar(bot.id, bot.resident || bot.face || "capsule", "lg", false, bot.name)}
       <div class="assistant-hero-main">
         <div class="assistant-title-row">
           <h2 class="assistant-name">${esc(bot.name)}</h2>
-          ${statusBadge}
+          ${statusBadge}${presenceBadge(bot.id)}
         </div>
         <p class="assistant-description">${esc(bot.description || "")}</p>
         <div class="assistant-hero-actions">
@@ -128,20 +137,22 @@ export function assistantDetail(view) {
       </div>
     </div>
 
-    ${sectionTitle(`What ${bot.name} can use`)}
-    <hutch-panel>${capabilityPills(bot.capabilities)}</hutch-panel>
-
-    ${sectionTitle("Standing rules")}
-    <hutch-panel>${ruleRows(bot.standing_rules)}</hutch-panel>
-
-    ${sectionTitle("Model and limits")}
-    <hutch-panel>${modelAndLimitsCard(bot)}</hutch-panel>
-
-    ${sectionTitle("Memory")}
-    <hutch-panel>${memoryCard(bot)}</hutch-panel>
-
-    ${sectionTitle("Recent work")}
-    <hutch-panel>${recentChatsSection(view.recent_chats)}</hutch-panel>
+    <div class="assistant-page-grid">
+      <div class="assistant-page-main">
+        ${sectionTitle(`What ${bot.name} can use`)}
+        <hutch-panel>${capabilityPills(bot.capabilities)}</hutch-panel>
+        ${sectionTitle("Standing rules")}
+        <hutch-panel>${ruleRows(bot.standing_rules)}</hutch-panel>
+      </div>
+      <aside class="assistant-page-rail">
+        ${sectionTitle("Model and limits")}
+        <hutch-panel>${modelAndLimitsCard(bot)}</hutch-panel>
+        ${sectionTitle("Memory")}
+        <hutch-panel>${memoryCard(bot)}</hutch-panel>
+        ${sectionTitle("Recent work")}
+        <hutch-panel>${recentChatsSection(view.recent_chats)}</hutch-panel>
+      </aside>
+    </div>
   </div>`;
 }
 
