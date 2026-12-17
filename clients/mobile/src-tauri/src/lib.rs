@@ -15,6 +15,7 @@ use commands::ProofState;
 pub fn run() {
     tauri::Builder::default()
         .plugin(hutch_push::init())
+        .plugin(hutch_secure_storage::init())
         .manage(ProofState::default())
         .invoke_handler(tauri::generate_handler![
             commands::configure_bridge,

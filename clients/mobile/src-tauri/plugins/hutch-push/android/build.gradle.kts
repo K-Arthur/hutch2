@@ -27,6 +27,7 @@ android {
 
 dependencies {
     implementation(project(":tauri-android"))
+    implementation(project(":tauri-plugin-hutch-secure-storage"))
     implementation("androidx.core:core-ktx:1.19.1")
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging-ktx:24.1.2")

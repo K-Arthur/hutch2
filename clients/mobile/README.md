@@ -31,13 +31,18 @@ are S3.4 and S3.5 behind the design gate.
     The signature headers bind the approval id, decision, paired device id,
     timestamp and nonce; the daemon records `decided_by: "phone"` from the
     verified signature. A header alone is refused.
-  - `DeviceKey.kt` is the interim key storage seam: the phone generates the
-    Ed25519 keypair with the platform provider and stores the PKCS#8 private
-    key app-privately in SharedPreferences; the private key never leaves the
-    app process, the webview or a log. S3.3 replaces the load/store calls in
-    this object with Hutch's own Keychain and Keystore plugin.
+  - `DeviceKey.kt` is the device-key module seam. S3.3 routes it through
+    `src-tauri/plugins/hutch-secure-storage`, whose Android Keystore AES-GCM
+    wrapping key protects the Ed25519 seed and credential slots at rest; the
+    iOS Keychain half is code-complete in that plugin's `ios/` directory and
+    waits for a Mac. The interim S3.2 prefs key is migrated under the Keystore
+    key on first use and removed, keeping the existing pairing. The private
+    key never leaves the platform store and no command exports it. See the
+    plugin README for the Ed25519/Keystore platform note and refusals.
   - Transport and device id are written to app-private SharedPreferences by the
-    pairing flow, so cold lock-screen actions can sign without the app open.
+    pairing flow; the channel bearer token uses the secure storage plugin's
+    encrypted credential slot. Cold lock-screen actions can sign without the
+    app open.
 - `web/` — the test screen: daemon URL and channel token fields (never logged),
   bridge arming and FCM registration, the desktop pairing payload field and
   device name, one or ten test approvals, a local action-notification check,
@@ -132,11 +137,26 @@ All done conditions passed live, with full evidence in
 ## Checks
 
 ```sh
-cargo test -p hutch-push -p hutch-mobile-proof
-cargo check -p hutch-push -p hutch-mobile-proof
+cargo test -p hutch-push -p hutch-secure-storage -p hutch-mobile-proof
+cargo check -p hutch-push -p hutch-secure-storage -p hutch-mobile-proof
 ./scripts/check.sh
 ```
 
 The Kotlin compiles in the generated Android project:
 `./gradlew :tauri-plugin-hutch-push:compileDebugKotlin`. The live retest ran
 on the Samsung A36 on Dec 17, 2026; its receipt is in the state-back.
+
+## S3.3 secure storage live proof (Dec 17, 2026 UTC, Samsung A36)
+
+The `hutch-secure-storage` plugin's real-device receipt is in
+[`src-tauri/plugins/hutch-secure-storage/README.md`](src-tauri/plugins/hutch-secure-storage/README.md).
+Summary: the debug APK installed over kept S3.1b data, armed and paired
+through S3.2's routes, stored the Ed25519 key wrapped by the Android Keystore
+key with no plaintext key in app files, survived a second `adb install -r`
+with the same public key, and landed cold-keyguard Approve and Deny decisions
+as `decided_by: "phone"` (HTTP 200, `approved` and `denied`). `pm clear`
+removed the wrapped device key and a re-pair created a fresh key; factory
+reset was not performed because it would erase the phone. The A36 keyguard in
+this session was `Swipe` rather than password plus fingerprint, so the
+credential-gated tap remains to repeat if required. The iOS half is
+code-complete and unverified, waiting on a Mac.
