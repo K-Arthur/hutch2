@@ -17,7 +17,8 @@ object ApprovalMessage {
 
     fun isValidApprovalId(value: String): Boolean = APPROVAL_ID.matches(value)
 
-    fun isValidDecision(value: String): Boolean = value == "approve_once" || value == "deny"
+    fun isValidDecision(value: String): Boolean =
+        value == "approve_once" || value == "approve_class" || value == "deny"
 
     fun isValidDeviceId(value: String): Boolean = DEVICE_ID.matches(value)
 
@@ -33,7 +34,9 @@ object ApprovalMessage {
         nonce: String,
     ): String {
         require(isValidApprovalId(approvalId)) { "the approval id is malformed" }
-        require(isValidDecision(decision)) { "the phone actions are approve_once and deny only" }
+        require(isValidDecision(decision)) {
+            "the phone decision is not one of approve_once, approve_class or deny"
+        }
         require(isValidDeviceId(deviceId)) { "the device id is malformed" }
         require(isValidTimestamp(timestamp)) { "the timestamp is malformed" }
         require(isValidNonce(nonce)) { "the decision nonce is malformed" }

@@ -4,6 +4,8 @@
 
   const M = root.HutchModels;
   const U = root.HutchUI;
+  const AR = root.HutchApprovalRender;
+  const AM = root.HutchApprovalModels;
   const esc = U.esc;
   const icon = U.icon;
   const avatar = U.avatar;
@@ -54,13 +56,13 @@
   function renderPaired(state) {
     const awake = state.daemon && state.daemon.state === "running";
     return `<section class="screen paired-screen"><div class="screen-body">` +
-      `<h1 class="page-title">You are all set</h1>` +
-      `<p class="lede">Your phone is paired. Open the shell to chat with Hutch and watch runs.</p>` +
+      `<h1 class="page-title">You're all set</h1>` +
+      `<p class="lede">Your phone is paired. Try a practice approval to see how it feels.</p>` +
       `<div class="computer-card"><div class="computer-icon">${icon("monitor", 22)}</div>` +
       `<div class="computer-text"><strong>Your computer</strong>` +
       `<span>Paired ${esc(state.session.paired_at ? M.dateLabel(state.session.paired_at) : "just now")}</span></div>` +
       `<span class="status-pill tone-${awake ? "success" : "neutral"}">${statusDot(awake ? "success" : "neutral")}${awake ? "Awake" : "Paired"}</span>` +
-      `</div></div><div class="screen-footer">` +
+      `</div>${AR.renderPracticeGate(state)}</div><div class="screen-footer">` +
       `<button class="btn btn-primary" type="button" data-action="go-shell">Go to Feed</button>` +
       `</div></section>`;
   }
@@ -93,10 +95,12 @@
         : run.state === "waiting_approval"
           ? `<p class="assistant-text muted">Waiting for your approval before it continues.</p>` : "";
       const ring = status.key === "needs_you" ? "waiting" : status.key === "running" ? "working" : "";
-      const card = `<button class="handoff-card tone-${status.tone}" type="button" data-action="open-run" data-run="${esc(run.id)}">` +
+      const card = `<div class="handoff-wrap"><button class="handoff-card tone-${status.tone}" type="button" data-action="open-run" data-run="${esc(run.id)}">` +
         `${avatar(face, 28, ring)}` +
         `<div class="handoff-text"><strong>${esc(M.runTitle(run))}</strong>` +
-        `<span>${esc(botLabel)} · ${esc(statusLine)}</span></div>${icon("chevronR", 16)}</button>`;
+        `<span>${esc(botLabel)} · ${esc(statusLine)}</span></div>${icon("chevronR", 16)}</button>` +
+        `${run.state === "waiting_approval" && run.pending_approval_id
+          ? `<button class="review-btn" type="button" data-action="open-approval" data-approval="${esc(run.pending_approval_id)}">Review</button>` : ""}</div>`;
       return `<article class="chat-turn">` +
         `<div class="chat-user-row"><div class="user-bubble">${esc(run.prompt)}</div></div>` +
         `<div class="chat-assistant-header">${avatar(face, 22, "")}` +
@@ -122,11 +126,14 @@
     const status = M.runStatus(run.state);
     const mark = status.key === "failed" ? icon("x", 12) : status.key === "finished"
       ? icon("check", 12) : "";
-    return `<button class="list-row task-row" type="button" data-action="open-run" data-run="${esc(run.id)}">` +
+    const row = `<button class="list-row task-row" type="button" data-action="open-run" data-run="${esc(run.id)}">` +
       `<span class="task-mark mark-${status.key}">${mark}</span>` +
       `<div class="row-text"><strong>${esc(M.runTitle(run))}</strong>` +
       `<span>${esc(M.botName(bots, run.bot_id))} · ${esc(status.label)} · ${esc(M.clockTime(run.created_at))}</span></div>` +
       `${icon("chevronR", 16)}</button>`;
+    if (status.key !== "needs_you" || !run.pending_approval_id) return row;
+    return `<div class="task-row-wrap">${row}` +
+      `<button class="review-btn" type="button" data-action="open-approval" data-approval="${esc(run.pending_approval_id)}">Review</button></div>`;
   }
 
   function renderActivity(state) {
@@ -179,10 +186,19 @@
   function renderAssistants(state) {
     const rows = M.buildBotRows(state.bots, state.runs);
     const body = rows.length
-      ? `<section class="list-panel">${rows.map((row) => `<button class="list-row bot-row" type="button" data-action="open-bot" data-bot="${esc(row.id)}">` +
-        `${avatar(row.face, 36, row.state === "needs_you" ? "waiting" : row.state === "running" ? "working" : "")}` +
-        `<div class="row-text"><strong>${esc(row.name)}</strong><span>${esc(M.truncate(row.description, 34))}</span></div>` +
-        `<span class="row-meta tone-text-${row.tone}">${esc(row.stateLabel)}</span>${icon("chevronR", 16)}</button>`).join("")}</section>` +
+      ? `<section class="list-panel">${rows.map((row) => {
+        const button = `<button class="list-row bot-row" type="button" data-action="open-bot" data-bot="${esc(row.id)}">` +
+          `${avatar(row.face, 36, row.state === "needs_you" ? "waiting" : row.state === "running" ? "working" : "")}` +
+          `<div class="row-text"><strong>${esc(row.name)}</strong><span>${esc(M.truncate(row.description, 34))}</span></div>` +
+          `<span class="row-meta tone-text-${row.tone}">${esc(row.stateLabel)}</span>${icon("chevronR", 16)}</button>`;
+        const waiting = row.state === "needs_you"
+          ? (state.runs || []).find((run) => run && run.bot_id === row.id &&
+            run.state === "waiting_approval" && run.pending_approval_id)
+          : null;
+        if (!waiting) return button;
+        return `<div class="bot-row-wrap">${button}` +
+          `<button class="review-btn" type="button" data-action="open-approval" data-approval="${esc(waiting.pending_approval_id)}">Review</button></div>`;
+      }).join("")}</section>` +
         `<p class="note-text">Tap an assistant to open its chat.</p>`
       : U.emptyState("compass", "No assistants yet", "Create an assistant on your computer; it appears here.");
     return `<section class="screen sub-screen">${U.subHeader("Assistants", "back-computer")}` +
@@ -196,6 +212,10 @@
       `<h2 class="section-label">THIS PHONE</h2><section class="list-panel">` +
       `<div class="list-row static"><div class="row-text"><strong>Paired with</strong><span>Your computer</span></div><span class="row-meta">Paired</span></div>` +
       `<div class="list-row static"><div class="row-text"><strong>Paired on</strong><span>${esc(pairedOn)}</span></div></div>` +
+      `<button class="list-row" type="button" data-action="open-confirm-setup">` +
+      `<span class="row-icon">${icon("fingerprint", 18)}</span>` +
+      `<div class="row-text"><strong>Confirm approvals</strong><span>Face, fingerprint or phone PIN</span></div>` +
+      `<span class="row-meta">${esc(AM.modeLabel(state.confirmMode))}</span>${icon("chevronR", 16)}</button>` +
       `</section>` +
       `${state.unpairError ? `<p class="inline-error" role="alert">${esc(state.unpairError)}</p>` : ""}` +
       `<button class="text-danger" type="button" data-action="unpair"${state.unpairBusy ? " disabled" : ""}>` +
@@ -259,10 +279,13 @@
     const ringState = watch.status.key === "needs_you" ? "waiting"
       : watch.status.key === "running" ? "working" : watch.status.key === "failed" ? "blocked" : "";
     const openedFrom = job.returnTab === "activity" ? "Opened from Activity" : "Opened from your chat";
+    const pendingId = watch.pendingApprovalId || run.pending_approval_id || "";
     const needsCard = watch.state === "waiting_approval"
       ? `<div class="needs-card" role="status"><div class="needs-head">${statusDot("warning")}<strong>Needs you</strong>` +
         `<span>waiting for your approval</span></div>` +
-        `<p>This run is parked until you allow or deny it on your computer or from the notification. The decision surface is not part of this build.</p></div>`
+        `<p>This run is parked until you allow or deny it.</p>` +
+        `${pendingId ? `<button class="btn btn-primary needs-action" type="button" data-action="open-approval" ` +
+          `data-approval="${esc(pendingId)}">Review approval</button>` : ""}</div>`
       : "";
     const steps = (watch.steps || []).length
       ? `<div class="steps-panel">${watch.steps.map(stepRow).join("")}</div>` : "";
@@ -309,11 +332,14 @@
   }
 
   function renderApp(state) {
-    if (state.screen === "loading") return `<section class="screen center-note">Loading…</section>`;
-    if (state.screen === "welcome") return renderWelcome(state);
-    if (state.screen === "pair") return renderPair(state);
-    if (state.screen === "paired") return renderPaired(state);
-    return renderShell(state);
+    let screen;
+    if (state.screen === "loading") screen = `<section class="screen center-note">Loading…</section>`;
+    else if (state.screen === "welcome") screen = renderWelcome(state);
+    else if (state.screen === "pair") screen = renderPair(state);
+    else if (state.screen === "confirm") screen = AR.renderConfirmSetup(state);
+    else if (state.screen === "paired") screen = renderPaired(state);
+    else screen = renderShell(state);
+    return screen + AR.renderOverlay(state);
   }
 
   root.HutchRender = { esc, icon, avatar, renderApp };

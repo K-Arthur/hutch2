@@ -214,8 +214,9 @@ pub fn trigger_test_approval(
     Ok(json!({"status": response.status, "body": response.body}))
 }
 
-/// Send one signed approval decision through the native DeviceKey seam. The
-/// daemon records `decided_by: "phone"` only when the signature verifies.
+/// Kept registered for the retired proof screen. It now goes through the same
+/// confirmation-gated in-app path as the product sheet, so no webview call can
+/// send a decision without the platform prompt.
 #[tauri::command]
 pub fn decide(
     app: AppHandle,
@@ -224,28 +225,8 @@ pub fn decide(
     approval_id: String,
     decision: String,
 ) -> Result<Value, String> {
-    if !matches!(decision.as_str(), "approve_once" | "deny") {
-        return Err("the phone actions are approve_once and deny only".to_string());
-    }
-    if approval_id.is_empty()
-        || !approval_id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
-    {
-        return Err("the approval id contains invalid characters".to_string());
-    }
-    let response = hutch_push::decide_signed(
-        &app,
-        hutch_push::DecideRequest {
-            base_url,
-            channel_token,
-            approval_id,
-            decision,
-        },
-    )?;
-    let body: Value =
-        serde_json::from_str(&response.body).unwrap_or_else(|_| json!({"detail": response.body}));
-    Ok(json!({"status": response.status, "body": body}))
+    let _ = (base_url, channel_token);
+    crate::approvals::decide_in_app_mode(&app, &approval_id, &decision, "every")
 }
 
 /// Post a local approval notification through the native bridge.

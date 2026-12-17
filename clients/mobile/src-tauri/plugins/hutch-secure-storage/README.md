@@ -135,3 +135,11 @@ Real-device A36 runbook and results (executed Dec 17, 2026 UTC):
    code-complete and unverified on a Mac.
 5. Inspect logcat and app files for the absence of private key material; no
    command or log returns it.
+
+## S3.5 note
+
+The canonical `hutch-approval-v1` signing validation now accepts
+`approve_class` alongside `approve_once` and `deny`, so the in-app sheet can
+use the daemon's Always allow option. The lock-screen receiver still sends
+only `approve_once` and `deny`; the device key itself and the cold lock-screen
+signing path are unchanged.

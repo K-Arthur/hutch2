@@ -12,13 +12,14 @@ use crate::c1::{Api, ApiError};
 use crate::session::{self, PairedSession};
 use crate::watch::WatchState;
 
-struct Context {
-    paired: PairedSession,
-    token: String,
-    api: Api,
+pub(crate) struct Context {
+    pub(crate) paired: PairedSession,
+    pub(crate) token: String,
+    pub(crate) api: Api,
 }
 
-fn context(app: &AppHandle) -> Result<Context, String> {
+/// Resolve the paired session, channel token and validated API handle.
+pub(crate) fn context(app: &AppHandle) -> Result<Context, String> {
     let app_data = session::app_data_dir(app).map_err(unpaired)?;
     let paired = session::load_or_migrate(app, &app_data)
         .map_err(unpaired)?

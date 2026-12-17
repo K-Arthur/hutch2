@@ -24,12 +24,15 @@ pub fn validate_approval_id(value: &str) -> Result<(), String> {
     bounded_identifier(value, 1, 128).map_err(|_| "the approval id is malformed".to_string())
 }
 
-/// Accept only the two decisions the daemon accepts from the phone.
+/// Accept only the decisions the daemon accepts from the phone.
+///
+/// The lock-screen notification still offers only approve_once and deny; the
+/// in-app approval sheet also uses approve_class when the daemon offers it.
 pub fn validate_decision(value: &str) -> Result<(), String> {
-    if matches!(value, "approve_once" | "deny") {
+    if matches!(value, "approve_once" | "approve_class" | "deny") {
         Ok(())
     } else {
-        Err("the phone actions are approve_once and deny only".to_string())
+        Err("the phone decision is not one of approve_once, approve_class or deny".to_string())
     }
 }
 
@@ -161,6 +164,7 @@ mod tests {
     #[test]
     fn approval_field_edges_are_strict() {
         assert!(validate_decision("approve_once").is_ok());
+        assert!(validate_decision("approve_class").is_ok());
         assert!(validate_decision("deny").is_ok());
         assert!(validate_decision("approve_always").is_err());
         assert!(validate_decision("deny\n").is_err());

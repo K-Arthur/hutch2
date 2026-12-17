@@ -2,6 +2,8 @@ package com.hutch.pushproof.push
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
@@ -13,6 +15,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.google.firebase.messaging.FirebaseMessaging
+import java.util.concurrent.Executors
 
 @InvokeArg
 class ConfigureArgs {
@@ -31,6 +34,17 @@ class DecideArgs {
     var channelToken: String? = null
     var approvalId: String? = null
     var decision: String? = null
+    var standingActionClass: String? = null
+    var standingScopeKind: String? = null
+    var standingScopeValue: String? = null
+    var standingExpiresAt: String? = null
+    var standingMaxUses: Int? = null
+}
+
+@InvokeArg
+class ConfirmArgs {
+    var title: String? = null
+    var description: String? = null
 }
 
 @InvokeArg
@@ -52,6 +66,20 @@ class ShowApprovalArgs {
  */
 @TauriPlugin
 class HutchPushPlugin(activity: Activity) : Plugin(activity) {
+    private val hostContext: Context = activity.applicationContext
+    private val decideExecutor = Executors.newSingleThreadExecutor()
+
+    override fun onNewIntent(intent: Intent) {
+        captureApprovalIntent(intent)
+    }
+
+    private fun captureApprovalIntent(intent: Intent?) {
+        val id = intent?.getStringExtra(ApprovalAction.EXTRA_APPROVAL_ID).orEmpty()
+        if (ApprovalAction.isApprovalId(id)) {
+            BridgeConfig.storePendingApproval(hostContext, id)
+        }
+        intent?.removeExtra(ApprovalAction.EXTRA_APPROVAL_ID)
+    }
     @Command
     fun configure(invoke: Invoke) {
         val host = presentingActivity(invoke)
@@ -153,13 +181,82 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
             return
         }
         if (!ApprovalAction.isDecision(decision)) {
-            invoke.reject("the phone actions are approve_once and deny only")
+            invoke.reject("the phone decision is not one of approve_once, approve_class or deny")
             return
         }
-        val outcome = DecisionClient.decide(host, approvalId, decision, baseUrl, token)
+        val rule = standingRule(args)
+        decideExecutor.execute {
+            val outcome = try {
+                DecisionClient.decide(
+                    host,
+                    approvalId,
+                    decision,
+                    baseUrl,
+                    token,
+                    standingRule = rule,
+                )
+            } catch (error: Exception) {
+                host.runOnUiThread {
+                    invoke.reject("the phone decision failed: ${error.message}")
+                }
+                return@execute
+            }
+            if (outcome.status == 0 && !outcome.recorded &&
+                (outcome.detail.startsWith("a standing rule") ||
+                    outcome.detail.startsWith("approve_class") ||
+                    outcome.detail.startsWith("the standing rule"))
+            ) {
+                host.runOnUiThread { invoke.reject(outcome.detail) }
+                return@execute
+            }
+            val result = JSObject()
+            result.put("status", outcome.status)
+            result.put("body", outcome.body)
+            host.runOnUiThread { invoke.resolve(result) }
+        }
+    }
+
+    private fun standingRule(args: DecideArgs): DecisionClient.StandingRule? {
+        val actionClass = args.standingActionClass?.trim().orEmpty()
+        val scopeKind = args.standingScopeKind?.trim().orEmpty()
+        val scopeValue = args.standingScopeValue?.trim().orEmpty()
+        val expiresAt = args.standingExpiresAt?.trim().orEmpty()
+        val maxUses = args.standingMaxUses
+        if (actionClass.isEmpty() && scopeKind.isEmpty() && scopeValue.isEmpty() &&
+            expiresAt.isEmpty() && maxUses == null
+        ) {
+            return null
+        }
+        return DecisionClient.StandingRule(
+            actionClass,
+            scopeKind,
+            scopeValue,
+            expiresAt,
+            maxUses ?: 0,
+        )
+    }
+
+    @Command
+    fun confirmItIsYou(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val args = invoke.parseArgs(ConfirmArgs::class.java)
+        BiometricGate.confirm(host, args.title, args.description, invoke)
+    }
+
+    @Command
+    fun takePendingApproval(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        captureApprovalIntent(host.intent)
         val result = JSObject()
-        result.put("status", outcome.status)
-        result.put("body", outcome.detail)
+        BridgeConfig.takePendingApproval(host)?.let { result.put("approvalId", it) }
         invoke.resolve(result)
     }
 

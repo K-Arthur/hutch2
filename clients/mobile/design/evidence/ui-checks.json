@@ -18,7 +18,21 @@
     "docScroll": 390,
     "bodyOverflow": [],
     "over": [],
+    "name": "built-12-confirm-face"
+  },
+  {
+    "viewport": 390,
+    "docScroll": 390,
+    "bodyOverflow": [],
+    "over": [],
     "name": "built-14-all-set"
+  },
+  {
+    "viewport": 390,
+    "docScroll": 390,
+    "bodyOverflow": [],
+    "over": [],
+    "name": "built-receipt-practice"
   },
   {
     "viewport": 390,
@@ -54,6 +68,27 @@
     "bodyOverflow": [],
     "over": [],
     "name": "built-07-job-needs-you"
+  },
+  {
+    "viewport": 390,
+    "docScroll": 390,
+    "bodyOverflow": [],
+    "over": [],
+    "name": "built-02-approval"
+  },
+  {
+    "viewport": 390,
+    "docScroll": 390,
+    "bodyOverflow": [],
+    "over": [],
+    "name": "built-receipt-approved"
+  },
+  {
+    "viewport": 390,
+    "docScroll": 390,
+    "bodyOverflow": [],
+    "over": [],
+    "name": "built-refusal-expired"
   },
   {
     "viewport": 390,

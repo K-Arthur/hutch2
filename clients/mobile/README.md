@@ -217,3 +217,37 @@ transcript as `approval.decided` with `decided_by: "phone"` and HTTP 200
 used the documented local action-notification path over adb reverse because
 the phone was offline in airplane mode. No lock settings, pairing or code were
 changed. S3.3 is closed (see the S3.3 card in `BUILD-PLAN.md`).
+
+## S3.5 mobile approvals
+
+S3.5 adds the in-app approval flow on top of the S3.4 shell and the shipped
+S3.2/S3.3 signed decision path. The full state-back, frame map, refusal table
+and friction list are in [S3.5-STATE-BACK.md](S3.5-STATE-BACK.md).
+
+- Approval sheet (Figma 02): entry points from the job chat needs-you card,
+  Activity needs-you rows, Chat waiting cards and Assistants Needs you rows.
+  The sheet renders the daemon's own `options` array from
+  `GET /v1/approvals/{id}` and keeps the price, policy and intent notes.
+- Confirmation (Figma 03): the platform BiometricPrompt (Android 9 and newer)
+  with face, fingerprint or phone PIN in the app's `decide_in_app` path, after
+  the approval is re-read and before the device key signs. Cancel, failure and
+  unavailability send nothing. A phone without a secure screen lock cannot
+  decide in the app.
+- Setup (Figma 12): Every approval (default) or Only sending and payments;
+  send and pay always ask. Change later from Settings.
+- Practice and receipt (Figma 14): the paired screen's practice gate mints a
+  proof approval through `POST /v1/push/test` and runs the same confirmation
+  and signed decision path with no real run at stake. Phone receipts show the
+  decision, `Decided on this phone` from `decided_by: "phone"`, the time and
+  standing-rule or practice note; refusals are shown in plain language.
+- Push-to-sheet: tapping the approval notification body opens the app with the
+  approval id and the shell opens the sheet. The lock-screen Approve/Deny
+  broadcast actions are unchanged and do not call the confirmation gate.
+
+Checks added by S3.5:
+
+```sh
+node --test clients/mobile/tests/approvals.test.mjs clients/mobile/tests/models.test.mjs
+cargo test -p hutch-mobile-proof -p hutch-push -p hutch-secure-storage
+python3 clients/mobile/design/capture.py
+```

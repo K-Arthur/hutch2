@@ -16,8 +16,8 @@ import androidx.core.app.NotificationManagerCompat
  *
  * The actions are broadcast [PendingIntent]s to [ApprovalActionReceiver]; no
  * action intent targets an activity, so a secure keyguard never turns a tap
- * into an unlock. There is deliberately no content intent either: tapping the
- * body does nothing rather than opening the app.
+ * into an unlock. Tapping the notification body (not its actions) opens the
+ * app carrying the approval id so the in-app sheet can show the same record.
  */
 object ApprovalNotifications {
     const val CHANNEL_ID = "hutch_approvals"
@@ -25,6 +25,7 @@ object ApprovalNotifications {
     private const val TAG = "HutchPush"
     private const val APPROVE_REQUEST = 100
     private const val DENY_REQUEST = 200
+    private const val OPEN_REQUEST = 300
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -56,6 +57,7 @@ object ApprovalNotifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
+            .setContentIntent(openApproval(context, approvalId))
             .addAction(
                 R.drawable.ic_hutch,
                 "Approve",
@@ -94,6 +96,21 @@ object ApprovalNotifications {
             context,
             request + notificationId(approvalId),
             intent,
+            flags,
+        )
+    }
+
+    private fun openApproval(context: Context, approvalId: String): PendingIntent {
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?: Intent()
+        launch.action = ApprovalAction.ACTION_OPEN_APPROVAL
+        launch.putExtra(ApprovalAction.EXTRA_APPROVAL_ID, approvalId)
+        launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getActivity(
+            context,
+            OPEN_REQUEST + notificationId(approvalId),
+            launch,
             flags,
         )
     }

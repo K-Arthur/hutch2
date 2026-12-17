@@ -14,9 +14,9 @@ use tauri::plugin::PluginHandle;
 mod models;
 
 pub use models::{
-    BridgeStateResponse, ConfigureResponse, DecideRequest, DecideResponse, DeviceIdRequest,
-    DeviceIdResponse, LastActionResult, PublicKeyResponse, RegisterPushResponse,
-    ShowApprovalRequest, ShowApprovalResponse,
+    BridgeStateResponse, ConfigureResponse, ConfirmRequest, ConfirmResponse, DecideRequest,
+    DecideResponse, DeviceIdRequest, DeviceIdResponse, LastActionResult, PendingApprovalResponse,
+    PublicKeyResponse, RegisterPushResponse, ShowApprovalRequest, ShowApprovalResponse,
 };
 
 const UNAVAILABLE: &str = "the native push bridge is unavailable on this platform";
@@ -94,6 +94,22 @@ pub fn decide_signed<R: Runtime>(
     request: DecideRequest,
 ) -> Result<DecideResponse, String> {
     bridge(app)?.run("decideSigned", request)
+}
+
+/// Run the platform confirmation prompt (biometric or device credential) for
+/// one in-app approval decision. The prompt never signs or sends anything.
+pub fn confirm_it_is_you<R: Runtime>(
+    app: &AppHandle<R>,
+    request: ConfirmRequest,
+) -> Result<ConfirmResponse, String> {
+    bridge(app)?.run("confirmItIsYou", request)
+}
+
+/// Take the approval id from a notification body tap, if one is waiting.
+pub fn take_pending_approval<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Result<PendingApprovalResponse, String> {
+    bridge(app)?.run("takePendingApproval", ())
 }
 
 /// Fetch the FCM registration token from the native side.

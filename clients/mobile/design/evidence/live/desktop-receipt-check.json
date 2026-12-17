@@ -1,0 +1,8 @@
+{
+  "approval_id": "hutch-approval-1797511472077-17",
+  "decided_by": "phone",
+  "decision": "approve_once",
+  "source": "desktop/web/src/shell/views/receipt-cards.js renderItem on the daemon approval.decided record",
+  "desktop_shows_phone": true,
+  "desktop_text": "approve_once · phone"
+}
