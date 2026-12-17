@@ -71,6 +71,8 @@
       approvalActions.retryApproval();
     } else if (action === "practice-approval") {
       approvalActions.startPractice(target.dataset.decision);
+    } else if (action === "retry-practice") {
+      approvalActions.ensurePracticeApproval(true);
     } else if (action === "open-confirm-setup") {
       state.screen = "confirm";
       state.confirmSetupFrom = "settings";

@@ -61,6 +61,9 @@
     unpairBusy: false,
     unpairError: "",
     approval: null,
+    practiceApproval: null,
+    practiceLoading: false,
+    practiceError: "",
     confirmMode: readConfirmMode(),
     confirmSetupFrom: "",
     lastViewKey: "",
@@ -77,7 +80,8 @@
   function viewKey() {
     if (state.screen !== "shell") return state.screen;
     const approval = state.approval ? `${state.approval.id || "practice"}:${state.approval.phase}` : "";
-    return ["shell", state.tab, state.subview || "", state.job ? state.job.runId : "", approval].join(":");
+    const practice = state.practiceApproval ? `practice:${state.practiceApproval.id || "new"}` : "";
+    return ["shell", state.tab, state.subview || "", state.job ? state.job.runId : "", approval, practice].join(":");
   }
 
   function isDraftField(element) {
@@ -88,12 +92,16 @@
   function render(force) {
     if (!force && isDraftField(document.activeElement)) return;
     const body = appEl.querySelector(".screen-body");
+    const approvalBody = appEl.querySelector(".approval-body");
     const key = viewKey();
     const sameView = key === state.lastViewKey;
     const atBottom = body ? body.scrollTop + body.clientHeight >= body.scrollHeight - 48 : true;
     const previousTop = body ? body.scrollTop : 0;
+    const previousApprovalTop = approvalBody ? approvalBody.scrollTop : 0;
     appEl.innerHTML = R.renderApp(state);
     state.lastViewKey = key;
+    const nextApproval = appEl.querySelector(".approval-body");
+    if (nextApproval && sameView) nextApproval.scrollTop = previousApprovalTop;
     const nextBody = appEl.querySelector(".screen-body");
     if (!nextBody) return;
     const scrollView = key.includes(":chat") || key.includes(":job");

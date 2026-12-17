@@ -1,0 +1,12 @@
+[
+  {
+    "composerFixed": true,
+    "composerAboveTabbar": true,
+    "composerOutsideScroll": true,
+    "bodyScrolls": true,
+    "bodyScrollTop": 1089,
+    "bodyOverflow": "auto",
+    "htmlOverflow": "hidden",
+    "name": "built-15-chat"
+  }
+]

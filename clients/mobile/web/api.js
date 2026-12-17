@@ -10,17 +10,9 @@
     return null;
   }
 
-  function mock() {
-    return root.__HUTCH_MOCK__ || null;
-  }
-
   async function invoke(name, args) {
     const direct = bridge();
     if (direct) return direct.invoke(name, args || {});
-    const preview = mock();
-    if (preview && typeof preview.invoke === "function") {
-      return preview.invoke(name, args || {});
-    }
     throw new Error("unavailable:the Tauri bridge is unavailable");
   }
 
@@ -29,11 +21,7 @@
     if (direct && direct.event && typeof direct.event.listen === "function") {
       return direct.event.listen("run-watch", (event) => handler(event.payload));
     }
-    const preview = mock();
-    if (preview && typeof preview.listen === "function") {
-      return preview.listen("run-watch", handler);
-    }
-    return function noop() {};
+    throw new Error("unavailable:the Tauri bridge is unavailable");
   }
 
   function parseError(error) {

@@ -50,7 +50,7 @@
   font-size: 12px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.approval-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; gap: 12px; padding: 0 4px 12px; }
+.approval-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: grid; gap: 12px; padding: 0 4px 12px; }
 .approval-card {
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-panel);
@@ -132,7 +132,7 @@
 }
 .approval-loading .center-note { padding: 36px 12px; }
 
-.approval-receipt, .approval-refusal { align-items: stretch; text-align: center; padding-top: 10px; }
+.approval-receipt, .approval-refusal { align-items: stretch; text-align: center; padding-top: 10px; overflow-y: auto; overscroll-behavior: contain; }
 .receipt-icon {
   width: 60px; height: 60px;
   margin: 4px auto 12px;
@@ -222,6 +222,9 @@
 }
 .practice-btn.allow { background: var(--color-primary); color: var(--color-primary-ink); }
 .practice-btn.deny { border: 1px solid var(--color-line-strong); background: var(--color-surface-ground); color: var(--color-text-primary); }
+.practice-note { margin-top: 10px; color: var(--color-text-secondary); font-size: 12px; line-height: 1.45; }
+.practice-unavailable .practice-retry { width: 100%; margin-top: 12px; }
+.practice-loading { opacity: 0.9; }
 
 .confirm-screen { background: var(--color-surface-ground); }
 .confirm-header .sub-title { display: none; }

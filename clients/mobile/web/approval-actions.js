@@ -137,6 +137,30 @@
     await sendDecision(decision);
   }
 
+  async function ensurePracticeApproval(force) {
+    const existing = state.practiceApproval;
+    if (!force && existing && existing.state === "pending") return existing;
+    if (state.practiceLoading) return existing;
+    state.practiceLoading = true;
+    state.practiceError = "";
+    if (force) state.practiceApproval = null;
+    render(true);
+    try {
+      const approval = await A.invoke("create_practice_approval", {});
+      if (!approval || !approval.id || AM.isPrivateApproval(approval)) {
+        throw new Error("invalid_request:a practice approval was not created");
+      }
+      state.practiceApproval = approval;
+      return approval;
+    } catch (error) {
+      state.practiceError = AM.refusalFrom(A.parseError(error)).message;
+      return null;
+    } finally {
+      state.practiceLoading = false;
+      render(true);
+    }
+  }
+
   async function startPractice(decision) {
     if (state.approval) return;
     if (decision !== "approve_once" && decision !== "deny") return;
@@ -144,13 +168,17 @@
     state.approval.busy = true;
     render(true);
     try {
-      const approval = await A.invoke("create_practice_approval", {});
+      let approval = state.practiceApproval;
+      if (!approval || approval.state !== "pending" || !AM.optionOffered(approval, decision)) {
+        approval = await ensurePracticeApproval(true);
+      }
       if (!state.approval) return;
-      if (!approval || !approval.id || AM.isPrivateApproval(approval)) {
+      if (!approval) {
         throw new Error("invalid_request:a practice approval was not created");
       }
       state.approval.id = approval.id;
       state.approval.data = approval;
+      state.approval.practice = true;
       if (!AM.optionOffered(approval, decision)) {
         state.approval.busy = false;
         state.approval.phase = "sheet";
@@ -191,8 +219,13 @@
     const approval = state.approval;
     if (!approval || approval.busy) return;
     const decided = approval.phase === "receipt";
+    const wasPractice = Boolean(approval.practice || AM.isPractice(approval.data));
     state.approval = null;
     render(true);
+    if (wasPractice && state.screen === "paired") {
+      ensurePracticeApproval(true);
+      return;
+    }
     if (decided && state.screen === "shell" && root.HutchActions &&
         typeof root.HutchActions.refreshAll === "function") {
       root.HutchActions.refreshAll(true);
@@ -236,6 +269,8 @@
     } else {
       state.screen = "paired";
       render(true);
+      ensurePracticeApproval(true);
+      return;
     }
     if (state.screen === "shell" && root.HutchActions &&
         typeof root.HutchActions.refreshAll === "function") {
@@ -265,6 +300,7 @@
     openApproval,
     loadApproval,
     chooseOption,
+    ensurePracticeApproval,
     startPractice,
     retryApproval,
     closeApproval,

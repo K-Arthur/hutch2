@@ -66,6 +66,8 @@
 .composer-note { margin: 0 16px 6px; color: var(--color-error); font-size: 12px; }
 .composer {
   flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -85,6 +87,7 @@
   display: flex; align-items: center; justify-content: center;
 }
 .chat-screen .composer { margin-bottom: calc(91px + env(safe-area-inset-bottom, 0px)); }
+.chat-screen .screen-body { overscroll-behavior: contain; }
 
 .job-header { align-items: center; }
 .job-heading { flex: 1; min-width: 0; display: grid; gap: 2px; }
