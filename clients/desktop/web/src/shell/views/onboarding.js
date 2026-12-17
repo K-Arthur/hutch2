@@ -1,4 +1,5 @@
-import { escapeHtml, icon } from "../util.js";
+import { escapeHtml } from "../util.js";
+import { brandMark } from "../brand.js";
 import {
   STEP_LABELS,
   providerById,
@@ -275,7 +276,7 @@ export function renderOnboarding(status, options, ui = {}, practice = null) {
     status.state,
   )}" data-connected="${Boolean(status.connected)}">
     <header class="onboarding-head">
-      <div class="onboarding-mark" aria-hidden="true">${icon("sparkle", "md")}</div>
+      <div class="onboarding-mark" aria-hidden="true">${brandMark()}</div>
       <div>
         <h1 class="view-title" tabindex="-1">Set up Hutch</h1>
         <p class="view-subtitle">A short first-run path: connect a provider, choose a workspace, meet the permissions the first run needs, decide one practice approval, then run a real task.</p>

@@ -72,7 +72,48 @@ test("no fixture stores or seed references remain in runtime source", () => {
   const mainRs = readRel("src-tauri/src/main.rs");
   const commandsRs = readRel("src-tauri/src/commands.rs");
   const spendJs = readRel("web/src/shell/views/spend.js");
-  assert.doesNotMatch(mainRs, /FixtureStore|mod fixtures|seed\.json/);
+  assert.doesNotMatch(mainRs, /FixtureStore|mod fixtures|seed\.json|Fixture modes|HUTCH_FIXTURES/);
   assert.doesNotMatch(commandsRs, /FixtureStore|use_fixtures|seed\.json/);
   assert.doesNotMatch(spendJs, /spend-fixtures|spend-fixture-preview|KEY_LIMIT_FIXTURES/);
+});
+
+test("brand lockup, live main-chat panels and honest permission copy are wired", () => {
+  const layout = readRel("web/src/shell/layout.js");
+  const brand = readRel("web/src/shell/brand.js");
+  const shellCss = readRel("web/src/shell/shell-brand.css");
+  const chat = readRel("web/src/shell/views/chat.js");
+  const rules = readRel("web/src/shell/rows.js");
+  const addons = readRel("web/src/shell/views/addons.js");
+  const permissions = readRel("web/src/shell/permissions-model.js");
+  for (const asset of ["mark.svg", "wordmark.svg"]) {
+    assert.equal(fs.existsSync(path.join(ROOT, "web/src/assets/brand", asset)), true, `${asset} exists`);
+  }
+  assert.match(brand, /wordmark-letters/);
+  assert.match(brand, /wordmark-dot/);
+  assert.match(layout, /brandLockup/);
+  assert.match(layout, /brand-home/);
+  assert.match(shellCss, /\.brand-wordmark-svg/);
+  assert.match(chat, /needsPanel\(chat\.needs_you\)/);
+  assert.match(chat, /statusLine\(chat\.status_line\)/);
+  assert.match(rules, /data-needs-panel/);
+  assert.match(rules, /approvals\?approval=/);
+  assert.doesNotMatch(addons, /PC Doctor|Photo Librarian|Research and Briefing|Inbox Defender/);
+  assert.match(addons, /No first-party specialists are available in this build/);
+  assert.doesNotMatch(permissions, /intent checker is not built/i);
+  assert.match(permissions, /different provider/);
+});
+
+test("scroll containers keep overscroll contained", () => {
+  for (const file of [
+    "web/src/shell/shell.css",
+    "web/src/shell/shell-views.css",
+    "web/src/shell/shell-private.css",
+    "web/src/shell/shell-appearance.css",
+    "web/src/shell/shell-people.css",
+    "web/src/shell/shell-feed.css",
+    "web/src/shell/shell-files.css",
+    "web/src/shell/shell-drawer.css",
+  ]) {
+    assert.match(readRel(file), /overscroll-behavior:\s*contain/, `${file} contains overscroll-behavior`);
+  }
 });

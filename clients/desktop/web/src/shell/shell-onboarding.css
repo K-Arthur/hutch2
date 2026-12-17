@@ -43,6 +43,11 @@
   color: var(--color-primary);
 }
 
+.onboarding-mark .brand-mark-svg {
+  width: var(--space-28);
+  height: var(--space-28);
+}
+
 .onboarding-head .view-subtitle {
   max-width: var(--shell-chat-width);
 }

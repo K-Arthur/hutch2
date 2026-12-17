@@ -1,13 +1,6 @@
 import { escapeHtml as esc } from "../util.js";
 import { sectionTitle } from "../layout.js";
 
-const SPECIALISTS = [
-  { id: "pc-doctor", name: "PC Doctor", note: "Fixes drivers and system faults · later pack, not built yet" },
-  { id: "photo-librarian", name: "Photo Librarian", note: "Sorts your photo library, never deletes · later pack, not built yet" },
-  { id: "research-briefing", name: "Research and Briefing", note: "Later pack · not built yet" },
-  { id: "inbox-defender", name: "Inbox Defender", note: "Later pack · drafts only" },
-];
-
 function gatePassed(skill) {
   if (skill?.gate && typeof skill.gate.passed === "boolean") return skill.gate.passed;
   if (typeof skill?.gate_passed === "boolean") return skill.gate_passed;
@@ -47,17 +40,7 @@ function mcpServerCard(server) {
 }
 
 function specialistRows() {
-  return SPECIALISTS.map(
-    (item) => `<div class="addon-card addon-card--disabled" data-specialist="${esc(item.id)}">
-      <div class="addon-card-main">
-        <div class="addon-card-head">
-          <strong>${esc(item.name)}</strong>
-          <hutch-badge tone="neutral">Not out yet</hutch-badge>
-        </div>
-        <p class="addon-card-desc">${esc(item.note)}</p>
-      </div>
-    </div>`,
-  ).join("");
+  return `<p class="empty">No first-party specialists are available in this build. Skills and specialist tool servers above are read from this computer.</p>`;
 }
 
 function skillFiles(skill) {
@@ -140,7 +123,7 @@ export function renderAddons(catalog, selectedSkill = null) {
         ${sectionTitle(`Specialist servers (${mcps.length})`)}
         <hutch-panel>${mcpBody}</hutch-panel>
         ${sectionTitle("Specialists")}
-        <hutch-panel><div class="addon-list">${specialistRows()}</div></hutch-panel>
+        <hutch-panel><div class="addon-list" data-specialists-empty>${specialistRows()}</div></hutch-panel>
       </div>
       <aside class="addons-rail">
         ${sectionTitle("Install your own")}

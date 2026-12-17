@@ -365,7 +365,6 @@ fn print_help() {
     println!("  hutch-desktop --search-json QUERY");
     println!("  hutch-desktop --selftest NAME [--expect-daemon-state STATE] [--app-data PATH]");
     println!();
-    println!("Fixture modes: HUTCH_FIXTURES=empty clears feed, updates, files and routines.");
     println!("Channel: HUTCH_DAEMON_URL + HUTCH_CHANNEL_TOKEN attach to a running service;");
     println!("         HUTCH_NO_DAEMON_SPAWN=1 keeps the status-file fallback.");
 }
