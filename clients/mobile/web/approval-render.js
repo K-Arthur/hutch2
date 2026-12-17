@@ -163,18 +163,45 @@
     return renderSheet(state, { ...approval.data, busy: approval.busy, notice: approval.notice });
   }
 
+  function practiceOption(approval, decision) {
+    const options = Array.isArray(approval.options) ? approval.options : [];
+    const offered = options.find((option) => option && option.decision === decision);
+    if (!offered) return "";
+    const tone = decision === "deny" ? "deny" : "allow";
+    return `<button class="practice-btn ${tone}" type="button" data-action="practice-approval" ` +
+      `data-decision="${esc(decision)}"${approval.disabled ? " disabled" : ""}>${esc(offered.label)}</button>`;
+  }
+
   function renderPracticeGate(state) {
-    const disabled = state.approval ? " disabled" : "";
+    const approval = state.practiceApproval;
+    const loading = state.practiceLoading;
+    if (!approval) {
+      if (state.practiceError) {
+        return `<div class="practice-gate practice-unavailable" role="status">` +
+          `<div class="practice-head"><span class="practice-tag">${statusDot("warning")}Practice</span>` +
+          `<span>nothing will happen</span></div>` +
+          `<p class="practice-note">${esc(state.practiceError)}</p>` +
+          `<button class="btn btn-secondary practice-retry" type="button" data-action="retry-practice">` +
+          `Try again</button></div>`;
+      }
+      return `<div class="practice-gate practice-loading" role="status">` +
+        `<div class="practice-head"><span class="practice-tag">${statusDot("warning")}Practice</span>` +
+        `<span>nothing will happen</span></div>` +
+        `<p class="practice-note">${loading ? "Preparing a practice approval…" : "Practice is unavailable right now."}</p>` +
+        `</div>`;
+    }
+    const disabled = state.approval || loading;
+    const title = AM.approvalTitle(approval, "Hutch");
+    const summary = approval.summary ? String(approval.summary) : "";
+    const withDisabled = Object.assign({}, approval, { disabled: Boolean(disabled) });
     return `<div class="practice-gate">` +
       `<div class="practice-head"><span class="practice-tag">${statusDot("warning")}Practice</span>` +
       `<span>nothing will happen</span></div>` +
       `<div class="practice-row"><span class="practice-avatar">${avatar("capsule", 32, "")}</span>` +
-      `<div class="practice-text"><strong>Hutch wants to add a reminder</strong>` +
-      `<span>"Call the venue" on Monday at 10:00</span></div></div>` +
-      `<div class="practice-actions">` +
-      `<button class="practice-btn allow" type="button" data-action="practice-approval" data-decision="approve_once"${disabled}>Allow once</button>` +
-      `<button class="practice-btn deny" type="button" data-action="practice-approval" data-decision="deny"${disabled}>Deny</button>` +
-      `</div></div>`;
+      `<div class="practice-text"><strong>${esc(title)}</strong>` +
+      `${summary ? `<span>${esc(summary)}</span>` : ""}</div></div>` +
+      `<div class="practice-actions">${practiceOption(withDisabled, "approve_once")}${practiceOption(withDisabled, "deny")}</div>` +
+      `</div>`;
   }
 
   function renderConfirmSetup(state) {

@@ -93,7 +93,7 @@ MOCK = r"""
   const emulate = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const down = () => { throw new Error("unreachable:cannot connect to 127.0.0.1:8787"); };
   const emit = (payload) => state.handlers.forEach((handler) => handler(payload));
-  window.__HUTCH_MOCK__ = {
+  const bridge = {
     setOffline(value) { state.offline = value; },
     expireApproval(id) { if (approvals[id]) approvals[id].state = "expired"; },
     listen(name, handler) { state.handlers.push(handler); return Promise.resolve(() => { state.handlers = state.handlers.filter((h) => h !== handler); }); },
@@ -155,10 +155,16 @@ MOCK = r"""
       throw new Error("unknown_command:" + name);
     }
   };
+  window.__HUTCH_HARNESS__ = bridge;
+  window.__TAURI__ = {
+    core: { invoke: (name, args) => bridge.invoke(name, args) },
+    event: { listen: (name, handler) => bridge.listen(name, handler) }
+  };
 })();
 """
 
 CHECKS: list[dict] = []
+SCROLL_CHECKS: list[dict] = []
 
 
 def check_layout(page, name: str) -> None:
@@ -195,6 +201,48 @@ def shot(page, name: str) -> None:
     page.screenshot(path=str(OUT / f"{name}.png"))
 
 
+def check_scroll(page, name: str) -> None:
+    result = page.evaluate(
+        """() => {
+          const composer = document.querySelector('.composer');
+          const body = document.querySelector('.chat-screen .screen-body');
+          const tabbar = document.querySelector('.tabbar');
+          if (!composer || !body || !tabbar) return { skipped: true };
+          let spacer = null;
+          if (body.scrollHeight <= body.clientHeight + 1) {
+            spacer = document.createElement('div');
+            spacer.style.height = '1200px';
+            body.appendChild(spacer);
+          }
+          const before = composer.getBoundingClientRect();
+          body.scrollTop = body.scrollHeight;
+          const after = composer.getBoundingClientRect();
+          const tabTop = tabbar.getBoundingClientRect().top;
+          const result = {
+            composerFixed: Math.abs(before.top - after.top) < 0.5 && Math.abs(before.bottom - after.bottom) < 0.5,
+            composerAboveTabbar: after.bottom <= tabTop + 1,
+            composerOutsideScroll: !body.contains(composer),
+            bodyScrolls: body.scrollHeight > body.clientHeight + 1 && body.scrollTop > 0,
+            bodyScrollTop: body.scrollTop,
+            bodyOverflow: window.getComputedStyle(body).overflowY,
+            htmlOverflow: window.getComputedStyle(document.documentElement).overflowY
+          };
+          if (spacer) spacer.remove();
+          body.scrollTop = 0;
+          return result;
+        }"""
+    )
+    result["name"] = name
+    SCROLL_CHECKS.append(result)
+    if not result.get("skipped"):
+        assert result["composerFixed"], f"composer moved while thread scrolled: {result}"
+        assert result["composerAboveTabbar"], f"composer overlaps tab bar: {result}"
+        assert result["composerOutsideScroll"], f"composer is inside the scroll area: {result}"
+        assert result["bodyOverflow"] == "auto", f"thread is not the scroll container: {result}"
+        assert result["bodyScrolls"], f"thread did not scroll: {result}"
+        assert result["htmlOverflow"] == "hidden", f"page itself scrolls: {result}"
+
+
 def wait(page, selector: str, timeout: int = 5000) -> None:
     page.wait_for_selector(selector, timeout=timeout)
 
@@ -212,7 +260,7 @@ def capture_paired_flow(page) -> None:
     shot(page, "built-12-confirm-face")
     page.click('[data-action="confirm-save"]')
     wait(page, ".paired-screen")
-    wait(page, ".practice-gate")
+    wait(page, ".practice-gate .practice-btn.allow")
     shot(page, "built-14-all-set")
     page.click('.practice-btn.allow')
     wait(page, ".approval-receipt")
@@ -230,6 +278,7 @@ def capture_shell_screens(page) -> None:
     wait(page, ".handoff-card")
     page.wait_for_timeout(120)
     shot(page, "built-15-chat")
+    check_scroll(page, "built-15-chat")
     page.click('[data-action="tab"][data-tab="activity"]')
     wait(page, ".task-group")
     shot(page, "built-06-tasks")
@@ -261,7 +310,7 @@ def capture_shell_screens(page) -> None:
     shot(page, "built-receipt-approved")
     page.click('[data-action="close-approval"]')
     wait(page, ".tabbar")
-    page.evaluate("window.__HUTCH_MOCK__.expireApproval('hutch-approval-1')")
+    page.evaluate("window.__HUTCH_HARNESS__.expireApproval('hutch-approval-1')")
     wait(page, '.task-group button[data-action="open-approval"][data-approval="hutch-approval-1"]')
     page.click('.task-group button[data-action="open-approval"][data-approval="hutch-approval-1"]')
     wait(page, ".approval-refusal")
@@ -280,7 +329,7 @@ def capture_shell_screens(page) -> None:
     wait(page, ".list-panel")
     shot(page, "built-18-settings")
     page.click('[data-action="back-computer"]')
-    page.evaluate("window.__HUTCH_MOCK__.setOffline(true)")
+    page.evaluate("window.__HUTCH_HARNESS__.setOffline(true)")
     page.click('[data-action="tab"][data-tab="computer"]')
     wait(page, ".offline-banner")
     shot(page, "built-09-computer-offline")
@@ -299,7 +348,10 @@ def main() -> int:
     (ROOT / "design" / "evidence" / "ui-checks.json").write_text(
         json.dumps(CHECKS, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"captured {len(CHECKS)} screens, no overflow")
+    (ROOT / "design" / "evidence" / "ui-scroll-checks.json").write_text(
+        json.dumps(SCROLL_CHECKS, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"captured {len(CHECKS)} screens, no overflow; {len(SCROLL_CHECKS)} scroll checks passed")
     return 0
 
 

@@ -1,4 +1,4 @@
-# Hutch mobile shell and chat (S3.1 / S3.1b / S3.2 / S3.3 / S3.4)
+# Hutch mobile shell, chat and approvals (S3.1 / S3.1b / S3.2 / S3.3 / S3.4 / S3.5)
 
 The designed phone companion shell grown out of the S3.1 push proof app. S3.1
 proved the daemon push path; S3.1b replaced the community plugin's action path
@@ -243,11 +243,28 @@ and friction list are in [S3.5-STATE-BACK.md](S3.5-STATE-BACK.md).
 - Push-to-sheet: tapping the approval notification body opens the app with the
   approval id and the shell opens the sheet. The lock-screen Approve/Deny
   broadcast actions are unchanged and do not call the confirmation gate.
+- Design completion: the Figma phone page now carries the real component
+  library (status bar, button, field, composer, list/settings/bot/task/step
+  rows, handoff, segmented, computer panel, practice gate, system confirm,
+  approval sheet, receipts and refusal frames) bound to the C5 colour, radius,
+  spacing and `type/*` text systems, and the shipped frames are composed from
+  instances. The website page copy, flow map, interaction-state card and
+  Foundation brand row were aligned to the current build. The review record is
+  in `docs/design-review-2026-12-17.md`.
+- The runtime has no fixture/mock bridge: the practice gate reads a real
+  daemon proof approval, the brand lockup uses the Mark + wordmark assets in
+  `web/assets/brand/`, `web/tokens.css` carries the text/spacing/radius
+  system, and the composer is fixed chrome while only `.screen-body` scrolls
+  (`overscroll-behavior: contain`).
 
 Checks added by S3.5:
 
 ```sh
-node --test clients/mobile/tests/approvals.test.mjs clients/mobile/tests/models.test.mjs
+node --test clients/mobile/tests/*.mjs
 cargo test -p hutch-mobile-proof -p hutch-push -p hutch-secure-storage
 python3 clients/mobile/design/capture.py
 ```
+
+`capture.py` writes `design/evidence/ui-checks.json` (17 screens, zero
+overflow) and `design/evidence/ui-scroll-checks.json` (composer fixed above
+the tab bar, thread scrolls, page scroll hidden).

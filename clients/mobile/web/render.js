@@ -17,6 +17,7 @@
         `<p>Install Hutch on your Mac, Windows or Linux computer, then come back to pair this phone.</p></div>`
       : "";
     return `<section class="screen welcome-screen"><div class="screen-body">` +
+      `<div class="welcome-brand">${U.brandLockup("Hutch")}</div>` +
       `<div class="hero-ring">${avatar("capsule", 104, "")}</div>` +
       `<h1 class="display-title">Hutch, in your pocket</h1>` +
       `<p class="lede">Hutch works on your computer. This app shows you what it is doing and asks before anything leaves, spends or cannot be undone.</p>` +
