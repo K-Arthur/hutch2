@@ -9,7 +9,7 @@ use crate::json::{self, Json};
 use crate::provider::CredentialStore;
 use crate::supervisor::paths;
 
-use super::config::{CREDENTIAL_REF, PLAN_SCOPE};
+use super::config::{PLAN_SCOPE, credential_ref};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TokenSet {
@@ -61,7 +61,7 @@ impl TokenSet {
 }
 
 pub fn load_tokens(credentials: &dyn CredentialStore) -> Result<Option<TokenSet>, String> {
-    let Ok(text) = credentials.resolve(CREDENTIAL_REF) else {
+    let Ok(text) = credentials.resolve(&credential_ref()) else {
         return Ok(None);
     };
     let value = json::parse(&text).map_err(|_| "stored ChatGPT sign-in is not JSON".to_string())?;
@@ -69,11 +69,11 @@ pub fn load_tokens(credentials: &dyn CredentialStore) -> Result<Option<TokenSet>
 }
 
 pub fn save_tokens(credentials: &dyn CredentialStore, tokens: &TokenSet) -> Result<(), String> {
-    credentials.store(CREDENTIAL_REF, &tokens.to_json().to_string())
+    credentials.store(&credential_ref(), &tokens.to_json().to_string())
 }
 
 pub fn clear_tokens(credentials: &dyn CredentialStore) -> Result<(), String> {
-    credentials.remove(CREDENTIAL_REF).map(|_| ())
+    credentials.remove(&credential_ref()).map(|_| ())
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

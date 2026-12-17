@@ -93,6 +93,10 @@ impl App {
                 self.setup_mode = SetupMode::ProviderKey;
                 self.setup_input.clear();
             }
+            KeyCode::Char('b') if !self.provider_connected() => {
+                self.begin_plan_key_setup();
+                self.set_notice("OpenCode Go and Command Code use a plan key; tab switches");
+            }
             KeyCode::Char('c') if !self.provider_connected() => self.dispatch_probe_local(),
             KeyCode::Char('w') if !self.workspace_set() => {
                 self.setup_mode = SetupMode::Workspace;

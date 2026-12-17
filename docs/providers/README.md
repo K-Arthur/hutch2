@@ -3,7 +3,8 @@
 Hutch connects these hosted providers with an API key through the existing
 first-run route, `POST /v1/setup/provider/key` with `{"provider": "<id>",
 "key": "...", "model": "..."}` (`model` optional). The key goes to the OS
-keychain at `keychain:hutch/<id>`; the provider file keeps only that reference.
+keychain at `keychain:<service>/<id>` (`hutch` by default; `HUTCH_KEYCHAIN_SERVICE`
+isolates it); the provider file keeps only that reference.
 Connecting runs one real test request through the router, as before.
 
 | Id | Provider | Requests | Prices and limits from |
@@ -53,13 +54,22 @@ choose another.
 
 ## Provider rules Hutch follows
 
-- Every request to a directory provider identifies itself as `Hutch/<version>`.
+- Every request to a directory provider identifies itself as `Hutch/<version>`,
+  including the live models list fetch at connect time.
 - OpenCode Go requires a stable session id; Hutch sends `x-opencode-session:
-  ses_hutch_<run id>` on direct runs and on ZeroClaw's proxied calls.
+  ses_hutch_<run id>` on direct runs and on ZeroClaw's proxied calls, and a
+  setup session on the models list.
 - Command Code serves Claude models only on `/messages`; Hutch speaks chat
   completions to it, so those models are refused with a message.
 - Gemini's compatible models list names models `models/<id>`; Hutch matches
   both and sends `<id>`.
+
+## Plans and subscription sign-in
+
+OpenCode Go and Command Code have no OAuth flow for third-party apps; their
+plan keys are the documented route. `POST /v1/setup/subscriptions/{id}/key`
+verifies the key against the plan, then runs the same provider connect (live
+metadata, router choice, real test call) as the provider key route.
 
 ## Not covered
 

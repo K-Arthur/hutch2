@@ -114,6 +114,12 @@ async function runExport(api) {
 
 export async function settingsTest(api, ctx, steps) {
   await openSettings();
+  const subscriptions = document.querySelector("[data-subscription-catalog]");
+  assert(subscriptions, "the settings subscription catalog is missing");
+  const subscriptionText = compact(subscriptions.textContent);
+  assert(!subscriptionText.includes("Needs a daemon route"), "settings still says a subscription needs a daemon route");
+  assert(subscriptionText.includes("OpenCode Go"), "settings does not name OpenCode Go");
+  assert(subscriptionText.includes("Command Code"), "settings does not name Command Code");
   const permissions = readPermissions();
   assert(permissions.tiers.length === 4, "the permission list does not have four tiers");
   steps.push("settings, permission list and Memory section rendered");

@@ -134,23 +134,42 @@ fn start_sign_in(state: &ChannelState, deps: &Deps, body: &Json) -> Result<Json,
 }
 
 fn connect_key(
-    state: &ChannelState,
+    state: &Arc<ChannelState>,
     deps: &Deps,
     entry: &Entry,
     body: &Json,
 ) -> Result<Json, SetupError> {
     setup::allow_fields(body, &["key"])?;
-    let key = setup::required_text(body, "key")?;
+    let raw = setup::required_text(body, "key")?;
     let provider = plan_provider(entry)?;
-    let models = plan_key::connect(&state.app_data, deps, &provider, key)?;
+    let (key, listed) = plan_key::verify(deps, &provider, raw)?;
+    let profile = setup::catalog::hosted(provider.id)?;
+    let store = super::routes::store(state)
+        .map_err(|message| SetupError::unavailable("store_error", message))?;
+    let outcome = setup::provider::connect_hosted(
+        &state.app_data,
+        store,
+        profile,
+        &key,
+        None,
+        Arc::clone(&deps.transport),
+        Arc::clone(&deps.credentials),
+    )?;
+    plan_key::keep(&state.app_data, deps, &provider, &key)?;
+    let key_ref = outcome
+        .key_ref
+        .clone()
+        .unwrap_or_else(|| plan_key::credential_ref(&provider));
     Ok(Json::object(vec![
         ("connected", Json::Bool(true)),
         ("provider", Json::string(provider.id)),
-        ("key_ref", Json::string(plan_key::credential_ref(&provider))),
+        ("key_ref", Json::string(key_ref)),
+        ("model", Json::from(outcome.model.clone())),
         (
             "models",
-            Json::Array(models.iter().map(Json::string).collect()),
+            Json::Array(listed.iter().map(Json::string).collect()),
         ),
+        ("test_run", Json::from(outcome.test_run.clone())),
     ]))
 }
 

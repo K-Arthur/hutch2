@@ -28,7 +28,7 @@ All routes sit on the token-gated loopback channel.
 | `GET /v1/setup/subscriptions/{id}` | One entry; for ChatGPT also the open `sign_in` attempt |
 | `POST /v1/setup/subscriptions/chatgpt/sign-in` | Starts a sign-in. Body `{"new_account": true}` registers afresh. Returns `authorize_url` to open in the browser, `redirect_uri` and `expires_at` |
 | `DELETE /v1/setup/subscriptions/chatgpt/sign-in` | Cancels the open attempt |
-| `POST /v1/setup/subscriptions/{opencode-go,commandcode}/key` | Body `{"key": "..."}`. Checks the key against the plan, then keeps it |
+| `POST /v1/setup/subscriptions/{opencode-go,commandcode}/key` | Body `{"key": "..."}`. Checks the key against the plan, connects the provider through the router with a real test call, then keeps the plan record |
 | `POST /v1/setup/subscriptions/{id}/check` | Body `{"test": true, "model": "..."}`, both optional. Lists the plan's models, shows OpenCode Go's usage windows, and with `test` sends one short request on the plan |
 | `DELETE /v1/setup/subscriptions/{id}` | Signs out (ChatGPT: revokes the refresh token, then forgets the tokens) or forgets the plan key |
 
@@ -51,7 +51,8 @@ Claude answers `403 route_prohibited` with the reason on every action.
 - The ID token is verified before anything is kept: RS256 against OpenAI's
   published JWKS, issuer, audience (the issued client ID), expiry, nonce, and
   the same `sub` when an existing account signs back in.
-- Tokens are one secret in the OS keychain at `keychain:hutch/chatgpt`.
+- Tokens are one secret in the OS keychain at `keychain:<service>/chatgpt`
+  (`keychain:hutch/chatgpt` by default; `HUTCH_KEYCHAIN_SERVICE` isolates it).
   `<app_data>/subscriptions/chatgpt.json` holds only the issued client ID, host
   ID, verified identity, scopes and timestamps.
 - Access tokens are refreshed five minutes before expiry, one refresh at a
@@ -66,9 +67,11 @@ Claude answers `403 route_prohibited` with the reason on every action.
 
 ## OpenCode Go and Command Code keys
 
-- Keys live in the OS keychain at `keychain:hutch/opencode-go` and
-  `keychain:hutch/commandcode`. A key is stored only after the provider
-  accepts it for the plan; a refused key never replaces a working one.
+- Keys live in the OS keychain at `keychain:<service>/opencode-go` and
+  `keychain:<service>/commandcode` (`hutch` by default; `HUTCH_KEYCHAIN_SERVICE`
+  isolates it). A key is stored only after the provider accepts it for the plan
+  and the router proves it with one real test call; a refused key never replaces
+  a working one.
 - OpenCode Go: base `https://opencode.ai/inference/go`. The key is checked
   with `GET /v1/usage`, which answers 403 without an active Go subscription.
   OpenCode asks clients to send their own user agent (`Hutch/<version>`), a
@@ -79,6 +82,8 @@ Claude answers `403 route_prohibited` with the reason on every action.
   access (`403 upgrade_required`).
 - Hutch cannot revoke these keys. Disconnecting forgets the key here; the
   person deletes it in the provider's console to revoke it.
+- Both plan-key providers are reachable in the TUI first-run `b` shortcut and
+  in desktop Settings (Provider keys and the Subscriptions status panel).
 
 ## Before this ships to anyone
 
@@ -96,11 +101,12 @@ Claude answers `403 route_prohibited` with the reason on every action.
 
 - Running Hutch's router and agent runs on ChatGPT. The router needs to speak
   the Responses API, and ChatGPT plan usage has no per-token price, so it also
-  needs a plan-cost rule under policy. OpenCode Go and Command Code keys now
-  run work through `POST /v1/setup/provider/key`; see `docs/providers/README.md`.
+  needs a plan-cost rule under policy. OpenCode Go and Command Code keys run
+  work through both setup key routes; see `docs/providers/README.md`.
 - A ChatGPT sign-in screen in either client. The desktop's subscription tab
   lists every plan from `hutch-daemon setup options`, says which can run tasks,
   and sends OpenCode Go and Command Code to the key path with that provider
   chosen; ChatGPT is shown as not able to run tasks yet and Claude as not
-  allowed. The TUI reaches the two plan-key providers through its key picker.
+  allowed. The TUI reaches the two plan-key providers through `b` or its key
+  picker; the desktop Settings Subscriptions panel reads `/v1/setup/subscriptions`.
 - C1 contract ratification of the new routes.

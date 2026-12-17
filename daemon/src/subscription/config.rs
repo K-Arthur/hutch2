@@ -20,6 +20,12 @@ pub const RESOURCE: &str = "https://api.openai.com/v1";
 pub const CALLBACK_PATH: &str = "/auth/callback";
 pub const PREFERRED_PORT: u16 = 1455;
 pub const CREDENTIAL_REF: &str = "keychain:hutch/chatgpt";
+
+/// The keychain reference for the ChatGPT tokens, honouring the isolated
+/// keychain service override the desktop and tests use.
+pub fn credential_ref() -> String {
+    crate::setup::catalog::key_ref_for(PROVIDER_ID)
+}
 pub const ATTEMPT_TTL_SECONDS: u64 = 600;
 
 #[derive(Clone, Debug)]
