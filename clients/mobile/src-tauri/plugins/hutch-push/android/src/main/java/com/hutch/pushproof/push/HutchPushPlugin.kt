@@ -101,6 +101,22 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    fun bridgeState(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val result = JSObject()
+        // Reading the token migrates a legacy S3.1b/S3.2 prefs value into the
+        // secure storage slot so the shell sees the existing pairing.
+        BridgeConfig.channelToken(host)
+        BridgeConfig.baseUrl(host)?.let { result.put("baseUrl", it) }
+        BridgeConfig.deviceId(host)?.let { result.put("deviceId", it) }
+        invoke.resolve(result)
+    }
+
+    @Command
     fun publicKey(invoke: Invoke) {
         val host = presentingActivity(invoke)
         if (host == null) {

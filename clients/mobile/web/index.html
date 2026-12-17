@@ -2,64 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hutch Push Proof</title>
-  <link rel="stylesheet" href="proof.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>Hutch</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="screens.css">
 </head>
 <body>
-  <main>
-    <h1>Hutch Push Proof</h1>
-    <p class="note">S3.1/S3.1b Android FCM proof surface. Not a designed screen.</p>
-
-    <section>
-      <h2>Transport</h2>
-      <label>Daemon base URL <input id="base-url" value="http://127.0.0.1:8787" autocomplete="off"></label>
-      <label>Channel token <input id="channel-token" type="password" autocomplete="off" placeholder="from channel-token or --token"></label>
-      <p class="note">Loopback only: pair with <code>adb reverse tcp:8787 tcp:8787</code>. The token is stored in the platform secure storage plugin so lock-screen actions work when the app is cold, and it is never logged.</p>
-    </section>
-
-    <section>
-      <h2>Registration</h2>
-      <button id="arm-bridge">Arm bridge + register FCM</button>
-      <button id="register-device">Register device with daemon</button>
-      <button id="check-state">Check registration state</button>
-      <p id="registration-state">Checking…</p>
-    </section>
-
-    <section>
-      <h2>Pairing</h2>
-      <label>Pairing payload from the desktop QR <input id="pairing-payload" autocomplete="off" placeholder="hutch-pairing-v1|http://127.0.0.1:8787|...|..."></label>
-      <label>Device name <input id="device-name" value="Android phone" maxlength="64" autocomplete="off"></label>
-      <button id="pair-phone">Pair this phone</button>
-      <p id="pairing-state">Not paired yet. Arm the bridge and register FCM first, then paste the desktop pairing payload.</p>
-    </section>
-
-    <section>
-      <h2>Test approval</h2>
-      <label>Summary <input id="summary" value="Push proof approval" maxlength="200"></label>
-      <button id="trigger-one">Trigger one test approval</button>
-      <button id="trigger-ten">Trigger 10 test approvals</button>
-      <p id="trigger-state">No test approval sent yet.</p>
-    </section>
-
-    <section>
-      <h2>Local action notification</h2>
-      <label>Approval id <input id="approval-id" autocomplete="off" placeholder="parked approval id"></label>
-      <button id="show-approval">Show action notification</button>
-      <p class="note">Use a parked approval id to prove the lock-screen buttons before trusting FCM.</p>
-    </section>
-
-    <section>
-      <h2>Last native action</h2>
-      <button id="check-action">Refresh last action result</button>
-      <p id="action-state">No action recorded yet.</p>
-    </section>
-
-    <section>
-      <h2>Events</h2>
-      <pre id="log"></pre>
-    </section>
-  </main>
-  <script src="proof.js"></script>
+  <main id="app" class="app-root"></main>
+  <script src="models.js"></script>
+  <script src="components.js"></script>
+  <script src="render.js"></script>
+  <script src="api.js"></script>
+  <script src="runtime.js"></script>
+  <script src="actions.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,205 @@
+{
+  "approval_id": "hutch-approval-1797505555351-3",
+  "header": "Hutch\nDone",
+  "watch_events": [
+    {
+      "t": 1797505611836,
+      "kind": "state",
+      "data": {
+        "type": null,
+        "state": "running",
+        "terminal": false,
+        "pending_approval_id": null,
+        "run_seq": null,
+        "tool": null
+      }
+    },
+    {
+      "t": 1797505611836,
+      "kind": "state",
+      "state": "running",
+      "terminal": false,
+      "pending": null,
+      "run_seq": null,
+      "type": null,
+      "tool": null
+    },
+    {
+      "t": 1797505611935,
+      "kind": "record",
+      "data": {
+        "type": "routing.decision",
+        "state": null,
+        "terminal": null,
+        "pending_approval_id": null,
+        "run_seq": 10,
+        "tool": null
+      }
+    },
+    {
+      "t": 1797505611936,
+      "kind": "record",
+      "state": null,
+      "terminal": null,
+      "pending": null,
+      "run_seq": 10,
+      "type": "routing.decision",
+      "tool": null
+    },
+    {
+      "t": 1797505611985,
+      "kind": "record",
+      "data": {
+        "type": "tool.proposed",
+        "state": null,
+        "terminal": null,
+        "pending_approval_id": null,
+        "run_seq": 11,
+        "tool": "shell"
+      }
+    },
+    {
+      "t": 1797505611985,
+      "kind": "record",
+      "state": null,
+      "terminal": null,
+      "pending": null,
+      "run_seq": 11,
+      "type": "tool.proposed",
+      "tool": "shell"
+    },
+    {
+      "t": 1797505611991,
+      "kind": "record",
+      "data": {
+        "type": "tool.executed",
+        "state": null,
+        "terminal": null,
+        "pending_approval_id": null,
+        "run_seq": 12,
+        "tool": "shell"
+      }
+    },
+    {
+      "t": 1797505611991,
+      "kind": "record",
+      "state": null,
+      "terminal": null,
+      "pending": null,
+      "run_seq": 12,
+      "type": "tool.executed",
+      "tool": "shell"
+    },
+    {
+      "t": 1797505613076,
+      "kind": "record",
+      "data": {
+        "type": "budget.tick",
+        "state": null,
+        "terminal": null,
+        "pending_approval_id": null,
+        "run_seq": 13,
+        "tool": null
+      }
+    },
+    {
+      "t": 1797505613076,
+      "kind": "record",
+      "state": null,
+      "terminal": null,
+      "pending": null,
+      "run_seq": 13,
+      "type": "budget.tick",
+      "tool": null
+    },
+    {
+      "t": 1797505613094,
+      "kind": "record",
+      "data": {
+        "type": "cache.measurement",
+        "state": null,
+        "terminal": null,
+        "pending_approval_id": null,
+        "run_seq": 14,
+        "tool": null
+      }
+    },
+    {
+      "t": 1797505613094,
+      "kind": "record",
+      "state": null,
+      "terminal": null,
+      "pending": null,
+      "run_seq": 14,
+      "type": "cache.measurement",
+      "tool": null
+    },
+    {
+      "t": 1797505613115,
+      "kind": "record",
+      "data": {
+        "type": null,
+        "state": null,
+        "terminal": null,
+        "pending_approval_id": null,
+        "run_seq": 15,
+        "tool": null
+      }
+    },
+    {
+      "t": 1797505613115,
+      "kind": "record",
+      "state": null,
+      "terminal": null,
+      "pending": null,
+      "run_seq": 15,
+      "type": null,
+      "tool": null
+    },
+    {
+      "t": 1797505613230,
+      "kind": "record",
+      "data": {
+        "type": "run.ended",
+        "state": null,
+        "terminal": null,
+        "pending_approval_id": null,
+        "run_seq": 16,
+        "tool": null
+      }
+    },
+    {
+      "t": 1797505613230,
+      "kind": "record",
+      "state": null,
+      "terminal": null,
+      "pending": null,
+      "run_seq": 16,
+      "type": "run.ended",
+      "tool": null
+    },
+    {
+      "t": 1797505613237,
+      "kind": "state",
+      "data": {
+        "type": null,
+        "state": "completed",
+        "terminal": true,
+        "pending_approval_id": null,
+        "run_seq": null,
+        "tool": null
+      }
+    },
+    {
+      "t": 1797505613237,
+      "kind": "state",
+      "state": "completed",
+      "terminal": true,
+      "pending": null,
+      "run_seq": null,
+      "type": null,
+      "tool": null
+    }
+  ],
+  "body": "Opened from Activity \u00b7 04:05\n\nUse the shell tool to run exactly this command: echo hutch-s34-watch. Then report the output.\nHutch\n04:05\n\nOutput: ``` hutch-s34-watch ```\n\nShell\n0.0s\nStep 1 of 1\n1:00\n$0.0002\ndeepseek/deepseek-v4.1-flash-1017 via openrouter\nStop"
+}

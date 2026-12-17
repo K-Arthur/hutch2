@@ -25,6 +25,55 @@ impl ProofState {
     }
 }
 
+struct PairingInput {
+    base_url: String,
+    session_id: String,
+    code: String,
+    channel_token: String,
+    device_name: String,
+}
+
+fn parse_pairing_input(
+    pairing_payload: &str,
+    device_name: &str,
+    channel_token: &str,
+) -> Result<PairingInput, String> {
+    let (base_url, session_id, code) = daemon_client::parse_pairing_payload(pairing_payload)?;
+    daemon_client::DaemonAddress::parse(&base_url)?;
+    if channel_token.trim().is_empty() || channel_token.chars().any(char::is_control) {
+        return Err("enter the channel token from the daemon first".to_string());
+    }
+    let name = device_name.trim();
+    if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
+        return Err("the device name must be between 1 and 64 characters".to_string());
+    }
+    Ok(PairingInput {
+        base_url,
+        session_id,
+        code,
+        channel_token: channel_token.trim().to_string(),
+        device_name: name.to_string(),
+    })
+}
+
+fn persist_pairing(
+    app: &AppHandle,
+    input: &PairingInput,
+    device_id: &str,
+    paired_at: &str,
+) -> Result<(), String> {
+    let app_data = crate::session::app_data_dir(app)?;
+    crate::session::save(
+        &app_data,
+        &crate::session::PairedSession {
+            base_url: input.base_url.trim().trim_end_matches('/').to_string(),
+            device_id: device_id.to_string(),
+            device_name: input.device_name.clone(),
+            paired_at: paired_at.to_string(),
+        },
+    )
+}
+
 /// Parse, validate and complete a pairing session from the desktop QR payload.
 /// The phone's public key comes from the native DeviceKey seam; the private key
 /// stays on the phone and the token is never logged or returned.
@@ -36,33 +85,24 @@ pub fn pair_phone(
     device_name: String,
     channel_token: String,
 ) -> Result<Value, String> {
-    let (base_url, session_id, code) = daemon_client::parse_pairing_payload(&pairing_payload)?;
-    daemon_client::DaemonAddress::parse(&base_url)?;
-    if channel_token.trim().is_empty() || channel_token.chars().any(|ch| ch.is_control()) {
-        return Err("enter the channel token from the daemon first".to_string());
-    }
-    let channel_token = channel_token.trim().to_string();
-    let name = device_name.trim();
-    if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
-        return Err("the device name must be between 1 and 64 characters".to_string());
-    }
+    let input = parse_pairing_input(&pairing_payload, &device_name, &channel_token)?;
     let token = state
         .token()?
         .ok_or_else(|| "register for push notifications before pairing".to_string())?;
     let public_key = hutch_push::public_key(&app)?.public_key;
     let body = json!({
-        "session_id": session_id,
-        "code": code,
+        "session_id": input.session_id,
+        "code": input.code,
         "platform": "android",
         "token": token,
         "public_key": public_key,
-        "device_name": name,
+        "device_name": input.device_name,
     });
     let response = daemon_client::request(
-        &base_url,
+        &input.base_url,
         "POST",
         "/v1/pairing/complete",
-        &channel_token,
+        &input.channel_token,
         &[],
         Some(&body),
     )?;
@@ -76,8 +116,16 @@ pub fn pair_phone(
         .filter(|id| !id.is_empty())
         .ok_or_else(|| "the daemon pairing response has no device id".to_string())?
         .to_string();
-    let configured = hutch_push::configure(&app, base_url, channel_token)?;
-    hutch_push::set_device_id(&app, device_id)?;
+    let paired_at = response
+        .body
+        .get("paired_at")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let configured =
+        hutch_push::configure(&app, input.base_url.clone(), input.channel_token.clone())?;
+    hutch_push::set_device_id(&app, device_id.clone())?;
+    persist_pairing(&app, &input, &device_id, &paired_at)?;
     Ok(json!({
         "status": response.status,
         "body": response.body,

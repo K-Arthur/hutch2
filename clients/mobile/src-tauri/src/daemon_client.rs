@@ -11,7 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
-const MAX_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
+const STREAM_READ_TIMEOUT: Duration = Duration::from_millis(300);
+const MAX_RESPONSE_BYTES: u64 = 8 * 1024 * 1024;
 static KEY_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +78,28 @@ pub fn request(
     let mut stream = connect(&address)?;
     write_request(&mut stream, &address, method, path, bearer, headers, &text)?;
     read_response(&mut stream)
+}
+
+/// Open the C1 server-sent event stream for one run. The caller owns the
+/// socket and reads it incrementally; the bearer token never appears in a URL.
+pub fn stream_request(base_url: &str, path: &str, bearer: &str) -> Result<TcpStream, String> {
+    let address = DaemonAddress::parse(base_url)?;
+    validate_header_value(bearer)?;
+    if !path.starts_with('/') || path.contains('\r') || path.contains('\n') {
+        return Err("daemon stream path is malformed".to_string());
+    }
+    let mut stream = connect(&address)?;
+    stream
+        .set_read_timeout(Some(STREAM_READ_TIMEOUT))
+        .map_err(|error| format!("cannot set stream timeout: {error}"))?;
+    let text = format!(
+        "GET {path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {bearer}\r\nAccept: text/event-stream\r\nConnection: close\r\n\r\n",
+        address.authority()
+    );
+    stream
+        .write_all(text.as_bytes())
+        .map_err(|error| format!("cannot open the daemon stream: {error}"))?;
+    Ok(stream)
 }
 
 /// Parse the pairing payload the desktop shows as a QR code:

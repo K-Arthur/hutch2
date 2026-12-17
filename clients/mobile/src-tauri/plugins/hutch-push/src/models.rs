@@ -91,6 +91,14 @@ pub struct LastActionResult {
     pub result: Option<String>,
 }
 
+/// Non-secret bridge state read back for the shell session migration.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BridgeStateResponse {
+    pub base_url: Option<String>,
+    pub device_id: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,5 +164,10 @@ mod tests {
         let last: LastActionResult =
             serde_json::from_str(r#"{"result":null}"#).expect("last result");
         assert_eq!(last.result, None);
+        let bridge: BridgeStateResponse =
+            serde_json::from_str(r#"{"baseUrl":"http://127.0.0.1:8787","deviceId":"dev-1"}"#)
+                .expect("bridge state");
+        assert_eq!(bridge.base_url.as_deref(), Some("http://127.0.0.1:8787"));
+        assert_eq!(bridge.device_id.as_deref(), Some("dev-1"));
     }
 }
