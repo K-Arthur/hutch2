@@ -1,20 +1,58 @@
-# Hutch 2
+# Hutch
 
-Private build repo for Hutch 2. The Hutch 1 archive remains at
-<https://github.com/K-Arthur/hutch>.
+Hutch is a local-first assistant that runs on your own machine. It can act
+for you, and it asks before anything consequential: sending, paying,
+deleting and signing are never covered by a standing rule. Private chats
+save nothing but their cost. Your data stays on your device unless you
+choose a cloud model, and then Hutch tells you plainly which provider sees
+the chat.
+
+Hutch is open source under the Apache-2.0 licence. See [LICENSE](LICENSE).
+
+## Status
+
+Hutch is in active development and has no public release or installers yet.
+What is built and merged today:
+
+- The local daemon: supervision, run lifecycle, transcript store, policy
+  (allow, deny, or park for approval), approvals, bots and memory, skills
+  and MCP hosting, routines and watchers, private run mode, and context
+  management for long runs.
+- A desktop client (Tauri) and a terminal client with the same surfaces:
+  Feed, Activity, Assistants, Routines and Files.
+- The start of the phone companion: a push path from the daemon and an
+  Android proof app. Pairing and the full mobile shell are next.
 
 The build order and every slice card live in [BUILD-PLAN.md](BUILD-PLAN.md).
 The product direction lives in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md).
-The working contract for agent sessions is [AGENTS.md](AGENTS.md).
+Both are working documents, kept in the open on purpose.
 
 ## Layout
 
-- `daemon/` — the local daemon core: supervision, run lifecycle, transcript
-  store, and the C1 client API.
-- `policy/` — the policy layer: allow, deny, or park with C2 reason codes.
-- `clients/` — desktop and mobile shells, speaking only the C1 client API.
-- `contracts/` — the C1–C5 contracts. S1.2 fills this directory.
-- `docs/` — product docs. The Phase 0 record stays under `docs/spike/`.
+- `daemon/` is the local daemon core and the C1 client API.
+- `policy/` is the policy layer: allow, deny, or park, with reason codes.
+- `clients/` holds the desktop, terminal and mobile clients. They speak
+  only the C1 client API.
+- `contracts/` holds the C1 to C5 contracts between the parts.
+- `docs/` holds product docs, including the dependency list.
+
+## Building from source
+
+There are no installers yet, so building from source is the only way to run
+Hutch today. You need a Rust toolchain.
+
+Desktop client:
+
+```sh
+cargo run -p hutch-desktop --bin hutch-desktop --release
+```
+
+Terminal client (build the daemon first; the TUI starts it):
+
+```sh
+cargo build -p hutch-daemon
+cargo run -p hutch-tui
+```
 
 ## Checks
 
@@ -24,16 +62,16 @@ Run the full local suite from the repo root:
 ./scripts/check.sh
 ```
 
-It runs format, lint, typecheck, unit tests, the 400-line file and 60-line
-function limits, and the dependency manifest, then prints the receipt ending
-`ALL CHECKS PASSED`. GitHub Actions runs the same script.
-
-Local checks are the gate until January 1, 2027: Actions minutes are capped
-until then, so the workflow can show a red job with zero steps. That is the cap,
-not a check failure.
+It runs format, lint, typecheck, unit tests, the file and function size
+limits, and the dependency manifest, then prints the receipt ending
+`ALL CHECKS PASSED`.
 
 Every third-party dependency must be named in
-[docs/dependencies.md](docs/dependencies.md) with what it replaces before a pull
-request can land.
+[docs/dependencies.md](docs/dependencies.md) with what it replaces before a
+pull request can land. The dependency count is kept deliberately small.
 
-This tree is scaffold and Phase 0 evidence only; no product code is present.
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+first; it is short. For anything security-sensitive, see
+[SECURITY.md](SECURITY.md) instead of opening a public issue.
