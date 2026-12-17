@@ -212,6 +212,11 @@ fn assert_bad_client_refused(harness: &Harness, approval_id: &str) {
 fn assert_client_decision_kept(harness: &Harness, approval_id: &str) {
     let (status, decided) = harness.decide(approval_id, "origin-client-key-0001", "deny", false);
     assert_eq!(status, 200, "{decided}");
+    assert_eq!(
+        decided.get("decided_by").and_then(Json::as_str),
+        Some("client"),
+        "the Approval JSON must carry the client origin"
+    );
     let records = harness.store().records().expect("records");
     let decided_record = records
         .iter()

@@ -5,6 +5,8 @@ use crate::provider::context::{
 };
 use crate::provider::housekeeping;
 use crate::provider::routing::RouteDecision;
+use crate::store::{EventType, RecordDraft, Source};
+use crate::time::now_rfc3339;
 
 use super::condense::HousekeepingTarget;
 use super::{Router, RouterError};
@@ -67,15 +69,14 @@ impl Router {
             .as_ref()
             .map_err(|message| RouterError::new(message.clone()))?;
         let raw = condense_event(outcome, fired, route);
-        self.store
-            .append_unmapped(
-                run_id,
-                "hutch:context",
-                "context condense: threshold crossed",
-                raw,
-            )
-            .map(|_| ())
-            .map_err(store_error)
+        let draft = RecordDraft::new(
+            EventType::ContextCondense,
+            run_id,
+            now_rfc3339(),
+            Source::hutch("hutch:context"),
+            raw,
+        );
+        self.store.append(draft).map(|_| ()).map_err(store_error)
     }
 
     fn record_blocked(
@@ -101,11 +102,14 @@ impl Router {
             ("first_check", Json::string(first_check)),
             ("diagnostic", diagnostic),
         ]);
-        let reason = blocked_reason(block, route);
-        self.store
-            .append_unmapped(run_id, "hutch:context", &reason, raw)
-            .map(|_| ())
-            .map_err(store_error)
+        let draft = RecordDraft::new(
+            EventType::ContextCondense,
+            run_id,
+            now_rfc3339(),
+            Source::hutch("hutch:context"),
+            raw,
+        );
+        self.store.append(draft).map(|_| ()).map_err(store_error)
     }
 }
 
@@ -154,20 +158,6 @@ fn blocked_plain(block: &CondenseBlock, route: Option<&RouteDecision>) -> String
     } else {
         format!(
             "What is blocked: context condensing on the housekeeping condenser route ({route_text}); why: {why}. The run continues with uncondensed history and stays resumable from the store."
-        )
-    }
-}
-
-fn blocked_reason(block: &CondenseBlock, route: Option<&RouteDecision>) -> String {
-    let route_name = route
-        .map(|route| format!("{}/{}", route.provider.provider.id, route.model.id))
-        .unwrap_or_else(|| "unavailable".to_string());
-    if block.kind == CondenseBlockKind::Billing {
-        format!("context condense blocked: housekeeping route checked first ({route_name})")
-    } else {
-        format!(
-            "context condense blocked: {} on housekeeping route {route_name}",
-            block.kind.as_str()
         )
     }
 }

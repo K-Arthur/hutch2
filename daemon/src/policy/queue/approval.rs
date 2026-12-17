@@ -140,6 +140,7 @@ impl Approval {
             ("requested_at", Json::string(&self.requested_at)),
             ("expires_at", Json::string(&self.expires_at)),
             ("decided_at", Json::from(self.decided_at.clone())),
+            ("decided_by", Json::from(self.decided_by.clone())),
             ("decision", Json::from(self.decision.clone())),
             (
                 "standing_rule_id",

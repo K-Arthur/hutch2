@@ -5,6 +5,7 @@ mod cost;
 mod index;
 mod join;
 pub mod payload;
+mod projections;
 mod read;
 mod record;
 mod replay;
@@ -27,6 +28,7 @@ pub use cost::{
 };
 pub use join::{ApprovalJoin, ReceiptJoin, ToolCallJoin};
 pub use payload::{CostSummary, Money, Receipt};
+pub use projections::{ContextAccounting, RunOrigin, context_accounting_json};
 pub use read::{RunDetail, RunView};
 pub use record::{Direction, EventType, RecordDraft, Source, SourceKind};
 pub use replay::{ReplayReport, replay_s0_4};

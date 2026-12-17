@@ -4,6 +4,7 @@ use crate::json::Json;
 
 use super::cost::{self, Total};
 use super::join::{self, ToolCallJoin};
+use super::projections::{self, ContextAccounting, RunOrigin};
 use super::rollup::run_total;
 
 #[derive(Clone, Debug)]
@@ -24,6 +25,7 @@ pub struct RunView {
     pub pending_approval_id: Option<String>,
     pub event_cursor: u32,
     pub cost: Total,
+    pub origin: Option<RunOrigin>,
 }
 
 impl RunView {
@@ -48,6 +50,13 @@ impl RunView {
             ),
             ("event_cursor", Json::from(self.event_cursor)),
             ("cost", cost::money_json(&self.cost)),
+            (
+                "origin",
+                self.origin
+                    .as_ref()
+                    .map(RunOrigin::to_json)
+                    .unwrap_or(Json::Null),
+            ),
         ])
     }
 }
@@ -59,6 +68,7 @@ pub struct RunDetail {
     pub unmapped: Vec<Json>,
     pub tool_calls: Vec<ToolCallJoin>,
     pub next_cursor: Option<u32>,
+    pub context_accounting: Option<ContextAccounting>,
 }
 
 impl RunDetail {
@@ -75,6 +85,10 @@ impl RunDetail {
                 Json::Array(self.tool_calls.iter().map(ToolCallJoin::to_json).collect()),
             ),
             ("next_cursor", Json::from(self.next_cursor)),
+            (
+                "context_accounting",
+                projections::context_accounting_json(self.context_accounting.as_ref()),
+            ),
         ])
     }
 }
@@ -122,6 +136,7 @@ pub fn project_run(records: &[Json], run_id: &str) -> Option<RunDetail> {
         unmapped,
         tool_calls,
         next_cursor: None,
+        context_accounting: projections::context_accounting(records, run_id),
     })
 }
 
@@ -232,34 +247,9 @@ fn view_from_start(records: &[Json], start: &Json) -> Option<RunView> {
         .unwrap_or_default()
         .to_string();
     let scan = scan_run(records, &run_id);
-    let pending_approval_id = scan
-        .requested
-        .iter()
-        .rev()
-        .find(|(_, approval_id)| {
-            !scan.decided.contains(approval_id) && !scan.resolved.contains(approval_id)
-        })
-        .map(|(_, approval_id)| approval_id.clone());
-    let (state, terminal, stop_reason, ended_at) = match &scan.ended {
-        Some((stop_reason, source, ended_at)) => (
-            terminal_state(stop_reason, source),
-            true,
-            Some(stop_reason.clone()),
-            Some(ended_at.clone()),
-        ),
-        None => (
-            if pending_approval_id.is_some() {
-                "waiting_approval"
-            } else if session_id.is_some() {
-                "running"
-            } else {
-                "starting"
-            },
-            false,
-            None,
-            None,
-        ),
-    };
+    let pending_approval_id = pending_approval_id(&scan);
+    let (state, terminal, stop_reason, ended_at) = run_state(&scan, session_id.as_deref());
+    let origin = projections::run_origin(records, &run_id, start);
     Some(RunView {
         run_id: run_id.clone(),
         session_id: session_id.clone(),
@@ -277,7 +267,40 @@ fn view_from_start(records: &[Json], start: &Json) -> Option<RunView> {
         pending_approval_id,
         event_cursor: scan.event_cursor,
         cost: run_total(records, &run_id),
+        origin,
     })
+}
+
+fn pending_approval_id(scan: &RunScan) -> Option<String> {
+    scan.requested
+        .iter()
+        .rev()
+        .find(|(_, approval_id)| {
+            !scan.decided.contains(approval_id) && !scan.resolved.contains(approval_id)
+        })
+        .map(|(_, approval_id)| approval_id.clone())
+}
+
+fn run_state(
+    scan: &RunScan,
+    session_id: Option<&str>,
+) -> (&'static str, bool, Option<String>, Option<String>) {
+    if let Some((stop_reason, source, ended_at)) = &scan.ended {
+        return (
+            terminal_state(stop_reason, source),
+            true,
+            Some(stop_reason.clone()),
+            Some(ended_at.clone()),
+        );
+    }
+    let state = if pending_approval_id(scan).is_some() {
+        "waiting_approval"
+    } else if session_id.is_some() {
+        "running"
+    } else {
+        "starting"
+    };
+    (state, false, None, None)
 }
 
 fn terminal_state(stop_reason: &str, source_ref: &str) -> &'static str {

@@ -9,5 +9,7 @@ mod expiry;
 mod harness;
 mod harness_support;
 mod pairing;
+mod pairing_events;
 mod private;
 mod routes;
+mod run_detail;

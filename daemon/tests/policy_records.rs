@@ -110,7 +110,7 @@ fn policy_decisions_and_park_fields_are_first_class() {
         .expect("policy decision record");
     assert_eq!(
         policy.get("schema_version").and_then(Json::as_str),
-        Some("1.2.0")
+        Some("1.3.0")
     );
     let payload = policy.get("payload").expect("payload");
     assert_eq!(
@@ -130,7 +130,7 @@ fn policy_decisions_and_park_fields_are_first_class() {
         .expect("approval requested");
     assert_eq!(
         request.get("schema_version").and_then(Json::as_str),
-        Some("1.2.0")
+        Some("1.3.0")
     );
     let payload = request.get("payload").expect("payload");
     assert_eq!(

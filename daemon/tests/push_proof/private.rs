@@ -39,10 +39,33 @@ fn create_private_pending(harness: &Harness) -> (String, String) {
 
 fn assert_store_empty(harness: &Harness) {
     let records = harness.store().records().expect("records");
+    let unexpected: Vec<&Json> = records
+        .iter()
+        .filter(|record| record.get("type").and_then(Json::as_str) != Some("pairing"))
+        .collect();
     assert!(
-        records.is_empty(),
-        "a private run wrote a transcript record: {records:?}"
+        unexpected.is_empty(),
+        "a private run wrote a transcript record: {unexpected:?}"
     );
+    let pairing = records
+        .iter()
+        .filter(|record| record.get("type").and_then(Json::as_str) == Some("pairing"))
+        .count();
+    assert_eq!(
+        pairing, 2,
+        "only the setup pairing events belong in the store"
+    );
+    let serialized = Json::Array(records).to_string();
+    for marker in [
+        "PRIVATE-PROMPT-SECRET",
+        "context.condense",
+        "fake-device-token-0001",
+    ] {
+        assert!(
+            !serialized.contains(marker),
+            "private store leaked {marker}"
+        );
+    }
 }
 
 fn assert_private_finished_clean(harness: &Harness, run_id: &str) {

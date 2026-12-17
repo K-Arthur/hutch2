@@ -25,11 +25,25 @@ fn signed_approve_and_deny_apply_and_record_phone_origin() {
         decided.get("state").and_then(Json::as_str),
         Some("approved")
     );
+    assert_eq!(
+        decided.get("decided_by").and_then(Json::as_str),
+        Some("phone")
+    );
     harness.wait_for_run_state(&run_id, "completed");
     let deny_id = pending_proof(&harness, "pair-proof-key-0001");
+    let pending = harness.get_ok(&format!("/v1/approvals/{deny_id}"));
+    assert_eq!(
+        pending.get("decided_by"),
+        Some(&Json::Null),
+        "a pending approval should expose a null decided_by"
+    );
     let (status, denied) = harness.decide(&deny_id, "pair-deny-key-0001", "deny", true);
     assert_eq!(status, 200, "{denied}");
     assert_eq!(denied.get("state").and_then(Json::as_str), Some("denied"));
+    assert_eq!(
+        denied.get("decided_by").and_then(Json::as_str),
+        Some("phone")
+    );
     let records = harness.store().records().expect("records");
     let decisions: Vec<_> = records
         .iter()

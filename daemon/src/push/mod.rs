@@ -13,6 +13,7 @@ mod fcm;
 mod hex;
 mod notice;
 mod pairing;
+mod pairing_events;
 mod registry;
 mod registry_file;
 mod service;
@@ -27,6 +28,7 @@ pub use pairing::{
     PAIRING_TTL_SECONDS, PairingError, PairingSessionView, PairingSessions, parse_qr_payload,
     qr_payload, qr_svg,
 };
+pub use pairing_events::{record_device_removed, record_paired, record_session_created};
 pub use registry::{Device, DeviceError};
 pub use service::PushService;
 pub use signing::{

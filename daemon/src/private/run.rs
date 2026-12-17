@@ -69,6 +69,7 @@ pub fn view(run: &PrivateRun, total: Total, pending: Option<String>) -> RunView 
         pending_approval_id: pending,
         event_cursor: cursor,
         cost: total,
+        origin: None,
     }
 }
 
@@ -86,12 +87,13 @@ pub fn detail(run: &PrivateRun, total: Total, pending: Option<String>) -> RunDet
         unmapped,
         tool_calls: Vec::new(),
         next_cursor,
+        context_accounting: None,
     }
 }
 
 pub fn event_record(run_id: &str, seq: u64, message: &Json) -> Json {
     Json::object(vec![
-        ("schema_version", Json::string("1.2.0")),
+        ("schema_version", Json::string("1.3.0")),
         ("store_seq", Json::from(seq)),
         ("run_id", Json::string(run_id)),
         ("run_seq", Json::from(seq)),

@@ -19,6 +19,8 @@ pub enum EventType {
     RoutingFallback,
     RoutingFallbackServed,
     CacheMeasurement,
+    ContextCondense,
+    Pairing,
 }
 
 impl EventType {
@@ -41,11 +43,13 @@ impl EventType {
             Self::RoutingFallback => "routing.fallback",
             Self::RoutingFallbackServed => "routing.fallback_served",
             Self::CacheMeasurement => "cache.measurement",
+            Self::ContextCondense => "context.condense",
+            Self::Pairing => "pairing",
         }
     }
 
     pub fn is_store_scoped(self) -> bool {
-        self == Self::StandingRule
+        matches!(self, Self::StandingRule | Self::Pairing)
     }
 }
 
@@ -177,7 +181,7 @@ impl RecordDraft {
     ) -> Json {
         let mut entries = vec![
             ("event_id", Json::string(event_id)),
-            ("schema_version", Json::string("1.2.0")),
+            ("schema_version", Json::string("1.3.0")),
             ("store_seq", Json::from(store_seq)),
         ];
         if let Some(run_id) = &self.run_id {

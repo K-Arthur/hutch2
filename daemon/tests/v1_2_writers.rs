@@ -114,7 +114,7 @@ fn assert_legacy_rules_not_migrated() {
     let records = store.records().expect("records");
     let stored = rule_events_of(&records, "created");
     assert_eq!(stored.len(), 1);
-    assert_eq!(text(stored[0], "schema_version"), "1.2.0");
+    assert_eq!(text(stored[0], "schema_version"), "1.3.0");
     assert!(stored[0].get("run_id").is_none() && stored[0].get("run_seq").is_none());
     assert_eq!(text(payload(stored[0]), "rule_id"), created.id);
     assert_eq!(text(payload(stored[0]), "actor"), "client");
@@ -160,7 +160,7 @@ fn drive_rule_lifecycle(harness: &Harness) -> (String, String) {
 
 fn assert_created_and_edited_events(events: &[Json], run_one: &str) {
     for record in events {
-        assert_eq!(text(record, "schema_version"), "1.2.0");
+        assert_eq!(text(record, "schema_version"), "1.3.0");
     }
     let created = rule_events_of(events, "created");
     assert_eq!(created.len(), 1);
@@ -295,7 +295,7 @@ fn assert_typed_records(detail: &RunDetail) {
         "cache.measurement",
     ] {
         let record = event_of_type(detail, kind);
-        assert_eq!(text(record, "schema_version"), "1.2.0");
+        assert_eq!(text(record, "schema_version"), "1.3.0");
         assert_eq!(text(nested(record, &["source"]), "ref"), "hutch:router");
         assert!(
             payload(record).get("event").is_none(),

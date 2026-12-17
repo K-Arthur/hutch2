@@ -51,23 +51,68 @@ fn assert_one_condense_event(fixture: &Fixture) {
     let records = fixture.store.records().expect("records");
     let events = condense_records(&records);
     assert_eq!(events.len(), 1, "exactly one condense event per span");
-    assert_condense_shape(events[0].get("raw").expect("raw"));
+    assert_eq!(
+        events[0].get("schema_version").and_then(Json::as_str),
+        Some("1.3.0")
+    );
+    assert_condense_shape(events[0].get("payload").expect("payload"));
     assert_budget_ticks(&records);
     let detail = fixture.store.run("run-l2").expect("detail").expect("run");
-    assert!(detail.unmapped.iter().any(|record| {
-        record
-            .get("raw")
-            .and_then(|raw| raw.get("event"))
-            .and_then(Json::as_str)
-            == Some("context.condense")
+    assert!(detail.events.iter().any(|record| {
+        record.get("type").and_then(Json::as_str) == Some("context.condense")
+            && record
+                .get("payload")
+                .and_then(|payload| payload.get("event"))
+                .and_then(Json::as_str)
+                == Some("context.condense")
     }));
+    assert_context_accounting(&detail);
 }
 
 fn condense_records(records: &[Json]) -> Vec<&Json> {
     records
         .iter()
-        .filter(|record| record.get("source").and_then(Json::as_str) == Some("hutch:context"))
+        .filter(|record| record.get("type").and_then(Json::as_str) == Some("context.condense"))
         .collect()
+}
+
+fn assert_context_accounting(detail: &hutch_daemon::store::RunDetail) {
+    let json = detail.to_json();
+    let accounting = json
+        .get("context_accounting")
+        .expect("context_accounting field");
+    let original = accounting
+        .get("original_tokens")
+        .and_then(Json::as_u64)
+        .expect("original_tokens");
+    assert!(original > 0);
+    assert!(
+        accounting
+            .get("layer_one_tokens")
+            .and_then(Json::as_u64)
+            .is_some()
+    );
+    let after = accounting
+        .get("after_tokens")
+        .and_then(Json::as_u64)
+        .expect("after_tokens");
+    assert!(after < original);
+    assert_eq!(
+        accounting.get("context_length").and_then(Json::as_u64),
+        Some(200)
+    );
+    assert_eq!(
+        accounting.get("threshold_tokens").and_then(Json::as_u64),
+        Some(140)
+    );
+    assert_eq!(
+        accounting.get("condense_count").and_then(Json::as_u64),
+        Some(1)
+    );
+    assert_eq!(
+        accounting.get("blocked").and_then(Json::as_bool),
+        Some(false)
+    );
 }
 
 fn assert_condense_shape(raw: &Json) {

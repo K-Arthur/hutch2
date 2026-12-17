@@ -50,10 +50,7 @@ pub(super) fn context_records(store: &hutch_daemon::store::Store) -> Vec<Json> {
         .records()
         .expect("records")
         .into_iter()
-        .filter(|record| {
-            record.get("record_kind").and_then(Json::as_str) == Some("unmapped")
-                && record.get("source").and_then(Json::as_str) == Some("hutch:context")
-        })
+        .filter(|record| record.get("type").and_then(Json::as_str) == Some("context.condense"))
         .collect()
 }
 
@@ -62,8 +59,8 @@ fn blocked_events(store: &hutch_daemon::store::Store) -> Vec<Json> {
         .into_iter()
         .filter(|record| {
             record
-                .get("raw")
-                .and_then(|raw| raw.get("event"))
+                .get("payload")
+                .and_then(|payload| payload.get("event"))
                 .and_then(Json::as_str)
                 == Some("context.condense.blocked")
         })
@@ -102,12 +99,12 @@ fn oversized_span_condenses_in_chunks_under_the_hard_request_cap() {
         .iter()
         .find(|record| {
             record
-                .get("raw")
-                .and_then(|raw| raw.get("event"))
+                .get("payload")
+                .and_then(|payload| payload.get("event"))
                 .and_then(Json::as_str)
                 == Some("context.condense")
         })
-        .and_then(|record| record.get("raw"))
+        .and_then(|record| record.get("payload"))
         .expect("condense event");
     assert_eq!(
         raw.get("chunks").and_then(Json::as_u64),
@@ -133,6 +130,16 @@ fn budget_refusal_degrades_plainly_and_stops_condensing() {
     let blocked = blocked_events(&fixture.store);
     assert_eq!(blocked.len(), 1);
     assert_blocked_shape(&blocked[0], "run_budget");
+    let detail = fixture
+        .store
+        .run("run-budget")
+        .expect("detail")
+        .expect("run");
+    assert_eq!(
+        detail.to_json().get("context_accounting"),
+        Some(&Json::Null),
+        "a blocked-only run must not invent accounting numbers"
+    );
     let again = post_proxy(&fixture, &body);
     assert_eq!(again.0, 200, "{}", again.1);
     assert!(upstream_requests(&fixture.server, true).is_empty());
@@ -153,7 +160,19 @@ fn hard_cap_refusal_degrades_plainly() {
 }
 
 fn assert_blocked_shape(record: &Json, kind: &str) {
-    let raw = record.get("raw").expect("raw");
+    assert_eq!(
+        record.get("schema_version").and_then(Json::as_str),
+        Some("1.3.0")
+    );
+    assert_eq!(
+        record.get("type").and_then(Json::as_str),
+        Some("context.condense")
+    );
+    let raw = record.get("payload").expect("payload");
+    assert_eq!(
+        raw.get("event").and_then(Json::as_str),
+        Some("context.condense.blocked")
+    );
     assert_eq!(raw.get("blocked").and_then(Json::as_bool), Some(true));
     assert_eq!(raw.get("resumable").and_then(Json::as_bool), Some(true));
     assert_eq!(raw.get("kind").and_then(Json::as_str), Some(kind));
@@ -196,7 +215,7 @@ fn billing_fixture(name: &str) -> Fixture {
 }
 
 fn assert_billing_record(record: &Json) {
-    let raw = record.get("raw").expect("raw");
+    let raw = record.get("payload").expect("payload");
     assert_eq!(
         raw.get("kind").and_then(Json::as_str),
         Some("provider_billing")
@@ -227,11 +246,8 @@ fn assert_billing_record(record: &Json) {
         plain.contains("provider test and model cheap-model"),
         "{plain}"
     );
-    let reason = record.get("reason").and_then(Json::as_str).unwrap_or("");
-    assert!(
-        reason.contains("housekeeping route checked first"),
-        "{reason}"
-    );
+    let what = raw.get("why").and_then(Json::as_str).expect("why");
+    assert!(what.contains("billing"), "{what}");
 }
 
 #[test]
