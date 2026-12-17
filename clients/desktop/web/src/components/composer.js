@@ -3,6 +3,7 @@ import { HutchElement, define, escapeHtml, makeSheet } from "./base.js";
 const styles = `
   :host { display: block; width: 100%; max-width: var(--chat-column); min-width: 0; }
   .composer {
+    position: relative;
     display: grid;
     gap: var(--space-10);
     min-height: var(--composer-height);
@@ -67,6 +68,27 @@ const styles = `
     border: var(--border-width) solid var(--color-line-strong);
   }
   .send:hover { filter: brightness(1.08); }
+  .send-tip {
+    position: absolute;
+    right: var(--space-14);
+    bottom: calc(100% + var(--space-8));
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-10);
+    padding: var(--space-6) var(--space-10);
+    border-radius: var(--radius-8);
+    background: var(--color-text-primary);
+    color: var(--color-surface-ground);
+    font: var(--font-meta-strong);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .send-tip-key { font: var(--font-mono-meta); }
+  .composer[data-stop="true"] .send-tip,
+  .send:hover + .send-tip,
+  .send:focus-visible + .send-tip { opacity: 1; }
   .send:disabled, .menu-btn:disabled, .icon-btn:disabled, .cap-btn:disabled { opacity: 0.45; cursor: default; }
   .send:disabled:hover { filter: none; }
   textarea:disabled { color: var(--color-text-tertiary); cursor: default; }
@@ -250,6 +272,8 @@ class HutchComposer extends HutchElement {
     const stateLabel = this.getAttribute("state-label") || "";
     const isPrivate = this.hasAttribute("private");
     const isRunning = this.hasAttribute("running");
+    const stopMode = isRunning && !(this.shadowRoot.querySelector("textarea")?.value || this.draftValue || "").trim();
+    const stopKey = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘." : "Ctrl+.";
     const placeholder =
       this.getAttribute("placeholder") ||
       (isPrivate
@@ -262,7 +286,7 @@ class HutchComposer extends HutchElement {
     const hide = isPrivate ? " private-hide" : "";
     const localMode = mode.toLowerCase().includes("local") || mode.toLowerCase().includes("offline");
     this.shadowRoot.innerHTML = `
-      <form class="composer${isPrivate ? " is-private" : ""}" aria-label="Composer">
+      <form class="composer${isPrivate ? " is-private" : ""}" aria-label="Composer"${stopMode ? ' data-stop="true"' : ""}>
         <slot></slot>
         <label class="sr-only" for="composer-input">${label}</label>
         <textarea id="composer-input" rows="1" placeholder="${escapeHtml(placeholder)}"
@@ -285,9 +309,10 @@ class HutchComposer extends HutchElement {
           <span class="spacer"></span>
           <button class="cap-btn" type="button" data-composer-action="cap" id="composer-cap" ${off}>${escapeHtml(cap)}</button>
           <button class="icon-btn${hide}" type="button" data-composer-action="talk" aria-label="Talk with Hutch" ${off}><hutch-icon name="mic" size="sm"></hutch-icon></button>
-          <button class="send${isRunning ? " is-stop" : ""}" type="button" aria-label="${isRunning ? "Stop writing" : isPrivate ? "Send private message" : "Send message"}" aria-describedby="composer-cap" ${off}>
+          <button class="send${isRunning ? " is-stop" : ""}" type="button" aria-label="${isRunning ? "Stop writing" : isPrivate ? "Send private message" : "Send message"}" aria-describedby="composer-cap composer-send-tip" ${off}>
             <hutch-icon name="${isRunning ? "pause" : "arrowUp"}" size="sm"></hutch-icon>
           </button>
+          <span class="send-tip" id="composer-send-tip" role="tooltip">Stop writing <span class="send-tip-key">${escapeHtml(stopKey)}</span></span>
         </div>
         <p role="status" aria-live="polite" class="sr-only"></p>
       </form>`;
