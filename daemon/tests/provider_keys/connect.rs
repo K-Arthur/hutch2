@@ -77,6 +77,7 @@ fn xai_connects_with_the_newest_priced_tool_model_and_rate_sheet_prices() {
         header(&listed[0], "authorization"),
         Some("Bearer xai-secret-key-1")
     );
+    assert!(header(&listed[0], "user-agent").is_some_and(|value| value.starts_with("Hutch/")));
     let chat = net.sent_to("api.x.ai/v1/chat/completions");
     assert!(header(&chat[0], "user-agent").is_some_and(|value| value.starts_with("Hutch/")));
     let text = std::fs::read_to_string(connected.dir.app_data().join("providers/xai.json"))
@@ -118,6 +119,12 @@ fn opencode_go_prices_from_its_own_models_list_and_sends_a_session() {
     let outcome = connected.result.expect("connected");
     assert_eq!(outcome.model.as_deref(), Some("kimi-k3"));
     assert!(net.sent_to("models.dev").is_empty());
+    let listed = net.sent_to("opencode.ai/inference/go/v1/models");
+    assert!(header(&listed[0], "user-agent").is_some_and(|value| value.starts_with("Hutch/")));
+    assert_eq!(
+        header(&listed[0], "x-opencode-session"),
+        Some("ses_hutch_setup_opencode_go")
+    );
     let model = model_record(&connected.dir.app_data(), "opencode-go");
     assert_eq!(
         model

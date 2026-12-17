@@ -87,7 +87,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
     return `<a class="settings-subnav-link" href="#/settings/${t.id}"${cur}>${escapeHtml(t.label)}</a>`;
   }).join("")}</nav>`;
 
-  const connectionsBody = `${renderProviders(settings, ui)}
+  const connectionsBody = `${renderProviders(settings, ui, extras.modelsCatalog)}
     <hutch-panel>
       <span slot="header" class="panel-title">Tools, skills & specialist servers</span>
       <div class="setting-row">

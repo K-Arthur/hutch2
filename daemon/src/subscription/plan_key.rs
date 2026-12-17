@@ -60,7 +60,7 @@ pub fn provider(id: &str) -> Option<PlanProvider> {
 }
 
 pub fn credential_ref(provider: &PlanProvider) -> String {
-    format!("keychain:hutch/{}", provider.id)
+    crate::setup::catalog::key_ref_for(provider.id)
 }
 
 fn record_path(app_data: &Path, provider: &PlanProvider) -> PathBuf {
@@ -100,14 +100,13 @@ pub fn status(
     })
 }
 
-/// Checks the key against the plan, then keeps it. A key that fails is
-/// never stored, and an earlier working key stays in place.
-pub fn connect(
-    app_data: &Path,
+/// Validates a key against the plan without storing it. A key that fails is
+/// never kept, and an earlier working key stays in place.
+pub fn verify(
     deps: &Deps,
     provider: &PlanProvider,
     raw_key: &str,
-) -> Result<Vec<String>, SetupError> {
+) -> Result<(String, Vec<String>), SetupError> {
     let key = validate_key(raw_key)?;
     if let Some(path) = provider.usage_path {
         let response = send(deps, provider, "GET", path, &key, None)?;
@@ -116,8 +115,18 @@ pub fn connect(
         }
     }
     let models = models(deps, provider, &key)?;
+    Ok((key, models))
+}
+
+/// Stores a validated plan key and records the connection.
+pub fn keep(
+    app_data: &Path,
+    deps: &Deps,
+    provider: &PlanProvider,
+    key: &str,
+) -> Result<(), SetupError> {
     deps.credentials
-        .store(&credential_ref(provider), &key)
+        .store(&credential_ref(provider), key)
         .map_err(|error| SetupError::unavailable("keychain_unavailable", error))?;
     let record = Json::object(vec![
         ("provider", Json::string(provider.id)),
@@ -125,7 +134,19 @@ pub fn connect(
         ("key_ref", Json::string(credential_ref(provider))),
         ("connected_at", Json::from(store::now())),
     ]);
-    save_record(app_data, provider, &record)?;
+    save_record(app_data, provider, &record)
+}
+
+/// Checks the key against the plan, then keeps it. A key that fails is
+/// never stored, and an earlier working key stays in place.
+pub fn connect(
+    app_data: &Path,
+    deps: &Deps,
+    provider: &PlanProvider,
+    raw_key: &str,
+) -> Result<Vec<String>, SetupError> {
+    let (key, models) = verify(deps, provider, raw_key)?;
+    keep(app_data, deps, provider, &key)?;
     Ok(models)
 }
 

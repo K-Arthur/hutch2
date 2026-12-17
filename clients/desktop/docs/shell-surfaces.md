@@ -256,8 +256,11 @@ That omission is Lane A friction.
 
 The local path detects Ollama and LM Studio, and reads an Ollama registry
 manifest to state a model's size before any download. The download control is
-the Ollama CLI. The subscription path is shown and states plainly that S1.7 has
-no subscription sign-in exchange; it is not reported as connected. The check
+the Ollama CLI. The subscription path lists the daemon plans: OpenCode Go and
+Command Code open the key path with that plan provider chosen and prove it
+with a real test call; ChatGPT is marked as unable to run tasks yet and Claude
+as not allowed. Settings > Connections also reads `/v1/setup/subscriptions`
+and shows each plan's live status beside the provider rows. The check
 connects a fixture Ollama-compatible endpoint through the real router; it does
 not perform a real model download or run a real local model. The size check
 reads the real Ollama registry.

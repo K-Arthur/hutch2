@@ -134,3 +134,24 @@ fn a_command_code_key_without_api_access_is_refused() {
     assert_eq!(call.header("x-opencode-session"), None);
     assert!(world.credentials.contains_secret(GOOD));
 }
+
+#[test]
+fn verifying_a_plan_key_does_not_store_it_until_keep() {
+    let server = plans();
+    let world = world("plan-verify", &server);
+    let provider = plan_key::provider("opencode-go").expect("opencode");
+    let (key, models) = plan_key::verify(&world.deps, &provider, GOOD).expect("verify");
+    assert_eq!(key, GOOD);
+    assert_eq!(models, vec!["kimi-test".to_string()]);
+    assert!(!world.credentials.contains_secret(GOOD));
+    plan_key::keep(&world.app_data(), &world.deps, &provider, &key).expect("keep");
+    assert!(world.credentials.contains_secret(GOOD));
+    assert_eq!(
+        plan_key::credential_ref(&provider),
+        hutch_daemon::setup::catalog::key_ref_for("opencode-go")
+    );
+    let record = std::fs::read_to_string(world.app_data().join("subscriptions/opencode-go.json"))
+        .expect("record");
+    assert!(record.contains(&plan_key::credential_ref(&provider)));
+    assert!(!record.contains(GOOD));
+}

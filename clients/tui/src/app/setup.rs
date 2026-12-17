@@ -1,4 +1,4 @@
-use super::{App, SETUP_LOCALS, SETUP_PROVIDERS};
+use super::{App, SETUP_LOCALS, SETUP_PROVIDERS, SetupMode};
 
 impl App {
     pub fn provider_connected(&self) -> bool {
@@ -39,6 +39,19 @@ impl App {
 
     pub fn cycle_setup_provider(&mut self) {
         self.setup_provider_index = (self.setup_provider_index + 1) % SETUP_PROVIDERS.len();
+    }
+
+    /// Opens the key field on the first plan-key provider, so the two plans
+    /// that have no browser sign-in are reachable without cycling from the top.
+    pub fn begin_plan_key_setup(&mut self) {
+        if let Some(index) = SETUP_PROVIDERS
+            .iter()
+            .position(|(id, _)| *id == "opencode-go")
+        {
+            self.setup_provider_index = index;
+        }
+        self.setup_mode = SetupMode::ProviderKey;
+        self.setup_input.clear();
     }
 
     pub fn setup_local(&self) -> (&'static str, &'static str) {

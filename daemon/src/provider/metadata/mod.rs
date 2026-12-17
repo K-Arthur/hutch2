@@ -113,10 +113,13 @@ pub(crate) fn get_json(
     secret: Option<&str>,
     url: &str,
 ) -> Result<Json, String> {
+    let mut headers = auth_headers(provider, secret);
+    let session = format!("setup-{}", provider.id);
+    headers.extend(super::directory::request_headers(provider, &session));
     let response = transport.send(&HttpRequest {
         method: "GET".to_string(),
         url: url.to_string(),
-        headers: auth_headers(provider, secret),
+        headers,
         body: None,
     })?;
     if !(200..300).contains(&response.status) {

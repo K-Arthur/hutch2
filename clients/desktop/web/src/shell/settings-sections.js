@@ -1,4 +1,5 @@
 import { escapeHtml } from "./util.js";
+import { renderSubscriptions } from "./settings-subscriptions.js";
 import {
   BATCHING_STATEMENT,
   BARRED_CLASSES,
@@ -118,7 +119,7 @@ function testOutcome(result) {
   }. The key reference stayed ${escapeHtml(result.key_ref || "the keychain")}; no key material is shown.</p>`;
 }
 
-export function renderProviders(settings, ui) {
+export function renderProviders(settings, ui, catalog = null) {
   const providers = Array.isArray(settings?.providers) ? settings.providers : [];
   const notice = ui.notices?.providers || "";
   const rows = providers
@@ -166,13 +167,7 @@ export function renderProviders(settings, ui) {
         ? `<p class="settings-status error" role="alert">${escapeHtml(settings.error)}</p>`
         : `<div class="settings-provider-list">${rows || `<p class="settings-hint">No providers are configured yet.</p>`}</div>`
     }
-    <div class="settings-subscription" data-subscription-honest>
-      <div>
-        <strong>Subscription connect (Claude / ChatGPT)</strong>
-        <span class="settings-hint">Not available in this build. Needs a daemon route. Nothing is shown as connected without a real test call.</span>
-      </div>
-      <hutch-badge state="idle" label="Needs a daemon route"></hutch-badge>
-    </div>
+    ${renderSubscriptions(catalog, providers)}
   </hutch-panel>`;
 }
 

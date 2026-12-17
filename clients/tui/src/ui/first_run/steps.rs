@@ -188,8 +188,8 @@ fn local_lines(app: &App, max_w: usize, compact: bool) -> Vec<Line> {
 fn option_lines(app: &App, max_w: usize) -> Vec<Line> {
     let mut lines = Vec::new();
     for option in [
-        "    a  paste a provider key",
-        "    b  sign in with a subscription \u{2014} no exchange in this build",
+        "    a  paste a provider key (fourteen providers, OpenCode Go and Command Code included)",
+        "    b  sign in with OpenCode Go or Command Code plan key",
         "    c  use a local model (Ollama or LM Studio)",
     ] {
         push_wrapped(&mut lines, option, Style::new().fg(Role::Secondary), max_w);

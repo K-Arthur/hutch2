@@ -16,6 +16,7 @@ pub const BOT_SETTINGS: &[KeyEntry] = &[
 pub const FIRST_RUN: &[KeyEntry] = &[
     entry("s / enter", "start daemon when stopped"),
     entry("a", "paste a provider key"),
+    entry("b", "paste an OpenCode Go or Command Code plan key"),
     entry("c", "probe a local Ollama/LM Studio model"),
     entry("w", "choose workspace folder"),
     entry("enter", "save assistant name"),

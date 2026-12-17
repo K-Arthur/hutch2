@@ -114,6 +114,7 @@ exists. Each key works only while its step is still open.
 |---|---|
 | s or enter | Start the daemon, when it is not running |
 | a | Paste a provider key; tab cycles the fourteen providers, enter connects |
+| b | Paste an OpenCode Go or Command Code plan key; tab switches between the plan providers, enter connects |
 | c | Look for a local model; tab cycles the local servers, 1 to 9 picks a model |
 | w | Type the workspace folder path, enter saves it |
 | enter | Save the assistant's name once the model and workspace are set |

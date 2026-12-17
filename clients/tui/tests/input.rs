@@ -165,6 +165,24 @@ fn first_run_pastes_a_masked_key_and_switches_provider() {
 }
 
 #[test]
+fn first_run_plan_key_shortcut_starts_on_opencode_go_and_tab_reaches_commandcode() {
+    let (mut app, _rx) = test_app();
+    app.screen = Screen::FirstRun;
+    app.main_bot = Some(BotView {
+        id: "default".into(),
+        configured: false,
+        name: "Hutch".into(),
+        ..Default::default()
+    });
+    app.setup = Some(SetupView::default());
+    app.handle_input(InputEvent::Key(key(KeyCode::Char('b'))));
+    assert_eq!(app.setup_mode, SetupMode::ProviderKey);
+    assert_eq!(app.setup_provider().0, "opencode-go");
+    app.handle_input(InputEvent::Key(key(KeyCode::Tab)));
+    assert_eq!(app.setup_provider().0, "commandcode");
+}
+
+#[test]
 fn first_run_sets_a_workspace_and_scans_local_models() {
     let (mut app, rx) = test_app();
     app.screen = Screen::FirstRun;
