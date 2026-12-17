@@ -75,6 +75,56 @@ pub fn remove(reference: &str) -> Result<bool, String> {
     })
 }
 
+pub fn store_secret(reference: &str, label: &str, secret: &str) -> Result<(), String> {
+    let parsed = parse(reference)?;
+    let secret = secret.trim();
+    if secret.is_empty() {
+        return Err("The credential must not be empty.".to_string());
+    }
+    if !cfg!(target_os = "linux") {
+        return Err(
+            "Storing channel credentials uses the Linux Secret Service in this build.".to_string(),
+        );
+    }
+    let mut command = Command::new("secret-tool");
+    command.args([
+        "store",
+        &format!("--label={label}"),
+        "service",
+        parsed.service.as_str(),
+        "provider",
+        parsed.provider.as_str(),
+    ]);
+    if let Some(bot) = parsed.bot.as_deref() {
+        command.args(["bot", bot]);
+    }
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("secret-tool store failed: {error}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        use std::io::Write;
+        stdin
+            .write_all(secret.as_bytes())
+            .map_err(|error| format!("secret-tool input failed: {error}"))?;
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|error| format!("secret-tool wait failed: {error}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    Err(if detail.is_empty() {
+        format!("the OS keychain could not store {reference}")
+    } else {
+        format!("the OS keychain could not store {reference}: {detail}")
+    })
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Reference {
     service: String,

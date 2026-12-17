@@ -8,16 +8,10 @@ import {
   rollupKind,
   rollupNote,
   rollupText,
+  shortUsd,
   signedUsd,
   usd,
 } from "../spend-model.js";
-import {
-  EXACT_RECONCILIATION_FIXTURES,
-  FIXTURE_NOTE,
-  FIXTURE_NOW,
-  KEY_LIMIT_FIXTURES,
-  RECONCILIATION_FIXTURES,
-} from "../spend-fixtures.js";
 import { compareProviderUsage } from "../spend-reconcile.js";
 
 function short(text, limit = 96) {
@@ -76,6 +70,52 @@ function groupList(scope, groups, emptyMessage) {
 
 function panel(title, body, extra = "") {
   return `<hutch-panel>${extra}<span slot="header" class="panel-title">${escapeHtml(title)}</span>${body}</hutch-panel>`;
+}
+
+
+function renderTodaySummary(spend) {
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const day = (Array.isArray(spend?.days) ? spend.days : []).find((d) =>
+    String(d.scope_id || "").startsWith(todayKey),
+  );
+  const cap = spend?.caps?.available === true ? spend?.caps?.caps?.per_day_usd : null;
+  const known = day && day.pricing_available === true && day.spent_usd !== null && day.spent_usd !== undefined;
+  const todayText = !day || Number(day.cost_records || 0) === 0
+    ? "No spend today"
+    : known
+      ? shortUsd(day.spent_usd)
+      : "Unknown";
+  const pct = known && cap ? Math.min(100, Math.round((Number(day.spent_usd) / Number(cap)) * 100)) : 0;
+  const headline = cap !== null && cap !== undefined
+    ? `${todayText} of your ${shortUsd(cap)} daily cap`
+    : `${todayText} · No daily cap set`;
+  return panel(
+    "Today",
+    `<div class="spend-today-wrap">
+      <div class="spend-today-head">
+        <strong data-spend-today>${escapeHtml(headline)}</strong>
+        ${known && cap ? `<span class="spend-cap-pct">${pct}%</span>` : ""}
+      </div>
+      ${known && cap ? `<div class="spend-cap-bar" role="img" aria-label="${pct}% of daily cap used"><div class="spend-cap-fill" style="width:${pct}%"></div></div>` : ""}
+    </div>`,
+  );
+}
+
+function renderSevenDayChart(spend) {
+  const days = Array.isArray(spend?.days) ? spend.days.slice(0, 7).slice().reverse() : [];
+  if (!days.length) return "";
+  const values = days.map((d) => (d.pricing_available === true && d.spent_usd !== null ? Number(d.spent_usd) : 0));
+  const maxVal = Math.max(0.0001, ...values);
+  const cols = days.map((d, idx) => {
+    const val = values[idx];
+    const h = Math.max(4, Math.round((val / maxVal) * 100));
+    const label = String(d.scope_id || "").slice(5) || `D${idx + 1}`;
+    return `<div class="spend-day-col" title="${escapeHtml(`${d.scope_id}: ${rollupText(d)}`)}">
+      <div class="spend-day-track"><div class="spend-day-bar" style="height:${h}%"></div></div>
+      <span class="spend-day-label">${escapeHtml(label)}</span>
+    </div>`;
+  }).join("");
+  return panel("Last 7 days", `<div class="spend-days-chart">${cols}</div>`);
 }
 
 function renderTotal(spend) {
@@ -173,18 +213,17 @@ function differenceText(result) {
   return "Not compared";
 }
 
-function reconcileRow(label, result, fixture) {
+function reconcileRow(label, result) {
   const provider =
     result.provider_usd === null || result.provider_usd === undefined
       ? "Not recorded"
       : usd(result.provider_usd);
   return `<div class="spend-reconcile-row" data-reconcile-row data-reconcile-status="${escapeHtml(
     result.status,
-  )}" data-fixture="${fixture ? "true" : "false"}" data-reconcile-id="${escapeHtml(label)}">
+  )}" data-reconcile-id="${escapeHtml(label)}">
     <div class="spend-reconcile-head">
       ${reconcileBadge(result.status)}
       <span class="spend-reconcile-label">${escapeHtml(label)}</span>
-      ${fixture ? `<hutch-badge tone="warning" label="Fixture data"></hutch-badge>` : ""}
     </div>
     <div class="spend-reconcile-fields">
       <div><span>Hutch rollup</span><span data-reconcile-hutch>${escapeHtml(usd(result.hutch_usd))}</span></div>
@@ -209,52 +248,30 @@ function reconcileRow(label, result, fixture) {
 function renderReconciliation(spend) {
   const live = spend?.provider_reconciliation || {
     active: false,
-    reason: "Live OpenRouter usage comparison is not wired in this build. The fixture preview below proves matched, mismatch and pending behaviour only.",
+    reason: "Connect OpenRouter or record a run with provider billing metadata to compare figures.",
   };
   let liveBody;
   if (live.active === true && Array.isArray(live.records) && live.records.length) {
     liveBody = live.records
       .map((record) => {
         const result = compareProviderUsage({ ...record, now: record.now || new Date().toISOString() });
-        return reconcileRow(record.bot_id || record.label || "Bot", result, false);
+        return reconcileRow(record.bot_id || record.label || "Bot", result);
       })
       .join("");
   } else {
     liveBody = `<div class="spend-inactive" data-reconcile-live="inactive">
-      <hutch-badge tone="neutral" label="Not live — fixture-proven only"></hutch-badge>
-      <p>Live comparison: not live. ${escapeHtml(live.reason || "No live provider usage is read.")}</p>
-      <p class="spend-trace-note">Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed. The fixture preview below is labelled fixture data, not live usage.</p>
+      <hutch-badge tone="neutral" label="No comparison yet"></hutch-badge>
+      <p>${escapeHtml(live.reason || "No live provider usage is recorded.")}</p>
+      <p class="spend-trace-note">Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; any mismatch is surfaced directly.</p>
     </div>`;
   }
-  const fixtures = [...RECONCILIATION_FIXTURES, ...EXACT_RECONCILIATION_FIXTURES]
-    .map((fixture) => {
-      const result = compareProviderUsage({ ...fixture.input, now: FIXTURE_NOW });
-      return reconcileRow(fixture.label, result, true);
-    })
-    .join("");
-  const body = `<div class="spend-reconcile-live" data-reconcile-live-section>
-      <h3>Live comparison</h3>
-      ${liveBody}
-    </div>
-    <div class="spend-fixture-preview" data-reconcile-fixtures data-fixture="true" data-fixture-note="${escapeHtml(
-      FIXTURE_NOTE,
-    )}">
-      <div class="spend-fixture-head">
-        <hutch-badge tone="warning" label="Fixture data"></hutch-badge>
-        <h3>Fixture preview — not live provider data</h3>
-      </div>
-      <p class="spend-trace-note">${escapeHtml(FIXTURE_NOTE)}</p>
-      <div class="spend-reconcile-list">${fixtures}</div>
-    </div>`;
-  return panel("OpenRouter reconciliation", body);
+  return panel("OpenRouter reconciliation", `<div class="spend-reconcile-live" data-reconcile-live-section>${liveBody}</div>`);
 }
 
-function keyLimitTable(records, fixture) {
+function keyLimitTable(records) {
   const rows = records
     .map(
-      (record) => `<div class="spend-key-row" data-key-limit-row data-fixture="${
-        fixture ? "true" : "false"
-      }">
+      (record) => `<div class="spend-key-row" data-key-limit-row>
         <span class="spend-key-bot">${escapeHtml(record.bot_id || "unknown")}</span>
         <span class="spend-key-ref">${escapeHtml(record.key_ref || "no key ref")}</span>
         <span>Provider limit ${escapeHtml(usd(record.provider_spend_limit_usd))}</span>
@@ -267,7 +284,7 @@ function keyLimitTable(records, fixture) {
       </div>`,
     )
     .join("");
-  return `<div class="spend-key-list${fixture ? " fixture" : ""}">${rows}</div>`;
+  return `<div class="spend-key-list">${rows}</div>`;
 }
 
 function renderKeyLimits(spend) {
@@ -279,7 +296,7 @@ function renderKeyLimits(spend) {
   const records = Array.isArray(live.records) ? live.records : [];
   let liveBody;
   if (live.active === true && records.length) {
-    liveBody = `${keyLimitTable(records, false)}
+    liveBody = `${keyLimitTable(records)}
       <p class="spend-trace-note">From provider configuration records (${escapeHtml(
         live.source || "/v1/providers/keys",
       )}). A provider-side limit is a configured backstop beside Hutch's caps, not live usage.</p>`;
@@ -290,17 +307,7 @@ function renderKeyLimits(spend) {
       live.reason || "The provider key limits route is unavailable.",
     )}</p>`;
   }
-  const fixtureBody = `<div class="spend-fixture-preview" data-key-limit-fixtures data-fixture="true" data-fixture-note="${escapeHtml(
-    FIXTURE_NOTE,
-  )}">
-    <div class="spend-fixture-head">
-      <hutch-badge tone="warning" label="Fixture data"></hutch-badge>
-      <h3>Fixture key limit — not live</h3>
-    </div>
-    ${keyLimitTable(KEY_LIMIT_FIXTURES, true)}
-    <p class="spend-trace-note">Fixture data — not live. The key reference is visible; the key itself never appears here. Shaped like C4 bot_keys.</p>
-  </div>`;
-  return panel("Provider key limits", `${liveBody}${fixtureBody}`);
+  return panel("Provider key limits", liveBody);
 }
 
 export function renderSpend(spend, error = "") {
@@ -313,17 +320,19 @@ export function renderSpend(spend, error = "") {
     : "";
   const header = pageHeader(
     "Spend",
-    "Spend by bot, provider, day and run from GET /v1/spend, including private cost ticks. No figure is estimated; unknown cost is never zero.",
+    "Today, by assistant and service, with limits. Every figure is computed by Hutch from the transcript store; unknown cost is never zero.",
     `<a class="row-action" href="#/runs">Receipts</a>`,
   );
   const views = available
-    ? `${renderTotal(spend)}
+    ? `${renderTodaySummary(spend)}
+      ${renderSevenDayChart(spend)}
       <div class="spend-grid">
-        ${panel("By bot", groupList("bot", spend.bots, "No bot spend recorded."))}
-        ${panel("By provider", groupList("provider", spend.providers, "No provider spend recorded."))}
+        ${panel("By assistant", groupList("bot", spend.bots, "No assistant spend recorded."))}
+        ${panel("By AI service", groupList("provider", spend.providers, "No provider spend recorded."))}
         ${panel("By day", groupList("day", spend.days, "No day spend recorded."))}
         ${panel("By run", groupList("run", spend.runs, "No run spend recorded."))}
-      </div>`
+      </div>
+      ${renderTotal(spend)}`
     : "";
   return `<section class="spend-view" data-spend-view data-spend-available="${
     available ? "true" : "false"

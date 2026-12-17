@@ -52,6 +52,7 @@ body {
 }
 
 .sidebar-brand {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-8);
@@ -86,6 +87,7 @@ body {
 }
 
 .new-chat-row {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -137,6 +139,7 @@ body {
 }
 
 .primary-nav {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -147,6 +150,7 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -251,6 +255,7 @@ body {
 }
 
 .sidebar-foot {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-8);

@@ -1,18 +1,18 @@
 {
-  "date": "2026-12-16 14:20:46 -0700",
+  "date": "2026-12-16 18:24:27 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
     "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
-    "memory": "24401600 kB",
+    "memory": "24401588 kB",
     "session": "wayland"
   },
   "binary": "/home/karthur/.cargo/bin/zeroclaw",
   "python": "3.14.10",
   "scope": {
-    "app_data": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data",
-    "workspace": "/tmp/hutch-s28-workspace-1954678-1797456046202",
-    "keychain_service": "hutch-s28-settings-1954678-1797456046202",
+    "app_data": "/tmp/hutch-s28-settings-286476-1797470667770/app-data",
+    "workspace": "/tmp/hutch-s28-workspace-286476-1797470667770",
+    "keychain_service": "hutch-s28-settings-286476-1797470667770",
     "key_source": "existing OS keychain entry passed only through the process environment for the provider keys proof",
     "export_read_back": "exported folder opened with Python stdlib only; no Hutch process or library"
   },
@@ -20,83 +20,83 @@
     "one": {
       "details": {
         "data_location": {
-          "app_data": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data",
+          "app_data": "/tmp/hutch-s28-settings-286476-1797470667770/app-data",
           "entries": [
             {
               "exists": true,
               "key": "app_data",
               "label": "Hutch app data",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data"
             },
             {
               "exists": true,
               "key": "transcript",
               "label": "Transcripts",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/transcript"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/transcript"
             },
             {
               "exists": true,
               "key": "memory",
               "label": "Memory",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory"
             },
             {
               "exists": true,
               "key": "bots",
               "label": "Assistant configuration",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/bots"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/bots"
             },
             {
               "exists": true,
               "key": "policy",
               "label": "Policy and workspace",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/policy"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/policy"
             },
             {
               "exists": true,
               "key": "providers",
               "label": "Provider configuration",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/providers"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/providers"
             },
             {
               "exists": true,
               "key": "desktop",
               "label": "App settings",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/desktop"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/desktop"
             },
             {
               "exists": false,
               "key": "state",
               "label": "Engine state",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/state"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/state"
             },
             {
               "exists": false,
               "key": "logs",
               "label": "Logs",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/logs"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/logs"
             },
             {
               "exists": false,
               "key": "zeroclaw",
               "label": "Engine data",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/zeroclaw"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/zeroclaw"
             }
           ],
           "exists": true,
-          "workspace": "/tmp/hutch-s28-workspace-1954678-1797456046202"
+          "workspace": "/tmp/hutch-s28-workspace-286476-1797470667770"
         },
         "delete_confirmation": "DELETE EVERYTHING",
         "export": {
           "count": 15,
           "files": "README.txt, manifest.json, memory/README.txt, memory/about-you.md, memory/bots/mail.md, memory/bots/research.md, settings/bots/mail.json, settings/bots/research.json, settings/desktop/approvals-settings.json, settings/desktop/onboarding.json, settings/policy.json, settings/providers/openrouter.json, settings/router.json, transcripts/events.jsonl, transcripts/runs.md",
-          "path": "/tmp/hutch-s28-settings-1954678-1797456046202/export-one/hutch-export-20261216-212052"
+          "path": "/tmp/hutch-s28-settings-286476-1797470667770/export-one/hutch-export-20261217-012429"
         },
-        "keychain_service": "hutch-s28-settings-1954678-1797456046202",
+        "keychain_service": "hutch-s28-settings-286476-1797470667770",
         "memory": {
           "about_you": {
             "exists": true,
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/about-you.md",
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/about-you.md",
             "relative": "memory/about-you.md"
           },
           "bots": [
@@ -188,7 +188,7 @@
           "about_you": {
             "bytes": 53,
             "exists": true,
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/about-you.md",
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/about-you.md",
             "relative": "memory/about-you.md"
           },
           "available": true,
@@ -199,7 +199,7 @@
               "bytes": 0,
               "configured": false,
               "exists": false,
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/bots/default.md",
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/bots/default.md",
               "readers": [
                 "default"
               ],
@@ -212,7 +212,7 @@
               "bytes": 34,
               "configured": true,
               "exists": true,
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/bots/mail.md",
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/bots/mail.md",
               "readers": [
                 "mail"
               ],
@@ -225,7 +225,7 @@
               "bytes": 45,
               "configured": true,
               "exists": true,
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/bots/research.md",
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/bots/research.md",
               "readers": [
                 "research",
                 "mail"
@@ -236,7 +236,7 @@
               ]
             }
           ],
-          "memory_root": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory",
+          "memory_root": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory",
           "private_chat": {
             "availability": "The private chat surface is open from the Private switch on New chat. Its content is live only; closing it or reloading leaves only the cost record, with no content.",
             "rule": "Private chats keep cost only, no content."
@@ -244,7 +244,7 @@
         }
       },
       "export": {
-        "path": "/tmp/hutch-s28-settings-1954678-1797456046202/export-one/hutch-export-20261216-212052",
+        "path": "/tmp/hutch-s28-settings-286476-1797470667770/export-one/hutch-export-20261217-012429",
         "file_count": 15,
         "files": [
           "README.txt",
@@ -277,83 +277,83 @@
     "two": {
       "details": {
         "data_location": {
-          "app_data": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data",
+          "app_data": "/tmp/hutch-s28-settings-286476-1797470667770/app-data",
           "entries": [
             {
               "exists": true,
               "key": "app_data",
               "label": "Hutch app data",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data"
             },
             {
               "exists": true,
               "key": "transcript",
               "label": "Transcripts",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/transcript"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/transcript"
             },
             {
               "exists": true,
               "key": "memory",
               "label": "Memory",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory"
             },
             {
               "exists": true,
               "key": "bots",
               "label": "Assistant configuration",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/bots"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/bots"
             },
             {
               "exists": true,
               "key": "policy",
               "label": "Policy and workspace",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/policy"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/policy"
             },
             {
               "exists": true,
               "key": "providers",
               "label": "Provider configuration",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/providers"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/providers"
             },
             {
               "exists": true,
               "key": "desktop",
               "label": "App settings",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/desktop"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/desktop"
             },
             {
               "exists": false,
               "key": "state",
               "label": "Engine state",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/state"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/state"
             },
             {
               "exists": false,
               "key": "logs",
               "label": "Logs",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/logs"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/logs"
             },
             {
               "exists": false,
               "key": "zeroclaw",
               "label": "Engine data",
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/zeroclaw"
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/zeroclaw"
             }
           ],
           "exists": true,
-          "workspace": "/tmp/hutch-s28-workspace-1954678-1797456046202"
+          "workspace": "/tmp/hutch-s28-workspace-286476-1797470667770"
         },
         "delete_confirmation": "DELETE EVERYTHING",
         "export": {
           "count": 15,
           "files": "README.txt, manifest.json, memory/README.txt, memory/about-you.md, memory/bots/mail.md, memory/bots/research.md, settings/bots/mail.json, settings/bots/research.json, settings/desktop/approvals-settings.json, settings/desktop/onboarding.json, settings/policy.json, settings/providers/openrouter.json, settings/router.json, transcripts/events.jsonl, transcripts/runs.md",
-          "path": "/tmp/hutch-s28-settings-1954678-1797456046202/export-two/hutch-export-20261216-212055"
+          "path": "/tmp/hutch-s28-settings-286476-1797470667770/export-two/hutch-export-20261217-012433"
         },
-        "keychain_service": "hutch-s28-settings-1954678-1797456046202",
+        "keychain_service": "hutch-s28-settings-286476-1797470667770",
         "memory": {
           "about_you": {
             "exists": true,
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/about-you.md",
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/about-you.md",
             "relative": "memory/about-you.md"
           },
           "bots": [
@@ -445,7 +445,7 @@
           "about_you": {
             "bytes": 53,
             "exists": true,
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/about-you.md",
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/about-you.md",
             "relative": "memory/about-you.md"
           },
           "available": true,
@@ -456,7 +456,7 @@
               "bytes": 0,
               "configured": false,
               "exists": false,
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/bots/default.md",
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/bots/default.md",
               "readers": [
                 "default"
               ],
@@ -469,7 +469,7 @@
               "bytes": 34,
               "configured": true,
               "exists": true,
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/bots/mail.md",
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/bots/mail.md",
               "readers": [
                 "mail",
                 "research"
@@ -485,7 +485,7 @@
               "bytes": 56,
               "configured": true,
               "exists": true,
-              "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/bots/research.md",
+              "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/bots/research.md",
               "readers": [
                 "research"
               ],
@@ -493,7 +493,7 @@
               "shared_with": []
             }
           ],
-          "memory_root": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory",
+          "memory_root": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory",
           "private_chat": {
             "availability": "The private chat surface is open from the Private switch on New chat. Its content is live only; closing it or reloading leaves only the cost record, with no content.",
             "rule": "Private chats keep cost only, no content."
@@ -501,7 +501,7 @@
         }
       },
       "export": {
-        "path": "/tmp/hutch-s28-settings-1954678-1797456046202/export-two/hutch-export-20261216-212055",
+        "path": "/tmp/hutch-s28-settings-286476-1797470667770/export-two/hutch-export-20261217-012433",
         "file_count": 15,
         "files": [
           "README.txt",
@@ -536,7 +536,7 @@
     "phase_one": {
       "about_you": {
         "exists": true,
-        "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/about-you.md",
+        "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/about-you.md",
         "relative": "memory/about-you.md"
       },
       "bots": [
@@ -589,7 +589,7 @@
     "phase_two": {
       "about_you": {
         "exists": true,
-        "path": "/tmp/hutch-s28-settings-1954678-1797456046202/app-data/memory/about-you.md",
+        "path": "/tmp/hutch-s28-settings-286476-1797470667770/app-data/memory/about-you.md",
         "relative": "memory/about-you.md"
       },
       "bots": [
@@ -697,7 +697,7 @@
   },
   "export_read_back": {
     "phase_one": {
-      "path": "/tmp/hutch-s28-settings-1954678-1797456046202/export-one/hutch-export-20261216-212052",
+      "path": "/tmp/hutch-s28-settings-286476-1797470667770/export-one/hutch-export-20261217-012429",
       "file_count": 15,
       "files": [
         "README.txt",
@@ -727,7 +727,7 @@
       "opened_by": "Python stdlib only; no Hutch process or library involved"
     },
     "phase_two": {
-      "path": "/tmp/hutch-s28-settings-1954678-1797456046202/export-two/hutch-export-20261216-212055",
+      "path": "/tmp/hutch-s28-settings-286476-1797470667770/export-two/hutch-export-20261217-012433",
       "file_count": 15,
       "files": [
         "README.txt",
@@ -758,7 +758,7 @@
     }
   },
   "delete_everything": {
-    "service": "hutch-s28-delete-1954678-1797456056034",
+    "service": "hutch-s28-delete-286476-1797470674851",
     "wrong_confirmation": "Type DELETE EVERYTHING exactly to confirm. Nothing was deleted.",
     "deleted": {
       "after_about_exists": false,
@@ -837,7 +837,7 @@
           "key_present": false
         }
       ],
-      "keys_removed": "keychain:hutch-s28-delete-1954678-1797456056034/openrouter",
+      "keys_removed": "keychain:hutch-s28-delete-286476-1797470674851/openrouter",
       "removed": "bin, bots, desktop, installed.json, logs, memory, policy, practice, providers, router.json, state, transcript, zeroclaw",
       "setup_word": "Not finished"
     },
@@ -848,67 +848,67 @@
     "unrelated_keychain_preserved": true,
     "fresh_start": {
       "data_location": {
-        "app_data": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data",
+        "app_data": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data",
         "entries": [
           {
             "exists": true,
             "key": "app_data",
             "label": "Hutch app data",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data"
           },
           {
             "exists": false,
             "key": "transcript",
             "label": "Transcripts",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/transcript"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/transcript"
           },
           {
             "exists": false,
             "key": "memory",
             "label": "Memory",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/memory"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/memory"
           },
           {
             "exists": false,
             "key": "bots",
             "label": "Assistant configuration",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/bots"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/bots"
           },
           {
             "exists": false,
             "key": "policy",
             "label": "Policy and workspace",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/policy"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/policy"
           },
           {
             "exists": false,
             "key": "providers",
             "label": "Provider configuration",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/providers"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/providers"
           },
           {
             "exists": false,
             "key": "desktop",
             "label": "App settings",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/desktop"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/desktop"
           },
           {
             "exists": false,
             "key": "state",
             "label": "Engine state",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/state"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/state"
           },
           {
             "exists": false,
             "key": "logs",
             "label": "Logs",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/logs"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/logs"
           },
           {
             "exists": false,
             "key": "zeroclaw",
             "label": "Engine data",
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/zeroclaw"
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/zeroclaw"
           }
         ],
         "exists": true,
@@ -918,7 +918,7 @@
         "about_you": {
           "bytes": 0,
           "exists": false,
-          "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/memory/about-you.md",
+          "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/memory/about-you.md",
           "relative": "memory/about-you.md"
         },
         "available": true,
@@ -929,7 +929,7 @@
             "bytes": 0,
             "configured": false,
             "exists": false,
-            "path": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/memory/bots/default.md",
+            "path": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/memory/bots/default.md",
             "readers": [
               "default"
             ],
@@ -937,7 +937,7 @@
             "shared_with": []
           }
         ],
-        "memory_root": "/tmp/hutch-s28-settings-1954678-1797456046202/delete/app-data/memory",
+        "memory_root": "/tmp/hutch-s28-settings-286476-1797470667770/delete/app-data/memory",
         "private_chat": {
           "availability": "The private chat surface is open from the Private switch on New chat. Its content is live only; closing it or reloading leaves only the cost record, with no content.",
           "rule": "Private chats keep cost only, no content."
@@ -952,7 +952,7 @@
           "default_model": "deepseek/deepseek-v4.1-flash-1017",
           "id": "openrouter",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/openrouter",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/openrouter",
           "key_required": true,
           "kind": "openrouter",
           "model": "deepseek/deepseek-v4.1-flash-1017",
@@ -971,7 +971,7 @@
           "default_model": "claude-sonnet-4-5-20250929",
           "id": "anthropic",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/anthropic",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/anthropic",
           "key_required": true,
           "kind": "anthropic",
           "model": "claude-sonnet-4-5-20250929",
@@ -990,7 +990,7 @@
           "default_model": "gpt-5.1",
           "id": "openai",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/openai",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/openai",
           "key_required": true,
           "kind": "openai",
           "model": "gpt-5.1",
@@ -1009,7 +1009,7 @@
           "default_model": "",
           "id": "google",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/google",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/google",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1028,7 +1028,7 @@
           "default_model": "",
           "id": "xai",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/xai",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/xai",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1047,7 +1047,7 @@
           "default_model": "",
           "id": "mistral",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/mistral",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/mistral",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1066,7 +1066,7 @@
           "default_model": "",
           "id": "deepseek",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/deepseek",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/deepseek",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1085,7 +1085,7 @@
           "default_model": "",
           "id": "groq",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/groq",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/groq",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1104,7 +1104,7 @@
           "default_model": "",
           "id": "together",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/together",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/together",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1123,7 +1123,7 @@
           "default_model": "",
           "id": "fireworks",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/fireworks",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/fireworks",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1142,7 +1142,7 @@
           "default_model": "",
           "id": "cerebras",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/cerebras",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/cerebras",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1161,7 +1161,7 @@
           "default_model": "",
           "id": "moonshot",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/moonshot",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/moonshot",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1180,7 +1180,7 @@
           "default_model": "",
           "id": "opencode-go",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/opencode-go",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/opencode-go",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1199,7 +1199,7 @@
           "default_model": "",
           "id": "commandcode",
           "key_present": false,
-          "key_ref": "keychain:hutch-s28-delete-1954678-1797456056034/commandcode",
+          "key_ref": "keychain:hutch-s28-delete-286476-1797470674851/commandcode",
           "key_required": true,
           "kind": "other",
           "model": "",
@@ -1217,10 +1217,10 @@
   },
   "provider_keys": {
     "provider": "openrouter",
-    "keychain_service": "hutch-s28-keys-1954678-1797456062363",
-    "key_ref": "keychain:hutch-s28-keys-1954678-1797456062363/openrouter",
-    "test_run_id": "run-router-1797456065616-1",
-    "test_call": "Test call succeeded \u2014 run run-router-1797456068499-1 \u00b7 openrouter. The key reference stayed keychain:hutch-s28-keys-1954678-1797456062363/openrouter; no key material is shown.",
+    "keychain_service": "hutch-s28-keys-286476-1797470681802",
+    "key_ref": "keychain:hutch-s28-keys-286476-1797470681802/openrouter",
+    "test_run_id": "run-router-1797470684871-1",
+    "test_call": "Test call succeeded \u2014 run run-router-1797470687845-1 \u00b7 openrouter. The key reference stayed keychain:hutch-s28-keys-286476-1797470681802/openrouter; no key material is shown.",
     "invalid_replace_status": "configured_untested",
     "replaced_status": "connected",
     "removed_status": "no_key",
@@ -1316,7 +1316,7 @@
     },
     {
       "passed": true,
-      "message": "export folder exists: /tmp/hutch-s28-settings-1954678-1797456046202/export-one/hutch-export-20261216-212052"
+      "message": "export folder exists: /tmp/hutch-s28-settings-286476-1797470667770/export-one/hutch-export-20261217-012429"
     },
     {
       "passed": true,
@@ -1348,11 +1348,11 @@
     },
     {
       "passed": true,
-      "message": "exported runs.md names run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t1"
+      "message": "exported runs.md names run session:5fb1628f-acff-4dbf-b885-1078d05d6704"
     },
     {
       "passed": true,
-      "message": "exported runs.md names run session:5fb1628f-acff-4dbf-b885-1078d05d6704"
+      "message": "exported runs.md names run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t1"
     },
     {
       "passed": true,
@@ -1612,7 +1612,7 @@
     },
     {
       "passed": true,
-      "message": "export folder exists: /tmp/hutch-s28-settings-1954678-1797456046202/export-two/hutch-export-20261216-212055"
+      "message": "export folder exists: /tmp/hutch-s28-settings-286476-1797470667770/export-two/hutch-export-20261217-012433"
     },
     {
       "passed": true,
@@ -1644,11 +1644,11 @@
     },
     {
       "passed": true,
-      "message": "exported runs.md names run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t1"
+      "message": "exported runs.md names run session:5fb1628f-acff-4dbf-b885-1078d05d6704"
     },
     {
       "passed": true,
-      "message": "exported runs.md names run session:5fb1628f-acff-4dbf-b885-1078d05d6704"
+      "message": "exported runs.md names run run-5fb1628f-acff-4dbf-b885-1078d05d6704-t1"
     },
     {
       "passed": true,

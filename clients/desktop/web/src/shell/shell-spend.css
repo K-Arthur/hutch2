@@ -187,24 +187,8 @@ a.spend-group-id {
   display: none;
 }
 
-.spend-reconcile-live,
-.spend-fixture-preview {
+.spend-reconcile-live {
   display: grid;
-  gap: var(--space-8);
-}
-
-.spend-fixture-preview {
-  margin-top: var(--space-16);
-  padding: var(--space-12);
-  border: var(--border-width) dashed var(--color-warning-line);
-  border-radius: var(--radius-panel);
-  background: var(--color-warning-wash);
-}
-
-.spend-fixture-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-8);
 }
 

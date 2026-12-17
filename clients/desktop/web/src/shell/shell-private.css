@@ -63,18 +63,20 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
-  min-height: calc(100vh - var(--shell-topbar-height) - var(--space-40));
-  margin: var(--space-16) var(--shell-pad) var(--space-24);
-  padding: var(--space-16);
-  border: var(--border-width) dashed var(--color-line-strong);
-  border-radius: var(--radius-panel);
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-16) var(--shell-pad);
+  border: 0;
+  border-left: var(--border-width) dashed var(--color-line-strong);
+  border-right: var(--border-width) dashed var(--color-line-strong);
+  border-radius: 0;
   background: var(--color-surface-ground);
+  overflow: hidden;
 }
 
 .private-frame-head {
-  position: sticky;
-  top: calc(-1 * var(--space-16));
-  z-index: 4;
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -82,6 +84,8 @@
   padding: var(--space-8) 0 var(--space-12);
   border-bottom: var(--border-width) dashed var(--color-line-strong);
   background: var(--color-surface-ground);
+  width: min(100%, var(--shell-chat-width));
+  margin: 0 auto;
 }
 
 .private-frame-title {
@@ -122,6 +126,8 @@
 .private-scroll {
   flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .private-column {
@@ -323,11 +329,14 @@
 }
 
 .private-composer-wrap {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-10);
-  padding-top: var(--space-8);
+  padding: var(--space-8) 0 var(--space-4);
+  width: min(100%, var(--shell-chat-width));
+  margin: 0 auto;
 }
 
 .private-approvals {
@@ -358,13 +367,11 @@
 
 @media (max-width: 1100px) {
   .private-chat {
-    margin: var(--space-8) var(--space-12) var(--space-16);
     padding: var(--space-12);
     gap: var(--space-10);
   }
 
   .private-frame-head {
-    top: calc(-1 * var(--space-12));
     flex-wrap: wrap;
   }
 

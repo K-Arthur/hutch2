@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-16 16:08:57 -0700",
+  "date": "2026-12-16 18:34:21 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
@@ -330,68 +330,10 @@
         "saved_unchanged": true
       },
       "reconciliation": {
-        "fixtures": {
-          "exact-matched": "matched",
-          "exact-mismatch": "mismatch",
-          "matched": "matched",
-          "mismatch": "mismatch",
-          "pending": "pending"
-        },
-        "live_text": "Live comparison: not live. Live OpenRouter usage comparison is not wired in this build. The fixture preview proves matched, mismatch and pending behaviour only.\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed. The fixture preview below is labelled fixture data, not live usage.",
-        "live_badge": "Not live \u2014 fixture-proven only",
-        "mismatch_row": {
-          "difference": "+$0.00007607",
-          "fixture": "true",
-          "hutch": "$0.00015904",
-          "id": "Settled differing pair (fixture)",
-          "provider": "$0.00023511",
-          "status": "mismatch"
-        },
-        "dom": [
-          {
-            "difference": "$0.00000000",
-            "fixture": "true",
-            "hutch": "$0.00015904",
-            "id": "Settled matching pair (fixture)",
-            "provider": "$0.00015904",
-            "status": "matched"
-          },
-          {
-            "difference": "+$0.00007607",
-            "fixture": "true",
-            "hutch": "$0.00015904",
-            "id": "Settled differing pair (fixture)",
-            "provider": "$0.00023511",
-            "status": "mismatch"
-          },
-          {
-            "difference": "Not compared yet \u2014 waiting for a 45 s stable window. Stable for 15 s.",
-            "fixture": "true",
-            "hutch": "$0.00015904",
-            "id": "Unsettled provider figure (fixture)",
-            "provider": "$0.00012345",
-            "status": "pending"
-          },
-          {
-            "difference": "$0.00000000",
-            "fixture": "true",
-            "hutch": "$0.00015904",
-            "id": "Exact generation records matching (fixture)",
-            "provider": "$0.00015904",
-            "status": "matched"
-          },
-          {
-            "difference": "+$0.00015184",
-            "fixture": "true",
-            "hutch": "$0.00049632",
-            "id": "Exact generation records differing (fixture)",
-            "provider": "$0.00064816",
-            "status": "mismatch"
-          }
-        ]
+        "live_text": "OpenRouter per-key usage reconciliation is not wired in this build; it runs when an OpenRouter provisioning key is configured.\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; any mismatch is surfaced directly.",
+        "live_badge": "No comparison yet"
       },
       "key_limits": {
-        "fixture_text": "Fixture key limit \u2014 not live\n    \n    \n        default\n        keychain:hutch/openrouter/default\n        Provider limit $2.00000000\n        Enforced by provider\n        Hutch cap $0.50000000\n      \n    Fixture data \u2014 not live. The key reference is visible; the key itself never appears here. Shaped like C4 bot_keys.",
         "live_text": "No per-bot provisioning keys are configured. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement."
       },
       "synthetic": {
@@ -410,25 +352,24 @@
         "run: 2 groupings match the store view",
         "cap inputs and governed spend are rendered beside each other",
         "a failed cap edit is shown as failed and leaves the saved cap unchanged",
-        "fixture logic: matched, mismatch and pending all behave as specced",
         "unpriced and empty totals stay truthful, never zero-filled"
       ]
     },
     "cap_loop": {
       "baseline": {
-        "decision_id": "policy-decision-1797462550529-2",
-        "request_id": "policy-request-1797462550529-1",
+        "decision_id": "policy-decision-1797471271958-2",
+        "request_id": "policy-request-1797471271958-1",
         "decision": "allow",
         "reason_code": "allowed_by_allowlist",
-        "explanation": "allowlisted path /tmp/hutch-s26-scratch-145575-1797462537071",
-        "decided_at": "2026-12-16T23:09:10Z",
+        "explanation": "allowlisted path /tmp/hutch-s26-scratch-297673-1797471261367",
+        "decided_at": "2026-12-17T01:34:31Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "allowlist",
           "id": "ws",
           "scope": {
             "kind": "path",
-            "value": "/tmp/hutch-s26-scratch-145575-1797462537071"
+            "value": "/tmp/hutch-s26-scratch-297673-1797471261367"
           }
         },
         "approval": null,
@@ -452,12 +393,12 @@
         "status": "Saved. The policy engine reads these caps on its next check; no daemon restart is needed."
       },
       "denied": {
-        "decision_id": "policy-decision-1797462552082-2",
-        "request_id": "policy-request-1797462552082-1",
+        "decision_id": "policy-decision-1797471273990-2",
+        "request_id": "policy-request-1797471273989-1",
         "decision": "deny",
         "reason_code": "denied_cap_exceeded",
         "explanation": "per_run_usd cap 0.0001 USD would be exceeded by a projected 0.0001240772 USD",
-        "decided_at": "2026-12-16T23:09:12Z",
+        "decided_at": "2026-12-17T01:34:33Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "cap",
@@ -478,12 +419,12 @@
         "seq": 40,
         "run_seq": 21,
         "decision": {
-          "decision_id": "policy-decision-1797462552082-2",
-          "request_id": "policy-request-1797462552082-1",
+          "decision_id": "policy-decision-1797471273990-2",
+          "request_id": "policy-request-1797471273989-1",
           "decision": "deny",
           "reason_code": "denied_cap_exceeded",
           "explanation": "per_run_usd cap 0.0001 USD would be exceeded by a projected 0.0001240772 USD",
-          "decided_at": "2026-12-16T23:09:12Z",
+          "decided_at": "2026-12-17T01:34:33Z",
           "policy_version": "1.0.0",
           "matched_rule": {
             "kind": "cap",
@@ -515,19 +456,19 @@
         "status": "Saved. The policy engine reads these caps on its next check; no daemon restart is needed."
       },
       "restored": {
-        "decision_id": "policy-decision-1797462553665-2",
-        "request_id": "policy-request-1797462553665-1",
+        "decision_id": "policy-decision-1797471276056-2",
+        "request_id": "policy-request-1797471276056-1",
         "decision": "allow",
         "reason_code": "allowed_by_allowlist",
-        "explanation": "allowlisted path /tmp/hutch-s26-scratch-145575-1797462537071",
-        "decided_at": "2026-12-16T23:09:13Z",
+        "explanation": "allowlisted path /tmp/hutch-s26-scratch-297673-1797471261367",
+        "decided_at": "2026-12-17T01:34:36Z",
         "policy_version": "1.0.0",
         "matched_rule": {
           "kind": "allowlist",
           "id": "ws",
           "scope": {
             "kind": "path",
-            "value": "/tmp/hutch-s26-scratch-145575-1797462537071"
+            "value": "/tmp/hutch-s26-scratch-297673-1797471261367"
           }
         },
         "approval": null,
@@ -541,19 +482,19 @@
         "seq": 41,
         "run_seq": 22,
         "decision": {
-          "decision_id": "policy-decision-1797462553665-2",
-          "request_id": "policy-request-1797462553665-1",
+          "decision_id": "policy-decision-1797471276056-2",
+          "request_id": "policy-request-1797471276056-1",
           "decision": "allow",
           "reason_code": "allowed_by_allowlist",
-          "explanation": "allowlisted path /tmp/hutch-s26-scratch-145575-1797462537071",
-          "decided_at": "2026-12-16T23:09:13Z",
+          "explanation": "allowlisted path /tmp/hutch-s26-scratch-297673-1797471261367",
+          "decided_at": "2026-12-17T01:34:36Z",
           "policy_version": "1.0.0",
           "matched_rule": {
             "kind": "allowlist",
             "id": "ws",
             "scope": {
               "kind": "path",
-              "value": "/tmp/hutch-s26-scratch-145575-1797462537071"
+              "value": "/tmp/hutch-s26-scratch-297673-1797471261367"
             }
           },
           "approval": null,
@@ -565,7 +506,7 @@
         }
       },
       "no_restart": {
-        "pid": 145580,
+        "pid": 297678,
         "alive": true
       },
       "policy_after": {
@@ -1026,10 +967,9 @@
         "screenshot captured: seeded",
         "cap inputs and governed spend are rendered beside each other",
         "a failed cap edit is shown as failed and leaves the saved cap unchanged",
-        "fixture logic: matched, mismatch and pending all behave as specced",
         "unpriced and empty totals stay truthful, never zero-filled"
       ],
-      "app_data": "/tmp/hutch-s26-seeded-145575-1797462553755",
+      "app_data": "/tmp/hutch-s26-seeded-297673-1797471276144",
       "survivors": []
     },
     "unavailable": {
@@ -1095,75 +1035,11 @@
     },
     {
       "passed": true,
-      "message": "settled matching fixture reads matched"
+      "message": "live reconciliation still renders fixture text"
     },
     {
       "passed": true,
-      "message": "settled differing fixture reads mismatch"
-    },
-    {
-      "passed": true,
-      "message": "the mismatch fixture shows the exact difference"
-    },
-    {
-      "passed": true,
-      "message": "unsettled fixture is pending"
-    },
-    {
-      "passed": true,
-      "message": "exact generation records settle without the stable window"
-    },
-    {
-      "passed": true,
-      "message": "the matched fixture rendered in the reconciliation surface"
-    },
-    {
-      "passed": true,
-      "message": "the mismatch fixture rendered in the reconciliation surface"
-    },
-    {
-      "passed": true,
-      "message": "the pending fixture rendered in the reconciliation surface"
-    },
-    {
-      "passed": true,
-      "message": "the mismatch fixture shows both figures and the difference"
-    },
-    {
-      "passed": true,
-      "message": "live reconciliation is labelled fixture-proven only"
-    },
-    {
-      "passed": true,
-      "message": "live reconciliation says it is not live"
-    },
-    {
-      "passed": true,
-      "message": "live reconciliation has no stale S1.7 label"
-    },
-    {
-      "passed": true,
-      "message": "live reconciliation shows no simulated provider figure"
-    },
-    {
-      "passed": true,
-      "message": "key limits are plainly empty"
-    },
-    {
-      "passed": true,
-      "message": "key limits have no stale S1.7 label"
-    },
-    {
-      "passed": true,
-      "message": "the live key-limit area invents no limit"
-    },
-    {
-      "passed": true,
-      "message": "the key-limit fixture is named fixture data"
-    },
-    {
-      "passed": true,
-      "message": "reconciliation payload has no stale S1.7 reason"
+      "message": "key limits live area still renders fixture text"
     },
     {
       "passed": true,
@@ -1295,7 +1171,7 @@
     },
     {
       "passed": true,
-      "message": "seeded spend selftest passed: {'caps': {'current': {'class:configure': 'No spend recorded', 'class:delete': 'No spend recorded', 'class:execute': 'No spend recorded', 'class:install': 'No spend recorded', 'class:network': 'No spend recorded', 'class:other': 'Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (10 unpriced tokens)', 'class:pay': 'No spend recorded', 'class:read': 'No spend recorded', 'class:send': 'No spend recorded', 'class:sign': 'No spend recorded', 'class:write': '$0.00000003', 'per_day_usd': '2026-12-12: Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'per_run_usd': 'Highest run: $0.00000003 \u00b7 1 run with unpriced records (unknown)'}, 'input': {'class:configure': '', 'class:delete': '', 'class:execute': '', 'class:install': '', 'class:network': '', 'class:other': '', 'class:pay': '', 'class:read': '', 'class:send': '', 'class:sign': '', 'class:write': '', 'per_day_usd': '0.5', 'per_run_usd': '0.5'}}, 'caps_response': {'available': True, 'caps': {'per_action_class_usd': {}, 'per_day_usd': 0.5, 'per_run_usd': 0.5}, 'unavailable_reason': None}, 'failed_edit': {'error': 'Cap edit failed: Enter a non-negative number in USD, or leave blank for no cap. The cap was not saved.', 'saved_unchanged': True}, 'groups': {'bots': [{'cost_records': 2, 'kind': 'known', 'known_subtotal': 5e-08, 'pricing_available': True, 'scope_id': 'alpha', 'text': '$0.00000005', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': 'beta', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'days': [{'cost_records': 2, 'kind': 'known', 'known_subtotal': 5e-08, 'pricing_available': True, 'scope_id': '2026-12-11', 'text': '$0.00000005', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': '2026-12-12', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'providers': [{'cost_records': 3, 'kind': 'unknown', 'known_subtotal': 5e-08, 'pricing_available': False, 'scope_id': 'Sail Research', 'text': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'runs': [{'cost_records': 1, 'kind': 'known', 'known_subtotal': 3e-08, 'pricing_available': True, 'scope_id': 'run-alpha', 'text': '$0.00000003', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': 'run-beta', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}]}, 'hash': '#/spend', 'key_limits': {'fixture_text': 'Fixture key limit \u2014 not live\\n    \\n    \\n        default\\n        keychain:hutch/openrouter/default\\n        Provider limit $2.00000000\\n        Enforced by provider\\n        Hutch cap $0.50000000\\n      \\n    Fixture data \u2014 not live. The key reference is visible; the key itself never appears here. Shaped like C4 bot_keys.', 'live_text': \"No per-bot provisioning keys are configured. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement.\"}, 'provider_grouping': 'serving_endpoint host (when a URL) or recorded endpoint label; fallback: provider field; fallback: unknown', 'raw': {'action_classes': {'configure': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'configure', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'delete': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'delete', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'execute': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'execute', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'install': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'install', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'network': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'network', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'other': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 2, 'known': False, 'known_subtotal_usd': 2e-08, 'limit_usd': None, 'priced_tokens': 2, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'other', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}, 'pay': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'pay', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'read': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'read', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'send': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'send', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'sign': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'sign', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'write': {'amount_usd': 3e-08, 'basis': 'hutch_computed', 'cost_records': 1, 'known': True, 'known_subtotal_usd': 3e-08, 'limit_usd': None, 'priced_tokens': 3, 'pricing_available': True, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'write', 'spent_usd': 3e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}}, 'bots': [{'amount_usd': 5e-08, 'basis': 'hutch_computed', 'cost_records': 2, 'known': True, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': True, 'remaining_usd': None, 'scope': 'bot', 'scope_id': 'alpha', 'spent_usd': 5e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'bot', 'scope_id': 'beta', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'caps': {'available': True, 'caps': {'per_action_class_usd': {}, 'per_day_usd': 0.5, 'per_run_usd': 0.5}, 'unavailable_reason': None}, 'days': [{'amount_usd': 5e-08, 'basis': 'hutch_computed', 'cost_records': 2, 'known': True, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': True, 'remaining_usd': None, 'scope': 'day', 'scope_id': '2026-12-11', 'spent_usd': 5e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'day', 'scope_id': '2026-12-12', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'provider_key_limits': {'active': True, 'records': [], 'source': 'Provider configuration records from /v1/providers/keys (configured limits, not live usage).', 'zdr': []}, 'provider_reconciliation': {'active': False, 'reason': 'Live OpenRouter usage comparison is not wired in this build. The fixture preview proves matched, mismatch and pending behaviour only.'}, 'providers': [{'amount_usd': None, 'basis': 'unknown', 'cost_records': 3, 'known': False, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': False, 'provider_fields': ['openrouter'], 'remaining_usd': None, 'scope': 'provider', 'scope_id': 'Sail Research', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'runs': [{'amount_usd': 3e-08, 'basis': 'hutch_computed', 'cost_records': 1, 'known': True, 'known_subtotal_usd': 3e-08, 'limit_usd': None, 'priced_tokens': 3, 'pricing_available': True, 'remaining_usd': None, 'scope': 'run', 'scope_id': 'run-alpha', 'spent_usd': 3e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'run', 'scope_id': 'run-beta', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'totals': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 3, 'known': False, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': False, 'remaining_usd': None, 'scope': 'total', 'scope_id': 'all', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}}, 'reconciliation': {'dom': [{'difference': '$0.00000000', 'fixture': 'true', 'hutch': '$0.00015904', 'id': 'Settled matching pair (fixture)', 'provider': '$0.00015904', 'status': 'matched'}, {'difference': '+$0.00007607', 'fixture': 'true', 'hutch': '$0.00015904', 'id': 'Settled differing pair (fixture)', 'provider': '$0.00023511', 'status': 'mismatch'}, {'difference': 'Not compared yet \u2014 waiting for a 45 s stable window. Stable for 15 s.', 'fixture': 'true', 'hutch': '$0.00015904', 'id': 'Unsettled provider figure (fixture)', 'provider': '$0.00012345', 'status': 'pending'}, {'difference': '$0.00000000', 'fixture': 'true', 'hutch': '$0.00015904', 'id': 'Exact generation records matching (fixture)', 'provider': '$0.00015904', 'status': 'matched'}, {'difference': '+$0.00015184', 'fixture': 'true', 'hutch': '$0.00049632', 'id': 'Exact generation records differing (fixture)', 'provider': '$0.00064816', 'status': 'mismatch'}], 'live_badge': 'Not live \u2014 fixture-proven only', 'live_text': \"Live comparison: not live. Live OpenRouter usage comparison is not wired in this build. The fixture preview proves matched, mismatch and pending behaviour only.\\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; a mismatch is displayed, never absorbed. The fixture preview below is labelled fixture data, not live usage.\", 'logic': {'exact-matched': {'difference_usd': 0, 'hutch_usd': 0.00015904, 'provider_usd': 0.00015904, 'settle_window_ms': 0, 'settled_by': 'exact_generations', 'stable_for_ms': None, 'status': 'matched'}, 'exact-mismatch': {'difference_usd': 0.00015184, 'hutch_usd': 0.00049632, 'provider_usd': 0.00064816, 'settle_window_ms': 0, 'settled_by': 'exact_generations', 'stable_for_ms': None, 'status': 'mismatch'}, 'matched': {'difference_usd': 0, 'hutch_usd': 0.00015904, 'provider_usd': 0.00015904, 'settle_window_ms': 45000, 'settled_by': 'stable_window', 'stable_for_ms': 100000, 'status': 'matched'}, 'mismatch': {'difference_usd': 7.607e-05, 'hutch_usd': 0.00015904, 'provider_usd': 0.00023511, 'settle_window_ms': 45000, 'settled_by': 'stable_window', 'stable_for_ms': 100000, 'status': 'mismatch'}, 'pending': {'difference_usd': None, 'hutch_usd': 0.00015904, 'provider_usd': 0.00012345, 'reason': 'The provider figure has been stable for 15 s; it waits for a 45 s window.', 'settle_window_ms': 45000, 'settled_by': None, 'stable_for_ms': 15000, 'status': 'pending'}}}, 'source': 'transcript_store', 'synthetic': {'empty': 'No cost records', 'known': '$0.00015904', 'known_mixed': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (40 unpriced tokens)', 'known_unknown_day': 'Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (12 unpriced tokens)', 'mixed': 'Unknown \u00b7 1 unpriced record (40 unpriced tokens)', 'unknown_day': 'Unknown \u00b7 1 unpriced record (12 unpriced tokens)'}, 'total': {'cost_records': 3, 'kind': 'unknown', 'known_subtotal': 5e-08, 'pricing_available': False, 'text': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}} steps=['the sidebar spend entry opened #/spend', 'bot: 2 groupings match the store view', 'provider: 1 grouping match the store view', 'day: 2 groupings match the store view', 'run: 2 groupings match the store view', 'screenshot captured: seeded', 'cap inputs and governed spend are rendered beside each other', 'a failed cap edit is shown as failed and leaves the saved cap unchanged', 'fixture logic: matched, mismatch and pending all behave as specced', 'unpriced and empty totals stay truthful, never zero-filled']"
+      "message": "seeded spend selftest passed: {'caps': {'current': {'class:configure': 'No spend recorded', 'class:delete': 'No spend recorded', 'class:execute': 'No spend recorded', 'class:install': 'No spend recorded', 'class:network': 'No spend recorded', 'class:other': 'Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (10 unpriced tokens)', 'class:pay': 'No spend recorded', 'class:read': 'No spend recorded', 'class:send': 'No spend recorded', 'class:sign': 'No spend recorded', 'class:write': '$0.00000003', 'per_day_usd': '2026-12-12: Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'per_run_usd': 'Highest run: $0.00000003 \u00b7 1 run with unpriced records (unknown)'}, 'input': {'class:configure': '', 'class:delete': '', 'class:execute': '', 'class:install': '', 'class:network': '', 'class:other': '', 'class:pay': '', 'class:read': '', 'class:send': '', 'class:sign': '', 'class:write': '', 'per_day_usd': '0.5', 'per_run_usd': '0.5'}}, 'caps_response': {'available': True, 'caps': {'per_action_class_usd': {}, 'per_day_usd': 0.5, 'per_run_usd': 0.5}, 'unavailable_reason': None}, 'failed_edit': {'error': 'Cap edit failed: Enter a non-negative number in USD, or leave blank for no cap. The cap was not saved.', 'saved_unchanged': True}, 'groups': {'bots': [{'cost_records': 2, 'kind': 'known', 'known_subtotal': 5e-08, 'pricing_available': True, 'scope_id': 'alpha', 'text': '$0.00000005', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': 'beta', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'days': [{'cost_records': 2, 'kind': 'known', 'known_subtotal': 5e-08, 'pricing_available': True, 'scope_id': '2026-12-11', 'text': '$0.00000005', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': '2026-12-12', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'providers': [{'cost_records': 3, 'kind': 'unknown', 'known_subtotal': 5e-08, 'pricing_available': False, 'scope_id': 'Sail Research', 'text': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}], 'runs': [{'cost_records': 1, 'kind': 'known', 'known_subtotal': 3e-08, 'pricing_available': True, 'scope_id': 'run-alpha', 'text': '$0.00000003', 'unpriced_records': 0}, {'cost_records': 1, 'kind': 'unknown', 'known_subtotal': 0, 'pricing_available': False, 'scope_id': 'run-beta', 'text': 'Unknown \u00b7 known subtotal $0.00000000 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}]}, 'hash': '#/spend', 'key_limits': {'live_text': \"No per-bot provisioning keys are configured. Provider-side limits sit beside Hutch's caps as a backstop, never a replacement.\"}, 'provider_grouping': 'serving_endpoint host (when a URL) or recorded endpoint label; fallback: provider field; fallback: unknown', 'raw': {'action_classes': {'configure': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'configure', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'delete': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'delete', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'execute': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'execute', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'install': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'install', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'network': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'network', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'other': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 2, 'known': False, 'known_subtotal_usd': 2e-08, 'limit_usd': None, 'priced_tokens': 2, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'other', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}, 'pay': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'pay', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'read': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'read', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'send': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'send', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'sign': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 0, 'known': False, 'known_subtotal_usd': None, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'sign', 'spent_usd': None, 'unpriced_records': 0, 'unpriced_tokens': 0}, 'write': {'amount_usd': 3e-08, 'basis': 'hutch_computed', 'cost_records': 1, 'known': True, 'known_subtotal_usd': 3e-08, 'limit_usd': None, 'priced_tokens': 3, 'pricing_available': True, 'remaining_usd': None, 'scope': 'action_class', 'scope_id': 'write', 'spent_usd': 3e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}}, 'bots': [{'amount_usd': 5e-08, 'basis': 'hutch_computed', 'cost_records': 2, 'known': True, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': True, 'remaining_usd': None, 'scope': 'bot', 'scope_id': 'alpha', 'spent_usd': 5e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'bot', 'scope_id': 'beta', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'caps': {'available': True, 'caps': {'per_action_class_usd': {}, 'per_day_usd': 0.5, 'per_run_usd': 0.5}, 'unavailable_reason': None}, 'days': [{'amount_usd': 5e-08, 'basis': 'hutch_computed', 'cost_records': 2, 'known': True, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': True, 'remaining_usd': None, 'scope': 'day', 'scope_id': '2026-12-11', 'spent_usd': 5e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'day', 'scope_id': '2026-12-12', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'provider_key_limits': {'active': True, 'records': [], 'source': 'Provider configuration records from /v1/providers/keys (configured limits, not live usage).', 'zdr': []}, 'provider_reconciliation': {'active': False, 'reason': 'OpenRouter per-key usage reconciliation is not wired in this build; it runs when an OpenRouter provisioning key is configured.'}, 'providers': [{'amount_usd': None, 'basis': 'unknown', 'cost_records': 3, 'known': False, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': False, 'provider_fields': ['openrouter'], 'remaining_usd': None, 'scope': 'provider', 'scope_id': 'Sail Research', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'runs': [{'amount_usd': 3e-08, 'basis': 'hutch_computed', 'cost_records': 1, 'known': True, 'known_subtotal_usd': 3e-08, 'limit_usd': None, 'priced_tokens': 3, 'pricing_available': True, 'remaining_usd': None, 'scope': 'run', 'scope_id': 'run-alpha', 'spent_usd': 3e-08, 'unpriced_records': 0, 'unpriced_tokens': 0}, {'amount_usd': None, 'basis': 'unknown', 'cost_records': 1, 'known': False, 'known_subtotal_usd': 0, 'limit_usd': None, 'priced_tokens': 0, 'pricing_available': False, 'remaining_usd': None, 'scope': 'run', 'scope_id': 'run-beta', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}], 'totals': {'amount_usd': None, 'basis': 'unknown', 'cost_records': 3, 'known': False, 'known_subtotal_usd': 5e-08, 'limit_usd': None, 'priced_tokens': 5, 'pricing_available': False, 'remaining_usd': None, 'scope': 'total', 'scope_id': 'all', 'spent_usd': None, 'unpriced_records': 1, 'unpriced_tokens': 10}}, 'reconciliation': {'live_badge': 'No comparison yet', 'live_text': \"OpenRouter per-key usage reconciliation is not wired in this build; it runs when an OpenRouter provisioning key is configured.\\n      Hutch's computed rollup is the cost of record. A provider's figure is a cross-check only; any mismatch is surfaced directly.\"}, 'source': 'transcript_store', 'synthetic': {'empty': 'No cost records', 'known': '$0.00015904', 'known_mixed': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (40 unpriced tokens)', 'known_unknown_day': 'Unknown \u00b7 known subtotal $0.00000002 \u00b7 1 unpriced record (12 unpriced tokens)', 'mixed': 'Unknown \u00b7 1 unpriced record (40 unpriced tokens)', 'unknown_day': 'Unknown \u00b7 1 unpriced record (12 unpriced tokens)'}, 'total': {'cost_records': 3, 'kind': 'unknown', 'known_subtotal': 5e-08, 'pricing_available': False, 'text': 'Unknown \u00b7 known subtotal $0.00000005 \u00b7 1 unpriced record (10 unpriced tokens)', 'unpriced_records': 1}} steps=['the sidebar spend entry opened #/spend', 'bot: 2 groupings match the store view', 'provider: 1 grouping match the store view', 'day: 2 groupings match the store view', 'run: 2 groupings match the store view', 'screenshot captured: seeded', 'cap inputs and governed spend are rendered beside each other', 'a failed cap edit is shown as failed and leaves the saved cap unchanged', 'unpriced and empty totals stay truthful, never zero-filled']"
     },
     {
       "passed": true,
@@ -1403,7 +1279,7 @@
     },
     {
       "passed": true,
-      "message": "route runs are the public runs only: {'run-beta', 'run-alpha'}"
+      "message": "route runs are the public runs only: {'run-alpha', 'run-beta'}"
     },
     {
       "passed": true,

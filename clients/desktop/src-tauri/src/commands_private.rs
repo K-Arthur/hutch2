@@ -1,11 +1,11 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::AppState;
 use crate::commands_run::{client, client_wait};
-use crate::settings_providers_store;
+use crate::{preferences, settings_providers_store};
 
 const PREVIEW_TIMEOUT: Duration = Duration::from_secs(3);
 const RUN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -218,4 +218,31 @@ pub fn private_approvals(run_id: String, state: State<'_, AppState>) -> Value {
             "code": problem.code,
         }),
     }
+}
+
+/// Closes the main window without ending background work when the user's
+/// preference keeps assistants running; otherwise shuts the engine down.
+#[tauri::command]
+pub fn window_close_or_hide(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+    let keep_running = preferences::load_preferences(&state.app_data)
+        .map(|prefs| prefs.general.keep_running_on_close)
+        .unwrap_or(true);
+    if keep_running {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.hide();
+        }
+        return Ok(json!({ "action": "hidden" }));
+    }
+    crate::commands_run::shutdown(&state);
+    app.exit(0);
+    Ok(json!({ "action": "exited" }))
+}
+
+/// Quits Hutch immediately after run shutdown; the client confirms first when
+/// a job is active.
+#[tauri::command]
+pub fn app_quit_now(app: AppHandle, state: State<'_, AppState>) -> Value {
+    crate::commands_run::shutdown(&state);
+    app.exit(0);
+    json!({ "quit": true })
 }

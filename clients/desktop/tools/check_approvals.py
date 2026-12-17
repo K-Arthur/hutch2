@@ -302,7 +302,7 @@ def main() -> int:
             timeout=360,
             extra_env={"HUTCH_INITIAL_ROUTE": "#/approvals"},
         )
-        check(report.get("passed") is True, "the approvals inbox selftest passed")
+        check(report.get("passed") is True, f"the approvals inbox selftest passed: {report.get('details')} steps: {report.get('steps')}")
         details = report.get("details") or {}
         check(details.get("delete_run", {}).get("refusal", "").find("denied_barred_class") >= 0,
               "barred approve-class refusal surfaced in the UI")

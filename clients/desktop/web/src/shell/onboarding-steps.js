@@ -81,7 +81,7 @@ export function renderPracticeStep(status, practice) {
   if (decision) {
     body = `<div class="onboarding-connected" data-practice-decided="${escapeHtml(decision)}">
       <hutch-badge state="ready" label="Practice decided"></hutch-badge>
-      <p>You chose <strong>${escapeHtml(decision.replace("_", " "))}</strong>. The real S1.6 approval queue, policy decision and transcript records are in the practice store.</p>
+      <p>You chose <strong>${escapeHtml(decision.replace("_", " "))}</strong>. The approval queue, policy decision and transcript records are stored in the isolated practice store.</p>
       ${detail.records?.length ? `<p class="onboarding-hint">Store records: ${escapeHtml(detail.records.join(", "))}</p>` : ""}
       <p class="onboarding-hint">Practice store: <code>${escapeHtml(detail.store || status.practice_run_id || "the practice folder")}</code></p>
     </div>`;
@@ -96,7 +96,7 @@ export function renderPracticeStep(status, practice) {
     body = `<p class="onboarding-copy">Before the first real task, you meet one practice approval. A practice run proposes a write in a temporary practice folder; the real policy engine parks it, the real approval queue stores it, and you decide it in the real inbox. The action source is a scripted practice action, not a model.</p>
     <div class="onboarding-policy">
       ${row("What parks", "write practice.txt in the practice folder")}
-      ${row("What decides it", "S1.6's decision route, the same as a real approval")}
+      ${row("What decides it", "The live approval decision route, same as a real run")}
       ${row("Where it is stored", "a separate practice transcript; never your real history")}
       ${row("Real work", "none — the practice folder is isolated")}
     </div>

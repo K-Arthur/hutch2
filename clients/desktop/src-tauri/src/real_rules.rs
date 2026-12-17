@@ -1,0 +1,167 @@
+use std::fs;
+use std::path::Path;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use crate::channel::DaemonClient;
+use crate::{local_models, settings_providers};
+
+const TIMEOUT: Duration = Duration::from_secs(5);
+
+pub fn list_standing_rules(client: Option<&DaemonClient>) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    let value = client.get("/v1/standing-rules", TIMEOUT)?;
+    match value {
+        Value::Array(items) => Ok(Value::Array(items.into_iter().map(enrich_rule).collect())),
+        other => Ok(other),
+    }
+}
+
+/// Adds the display words the desktop needs to the daemon's raw RuleView
+/// shape without altering the fields a PATCH must send back.
+pub fn enrich_rule(rule: Value) -> Value {
+    let mut rule = rule;
+    let Some(map) = rule.as_object_mut() else {
+        return rule;
+    };
+    let class = map
+        .get("action_class")
+        .and_then(Value::as_str)
+        .unwrap_or("action")
+        .to_string();
+    let scope = map.get("scope").cloned().unwrap_or(Value::Null);
+    let scope_label = match scope.get("value").and_then(Value::as_str) {
+        Some(value) if !value.is_empty() => format!(
+            "{}: {}",
+            scope.get("kind").and_then(Value::as_str).unwrap_or("scope"),
+            value
+        ),
+        _ => "All assistants".to_string(),
+    };
+    let state = map
+        .get("state")
+        .and_then(Value::as_str)
+        .unwrap_or("active")
+        .to_string();
+    map.insert(
+        "label".to_string(),
+        json!(format!("{} · {}", class, scope_label)),
+    );
+    map.insert(
+        "effect".to_string(),
+        json!(if state == "active" {
+            "allow".to_string()
+        } else {
+            state
+        }),
+    );
+    map.insert("scope_label".to_string(), json!(scope_label));
+    rule
+}
+
+pub fn edit_standing_rule(
+    client: Option<&DaemonClient>,
+    rule_id: &str,
+    patch: &Value,
+) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    client.request(
+        "PATCH",
+        &format!("/v1/standing-rules/{rule_id}"),
+        Some(patch),
+        TIMEOUT,
+    )
+}
+
+pub fn revoke_standing_rule(client: Option<&DaemonClient>, rule_id: &str) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    client.post(
+        &format!("/v1/standing-rules/{rule_id}/revoke"),
+        Some(&json!({})),
+        TIMEOUT,
+    )
+}
+
+pub fn list_skills(client: Option<&DaemonClient>, app_data: &Path) -> Value {
+    let skills = client
+        .and_then(|c| c.get("/v1/skills", TIMEOUT).ok())
+        .filter(|v| v.is_array())
+        .unwrap_or_else(|| json!([]));
+    let mcp = list_mcp_servers(app_data);
+    json!({
+        "skills": skills,
+        "mcp_servers": mcp,
+        "skills_dir": app_data.join("skills").to_string_lossy(),
+    })
+}
+
+pub fn get_skill(client: Option<&DaemonClient>, skill_id: &str) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    client.get(&format!("/v1/skills/{skill_id}"), TIMEOUT)
+}
+
+pub fn pass_skill_gate(
+    client: Option<&DaemonClient>,
+    skill_id: &str,
+    digest: &str,
+) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    client.post(
+        &format!("/v1/skills/{skill_id}/gate"),
+        Some(&json!({ "digest": digest })),
+        TIMEOUT,
+    )
+}
+
+pub fn list_mcp_servers(app_data: &Path) -> Vec<Value> {
+    let dir = app_data.join("mcp");
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) == Some("json")
+            && let Ok(text) = fs::read_to_string(&path)
+            && let Ok(val) = serde_json::from_str::<Value>(&text)
+        {
+            out.push(val);
+        }
+    }
+    out
+}
+
+pub fn get_coding_diff(client: Option<&DaemonClient>, run_id: &str) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    client.get(&format!("/v1/coding/runs/{run_id}/diff"), TIMEOUT)
+}
+
+pub fn coding_diff_action(
+    client: Option<&DaemonClient>,
+    run_id: &str,
+    action: &str,
+) -> Result<Value, String> {
+    if !matches!(action, "apply" | "discard") {
+        return Err(format!("unknown coding diff action {action}"));
+    }
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    client.post(
+        &format!("/v1/coding/runs/{run_id}/diff/{action}"),
+        Some(&json!({})),
+        TIMEOUT,
+    )
+}
+
+pub fn models_catalog(client: Option<&DaemonClient>, app_data: &Path) -> Result<Value, String> {
+    let providers = settings_providers::list(app_data)?;
+    let local = local_models::detect();
+    let setup_state = client.and_then(|c| c.get("/v1/setup", TIMEOUT).ok());
+    let subscriptions = client.and_then(|c| c.get("/v1/setup/subscriptions", TIMEOUT).ok());
+    Ok(json!({
+        "providers": providers,
+        "local": local,
+        "setup": setup_state,
+        "subscriptions": subscriptions,
+    }))
+}

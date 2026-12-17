@@ -68,7 +68,7 @@ pub fn spend_view_from(state: &AppState) -> Result<Value, String> {
         "provider_reconciliation".to_string(),
         json!({
             "active": false,
-            "reason": "Live OpenRouter usage comparison is not wired in this build. The fixture preview proves matched, mismatch and pending behaviour only."
+            "reason": "OpenRouter per-key usage reconciliation is not wired in this build; it runs when an OpenRouter provisioning key is configured."
         }),
     );
     object.insert("provider_key_limits".to_string(), fetch_key_limits(&client));
@@ -78,6 +78,24 @@ pub fn spend_view_from(state: &AppState) -> Result<Value, String> {
 #[tauri::command]
 pub fn spend_view(state: State<'_, AppState>) -> Result<Value, String> {
     spend_view_from(&state)
+}
+
+/// Reads the policy caps without loading the whole spend rollup, so the chat
+/// composer always shows the real per-run cap currently in force.
+#[tauri::command]
+pub fn caps_view(state: State<'_, AppState>) -> Value {
+    match client(&state) {
+        Ok(client) => fetch_caps(&client),
+        Err(error) => json!({
+            "available": false,
+            "unavailable_reason": error,
+            "caps": {
+                "per_run_usd": Value::Null,
+                "per_day_usd": Value::Null,
+                "per_action_class_usd": {}
+            }
+        }),
+    }
 }
 
 #[tauri::command]

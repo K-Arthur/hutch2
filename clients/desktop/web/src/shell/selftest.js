@@ -53,40 +53,38 @@ function hrefOf(node) {
 }
 
 async function jobChat(api, ctx, steps) {
-  const data = await api.selftestData();
   await waitFor(() => document.querySelector('.chat-view[data-chat-id="main"]'));
   steps.push("main chat rendered");
-  await api.sendMessage("main", data.ask);
+  const sent = await api.sendMessage("main", "Summarize what changed in my workspace today and draft a short reply.");
+  const id = sent?.chat_id || "";
+  assert(id, "sending from the main chat returned no run id");
   await ctx.refreshAll();
-  steps.push("sent the fixture ask through the job-chat API");
-  const card = await waitFor(() =>
-    [...document.querySelectorAll("[data-job-link]")].find((node) =>
-      node.textContent.includes("Find me standing desks"),
-    ),
-  );
-  const id = card.dataset.chatId;
+  steps.push(`sent a real run ${id} from the main chat`);
   const expected = `#/chat/${id}`;
-  const cards = [...document.querySelectorAll("[data-job-link]")].filter(
-    (node) => node.dataset.chatId === id,
-  );
+  const card = await waitFor(() => document.querySelector(`[data-job-link][data-chat-id="${id}"]`));
+  const cards = [...document.querySelectorAll(`[data-job-link][data-chat-id="${id}"]`)];
   assert(cards.length === 1, "exactly one job chat was created");
-  steps.push(`created one job chat ${id}`);
-  const cardHref = card.querySelector("a.row-action")?.getAttribute("href");
-  assert(cardHref === expected, `the linking card points at ${cardHref}`);
+  assert(card.querySelector("a.row-action")?.getAttribute("href") === expected, "the linking card points at the chat");
+  steps.push("chat list row and linking card created once");
   const sidebar = await waitFor(() => document.querySelector(`a.chat-row[data-chat-id="${id}"]`));
   assert(hrefOf(sidebar) === expected, "the chat list row points at the chat");
-  steps.push("chat list row found");
-
-  await goto("#/activity?tab=tasks");
-  const activity = await waitFor(() => document.querySelector(`a.activity-row[data-chat-id="${id}"]`));
-  assert(hrefOf(activity) === expected, "the Activity row points at the chat");
-  steps.push("Activity row found");
-
-  await goto("#/assistants/research");
-  const assistant = await waitFor(() => document.querySelector(`a.activity-row[data-chat-id="${id}"]`));
-  assert(hrefOf(assistant) === expected, "the assistant page row points at the chat");
-  steps.push("assistant page row found");
-
+  const deadline = Date.now() + 60000;
+  let detail = null;
+  while (Date.now() < deadline) {
+    detail = await api.runDetail(id).catch(() => null);
+    if (detail?.run?.terminal) break;
+    await wait(200);
+  }
+  assert(detail?.run?.terminal, "the run did not reach a terminal state");
+  steps.push(`the run reached ${detail.run.state} in the store`);
+  await goto("#/activity?tab=updates");
+  const update = await waitFor(() => document.querySelector(`[href="${expected}"]`), 12000);
+  assert(update, "Activity updates has no entry for the finished run");
+  steps.push("Activity updates lists the finished run");
+  await goto("#/assistants/default");
+  const assistant = await waitFor(() => document.querySelector(`a.activity-row[href="${expected}"]`), 12000);
+  assert(assistant, "the assistant page has no row for the run");
+  steps.push("assistant page lists the run");
   const routes = [];
   await goto("#/chat/main");
   const cardAgain = await waitFor(() => document.querySelector(`[data-job-link][data-chat-id="${id}"] a.row-action`));
@@ -98,39 +96,39 @@ async function jobChat(api, ctx, steps) {
   sidebarAgain.click();
   await waitFor(() => document.querySelector(`.chat-view[data-chat-id="${id}"]`));
   routes.push("chat list");
-  await goto("#/activity?tab=tasks");
-  const activityAgain = await waitFor(() => document.querySelector(`a.activity-row[data-chat-id="${id}"]`));
-  activityAgain.click();
+  await goto("#/activity?tab=updates");
+  const updateAgain = await waitFor(() => document.querySelector(`[href="${expected}"]`));
+  updateAgain.click();
   await waitFor(() => document.querySelector(`.chat-view[data-chat-id="${id}"]`));
-  routes.push("Activity");
-  await goto("#/assistants/research");
-  const assistantAgain = await waitFor(() => document.querySelector(`a.activity-row[data-chat-id="${id}"]`));
+  routes.push("Activity updates");
+  await goto("#/assistants/default");
+  const assistantAgain = await waitFor(() => document.querySelector(`a.activity-row[href="${expected}"]`));
   assistantAgain.click();
   await waitFor(() => document.querySelector(`.chat-view[data-chat-id="${id}"]`));
   routes.push("assistant page");
   assert(window.location.hash === expected, "all four routes land on the same chat");
   steps.push(`all four routes landed: ${routes.join(", ")}`);
-  return { chat_id: id, routes };
+  return { chat_id: id, routes, run_state: "terminal" };
 }
 
 async function search(api, ctx, steps) {
-  const data = await api.selftestData();
   await goto("#/search");
   const input = await waitFor(() => document.querySelector("[data-search-input]"));
-  for (const query of data.queries) {
+  const queries = ["invoice", "Private", "chat"];
+  for (const query of queries) {
     input.value = query;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await wait(350);
     const results = document.querySelector("[data-search-results]");
     const html = results?.innerHTML || "";
-    assert(!html.includes(data.private_id), `private id leaked for ${query}`);
-    assert(!html.includes(data.private_title), `private title leaked for ${query}`);
+    assert(!html.includes('data-result-id="private"'), `private id leaked for ${query}`);
+    assert(!html.includes("Private invoice chat"), `private title leaked for ${query}`);
     assert(
-      !document.querySelector(`[data-result-id="${data.private_id}"]`),
+      !document.querySelector('[data-result-id="private"]'),
       `private row rendered for ${query}`,
     );
   }
-  steps.push(`private chat absent for ${data.queries.length} queries`);
+  steps.push(`private chat absent for ${queries.length} queries`);
 
   await goto("#/search?q=invoice");
   const result = await waitFor(() => document.querySelector('[data-result-kind="chat"]'));
@@ -161,7 +159,7 @@ async function search(api, ctx, steps) {
   await waitFor(() => document.querySelector(".memory-lines"));
   assert(window.location.hash.startsWith("#/memory/"), "a memory result opens its file");
   steps.push("assistant and memory results open their targets");
-  return { private_id: data.private_id };
+  return { private_id: "private" };
 }
 
 async function galleryMode(steps) {
@@ -177,7 +175,7 @@ async function galleryMode(steps) {
 }
 
 async function themeMode(steps) {
-  await goto("#/settings");
+  await goto("#/settings/appearance");
   const light = await waitFor(() => document.querySelector('[data-theme-choice="light"]'));
   light.click();
   await waitFor(() => document.documentElement.dataset.theme === "light");
@@ -251,7 +249,7 @@ export async function runSelftest(mode, ctx) {
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {
-    steps.push(`failed: ${error.message}`);
+    steps.push(`failed: ${error?.message || String(error)}`);
     details = { error: error.message, hash: window.location.hash };
   }
   try {

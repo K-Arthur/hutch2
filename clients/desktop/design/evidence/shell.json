@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-16 20:13:07 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401584 kB",
+    "session": "wayland"
+  },
+  "job_chat": {
+    "chat_id": "run-1797477188544-1",
+    "run_state": "terminal",
+    "routes": [
+      "card",
+      "chat list",
+      "Activity updates",
+      "assistant page"
+    ],
+    "steps": [
+      "main chat rendered",
+      "sent a real run run-1797477188544-1 from the main chat",
+      "chat list row and linking card created once",
+      "the run reached completed in the store",
+      "Activity updates lists the finished run",
+      "assistant page lists the run",
+      "all four routes landed: card, chat list, Activity updates, assistant page"
+    ]
+  },
+  "search": {
+    "private_id": "private",
+    "private_title": "Private invoice chat",
+    "queries_checked": [
+      {
+        "query": "Private invoice chat",
+        "total": 0
+      },
+      {
+        "query": "Private",
+        "total": 0
+      },
+      {
+        "query": "invoice",
+        "total": 5
+      },
+      {
+        "query": "chat",
+        "total": 1
+      },
+      {
+        "query": "invoice",
+        "total": 5
+      }
+    ],
+    "ui_steps": [
+      "private chat absent for 3 queries",
+      "all four result groups rendered for invoice",
+      "file result opens the file",
+      "assistant and memory results open their targets"
+    ],
+    "invoice_groups": [
+      "assistants",
+      "chats",
+      "files",
+      "memory"
+    ]
+  },
+  "gallery": {
+    "steps": [
+      "gallery loaded inside the shell iframe"
+    ],
+    "details": {
+      "src": "index.html?view=all&mode=light"
+    }
+  },
+  "theme": {
+    "steps": [
+      "light rgb(236, 238, 230) vs dark rgb(9, 9, 11)"
+    ],
+    "details": {
+      "dark": "rgb(9, 9, 11)",
+      "light": "rgb(236, 238, 230)"
+    }
+  }
+}

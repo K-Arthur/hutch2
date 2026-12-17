@@ -53,7 +53,14 @@ export function setupAttachments({ main, composer, chat, api, showError }) {
   let attachments = [];
   const render = () => {
     if (askSlot) askSlot.innerHTML = renderAttachmentAsk(attachments, chat.assistant.name);
-    if (composer) composer.innerHTML = renderAttachmentChips(attachments);
+    if (!composer) return;
+    let slot = composer.querySelector("[data-attachment-slot]");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.dataset.attachmentSlot = "";
+      composer.appendChild(slot);
+    }
+    slot.innerHTML = renderAttachmentChips(attachments);
   };
   const persist = async (item) => {
     try {

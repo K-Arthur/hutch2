@@ -16,7 +16,9 @@ import {
 } from "./presence.js";
 import { escapeHtml } from "./util.js";
 import { setupBanner } from "./setup-banner.js";
-import { chatWith, newChat, openPrivateChat, togglePrivateNew } from "./new-chat-action.js";
+import { applyAppearance } from "./appearance.js";
+import { bindGlobalClicks, bindKeyboard } from "./keybindings.js";
+import { chatWith, newChat } from "./new-chat-action.js";
 
 const state = {
   info: null,
@@ -27,6 +29,13 @@ const state = {
   priorNav: "",
   folded: false,
   theme: "system",
+  preferences: null,
+  shortcutOverrides: {},
+  drawerOpen: false,
+  composerUi: {},
+  feedUi: {},
+  activityBotFilter: "all",
+  selectedSkill: null,
   data: null,
   spend: null,
   spendRequest: null,
@@ -77,8 +86,19 @@ function refreshSidebar() {
 }
 
 function refreshTopbar() {
-  const slot = document.getElementById("topbar-slot");
-  if (slot) slot.innerHTML = renderTopbar(state);
+  const old = document.getElementById("topbar-slot");
+  if (!old) return;
+  const slot = old.cloneNode(false);
+  old.replaceWith(slot);
+  slot.innerHTML = renderTopbar(state);
+}
+
+function freshMain() {
+  const old = main();
+  if (!old) return null;
+  const outlet = old.cloneNode(false);
+  old.replaceWith(outlet);
+  return outlet;
 }
 
 async function refreshAll() {
@@ -104,14 +124,33 @@ async function renderRoute() {
       state.spend = data.spend;
       refreshSidebar();
     }
-    const outlet = main();
+    const outlet = freshMain();
     if (!outlet) return;
     outlet.innerHTML = setupBanner(state) + html;
+    const isSplit = Boolean(
+      outlet.querySelector(".chat-shell-split, .assistants-layout, .settings-layout, .feed-layout, .file-layout, hutch-private-chat"),
+    );
+    outlet.dataset.layout = isSplit ? "split" : "scroll";
     applyPresenceDom(outlet);
     refreshTopbar();
     outlet.scrollTop = 0;
+    outlet.querySelectorAll(".assistant-detail, .settings-content, .feed-main, .file-article").forEach((el) => {
+      el.scrollTop = 0;
+    });
+    const thread = outlet.querySelector(".chat-thread");
+    if (thread) thread.scrollTop = thread.scrollHeight;
     focusScreen();
-    bindScreen({ route: state.route, state, data, api, refreshAll, refreshRoute: renderRoute, navigate, showError });
+    bindScreen({
+      route: state.route,
+      state,
+      data,
+      api,
+      refreshAll,
+      refreshSidebar,
+      refreshRoute: renderRoute,
+      navigate,
+      showError,
+    });
   } catch (error) {
     if (generation !== routeGeneration) return;
     showRouteError(error);
@@ -206,73 +245,6 @@ function showRouteError(error) {
   outlet.innerHTML = `<div class="view-narrow">${emptyState("That screen could not load", message)}</div>`;
 }
 
-function bindGlobalClicks() {
-  document.addEventListener("click", (event) => {
-    const node = event.composedPath().find((item) => item?.dataset?.action);
-    if (!node) return;
-    const action = node.dataset.action;
-    const ctx = { state, api, refreshSidebar, navigate, showError };
-    if (action === "search") navigate("#/search");
-    else if (action === "new-chat") newChat(ctx);
-    else if (action === "new-private-chat") openPrivateChat(state, refreshSidebar, navigate);
-    else if (action === "toggle-private-new") togglePrivateNew(state, refreshSidebar);
-    else if (action === "settings") navigate("#/settings");
-    else if (action === "fold") toggleFold();
-    else if (action === "chat-with") chatWith(ctx, node.dataset.assistantId);
-    else if (action === "why-engine") {
-      const dialog = main()?.querySelector("[data-engine-dialog]");
-      if (dialog?.showModal) dialog.showModal();
-    } else if (action === "engine-restart") {
-      api.daemonStart().then((view) => applyDaemon(view)).catch(showError);
-    } else if (action === "engine-stop") {
-      api.daemonStop().then((view) => applyDaemon(view)).catch(showError);
-    }
-  });
-}
-
-function bindKeyboard() {
-  document.addEventListener("keydown", (event) => {
-    if (!event.metaKey && !event.ctrlKey) return;
-    const editable = event.composedPath().some(
-      (node) => node?.tagName === "INPUT" || node?.tagName === "TEXTAREA" || node?.isContentEditable,
-    );
-    const key = event.key;
-    if (key.toLowerCase() === "k") {
-      event.preventDefault();
-      navigate("#/search");
-      return;
-    }
-    if (key.toLowerCase() === "n") {
-      event.preventDefault();
-      newChat({ state, api, refreshSidebar, navigate, showError });
-      return;
-    }
-    if (key === "\\") {
-      event.preventDefault();
-      toggleFold();
-      return;
-    }
-    if (key === ",") {
-      event.preventDefault();
-      navigate("#/settings");
-      return;
-    }
-    if (editable) return;
-    const routes = {
-      1: "#/feed",
-      2: "#/activity",
-      3: "#/assistants",
-      4: "#/routines",
-      5: "#/files",
-      6: "#/approvals",
-    };
-    if (routes[key]) {
-      event.preventDefault();
-      navigate(routes[key]);
-    }
-  });
-}
-
 function sendFirstFrame() {
   if (firstFrameSent) return;
   firstFrameSent = true;
@@ -307,7 +279,7 @@ async function boot() {
   state.theme = themeChoice();
   state.folded = foldSaved();
   try {
-    const [info, chats, assistants, daemon, presence] = await Promise.all([
+    const [info, chats, assistants, daemon, presence, preferences, shortcuts] = await Promise.all([
       api.appInfo(),
       api.listChats(),
       api.listAssistants(),
@@ -318,8 +290,24 @@ async function boot() {
         runs: [],
         approvals: [],
       })),
+      api.preferencesGet().catch(() => null),
+      api.shortcutsGet().catch(() => ({ bindings: {} })),
     ]);
-    Object.assign(state, { info, chats, assistants, daemon });
+    Object.assign(state, {
+      info,
+      chats,
+      assistants,
+      daemon,
+      preferences,
+      shortcutOverrides: shortcuts?.bindings || {},
+    });
+    if (preferences?.appearance) {
+      applyAppearance(preferences.appearance);
+      if (preferences.appearance.theme) {
+        setTheme(preferences.appearance.theme);
+        state.theme = preferences.appearance.theme;
+      }
+    }
     applySnapshot(presence);
     state.presence = snapshotState();
   } catch (error) {
@@ -343,8 +331,24 @@ async function boot() {
   refreshSidebar();
   refreshTopbar();
   await renderRoute();
-  bindGlobalClicks();
-  bindKeyboard();
+  const keyDeps = {
+    state,
+    api,
+    main,
+    navigate,
+    newChat,
+    chatWith,
+    toggleFold,
+    applyDaemon,
+    renderRoute,
+    refreshSidebar,
+    refreshTopbar,
+    refreshAll,
+    showError,
+    runView,
+  };
+  bindGlobalClicks(keyDeps);
+  bindKeyboard(keyDeps);
   watchSystem(() => {
     if (state.route.name === "gallery") renderRoute();
   });

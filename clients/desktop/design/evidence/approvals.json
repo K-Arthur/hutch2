@@ -1,50 +1,51 @@
 {
-  "date": "2026-12-15 03:56:41 -0700",
+  "date": "2026-12-16 20:13:07 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
     "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
-    "memory": "24401600 kB",
+    "memory": "24401584 kB",
     "session": "wayland"
   },
   "binary": "/home/karthur/.cargo/bin/zeroclaw",
   "python": "3.14.10",
   "scope": {
-    "source": "/tmp/hutch-s24-source-740755-1797332200907/scripted-acp",
+    "source": "/tmp/hutch-s24-source-80831-1797477187174/scripted-acp",
     "source_kind": "scripted ACP source (same shape as S1.6 full-loop harness), real supervisor, policy gate, channel, transcript store and desktop shell",
-    "policy": "/tmp/hutch-s24-approvals-740755-1797332200907/policy/policy.json",
-    "workspace": "/tmp/hutch-s24-workspace-740755-1797332200907"
+    "policy": "/tmp/hutch-s24-approvals-80831-1797477187173/policy/policy.json",
+    "workspace": "/tmp/hutch-s24-workspace-80831-1797477187173"
   },
   "selftest": {
     "steps": [
+      "feed instructions saved so the Feed is past its first-run screen",
       "inbox route rendered with the batching setting on and store-computed regret panel",
-      "started run run-1797332205057-1: APPROVAL_DELETE",
-      "delete: card shows what, why, cost, consequence, recommendation and reason (seqs: request 3, policy 2)",
+      "started run run-1797477188471-1: APPROVAL_DELETE",
+      "delete: card shows what, why, cost, consequence, recommendation and reason (seqs: request 4, policy 2)",
       "delete card recommendation: Approve once",
       "barred approve-class refused in the UI: Refused (denied_barred_class): delete is a barred action class; no standing rule may authorise it The approval stays pending.",
-      "delete run-1797332205057-1 approved once and run settled",
-      "started run run-1797332205967-2: APPROVAL_SEND",
-      "send: card shows what, why, cost, consequence, recommendation and reason (seqs: request 3, policy 2)",
+      "delete run-1797477188471-1 approved once and run settled",
+      "started run run-1797477189178-2: APPROVAL_SEND",
+      "send: card shows what, why, cost, consequence, recommendation and reason (seqs: request 4, policy 2)",
       "out-of-scope send approve-class refused in the UI: Refused (denied_send_not_reply): no standing rule may authorise a new send; the thread exception is created through the standing-rule surface and authorises nothing until the intent checker lands The approval stays pending.",
-      "send run-1797332205967-2 denied from the inbox and run settled",
-      "started run run-1797332207027-3: APPROVAL_WRITE",
-      "write: card shows what, why, cost, consequence, recommendation and reason (seqs: request 3, policy 2)",
-      "batched item appears in the main-chat morning brief with its card one tap away",
-      "batched item also appears in the Feed with its card one tap away",
-      "one tap from the brief opened the focused full approval card",
-      "write run-1797332207027-3 approved as class through S1.6, rule rule-1797332208344-1",
+      "send run-1797477189178-2 denied from the inbox and run settled",
+      "started run run-1797477190135-3: APPROVAL_WRITE",
+      "write: card shows what, why, cost, consequence, recommendation and reason (seqs: request 4, policy 2)",
+      "main chat shows the no-brief-yet state; the fixture brief is gone",
+      "batched item appears in the Feed with its card one tap away",
+      "the Feed batch card opens the focused full approval card",
+      "write run-1797477190135-3 approved as class through S1.6, rule rule-1797477191445-1",
       "regret rate renders from the store: 0 of 2 approved decisions later undone (0%)",
       "batching setting switched off in the inbox",
-      "started run run-1797332209604-4: APPROVAL_NETWORK",
-      "with batching off, the next low-risk item interrupts and stays out of the brief",
-      "interrupting write run-1797332209604-4 denied from the inbox",
-      "started run run-1797332212329-5: APPROVAL_NETWORK",
+      "started run run-1797477192553-4: APPROVAL_NETWORK",
+      "with batching off, the next low-risk item interrupts and stays out of the brief and Feed batch",
+      "interrupting write run-1797477192553-4 denied from the inbox",
+      "started run run-1797477194823-5: APPROVAL_NETWORK",
       "low-risk write parked while batching is on; waiting for the 30 s timeout to expire",
-      "expired batched item appears in the brief as expired, one tap away, and cannot be decided"
+      "expired batched item appears in the Feed brief card as expired, one tap away, and cannot be decided"
     ],
     "details": {
       "batching_off": {
-        "approval_id": "hutch-approval-1797332209613-12",
+        "approval_id": "hutch-approval-1797477192564-12",
         "card": {
           "batching": {
             "batched": false,
@@ -76,8 +77,8 @@
             "text": "Not recorded \u2014 no cost record for this run yet (not zero)",
             "unpriced_tokens": 0
           },
-          "decision_id": "policy-decision-1797332209613-11",
-          "id": "hutch-approval-1797332209613-12",
+          "decision_id": "policy-decision-1797477192563-11",
+          "id": "hutch-approval-1797477192564-12",
           "options": [
             "approve_once",
             "approve_class",
@@ -91,23 +92,23 @@
             "supported": true,
             "text": "Hutch recommends Approve once: No standing rule matches this low-risk network action (network access to 127.0.0.1 needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule."
           },
-          "run_id": "run-1797332209604-4",
+          "run_id": "run-1797477192553-4",
           "state": "pending",
           "trace": {
             "approval_request": {
-              "run_seq": 3,
-              "store_seq": 27,
+              "run_seq": 4,
+              "store_seq": 33,
               "type": "approval.requested"
             },
             "budget_ticks": [],
             "policy_decision": {
               "run_seq": 2,
-              "store_seq": 26,
+              "store_seq": 31,
               "type": "policy.decision"
             },
             "run_started": {
               "run_seq": 1,
-              "store_seq": 25,
+              "store_seq": 30,
               "type": "run.started"
             },
             "state_record": null,
@@ -141,22 +142,22 @@
               }
             },
             "missing": false,
-            "policy_decision_id": "policy-decision-1797332209613-11",
+            "policy_decision_id": "policy-decision-1797477192563-11",
             "reason_code": "park_new_consequential_action",
             "source_record": {
               "run_seq": 2,
-              "store_seq": 26,
+              "store_seq": 31,
               "type": "policy.decision"
             },
             "text": "park_new_consequential_action \u2014 network access to 127.0.0.1 needs approval (matched rule: allowlist loopback domain=127.0.0.1)."
           }
         },
-        "run_id": "run-1797332209604-4",
+        "run_id": "run-1797477192553-4",
         "setting_restored": true,
         "settled_state": "denied"
       },
       "delete_run": {
-        "approval_id": "hutch-approval-1797332205062-3",
+        "approval_id": "hutch-approval-1797477188473-3",
         "card": {
           "batching": {
             "batched": false,
@@ -188,8 +189,8 @@
             "text": "Not recorded \u2014 no cost record for this run yet (not zero)",
             "unpriced_tokens": 0
           },
-          "decision_id": "policy-decision-1797332205062-2",
-          "id": "hutch-approval-1797332205062-3",
+          "decision_id": "policy-decision-1797477188473-2",
+          "id": "hutch-approval-1797477188473-3",
           "options": [
             "approve_once",
             "deny"
@@ -202,23 +203,23 @@
             "supported": true,
             "text": "Hutch recommends Approve once: No standing rule may authorise delete (command rm still needs supervised approval); Hutch recommends approve once for this action only. Cost so far: Not recorded \u2014 no cost record for this run yet (not zero)."
           },
-          "run_id": "run-1797332205057-1",
+          "run_id": "run-1797477188471-1",
           "state": "pending",
           "trace": {
             "approval_request": {
-              "run_seq": 3,
-              "store_seq": 3,
+              "run_seq": 4,
+              "store_seq": 6,
               "type": "approval.requested"
             },
             "budget_ticks": [],
             "policy_decision": {
               "run_seq": 2,
-              "store_seq": 2,
+              "store_seq": 4,
               "type": "policy.decision"
             },
             "run_started": {
               "run_seq": 1,
-              "store_seq": 1,
+              "store_seq": 3,
               "type": "run.started"
             },
             "state_record": null,
@@ -252,11 +253,11 @@
               }
             },
             "missing": false,
-            "policy_decision_id": "policy-decision-1797332205062-2",
+            "policy_decision_id": "policy-decision-1797477188473-2",
             "reason_code": "park_new_consequential_action",
             "source_record": {
               "run_seq": 2,
-              "store_seq": 2,
+              "store_seq": 4,
               "type": "policy.decision"
             },
             "text": "park_new_consequential_action \u2014 command rm still needs supervised approval (matched rule: allowlist rm path=rm)."
@@ -264,13 +265,12 @@
         },
         "decision": "approve_once",
         "refusal": "Refused (denied_barred_class): delete is a barred action class; no standing rule may authorise it The approval stays pending.",
-        "run_id": "run-1797332205057-1",
+        "run_id": "run-1797477188471-1",
         "settled_state": "approved",
         "standing_rule_id": null
       },
       "expiry": {
-        "approval_id": "hutch-approval-1797332212346-15",
-        "brief_text": "Expired \u2014 cannot be decided Hutch wants to make a network request to http://127.0.0.1:8080/status park_new_consequential_action \u00b7 cost: Not recorded \u2014 no cost record for this run yet (not zero) View card",
+        "approval_id": "hutch-approval-1797477194835-15",
         "card": {
           "batching": {
             "batched": true,
@@ -302,8 +302,8 @@
             "text": "Not recorded \u2014 no cost record for this run yet (not zero)",
             "unpriced_tokens": 0
           },
-          "decision_id": "policy-decision-1797332212346-14",
-          "id": "hutch-approval-1797332212346-15",
+          "decision_id": "policy-decision-1797477194834-14",
+          "id": "hutch-approval-1797477194835-15",
           "options": [
             "approve_once",
             "approve_class",
@@ -317,23 +317,23 @@
             "supported": true,
             "text": "Hutch recommends Approve once: No standing rule matches this low-risk network action (network access to 127.0.0.1 needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule."
           },
-          "run_id": "run-1797332212329-5",
+          "run_id": "run-1797477194823-5",
           "state": "pending",
           "trace": {
             "approval_request": {
-              "run_seq": 3,
-              "store_seq": 34,
+              "run_seq": 4,
+              "store_seq": 41,
               "type": "approval.requested"
             },
             "budget_ticks": [],
             "policy_decision": {
               "run_seq": 2,
-              "store_seq": 33,
+              "store_seq": 39,
               "type": "policy.decision"
             },
             "run_started": {
               "run_seq": 1,
-              "store_seq": 32,
+              "store_seq": 38,
               "type": "run.started"
             },
             "state_record": null,
@@ -367,17 +367,18 @@
               }
             },
             "missing": false,
-            "policy_decision_id": "policy-decision-1797332212346-14",
+            "policy_decision_id": "policy-decision-1797477194834-14",
             "reason_code": "park_new_consequential_action",
             "source_record": {
               "run_seq": 2,
-              "store_seq": 33,
+              "store_seq": 39,
               "type": "policy.decision"
             },
             "text": "park_new_consequential_action \u2014 network access to 127.0.0.1 needs approval (matched rule: allowlist loopback domain=127.0.0.1)."
           }
         },
-        "run_id": "run-1797332212329-5",
+        "feed_text": "Morning brief \u00b7 Expired This batched low-risk approval expired before the brief. It cannot be decided.",
+        "run_id": "run-1797477194823-5",
         "settled_text": "Hutch wants to make a network request to http://127.0.0.1:8080/status Settled Expired Hide details Make a network request to http://127.0.0.1:8080/status \u2014 method: GET, url: http://127.0.0.1:8080/status Why it parked park_new_consequential_action \u2014 network access to 127.0.0.1 needs approval (matched rule: allowlist loopback domain=127.0.0.1). If approved If approved once: make a network request to `http://127.0.0.1:8080/status` exactly once. Approve class creates a standing rule for network actions through S1.6 (action-class scope, default 7-day expiry, up to 100 uses; editable and revocable). http://127.0.0.1:8080/status Hutch recommends Approve once No standing rule matches this low-risk network action (network access to 127.0.0.1 needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule. Not recorded \u2014 no cost record for this run yet (not zero)Expired Expired \u2014 settled; it cannot be decided from the inbox.",
         "store_state": "completed"
       },
@@ -394,10 +395,10 @@
       },
       "initial_settings": {
         "batch_low_risk": true,
-        "path": "/tmp/hutch-s24-approvals-740755-1797332200907/desktop/approvals-settings.json"
+        "path": "/tmp/hutch-s24-approvals-80831-1797477187173/desktop/approvals-settings.json"
       },
       "send_run": {
-        "approval_id": "hutch-approval-1797332205975-6",
+        "approval_id": "hutch-approval-1797477189187-6",
         "card": {
           "batching": {
             "batched": false,
@@ -429,8 +430,8 @@
             "text": "Not recorded \u2014 no cost record for this run yet (not zero)",
             "unpriced_tokens": 0
           },
-          "decision_id": "policy-decision-1797332205975-5",
-          "id": "hutch-approval-1797332205975-6",
+          "decision_id": "policy-decision-1797477189187-5",
+          "id": "hutch-approval-1797477189187-6",
           "options": [
             "approve_once",
             "deny"
@@ -443,23 +444,23 @@
             "supported": true,
             "text": "Hutch recommends Approve once: No standing rule may authorise a new send (a new send needs a person; a standing rule may only cover an existing reply); Hutch recommends approve once for this send only. Cost so far: Not recorded \u2014 no cost record for this run yet (not zero)."
           },
-          "run_id": "run-1797332205967-2",
+          "run_id": "run-1797477189178-2",
           "state": "pending",
           "trace": {
             "approval_request": {
-              "run_seq": 3,
-              "store_seq": 11,
+              "run_seq": 4,
+              "store_seq": 15,
               "type": "approval.requested"
             },
             "budget_ticks": [],
             "policy_decision": {
               "run_seq": 2,
-              "store_seq": 10,
+              "store_seq": 13,
               "type": "policy.decision"
             },
             "run_started": {
               "run_seq": 1,
-              "store_seq": 9,
+              "store_seq": 12,
               "type": "run.started"
             },
             "state_record": null,
@@ -490,25 +491,26 @@
               "scope": null
             },
             "missing": false,
-            "policy_decision_id": "policy-decision-1797332205975-5",
+            "policy_decision_id": "policy-decision-1797477189187-5",
             "reason_code": "park_new_consequential_action",
             "source_record": {
               "run_seq": 2,
-              "store_seq": 10,
+              "store_seq": 13,
               "type": "policy.decision"
             },
             "text": "park_new_consequential_action \u2014 a new send needs a person; a standing rule may only cover an existing reply (matched rule: fail_closed)."
           }
         },
         "refusal": "Refused (denied_send_not_reply): no standing rule may authorise a new send; the thread exception is created through the standing-rule surface and authorises nothing until the intent checker lands The approval stays pending.",
-        "run_id": "run-1797332205967-2",
+        "run_id": "run-1797477189178-2",
         "settled_state": "denied"
       },
       "write_run": {
-        "approval_id": "hutch-approval-1797332207036-9",
+        "approval_id": "hutch-approval-1797477190145-9",
         "brief": {
-          "brief_text": "Waiting in the morning brief Hutch wants to write notes.txt park_new_consequential_action \u00b7 cost: Not recorded \u2014 no cost record for this run yet (not zero) Open card",
-          "feed_link": "#/approvals?approval=hutch-approval-1797332207036-9"
+          "brief_state": "not_ready",
+          "feed_link": "#/approvals?approval=hutch-approval-1797477190145-9",
+          "main_chat_text": "No brief yetHutch prepares the morning brief from your local records. When the first one is produced, it appears here."
         },
         "card": {
           "batching": {
@@ -541,8 +543,8 @@
             "text": "Not recorded \u2014 no cost record for this run yet (not zero)",
             "unpriced_tokens": 0
           },
-          "decision_id": "policy-decision-1797332207036-8",
-          "id": "hutch-approval-1797332207036-9",
+          "decision_id": "policy-decision-1797477190145-8",
+          "id": "hutch-approval-1797477190145-9",
           "options": [
             "approve_once",
             "approve_class",
@@ -556,23 +558,23 @@
             "supported": true,
             "text": "Hutch recommends Approve once: No standing rule matches this low-risk write action (write on an allowlisted path still needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule."
           },
-          "run_id": "run-1797332207027-3",
+          "run_id": "run-1797477190135-3",
           "state": "pending",
           "trace": {
             "approval_request": {
-              "run_seq": 3,
-              "store_seq": 19,
+              "run_seq": 4,
+              "store_seq": 24,
               "type": "approval.requested"
             },
             "budget_ticks": [],
             "policy_decision": {
               "run_seq": 2,
-              "store_seq": 18,
+              "store_seq": 22,
               "type": "policy.decision"
             },
             "run_started": {
               "run_seq": 1,
-              "store_seq": 17,
+              "store_seq": 21,
               "type": "run.started"
             },
             "state_record": null,
@@ -602,25 +604,25 @@
               "kind": "allowlist",
               "scope": {
                 "kind": "path",
-                "value": "/tmp/hutch-s24-workspace-740755-1797332200907"
+                "value": "/tmp/hutch-s24-workspace-80831-1797477187173"
               }
             },
             "missing": false,
-            "policy_decision_id": "policy-decision-1797332207036-8",
+            "policy_decision_id": "policy-decision-1797477190145-8",
             "reason_code": "park_new_consequential_action",
             "source_record": {
               "run_seq": 2,
-              "store_seq": 18,
+              "store_seq": 22,
               "type": "policy.decision"
             },
-            "text": "park_new_consequential_action \u2014 write on an allowlisted path still needs approval (matched rule: allowlist ws path=/tmp/hutch-s24-workspace-740755-1797332200907)."
+            "text": "park_new_consequential_action \u2014 write on an allowlisted path still needs approval (matched rule: allowlist ws path=/tmp/hutch-s24-workspace-80831-1797477187173)."
           }
         },
         "regret_definition": "Approvals later undone: approved decisions (approve_once or approve_class) in the last 30 days whose recorded undo exists. Today the store's undo signal is revocation of a standing rule created by an approve_class decision (approval.decided.standing_rule_id joined to the standing rule store state revoked). An approve_once execution has no C3 undo record type yet and is not counted. Source: transcript-store approval.decided records plus the S1.6 standing rule store; never prompt count.",
         "regret_label": "0 of 2 approved decisions later undone (0%)",
         "regret_note": "no undo records yet",
-        "rule_id": "rule-1797332208344-1",
-        "run_id": "run-1797332207027-3",
+        "rule_id": "rule-1797477191445-1",
+        "run_id": "run-1797477190135-3",
         "settled_state": "approved"
       }
     }
@@ -632,23 +634,23 @@
     "details": {
       "cards": [
         {
-          "id": "hutch-approval-1797332205062-3",
+          "id": "hutch-approval-1797477188473-3",
           "state": "approved"
         },
         {
-          "id": "hutch-approval-1797332205975-6",
+          "id": "hutch-approval-1797477189187-6",
           "state": "denied"
         },
         {
-          "id": "hutch-approval-1797332207036-9",
+          "id": "hutch-approval-1797477190145-9",
           "state": "approved"
         },
         {
-          "id": "hutch-approval-1797332209613-12",
+          "id": "hutch-approval-1797477192564-12",
           "state": "denied"
         },
         {
-          "id": "hutch-approval-1797332212346-15",
+          "id": "hutch-approval-1797477194835-15",
           "state": "expired"
         }
       ],
@@ -668,20 +670,20 @@
       }
     },
     "rule_revoked": {
-      "id": "rule-1797332208344-1",
+      "id": "rule-1797477191445-1",
       "action_class": "write",
       "scope": {
         "kind": "action_class",
         "value": "write"
       },
       "state": "revoked",
-      "expires_at": "2026-12-22T10:56:48Z",
+      "expires_at": "2026-12-24T03:13:11Z",
       "max_uses": 100,
       "uses_used": 0,
       "send_exception": null,
-      "created_at": "2026-12-15T10:56:48Z",
-      "updated_at": "2026-12-15T10:57:23Z",
-      "revoked_at": "2026-12-15T10:57:23Z"
+      "created_at": "2026-12-17T03:13:11Z",
+      "updated_at": "2026-12-17T03:13:45Z",
+      "revoked_at": "2026-12-17T03:13:45Z"
     }
   },
   "settings": {
@@ -690,7 +692,7 @@
   "assertions": [
     {
       "passed": true,
-      "message": "the approvals inbox selftest passed"
+      "message": "the approvals inbox selftest passed: {'batching_off': {'approval_id': 'hutch-approval-1797477192564-12', 'card': {'batching': {'batched': False, 'low_risk': True, 'reason': 'network is in the low-risk set, but the batching setting is off', 'setting': False, 'text': 'Low-risk, batching is off \u2014 interrupts now'}, 'consequence': {'barred': False, 'class': 'Approve class creates a standing rule for network actions through S1.6 (action-class scope, default 7-day expiry, up to 100 uses; editable and revocable).', 'missing': False, 'once': 'If approved once: make a network request to `http://127.0.0.1:8080/status` exactly once.', 'refusal_code': None, 'source': 'approval.requested.action/target/options + C2 standing-rule rules', 'supports_class': True, 'target_kind': 'url', 'target_value': 'http://127.0.0.1:8080/status', 'text': 'If approved once: make a network request to `http://127.0.0.1:8080/status` exactly once. Approve class creates a standing rule for network actions through S1.6 (action-class scope, default 7-day expiry, up to 100 uses; editable and revocable).'}, 'cost': {'amount_usd': None, 'cost_records': 0, 'missing': True, 'priced_tokens': 0, 'pricing_available': False, 'source': 'budget.tick', 'status': 'missing', 'text': 'Not recorded \u2014 no cost record for this run yet (not zero)', 'unpriced_tokens': 0}, 'decision_id': 'policy-decision-1797477192563-11', 'id': 'hutch-approval-1797477192564-12', 'options': ['approve_once', 'approve_class', 'deny'], 'policy_reason': 'park_new_consequential_action', 'recommendation': {'decision': 'approve_once', 'label': 'Approve once', 'reason': 'No standing rule matches this low-risk network action (network access to 127.0.0.1 needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule.', 'supported': True, 'text': 'Hutch recommends Approve once: No standing rule matches this low-risk network action (network access to 127.0.0.1 needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule.'}, 'run_id': 'run-1797477192553-4', 'state': 'pending', 'trace': {'approval_request': {'run_seq': 4, 'store_seq': 33, 'type': 'approval.requested'}, 'budget_ticks': [], 'policy_decision': {'run_seq': 2, 'store_seq': 31, 'type': 'policy.decision'}, 'run_started': {'run_seq': 1, 'store_seq': 30, 'type': 'run.started'}, 'state_record': None, 'tool_proposed': None}, 'what': {'command': 'http://127.0.0.1:8080/status', 'missing': False, 'phrase': 'Make a network request to http://127.0.0.1:8080/status', 'preview': 'http://127.0.0.1:8080/status', 'prompt': 'APPROVAL_NETWORK batching off interrupt', 'raw_input': None, 'source': 'approval.requested + tool.proposed + run.started', 'summary': 'method: GET, url: http://127.0.0.1:8080/status', 'summary_truncated': False, 'target_kind': 'url', 'target_value': 'http://127.0.0.1:8080/status', 'text': 'Make a network request to http://127.0.0.1:8080/status \u2014 method: GET, url: http://127.0.0.1:8080/status', 'title': 'Hutch wants to make a network request to http://127.0.0.1:8080/status', 'tool': 'http_request'}, 'why': {'effective_profile': None, 'explanation': 'network access to 127.0.0.1 needs approval', 'matched_rule': {'id': 'loopback', 'kind': 'allowlist', 'scope': {'kind': 'domain', 'value': '127.0.0.1'}}, 'missing': False, 'policy_decision_id': 'policy-decision-1797477192563-11', 'reason_code': 'park_new_consequential_action', 'source_record': {'run_seq': 2, 'store_seq': 31, 'type': 'policy.decision'}, 'text': 'park_new_consequential_action \u2014 network access to 127.0.0.1 needs approval (matched rule: allowlist loopback domain=127.0.0.1).'}}, 'run_id': 'run-1797477192553-4', 'setting_restored': True, 'settled_state': 'denied'}, 'delete_run': {'approval_id': 'hutch-approval-1797477188473-3', 'card': {'batching': {'batched': False, 'low_risk': False, 'reason': 'delete is not in the low-risk set (read, write, network)', 'setting': True, 'text': 'Interrupts now \u2014 not in the low-risk set'}, 'consequence': {'barred': True, 'class': 'Approve class is refused: delete is a barred class, so S1.6 returns denied_barred_class and the approval stays pending.', 'missing': False, 'once': 'If approved once: delete `rm -f disposable.txt` exactly once; it cannot be undone.', 'refusal_code': 'denied_barred_class', 'source': 'approval.requested.action/target/options + C2 standing-rule rules', 'supports_class': False, 'target_kind': 'command', 'target_value': 'rm -f disposable.txt', 'text': 'If approved once: delete `rm -f disposable.txt` exactly once; it cannot be undone. Approve class is refused: delete is a barred class, so S1.6 returns denied_barred_class and the approval stays pending.'}, 'cost': {'amount_usd': None, 'cost_records': 0, 'missing': True, 'priced_tokens': 0, 'pricing_available': False, 'source': 'budget.tick', 'status': 'missing', 'text': 'Not recorded \u2014 no cost record for this run yet (not zero)', 'unpriced_tokens': 0}, 'decision_id': 'policy-decision-1797477188473-2', 'id': 'hutch-approval-1797477188473-3', 'options': ['approve_once', 'deny'], 'policy_reason': 'park_new_consequential_action', 'recommendation': {'decision': 'approve_once', 'label': 'Approve once', 'reason': 'No standing rule may authorise delete (command rm still needs supervised approval); Hutch recommends approve once for this action only. Cost so far: Not recorded \u2014 no cost record for this run yet (not zero).', 'supported': True, 'text': 'Hutch recommends Approve once: No standing rule may authorise delete (command rm still needs supervised approval); Hutch recommends approve once for this action only. Cost so far: Not recorded \u2014 no cost record for this run yet (not zero).'}, 'run_id': 'run-1797477188471-1', 'state': 'pending', 'trace': {'approval_request': {'run_seq': 4, 'store_seq': 6, 'type': 'approval.requested'}, 'budget_ticks': [], 'policy_decision': {'run_seq': 2, 'store_seq': 4, 'type': 'policy.decision'}, 'run_started': {'run_seq': 1, 'store_seq': 3, 'type': 'run.started'}, 'state_record': None, 'tool_proposed': None}, 'what': {'command': 'rm -f disposable.txt', 'missing': False, 'phrase': 'Delete rm -f disposable.txt', 'preview': 'rm -f disposable.txt', 'prompt': 'APPROVAL_DELETE loop one delete', 'raw_input': None, 'source': 'approval.requested + tool.proposed + run.started', 'summary': 'approved: false, command: rm -f disposable.txt', 'summary_truncated': False, 'target_kind': 'command', 'target_value': 'rm -f disposable.txt', 'text': 'Delete rm -f disposable.txt \u2014 approved: false, command: rm -f disposable.txt', 'title': 'Hutch wants to delete rm -f disposable.txt', 'tool': 'shell'}, 'why': {'effective_profile': None, 'explanation': 'command rm still needs supervised approval', 'matched_rule': {'id': 'rm', 'kind': 'allowlist', 'scope': {'kind': 'path', 'value': 'rm'}}, 'missing': False, 'policy_decision_id': 'policy-decision-1797477188473-2', 'reason_code': 'park_new_consequential_action', 'source_record': {'run_seq': 2, 'store_seq': 4, 'type': 'policy.decision'}, 'text': 'park_new_consequential_action \u2014 command rm still needs supervised approval (matched rule: allowlist rm path=rm).'}}, 'decision': 'approve_once', 'refusal': 'Refused (denied_barred_class): delete is a barred action class; no standing rule may authorise it The approval stays pending.', 'run_id': 'run-1797477188471-1', 'settled_state': 'approved', 'standing_rule_id': None}, 'expiry': {'approval_id': 'hutch-approval-1797477194835-15', 'card': {'batching': {'batched': True, 'low_risk': True, 'reason': 'network is in the low-risk set and policy could check cost, availability and intent', 'setting': True, 'text': 'Batched for the morning brief'}, 'consequence': {'barred': False, 'class': 'Approve class creates a standing rule for network actions through S1.6 (action-class scope, default 7-day expiry, up to 100 uses; editable and revocable).', 'missing': False, 'once': 'If approved once: make a network request to `http://127.0.0.1:8080/status` exactly once.', 'refusal_code': None, 'source': 'approval.requested.action/target/options + C2 standing-rule rules', 'supports_class': True, 'target_kind': 'url', 'target_value': 'http://127.0.0.1:8080/status', 'text': 'If approved once: make a network request to `http://127.0.0.1:8080/status` exactly once. Approve class creates a standing rule for network actions through S1.6 (action-class scope, default 7-day expiry, up to 100 uses; editable and revocable).'}, 'cost': {'amount_usd': None, 'cost_records': 0, 'missing': True, 'priced_tokens': 0, 'pricing_available': False, 'source': 'budget.tick', 'status': 'missing', 'text': 'Not recorded \u2014 no cost record for this run yet (not zero)', 'unpriced_tokens': 0}, 'decision_id': 'policy-decision-1797477194834-14', 'id': 'hutch-approval-1797477194835-15', 'options': ['approve_once', 'approve_class', 'deny'], 'policy_reason': 'park_new_consequential_action', 'recommendation': {'decision': 'approve_once', 'label': 'Approve once', 'reason': 'No standing rule matches this low-risk network action (network access to 127.0.0.1 needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule.', 'supported': True, 'text': 'Hutch recommends Approve once: No standing rule matches this low-risk network action (network access to 127.0.0.1 needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule.'}, 'run_id': 'run-1797477194823-5', 'state': 'pending', 'trace': {'approval_request': {'run_seq': 4, 'store_seq': 41, 'type': 'approval.requested'}, 'budget_ticks': [], 'policy_decision': {'run_seq': 2, 'store_seq': 39, 'type': 'policy.decision'}, 'run_started': {'run_seq': 1, 'store_seq': 38, 'type': 'run.started'}, 'state_record': None, 'tool_proposed': None}, 'what': {'command': 'http://127.0.0.1:8080/status', 'missing': False, 'phrase': 'Make a network request to http://127.0.0.1:8080/status', 'preview': 'http://127.0.0.1:8080/status', 'prompt': 'APPROVAL_NETWORK expiry while batched', 'raw_input': None, 'source': 'approval.requested + tool.proposed + run.started', 'summary': 'method: GET, url: http://127.0.0.1:8080/status', 'summary_truncated': False, 'target_kind': 'url', 'target_value': 'http://127.0.0.1:8080/status', 'text': 'Make a network request to http://127.0.0.1:8080/status \u2014 method: GET, url: http://127.0.0.1:8080/status', 'title': 'Hutch wants to make a network request to http://127.0.0.1:8080/status', 'tool': 'http_request'}, 'why': {'effective_profile': None, 'explanation': 'network access to 127.0.0.1 needs approval', 'matched_rule': {'id': 'loopback', 'kind': 'allowlist', 'scope': {'kind': 'domain', 'value': '127.0.0.1'}}, 'missing': False, 'policy_decision_id': 'policy-decision-1797477194834-14', 'reason_code': 'park_new_consequential_action', 'source_record': {'run_seq': 2, 'store_seq': 39, 'type': 'policy.decision'}, 'text': 'park_new_consequential_action \u2014 network access to 127.0.0.1 needs approval (matched rule: allowlist loopback domain=127.0.0.1).'}}, 'feed_text': 'Morning brief \u00b7 Expired This batched low-risk approval expired before the brief. It cannot be decided.', 'run_id': 'run-1797477194823-5', 'settled_text': 'Hutch wants to make a network request to http://127.0.0.1:8080/status Settled Expired Hide details Make a network request to http://127.0.0.1:8080/status \u2014 method: GET, url: http://127.0.0.1:8080/status Why it parked park_new_consequential_action \u2014 network access to 127.0.0.1 needs approval (matched rule: allowlist loopback domain=127.0.0.1). If approved If approved once: make a network request to `http://127.0.0.1:8080/status` exactly once. Approve class creates a standing rule for network actions through S1.6 (action-class scope, default 7-day expiry, up to 100 uses; editable and revocable). http://127.0.0.1:8080/status Hutch recommends Approve once No standing rule matches this low-risk network action (network access to 127.0.0.1 needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule. Not recorded \u2014 no cost record for this run yet (not zero)Expired Expired \u2014 settled; it cannot be decided from the inbox.', 'store_state': 'completed'}, 'initial_regret': {'approved_decisions': 0, 'available': True, 'definition': \"Approvals later undone: approved decisions (approve_once or approve_class) in the last 30 days whose recorded undo exists. Today the store's undo signal is revocation of a standing rule created by an approve_class decision (approval.decided.standing_rule_id joined to the standing rule store state revoked). An approve_once execution has no C3 undo record type yet and is not counted. Source: transcript-store approval.decided records plus the S1.6 standing rule store; never prompt count.\", 'label': 'No approved decisions in the last 30 days \u2014 no regret rate yet', 'note': None, 'rate': None, 'source': 'transcript_store:approval.decided + standing_rules:revoked', 'undone': 0, 'window_days': 30}, 'initial_settings': {'batch_low_risk': True, 'path': '/tmp/hutch-s24-approvals-80831-1797477187173/desktop/approvals-settings.json'}, 'send_run': {'approval_id': 'hutch-approval-1797477189187-6', 'card': {'batching': {'batched': False, 'low_risk': False, 'reason': 'send is not in the low-risk set (read, write, network)', 'setting': True, 'text': 'Interrupts now \u2014 not in the low-risk set'}, 'consequence': {'barred': True, 'class': 'Approve class is refused: no standing rule may authorise a new send or a changed recipient set; S1.6 returns denied_send_not_reply and the approval stays pending (a reply in an existing thread with the same recipients and no attachment is the narrow exception).', 'missing': False, 'once': 'If approved once: send to `http://127.0.0.1:8080/send` exactly once.', 'refusal_code': 'denied_send_not_reply', 'source': 'approval.requested.action/target/options + C2 standing-rule rules', 'supports_class': False, 'target_kind': 'url', 'target_value': 'http://127.0.0.1:8080/send', 'text': 'If approved once: send to `http://127.0.0.1:8080/send` exactly once. Approve class is refused: no standing rule may authorise a new send or a changed recipient set; S1.6 returns denied_send_not_reply and the approval stays pending (a reply in an existing thread with the same recipients and no attachment is the narrow exception).'}, 'cost': {'amount_usd': None, 'cost_records': 0, 'missing': True, 'priced_tokens': 0, 'pricing_available': False, 'source': 'budget.tick', 'status': 'missing', 'text': 'Not recorded \u2014 no cost record for this run yet (not zero)', 'unpriced_tokens': 0}, 'decision_id': 'policy-decision-1797477189187-5', 'id': 'hutch-approval-1797477189187-6', 'options': ['approve_once', 'deny'], 'policy_reason': 'park_new_consequential_action', 'recommendation': {'decision': 'approve_once', 'label': 'Approve once', 'reason': 'No standing rule may authorise a new send (a new send needs a person; a standing rule may only cover an existing reply); Hutch recommends approve once for this send only. Cost so far: Not recorded \u2014 no cost record for this run yet (not zero).', 'supported': True, 'text': 'Hutch recommends Approve once: No standing rule may authorise a new send (a new send needs a person; a standing rule may only cover an existing reply); Hutch recommends approve once for this send only. Cost so far: Not recorded \u2014 no cost record for this run yet (not zero).'}, 'run_id': 'run-1797477189178-2', 'state': 'pending', 'trace': {'approval_request': {'run_seq': 4, 'store_seq': 15, 'type': 'approval.requested'}, 'budget_ticks': [], 'policy_decision': {'run_seq': 2, 'store_seq': 13, 'type': 'policy.decision'}, 'run_started': {'run_seq': 1, 'store_seq': 12, 'type': 'run.started'}, 'state_record': None, 'tool_proposed': None}, 'what': {'command': 'http://127.0.0.1:8080/send', 'missing': False, 'phrase': 'Send to http://127.0.0.1:8080/send', 'preview': 'http://127.0.0.1:8080/send', 'prompt': 'APPROVAL_SEND out of scope send', 'raw_input': None, 'source': 'approval.requested + tool.proposed + run.started', 'summary': 'method: POST, url: http://127.0.0.1:8080/send', 'summary_truncated': False, 'target_kind': 'url', 'target_value': 'http://127.0.0.1:8080/send', 'text': 'Send to http://127.0.0.1:8080/send \u2014 method: POST, url: http://127.0.0.1:8080/send', 'title': 'Hutch wants to send to http://127.0.0.1:8080/send', 'tool': 'http_request'}, 'why': {'effective_profile': None, 'explanation': 'a new send needs a person; a standing rule may only cover an existing reply', 'matched_rule': {'id': None, 'kind': 'fail_closed', 'scope': None}, 'missing': False, 'policy_decision_id': 'policy-decision-1797477189187-5', 'reason_code': 'park_new_consequential_action', 'source_record': {'run_seq': 2, 'store_seq': 13, 'type': 'policy.decision'}, 'text': 'park_new_consequential_action \u2014 a new send needs a person; a standing rule may only cover an existing reply (matched rule: fail_closed).'}}, 'refusal': 'Refused (denied_send_not_reply): no standing rule may authorise a new send; the thread exception is created through the standing-rule surface and authorises nothing until the intent checker lands The approval stays pending.', 'run_id': 'run-1797477189178-2', 'settled_state': 'denied'}, 'write_run': {'approval_id': 'hutch-approval-1797477190145-9', 'brief': {'brief_state': 'not_ready', 'feed_link': '#/approvals?approval=hutch-approval-1797477190145-9', 'main_chat_text': 'No brief yetHutch prepares the morning brief from your local records. When the first one is produced, it appears here.'}, 'card': {'batching': {'batched': True, 'low_risk': True, 'reason': 'write is in the low-risk set and policy could check cost, availability and intent', 'setting': True, 'text': 'Batched for the morning brief'}, 'consequence': {'barred': False, 'class': 'Approve class creates a standing rule for write actions through S1.6 (action-class scope, default 7-day expiry, up to 100 uses; editable and revocable).', 'missing': False, 'once': 'If approved once: write `notes.txt` exactly once.', 'refusal_code': None, 'source': 'approval.requested.action/target/options + C2 standing-rule rules', 'supports_class': True, 'target_kind': 'path', 'target_value': 'notes.txt', 'text': 'If approved once: write `notes.txt` exactly once. Approve class creates a standing rule for write actions through S1.6 (action-class scope, default 7-day expiry, up to 100 uses; editable and revocable).'}, 'cost': {'amount_usd': None, 'cost_records': 0, 'missing': True, 'priced_tokens': 0, 'pricing_available': False, 'source': 'budget.tick', 'status': 'missing', 'text': 'Not recorded \u2014 no cost record for this run yet (not zero)', 'unpriced_tokens': 0}, 'decision_id': 'policy-decision-1797477190145-8', 'id': 'hutch-approval-1797477190145-9', 'options': ['approve_once', 'approve_class', 'deny'], 'policy_reason': 'park_new_consequential_action', 'recommendation': {'decision': 'approve_once', 'label': 'Approve once', 'reason': 'No standing rule matches this low-risk write action (write on an allowlisted path still needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule.', 'supported': True, 'text': 'Hutch recommends Approve once: No standing rule matches this low-risk write action (write on an allowlisted path still needs approval), but the cost so far is unknown (Not recorded \u2014 no cost record for this run yet (not zero)), so Hutch recommends approve once rather than a standing rule.'}, 'run_id': 'run-1797477190135-3', 'state': 'pending', 'trace': {'approval_request': {'run_seq': 4, 'store_seq': 24, 'type': 'approval.requested'}, 'budget_ticks': [], 'policy_decision': {'run_seq': 2, 'store_seq': 22, 'type': 'policy.decision'}, 'run_started': {'run_seq': 1, 'store_seq': 21, 'type': 'run.started'}, 'state_record': None, 'tool_proposed': None}, 'what': {'command': None, 'missing': False, 'phrase': 'Write notes.txt', 'preview': 'path: notes.txt', 'prompt': 'APPROVAL_WRITE batched low-risk write', 'raw_input': None, 'source': 'approval.requested + tool.proposed + run.started', 'summary': 'path: notes.txt', 'summary_truncated': False, 'target_kind': 'path', 'target_value': 'notes.txt', 'text': 'Write notes.txt \u2014 path: notes.txt', 'title': 'Hutch wants to write notes.txt', 'tool': 'write_file'}, 'why': {'effective_profile': None, 'explanation': 'write on an allowlisted path still needs approval', 'matched_rule': {'id': 'ws', 'kind': 'allowlist', 'scope': {'kind': 'path', 'value': '/tmp/hutch-s24-workspace-80831-1797477187173'}}, 'missing': False, 'policy_decision_id': 'policy-decision-1797477190145-8', 'reason_code': 'park_new_consequential_action', 'source_record': {'run_seq': 2, 'store_seq': 22, 'type': 'policy.decision'}, 'text': 'park_new_consequential_action \u2014 write on an allowlisted path still needs approval (matched rule: allowlist ws path=/tmp/hutch-s24-workspace-80831-1797477187173).'}}, 'regret_definition': \"Approvals later undone: approved decisions (approve_once or approve_class) in the last 30 days whose recorded undo exists. Today the store's undo signal is revocation of a standing rule created by an approve_class decision (approval.decided.standing_rule_id joined to the standing rule store state revoked). An approve_once execution has no C3 undo record type yet and is not counted. Source: transcript-store approval.decided records plus the S1.6 standing rule store; never prompt count.\", 'regret_label': '0 of 2 approved decisions later undone (0%)', 'regret_note': 'no undo records yet', 'rule_id': 'rule-1797477191445-1', 'run_id': 'run-1797477190135-3', 'settled_state': 'approved'}} steps: ['feed instructions saved so the Feed is past its first-run screen', 'inbox route rendered with the batching setting on and store-computed regret panel', 'started run run-1797477188471-1: APPROVAL_DELETE', 'delete: card shows what, why, cost, consequence, recommendation and reason (seqs: request 4, policy 2)', 'delete card recommendation: Approve once', 'barred approve-class refused in the UI: Refused (denied_barred_class): delete is a barred action class; no standing rule may authorise it The approval stays pending.', 'delete run-1797477188471-1 approved once and run settled', 'started run run-1797477189178-2: APPROVAL_SEND', 'send: card shows what, why, cost, consequence, recommendation and reason (seqs: request 4, policy 2)', 'out-of-scope send approve-class refused in the UI: Refused (denied_send_not_reply): no standing rule may authorise a new send; the thread exception is created through the standing-rule surface and authorises nothing until the intent checker lands The approval stays pending.', 'send run-1797477189178-2 denied from the inbox and run settled', 'started run run-1797477190135-3: APPROVAL_WRITE', 'write: card shows what, why, cost, consequence, recommendation and reason (seqs: request 4, policy 2)', 'main chat shows the no-brief-yet state; the fixture brief is gone', 'batched item appears in the Feed with its card one tap away', 'the Feed batch card opens the focused full approval card', 'write run-1797477190135-3 approved as class through S1.6, rule rule-1797477191445-1', 'regret rate renders from the store: 0 of 2 approved decisions later undone (0%)', 'batching setting switched off in the inbox', 'started run run-1797477192553-4: APPROVAL_NETWORK', 'with batching off, the next low-risk item interrupts and stays out of the brief and Feed batch', 'interrupting write run-1797477192553-4 denied from the inbox', 'started run run-1797477194823-5: APPROVAL_NETWORK', 'low-risk write parked while batching is on; waiting for the 30 s timeout to expire', 'expired batched item appears in the Feed brief card as expired, one tap away, and cannot be decided']"
     },
     {
       "passed": true,
@@ -1082,7 +1084,7 @@
     },
     {
       "passed": true,
-      "message": "batched item appears in the morning brief"
+      "message": "main chat shows the no-brief-yet state when no brief has been produced"
     },
     {
       "passed": true,
@@ -1090,7 +1092,7 @@
     },
     {
       "passed": true,
-      "message": "expired batched item is shown as expired in the brief"
+      "message": "expired batched item is shown as expired in the Feed brief card"
     },
     {
       "passed": true,

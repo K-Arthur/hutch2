@@ -17,6 +17,13 @@ export function usd(value) {
   return `$${Number(value).toFixed(8)}`;
 }
 
+export function shortUsd(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "Unknown";
+  const amount = Number(value);
+  if (amount === 0) return "$0.00";
+  return amount >= 0.01 ? `$${amount.toFixed(2)}` : `$${amount.toFixed(4)}`;
+}
+
 export function signedUsd(value) {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return "Unknown";
   const amount = Number(value);
@@ -129,12 +136,12 @@ export function todaySummary(spend, today) {
   if (spend.available !== true) return { text: "Unavailable", capText: "", ratio: 0, kind: "unavailable" };
   const day = (spend.days || []).find((group) => group.scope_id === today);
   const cap = spend.caps?.available === true ? spend.caps.caps?.per_day_usd : null;
-  const capText = cap === null || cap === undefined ? "" : ` / ${usd(cap)}`;
+  const capText = cap === null || cap === undefined ? "" : ` / ${shortUsd(cap)}`;
   if (!day || Number(day.cost_records || 0) === 0) {
     return { text: "No spend today", capText, ratio: 0, kind: "empty" };
   }
   const kind = rollupKind(day);
-  const text = kind === "known" ? usd(day.spent_usd) : "Unknown";
+  const text = kind === "known" ? shortUsd(day.spent_usd) : "Unknown";
   const ratio =
     kind === "known" && cap !== null && cap !== undefined && Number(cap) > 0
       ? Math.max(0, Math.min(1, Number(day.spent_usd) / Number(cap)))

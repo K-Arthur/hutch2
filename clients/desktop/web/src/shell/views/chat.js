@@ -1,9 +1,13 @@
 import { escapeHtml, stateMark } from "../util.js";
-import { jobLinkCard, needsPanel, statusLine } from "../rows.js";
+import { jobLinkCard } from "../rows.js";
 import { presenceFor } from "../presence.js";
 import { runView } from "../run-view.js";
 import { renderBriefSlot } from "../brief-view.js";
 import { renderTaskPanel, pendingCardsForTask, renderApprovalDock } from "../task-view.js";
+import { renderRunDrawer } from "../run-drawer.js";
+import { renderCodeDiffCard } from "./code-diff.js";
+import { isProposalCard, renderProposalCard } from "./proposal-card.js";
+import { renderPasteChips, renderQueuedBanner } from "../composer-flows.js";
 
 const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
 
@@ -14,11 +18,11 @@ function avatarAttrs(assistant) {
   )}" state="${escapeHtml(value.avatar || "idle")}" state-label="${escapeHtml(value.label)}"`;
 }
 
-function renderMessage(message, chat, chats, daemon, approvals) {
+function renderMessage(message, chat, chats, daemon) {
   const assistant = chat.assistant;
   const avatar = avatarAttrs(assistant);
   if (message.kind === "user") {
-    return `<hutch-bubble kind="user"><span class="bubble-text">${escapeHtml(message.text)}</span></hutch-bubble>`;
+    return `<hutch-bubble kind="user" data-user-message><span class="bubble-text">${escapeHtml(message.text)}</span></hutch-bubble>`;
   }
   if (message.kind === "link") {
     const job = chats.find((item) => item.id === message.job_chat_id);
@@ -36,21 +40,17 @@ function renderMessage(message, chat, chats, daemon, approvals) {
   </hutch-bubble>`;
 }
 
-function engineCopy(daemon) {
-  if (daemon.state === "stopped") {
-    return "The Hutch engine stopped. Nothing is running. Your chats, files and rules are safe on this computer, and nothing was lost.";
-  }
-  if (daemon.state === "crashed") {
-    return "The Hutch engine crashed. Nothing is running. Your chats, files and rules are safe on this computer, and nothing was lost.";
-  }
-  return "Hutch cannot reach the engine. Its last recorded state is stale. Your chats and files remain on this computer.";
-}
-
 function enginePanel(daemon) {
   const failure = daemon.failure;
   const logTail = failure?.log_tail?.length
     ? `<pre class="engine-log">${escapeHtml(failure.log_tail.join("\n"))}</pre>`
     : "";
+  const copy =
+    daemon.state === "stopped"
+      ? "The Hutch engine stopped. Nothing is running. Your chats, files and rules are safe on this computer, and nothing was lost."
+      : daemon.state === "crashed"
+        ? "The Hutch engine crashed. Nothing is running. Your chats, files and rules are safe on this computer, and nothing was lost."
+        : "Hutch cannot reach the engine. Its last recorded state is stale. Your chats and files remain on this computer.";
   const why = failure
     ? `<p>${escapeHtml(failure.message)} <span class="muted">(${escapeHtml(failure.kind)}, ${escapeHtml(
         failure.at,
@@ -58,7 +58,7 @@ function enginePanel(daemon) {
     : `<p>No failure was recorded. The engine was stopped deliberately, or its state file is no longer current.</p>`;
   return `<section class="engine-panel" data-engine-panel aria-label="Engine state">
     <div class="engine-head">${stateMark("needs-you", "Needs you")}<strong>Needs you</strong></div>
-    <p class="engine-copy">${escapeHtml(engineCopy(daemon))}</p>
+    <p class="engine-copy">${escapeHtml(copy)}</p>
     <div class="engine-row">
       <button class="row-action" type="button" data-action="engine-restart"${
         daemon.channel === false ? " disabled" : ""
@@ -75,11 +75,6 @@ function enginePanel(daemon) {
         <span class="engine-subtitle">The last recorded reason is kept, with its log tail.</span>
       </div>
     </div>
-    <p class="engine-note">${
-      daemon.channel === false
-        ? "The engine service is unreachable. Start the Hutch service to control the engine."
-        : "Restarting starts the local engine through the Hutch service. Your chats, files and rules stay on this computer."
-    }</p>
     <dialog class="engine-dialog" data-engine-dialog>
       <h2>Why did it stop?</h2>
       ${why}
@@ -91,48 +86,86 @@ function enginePanel(daemon) {
   </section>`;
 }
 
-function composer(chat, daemon, down, busy) {
-  const assistant = chat.assistant;
+function stoppedRetryBar(chat, run) {
+  const detailRun = chat.task?.detail?.run;
+  const r = run || detailRun;
+  if (!r || !["cancelled", "failed", "interrupted"].includes(r.state)) return "";
+  const prompt = r.prompt || "";
+  if (!prompt) return "";
+  return `<div class="stopped-retry-bar" data-stopped-retry>
+    <span class="muted">You stopped ${escapeHtml(chat.assistant.name)}. Nothing after that point ran.</span>
+    <button class="row-action" type="button" data-action="retry-run" data-prompt="${escapeHtml(prompt)}">Retry</button>
+  </div>`;
+}
+
+function composerHtml(chat, daemon, down, busy, uiState) {
+  const assistant = uiState?.targetAssistant || chat.assistant;
+  const modeMap = { hybrid: "Hybrid", local_only: "Local only", strict_offline: "Strict offline" };
+  const modeLabel = modeMap[uiState?.runMode || "hybrid"] || "Hybrid";
+  const modelLabel = uiState?.modelOverride || assistant.model || "Default model";
+  const caps = uiState?.capsView;
+  const capValue = caps?.available === true ? caps.caps?.per_run_usd : null;
+  const capLabel = caps?.available === true
+    ? (capValue === null || capValue === undefined ? "No cap" : `$${Number(capValue).toFixed(2)} cap`)
+    : "Cap unavailable";
   const placeholder = down
     ? "The engine is stopped. Restart it to keep going."
-    : busy
-      ? "Hutch is working. Stop the run above to ask again."
-      : chat.summary.kind === "main"
-        ? "Ask Hutch anything"
-        : `Ask ${assistant.name} for something, or reply…`;
+    : chat.summary.kind === "main"
+      ? "Ask Hutch anything, or hand it a job"
+      : `Ask ${assistant.name} for something, or reply…`;
   return `<hutch-composer assistant="${escapeHtml(assistant.name)}" resident="${escapeHtml(
     assistant.resident,
-  )}" ${avatarAttrs(assistant)} model="GPT-5" mode="Hybrid" cap="$0.50 cap"
-    placeholder="${escapeHtml(placeholder)}"${down || busy ? " disabled" : ""}></hutch-composer>`;
+  )}" ${avatarAttrs(assistant)} model="${escapeHtml(modelLabel)}" mode="${escapeHtml(modeLabel)}" cap="${escapeHtml(
+    capLabel,
+  )}" placeholder="${escapeHtml(placeholder)}"${down ? " disabled" : ""}${busy ? " running" : ""}>
+    <div data-composer-chips>
+      <div data-paste-slot>${renderPasteChips(uiState?.pastes)}</div>
+      <div data-attachment-slot></div>
+    </div>
+  </hutch-composer>`;
 }
 
 export function renderChat(data) {
-  const { chat, chats, daemon, approvals, approvalNotices = {}, brief = null, privateNotice = "" } = data;
+  const {
+    chat, chats, daemon, approvals, approvalNotices = {}, brief = null, privateNotice = "",
+    codingDiff = null, runDetail = null, drawerOpen = false, composerUi = {},
+  } = data;
   const messages = chat.messages
-    .map((message) => renderMessage(message, chat, chats, daemon, approvals))
+    .map((message) => renderMessage(message, chat, chats, daemon))
     .join("");
   const down = ENGINE_DOWN.has(daemon.state);
   const main = chat.summary.kind === "main";
   const busy = runView.isActive() && runView.chatId === chat.summary.id;
   const pending = pendingCardsForTask(approvals, chat.task);
+  const proposalPending = pending.filter(isProposalCard);
+  const standardPending = pending.filter((c) => !isProposalCard(c));
   const briefSlot = main ? renderBriefSlot(brief, daemon) : "";
   const showEngine = main && down;
-  return `<section class="chat-view" data-chat-id="${escapeHtml(chat.summary.id)}">
-    <div class="chat-thread">
-      <div class="chat-column">
-        <div class="chat-date">Today</div>
-        ${privateNotice ? `<p class="private-closed-notice" data-private-closed-notice role="status">${escapeHtml(privateNotice)}</p>` : ""}
-        ${briefSlot}
-        ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
-        <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
-        ${renderTaskPanel(chat.task)}
-        ${showEngine ? `<div data-engine-slot>${enginePanel(daemon)}</div>` : ""}
+  const activeDetail = runDetail || (runView.run ? { run: runView.run, events: runView.records, tool_calls: runView.toolCalls } : chat.task?.detail);
+  return `<div class="chat-shell-split">
+    <section class="chat-view" data-chat-id="${escapeHtml(chat.summary.id)}">
+      <div class="chat-thread">
+        <div class="chat-column">
+          <div class="chat-date">Today</div>
+          ${privateNotice ? `<p class="private-closed-notice" data-private-closed-notice role="status">${escapeHtml(privateNotice)}</p>` : ""}
+          ${briefSlot}
+          ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
+          ${codingDiff ? renderCodeDiffCard(codingDiff) : ""}
+          <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
+          ${stoppedRetryBar(chat, runView.run)}
+          ${proposalPending.map((c) => renderProposalCard(c, approvalNotices[c.id]?.message || "")).join("")}
+          ${chat.task && chat.task.origin !== "chat" ? renderTaskPanel(chat.task) : ""}
+          ${showEngine ? `<div data-engine-slot>${enginePanel(daemon)}</div>` : ""}
+        </div>
       </div>
-    </div>
-    <div class="composer-wrap">
-      ${renderApprovalDock(pending, approvalNotices)}
-      <div data-attachment-ask-slot></div>
-      ${composer(chat, daemon, down, busy)}
-    </div>
-  </section>`;
+      <div class="composer-wrap">
+        ${renderApprovalDock(standardPending, approvalNotices)}
+        <div data-queued-slot>${renderQueuedBanner(composerUi.queuedPrompt)}</div>
+        <div data-attachment-ask-slot></div>
+        <div data-composer-popovers></div>
+        ${composerHtml(chat, daemon, down, busy, composerUi)}
+      </div>
+    </section>
+    ${renderRunDrawer({ detail: activeDetail, open: drawerOpen, activeRun: runView.run })}
+  </div>`;
 }

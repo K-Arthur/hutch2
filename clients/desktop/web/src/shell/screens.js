@@ -1,10 +1,14 @@
 import { resolvedTheme } from "./theme.js";
+import { effectiveBindings } from "./shortcuts.js";
+import { runView } from "./run-view.js";
 import { renderChat } from "./views/chat.js";
 import { renderFeed } from "./views/feed.js";
+import { renderFeedEditor } from "./views/feed-editor.js";
 import { renderActivity } from "./views/activity.js";
 import { renderReceipts, renderRunList } from "./views/receipts.js";
 import { buildReceipts } from "./run-receipts.js";
 import { renderAssistants, renderAssistant } from "./views/assistants.js";
+import { renderAddons } from "./views/addons.js";
 import { renderRoutines } from "./views/routines.js";
 import { renderFiles, renderFile } from "./views/files.js";
 import { renderMemory } from "./views/memory.js";
@@ -52,10 +56,45 @@ export async function loadScreen(route, state, api) {
       const needsApprovals = route.id === "main" || Boolean(chat.task);
       const briefRequest = route.id === "main" ? loadBrief(api) : Promise.resolve(null);
       const approvalsRequest = needsApprovals ? loadApprovals(api) : Promise.resolve(null);
-      const [approvals, brief] = await Promise.all([approvalsRequest, briefRequest]);
+      const runId = runView.run?.id || chat.task?.detail?.run?.id || chat.task?.run_id || null;
+      const detailReq = state.drawerOpen && runId && !chat.task?.detail
+        ? api.runDetail(runId).catch(() => null)
+        : Promise.resolve(chat.task?.detail || null);
+      const diffReq = runId
+        ? api.codingDiffGet(runId).catch(() => null)
+        : Promise.resolve(null);
+      const capsReq = api.capsView().catch((error) => ({
+        available: false,
+        unavailable_reason: error?.message || String(error),
+        caps: { per_run_usd: null, per_day_usd: null, per_action_class_usd: {} },
+      }));
+      const [approvals, brief, runDetail, codingDiff, capsView] = await Promise.all([
+        approvalsRequest,
+        briefRequest,
+        detailReq,
+        diffReq,
+        capsReq,
+      ]);
       const notices = state.approvalNotices || {};
+      const composerUi = {
+        ...(state.composerUi || {}),
+        runMode: state.preferences?.models?.run_mode || state.composerUi?.runMode || "hybrid",
+        capsView,
+      };
+      if (state.composerUi) state.composerUi.capsView = capsView;
       return {
-        data: { chat, chats: state.chats, daemon: state.daemon, approvals, approvalNotices: notices, brief, privateNotice },
+        data: {
+          chat,
+          chats: state.chats,
+          daemon: state.daemon,
+          approvals,
+          approvalNotices: notices,
+          brief,
+          privateNotice,
+          codingDiff,
+          runDetail,
+          capsView,
+        },
         html: renderChat({
           chat,
           chats: state.chats,
@@ -64,6 +103,10 @@ export async function loadScreen(route, state, api) {
           approvalNotices: notices,
           brief,
           privateNotice,
+          codingDiff,
+          runDetail,
+          drawerOpen: Boolean(state.drawerOpen),
+          composerUi: { ...composerUi, capsView },
         }),
       };
     }
@@ -71,7 +114,11 @@ export async function loadScreen(route, state, api) {
       return { data: { route: route.name }, html: "<hutch-private-chat data-private-route></hutch-private-chat>" };
     case "feed": {
       const [feed, approvals] = await Promise.all([api.feed(), loadApprovals(api)]);
-      return { data: { feed, approvals }, html: renderFeed(feed, approvals) };
+      return { data: { feed, approvals }, html: renderFeed(feed, approvals, state.feedUi || {}) };
+    }
+    case "feed-instructions": {
+      const doc = await api.feedInstructionsGet().catch(() => ({ content: "", versions: [] }));
+      return { data: { feedDoc: doc }, html: renderFeedEditor(doc) };
     }
     case "approvals": {
       const practice = route.query.get("practice") === "1";
@@ -90,8 +137,16 @@ export async function loadScreen(route, state, api) {
       }
     }
     case "activity": {
-      const activity = await api.activity();
-      return { data: { activity }, html: renderActivity(activity, route) };
+      const [activity, approvals] = await Promise.all([api.activity(), loadApprovals(api)]);
+      return {
+        data: { activity, approvals },
+        html: renderActivity(activity, route, {
+          assistants: state.assistants,
+          approvals,
+          notices: state.approvalNotices || {},
+          filterBot: state.activityBotFilter || "all",
+        }),
+      };
     }
     case "runs": {
       try {
@@ -119,7 +174,11 @@ export async function loadScreen(route, state, api) {
     }
     case "assistant": {
       const view = await api.getAssistant(route.id);
-      return { data: { assistant: view }, html: renderAssistant(view) };
+      return { data: { assistant: view }, html: renderAssistant(view, state.assistants) };
+    }
+    case "addons": {
+      const catalog = await api.skillsList().catch(() => ({ skills: [], mcp_servers: [] }));
+      return { data: { catalog }, html: renderAddons(catalog, state.selectedSkill || null) };
     }
     case "routines": {
       const routines = await api.routines();
@@ -145,24 +204,49 @@ export async function loadScreen(route, state, api) {
     case "spend": {
       try {
         const spend = await api.spendView();
-        return { data: { spend }, html: renderSpend(spend) };
+        return {
+          data: { spend },
+          html: renderSpend(spend),
+        };
       } catch (error) {
         const message = error?.message || String(error);
-        return { data: { spend: null, error: message }, html: renderSpend(null, message) };
+        return {
+          data: { spend: null, error: message },
+          html: renderSpend(null, message),
+        };
       }
     }
     case "settings": {
+      const shortcutsCount = Object.keys(effectiveBindings(state.shortcutOverrides || {})).length;
       try {
-        const settings = await api.settingsView();
+        const [settings, standingRules, channels, modelsCatalog] = await Promise.all([
+          api.settingsView(),
+          api.standingRulesList().catch(() => []),
+          api.channelsList().catch(() => ({})),
+          api.modelsCatalog().catch(() => ({})),
+        ]);
+        const extras = {
+          tab: route.tab || "general",
+          preferences: state.preferences,
+          shortcutsCount,
+          standingRules: Array.isArray(standingRules) ? standingRules : [],
+          channels,
+          modelsCatalog,
+          assistants: state.assistants,
+        };
         return {
-          data: { settings },
-          html: renderSettings(state.info, state.daemon, state.theme, settings, state.settingsUi || {}, ""),
+          data: { settings, standingRules: extras.standingRules, channels, modelsCatalog },
+          html: renderSettings(state.info, state.daemon, state.theme, settings, state.settingsUi || {}, "", extras),
         };
       } catch (error) {
         const message = error?.message || String(error);
         return {
           data: { settings: null, error: message },
-          html: renderSettings(state.info, state.daemon, state.theme, null, state.settingsUi || {}, message),
+          html: renderSettings(state.info, state.daemon, state.theme, null, state.settingsUi || {}, message, {
+            tab: route.tab || "general",
+            preferences: state.preferences,
+            shortcutsCount,
+          }),
         };
       }
     }

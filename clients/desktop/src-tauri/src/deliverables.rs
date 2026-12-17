@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::channel::DaemonClient;
-use crate::fixtures::{FileExport, FileItem, FileSource, FileVersion};
+use crate::models::{FileExport, FileItem, FileSource, FileVersion};
 use crate::tasks;
 use crate::tasks::records;
 

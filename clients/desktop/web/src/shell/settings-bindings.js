@@ -1,4 +1,6 @@
 import { setTheme } from "./theme.js";
+import { applyAppearance } from "./appearance.js";
+import { openChannelModal, openRuleEditModal } from "./settings-modals.js";
 
 function settingsUi(ctx) {
   const ui = (ctx.state.settingsUi ||= {});
@@ -169,14 +171,135 @@ function bindDeleteEvents(main, ctx) {
 
 function bindThemeEvents(main, ctx) {
   main.querySelectorAll("[data-theme-choice]").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       const choice = button.dataset.themeChoice;
       setTheme(choice);
       ctx.state.theme = choice;
       main.querySelectorAll("[data-theme-choice]").forEach((item) => {
         item.setAttribute("aria-pressed", String(item === button));
       });
+      try {
+        ctx.state.preferences = await ctx.api.preferencesPatch({ appearance: { theme: choice } });
+      } catch (_) {}
     });
+  });
+}
+
+function setNested(obj, path, value) {
+  const [head, tail] = String(path).split(".");
+  if (!head || !tail) return obj;
+  obj[head] = { [tail]: value };
+  return obj;
+}
+
+function bindPreferencesEvents(main, ctx) {
+  const view = main.querySelector("[data-settings-view]");
+  if (!view) return;
+
+  view.addEventListener("click", async (event) => {
+    const sw = event.composedPath().find((n) => n?.dataset?.prefToggle);
+    if (sw) {
+      const next = sw.getAttribute("aria-checked") !== "true";
+      sw.setAttribute("aria-checked", String(next));
+      try {
+        ctx.state.preferences = await ctx.api.preferencesPatch(setNested({}, sw.dataset.prefToggle, next));
+      } catch (err) { ctx.showError?.(err); }
+      return;
+    }
+
+    const prefSeg = event.composedPath().find((n) => n?.dataset?.prefChoice);
+    if (prefSeg) {
+      const path = prefSeg.dataset.prefChoice;
+      const val = prefSeg.dataset.prefValue;
+      try {
+        ctx.state.preferences = await ctx.api.preferencesPatch(setNested({}, path, val));
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError?.(err); }
+      return;
+    }
+
+    const appBtn = event.composedPath().find((n) => n?.dataset?.appearanceField);
+    if (appBtn) {
+      const field = appBtn.dataset.appearanceField;
+      const val = appBtn.dataset.appearanceValue;
+      const nextAppearance = { ...(ctx.state.preferences?.appearance || {}), [field]: val };
+      applyAppearance(nextAppearance);
+      try {
+        ctx.state.preferences = await ctx.api.preferencesPatch({ appearance: { [field]: val } });
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError?.(err); }
+      return;
+    }
+
+    const shareBtn = event.composedPath().find((n) => n?.dataset?.botMemoryShare);
+    if (shareBtn) {
+      const botId = shareBtn.dataset.botMemoryShare;
+      const shared = shareBtn.dataset.shared === "true";
+      const nextSharedWith = shared
+        ? []
+        : (ctx.state.assistants || [])
+          .map((bot) => bot.id)
+          .filter((id) => id && id !== botId);
+      try {
+        await ctx.api.botUpdate(botId, { memory: { shared_with: nextSharedWith } });
+        ctx.state.assistants = await ctx.api.listAssistants();
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError?.(err); }
+      return;
+    }
+
+    const dlBtn = event.composedPath().find((n) => n?.dataset?.action === "download-local-model");
+    if (dlBtn) {
+      try {
+        await ctx.api.localDownload?.();
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError?.(err); }
+    }
+  });
+
+  view.addEventListener("change", async (event) => {
+    const input = event.target?.closest?.("[data-pref-input]");
+    if (!input) return;
+    const raw = input.value;
+    const val = raw === "" ? null : raw;
+    try {
+      ctx.state.preferences = await ctx.api.preferencesPatch(setNested({}, input.dataset.prefInput, val));
+    } catch (err) { ctx.showError?.(err); }
+  });
+}
+
+function bindRulesAndChannels(main, ctx) {
+  const view = main.querySelector("[data-settings-view]");
+  if (!view) return;
+  view.addEventListener("click", async (event) => {
+    const filterBtn = event.composedPath().find((n) => n?.dataset?.rulesFilter);
+    if (filterBtn) {
+      const ui = settingsUi(ctx);
+      ui.rulesFilter = filterBtn.dataset.rulesFilter;
+      await ctx.refreshRoute();
+      return;
+    }
+    const revokeBtn = event.composedPath().find((n) => n?.dataset?.ruleRevoke);
+    if (revokeBtn) {
+      try {
+        await ctx.api.standingRuleRevoke(revokeBtn.dataset.ruleRevoke);
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError?.(err); }
+      return;
+    }
+    const editBtn = event.composedPath().find((n) => n?.dataset?.ruleEdit);
+    if (editBtn) {
+      const list = ctx.data?.standingRules || [];
+      const rule = list.find((r) => String(r.id) === editBtn.dataset.ruleEdit);
+      if (rule) openRuleEditModal(rule, { onSaved: () => ctx.refreshRoute() });
+      return;
+    }
+    const chanBtn = event.composedPath().find((n) => n?.dataset?.channelOpen);
+    if (chanBtn) {
+      openChannelModal(chanBtn.dataset.channelOpen, ctx.data?.channels || {}, {
+        onSaved: () => ctx.refreshRoute(),
+      });
+    }
   });
 }
 
@@ -186,4 +309,6 @@ export function bindSettings(main, ctx) {
   bindExportEvents(main, ctx);
   bindDeleteEvents(main, ctx);
   bindThemeEvents(main, ctx);
+  bindPreferencesEvents(main, ctx);
+  bindRulesAndChannels(main, ctx);
 }

@@ -67,10 +67,19 @@ export async function runViewTest(api, steps) {
   let composer = await readyComposer();
   type(composer, "Write five short numbered lines about a lamp. Keep each line under twelve words.");
   steps.push("sent a real prompt from the composer");
-  const started = await waitFor(() => {
+  let started = null;
+  try {
+    started = await waitFor(() => {
+      const view = snapshot();
+      return view?.run_id ? view : null;
+    }, 15000);
+  } catch (error) {
+    const alert = document.querySelector('[role="alert"]')?.textContent || "";
     const view = snapshot();
-    return view?.run_id ? view : null;
-  }, 15000);
+    throw new Error(
+      `run did not start: alert="${alert}" snapshot=${JSON.stringify(view)} composerDisabled=${composer.hasAttribute("disabled")}`,
+    );
+  }
   steps.push(`run started ${started.run_id}`);
   await api.dropRunStream();
   steps.push("dropped the live stream after the run started");

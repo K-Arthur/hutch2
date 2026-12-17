@@ -87,10 +87,26 @@ async function briefChecks(api, ctx, id, steps) {
   assert(!document.querySelector(`[data-brief-link="${id}"]`), "approval rendered in the brief before a brief was produced");
   steps.push("main chat shows the no-brief-yet state; the fixture brief is gone");
   window.location.hash = "#/feed";
-  const feedCard = await waitFor(
-    () => document.querySelector(`hutch-feed-card[data-feed-id="approval-${id}"]`),
-    12000,
-  );
+  let feedCard = null;
+  try {
+    feedCard = await waitFor(
+      () => document.querySelector(`hutch-feed-card[data-feed-id="approval-${id}"]`),
+      12000,
+    );
+  } catch (error) {
+    const view = await api.approvalsView().catch((failure) => ({ error: String(failure) }));
+    const cards = (view?.cards || []).map((item) => ({
+      id: item.id,
+      state: item.state,
+      batched: item.batching?.batched,
+      low_risk: item.batching?.low_risk,
+    }));
+    const domIds = [...document.querySelectorAll("hutch-feed-card")].map((el) => el.getAttribute("data-feed-id"));
+    const body = document.querySelector(".feed-main")?.textContent?.replace(/\s+/g, " ").trim().slice(0, 200);
+    throw new Error(
+      `feed card approval-${id} missing after 12s: cards=${JSON.stringify(cards)} dom=${JSON.stringify(domIds)} body="${body}" view=${JSON.stringify(view?.error || view?.available)}`,
+    );
+  }
   const feedLink = feedCard.querySelector(`a[href="#/approvals?approval=${id}"]`);
   assert(feedLink, "Feed card does not link to the approval card");
   steps.push("batched item appears in the Feed with its card one tap away");
@@ -255,6 +271,12 @@ async function expiryPass(api, ctx, steps) {
 
 export async function approvalsTest(api, ctx, steps) {
   await waitFor(() => window.hutch?.state?.daemon?.channel === true, 15000);
+  const saved = await api.feedInstructionsSave(
+    "- Watch the workspace for changes\n- Batched low-risk approvals appear here\n",
+    "Approvals selftest setup",
+  );
+  assert(saved?.exists === true, "feed instructions were not saved before opening the Feed");
+  steps.push("feed instructions saved so the Feed is past its first-run screen");
   window.location.hash = "#/approvals";
   const root = await waitFor(() => document.querySelector('[data-approvals-view][data-available="true"]'), 15000);
   assert(root, "inbox route did not render");
