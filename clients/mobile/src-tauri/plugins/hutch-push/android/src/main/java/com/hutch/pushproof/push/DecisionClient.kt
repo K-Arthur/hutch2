@@ -10,10 +10,11 @@ import java.util.UUID
 /**
  * The cold-process daemon decision call over the adb-reverse loopback.
  *
- * It sends the same `X-Hutch-Client: android` origin the daemon already maps
- * to `decided_by: "phone"`, and a fresh idempotency key per tap. Expired and
- * already-decided approvals come back as the daemon's normal refusals; this
- * client records the status, it does not interpret or retry it.
+ * Each decision is signed with the phone's Ed25519 device key over the
+ * approval id, decision, paired device id, timestamp and nonce. The daemon
+ * records `decided_by: "phone"` from the signature, not a header claim. A
+ * fresh idempotency key and nonce are generated per tap; expired, replayed and
+ * already-decided approvals come back as the daemon's normal refusals.
  */
 object DecisionClient {
     private const val CONNECT_TIMEOUT_MS = 3000
@@ -28,11 +29,27 @@ object DecisionClient {
         }
     }
 
-    fun decide(context: Context, approvalId: String, decision: String): Outcome {
-        val baseUrl = BridgeConfig.baseUrl(context)
-        val token = BridgeConfig.channelToken(context)
+    fun decide(
+        context: Context,
+        approvalId: String,
+        decision: String,
+        baseUrlOverride: String? = null,
+        channelTokenOverride: String? = null,
+    ): Outcome {
+        val baseUrl = baseUrlOverride ?: BridgeConfig.baseUrl(context)
+        val token = channelTokenOverride ?: BridgeConfig.channelToken(context)
         if (baseUrl == null || token == null) {
             return Outcome(0, false, "bridge is not armed")
+        }
+        val deviceId = BridgeConfig.deviceId(context)
+            ?: return Outcome(0, false, "phone is not paired")
+        val timestamp = System.currentTimeMillis().toString()
+        val nonce = UUID.randomUUID().toString().replace("-", "")
+        val message = canonicalMessage(approvalId, decision, deviceId, timestamp, nonce)
+        val signature = try {
+            DeviceKey.sign(context, message)
+        } catch (error: Exception) {
+            return Outcome(0, false, "device key signing failed: ${error.message}")
         }
         val connection = try {
             URL("$baseUrl/v1/approvals/$approvalId/decision").openConnection() as HttpURLConnection
@@ -45,7 +62,10 @@ object DecisionClient {
             connection.readTimeout = READ_TIMEOUT_MS
             connection.doOutput = true
             connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("X-Hutch-Client", "android")
+            connection.setRequestProperty("X-Hutch-Device-Id", deviceId)
+            connection.setRequestProperty("X-Hutch-Timestamp", timestamp)
+            connection.setRequestProperty("X-Hutch-Nonce", nonce)
+            connection.setRequestProperty("X-Hutch-Signature", signature)
             connection.setRequestProperty("Idempotency-Key", UUID.randomUUID().toString())
             connection.setRequestProperty("Content-Type", "application/json")
             val body = JSONObject().put("decision", decision).toString().toByteArray()
@@ -60,6 +80,21 @@ object DecisionClient {
             connection.disconnect()
         }
     }
+
+    private fun canonicalMessage(
+        approvalId: String,
+        decision: String,
+        deviceId: String,
+        timestamp: String,
+        nonce: String,
+    ): String = listOf(
+        "hutch-approval-v1",
+        approvalId,
+        decision,
+        deviceId,
+        timestamp,
+        nonce,
+    ).joinToString("\n")
 
     private fun collapse(text: String): String {
         val collapsed = text.replace(Regex("\\s+"), " ").trim()

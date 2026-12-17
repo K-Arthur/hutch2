@@ -376,3 +376,18 @@ local model, streaming, parked approval, refused approve class, finished,
 reload empty, preview unavailable) and
 `design/evidence/first-frame-s2.11.md`.
 
+
+
+## Paired phones (S3.2)
+
+Settings > Phone (Desktop 15) lists paired phones from
+`GET /v1/pairing/devices` with their name, platform and pairing moment. It
+states how a paired phone approves: with a signed decision using a key held on
+the phone, verified by the daemon before `decided_by: "phone"` is recorded;
+Hutch stores only the phone's public key. "Pair a phone" calls
+`POST /v1/pairing/sessions` and shows the short-lived single-use code and the
+pairing QR when `qrencode` is present (and the payload text either way), which
+the proof app accepts. Desktop 15b is the Remove flow: a
+confirmation names what stops at once, then `DELETE /v1/pairing/devices/{id}`
+removes the record so the daemon refuses that phone's signatures immediately
+and sends it no further pushes.

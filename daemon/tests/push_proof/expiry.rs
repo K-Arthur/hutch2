@@ -73,6 +73,7 @@ fn assert_expired_refusal(harness: &Harness, approval_id: &str) {
 fn a_phone_decision_after_expiry_is_refused_and_changes_nothing() {
     let harness = Harness::new_with_ttl("push-expiry", APPROVAL_SCRIPT, 30);
     harness.register("fake-device-token-0001");
+    harness.pair_phone("fake-device-token-0001");
     let approval_id = create_expiring_approval(&harness);
     wait_for_expired(&harness, &approval_id);
     assert_expired_refusal(&harness, &approval_id);

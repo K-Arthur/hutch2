@@ -23,6 +23,44 @@ pub struct ConfigureResponse {
     pub notifications_enabled: bool,
 }
 
+/// Store the paired device id in app-private bridge storage for signed
+/// decisions from the cold lock-screen receiver.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceIdRequest {
+    pub device_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceIdResponse {
+    pub configured: bool,
+}
+
+/// The paired phone public key as 64 lowercase hex characters. The private key
+/// never leaves the Android app-private key store.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicKeyResponse {
+    pub public_key: String,
+}
+
+/// One signed approval decision sent from the Rust command or the proof app.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecideRequest {
+    pub base_url: String,
+    pub channel_token: String,
+    pub approval_id: String,
+    pub decision: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct DecideResponse {
+    pub status: i32,
+    pub body: String,
+}
+
 /// The FCM registration token, consumed by the Rust app layer only.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -81,6 +119,30 @@ mod tests {
         assert_eq!(value["approvalId"], "approval-1");
         assert_eq!(value["actionClass"], "shell");
         assert_eq!(value["expiresAt"], "2026-12-16T12:00:00Z");
+    }
+
+    #[test]
+    fn pairing_and_decision_models_use_camel_case() {
+        let value = serde_json::to_value(DeviceIdRequest {
+            device_id: "dev-abc".to_string(),
+        })
+        .expect("device id json");
+        assert_eq!(value["deviceId"], "dev-abc");
+        let value = serde_json::to_value(DecideRequest {
+            base_url: "http://127.0.0.1:8787".to_string(),
+            channel_token: "token".to_string(),
+            approval_id: "approval-1".to_string(),
+            decision: "deny".to_string(),
+        })
+        .expect("decide json");
+        assert_eq!(value["baseUrl"], "http://127.0.0.1:8787");
+        assert_eq!(value["approvalId"], "approval-1");
+        let key: PublicKeyResponse =
+            serde_json::from_str(r#"{"publicKey":"00ff"}"#).expect("public key");
+        assert_eq!(key.public_key, "00ff");
+        let result: DecideResponse =
+            serde_json::from_str(r#"{"status":200,"body":"{}"}"#).expect("decide response");
+        assert_eq!(result.status, 200);
     }
 
     #[test]

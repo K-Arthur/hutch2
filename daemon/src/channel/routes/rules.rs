@@ -8,7 +8,7 @@ use crate::json::Json;
 use crate::policy::{RulePatch, RuleView};
 use crate::time::now_rfc3339;
 
-use super::approvals::{parse_rule, reject_unknown};
+use super::approvals_request::{parse_rule, reject_unknown};
 use super::{respond, respond_problem, supervisor};
 
 pub(super) fn collection(

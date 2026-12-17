@@ -1,23 +1,27 @@
-//! The Android device-token registry (`<app-data>/push/devices.json`).
+//! The Android device registry (`<app-data>/push/devices.json`).
 //!
 //! Tokens are push addresses and are treated as sensitive: they are never
 //! returned by the channel routes or written to logs, and the registry file is
-//! created 0600 on Unix. A malformed registry fails closed instead of being
-//! overwritten.
+//! created 0600 on Unix. The same record holds a paired phone's public key,
+//! device name and pairing moment; pairing updates the token-derived record
+//! rather than creating a second one. A malformed registry fails closed instead
+//! of being overwritten.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use crate::json::Json;
 use crate::time::now_rfc3339;
 
+use super::device_view::{DeviceView, validate_device_name, validate_public_key};
 use super::registry_file::{device_id, load, persist, validate_platform, validate_token};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeviceError {
     InvalidToken(String),
     UnsupportedPlatform(String),
+    InvalidPublicKey(String),
+    InvalidName(String),
     Unavailable(String),
 }
 
@@ -26,6 +30,8 @@ impl fmt::Display for DeviceError {
         match self {
             Self::InvalidToken(message)
             | Self::UnsupportedPlatform(message)
+            | Self::InvalidPublicKey(message)
+            | Self::InvalidName(message)
             | Self::Unavailable(message) => formatter.write_str(message),
         }
     }
@@ -37,22 +43,14 @@ pub struct Device {
     pub platform: String,
     pub token: String,
     pub registered_at: String,
+    pub public_key: Option<String>,
+    pub device_name: Option<String>,
+    pub paired_at: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DeviceView {
-    pub id: String,
-    pub platform: String,
-    pub registered_at: String,
-}
-
-impl DeviceView {
-    pub fn to_json(&self) -> Json {
-        Json::object(vec![
-            ("id", Json::string(&self.id)),
-            ("platform", Json::string(&self.platform)),
-            ("registered_at", Json::string(&self.registered_at)),
-        ])
+impl Device {
+    pub fn is_paired(&self) -> bool {
+        self.public_key.is_some()
     }
 }
 
@@ -98,28 +96,82 @@ impl DeviceRegistry {
                 platform: platform.to_string(),
                 token: token.to_string(),
                 registered_at: now.clone(),
+                public_key: None,
+                device_name: None,
+                paired_at: None,
             });
         }
         persist(&self.path, &devices).map_err(DeviceError::Unavailable)?;
         state.devices = devices;
-        Ok(DeviceView {
-            id,
-            platform: platform.to_string(),
-            registered_at: now,
-        })
+        let view = state
+            .devices
+            .iter()
+            .find(|device| device.id == id)
+            .map(DeviceView::from_device)
+            .ok_or_else(|| DeviceError::Unavailable("the device disappeared".to_string()))?;
+        Ok(view)
+    }
+
+    /// Pair a phone onto the existing device record for its push token. The
+    /// public key is normalized to lowercase hex; the private key never exists
+    /// on this side. Re-pairing the same token replaces the key and moment.
+    pub fn pair_device(
+        &self,
+        platform: &str,
+        token: &str,
+        public_key: &str,
+        device_name: &str,
+    ) -> Result<DeviceView, DeviceError> {
+        validate_platform(platform)?;
+        validate_token(token)?;
+        let public_key = validate_public_key(public_key)?;
+        let device_name = validate_device_name(device_name)?;
+        let mut state = self.lock()?;
+        ensure_loaded(&state)?;
+        let now = now_rfc3339();
+        let id = device_id(token);
+        let mut devices = state.devices.clone();
+        if let Some(existing) = devices.iter_mut().find(|device| device.id == id) {
+            existing.platform = platform.to_string();
+            existing.public_key = Some(public_key);
+            existing.device_name = Some(device_name);
+            existing.paired_at = Some(now.clone());
+        } else {
+            devices.push(Device {
+                id: id.clone(),
+                platform: platform.to_string(),
+                token: token.to_string(),
+                registered_at: now.clone(),
+                public_key: Some(public_key),
+                device_name: Some(device_name),
+                paired_at: Some(now.clone()),
+            });
+        }
+        persist(&self.path, &devices).map_err(DeviceError::Unavailable)?;
+        state.devices = devices;
+        let paired = state
+            .devices
+            .iter()
+            .find(|device| device.id == id)
+            .map(DeviceView::from_device)
+            .ok_or_else(|| DeviceError::Unavailable("the device disappeared".to_string()))?;
+        Ok(paired)
     }
 
     pub fn list(&self) -> Result<Vec<DeviceView>, DeviceError> {
         let state = self.lock()?;
         ensure_loaded(&state)?;
+        Ok(state.devices.iter().map(DeviceView::from_device).collect())
+    }
+
+    pub fn paired(&self) -> Result<Vec<DeviceView>, DeviceError> {
+        let state = self.lock()?;
+        ensure_loaded(&state)?;
         Ok(state
             .devices
             .iter()
-            .map(|device| DeviceView {
-                id: device.id.clone(),
-                platform: device.platform.clone(),
-                registered_at: device.registered_at.clone(),
-            })
+            .filter(|device| device.is_paired())
+            .map(DeviceView::from_device)
             .collect())
     }
 
@@ -132,6 +184,11 @@ impl DeviceRegistry {
             return Err(message.clone());
         }
         Ok(state.devices.clone())
+    }
+
+    pub fn device(&self, id: &str) -> Result<Option<Device>, String> {
+        let devices = self.snapshot()?;
+        Ok(devices.into_iter().find(|device| device.id == id))
     }
 
     pub fn remove(&self, id: &str) -> Result<bool, String> {

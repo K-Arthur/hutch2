@@ -20,8 +20,10 @@ What is built and merged today:
   management for long runs.
 - A desktop client (Tauri) and a terminal client with the same surfaces:
   Feed, Activity, Assistants, Routines and Files.
-- The start of the phone companion: a push path from the daemon and an
-  Android proof app. Pairing and the full mobile shell are next.
+- The start of the phone companion: a push path from the daemon, QR pairing
+  with a short-lived single-use code, Ed25519-signed phone approvals that the
+  daemon verifies, unpairing, and an Android proof app. The full mobile shell
+  is next.
 
 The build order and every slice card live in [BUILD-PLAN.md](BUILD-PLAN.md).
 The product direction lives in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md).

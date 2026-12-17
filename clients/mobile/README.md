@@ -1,14 +1,14 @@
-# Hutch mobile push proof (S3.1 / S3.1b)
+# Hutch mobile push proof (S3.1 / S3.1b / S3.2)
 
 A minimum Tauri v2 Android test screen, not a designed client. S3.1 proved the
 daemon push path; S3.1b replaces the community plugin's action path with a small
 native bridge so Approve and Deny work from a secure lock screen. The design
 record is [S3.1b-STATE-BACK.md](S3.1b-STATE-BACK.md).
 
-The proof surface is deliberately small: registration state, the FCM path,
-phone-originated decisions, a local action-notification check and a repeatable
-test trigger. It has no chat, bot list or approval inbox; those are S3.4 and
-S3.5 behind the design gate.
+The proof surface is deliberately small: pairing, registration state, the FCM
+path, signed phone-originated decisions, a local action-notification check and
+a repeatable test trigger. It has no chat, bot list or approval inbox; those
+are S3.4 and S3.5 behind the design gate.
 
 ## What is built
 
@@ -16,8 +16,9 @@ S3.5 behind the design gate.
   registers the native bridge (`src-tauri/plugins/hutch-push`), keeps the FCM
   device token in Rust state only, and speaks only to the local daemon over
   `http://127.0.0.1:<port>` (the adb reverse dev transport). The loopback check,
-  the bearer channel token and the `X-Hutch-Client: android` decision header are
-  enforced in Rust.
+  the bearer channel token, the pairing payload parser and the signed decision
+  command are enforced in Rust; the decision body carries no unsigned phone
+  header claim.
 - `src-tauri/plugins/hutch-push/android/` — the native bridge:
   - `HutchFirebaseMessagingService` receives FCM messages in any app state and
     posts the approval notification.
@@ -25,15 +26,22 @@ S3.5 behind the design gate.
     `PendingIntent`s to `ApprovalActionReceiver`. No action launches an
     activity, so a secure lock screen (password plus fingerprint) has nothing
     to unlock before the decision runs.
-  - The receiver runs `POST /v1/approvals/<id>/decision` on a background
-    executor over the adb-reverse loopback, with the channel token and
-    `X-Hutch-Client: android` (the daemon records `decided_by: "phone"`).
-  - Transport configuration is written to app-private SharedPreferences by the
-    "Arm bridge" button; S3.2 pairing replaces this proof scaffolding.
+  - The receiver signs `POST /v1/approvals/<id>/decision` with the phone's
+    Ed25519 device key on a background executor over the adb-reverse loopback.
+    The signature headers bind the approval id, decision, paired device id,
+    timestamp and nonce; the daemon records `decided_by: "phone"` from the
+    verified signature. A header alone is refused.
+  - `DeviceKey.kt` is the interim key storage seam: the phone generates the
+    Ed25519 keypair with the platform provider and stores the PKCS#8 private
+    key app-privately in SharedPreferences; the private key never leaves the
+    app process, the webview or a log. S3.3 replaces the load/store calls in
+    this object with Hutch's own Keychain and Keystore plugin.
+  - Transport and device id are written to app-private SharedPreferences by the
+    pairing flow, so cold lock-screen actions can sign without the app open.
 - `web/` — the test screen: daemon URL and channel token fields (never logged),
-  bridge arming and FCM registration, device registration, one or ten test
-  approvals, a local action-notification check, the last native action result
-  and the event log.
+  bridge arming and FCM registration, the desktop pairing payload field and
+  device name, one or ten test approvals, a local action-notification check,
+  the last native action result and the event log.
 
 ## Prerequisites Kevin supplies
 
@@ -63,8 +71,13 @@ S3.5 behind the design gate.
    `adb install -r`). A reinstall is required if the old S3.1 proof app is
    still installed: the notification channel's lock-screen visibility is set
    at creation.
-4. On the test screen enter the daemon URL and channel token, tap "Arm bridge +
-   register FCM", then "Register device with daemon".
+4. On the desktop Settings > Phone tab tap "Pair a phone" and copy the
+   pairing payload (code, session id and loopback URL; single use, 120
+   seconds; the bearer token stays in the phone transport field). On the
+   phone enter the daemon URL and channel token, tap
+   "Arm bridge + register FCM", paste the payload into the Pairing field and
+   tap "Pair this phone". The daemon stores the phone's public key in the
+   existing device registry and records the paired_at moment.
 5. Before trusting FCM: park an approval, enter its id under "Local action
    notification", tap "Show action notification", lock the phone and tap
    Approve. The daemon record must show a phone-originated decision without

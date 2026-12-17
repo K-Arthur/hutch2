@@ -1,25 +1,37 @@
-//! Push delivery for parked approvals (S3.1).
+//! Push delivery for parked approvals (S3.1) and phone pairing (S3.2).
 //!
 //! Android is built in this pass: the proof app registers its FCM token over
-//! the loopback channel, a non-private approval park sends an FCM HTTP v1
-//! message, and the notification's phone decision comes back through C1.
-//! iOS/APNs registration and sending wait for a Mac; the platform dispatch in
-//! `service.rs` is the attach point. Private approvals never enter this module's
-//! send path.
+//! the loopback channel, pairs its Ed25519 device key through a short-lived
+//! pairing session, and signs approval decisions. A non-private approval park
+//! sends an FCM HTTP v1 message. iOS/APNs registration and sending wait for a
+//! Mac; the platform dispatch in `service.rs` is the attach point. Private
+//! approvals never enter this module's send path.
 
 mod account;
+mod device_view;
 mod fcm;
+mod hex;
 mod notice;
+mod pairing;
 mod registry;
 mod registry_file;
 mod service;
 mod signer;
+mod signing;
 #[cfg(test)]
 mod tests;
 
+pub use device_view::DeviceView;
 pub use notice::{ApprovalNotice, CHANNEL_ID};
-pub use registry::{DeviceError, DeviceView};
+pub use pairing::{
+    PAIRING_TTL_SECONDS, PairingError, PairingSessionView, PairingSessions, parse_qr_payload,
+    qr_payload, qr_svg,
+};
+pub use registry::{Device, DeviceError};
 pub use service::PushService;
+pub use signing::{
+    MAX_SKEW_MS, canonical_approval_message, check_timestamp, validate_nonce, verify_signature,
+};
 
 /// Credential reference for the Firebase service-account JSON key. The value is
 /// a keychain or `env:` reference, never the key itself; the key lives in the

@@ -2,9 +2,10 @@ use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
 use crate::json::Json;
-use crate::policy::{ApprovalState, RuleSpec, SendExceptionSpec};
+use crate::policy::{ApprovalState, RuleSpec};
 
 use super::super::problem::Problem;
+use super::approvals_request::parse_decision;
 use super::{respond, respond_problem, supervisor};
 
 pub(super) fn list(
@@ -75,13 +76,10 @@ pub(super) fn decide(
     request: &crate::channel::http::Request,
     stream: &mut TcpStream,
 ) -> Result<(), String> {
-    let decided_by = match client_origin(request) {
-        Ok(origin) => origin,
-        Err(problem) => {
-            respond_problem(stream, 400, problem);
-            return Ok(());
-        }
-    };
+    if let Err(problem) = super::approvals_origin::check_client_header(request) {
+        respond_problem(stream, 400, problem);
+        return Ok(());
+    }
     let Some(key) = idempotency_key(request) else {
         respond_problem(
             stream,
@@ -90,9 +88,6 @@ pub(super) fn decide(
         );
         return Ok(());
     };
-    if replay_decision(state, approval_id, &key, stream)? {
-        return Ok(());
-    }
     let body = match request.json() {
         Ok(body) => body,
         Err(error) => {
@@ -107,21 +102,18 @@ pub(super) fn decide(
             return Ok(());
         }
     };
-    apply_decision(state, approval_id, key, decision, rule, decided_by, stream)
-}
-
-/// Map the optional `X-Hutch-Client` header to the C3 `decided_by` string.
-/// Absent means the existing generic client; `android` records a
-/// phone-originated decision; anything else is refused rather than echoed.
-fn client_origin(request: &crate::channel::http::Request) -> Result<&'static str, Problem> {
-    match request.header("x-hutch-client") {
-        None => Ok("client"),
-        Some(value) if value.eq_ignore_ascii_case("android") => Ok("phone"),
-        Some(_) => Err(Problem::new(
-            "invalid_client",
-            "X-Hutch-Client must be android when present",
-        )),
+    let origin = match super::approvals_origin::resolve(state, request, approval_id, decision) {
+        Ok(origin) => origin,
+        Err(problem) => {
+            let status = origin_status_for(&problem.code);
+            respond_problem(stream, status, problem);
+            return Ok(());
+        }
+    };
+    if replay_decision(state, approval_id, &key, stream)? {
+        return Ok(());
     }
+    apply_decision(state, approval_id, key, decision, rule, &origin, stream)
 }
 
 fn replay_decision(
@@ -160,13 +152,18 @@ fn apply_decision(
     key: String,
     decision: &str,
     rule: Option<RuleSpec>,
-    decided_by: &str,
+    origin: &super::approvals_origin::DecisionOrigin,
     stream: &mut TcpStream,
 ) -> Result<(), String> {
-    let outcome =
-        supervisor(state)?.decide_approval_with_rule(approval_id, decision, decided_by, rule);
+    let outcome = supervisor(state)?.decide_approval_with_rule(
+        approval_id,
+        decision,
+        origin.decided_by,
+        rule,
+    );
     match outcome {
         Ok(approval) => {
+            super::approvals_origin::record_nonce(state, origin)?;
             state
                 .approval_keys
                 .lock()
@@ -222,131 +219,11 @@ fn status_for(code: &str) -> u16 {
     }
 }
 
-fn parse_decision(body: &Json) -> Result<(&str, Option<RuleSpec>), Problem> {
-    let object = body
-        .as_object()
-        .ok_or_else(|| Problem::new("invalid_body", "the body must be an object"))?;
-    reject_unknown(object, &["decision", "note", "standing_rule"])?;
-    let decision = body
-        .get("decision")
-        .and_then(Json::as_str)
-        .ok_or_else(|| Problem::new("decision_required", "decision is required"))?;
-    if !matches!(decision, "approve_once" | "approve_class" | "deny") {
-        return Err(Problem::new(
-            "invalid_decision",
-            format!("unknown approval decision {decision}"),
-        ));
+fn origin_status_for(code: &str) -> u16 {
+    match code {
+        "phone_signature_required" | "phone_signature_invalid" | "phone_device_not_paired" => 403,
+        "decision_replayed" => 409,
+        "push_registry_unavailable" | "decision_replay_unavailable" => 503,
+        _ => 400,
     }
-    let rule = match body.get("standing_rule") {
-        None | Some(Json::Null) => None,
-        Some(rule) => Some(parse_rule(rule, false)?),
-    };
-    Ok((decision, rule))
-}
-
-pub(super) fn parse_rule(rule: &Json, require_class: bool) -> Result<RuleSpec, Problem> {
-    let object = rule
-        .as_object()
-        .ok_or_else(|| Problem::new("invalid_standing_rule", "standing_rule must be an object"))?;
-    reject_unknown(
-        object,
-        &[
-            "action_class",
-            "scope_kind",
-            "scope_value",
-            "expires_at",
-            "max_uses",
-            "send_exception",
-        ],
-    )?;
-    let action_class = text(rule, "action_class").unwrap_or_default();
-    if require_class && action_class.is_empty() {
-        return Err(Problem::new(
-            "invalid_standing_rule",
-            "action_class is required",
-        ));
-    }
-    let scope_kind = text(rule, "scope_kind")
-        .ok_or_else(|| Problem::new("invalid_standing_rule", "scope_kind is required"))?;
-    let scope_value = text(rule, "scope_value")
-        .ok_or_else(|| Problem::new("invalid_standing_rule", "scope_value is required"))?;
-    let expires_at = text(rule, "expires_at")
-        .ok_or_else(|| Problem::new("invalid_standing_rule", "expires_at is required"))?;
-    let max_uses = rule
-        .get("max_uses")
-        .and_then(Json::as_u32)
-        .ok_or_else(|| Problem::new("invalid_standing_rule", "max_uses is required"))?;
-    let send_exception = match rule.get("send_exception") {
-        None | Some(Json::Null) => None,
-        Some(value) => Some(parse_send_exception(value)?),
-    };
-    Ok(RuleSpec {
-        action_class,
-        scope_kind,
-        scope_value,
-        expires_at,
-        max_uses,
-        send_exception,
-    })
-}
-
-fn parse_send_exception(value: &Json) -> Result<SendExceptionSpec, Problem> {
-    let object = value
-        .as_object()
-        .ok_or_else(|| Problem::new("invalid_standing_rule", "send_exception must be an object"))?;
-    reject_unknown(
-        object,
-        &[
-            "thread_id",
-            "user_participated",
-            "same_recipients",
-            "attachment_count",
-            "recipients",
-        ],
-    )?;
-    let recipients = value
-        .get("recipients")
-        .and_then(Json::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|item| item.as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default();
-    Ok(SendExceptionSpec {
-        thread_id: text(value, "thread_id")
-            .ok_or_else(|| Problem::new("invalid_standing_rule", "thread_id is required"))?,
-        user_participated: value
-            .get("user_participated")
-            .and_then(Json::as_bool)
-            .ok_or_else(|| {
-                Problem::new("invalid_standing_rule", "user_participated is required")
-            })?,
-        same_recipients: value
-            .get("same_recipients")
-            .and_then(Json::as_bool)
-            .ok_or_else(|| Problem::new("invalid_standing_rule", "same_recipients is required"))?,
-        attachment_count: value
-            .get("attachment_count")
-            .and_then(Json::as_u32)
-            .ok_or_else(|| Problem::new("invalid_standing_rule", "attachment_count is required"))?,
-        recipients,
-    })
-}
-
-pub(super) fn text(value: &Json, key: &str) -> Option<String> {
-    value.get(key).and_then(Json::as_str).map(str::to_string)
-}
-
-pub(super) fn reject_unknown(object: &[(String, Json)], allowed: &[&str]) -> Result<(), Problem> {
-    for (key, _) in object {
-        if !allowed.contains(&key.as_str()) {
-            return Err(Problem::new(
-                "unknown_field",
-                format!("unknown field {key}"),
-            ));
-        }
-    }
-    Ok(())
 }

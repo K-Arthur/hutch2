@@ -65,6 +65,7 @@ fn assert_private_finished_clean(harness: &Harness, run_id: &str) {
 fn a_private_run_never_produces_a_push_at_any_point() {
     let harness = Harness::new_with_providers("push-private", APPROVAL_SCRIPT);
     harness.register("fake-device-token-0001");
+    harness.pair_phone("fake-device-token-0001");
     let (run_id, approval_id) = create_private_pending(&harness);
     assert_no_push(&harness);
     assert_store_empty(&harness);

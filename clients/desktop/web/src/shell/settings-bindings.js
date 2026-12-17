@@ -303,6 +303,49 @@ function bindRulesAndChannels(main, ctx) {
   });
 }
 
+function bindPhoneEvents(main, ctx) {
+  const view = main.querySelector("[data-settings-view]");
+  if (!view) return;
+  view.addEventListener("click", async (event) => {
+    const ui = settingsUi(ctx);
+    const pairBtn = event.composedPath().find((n) => n?.dataset?.phonePair !== undefined);
+    if (pairBtn) {
+      try {
+        ui.pairingSession = await ctx.api.pairingStart();
+        ui.phoneRemoveId = null;
+      } catch (err) {
+        ctx.showError?.(err);
+      }
+      await ctx.refreshRoute();
+      return;
+    }
+    const removeBtn = event.composedPath().find((n) => n?.dataset?.phoneRemove);
+    if (removeBtn) {
+      ui.phoneRemoveId = removeBtn.dataset.phoneRemove;
+      await ctx.refreshRoute();
+      return;
+    }
+    const cancelBtn = event.composedPath().find((n) => n?.dataset?.phoneRemoveCancel !== undefined);
+    if (cancelBtn) {
+      ui.phoneRemoveId = null;
+      await ctx.refreshRoute();
+      return;
+    }
+    const confirmBtn = event.composedPath().find((n) => n?.dataset?.phoneRemoveConfirm);
+    if (confirmBtn) {
+      const deviceId = confirmBtn.dataset.phoneRemoveConfirm;
+      try {
+        await ctx.api.pairingRemove(deviceId);
+        ui.phoneRemoveId = null;
+        ui.pairingSession = null;
+      } catch (err) {
+        ctx.showError?.(err);
+      }
+      await ctx.refreshRoute();
+    }
+  });
+}
+
 export function bindSettings(main, ctx) {
   if (!main.querySelector("[data-settings-view]")) return;
   bindProviderEvents(main, ctx);
@@ -311,4 +354,5 @@ export function bindSettings(main, ctx) {
   bindThemeEvents(main, ctx);
   bindPreferencesEvents(main, ctx);
   bindRulesAndChannels(main, ctx);
+  bindPhoneEvents(main, ctx);
 }

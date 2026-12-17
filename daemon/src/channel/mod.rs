@@ -71,6 +71,9 @@ pub(crate) struct ChannelState {
     pub active_run: Mutex<Option<String>>,
     pub idempotency: Mutex<HashMap<String, String>>,
     pub approval_keys: Mutex<HashMap<String, String>>,
+    pub decision_nonces: Mutex<HashMap<String, i128>>,
+    pub pairing: crate::push::PairingSessions,
+    pub port: u16,
     pub push_keys: Mutex<HashMap<String, String>>,
     pub rule_keys: Mutex<HashMap<String, String>>,
     pub bot_keys: Mutex<HashMap<String, String>>,
@@ -93,6 +96,7 @@ impl Channel {
         supervisor.set_inbound_observer(Some(Arc::new(move |line| ingress.observe_line(line))));
         let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
         let addr = listener.local_addr()?;
+        let port = addr.port();
         let state = Arc::new(ChannelState {
             supervisor: Arc::new(Mutex::new(supervisor)),
             ingest,
@@ -106,6 +110,9 @@ impl Channel {
             active_run: Mutex::new(None),
             idempotency: Mutex::new(HashMap::new()),
             approval_keys: Mutex::new(HashMap::new()),
+            decision_nonces: Mutex::new(HashMap::new()),
+            pairing: crate::push::PairingSessions::new(),
+            port,
             push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),

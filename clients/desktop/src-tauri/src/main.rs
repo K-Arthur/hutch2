@@ -4,6 +4,7 @@ mod brief;
 mod channel;
 mod channel_jobs;
 mod commands;
+mod commands_pairing;
 mod commands_private;
 mod commands_run;
 mod commands_settings;
@@ -181,6 +182,9 @@ macro_rules! build_hutch_app {
                 commands_settings::settings_test_key,
                 commands_settings::export_everything,
                 commands_settings::delete_everything,
+                commands_pairing::pairing_list,
+                commands_pairing::pairing_start,
+                commands_pairing::pairing_remove,
                 approvals::approvals_view,
                 approvals::set_approval_settings,
                 approvals::approval_decide,

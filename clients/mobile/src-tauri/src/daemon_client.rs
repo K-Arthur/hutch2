@@ -79,6 +79,31 @@ pub fn request(
     read_response(&mut stream)
 }
 
+/// Parse the pairing payload the desktop shows as a QR code:
+/// `hutch-pairing-v1|<loopback base URL>|<session id>|<code>`. The bearer
+/// token comes from the transport field and is never part of the payload.
+pub fn parse_pairing_payload(payload: &str) -> Result<(String, String, String), String> {
+    let parts: Vec<&str> = payload.trim().split('|').collect();
+    if parts.len() != 4 || parts[0] != "hutch-pairing-v1" {
+        return Err("paste the hutch-pairing-v1 payload from the desktop QR code".to_string());
+    }
+    let valid = |value: &str| {
+        !value.is_empty()
+            && value.len() <= 4096
+            && !value.chars().any(char::is_control)
+            && !value.contains(' ')
+    };
+    if !parts.iter().skip(1).all(|part| valid(part)) {
+        return Err("the pairing payload has an invalid field".to_string());
+    }
+    DaemonAddress::parse(parts[1])?;
+    Ok((
+        parts[1].to_string(),
+        parts[2].to_string(),
+        parts[3].to_string(),
+    ))
+}
+
 pub fn new_idempotency_key(prefix: &str) -> String {
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -196,6 +221,21 @@ mod tests {
         assert!(DaemonAddress::parse("http://192.168.1.5:8787").is_err());
         assert!(DaemonAddress::parse("http://127.0.0.1").is_err());
         assert!(DaemonAddress::parse("http://127.0.0.1:0").is_err());
+    }
+
+    #[test]
+    fn pairing_payload_is_strict_and_loopback_only() {
+        let parsed = parse_pairing_payload(
+            "hutch-pairing-v1|http://127.0.0.1:8787|0123456789abcdef|CODE123456",
+        )
+        .expect("payload");
+        assert_eq!(parsed.0, "http://127.0.0.1:8787");
+        assert_eq!(parsed.1, "0123456789abcdef");
+        assert_eq!(parsed.2, "CODE123456");
+        assert!(parse_pairing_payload("wrong|a|b|c").is_err());
+        assert!(parse_pairing_payload("hutch-pairing-v1|http://10.0.0.2:8787|a|b").is_err());
+        assert!(parse_pairing_payload("hutch-pairing-v1|http://127.0.0.1:8787|a|").is_err());
+        assert!(parse_pairing_payload("hutch-pairing-v1|http://127.0.0.1:8787|a|b|c").is_err());
     }
 
     #[test]

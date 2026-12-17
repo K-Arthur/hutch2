@@ -117,7 +117,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
           ${wrap("connections", connectionsBody)}
           ${wrap("channels", renderChannelsTab(extras.channels))}
           ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog))}
-          ${wrap("phone", renderPhoneTab())}
+          ${wrap("phone", renderPhoneTab(extras.pairedPhones, ui))}
           ${wrap("brief", renderBriefTab(prefs))}
           ${wrap("data", dataBody)}
           ${wrap("relay", renderRelayTab())}
