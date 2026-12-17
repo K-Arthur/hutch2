@@ -1,14 +1,19 @@
-# Hutch mobile push proof (S3.1 / S3.1b / S3.2)
+# Hutch mobile shell and chat (S3.1 / S3.1b / S3.2 / S3.3 / S3.4)
 
-A minimum Tauri v2 Android test screen, not a designed client. S3.1 proved the
-daemon push path; S3.1b replaces the community plugin's action path with a small
-native bridge so Approve and Deny work from a secure lock screen. The design
-record is [S3.1b-STATE-BACK.md](S3.1b-STATE-BACK.md).
+The designed phone companion shell grown out of the S3.1 push proof app. S3.1
+proved the daemon push path; S3.1b replaced the community plugin's action path
+with a small native bridge so Approve and Deny work from a secure lock screen;
+S3.2 added QR pairing and signed decisions; S3.3 moved the device key and
+credential slots under platform secure storage; S3.4 replaced the proof test
+screen with the mobile shell, bot list, chat, run watch and designed
+unpaired/offline states. The design records are
+[S3.1b-STATE-BACK.md](S3.1b-STATE-BACK.md) and
+[S3.4-STATE-BACK.md](S3.4-STATE-BACK.md).
 
-The proof surface is deliberately small: pairing, registration state, the FCM
-path, signed phone-originated decisions, a local action-notification check and
-a repeatable test trigger. It has no chat, bot list or approval inbox; those
-are S3.4 and S3.5 behind the design gate.
+S3.4 keeps the proof plugins, pairing route, device key seam and lock-screen
+receiver unchanged. The proof Rust commands stay registered (unsurfaced) so
+the S3.1b/S3.2 proofs keep working; there is no in-app approval decision
+surface in S3.4 (S3.5 owns that).
 
 ## What is built
 
@@ -19,6 +24,23 @@ are S3.4 and S3.5 behind the design gate.
   the bearer channel token, the pairing payload parser and the signed decision
   command are enforced in Rust; the decision body carries no unsigned phone
   header claim.
+  - `c1.rs` calls the C1 v1.3 channel: bots (`GET /v1/bots`), runs
+    (`GET /v1/runs`, detail), send (`POST /v1/runs`), cancel
+    (`POST /v1/runs/{id}/cancel`), daemon status and unpair. No chat store is
+    added on the phone; chat history is derived from the bot's runs.
+  - `watch.rs` and `sse.rs` read `GET /v1/runs/{id}/events?after=<run_seq>` over
+    the loopback and emit `run-watch` Tauri events. Approval records are absent
+    from the stream and arrive as run state (`waiting_approval` with
+    `pending_approval_id`), rendered as the needs-you state without a decision
+    surface. Disconnects keep the last synced view and reconnect with the last
+    applied `run_seq`.
+  - `session.rs` persists only non-secret pairing metadata in the app data
+    directory and migrates the S3.1b/S3.2 bridge prefs on first launch; the
+    channel token stays in the secure storage `channel_token` slot shared with
+    the cold receiver.
+  - The shell commands never return the channel token or device key to the
+    webview. Errors keep stable codes so the webview renders designed unpaired,
+    offline and refusal states instead of raw errors.
 - `src-tauri/plugins/hutch-push/android/` — the native bridge:
   - `HutchFirebaseMessagingService` receives FCM messages in any app state and
     posts the approval notification.
@@ -43,10 +65,30 @@ are S3.4 and S3.5 behind the design gate.
     pairing flow; the channel bearer token uses the secure storage plugin's
     encrypted credential slot. Cold lock-screen actions can sign without the
     app open.
-- `web/` — the test screen: daemon URL and channel token fields (never logged),
-  bridge arming and FCM registration, the desktop pairing payload field and
-  device name, one or ten test approvals, a local action-notification check,
-  the last native action result and the event log.
+- `web/` — the designed shell from the 03 Phone companion frames, at 390px
+  width with C5 tokens and Geist/Geist Mono bundled locally:
+  - First run: Welcome (`Mobile / 11`) and Pair (`Mobile / 11b` rendered with
+    the shipped S3.2 payload, loopback URL, channel token and device name
+    fields; no camera dependency), then the paired state (`Mobile / 14`,
+    without the S3.5 practice approval gate).
+  - Shell: the four-tab bar (`Phone tab bar` component) with Feed as a quiet
+    empty state per the cleared ruling, Chat (`Mobile / 15`), Activity Tasks
+    (`Mobile / 06`) and Computer (`Mobile / 09`).
+  - Bot list (`Mobile / 16`) from `GET /v1/bots` with truthful derived states:
+    Needs you, Running or Ready. Paused is not shown because C1 has no paused
+    field or pause route; the desktop keeps that state in local bot metadata.
+  - Run watch (`Mobile / 07`): steps from tool records, cost/time/model,
+    Stop via C1 cancel, and the amber needs-you state when the run parks.
+  - Computer -> Assistants (`Mobile / 16`) opens a bot's chat; Computer ->
+    Settings (`Mobile / 18`) carries the paired state and Unpair this phone.
+  - Offline state: the Activity spec's vocabulary ("Last synced HH:MM,
+    actions wait"), an unreachable banner, disabled actions and cached views.
+- `design/` — frame references (`design/frames/`), browser-rendered screenshots
+  at 390x844 (`design/evidence/build/`), side-by-side comparisons
+  (`design/evidence/compare/`), layout checks (`design/evidence/ui-checks.json`)
+  and the capture scripts (`design/capture.py`, `design/compose.py`).
+  The retired proof test screen files are removed; the proof commands remain
+  registered in Rust for the S3.1b/S3.2 paths.
 
 ## Prerequisites Kevin supplies
 
@@ -79,15 +121,19 @@ are S3.4 and S3.5 behind the design gate.
 4. On the desktop Settings > Phone tab tap "Pair a phone" and copy the
    pairing payload (code, session id and loopback URL; single use, 120
    seconds; the bearer token stays in the phone transport field). On the
-   phone enter the daemon URL and channel token, tap
-   "Arm bridge + register FCM", paste the payload into the Pairing field and
-   tap "Pair this phone". The daemon stores the phone's public key in the
-   existing device registry and records the paired_at moment.
-5. Before trusting FCM: park an approval, enter its id under "Local action
-   notification", tap "Show action notification", lock the phone and tap
-   Approve. The daemon record must show a phone-originated decision without
-   the app opening.
-6. Then trigger one or ten test approvals and repeat the lock-screen check.
+   phone open Hutch, tap "Pair with your computer", paste the payload and
+   enter the loopback URL, channel token and device name, then tap "Pair this
+   phone". The shell registers the FCM token through the existing bridge and
+   uses the shipped S3.2 pairing route unchanged. The daemon stores the
+   phone's public key in the existing device registry and records the
+   paired_at moment.
+5. After pairing, open Computer -> Assistants for the daemon's real bots and
+   their states; open Chat to read the bot's runs and send a message; open a
+   run from Chat or Activity to watch its live events and the needs-you state
+   when it parks. A desktop-started run appears in the same list.
+6. The S3.1b/S3.2 lock-screen proof path is unchanged: park an approval from
+   the daemon or desktop and decide from the notification. The S3.4 shell
+   renders parked runs as state only; the in-app approval flow is S3.5.
 
 ## Done conditions (all live, recorded in the state-back and the PR)
 

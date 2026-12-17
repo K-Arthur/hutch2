@@ -1,0 +1,90 @@
+/* C5 design tokens for the mobile shell (dark default, light via system). */
+
+@font-face {
+  font-family: "Geist";
+  src: url("assets/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("assets/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark light;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --color-primary: #34d399;
+  --color-primary-ink: #052e21;
+  --color-primary-deep: #10b981;
+  --color-surface-ground: #09090b;
+  --color-surface-panel: #101013;
+  --color-surface-raised: #17171b;
+  --color-surface-sidebar: #070709;
+  --color-surface-sunken: #060608;
+  --color-bubble-user: #1c1c21;
+  --color-line: rgba(255, 255, 255, 0.07);
+  --color-line-strong: rgba(255, 255, 255, 0.12);
+  --color-border-emphasis: rgba(255, 255, 255, 0.22);
+  --color-track: rgba(255, 255, 255, 0.09);
+  --color-text-primary: #ededf0;
+  --color-text-secondary: #a3a3ae;
+  --color-text-tertiary: #8e8e99;
+  --color-focus: #60a5fa;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-warning-wash: rgba(251, 191, 36, 0.08);
+  --color-warning-line: rgba(251, 191, 36, 0.34);
+  --color-error: #f87171;
+  --color-error-wash: rgba(248, 113, 113, 0.08);
+  --color-primary-wash: rgba(52, 211, 153, 0.08);
+  --radius-micro: 4px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-chat: 20px;
+  --radius-chip: 999px;
+  --radius-circle: 50%;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --app-max: 430px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-primary: #066a4b;
+    --color-primary-ink: #f7faf5;
+    --color-primary-deep: #04553b;
+    --color-surface-ground: #eceee6;
+    --color-surface-panel: #f5f6f0;
+    --color-surface-raised: #fafbf6;
+    --color-surface-sidebar: #e3e6dc;
+    --color-surface-sunken: #e1e4da;
+    --color-bubble-user: #dfe4d6;
+    --color-line: rgba(22, 33, 28, 0.10);
+    --color-line-strong: rgba(22, 33, 28, 0.17);
+    --color-border-emphasis: rgba(22, 33, 28, 0.26);
+    --color-track: rgba(22, 33, 28, 0.10);
+    --color-text-primary: #141c18;
+    --color-text-secondary: #46504a;
+    --color-text-tertiary: #5d6761;
+    --color-focus: #1d4ed8;
+    --color-success: #066a4b;
+    --color-warning: #9a4a04;
+    --color-warning-wash: rgba(154, 74, 4, 0.10);
+    --color-warning-line: rgba(154, 74, 4, 0.45);
+    --color-error: #b42341;
+    --color-error-wash: rgba(180, 35, 65, 0.08);
+    --color-primary-wash: rgba(6, 106, 75, 0.08);
+  }
+}

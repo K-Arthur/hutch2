@@ -1,15 +1,19 @@
-//! The S3.1 Android push proof test screen.
+//! The S3.4 mobile shell and chat.
 //!
-//! This is deliberately a test surface, not a designed app: registration
-//! state, the remote notification path, lock-screen actions and the repeatable
-//! test-approval trigger. It speaks only to the local daemon over the adb
-//! reverse loopback transport. The native bridge in
-//! `plugins/hutch-push` owns FCM receipt, display and the action receiver.
+//! The native bridge plugins, S3.2 pairing and S3.3 device key carry over
+//! unchanged. Shell commands speak only to the local daemon over the adb
+//! reverse loopback transport; the webview never receives the channel token.
 
+pub mod c1;
 pub mod commands;
 pub mod daemon_client;
+pub mod session;
+pub mod shell;
+pub mod sse;
+pub mod watch;
 
 use commands::ProofState;
+use watch::WatchState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -17,6 +21,7 @@ pub fn run() {
         .plugin(hutch_push::init())
         .plugin(hutch_secure_storage::init())
         .manage(ProofState::default())
+        .manage(WatchState::default())
         .invoke_handler(tauri::generate_handler![
             commands::configure_bridge,
             commands::pair_phone,
@@ -27,7 +32,17 @@ pub fn run() {
             commands::decide,
             commands::show_approval_notification,
             commands::last_action_result,
+            shell::shell_state,
+            shell::list_bots,
+            shell::list_runs,
+            shell::get_run_detail,
+            shell::send_message,
+            shell::cancel_run,
+            shell::daemon_status,
+            shell::watch_run,
+            shell::unwatch_run,
+            shell::unpair_phone,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running the Hutch push proof");
+        .expect("error while running the Hutch mobile shell");
 }

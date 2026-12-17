@@ -14,9 +14,9 @@ use tauri::plugin::PluginHandle;
 mod models;
 
 pub use models::{
-    ConfigureResponse, DecideRequest, DecideResponse, DeviceIdRequest, DeviceIdResponse,
-    LastActionResult, PublicKeyResponse, RegisterPushResponse, ShowApprovalRequest,
-    ShowApprovalResponse,
+    BridgeStateResponse, ConfigureResponse, DecideRequest, DecideResponse, DeviceIdRequest,
+    DeviceIdResponse, LastActionResult, PublicKeyResponse, RegisterPushResponse,
+    ShowApprovalRequest, ShowApprovalResponse,
 };
 
 const UNAVAILABLE: &str = "the native push bridge is unavailable on this platform";
@@ -76,6 +76,11 @@ pub fn set_device_id<R: Runtime>(
     device_id: String,
 ) -> Result<DeviceIdResponse, String> {
     bridge(app)?.run("setDeviceId", models::DeviceIdRequest { device_id })
+}
+
+/// Read the non-secret transport and device id already stored by S3.1b/S3.2.
+pub fn bridge_state<R: Runtime>(app: &AppHandle<R>) -> Result<BridgeStateResponse, String> {
+    bridge(app)?.run("bridgeState", ())
 }
 
 /// Read or create the phone's Ed25519 public key (64 lowercase hex chars).

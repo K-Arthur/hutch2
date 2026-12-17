@@ -10,9 +10,12 @@ the proof app through Tauri's mobile plugin mechanism.
 ## Layout
 
 - `src/` — the Rust plugin: `init()` registers the Android plugin class and
-  manages the handle; `configure`, `register_push`, `show_approval` and
-  `last_action_result` call into it. On non-Android hosts every call returns an
-  error so the workspace still builds on the desktop.
+  manages the handle; `configure`, `bridge_state`, `set_device_id`,
+  `public_key`, `decide_signed`, `register_push`, `show_approval` and
+  `last_action_result` call into it. `bridge_state` returns only the non-secret
+  loopback URL and device id (and triggers the legacy token migration) so the
+  S3.4 shell can carry over an existing S3.2 pairing. On non-Android hosts
+  every call returns an error so the workspace still builds on the desktop.
 - `android/` — the Gradle library module: the plugin class, the FCM service,
   the action receiver, the notification builder, the loopback decision client
   and the transport storage.

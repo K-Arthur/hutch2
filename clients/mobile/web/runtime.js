@@ -1,0 +1,111 @@
+/* Shared shell state, frame rendering and failure mapping. */
+(function (root) {
+  "use strict";
+
+  const R = root.HutchRender;
+  const A = root.HutchApi;
+  const appEl = document.getElementById("app");
+  const LAST_SYNC_KEY = "hutch.mobile.lastSynced";
+
+  function readLastSynced() {
+    try {
+      const value = Number(window.localStorage.getItem(LAST_SYNC_KEY));
+      return Number.isFinite(value) && value > 0 ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  const state = {
+    screen: "loading",
+    tab: "feed",
+    subview: null,
+    session: { paired: false, paired_at: "" },
+    bots: [],
+    runs: [],
+    daemon: null,
+    runDetails: {},
+    detailKeys: {},
+    online: true,
+    lastSynced: readLastSynced(),
+    syncing: false,
+    chatBotId: "default",
+    messageDraft: "",
+    sendBusy: false,
+    sendError: "",
+    pairPayload: "",
+    pairBase: "http://127.0.0.1:8787",
+    pairName: "Android phone",
+    pairToken: "",
+    pairError: "",
+    pairingBusy: false,
+    welcomeNote: false,
+    job: null,
+    jobReturn: null,
+    unpairBusy: false,
+    unpairError: "",
+    lastViewKey: "",
+  };
+
+  function saveLastSynced() {
+    try {
+      if (state.lastSynced) window.localStorage.setItem(LAST_SYNC_KEY, String(state.lastSynced));
+    } catch (_) {
+      /* The offline note falls back to "not yet" when storage is unavailable. */
+    }
+  }
+
+  function viewKey() {
+    if (state.screen !== "shell") return state.screen;
+    return ["shell", state.tab, state.subview || "", state.job ? state.job.runId : ""].join(":");
+  }
+
+  function isDraftField(element) {
+    return element && (element.tagName === "INPUT" || element.tagName === "TEXTAREA") &&
+      (element.id === "message-input" || element.closest(".pair-form"));
+  }
+
+  function render(force) {
+    if (!force && isDraftField(document.activeElement)) return;
+    const body = appEl.querySelector(".screen-body");
+    const key = viewKey();
+    const sameView = key === state.lastViewKey;
+    const atBottom = body ? body.scrollTop + body.clientHeight >= body.scrollHeight - 48 : true;
+    const previousTop = body ? body.scrollTop : 0;
+    appEl.innerHTML = R.renderApp(state);
+    state.lastViewKey = key;
+    const nextBody = appEl.querySelector(".screen-body");
+    if (!nextBody) return;
+    const scrollView = key.includes(":chat") || key.includes(":job");
+    if (sameView && scrollView && atBottom) nextBody.scrollTop = nextBody.scrollHeight;
+    else if (sameView) nextBody.scrollTop = previousTop;
+    else nextBody.scrollTop = scrollView ? nextBody.scrollHeight : 0;
+  }
+
+  function markOnline() {
+    state.online = true;
+    state.lastSynced = Date.now();
+    saveLastSynced();
+  }
+
+  function handleFailure(error, target) {
+    const parsed = A.parseError(error);
+    if (parsed.code === "unpaired" || parsed.code === "unauthorized") {
+      state.session = { paired: false, paired_at: "" };
+      state.screen = "welcome";
+      state.welcomeNote = parsed.code === "unauthorized";
+      state.subview = null;
+      state.job = null;
+      render(true);
+      return parsed;
+    }
+    if (parsed.code === "unreachable") {
+      state.online = false;
+      if (target === "job" && state.job) state.job.offline = true;
+      render();
+    }
+    return parsed;
+  }
+
+  root.HutchRuntime = { appEl, state, render, markOnline, handleFailure, saveLastSynced, viewKey };
+})(typeof window !== "undefined" ? window : globalThis);
