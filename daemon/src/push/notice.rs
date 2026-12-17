@@ -61,28 +61,16 @@ impl ApprovalNotice {
             .into_iter()
             .map(|(key, value)| (key.to_string(), Json::string(value)))
             .collect();
+        // Data-only on purpose: a `notification` block is displayed by the FCM
+        // SDK when the app is backgrounded or killed, so the bridge's message
+        // handler never runs and cannot attach the Approve/Deny actions. High
+        // priority wakes the handler and is required for data messages.
         let message = Json::object(vec![
             ("token", Json::string(device_token)),
-            (
-                "notification",
-                Json::object(vec![
-                    ("title", Json::string(self.title())),
-                    ("body", Json::string(self.body())),
-                ]),
-            ),
             ("data", Json::Object(data)),
             (
                 "android",
-                Json::object(vec![
-                    ("priority", Json::string("high")),
-                    (
-                        "notification",
-                        Json::object(vec![
-                            ("channel_id", Json::string(CHANNEL_ID)),
-                            ("tag", Json::string(&self.approval_id)),
-                        ]),
-                    ),
-                ]),
+                Json::object(vec![("priority", Json::string("high"))]),
             ),
         ]);
         Json::object(vec![("message", message)])

@@ -18,6 +18,11 @@ function text(id) {
   return el ? el.value.trim() : "";
 }
 
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
 function transport() {
   const baseUrl = text("base-url");
   const channelToken = text("channel-token");
@@ -30,11 +35,6 @@ function transport() {
 async function invoke(name, args) {
   if (!core || !core.invoke) throw new Error("the Tauri bridge is unavailable");
   return core.invoke(name, args || {});
-}
-
-function setText(id, value) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = value;
 }
 
 async function refreshState() {
@@ -51,15 +51,16 @@ async function refreshState() {
   }
 }
 
-async function enableNotifications() {
+async function armBridge() {
   try {
-    const configured = await invoke("configure_notifications");
-    log(`notifications configured: ${JSON.stringify(configured)}`);
+    const { baseUrl, channelToken } = transport();
+    const configured = await invoke("configure_bridge", { baseUrl, channelToken });
+    log(`bridge armed: ${JSON.stringify(configured)}`);
     const registered = await invoke("register_push");
     log(`FCM registered: length ${registered.token_length}`);
     await refreshState();
   } catch (error) {
-    log(`notification setup failed: ${error}`);
+    log(`bridge setup failed: ${error}`);
     await refreshState();
   }
 }
@@ -115,86 +116,46 @@ async function triggerTen() {
   setText("trigger-state", `Sent ${sent}/10 triggers in ${elapsed} ms`);
 }
 
-function nestedExtra(notification) {
-  if (!notification) return {};
-  const extra = notification.extra;
-  if (!extra) return {};
-  if (typeof extra === "string") {
-    try {
-      return JSON.parse(extra);
-    } catch (error) {
-      return {};
-    }
-  }
-  return extra;
-}
-
-async function decideFromAction(payload) {
-  const actionId = payload && payload.actionId;
-  const extra = nestedExtra(payload && payload.notification);
-  const approvalId = extra.approval_id || "";
-  log(`action event: actionId=${actionId} approval=${approvalId || "missing"}`);
-  if (!actionId || !approvalId) {
-    log("action event ignored: missing actionId or approval_id");
+async function showApproval() {
+  const approvalId = text("approval-id");
+  if (!approvalId) {
+    log("enter a parked approval id first");
     return;
   }
   try {
-    const { baseUrl, channelToken } = transport();
-    const result = await invoke("decide", {
-      baseUrl,
-      channelToken,
+    const result = await invoke("show_approval_notification", {
+      title: "Hutch: proof approval",
+      body: text("summary") || "Lock-screen action proof",
       approvalId,
-      decision: actionId,
+      actionClass: "proof",
+      summary: text("summary") || "",
+      expiresAt: "",
     });
-    log(`decision HTTP ${result.status}: ${JSON.stringify(result.body)}`);
+    log(`local action notification: ${JSON.stringify(result)}`);
   } catch (error) {
-    log(`decision failed: ${error}`);
+    log(`local action notification failed: ${error}`);
   }
 }
 
-async function handlePushMessage(payload) {
-  const push = payload && payload.payload ? payload.payload : payload;
-  const data = (push && push.data) || {};
-  log(`push-message kind=${data.kind || "unknown"} approval=${data.approval_id || "missing"}`);
-  if (data.kind !== "hutch_approval" || !data.approval_id) return;
-  const title = (push && push.title) || `Hutch: ${data.bot_id || "proof"} needs approval`;
-  const body = (push && push.body) || `${data.action_class || "action"}: ${data.summary || ""}`;
+async function refreshAction() {
   try {
-    await invoke("show_approval_notification", {
-      title,
-      body,
-      approvalId: data.approval_id,
-      actionClass: data.action_class || "",
-      summary: data.summary || "",
-      expiresAt: data.expires_at || "",
-    });
-    log(`local action notification posted for ${data.approval_id}`);
+    const result = await invoke("last_action_result");
+    setText("action-state", result.result || "No action recorded yet.");
   } catch (error) {
-    log(`local notification failed: ${error}`);
+    setText("action-state", `Action result unavailable: ${error}`);
   }
-}
-
-function addListener(event, handler) {
-  if (!core || !core.addPluginListener) return;
-  core
-    .addPluginListener("notifications", event, (payload) => {
-      Promise.resolve(handler(payload)).catch((error) => log(`${event} handler failed: ${error}`));
-    })
-    .then(() => log(`listening for ${event}`))
-    .catch((error) => log(`cannot listen for ${event}: ${error}`));
 }
 
 function wire() {
-  document.getElementById("enable-notifications").addEventListener("click", enableNotifications);
+  document.getElementById("arm-bridge").addEventListener("click", armBridge);
   document.getElementById("register-device").addEventListener("click", registerWithDaemon);
   document.getElementById("check-state").addEventListener("click", refreshState);
   document.getElementById("trigger-one").addEventListener("click", triggerOne);
   document.getElementById("trigger-ten").addEventListener("click", triggerTen);
-  addListener("push-message", handlePushMessage);
-  addListener("push-token", (payload) => log("push-token rotated (token not displayed)"));
-  addListener("push-error", (payload) => log(`push-error: ${JSON.stringify(payload)}`));
-  addListener("actionPerformed", decideFromAction);
+  document.getElementById("show-approval").addEventListener("click", showApproval);
+  document.getElementById("check-action").addEventListener("click", refreshAction);
   refreshState();
+  refreshAction();
 }
 
 window.addEventListener("DOMContentLoaded", wire);

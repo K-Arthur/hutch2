@@ -1,20 +1,15 @@
 //! Tauri commands for the push proof test screen.
 //!
 //! The FCM device token stays in Rust state and is never returned to the
-//! webview, logged, or persisted. Channel calls use [`daemon_client`].
+//! webview, logged, or persisted. Android owns FCM receipt, display and the
+//! lock-screen actions; channel calls use [`daemon_client`].
 
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, State};
-use tauri_plugin_notifications::{
-    Action, ActionType, Channel, Importance, NotificationsExt, Visibility,
-};
 
 use crate::daemon_client;
-
-const ACTION_TYPE_ID: &str = "hutch-approval";
-const CHANNEL_ID: &str = "hutch_approvals";
 
 #[derive(Default)]
 pub struct ProofState {
@@ -30,42 +25,32 @@ impl ProofState {
     }
 }
 
+/// Store the loopback transport the native action receiver will use.
 #[tauri::command]
-pub fn configure_notifications(app: AppHandle) -> Result<Value, String> {
-    let notifications = app.notifications();
-    let channel = Channel::builder(CHANNEL_ID, "Approvals")
-        .description("Hutch approval requests")
-        .importance(Importance::High)
-        .visibility(Visibility::Private)
-        .build();
-    notifications
-        .create_channel(channel)
-        .map_err(|error| error.to_string())?;
-    let actions = vec![
-        Action::new("approve_once", "Approve", false),
-        Action::new("deny", "Deny", false),
-    ];
-    notifications
-        .register_action_types(vec![ActionType::new(ACTION_TYPE_ID, actions)])
-        .map_err(|error| error.to_string())?;
-    Ok(json!({"configured": true, "channel_id": CHANNEL_ID, "action_type_id": ACTION_TYPE_ID}))
+pub fn configure_bridge(
+    app: AppHandle,
+    base_url: String,
+    channel_token: String,
+) -> Result<Value, String> {
+    let response = hutch_push::configure(&app, base_url, channel_token)?;
+    Ok(json!({
+        "configured": response.configured,
+        "notifications_enabled": response.notifications_enabled,
+    }))
 }
 
+/// Fetch the FCM token natively and keep it in Rust state.
 #[tauri::command]
 pub async fn register_push(app: AppHandle, state: State<'_, ProofState>) -> Result<Value, String> {
-    let token = app
-        .notifications()
-        .register_for_push_notifications()
-        .await
-        .map_err(|error| error.to_string())?;
-    if token.trim().is_empty() {
-        return Err("the push plugin returned an empty device token".to_string());
+    let response = hutch_push::register_push(&app)?;
+    if response.token.trim().is_empty() {
+        return Err("the push bridge returned an empty device token".to_string());
     }
-    let length = token.len();
+    let length = response.token.len();
     *state
         .device_token
         .lock()
-        .map_err(|_| "the proof state is unavailable".to_string())? = Some(token);
+        .map_err(|_| "the proof state is unavailable".to_string())? = Some(response.token);
     Ok(json!({"registered": true, "token_length": length}))
 }
 
@@ -151,8 +136,9 @@ pub fn decide(
     Ok(json!({"status": response.status, "body": response.body}))
 }
 
+/// Post a local approval notification through the native bridge.
 #[tauri::command]
-pub async fn show_approval_notification(
+pub fn show_approval_notification(
     app: AppHandle,
     title: String,
     body: String,
@@ -161,20 +147,23 @@ pub async fn show_approval_notification(
     summary: String,
     expires_at: String,
 ) -> Result<Value, String> {
-    app.notifications()
-        .builder()
-        .title(title)
-        .body(body)
-        .channel_id(CHANNEL_ID)
-        .action_type_id(ACTION_TYPE_ID)
-        .auto_cancel()
-        .extra("kind", "hutch_approval")
-        .extra("approval_id", approval_id)
-        .extra("action_class", action_class)
-        .extra("summary", summary)
-        .extra("expires_at", expires_at)
-        .show()
-        .await
-        .map_err(|error| error.to_string())?;
-    Ok(json!({"shown": true}))
+    let response = hutch_push::show_approval(
+        &app,
+        hutch_push::ShowApprovalRequest {
+            approval_id,
+            title,
+            body,
+            action_class,
+            summary,
+            expires_at,
+        },
+    )?;
+    Ok(json!({"shown": response.shown}))
+}
+
+/// The last outcome the native action receiver recorded (redacted).
+#[tauri::command]
+pub fn last_action_result(app: AppHandle) -> Result<Value, String> {
+    let response = hutch_push::last_action_result(&app)?;
+    Ok(json!({"result": response.result}))
 }

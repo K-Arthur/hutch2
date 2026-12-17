@@ -60,34 +60,23 @@ fn assert_payload(message: &Json, approval_id: &str) {
         inner.get("token").and_then(Json::as_str),
         Some(DEVICE_TOKEN)
     );
-    let notification = inner.get("notification").expect("notification");
-    let title = notification
-        .get("title")
-        .and_then(Json::as_str)
-        .expect("title");
-    let body = notification
-        .get("body")
-        .and_then(Json::as_str)
-        .expect("body");
-    assert!(title.contains("test"), "{title}");
-    assert!(body.contains("delete"), "{body}");
-    assert!(body.contains("rm -f disposable.txt"), "{body}");
+    assert!(
+        inner.get("notification").is_none(),
+        "a notification block would bypass the bridge's handler"
+    );
     let data = fcm_data(message);
     assert_eq!(data_text(data, "kind"), "hutch_approval");
     assert_eq!(data_text(data, "approval_id"), approval_id);
     assert_eq!(data_text(data, "bot_id"), "test");
     assert_eq!(data_text(data, "action_class"), "delete");
     assert!(data_text(data, "summary").contains("rm -f disposable.txt"));
+    assert!(!data_text(data, "expires_at").is_empty());
     assert_eq!(data_text(data, "action_approve"), "approve_once");
     assert_eq!(data_text(data, "action_deny"), "deny");
     assert_eq!(data_text(data, "action_type_id"), "hutch-approval");
-    assert_eq!(
-        inner
-            .get("android")
-            .and_then(|value| value.get("priority"))
-            .and_then(Json::as_str),
-        Some("high")
-    );
+    let android = inner.get("android").expect("android");
+    assert_eq!(android.get("priority").and_then(Json::as_str), Some("high"));
+    assert!(android.get("notification").is_none());
 }
 
 fn assert_phone_decision(records: &[Json]) {

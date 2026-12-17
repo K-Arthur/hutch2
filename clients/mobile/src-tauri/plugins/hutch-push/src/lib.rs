@@ -1,0 +1,110 @@
+//! The native Android push bridge for the Hutch proof app.
+//!
+//! Android owns FCM receipt, notification display and the lock-screen action
+//! receiver; this crate exposes those to the app's Rust commands. On other
+//! platforms the bridge is absent and every call returns an error, so the
+//! workspace checks still build the crate on the host.
+
+use tauri::plugin::{Builder, TauriPlugin};
+use tauri::{AppHandle, Manager, Runtime};
+
+#[cfg(target_os = "android")]
+use tauri::plugin::PluginHandle;
+
+mod models;
+
+pub use models::{
+    ConfigureResponse, LastActionResult, RegisterPushResponse, ShowApprovalRequest,
+    ShowApprovalResponse,
+};
+
+const UNAVAILABLE: &str = "the native push bridge is unavailable on this platform";
+
+/// The plugin handle managed as app state.
+pub struct HutchPush<R: Runtime> {
+    #[cfg(target_os = "android")]
+    handle: PluginHandle<R>,
+    /// Keeps the runtime parameter on platforms without a native bridge.
+    #[cfg(not(target_os = "android"))]
+    _runtime: std::marker::PhantomData<fn() -> R>,
+}
+
+impl<R: Runtime> HutchPush<R> {
+    fn run<T: serde::de::DeserializeOwned>(
+        &self,
+        command: &str,
+        payload: impl serde::Serialize,
+    ) -> Result<T, String> {
+        #[cfg(target_os = "android")]
+        {
+            self.handle
+                .run_mobile_plugin(command, payload)
+                .map_err(|error| error.to_string())
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = (command, payload);
+            Err(UNAVAILABLE.to_string())
+        }
+    }
+}
+
+fn bridge<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::State<'_, HutchPush<R>>, String> {
+    app.try_state::<HutchPush<R>>()
+        .ok_or_else(|| UNAVAILABLE.to_string())
+}
+
+/// Store the loopback transport for the native action receiver.
+pub fn configure<R: Runtime>(
+    app: &AppHandle<R>,
+    base_url: String,
+    channel_token: String,
+) -> Result<ConfigureResponse, String> {
+    bridge(app)?.run(
+        "configure",
+        models::ConfigureRequest {
+            base_url,
+            channel_token,
+        },
+    )
+}
+
+/// Fetch the FCM registration token from the native side.
+pub fn register_push<R: Runtime>(app: &AppHandle<R>) -> Result<RegisterPushResponse, String> {
+    bridge(app)?.run("registerPush", ())
+}
+
+/// Post an approval notification with Approve and Deny broadcast actions.
+pub fn show_approval<R: Runtime>(
+    app: &AppHandle<R>,
+    request: ShowApprovalRequest,
+) -> Result<ShowApprovalResponse, String> {
+    bridge(app)?.run("showApproval", request)
+}
+
+/// Read the last native action outcome for the proof screen.
+pub fn last_action_result<R: Runtime>(app: &AppHandle<R>) -> Result<LastActionResult, String> {
+    bridge(app)?.run("lastActionResult", ())
+}
+
+/// Register the bridge with the app.
+pub fn init<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("hutch-push")
+        .setup(|app, api| {
+            #[cfg(target_os = "android")]
+            {
+                let handle =
+                    api.register_android_plugin("com.hutch.pushproof.push", "HutchPushPlugin")?;
+                app.manage(HutchPush { handle });
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                let _ = (app, api);
+                app.manage(HutchPush::<R> {
+                    _runtime: std::marker::PhantomData,
+                });
+            }
+            Ok(())
+        })
+        .build()
+}

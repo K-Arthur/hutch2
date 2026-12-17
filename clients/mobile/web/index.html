@@ -9,18 +9,18 @@
 <body>
   <main>
     <h1>Hutch Push Proof</h1>
-    <p class="note">S3.1 Android FCM proof surface. Not a designed screen.</p>
+    <p class="note">S3.1/S3.1b Android FCM proof surface. Not a designed screen.</p>
 
     <section>
       <h2>Transport</h2>
       <label>Daemon base URL <input id="base-url" value="http://127.0.0.1:8787" autocomplete="off"></label>
       <label>Channel token <input id="channel-token" type="password" autocomplete="off" placeholder="from channel-token or --token"></label>
-      <p class="note">Loopback only: pair with <code>adb reverse tcp:8787 tcp:8787</code>. The token is kept in memory and never logged.</p>
+      <p class="note">Loopback only: pair with <code>adb reverse tcp:8787 tcp:8787</code>. The token is stored app-privately so lock-screen actions work when the app is cold (S3.2 pairing replaces this) and is never logged.</p>
     </section>
 
     <section>
       <h2>Registration</h2>
-      <button id="enable-notifications">Set up channel and actions + register FCM</button>
+      <button id="arm-bridge">Arm bridge + register FCM</button>
       <button id="register-device">Register device with daemon</button>
       <button id="check-state">Check registration state</button>
       <p id="registration-state">Checking…</p>
@@ -32,6 +32,19 @@
       <button id="trigger-one">Trigger one test approval</button>
       <button id="trigger-ten">Trigger 10 test approvals</button>
       <p id="trigger-state">No test approval sent yet.</p>
+    </section>
+
+    <section>
+      <h2>Local action notification</h2>
+      <label>Approval id <input id="approval-id" autocomplete="off" placeholder="parked approval id"></label>
+      <button id="show-approval">Show action notification</button>
+      <p class="note">Use a parked approval id to prove the lock-screen buttons before trusting FCM.</p>
+    </section>
+
+    <section>
+      <h2>Last native action</h2>
+      <button id="check-action">Refresh last action result</button>
+      <p id="action-state">No action recorded yet.</p>
     </section>
 
     <section>
