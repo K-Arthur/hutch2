@@ -1,396 +1,160 @@
 openapi: 3.1.0
-info:
-  title: Hutch client API
-  version: "1.2.0"
-  description: Daemon-to-client contract; /v1 from day one. Event payloads are defined by C3.
-servers:
-  - url: http://127.0.0.1:8787
-security:
-  - localToken: []
+info: {"title": "Hutch client API", "version": "1.3.0", "description": "Daemon-to-client contract; /v1 from day one. Event payloads are defined by C3."}
+servers: [{"url": "http://127.0.0.1:8787"}]
+security: [{"localToken": []}]
 paths:
-  /v1/runs:
-    get:
-      operationId: listRuns
-      parameters:
-        - { name: state, in: query, schema: { $ref: "#/components/schemas/RunState" } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
-      responses:
-        "200": { description: "Runs in creation order, newest first.", content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Run" } } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-    post:
-      operationId: createRun
-      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RunCreate" } } } }
-      responses:
-        "201": { description: "Run accepted. Hutch minted the run id.", content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
-  /v1/runs/{run_id}:
-    get:
-      operationId: getRun
-      parameters: [{ $ref: "#/components/parameters/RunId" }]
-      responses:
-        "200": { description: Current run state., content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
-  /v1/runs/{run_id}/detail:
-    get:
-      operationId: getRunDetail
-      description: "Joined run detail: full C3 records plus tool calls joined to their approvals and receipts by sequence (S1.4, S2.3, S2.5)."
-      parameters: [{ $ref: "#/components/parameters/RunId" }]
-      responses:
-        "200": { description: Joined run detail., content: { application/json: { schema: { $ref: "#/components/schemas/RunDetail" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
-  /v1/runs/{run_id}/cancel:
-    post:
-      operationId: cancelRun
-      description: 202 means cancelling, not complete; run.ended is terminal.
-      parameters:
-        - { $ref: "#/components/parameters/RunId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      responses:
-        "202": { description: "Cancellation requested; run is still non-terminal.", content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
-  /v1/runs/{run_id}/events:
-    get:
-      operationId: streamRunEvents
-      description: "SSE keyed by run sequence; chunk boundaries are arbitrary; no approval events."
-      parameters:
-        - { $ref: "#/components/parameters/RunId" }
-        - { name: after, in: query, description: "Last run sequence already applied; the stream resumes after it.", schema: { type: integer, minimum: 0, default: 0 } }
-      responses:
-        "200": { description: "SSE stream of TranscriptEvent records (approval types excluded).", content: { text/event-stream: { schema: { type: string } } } }
-        "404": { $ref: "#/components/responses/Problem" }
-  /v1/runs/{run_id}/transcript:
-    get:
-      operationId: getRunTranscript
-      description: "Append-only C3 records, including approval events and unmapped entries."
-      parameters:
-        - { $ref: "#/components/parameters/RunId" }
-        - { name: after, in: query, schema: { type: integer, minimum: 0, default: 0 } }
-      responses:
-        "200": { description: Transcript in store sequence., content: { application/json: { schema: { $ref: "#/components/schemas/Transcript" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
-  /v1/approvals:
-    get:
-      operationId: listApprovals
-      parameters:
-        - { name: state, in: query, schema: { $ref: "#/components/schemas/ApprovalState" } }
-        - { name: run_id, in: query, schema: { type: string } }
-      responses:
-        "200": { description: Approval queue., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Approval" } } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-  /v1/approvals/{approval_id}:
-    get:
-      operationId: getApproval
-      parameters:
-        - { $ref: "#/components/parameters/ApprovalId" }
-        - { name: wait_seconds, in: query, description: Long-poll up to this many seconds for a decision., schema: { type: integer, minimum: 0, maximum: 60, default: 0 } }
-      responses:
-        "200": { description: Approval with current state., content: { application/json: { schema: { $ref: "#/components/schemas/Approval" } } } }
-        "404": { $ref: "#/components/responses/Problem" }
-  /v1/approvals/{approval_id}/decision:
-    post:
-      operationId: decideApproval
-      description: "Unblocks the parked action; approve_class obeys C2's standing-rule rules."
-      parameters:
-        - { $ref: "#/components/parameters/ApprovalId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" } } } }
-      responses:
-        "200": { description: Decided approval., content: { application/json: { schema: { $ref: "#/components/schemas/Approval" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "404": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
-  /v1/standing-rules:
-    get:
-      operationId: listStandingRules
-      description: "All standing rules in id order; state is the effective state at request time (active, revoked, expired or exhausted)."
-      responses:
-        "200": { description: Standing rules., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/StandingRule" } } } } }
-    post:
-      operationId: createStandingRule
-      description: "Create a standing rule; a send rule needs a thread-valid send_exception. Replaying an Idempotency-Key returns 200 with the existing rule."
-      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/StandingRuleCreateRequest" } } } }
-      responses:
-        "200": { description: Replayed key; existing rule., content: { application/json: { schema: { $ref: "#/components/schemas/StandingRule" } } } }
-        "201": { description: Rule created., content: { application/json: { schema: { $ref: "#/components/schemas/StandingRule" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "409": { description: "Problem code denied_barred_class, denied_send_not_reply, denied_attachment_in_reply or invalid_standing_rule.", content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
-  /v1/standing-rules/{rule_id}:
-    patch:
-      operationId: editStandingRule
-      description: "Edit scope, expiry or max_uses; a revoked rule cannot be edited. GET on this path is not provided (405 method_not_allowed)."
-      parameters:
-        - { $ref: "#/components/parameters/RuleId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/StandingRulePatch" } } } }
-      responses:
-        "200": { description: Updated rule., content: { application/json: { schema: { $ref: "#/components/schemas/StandingRule" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "404": { $ref: "#/components/responses/Problem" }
-        "409": { description: "Problem code invalid_standing_rule, denied_send_not_reply or denied_standing_rule_revoked.", content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
-  /v1/standing-rules/{rule_id}/revoke:
-    post:
-      operationId: revokeStandingRule
-      description: "Revoke a rule; repeating on a revoked rule returns the same view without a second event."
-      parameters:
-        - { $ref: "#/components/parameters/RuleId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      responses:
-        "200": { description: Revoked rule., content: { application/json: { schema: { $ref: "#/components/schemas/StandingRule" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-        "404": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
-  /v1/budgets:
-    get:
-      operationId: listBudgets
-      parameters: [{ name: run_id, in: query, schema: { type: string } }]
-      responses:
-        "200": { description: "Hutch-computed spend, not a provider ledger.", content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Budget" } } } } }
-  /v1/settings:
-    get:
-      operationId: getSettings
-      responses:
-        "200": { description: Current settings., content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } } }
-    patch:
-      operationId: patchSettings
-      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SettingsPatch" } } } }
-      responses:
-        "200": { description: Updated settings., content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } } }
-        "400": { $ref: "#/components/responses/Problem" }
-  /v1/daemon/status:
-    get:
-      operationId: daemonStatus
-      description: "Supervisor status; the state file is the fallback when the channel is unreachable."
-      responses:
-        "200": { description: Supervisor status., content: { application/json: { schema: { $ref: "#/components/schemas/DaemonStatus" } } } }
-        "401": { $ref: "#/components/responses/Problem" }
-  /v1/daemon/start:
-    post:
-      operationId: daemonStart
-      description: "Starts the engine. A restart is this route while the engine is stopped or crashed; v1 has no separate restart route and a running engine returns already_running."
-      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
-      responses:
-        "200": { description: Status after the start attempt., content: { application/json: { schema: { $ref: "#/components/schemas/DaemonStatus" } } } }
-        "401": { $ref: "#/components/responses/Problem" }
-        "409": { description: "Problem code already_running.", content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
-        "502": { description: "Problem code start_failed.", content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
-  /v1/daemon/stop:
-    post:
-      operationId: daemonStop
-      description: "Requests an intended stop; the supervisor records the outcome and the next status reports a stop_failed failure rather than hiding it."
-      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
-      responses:
-        "200": { description: Status after the stop attempt., content: { application/json: { schema: { $ref: "#/components/schemas/DaemonStatus" } } } }
-        "401": { $ref: "#/components/responses/Problem" }
-        "502": { description: "Problem code stop_failed.", content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
-  /v1/daemon/shutdown:
-    post:
-      operationId: daemonShutdown
-      description: "Asks the supervisor to stop and then ends the channel process; a failed stop is surfaced as stop_failed on the next status. Used by the desktop shell on exit."
-      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
-      responses:
-        "200": { description: Shutdown accepted., content: { application/json: { schema: { $ref: "#/components/schemas/DaemonShutdown" } } } }
-        "401": { $ref: "#/components/responses/Problem" }
+  "/v1/runs": {"get": {"operationId": "listRuns", "parameters": [{"name": "state", "in": "query", "schema": {"$ref": "#/components/schemas/RunState"}}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}}], "responses": {"200": {"description": "Runs in creation order, newest first.", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Run"}}}}}, "400": {"$ref": "#/components/responses/Problem"}}}, "post": {"operationId": "createRun", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RunCreate"}}}}, "responses": {"201": {"description": "Run accepted. Hutch minted the run id.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Run"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/runs/{run_id}": {"get": {"operationId": "getRun", "parameters": [{"$ref": "#/components/parameters/RunId"}], "responses": {"200": {"description": "Current run state.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Run"}}}}, "404": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/runs/{run_id}/detail": {"get": {"operationId": "getRunDetail", "description": "Joined run detail: full C3 records plus tool calls joined to their approvals and receipts by sequence (S1.4, S2.3, S2.5).", "parameters": [{"$ref": "#/components/parameters/RunId"}], "responses": {"200": {"description": "Joined run detail.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RunDetail"}}}}, "404": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/runs/{run_id}/cancel": {"post": {"operationId": "cancelRun", "description": "202 means cancelling, not complete; run.ended is terminal.", "parameters": [{"$ref": "#/components/parameters/RunId"}, {"$ref": "#/components/parameters/IdempotencyKey"}], "responses": {"202": {"description": "Cancellation requested; run is still non-terminal.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Run"}}}}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/runs/{run_id}/events": {"get": {"operationId": "streamRunEvents", "description": "SSE keyed by run sequence; chunk boundaries are arbitrary; no approval events.", "parameters": [{"$ref": "#/components/parameters/RunId"}, {"name": "after", "in": "query", "description": "Last run sequence already applied; the stream resumes after it.", "schema": {"type": "integer", "minimum": 0, "default": 0}}], "responses": {"200": {"description": "SSE stream of TranscriptEvent records (approval types excluded).", "content": {"text/event-stream": {"schema": {"type": "string"}}}}, "404": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/runs/{run_id}/transcript": {"get": {"operationId": "getRunTranscript", "description": "Append-only C3 records, including approval events and unmapped entries.", "parameters": [{"$ref": "#/components/parameters/RunId"}, {"name": "after", "in": "query", "schema": {"type": "integer", "minimum": 0, "default": 0}}], "responses": {"200": {"description": "Transcript in store sequence.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Transcript"}}}}, "404": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/approvals": {"get": {"operationId": "listApprovals", "parameters": [{"name": "state", "in": "query", "schema": {"$ref": "#/components/schemas/ApprovalState"}}, {"name": "run_id", "in": "query", "schema": {"type": "string"}}], "responses": {"200": {"description": "Approval queue.", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Approval"}}}}}, "400": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/approvals/{approval_id}": {"get": {"operationId": "getApproval", "parameters": [{"$ref": "#/components/parameters/ApprovalId"}, {"name": "wait_seconds", "in": "query", "description": "Long-poll up to this many seconds for a decision.", "schema": {"type": "integer", "minimum": 0, "maximum": 60, "default": 0}}], "responses": {"200": {"description": "Approval with current state.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Approval"}}}}, "404": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/approvals/{approval_id}/decision": {"post": {"operationId": "decideApproval", "description": "Unblocks the parked action; approve_class obeys C2's standing-rule rules.", "parameters": [{"$ref": "#/components/parameters/ApprovalId"}, {"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApprovalDecisionRequest"}}}}, "responses": {"200": {"description": "Decided approval.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Approval"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/standing-rules": {"get": {"operationId": "listStandingRules", "description": "All standing rules in id order; state is the effective state at request time (active, revoked, expired or exhausted).", "responses": {"200": {"description": "Standing rules.", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/StandingRule"}}}}}}}, "post": {"operationId": "createStandingRule", "description": "Create a standing rule; a send rule needs a thread-valid send_exception. Replaying an Idempotency-Key returns 200 with the existing rule.", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StandingRuleCreateRequest"}}}}, "responses": {"200": {"description": "Replayed key; existing rule.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StandingRule"}}}}, "201": {"description": "Rule created.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StandingRule"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "409": {"description": "Problem code denied_barred_class, denied_send_not_reply, denied_attachment_in_reply or invalid_standing_rule.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}}}
+  "/v1/standing-rules/{rule_id}": {"patch": {"operationId": "editStandingRule", "description": "Edit scope, expiry or max_uses; a revoked rule cannot be edited. GET on this path is not provided (405 method_not_allowed).", "parameters": [{"$ref": "#/components/parameters/RuleId"}, {"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StandingRulePatch"}}}}, "responses": {"200": {"description": "Updated rule.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StandingRule"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"description": "Problem code invalid_standing_rule, denied_send_not_reply or denied_standing_rule_revoked.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}}}
+  "/v1/standing-rules/{rule_id}/revoke": {"post": {"operationId": "revokeStandingRule", "description": "Revoke a rule; repeating on a revoked rule returns the same view without a second event.", "parameters": [{"$ref": "#/components/parameters/RuleId"}, {"$ref": "#/components/parameters/IdempotencyKey"}], "responses": {"200": {"description": "Revoked rule.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StandingRule"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/budgets": {"get": {"operationId": "listBudgets", "parameters": [{"name": "run_id", "in": "query", "schema": {"type": "string"}}], "responses": {"200": {"description": "Hutch-computed spend, not a provider ledger.", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Budget"}}}}}}}}
+  "/v1/settings": {"get": {"operationId": "getSettings", "responses": {"200": {"description": "Current settings.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Settings"}}}}}}, "patch": {"operationId": "patchSettings", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SettingsPatch"}}}}, "responses": {"200": {"description": "Updated settings.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Settings"}}}}, "400": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/daemon/status": {"get": {"operationId": "daemonStatus", "description": "Supervisor status; the state file is the fallback when the channel is unreachable.", "responses": {"200": {"description": "Supervisor status.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DaemonStatus"}}}}, "401": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/daemon/start": {"post": {"operationId": "daemonStart", "description": "Starts the engine. A restart is this route while the engine is stopped or crashed; v1 has no separate restart route and a running engine returns already_running.", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "responses": {"200": {"description": "Status after the start attempt.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DaemonStatus"}}}}, "401": {"$ref": "#/components/responses/Problem"}, "409": {"description": "Problem code already_running.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}, "502": {"description": "Problem code start_failed.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}}}
+  "/v1/daemon/stop": {"post": {"operationId": "daemonStop", "description": "Requests an intended stop; the supervisor records the outcome and the next status reports a stop_failed failure rather than hiding it.", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "responses": {"200": {"description": "Status after the stop attempt.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DaemonStatus"}}}}, "401": {"$ref": "#/components/responses/Problem"}, "502": {"description": "Problem code stop_failed.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}}}
+  "/v1/daemon/shutdown": {"post": {"operationId": "daemonShutdown", "description": "Asks the supervisor to stop and then ends the channel process; a failed stop is surfaced as stop_failed on the next status. Used by the desktop shell on exit.", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "responses": {"200": {"description": "Shutdown accepted.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DaemonShutdown"}}}}, "401": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/bots": {"get": {"operationId": "listBots", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/BotView"}}}}}}}, "post": {"operationId": "createBot", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BotCreateRequest"}}}}, "responses": {"201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BotView"}}}}, "200": {"description": "Replayed key; existing bot.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BotView"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/bots/{bot_id}": {"get": {"operationId": "getBot", "parameters": [{"name": "bot_id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BotView"}}}}, "404": {"$ref": "#/components/responses/Problem"}}}, "patch": {"operationId": "patchBot", "parameters": [{"name": "bot_id", "in": "path", "required": true, "schema": {"type": "string"}}, {"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BotPatchRequest"}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BotView"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/skills": {"get": {"operationId": "listSkills", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/SkillSummary"}}}}}}}}
+  "/v1/skills/{skill_id}": {"get": {"operationId": "getSkill", "parameters": [{"name": "skill_id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SkillFull"}}}}, "404": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/skills/{skill_id}/gate": {"post": {"operationId": "passSkillGate", "parameters": [{"name": "skill_id", "in": "path", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SkillGateRequest"}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SkillGateResponse"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/coding/runs": {"post": {"operationId": "createCodingRun", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CodingRunCreate"}}}}, "responses": {"201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Run"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/coding/runs/{run_id}/diff": {"get": {"operationId": "getCodingDiff", "parameters": [{"$ref": "#/components/parameters/RunId"}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DiffArtifact"}}}}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/coding/runs/{run_id}/diff/apply": {"post": {"operationId": "applyCodingDiff", "parameters": [{"$ref": "#/components/parameters/RunId"}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DiffArtifact"}}}}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/coding/runs/{run_id}/diff/discard": {"post": {"operationId": "discardCodingDiff", "parameters": [{"$ref": "#/components/parameters/RunId"}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DiffArtifact"}}}}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/digest": {"get": {"operationId": "getDigest", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Digest"}}}}, "404": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/brief": {"get": {"operationId": "getBrief", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Brief"}}}}, "404": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/triggers/webhook/{path}": {"post": {"operationId": "webhookTrigger", "parameters": [{"name": "path", "in": "path", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": false, "content": {"text/plain": {"schema": {"type": "string"}}, "application/json": {"schema": {"type": "object", "additionalProperties": true}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WebhookResult"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/triggers/webhook": {"post": {"operationId": "webhookTriggerRoot", "requestBody": {"required": false, "content": {"text/plain": {"schema": {"type": "string"}}, "application/json": {"schema": {"type": "object", "additionalProperties": true}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WebhookResult"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/spend": {"get": {"operationId": "getSpend", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpendRollup"}}}}}}}
+  "/v1/housekeeping/routes": {"get": {"operationId": "getHousekeepingRoutes", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HousekeepingRoutes"}}}}}}}
+  "/v1/private/model": {"get": {"operationId": "getPrivateModelPreview", "parameters": [{"name": "bot_id", "in": "query", "schema": {"type": "string"}}, {"name": "model", "in": "query", "schema": {"type": "string"}}, {"name": "provider", "in": "query", "schema": {"type": "string"}}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PrivateModelPreview"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/push/devices": {"get": {"operationId": "listPushDevices", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PushDevice"}}}}}}}, "post": {"operationId": "registerPushDevice", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PushDeviceRegistration"}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PushDevice"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/push/test": {"post": {"operationId": "triggerPushTest", "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}], "requestBody": {"required": false, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"summary": {"type": "string"}}}}}}, "responses": {"201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Approval"}}}}, "200": {"description": "Replayed key; existing approval.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Approval"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/pairing/sessions": {"post": {"operationId": "createPairingSession", "responses": {"201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PairingSession"}}}}, "403": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/pairing/complete": {"post": {"operationId": "completePairing", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PairingCompleteRequest"}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PushDevice"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}, "410": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/pairing/devices": {"get": {"operationId": "listPairedDevices", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PushDevice"}}}}}}}}
+  "/v1/pairing/devices/{device_id}": {"delete": {"operationId": "removePairedDevice", "parameters": [{"name": "device_id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PairingRemoved"}}}}, "404": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/setup": {"get": {"operationId": "getSetup", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupState"}}}}}}}
+  "/v1/setup/provider/key": {"post": {"operationId": "connectProviderKey", "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"provider": {"type": "string"}, "key": {"type": "string"}, "model": {"type": "string"}}, "required": ["provider", "key"]}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConnectOutcome"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/setup/provider/local": {"post": {"operationId": "connectLocalProvider", "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"provider": {"type": "string"}, "api_base": {"type": "string"}, "model": {"type": "string"}}, "required": ["provider"]}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConnectOutcome"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/setup/workspace": {"post": {"operationId": "setSetupWorkspace", "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"path": {"type": "string", "minLength": 1}}, "required": ["path"]}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkspaceOutcome"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/setup/bot": {"post": {"operationId": "createSetupBot", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupBotRequest"}}}}, "responses": {"201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BotView"}}}}, "200": {"description": "Existing main bot.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BotView"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/setup/subscriptions": {"get": {"operationId": "listSubscriptions", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"subscriptions": {"type": "array", "items": {"$ref": "#/components/schemas/SubscriptionEntry"}}}, "required": ["subscriptions"]}}}}}}}
+  "/v1/setup/subscriptions/{id}": {"get": {"operationId": "getSubscription", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SubscriptionEntryView"}}}}, "404": {"$ref": "#/components/responses/Problem"}}}, "delete": {"operationId": "signOutSubscription", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignOutResponse"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "401": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/setup/subscriptions/{id}/sign-in": {"post": {"operationId": "startSubscriptionSignIn", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": false, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInRequest"}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInAttempt"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}}}, "delete": {"operationId": "cancelSubscriptionSignIn", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"cancelled": {"type": "boolean"}}, "required": ["cancelled"]}}}}}}}
+  "/v1/setup/subscriptions/{id}/key": {"post": {"operationId": "connectSubscriptionKey", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SubscriptionKeyRequest"}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SubscriptionKeyConnect"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}, "409": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/setup/subscriptions/{id}/check": {"post": {"operationId": "checkSubscription", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": false, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"test": {"type": "boolean"}, "model": {"type": "string"}}}}}}, "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SubscriptionCheck"}}}}, "400": {"$ref": "#/components/responses/Problem"}, "401": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "502": {"$ref": "#/components/responses/Problem"}}}}
+  "/v1/providers/keys": {"get": {"operationId": "listProviderKeys", "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProviderKeyLimits"}}}}}}}
 components:
-  securitySchemes:
-    localToken: { type: apiKey, in: header, name: Authorization, description: "Bearer <pairing token>; stored in the OS keychain." }
-  parameters:
-    RunId: { name: run_id, in: path, required: true, schema: { type: string } }
-    ApprovalId: { name: approval_id, in: path, required: true, schema: { type: string } }
-    RuleId: { name: rule_id, in: path, required: true, schema: { type: string } }
-    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8 } }
-  responses:
-    Problem: { description: Error., content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+  securitySchemes: {"localToken": {"type": "apiKey", "in": "header", "name": "Authorization", "description": "Bearer <pairing token>; stored in the OS keychain."}}
+  parameters: {"RunId": {"name": "run_id", "in": "path", "required": true, "schema": {"type": "string"}}, "ApprovalId": {"name": "approval_id", "in": "path", "required": true, "schema": {"type": "string"}}, "RuleId": {"name": "rule_id", "in": "path", "required": true, "schema": {"type": "string"}}, "IdempotencyKey": {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "minLength": 8}}}
+  responses: {"Problem": {"description": "Error.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}
   schemas:
-    RunState: { type: string, enum: [queued, starting, running, waiting_approval, cancelling, completed, failed, cancelled, interrupted] }
-    StopReason: { type: string, enum: [end_turn, cancelled, error, timeout, budget_exhausted, policy_denied] }
-    Cost: { type: object, required: [known, basis], properties: { amount_usd: { type: [number, "null"], minimum: 0 }, known: { type: boolean }, basis: { type: string, enum: [hutch_computed, provider_reported, unknown] } } }
-    Run:
-      type: object
-      required: [id, state, terminal, prompt, backend, created_at, event_cursor, cost]
-      properties: {
-        id: { type: string }, session_id: { type: [string, "null"] }, bot_id: { type: string }, backend: { type: string, description: "Diagnostic only; clients must not branch on this value." },
-        state: { $ref: "#/components/schemas/RunState" }, terminal: { type: boolean, description: "True only for completed, failed, cancelled or interrupted." }, prompt: { type: string },
-        model: { type: [string, "null"] }, provider: { type: [string, "null"] }, created_at: { type: string, format: date-time }, started_at: { type: [string, "null"], format: date-time },
-        ended_at: { type: [string, "null"], format: date-time }, stop_reason: { type: [string, "null"], enum: [end_turn, cancelled, error, timeout, budget_exhausted, policy_denied, null] },
-        pending_approval_id: { type: [string, "null"] }, event_cursor: { type: integer, minimum: 0 }, cost: { $ref: "#/components/schemas/Cost" }
-      }
-    RunCreate:
-      type: object
-      additionalProperties: false
-      required: [prompt, bot_id]
-      properties:
-        prompt: { type: string, minLength: 1 }
-        bot_id: { type: string }
-        workspace: { type: [string, "null"] }
-        private: { type: boolean, default: false }
-        model_override: { type: [string, "null"] }
-    RunDetail:
-      type: object
-      required: [run, events, unmapped, tool_calls, next_cursor]
-      properties: {
-        run: { $ref: "#/components/schemas/Run" }, tool_calls: { type: array, items: { $ref: "#/components/schemas/ToolCallJoin" } }, next_cursor: { type: [integer, "null"] },
-        events: { type: array, items: { type: object, additionalProperties: true, description: "Full C3 event record (envelope plus payload)." } },
-        unmapped: { type: array, items: { type: object, additionalProperties: true, description: "Full C3 unmapped record; unlike Transcript.unmapped it keeps run_seq and record_kind." } },
-        run_cap_usd: { type: [number, "null"], minimum: 0, description: "Per-run spend cap in force for this run, from settings budgets.per_run_usd; null when no cap was set or the source predates the field (S2.5)." }
-      }
-    ToolCallJoin:
-      type: object
-      required: [tool_call_id, tool_name, proposed_run_seq, approval, receipt]
-      properties:
-        tool_call_id: { type: string }
-        tool_name: { type: string }
-        proposed_run_seq: { type: integer, minimum: 1 }
-        approval: { oneOf: [{ $ref: "#/components/schemas/ApprovalJoin" }, { type: "null" }] }
-        receipt: { oneOf: [{ $ref: "#/components/schemas/ReceiptJoin" }, { type: "null" }] }
-    ApprovalJoin:
-      type: object
-      required: [approval_id, source_approval_id, requested_run_seq, decision, option_id, decided_by, decided_run_seq, correlation]
-      properties:
-        approval_id: { type: string }
-        source_approval_id: { type: string }
-        requested_run_seq: { type: integer, minimum: 1 }
-        decision: { type: [string, "null"], enum: [approve_once, approve_class, deny, null] }
-        option_id: { type: [string, "null"] }
-        decided_by: { type: [string, "null"] }
-        decided_run_seq: { type: [integer, "null"] }
-        correlation: { type: string, const: sequence }
-    ReceiptJoin:
-      type: object
-      description: "Association summary; the full unified receipt is at events[run_seq].payload.receipt."
-      required: [receipt_id, kind, source_form, outcome, approval_id, run_seq]
-      properties:
-        receipt_id: { type: string }
-        kind: { type: string, enum: [denial, execution] }
-        source_form: { type: string, enum: [standalone, embedded] }
-        outcome: { type: string, enum: [executed, denied, failed] }
-        approval_id: { type: [string, "null"] }
-        run_seq: { type: integer, minimum: 1 }
-    DaemonStatus:
-      type: object
-      required: [state, word, detail, intended, pid, failure, log_path, restart_count]
-      properties:
-        state: { type: string, enum: [running, starting, unreachable, stopping, crashed, stopped] }
-        word: { type: string }
-        detail: { type: string }
-        intended: { type: string, enum: [running, stopped] }
-        pid: { type: [integer, "null"] }
-        failure: { oneOf: [{ $ref: "#/components/schemas/DaemonFailure" }, { type: "null" }] }
-        log_path: { type: string }
-        restart_count: { type: integer, minimum: 0 }
-    DaemonFailure:
-      type: object
-      required: [kind, message, log_tail, at]
-      properties:
-        kind: { $ref: "#/components/schemas/FailureKind" }
-        message: { type: string }
-        log_tail: { type: array, items: { type: string } }
-        at: { type: string, format: date-time }
-    FailureKind: { type: string, enum: [missing_binary, hash_mismatch, spawn_failed, handshake_failed, unexpected_exit, health_check_failed, update_failed, stop_failed] }
-    DaemonShutdown: { type: object, required: [stopped], properties: { stopped: { type: boolean } } }
-    ApprovalState: { type: string, enum: [pending, approved, denied, expired, withdrawn] }
-    Approval:
-      type: object
-      required: [id, run_id, state, action, target, command, summary, summary_truncated, cost_so_far, source, options, requested_at, expires_at]
-      properties: {
-        id: { type: string }, run_id: { type: string }, state: { $ref: "#/components/schemas/ApprovalState" },
-        action: { type: object, required: [class, tool], properties: { class: { type: string }, tool: { type: string } } },
-        target: { type: object, required: [kind, value], properties: { kind: { type: string, enum: [path, url, app, domain, recipient, command, other] }, value: { type: string }, display: { type: string } } },
-        command: { type: [string, "null"], description: "Full command or URL when known; never the truncated summary." }, summary: { type: string }, summary_truncated: { type: boolean },
-        cost_so_far: { $ref: "#/components/schemas/Cost" }, source: { type: object, required: [backend, source_approval_id, correlation], properties: { backend: { type: string }, source_approval_id: { type: string }, correlated_tool_call_id: { type: [string, "null"] }, correlation: { type: string, const: sequence } } },
-        options: { type: array, items: { type: object, required: [decision, label], properties: { decision: { type: string, enum: [approve_once, approve_class, deny] }, label: { type: string } } } },
-        requested_at: { type: string, format: date-time }, expires_at: { type: string, format: date-time }, decided_at: { type: [string, "null"], format: date-time },
-        decision: { type: [string, "null"], enum: [approve_once, approve_class, deny, null] }, standing_rule_id: { type: [string, "null"] },
-        policy_reason: { type: [string, "null"], default: null, description: "C2 reason code that produced the park; null when the source record predates policy decisions or the daemon has not filled it." },
-        decision_id: { type: [string, "null"], default: null, description: "C2 decision id; null when the source record predates policy decisions or the daemon has not filled it." }
-      }
-    ApprovalDecisionRequest: { type: object, additionalProperties: false, required: [decision], properties: { decision: { type: string, enum: [approve_once, approve_class, deny] }, note: { type: string, maxLength: 2000 }, standing_rule: { $ref: "#/components/schemas/StandingRuleRequest" } } }
-    StandingRuleScope: { type: object, required: [kind, value], properties: { kind: { type: string, enum: [app, path, domain, sender, action_class] }, value: { type: string, minLength: 1 } } }
-    StandingRuleSendException: { type: object, required: [thread_id, user_participated, same_recipients, attachment_count], properties: { thread_id: { type: string, minLength: 1 }, user_participated: { type: boolean, const: true }, same_recipients: { type: boolean, const: true }, attachment_count: { type: integer, const: 0 } } }
-    StandingRuleSendExceptionRequest: { type: object, additionalProperties: false, required: [thread_id, user_participated, same_recipients, attachment_count], properties: { thread_id: { type: string, minLength: 1 }, user_participated: { type: boolean }, same_recipients: { type: boolean }, attachment_count: { type: integer, minimum: 0 }, recipients: { type: array, items: { type: string } } } }
-    StandingRuleRequest:
-      type: object
-      additionalProperties: false
-      required: [scope_kind, scope_value, expires_at, max_uses]
-      properties: {
-        action_class: { type: string, description: "Required on create; optional on approve_class, where omitted or empty means the approved action's class." },
-        scope_kind: { type: string, enum: [app, path, domain, sender, action_class] }, scope_value: { type: string, minLength: 1 },
-        expires_at: { type: string, format: date-time }, max_uses: { type: integer, minimum: 1, maximum: 1000 },
-        send_exception: { oneOf: [{ $ref: "#/components/schemas/StandingRuleSendExceptionRequest" }, { type: "null" }] }
-      }
-    StandingRuleCreateRequest:
-      allOf:
-        - { $ref: "#/components/schemas/StandingRuleRequest" }
-        - { type: object, required: [action_class], properties: { action_class: { type: string, minLength: 1 } } }
-    StandingRule: { type: object, required: [id, action_class, scope, state, expires_at, max_uses, uses_used, send_exception, created_at, updated_at, revoked_at], properties: { id: { type: string }, action_class: { type: string, enum: [read, write, send, network, execute, install, configure, other] }, scope: { $ref: "#/components/schemas/StandingRuleScope" }, state: { type: string, enum: [active, revoked, expired, exhausted] }, expires_at: { type: string, format: date-time }, max_uses: { type: integer, minimum: 1, maximum: 1000 }, uses_used: { type: integer, minimum: 0 }, send_exception: { oneOf: [{ $ref: "#/components/schemas/StandingRuleSendException" }, { type: "null" }] }, created_at: { type: string, format: date-time }, updated_at: { type: string, format: date-time }, revoked_at: { type: [string, "null"], format: date-time } } }
-    StandingRulePatch: { type: object, additionalProperties: false, minProperties: 1, properties: { scope_kind: { type: string, enum: [app, path, domain, sender, action_class] }, scope_value: { type: string, minLength: 1 }, expires_at: { type: string, format: date-time }, max_uses: { type: integer, minimum: 1, maximum: 1000 } } }
-    Budget:
-      type: object
-      required: [scope, scope_id, limit_usd, spent_usd, remaining_usd, priced_tokens, unpriced_tokens, pricing_available, entries]
-      properties:
-        scope: { type: string, enum: [run, day, bot] }
-        scope_id: { type: string }
-        limit_usd: { type: [number, "null"], minimum: 0 }
-        spent_usd: { type: [number, "null"], minimum: 0 }
-        remaining_usd: { type: [number, "null"] }
-        priced_tokens: { type: integer, minimum: 0 }
-        unpriced_tokens: { type: integer, minimum: 0 }
-        pricing_available: { type: boolean }
-        entries: { type: array, items: { $ref: "#/components/schemas/BudgetEntry" } }
-    BudgetEntry:
-      type: object
-      required: [generation_id, serving_endpoint, model, input_tokens, output_tokens, cached_input_tokens, computed_usd, pricing_available, reconciliation]
-      properties:
-        generation_id: { type: [string, "null"] }
-        serving_endpoint: { type: [string, "null"] }
-        model: { type: string }
-        input_tokens: { type: integer, minimum: 0 }
-        output_tokens: { type: integer, minimum: 0 }
-        cached_input_tokens: { type: integer, minimum: 0 }
-        computed_usd: { type: [number, "null"], minimum: 0 }
-        provider_cost_usd: { type: [number, "null"], minimum: 0 }
-        pricing_available: { type: boolean }
-        reconciliation: { type: string, enum: [pending, matched, mismatch, unavailable] }
-    Transcript: { type: object, required: [run_id, events, unmapped, next_cursor], properties: { run_id: { type: string }, events: { type: array, items: { $ref: "#/components/schemas/TranscriptEvent" } }, unmapped: { type: array, items: { $ref: "#/components/schemas/UnmappedEntry" } }, next_cursor: { type: [integer, "null"] } } }
-    TranscriptEvent:
-      type: object
-      required: [seq, run_seq, run_id, type, occurred_at, payload]
-      properties:
-        seq: { type: integer, minimum: 1 }
-        run_seq: { type: integer, minimum: 1 }
-        run_id: { type: string }
-        type: { type: string, enum: [run.started, tool.proposed, approval.requested, approval.decided, tool.executed, receipt.stored, budget.tick, run.ended, run.interrupted, policy.decision, approval.expired, approval.withdrawn, standing_rule, routing.decision, routing.fallback, routing.fallback_served, cache.measurement] }
-        occurred_at: { type: string, format: date-time }
-        payload: { type: object, additionalProperties: true, description: "C3 payload for this event type." }
-    UnmappedEntry:
-      type: object
-      required: [seq, source, reason, raw]
-      properties:
-        seq: { type: integer, minimum: 1 }
-        source: { type: string }
-        reason: { type: string }
-        raw: { type: object, additionalProperties: true }
-    Settings:
-      type: object
-      required: [budgets, approval_timeout_seconds, event_retention_days, private_mode_default, updated_at]
-      properties:
-        budgets: { type: object, required: [per_run_usd, per_day_usd], properties: { per_run_usd: { type: [number, "null"], minimum: 0 }, per_day_usd: { type: [number, "null"], minimum: 0 } } }
-        approval_timeout_seconds: { type: integer, minimum: 30, maximum: 3600 }
-        event_retention_days: { type: integer, minimum: 1 }
-        private_mode_default: { type: boolean }
-        routing_profile: { type: [string, "null"] }
-        updated_at: { type: string, format: date-time }
-    SettingsPatch:
-      type: object
-      additionalProperties: false
-      properties:
-        budgets: { type: object, additionalProperties: false, properties: { per_run_usd: { type: [number, "null"], minimum: 0 }, per_day_usd: { type: [number, "null"], minimum: 0 } } }
-        approval_timeout_seconds: { type: integer, minimum: 30, maximum: 3600 }
-        event_retention_days: { type: integer, minimum: 1 }
-        private_mode_default: { type: boolean }
-        routing_profile: { type: [string, "null"] }
-    Problem: { type: object, required: [code, message, retryable], properties: { code: { type: string }, message: { type: string }, retryable: { type: boolean }, details: { type: object, additionalProperties: true } } }
+    "RunState": {"type": "string", "enum": ["queued", "starting", "running", "waiting_approval", "cancelling", "completed", "failed", "cancelled", "interrupted"]}
+    "StopReason": {"type": "string", "enum": ["end_turn", "cancelled", "error", "timeout", "budget_exhausted", "policy_denied"]}
+    "Cost": {"type": "object", "required": ["known", "basis"], "properties": {"amount_usd": {"type": ["number", "null"], "minimum": 0}, "known": {"type": "boolean"}, "basis": {"type": "string", "enum": ["hutch_computed", "provider_reported", "unknown"]}}}
+    "Run": {"type": "object", "required": ["id", "state", "terminal", "prompt", "backend", "created_at", "event_cursor", "cost"], "properties": {"id": {"type": "string"}, "session_id": {"type": ["string", "null"]}, "bot_id": {"type": "string"}, "backend": {"type": "string", "description": "Diagnostic only; clients must not branch on this value."}, "state": {"$ref": "#/components/schemas/RunState"}, "terminal": {"type": "boolean", "description": "True only for completed, failed, cancelled or interrupted."}, "prompt": {"type": "string"}, "model": {"type": ["string", "null"]}, "provider": {"type": ["string", "null"]}, "created_at": {"type": "string", "format": "date-time"}, "started_at": {"type": ["string", "null"], "format": "date-time"}, "ended_at": {"type": ["string", "null"], "format": "date-time"}, "stop_reason": {"type": ["string", "null"], "enum": ["end_turn", "cancelled", "error", "timeout", "budget_exhausted", "policy_denied", null]}, "pending_approval_id": {"type": ["string", "null"]}, "event_cursor": {"type": "integer", "minimum": 0}, "cost": {"$ref": "#/components/schemas/Cost"}}}
+    "RunCreate": {"type": "object", "additionalProperties": false, "required": ["prompt", "bot_id"], "properties": {"prompt": {"type": "string", "minLength": 1}, "bot_id": {"type": "string"}, "workspace": {"type": ["string", "null"]}, "private": {"type": "boolean", "default": false}, "model_override": {"type": ["string", "null"]}, "provider": {"type": ["string", "null"], "description": "Optional provider id for a private model choice; ignored on public runs."}}}
+    "RunDetail": {"type": "object", "required": ["run", "events", "unmapped", "tool_calls", "next_cursor"], "properties": {"run": {"$ref": "#/components/schemas/Run"}, "tool_calls": {"type": "array", "items": {"$ref": "#/components/schemas/ToolCallJoin"}}, "next_cursor": {"type": ["integer", "null"]}, "events": {"type": "array", "items": {"type": "object", "additionalProperties": true, "description": "Full C3 event record (envelope plus payload)."}}, "unmapped": {"type": "array", "items": {"type": "object", "additionalProperties": true, "description": "Full C3 unmapped record; unlike Transcript.unmapped it keeps run_seq and record_kind."}}, "run_cap_usd": {"type": ["number", "null"], "minimum": 0, "description": "Per-run spend cap in force for this run, from settings budgets.per_run_usd; null when no cap was set or the source predates the field (S2.5)."}, "context_accounting": {"oneOf": [{"$ref": "#/components/schemas/ContextAccounting"}, {"type": "null"}], "description": "Outbound context accounting from the run condense records when projected; absent on records before v1.3."}}}
+    "ToolCallJoin": {"type": "object", "required": ["tool_call_id", "tool_name", "proposed_run_seq", "approval", "receipt"], "properties": {"tool_call_id": {"type": "string"}, "tool_name": {"type": "string"}, "proposed_run_seq": {"type": "integer", "minimum": 1}, "approval": {"oneOf": [{"$ref": "#/components/schemas/ApprovalJoin"}, {"type": "null"}]}, "receipt": {"oneOf": [{"$ref": "#/components/schemas/ReceiptJoin"}, {"type": "null"}]}}}
+    "ApprovalJoin": {"type": "object", "required": ["approval_id", "source_approval_id", "requested_run_seq", "decision", "option_id", "decided_by", "decided_run_seq", "correlation"], "properties": {"approval_id": {"type": "string"}, "source_approval_id": {"type": "string"}, "requested_run_seq": {"type": "integer", "minimum": 1}, "decision": {"type": ["string", "null"], "enum": ["approve_once", "approve_class", "deny", null]}, "option_id": {"type": ["string", "null"]}, "decided_by": {"type": ["string", "null"]}, "decided_run_seq": {"type": ["integer", "null"]}, "correlation": {"type": "string", "const": "sequence"}}}
+    "ReceiptJoin": {"type": "object", "description": "Association summary; the full unified receipt is at events[run_seq].payload.receipt.", "required": ["receipt_id", "kind", "source_form", "outcome", "approval_id", "run_seq"], "properties": {"receipt_id": {"type": "string"}, "kind": {"type": "string", "enum": ["denial", "execution"]}, "source_form": {"type": "string", "enum": ["standalone", "embedded"]}, "outcome": {"type": "string", "enum": ["executed", "denied", "failed"]}, "approval_id": {"type": ["string", "null"]}, "run_seq": {"type": "integer", "minimum": 1}}}
+    "DaemonStatus": {"type": "object", "required": ["state", "word", "detail", "intended", "pid", "failure", "log_path", "restart_count"], "properties": {"state": {"type": "string", "enum": ["running", "starting", "unreachable", "stopping", "crashed", "stopped"]}, "word": {"type": "string"}, "detail": {"type": "string"}, "intended": {"type": "string", "enum": ["running", "stopped"]}, "pid": {"type": ["integer", "null"]}, "failure": {"oneOf": [{"$ref": "#/components/schemas/DaemonFailure"}, {"type": "null"}]}, "log_path": {"type": "string"}, "restart_count": {"type": "integer", "minimum": 0}}}
+    "DaemonFailure": {"type": "object", "required": ["kind", "message", "log_tail", "at"], "properties": {"kind": {"$ref": "#/components/schemas/FailureKind"}, "message": {"type": "string"}, "log_tail": {"type": "array", "items": {"type": "string"}}, "at": {"type": "string", "format": "date-time"}}}
+    "FailureKind": {"type": "string", "enum": ["missing_binary", "hash_mismatch", "spawn_failed", "handshake_failed", "unexpected_exit", "health_check_failed", "update_failed", "stop_failed"]}
+    "DaemonShutdown": {"type": "object", "required": ["stopped"], "properties": {"stopped": {"type": "boolean"}}}
+    "ApprovalState": {"type": "string", "enum": ["pending", "approved", "denied", "expired", "withdrawn"]}
+    "Approval": {"type": "object", "required": ["id", "run_id", "state", "action", "target", "command", "summary", "summary_truncated", "cost_so_far", "source", "options", "requested_at", "expires_at"], "properties": {"id": {"type": "string"}, "run_id": {"type": "string"}, "state": {"$ref": "#/components/schemas/ApprovalState"}, "action": {"type": "object", "required": ["class", "tool"], "properties": {"class": {"type": "string"}, "tool": {"type": "string"}}}, "target": {"type": "object", "required": ["kind", "value"], "properties": {"kind": {"type": "string", "enum": ["path", "url", "app", "domain", "recipient", "command", "other"]}, "value": {"type": "string"}, "display": {"type": "string"}}}, "command": {"type": ["string", "null"], "description": "Full command or URL when known; never the truncated summary."}, "summary": {"type": "string"}, "summary_truncated": {"type": "boolean"}, "cost_so_far": {"$ref": "#/components/schemas/Cost"}, "source": {"type": "object", "required": ["backend", "source_approval_id", "correlation"], "properties": {"backend": {"type": "string"}, "source_approval_id": {"type": "string"}, "correlated_tool_call_id": {"type": ["string", "null"]}, "correlation": {"type": "string", "const": "sequence"}}}, "options": {"type": "array", "items": {"type": "object", "required": ["decision", "label"], "properties": {"decision": {"type": "string", "enum": ["approve_once", "approve_class", "deny"]}, "label": {"type": "string"}}}}, "requested_at": {"type": "string", "format": "date-time"}, "expires_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "decision": {"type": ["string", "null"], "enum": ["approve_once", "approve_class", "deny", null]}, "standing_rule_id": {"type": ["string", "null"]}, "policy_reason": {"type": ["string", "null"], "default": null, "description": "C2 reason code that produced the park; null when the source record predates policy decisions or the daemon has not filled it."}, "decision_id": {"type": ["string", "null"], "default": null, "description": "C2 decision id; null when the source record predates policy decisions or the daemon has not filled it."}, "decided_by": {"type": ["string", "null"], "default": null, "description": "Decision origin recorded by policy: client, or phone when earned by a verified paired-device signature, never by a header claim."}, "intent_flag": {"type": ["string", "null"], "default": null, "description": "Intent checker flag reason when one flagged this approval."}}}
+    "ApprovalDecisionRequest": {"type": "object", "additionalProperties": false, "required": ["decision"], "properties": {"decision": {"type": "string", "enum": ["approve_once", "approve_class", "deny"]}, "note": {"type": "string", "maxLength": 2000}, "standing_rule": {"$ref": "#/components/schemas/StandingRuleRequest"}}}
+    "StandingRuleScope": {"type": "object", "required": ["kind", "value"], "properties": {"kind": {"type": "string", "enum": ["app", "path", "domain", "sender", "action_class"]}, "value": {"type": "string", "minLength": 1}}}
+    "StandingRuleSendException": {"type": "object", "required": ["thread_id", "user_participated", "same_recipients", "attachment_count"], "properties": {"thread_id": {"type": "string", "minLength": 1}, "user_participated": {"type": "boolean", "const": true}, "same_recipients": {"type": "boolean", "const": true}, "attachment_count": {"type": "integer", "const": 0}}}
+    "StandingRuleSendExceptionRequest": {"type": "object", "additionalProperties": false, "required": ["thread_id", "user_participated", "same_recipients", "attachment_count"], "properties": {"thread_id": {"type": "string", "minLength": 1}, "user_participated": {"type": "boolean"}, "same_recipients": {"type": "boolean"}, "attachment_count": {"type": "integer", "minimum": 0}, "recipients": {"type": "array", "items": {"type": "string"}}}}
+    "StandingRuleRequest": {"type": "object", "additionalProperties": false, "required": ["scope_kind", "scope_value", "expires_at", "max_uses"], "properties": {"action_class": {"type": "string", "description": "Required on create; optional on approve_class, where omitted or empty means the approved action's class."}, "scope_kind": {"type": "string", "enum": ["app", "path", "domain", "sender", "action_class"]}, "scope_value": {"type": "string", "minLength": 1}, "expires_at": {"type": "string", "format": "date-time"}, "max_uses": {"type": "integer", "minimum": 1, "maximum": 1000}, "send_exception": {"oneOf": [{"$ref": "#/components/schemas/StandingRuleSendExceptionRequest"}, {"type": "null"}]}}}
+    "StandingRuleCreateRequest": {"allOf": [{"$ref": "#/components/schemas/StandingRuleRequest"}, {"type": "object", "required": ["action_class"], "properties": {"action_class": {"type": "string", "minLength": 1}}}]}
+    "StandingRule": {"type": "object", "required": ["id", "action_class", "scope", "state", "expires_at", "max_uses", "uses_used", "send_exception", "created_at", "updated_at", "revoked_at"], "properties": {"id": {"type": "string"}, "action_class": {"type": "string", "enum": ["read", "write", "send", "network", "execute", "install", "configure", "other"]}, "scope": {"$ref": "#/components/schemas/StandingRuleScope"}, "state": {"type": "string", "enum": ["active", "revoked", "expired", "exhausted"]}, "expires_at": {"type": "string", "format": "date-time"}, "max_uses": {"type": "integer", "minimum": 1, "maximum": 1000}, "uses_used": {"type": "integer", "minimum": 0}, "send_exception": {"oneOf": [{"$ref": "#/components/schemas/StandingRuleSendException"}, {"type": "null"}]}, "created_at": {"type": "string", "format": "date-time"}, "updated_at": {"type": "string", "format": "date-time"}, "revoked_at": {"type": ["string", "null"], "format": "date-time"}}}
+    "StandingRulePatch": {"type": "object", "additionalProperties": false, "minProperties": 1, "properties": {"scope_kind": {"type": "string", "enum": ["app", "path", "domain", "sender", "action_class"]}, "scope_value": {"type": "string", "minLength": 1}, "expires_at": {"type": "string", "format": "date-time"}, "max_uses": {"type": "integer", "minimum": 1, "maximum": 1000}}}
+    "Budget": {"type": "object", "required": ["scope", "scope_id", "limit_usd", "spent_usd", "remaining_usd", "priced_tokens", "unpriced_tokens", "pricing_available", "entries"], "properties": {"scope": {"type": "string", "enum": ["run", "day", "bot"]}, "scope_id": {"type": "string"}, "limit_usd": {"type": ["number", "null"], "minimum": 0}, "spent_usd": {"type": ["number", "null"], "minimum": 0}, "remaining_usd": {"type": ["number", "null"]}, "priced_tokens": {"type": "integer", "minimum": 0}, "unpriced_tokens": {"type": "integer", "minimum": 0}, "pricing_available": {"type": "boolean"}, "entries": {"type": "array", "items": {"$ref": "#/components/schemas/BudgetEntry"}}}}
+    "BudgetEntry": {"type": "object", "required": ["generation_id", "serving_endpoint", "model", "input_tokens", "output_tokens", "cached_input_tokens", "computed_usd", "pricing_available", "reconciliation"], "properties": {"generation_id": {"type": ["string", "null"]}, "serving_endpoint": {"type": ["string", "null"]}, "model": {"type": "string"}, "input_tokens": {"type": "integer", "minimum": 0}, "output_tokens": {"type": "integer", "minimum": 0}, "cached_input_tokens": {"type": "integer", "minimum": 0}, "computed_usd": {"type": ["number", "null"], "minimum": 0}, "provider_cost_usd": {"type": ["number", "null"], "minimum": 0}, "pricing_available": {"type": "boolean"}, "reconciliation": {"type": "string", "enum": ["pending", "matched", "mismatch", "unavailable"]}}}
+    "Transcript": {"type": "object", "required": ["run_id", "events", "unmapped", "next_cursor"], "properties": {"run_id": {"type": "string"}, "events": {"type": "array", "items": {"$ref": "#/components/schemas/TranscriptEvent"}}, "unmapped": {"type": "array", "items": {"$ref": "#/components/schemas/UnmappedEntry"}}, "next_cursor": {"type": ["integer", "null"]}}}
+    "TranscriptEvent": {"type": "object", "required": ["seq", "run_seq", "run_id", "type", "occurred_at", "payload"], "properties": {"seq": {"type": "integer", "minimum": 1}, "run_seq": {"type": "integer", "minimum": 1}, "run_id": {"type": "string"}, "type": {"type": "string", "enum": ["run.started", "tool.proposed", "approval.requested", "approval.decided", "tool.executed", "receipt.stored", "budget.tick", "run.ended", "run.interrupted", "policy.decision", "approval.expired", "approval.withdrawn", "standing_rule", "routing.decision", "routing.fallback", "routing.fallback_served", "cache.measurement", "memory.write", "handoff", "skill.gate", "mcp.refusal", "channel.message", "schedule", "trigger", "digest", "brief", "watcher", "diff.artifact", "context.condense", "pairing"]}, "occurred_at": {"type": "string", "format": "date-time"}, "payload": {"type": "object", "additionalProperties": true, "description": "C3 payload for this event type."}}}
+    "UnmappedEntry": {"type": "object", "required": ["seq", "source", "reason", "raw"], "properties": {"seq": {"type": "integer", "minimum": 1}, "source": {"type": "string"}, "reason": {"type": "string"}, "raw": {"type": "object", "additionalProperties": true}}}
+    "Settings": {"type": "object", "required": ["budgets", "approval_timeout_seconds", "event_retention_days", "private_mode_default", "updated_at"], "properties": {"budgets": {"type": "object", "required": ["per_run_usd", "per_day_usd"], "properties": {"per_run_usd": {"type": ["number", "null"], "minimum": 0}, "per_day_usd": {"type": ["number", "null"], "minimum": 0}}}, "approval_timeout_seconds": {"type": "integer", "minimum": 30, "maximum": 3600}, "event_retention_days": {"type": "integer", "minimum": 1}, "private_mode_default": {"type": "boolean"}, "routing_profile": {"type": ["string", "null"]}, "updated_at": {"type": "string", "format": "date-time"}}}
+    "SettingsPatch": {"type": "object", "additionalProperties": false, "properties": {"budgets": {"type": "object", "additionalProperties": false, "properties": {"per_run_usd": {"type": ["number", "null"], "minimum": 0}, "per_day_usd": {"type": ["number", "null"], "minimum": 0}}}, "approval_timeout_seconds": {"type": "integer", "minimum": 30, "maximum": 3600}, "event_retention_days": {"type": "integer", "minimum": 1}, "private_mode_default": {"type": "boolean"}, "routing_profile": {"type": ["string", "null"]}}}
+    "Problem": {"type": "object", "required": ["code", "message", "retryable"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}, "retryable": {"type": "boolean"}, "details": {"type": "object", "additionalProperties": true}}}
+    "BotChoiceModel": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"sticky": {"type": "boolean"}, "provider": {"type": ["string", "null"]}, "model": {"type": ["string", "null"]}, "variant": {"type": ["string", "null"]}, "zdr": {"type": ["boolean", "null"]}}, "required": ["sticky", "provider", "model", "variant", "zdr"]}, {"type": "null"}]}
+    "BotSchedule": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "manual"}}, "required": ["kind"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "cron"}, "expression": {"type": "string"}, "timezone": {"type": "string"}}, "required": ["kind", "expression", "timezone"]}]}
+    "BotTrigger": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "webhook"}, "path": {"type": "string"}}, "required": ["kind", "path"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "file"}, "path": {"type": "string"}}, "required": ["kind", "path"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "url"}, "url": {"type": "string"}}, "required": ["kind", "url"]}, {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "email"}, "subject_contains": {"type": ["string", "null"]}}, "required": ["kind"]}]}
+    "BotMemory": {"type": "object", "additionalProperties": false, "properties": {"shared_with": {"type": "array", "items": {"type": "string"}}}, "required": ["shared_with"]}
+    "BotView": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "configured": {"type": "boolean"}, "name": {"type": "string"}, "face": {"type": "string"}, "job_description": {"type": "string"}, "persona": {"type": ["string", "null"]}, "tools": {"oneOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]}, "workspace": {"type": ["string", "null"]}, "schedule": {"oneOf": [{"$ref": "#/components/schemas/BotSchedule"}, {"type": "null"}]}, "triggers": {"oneOf": [{"type": "array", "items": {"$ref": "#/components/schemas/BotTrigger"}}, {"type": "null"}]}, "memory": {"oneOf": [{"$ref": "#/components/schemas/BotMemory"}, {"type": "null"}]}, "model": {"$ref": "#/components/schemas/BotChoiceModel"}}, "required": ["id", "configured", "name", "face", "job_description", "persona", "tools", "workspace", "schedule", "triggers", "memory", "model"]}
+    "BotCreateRequest": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}, "face": {"type": "string", "minLength": 1}, "job_description": {"type": "string", "minLength": 1}, "persona": {"type": "string"}, "tools": {"type": "array", "items": {"type": "string"}}, "workspace": {"type": "string", "minLength": 1}, "schedule": {"$ref": "#/components/schemas/BotSchedule"}, "triggers": {"type": "array", "items": {"$ref": "#/components/schemas/BotTrigger"}}, "memory": {"$ref": "#/components/schemas/BotMemory"}, "model": {"$ref": "#/components/schemas/BotChoiceModel"}}, "required": ["id", "name", "face", "job_description", "persona", "tools", "workspace", "schedule"]}
+    "BotPatchRequest": {"type": "object", "additionalProperties": false, "properties": {"name": {"type": "string"}, "face": {"type": "string"}, "job_description": {"type": "string"}, "persona": {"type": "string"}, "tools": {"type": "array", "items": {"type": "string"}}, "workspace": {"type": "string"}, "schedule": {"$ref": "#/components/schemas/BotSchedule"}, "triggers": {"type": "array", "items": {"$ref": "#/components/schemas/BotTrigger"}}, "memory": {"$ref": "#/components/schemas/BotMemory"}, "model": {"$ref": "#/components/schemas/BotChoiceModel"}}, "minProperties": 1}
+    "GateStatus": {"type": "object", "additionalProperties": false, "properties": {"passed": {"type": "boolean"}, "accepted_digest": {"type": ["string", "null"]}, "accepted_at": {"type": ["string", "null"]}}, "required": ["passed", "accepted_digest", "accepted_at"]}
+    "SkillScript": {"type": "object", "additionalProperties": false, "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "tool": {"type": "string"}, "class": {"type": "string"}, "interpreter": {"type": ["string", "null"]}, "description": {"type": ["string", "null"]}}, "required": ["name", "path", "tool", "class", "interpreter", "description"]}
+    "SkillFile": {"type": "object", "additionalProperties": false, "properties": {"path": {"type": "string"}, "size": {"type": "integer", "minimum": 0}, "sha256": {"type": "string"}, "encoding": {"type": "string", "enum": ["utf-8", "hex"]}, "content": {"type": "string"}}, "required": ["path", "size", "sha256", "encoding", "content"]}
+    "SkillSummary": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "description": {"type": ["string", "null"]}, "path": {"type": "string"}, "digest": {"type": "string"}, "web_search": {"type": "boolean"}, "declared_tools": {"type": "array", "items": {"type": "string"}}, "scripts": {"type": "array", "items": {"$ref": "#/components/schemas/SkillScript"}}, "gate": {"$ref": "#/components/schemas/GateStatus"}}, "required": ["id", "name", "description", "path", "digest", "web_search", "declared_tools", "scripts", "gate"]}
+    "SkillFull": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "description": {"type": ["string", "null"]}, "path": {"type": "string"}, "digest": {"type": "string"}, "instructions": {"type": "string"}, "instructions_sha256": {"type": "string"}, "web_search": {"type": "boolean"}, "declared_tools": {"type": "array", "items": {"type": "string"}}, "contents": {"type": "array", "items": {"$ref": "#/components/schemas/SkillFile"}}, "scripts": {"type": "array", "items": {"$ref": "#/components/schemas/SkillScript"}}, "gate": {"$ref": "#/components/schemas/GateStatus"}, "note": {"type": "string"}}, "required": ["id", "name", "description", "path", "digest", "instructions", "instructions_sha256", "web_search", "declared_tools", "contents", "scripts", "gate", "note"]}
+    "SkillGateRequest": {"type": "object", "additionalProperties": false, "properties": {"digest": {"type": "string", "minLength": 1}}, "required": ["digest"]}
+    "SkillGateResponse": {"type": "object", "additionalProperties": false, "properties": {"skill_id": {"type": "string"}, "digest": {"type": "string"}, "gate": {"$ref": "#/components/schemas/GateStatus"}}, "required": ["skill_id", "digest", "gate"]}
+    "DiffPolicyOutcome": {"type": "object", "additionalProperties": false, "properties": {"decision": {"type": "string"}, "reason_code": {"type": "string"}, "explanation": {"type": "string"}, "decision_id": {"type": "string"}, "approval_id": {"type": ["string", "null"]}, "final_state": {"type": "string"}}, "required": ["decision", "reason_code", "explanation", "decision_id", "approval_id", "final_state"]}
+    "DiffHunkLine": {"type": "object", "additionalProperties": false, "properties": {"op": {"type": "string", "enum": ["context", "add", "remove"]}, "text": {"type": "string"}}, "required": ["op", "text"]}
+    "DiffHunk": {"type": "object", "additionalProperties": false, "properties": {"old_start": {"type": "integer", "minimum": 0}, "old_len": {"type": "integer", "minimum": 0}, "new_start": {"type": "integer", "minimum": 0}, "new_len": {"type": "integer", "minimum": 0}, "lines": {"type": "array", "items": {"$ref": "#/components/schemas/DiffHunkLine"}}}, "required": ["old_start", "old_len", "new_start", "new_len", "lines"]}
+    "DiffFileChange": {"type": "object", "additionalProperties": false, "properties": {"path": {"type": "string"}, "display_path": {"type": "string"}, "change": {"type": "string"}, "inside_workspace": {"type": "boolean"}, "source": {"type": "string"}, "old_sha256": {"type": ["string", "null"]}, "new_sha256": {"type": ["string", "null"]}, "added": {"type": "integer", "minimum": 0}, "removed": {"type": "integer", "minimum": 0}, "hunks": {"type": "array", "items": {"$ref": "#/components/schemas/DiffHunk"}}, "policy": {"oneOf": [{"$ref": "#/components/schemas/DiffPolicyOutcome"}, {"type": "null"}]}, "applied": {"type": "boolean"}, "error": {"type": ["string", "null"]}, "command": {"type": ["string", "null"]}}, "required": ["path", "display_path", "change", "inside_workspace", "source", "old_sha256", "new_sha256", "added", "removed", "hunks", "policy", "applied", "error", "command"]}
+    "DiffArtifact": {"type": "object", "additionalProperties": false, "properties": {"artifact_kind": {"const": "coding_diff"}, "artifact_id": {"type": "string"}, "run_id": {"type": "string"}, "session_id": {"type": "string"}, "bot_id": {"type": "string"}, "chat_id": {"type": "string"}, "workspace": {"type": "string"}, "created_at": {"type": "string", "format": "date-time"}, "summary": {"type": "string"}, "files": {"type": "array", "items": {"$ref": "#/components/schemas/DiffFileChange"}}, "patch": {"type": "string"}, "blocked_commands": {"type": "array", "items": {"type": "object", "additionalProperties": true}}, "state": {"type": "string", "enum": ["pending_approval", "applied", "partially_applied", "rejected", "aborted", "empty", "discarded"]}}, "required": ["artifact_kind", "artifact_id", "run_id", "session_id", "bot_id", "chat_id", "workspace", "created_at", "summary", "files", "patch", "blocked_commands", "state"]}
+    "CodingRunCreate": {"type": "object", "additionalProperties": false, "properties": {"prompt": {"type": "string", "minLength": 1}, "bot_id": {"type": "string", "minLength": 1}, "chat_id": {"type": "string", "minLength": 1}, "private": {"type": "boolean", "default": false}}, "required": ["prompt", "bot_id", "chat_id"]}
+    "DigestSpend": {"type": "object", "additionalProperties": false, "properties": {"known": {"type": "boolean"}, "amount_usd": {"type": ["number", "null"], "minimum": 0}, "basis": {"type": "string", "enum": ["hutch_computed", "unknown"]}, "priced_tokens": {"type": "integer", "minimum": 0}, "unpriced_tokens": {"type": "integer", "minimum": 0}, "pricing_available": {"type": "boolean"}, "unknown_runs": {"type": "array", "items": {"type": "string"}}}, "required": ["known", "amount_usd", "basis", "priced_tokens", "unpriced_tokens", "pricing_available", "unknown_runs"]}
+    "DigestRunSpend": {"type": "object", "additionalProperties": false, "properties": {"known": {"type": "boolean"}, "amount_usd": {"type": ["number", "null"], "minimum": 0}, "basis": {"type": "string", "enum": ["hutch_computed", "unknown"]}, "priced_tokens": {"type": "integer", "minimum": 0}, "unpriced_tokens": {"type": "integer", "minimum": 0}, "pricing_available": {"type": "boolean"}, "ticks": {"type": "integer", "minimum": 0}}, "required": ["known", "amount_usd", "basis", "priced_tokens", "unpriced_tokens", "pricing_available", "ticks"]}
+    "DigestRunToolCall": {"type": "object", "additionalProperties": false, "properties": {"tool_call_id": {"type": ["string", "null"]}, "tool_name": {"type": ["string", "null"]}, "status": {"type": ["string", "null"]}, "store_seq": {"type": "integer", "minimum": 1}}, "required": ["tool_call_id", "tool_name", "status", "store_seq"]}
+    "DigestRun": {"type": "object", "additionalProperties": false, "properties": {"run_id": {"type": "string"}, "bot_id": {"type": "string"}, "prompt": {"type": "string"}, "origin": {"type": ["string", "null"]}, "state": {"type": "string", "enum": ["running", "waiting_approval", "completed", "cancelled", "failed", "interrupted"]}, "stop_reason": {"type": ["string", "null"], "enum": ["end_turn", "cancelled", "error", "timeout", "budget_exhausted", "policy_denied", null]}, "started_at": {"type": ["string", "null"]}, "ended_at": {"type": ["string", "null"]}, "content": {"type": ["string", "null"]}, "tool_calls": {"type": "array", "items": {"$ref": "#/components/schemas/DigestRunToolCall"}}, "spent": {"$ref": "#/components/schemas/DigestRunSpend"}, "records": {"type": "array", "items": {"type": "integer", "minimum": 1}}, "interrupted_detail": {"type": "string"}}, "required": ["run_id", "bot_id", "prompt", "origin", "state", "stop_reason", "started_at", "ended_at", "content", "tool_calls", "spent", "records"]}
+    "DigestParked": {"type": "object", "additionalProperties": false, "properties": {"approval_id": {"type": "string"}, "run_id": {"type": "string"}, "action_class": {"type": "string"}, "action_tool": {"type": "string"}, "target_kind": {"type": "string"}, "target_value": {"type": "string"}, "summary": {"type": "string"}, "requested_at": {"type": "string"}, "expires_at": {"type": "string"}, "cost_so_far": {"$ref": "#/components/schemas/Cost"}, "records": {"type": "array", "items": {"type": "integer", "minimum": 1}}}, "required": ["approval_id", "run_id", "action_class", "action_tool", "target_kind", "target_value", "summary", "requested_at", "expires_at", "cost_so_far", "records"]}
+    "DigestFailure": {"type": "object", "additionalProperties": false, "properties": {"run_id": {"type": "string"}, "state": {"type": "string"}, "stop_reason": {"type": ["string", "null"]}, "ended_at": {"type": ["string", "null"]}, "interrupted_detail": {"type": ["string", "null"]}, "records": {"type": "array", "items": {"type": "integer", "minimum": 1}}}, "required": ["run_id", "state", "stop_reason", "ended_at", "interrupted_detail", "records"]}
+    "Digest": {"type": "object", "additionalProperties": false, "properties": {"digest_id": {"type": "string"}, "scheduled_for": {"type": "string"}, "scheduled_for_local": {"type": "string"}, "timezone": {"type": "string"}, "generated_at": {"type": "string"}, "skipped_occurrences": {"type": "integer", "minimum": 0}, "window_start": {"type": "string"}, "window_end": {"type": "string"}, "runs": {"type": "array", "items": {"$ref": "#/components/schemas/DigestRun"}}, "spend": {"$ref": "#/components/schemas/DigestSpend"}, "parked": {"type": "array", "items": {"$ref": "#/components/schemas/DigestParked"}}, "failed_or_interrupted": {"type": "array", "items": {"$ref": "#/components/schemas/DigestFailure"}}, "records": {"type": "array", "items": {"type": "integer", "minimum": 1}}}, "required": ["digest_id", "scheduled_for", "scheduled_for_local", "timezone", "generated_at", "skipped_occurrences", "window_start", "window_end", "runs", "spend", "parked", "failed_or_interrupted", "records"]}
+    "SchedulerReport": {"type": "object", "additionalProperties": false, "properties": {"kind": {"type": "string"}, "subject": {"type": "string"}, "status": {"type": "string"}, "detail": {"type": ["string", "null"]}, "store_seq": {"type": "integer", "minimum": 1}}, "required": ["kind", "subject", "status", "detail"]}
+    "WebhookResult": {"type": "object", "additionalProperties": false, "properties": {"kind": {"const": "webhook"}, "path": {"type": "string"}, "matched": {"type": "integer", "minimum": 0}, "results": {"type": "array", "items": {"$ref": "#/components/schemas/SchedulerReport"}}}, "required": ["kind", "path", "matched", "results"]}
+    "BriefLine": {"type": "object", "additionalProperties": false, "properties": {"line_id": {"type": "string"}, "kind": {"type": "string"}, "text": {"type": "string"}, "source": {"type": "object", "additionalProperties": true}, "subject_kind": {"type": "string"}, "ref": {"type": "string"}, "counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}}, "required": ["line_id", "kind", "text", "source"]}
+    "BriefStandingRuleAudit": {"type": "object", "additionalProperties": false, "properties": {"line_id": {"type": "string"}, "kind": {"const": "standing_rule_audit"}, "text": {"type": "string"}, "counts": {"type": "object", "additionalProperties": false, "required": ["created", "used", "expired", "revoked"], "properties": {"created": {"type": "integer", "minimum": 0}, "used": {"type": "integer", "minimum": 0}, "expired": {"type": "integer", "minimum": 0}, "revoked": {"type": "integer", "minimum": 0}}}, "source": {"type": "object", "additionalProperties": true}}, "required": ["line_id", "kind", "text", "counts", "source"]}
+    "Brief": {"type": "object", "additionalProperties": false, "properties": {"brief_id": {"type": "string"}, "kind": {"const": "morning_brief"}, "scheduled_for": {"type": "string"}, "scheduled_for_local": {"type": "string"}, "timezone": {"type": "string"}, "prepared_at": {"type": "string"}, "window_start": {"type": "string"}, "window_end": {"type": "string"}, "skipped_occurrences": {"type": "integer", "minimum": 0}, "no_changes": {"type": "boolean"}, "summary": {"type": "string"}, "priorities": {"type": "array", "items": {"$ref": "#/components/schemas/BriefLine"}}, "overnight_changes": {"type": "array", "items": {"$ref": "#/components/schemas/BriefLine"}}, "waiting_approvals": {"type": "array", "items": {"$ref": "#/components/schemas/BriefLine"}}, "standing_rules": {"$ref": "#/components/schemas/BriefStandingRuleAudit"}, "approval_ids": {"type": "array", "items": {"type": "string"}}, "records": {"type": "array", "items": {"type": "integer", "minimum": 1}}}, "required": ["brief_id", "kind", "scheduled_for", "scheduled_for_local", "timezone", "prepared_at", "window_start", "window_end", "skipped_occurrences", "no_changes", "summary", "priorities", "overnight_changes", "waiting_approvals", "standing_rules", "approval_ids", "records"]}
+    "SpendBucket": {"type": "object", "additionalProperties": false, "properties": {"scope": {"type": "string"}, "scope_id": {"type": "string"}, "limit_usd": {"type": ["number", "null"]}, "spent_usd": {"type": ["number", "null"]}, "amount_usd": {"type": ["number", "null"]}, "known_subtotal_usd": {"type": ["number", "null"]}, "remaining_usd": {"type": ["number", "null"]}, "known": {"type": "boolean"}, "pricing_available": {"type": "boolean"}, "basis": {"type": "string", "enum": ["hutch_computed", "unknown"]}, "priced_tokens": {"type": "integer", "minimum": 0}, "unpriced_tokens": {"type": "integer", "minimum": 0}, "cost_records": {"type": "integer", "minimum": 0}, "unpriced_records": {"type": "integer", "minimum": 0}}, "required": ["scope", "scope_id", "limit_usd", "spent_usd", "amount_usd", "known_subtotal_usd", "remaining_usd", "known", "pricing_available", "basis", "priced_tokens", "unpriced_tokens", "cost_records", "unpriced_records"]}
+    "SpendProviderBucket": {"type": "object", "additionalProperties": false, "properties": {"scope": {"type": "string"}, "scope_id": {"type": "string"}, "limit_usd": {"type": ["number", "null"]}, "spent_usd": {"type": ["number", "null"]}, "amount_usd": {"type": ["number", "null"]}, "known_subtotal_usd": {"type": ["number", "null"]}, "remaining_usd": {"type": ["number", "null"]}, "known": {"type": "boolean"}, "pricing_available": {"type": "boolean"}, "basis": {"type": "string", "enum": ["hutch_computed", "unknown"]}, "priced_tokens": {"type": "integer", "minimum": 0}, "unpriced_tokens": {"type": "integer", "minimum": 0}, "cost_records": {"type": "integer", "minimum": 0}, "unpriced_records": {"type": "integer", "minimum": 0}, "provider_fields": {"type": "array", "items": {"type": "string"}}}, "required": ["scope", "scope_id", "limit_usd", "spent_usd", "amount_usd", "known_subtotal_usd", "remaining_usd", "known", "pricing_available", "basis", "priced_tokens", "unpriced_tokens", "cost_records", "unpriced_records", "provider_fields"]}
+    "SpendRollup": {"type": "object", "additionalProperties": false, "properties": {"available": {"type": "boolean"}, "source": {"type": "string"}, "provider_grouping": {"type": "string"}, "totals": {"$ref": "#/components/schemas/SpendBucket"}, "runs": {"type": "array", "items": {"$ref": "#/components/schemas/SpendBucket"}}, "days": {"type": "array", "items": {"$ref": "#/components/schemas/SpendBucket"}}, "bots": {"type": "array", "items": {"$ref": "#/components/schemas/SpendBucket"}}, "providers": {"type": "array", "items": {"$ref": "#/components/schemas/SpendProviderBucket"}}, "action_classes": {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/SpendBucket"}}}, "required": ["available", "source", "provider_grouping", "totals", "runs", "days", "bots", "providers", "action_classes"]}
+    "HousekeepingBudget": {"type": "object", "additionalProperties": false, "properties": {"policy": {"type": "string"}, "source": {"type": "string"}, "shared_with_run": {"type": "boolean"}, "independent_pin": {"type": "boolean"}, "available": {"type": "boolean"}, "per_run_usd": {"type": ["number", "null"]}, "per_day_usd": {"type": ["number", "null"]}, "per_action_class_usd": {"type": "object", "additionalProperties": {"type": "number"}}}, "required": ["policy", "source", "shared_with_run", "independent_pin", "available", "per_run_usd", "per_day_usd", "per_action_class_usd"]}
+    "HousekeepingStep": {"type": "object", "additionalProperties": false, "properties": {"step": {"type": "string"}, "available": {"type": "boolean"}, "unavailable_reason": {"type": ["string", "null"]}, "provider": {"type": ["string", "null"]}, "model": {"type": ["string", "null"]}, "tier": {"type": ["string", "null"]}, "selection": {"type": "string"}, "rule_id": {"type": "string"}, "reason": {"type": "string"}, "budget": {"$ref": "#/components/schemas/HousekeepingBudget"}}, "required": ["step", "available", "unavailable_reason", "provider", "model", "tier", "selection", "budget"]}
+    "HousekeepingRoutes": {"type": "object", "additionalProperties": false, "properties": {"available": {"type": "boolean"}, "source": {"type": "string"}, "selection": {"type": "string"}, "budget_policy": {"type": "string"}, "budget": {"$ref": "#/components/schemas/HousekeepingBudget"}, "routes": {"type": "array", "items": {"$ref": "#/components/schemas/HousekeepingStep"}}, "private_runs": {"type": "object", "additionalProperties": false, "required": ["rule", "detail"], "properties": {"rule": {"type": "string"}, "detail": {"type": "string"}}}}, "required": ["available", "source", "selection", "budget_policy", "budget", "routes", "private_runs"]}
+    "PrivateModelPreview": {"type": "object", "additionalProperties": false, "properties": {"model": {"type": "string"}, "provider": {"type": "string"}, "provider_name": {"type": "string"}, "provider_kind": {"type": "string"}, "local": {"type": "boolean"}, "fully_private": {"type": "boolean"}, "warning": {"type": ["string", "null"]}, "local_option": {"type": "string"}}, "required": ["model", "provider", "provider_name", "provider_kind", "local", "fully_private", "warning", "local_option"]}
+    "ContextAccounting": {"type": "object", "additionalProperties": false, "properties": {"original_tokens": {"type": "integer", "minimum": 0}, "layer_one_tokens": {"type": "integer", "minimum": 0}, "after_tokens": {"type": "integer", "minimum": 0}, "context_length": {"type": "integer", "minimum": 0}, "threshold_tokens": {"type": "integer", "minimum": 0}, "condense_count": {"type": "integer", "minimum": 0}, "blocked": {"type": "boolean"}}, "required": ["original_tokens", "layer_one_tokens", "after_tokens", "context_length", "threshold_tokens", "condense_count", "blocked"]}
+    "ChannelTarget": {"type": "object", "additionalProperties": false, "properties": {"chat_id": {"type": "string"}, "message_id": {"type": "string"}, "subject": {"type": ["string", "null"]}, "references": {"type": "array", "items": {"type": "string"}}}, "required": ["chat_id", "message_id", "subject", "references"]}
+    "ChannelMessage": {"type": "object", "additionalProperties": false, "properties": {"channel": {"type": "string"}, "conversation_key": {"type": "string"}, "job_chat_id": {"type": "string"}, "title": {"type": "string"}, "message": {"type": "string"}, "message_id": {"type": "string"}, "sender": {"type": "string"}, "action": {"type": "string", "enum": ["start", "steer"]}, "target": {"$ref": "#/components/schemas/ChannelTarget"}}, "required": ["channel", "conversation_key", "job_chat_id", "title", "message", "message_id", "sender", "action", "target"]}
+    "RunOrigin": {"type": "object", "additionalProperties": false, "properties": {"ref": {"type": "string", "description": "run.started.source.ref: supervisor, router, channel:<channel>, schedule:<bot_id> or trigger:<bot_id>:<index>"}, "kind": {"type": "string", "enum": ["supervisor", "router", "channel", "schedule", "trigger"]}, "channel": {"type": ["string", "null"]}, "job_chat_id": {"type": ["string", "null"]}}, "required": ["ref"]}
+    "PushDevice": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "platform": {"type": "string"}, "registered_at": {"type": "string"}, "paired": {"type": "boolean"}, "name": {"type": "string"}, "paired_at": {"type": "string"}}, "required": ["id", "platform", "registered_at", "paired"]}
+    "PushDeviceRegistration": {"type": "object", "additionalProperties": false, "properties": {"platform": {"type": "string", "enum": ["android"]}, "token": {"type": "string", "minLength": 1}}, "required": ["platform", "token"]}
+    "PairingSession": {"type": "object", "additionalProperties": false, "properties": {"session_id": {"type": "string"}, "code": {"type": "string"}, "expires_at": {"type": "string"}, "qr": {"type": "string"}, "qr_svg": {"type": ["string", "null"]}}, "required": ["session_id", "code", "expires_at", "qr", "qr_svg"]}
+    "PairingCompleteRequest": {"type": "object", "additionalProperties": false, "properties": {"session_id": {"type": "string"}, "code": {"type": "string"}, "platform": {"type": "string"}, "token": {"type": "string"}, "public_key": {"type": "string"}, "device_name": {"type": "string"}}, "required": ["session_id", "code", "platform", "token", "public_key", "device_name"]}
+    "PairingRemoved": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "removed": {"type": "boolean"}}, "required": ["id", "removed"]}
+    "SetupProvider": {"type": "object", "additionalProperties": false, "properties": {"connected": {"type": "boolean"}, "provider": {"type": ["string", "null"]}, "model": {"type": ["string", "null"]}, "kind": {"type": ["string", "null"]}, "local": {"type": "boolean"}, "key_ref": {"type": ["string", "null"]}, "key_present": {"type": ["boolean", "null"]}, "connected_at": {"type": ["number", "null"]}, "test_run_id": {"type": ["string", "null"]}}, "required": ["connected", "provider", "model", "kind", "local", "key_ref", "key_present", "connected_at", "test_run_id"]}
+    "SetupState": {"type": "object", "additionalProperties": false, "properties": {"setup_complete": {"type": "boolean"}, "provider": {"$ref": "#/components/schemas/SetupProvider"}, "workspace": {"type": "object", "properties": {"path": {"type": ["string", "null"]}, "exists": {"type": "boolean"}}}, "default_workspace": {"type": "object", "required": ["path", "exists"], "properties": {"path": {"type": "string"}, "exists": {"type": "boolean"}}}, "bot": {"$ref": "#/components/schemas/BotView"}, "engine": {"$ref": "#/components/schemas/DaemonStatus"}}, "required": ["setup_complete", "provider", "workspace", "default_workspace", "bot", "engine"]}
+    "LocalModel": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "context_length": {"type": ["integer", "null"]}, "state": {"type": ["string", "null"]}}, "required": ["id", "context_length", "state"]}
+    "SetupTestRun": {"type": "object", "additionalProperties": false, "properties": {"run_id": {"type": "string"}, "content": {"type": "string"}, "provider": {"type": "string"}, "requested_model": {"type": "string"}, "served_model": {"type": "string"}, "serving_endpoint": {"type": ["string", "null"]}, "generation_id": {"type": ["string", "null"]}, "input_tokens": {"type": "integer", "minimum": 0}, "output_tokens": {"type": "integer", "minimum": 0}, "cached_input_tokens": {"type": ["integer", "null"]}, "cache_read_state": {"type": "string"}, "cache_mechanism": {"type": "string"}, "computed_usd": {"type": ["number", "null"]}, "pricing_available": {"type": "boolean"}, "provider_cost_usd": {"type": ["number", "null"]}, "fallback_used": {"type": "boolean"}, "fallback_index": {"type": "integer", "minimum": 0}, "variant": {"type": ["string", "null"]}, "zdr": {"type": "boolean"}, "rule_id": {"type": "string"}, "reason": {"type": "string"}, "tier": {"type": "string"}, "price_source": {"type": "string"}}, "required": ["run_id", "content", "provider", "requested_model", "served_model", "serving_endpoint", "generation_id", "input_tokens", "output_tokens", "cached_input_tokens", "cache_read_state", "cache_mechanism", "computed_usd", "pricing_available", "provider_cost_usd", "fallback_used", "fallback_index", "variant", "zdr", "rule_id", "reason", "tier", "price_source"]}
+    "ConnectOutcome": {"type": "object", "additionalProperties": false, "properties": {"connected": {"type": "boolean"}, "running": {"type": "boolean"}, "provider": {"type": "string"}, "model": {"type": ["string", "null"]}, "kind": {"type": "string"}, "local": {"type": "boolean"}, "key_ref": {"type": ["string", "null"]}, "models": {"type": "array", "items": {"$ref": "#/components/schemas/LocalModel"}}, "test_run": {"oneOf": [{"$ref": "#/components/schemas/SetupTestRun"}, {"type": "null"}]}}, "required": ["connected", "running", "provider", "model", "kind", "local", "key_ref", "models", "test_run"]}
+    "WorkspaceOutcome": {"type": "object", "additionalProperties": false, "properties": {"workspace": {"type": "string"}, "policy_path": {"type": "string"}, "bot_workspace_updated": {"type": "boolean"}}, "required": ["workspace", "policy_path", "bot_workspace_updated"]}
+    "SetupBotRequest": {"type": "object", "additionalProperties": false, "properties": {"name": {"type": "string"}}}
+    "SubscriptionStatus": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"signed_in": {"type": "boolean"}, "plan_usage": {"type": "boolean"}, "email": {"type": ["string", "null"]}, "scopes": {"type": "array", "items": {"type": "string"}}, "connected_at": {"type": ["integer", "null"]}, "refreshed_at": {"type": ["integer", "null"]}, "access_expires_at": {"type": ["integer", "null"]}, "client_registered": {"type": "boolean"}, "signed_out_at": {"type": ["integer", "null"]}, "signed_out_reason": {"type": ["string", "null"]}}, "required": ["signed_in", "plan_usage", "email", "scopes", "connected_at", "refreshed_at", "access_expires_at", "client_registered", "signed_out_at", "signed_out_reason"]}, {"type": "object", "additionalProperties": false, "properties": {"signed_in": {"type": "boolean"}, "plan_usage": {"type": "boolean"}, "connected_at": {"type": ["integer", "null"]}, "signed_out_at": {"type": ["integer", "null"]}}, "required": ["signed_in", "plan_usage", "connected_at", "signed_out_at"]}]}
+    "SubscriptionEntry": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "display_name": {"type": "string"}, "method": {"type": "string", "enum": ["oauth", "plan_key", "prohibited"]}, "available": {"type": "boolean"}, "plans": {"type": "string"}, "reason": {"type": ["string", "null"]}, "status": {"oneOf": [{"$ref": "#/components/schemas/SubscriptionStatus"}, {"type": "null"}]}, "sign_in": {"$ref": "#/components/schemas/SignInAttempt"}}, "required": ["id", "display_name", "method", "available", "plans", "reason", "status"]}
+    "SignInAttempt": {"type": "object", "additionalProperties": false, "properties": {"status": {"type": "string", "enum": ["pending", "exchanging", "connected", "failed", "cancelled", "expired"]}, "started_at": {"type": "integer"}, "expires_at": {"type": "integer"}, "redirect_uri": {"type": "string"}, "authorize_url": {"type": ["string", "null"]}, "error_code": {"type": "string"}, "error": {"type": "string"}, "email": {"type": ["string", "null"]}, "plan_usage": {"type": "boolean"}}, "required": ["status", "started_at", "expires_at", "redirect_uri", "authorize_url"]}
+    "SubscriptionEntryView": {"$ref": "#/components/schemas/SubscriptionEntry"}
+    "SignInRequest": {"type": "object", "additionalProperties": false, "properties": {"new_account": {"type": "boolean"}}}
+    "SubscriptionKeyRequest": {"type": "object", "additionalProperties": false, "properties": {"key": {"type": "string", "minLength": 1}}, "required": ["key"]}
+    "SubscriptionKeyConnect": {"type": "object", "additionalProperties": false, "properties": {"connected": {"type": "boolean"}, "provider": {"type": "string"}, "key_ref": {"type": "string"}, "model": {"type": ["string", "null"]}, "models": {"type": "array", "items": {"type": "string"}}, "test_run": {"oneOf": [{"$ref": "#/components/schemas/SetupTestRun"}, {"type": "null"}]}}, "required": ["connected", "provider", "key_ref", "model", "models", "test_run"]}
+    "TestRunShort": {"type": "object", "additionalProperties": false, "properties": {"model": {"type": "string"}, "completed": {"type": "boolean"}, "reply": {"type": "string"}}, "required": ["model", "completed", "reply"]}
+    "SubscriptionCheck": {"type": "object", "additionalProperties": false, "properties": {"plan_usage": {"type": "boolean"}, "models": {"type": "array", "items": {"oneOf": [{"type": "string"}, {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "display_name": {"type": "string"}}, "required": ["id", "display_name"]}]}}, "usage": {"oneOf": [{"type": "object", "additionalProperties": true}, {"type": "null"}]}, "test": {"oneOf": [{"$ref": "#/components/schemas/TestRunShort"}, {"type": "null"}]}}, "required": ["plan_usage", "models", "usage", "test"]}
+    "SignOutResponse": {"oneOf": [{"type": "object", "additionalProperties": false, "properties": {"signed_out": {"type": "boolean"}, "revoked": {"type": "boolean"}, "note": {"type": "string"}}, "required": ["signed_out", "revoked", "note"]}, {"type": "object", "additionalProperties": false, "properties": {"signed_out": {"type": "boolean"}, "revoked": {"type": "boolean"}, "revoke_error": {"type": ["string", "null"]}}, "required": ["signed_out", "revoked", "revoke_error"]}]}
+    "ProviderKeyRecord": {"type": "object", "additionalProperties": false, "properties": {"provider": {"type": "string"}, "bot_id": {"type": "string"}, "key_ref": {"type": "string"}, "provider_spend_limit_usd": {"type": "number", "minimum": 0}, "limit_enforced_by": {"type": "string"}, "hutch_cap_usd": {"type": ["number", "null"]}}, "required": ["provider", "bot_id", "key_ref", "provider_spend_limit_usd", "limit_enforced_by", "hutch_cap_usd"]}
+    "ProviderZdr": {"type": "object", "additionalProperties": false, "properties": {"provider": {"type": "string"}, "enabled": {"type": "boolean"}, "enforcement": {"type": "string"}, "scope": {"type": "string"}, "excludes": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}, "required": ["provider", "enabled", "enforcement", "scope", "excludes", "note"]}
+    "ProviderKeyLimits": {"type": "object", "additionalProperties": false, "properties": {"active": {"type": "boolean"}, "records": {"type": "array", "items": {"$ref": "#/components/schemas/ProviderKeyRecord"}}, "zdr": {"type": "array", "items": {"$ref": "#/components/schemas/ProviderZdr"}}}, "required": ["active", "records", "zdr"]}

@@ -1,6 +1,6 @@
-# C1 — Client API contract (v1.2)
+# C1: Client API contract (v1.3)
 
-Status: v1.2, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
+Status: v1.3, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
 
 ## What this contract is
@@ -244,6 +244,151 @@ provider keys: those live in the OS keychain and are referenced by C4's key ids.
 A settings patch is validated against C2 and C4 before it is accepted; a client
 never writes a policy or provider shape directly.
 
+## v1.3 contracted surface
+
+The v1.3 amendment contracts the extension routes and records shipped since
+v1.2. These routes are additive surface under `/v1`; every existing consumer
+can ignore them.
+
+### Bots and memory
+
+`GET /v1/bots` lists configured bots plus the implicit main bot, in id order.
+`POST /v1/bots` creates a bot (201, or 200 on a replayed Idempotency-Key);
+`GET /v1/bots/{bot_id}` and `PATCH /v1/bots/{bot_id}` read and edit one. Every
+bot view carries `id`, `configured`, `name`, `face`, `job_description`,
+`persona`, `tools`, `workspace`, `schedule`, `triggers`, `memory` and `model`.
+The implicit main bot has `configured: false` and null fields for unset config.
+Bot config carries no identity colour field today (T3 recorded the absence); C5
+remains the source of avatar identity colours. Requests reject unknown fields;
+a mutated `model` null removes the router pin.
+Memory is local Markdown; a run's memory write is contracted in C3 as
+`memory.write` and a job-chat hand-off as `handoff`, matching the records the
+daemon writes. Shipped writes still ride `tool.proposed`/`tool.executed` and
+`hutch:handoff` unmapped records; the C3 writer is a named follow-up.
+
+### Skills and gate
+
+`GET /v1/skills` returns summaries, `GET /v1/skills/{skill_id}` returns the
+full folder contents and `POST /v1/skills/{skill_id}/gate` accepts
+`{digest}` and returns `{skill_id, digest, gate}`. `gate` carries `passed`,
+`accepted_digest` and `accepted_at`; a digest mismatch is `409
+gate_digest_mismatch`, an unknown skill is `404 unknown_skill`, and a missing
+digest is `400 digest_required`.
+
+### Coding lane and diffs
+
+`POST /v1/coding/runs` requires `Idempotency-Key` and takes
+`{prompt, bot_id, chat_id}`; `private: true` is refused `400
+private_not_supported`. It returns a `Run` with `backend: "opencode"`, the
+managed coding selector. `GET /v1/coding/runs/{run_id}/diff` returns the
+current `DiffArtifact`; `POST .../diff/apply` and `POST .../diff/discard`
+return the updated artifact. An artifact carries `artifact_kind: "coding_diff"`,
+ids, workspace, summary, structured `files`, `patch`, `blocked_commands` and a
+`state` (`pending_approval`, `applied`, `partially_applied`, `rejected`,
+`aborted`, `empty` or `discarded`). Coding records are contracted in C3 as
+`diff.artifact`; the shipped writer still uses unmapped `hutch:coding` records.
+
+### Scheduler, triggers, digest, brief and watchers
+
+`GET /v1/digest` returns the latest morning digest (`404 digest_not_ready`
+before production) and `POST /v1/triggers/webhook/{path}` returns a
+`WebhookResult` (`kind: "webhook"`, `path`, `matched`, `results` of
+`SchedulerReport`). The digest is built from public `run.started` records in
+its window: its `spend` section is the public-run total, while `GET /v1/spend`
+carries the private-inclusive total used by caps; the public subset agrees.
+`GET /v1/brief` returns the latest morning brief (`404 brief_not_ready`).
+Brief lines carry `line_id`, `kind`, `text` and `source`, and the brief carries
+priorities, overnight changes, waiting approvals, the standing-rule audit and
+cited record sequences. C3 contracts `schedule`, `trigger`, `digest`, `brief`
+and `watcher` event types matching these records; session-scoped writes remain
+valid history until the writer follow-up lands.
+
+### Channel job chats and origin
+
+The channel message shape is `ChannelMessage`: `channel`, `conversation_key`,
+`job_chat_id`, `title`, `message`, `message_id`, `sender`, `action`
+(`start`/`steer`) and `target` (`chat_id`, `message_id`, `subject`,
+`references`). `RunOrigin` documents the `run.started.source.ref` forms:
+`supervisor`, `router`, `channel:<channel>`, `schedule:<bot_id>` and
+`trigger:<bot_id>:<index>`. C3 contracts the same message as the
+`channel.message` event type; the shipped writes still use `hutch:channel`
+unmapped records.
+
+### Private runs
+
+`GET /v1/private/model` takes optional `bot_id`, `model` and `provider` query
+parameters and returns `PrivateModelPreview`: chosen `model`, `provider`,
+`provider_name`, `provider_kind`, `local`, `fully_private`, a plain-language
+`warning` naming the provider for a cloud model (null for a local model) and
+the `local_option` note. `private: true` on `POST /v1/runs` stays the private
+switch; the private run returns no transcript records, omits memory and leaves
+only cost-only `budget.tick` records with `bot_id`. `approve_class` is refused
+for private approvals, and redacted private approvals carry empty content
+fields. C3 adds the `bot_id` budget-tick field and optional `private` approval
+markers without content fields.
+
+### Spend, housekeeping and context accounting
+
+`GET /v1/spend` returns the `SpendRollup` over every `budget.tick`, including
+private ticks: `available: true`, `source: "transcript_store"`,
+`provider_grouping`, `totals`, `runs` (public run ids only), `days`, `bots`,
+`providers` (with `provider_fields`) and `action_classes`. Buckets carry
+`spent_usd` and `amount_usd` null when unpriced, `known_subtotal_usd`,
+`priced_tokens`, `unpriced_tokens`, `cost_records`, `unpriced_records`,
+`known`, `pricing_available` and `basis`. No content fields exist.
+
+`GET /v1/housekeeping/routes` returns `HousekeepingRoutes`: `available`,
+`source: "housekeeping_effective_routes"`,
+`selection: "cheapest_available_tier"`, `budget_policy: "one_per_run"`, the
+shared `budget` caps, one `step` entry per housekeeping step and the
+`private_runs` rule. An available step names provider, model, tier, rule id
+and reason; an unavailable step says why.
+
+`RunDetail.context_accounting` is the additive, optional accounting object for
+the run's outbound context (`original_tokens`, `layer_one_tokens`,
+`after_tokens`, `context_length`, `threshold_tokens`, `condense_count`,
+`blocked`). Shipped PR #53 records condense data as adjacent `hutch:context`
+records; the C1 projection is a follow-up.
+
+### Push and pairing
+
+`GET /v1/push/devices` lists redacted `PushDevice` records; `POST
+/v1/push/devices` registers `{platform, token}` and returns the view. `POST
+/v1/push/test` requires `Idempotency-Key`, takes optional `{summary}` (up to
+200 characters), parks a proof approval (`201`, replay `200`) and never echoes
+the token. `POST /v1/pairing/sessions` returns a single-use `PairingSession`
+(`session_id`, `code`, `expires_at`, `qr`, nullable `qr_svg`); `POST
+/v1/pairing/complete` consumes `{session_id, code, platform, token, public_key,
+device_name}` and returns the paired `PushDevice`; `GET /v1/pairing/devices`
+lists paired devices and `DELETE /v1/pairing/devices/{device_id}` returns
+`{id, removed: true}`. C3 contracts a `pairing` event; pairing currently writes
+only a daemon audit line and the event writer is a follow-up.
+
+### Setup and subscriptions
+
+`GET /v1/setup` returns `SetupState` (`setup_complete`, provider view,
+workspace, default_workspace, bot and engine status). `POST
+/v1/setup/provider/key` (`provider`, `key`, optional `model`) and `POST
+/v1/setup/provider/local` (`provider`, optional `api_base`, `model`) return
+`ConnectOutcome`; `POST /v1/setup/workspace` (`path`) returns
+`WorkspaceOutcome`; `POST /v1/setup/bot` (optional `name`) returns the main
+`BotView` (201 created, 200 existing). Setup mutations are state-idempotent and
+do not require an Idempotency-Key. The subscription surface serves `GET
+/v1/setup/subscriptions` and `GET /v1/setup/subscriptions/{id}` (`oauth`,
+`plan_key` and `prohibited` entries with their status and optional sign-in
+attempt), `POST/DELETE .../sign-in`, `POST .../key`, `POST .../check` and
+`DELETE /v1/setup/subscriptions/{id}`. `GET /v1/providers/keys` returns
+`ProviderKeyLimits` (`active`, key records with references and limits, and ZDR
+flags). Keys are keychain references only, never raw secrets in a response.
+
+### Approval origin and context fields
+
+`Approval` gains optional nullable `decided_by` (`client` or `phone`, default
+null) and `intent_flag`. Phone origin is earned only by a verified signature
+from a live paired device; the unsigned `X-Hutch-Client: android` claim is
+refused. The shipped `Approval::to_json` omits `decided_by` today; serializing
+it is a named follow-up.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -259,14 +404,18 @@ never writes a policy or provider shape directly.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.2.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.3.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
 and schemas (list, create, edit, revoke, refusals and response shape), plus
-reconciliation of prose with the schema and the C3 event enum. After Phase 1
-starts, a change needs a note in the PR, a version bump where the version is
-visible to clients, and the board told so every client and relay lane knows.
+reconciliation of prose with the schema and the C3 event enum. The v1.3
+amendment contracts the bot, skills, coding, scheduler, brief, channel,
+private, spend, housekeeping, push, pairing, setup and provider-list routes
+and the v1.3 fields (`Approval.decided_by`, `Approval.intent_flag`,
+`RunDetail.context_accounting`, `RunCreate.provider`) and C3 event enum.
+After Phase 1 starts, a change needs a note in the PR, a version bump where the
+version is visible to clients, and the board told so every client and relay lane knows.
 Additive fields may land in `/v1` only when an old client can ignore them and
 remain correct; anything else takes `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

@@ -1,6 +1,6 @@
-# C2 — Policy decision contract (v1.2)
+# C2: Policy decision contract (v1.3)
 
-Status: v1.2, additive amendment of the Phase 1 v1 pack. Machine shape: [c2-policy-decision.json](./c2-policy-decision.json).
+Status: v1.3, additive amendment of the Phase 1 v1 pack. Machine shape: [c2-policy-decision.json](./c2-policy-decision.json).
 Owner: Lane A. Consumers: policy engine (S1.5), approvals service (S1.6), daemon,
 scheduler, channel surfaces, test clients.
 
@@ -87,7 +87,8 @@ the contract:
 
 | Situation | Code |
 |---|---|
-| a path, domain, app, host or command misses the allowlist | `denied_outside_workspace` |
+| a read, host, app or command misses the allowlist | `denied_outside_workspace` |
+| a write target lies outside the workspace | `park_new_consequential_action` (outside writes park for approval) |
 | a consequential action matches no rule and does not fail closed | `park_new_consequential_action` |
 | a cap cannot be evaluated because spend is unknown | `park_cost_unknown` |
 | a pay action has no known amount | `denied_unknown_cost` |
@@ -162,14 +163,27 @@ decision by run and sequence; it does not assume an approval id equals a tool
 call id (S0.4). The decision shape includes a `receipt` block so the caller can
 report whether the record landed, without inventing a second decision shape.
 
+## Intent checker fields
+
+An optional `intent` object on `PolicyDecision` carries what the S1.13 checker
+returned when it ran or was consulted: `vote` (`allow`, `flag` or
+`unavailable`), `reason`, `configured`, `checker_provider`, `checker_model`,
+`acting_provider` and `acting_model`. It is additive and nullable; records
+written before v1.3 remain valid without it. The shipped daemon currently
+records the checker in `hutch:intent` unmapped records; folding the same fields
+into `policy.decision` is a named follow-up. An approval of a flagged item
+records `intent_override: true` on C3's `approval.decided` payload.
+
 ## Change rules
 
-C2 is versioned `1.2.0`. The v1.1 amendment added optional `day_spend` and
+C2 is versioned `1.3.0`. The v1.1 amendment added optional `day_spend` and
 `spend_by_class` to the context and wrote down the tier-coverage rule; both are
 additive. The v1.2 amendment reconciles prose with the schema and makes the
 `send_exception` requirement on a `send` `StandingRule` explicit in the schema
 (matching the prose and shipped S1.6 rule validation); no reason code, action
-class, tier or `narrows_only` changes. A further change needs a PR note, a
+class, tier or `narrows_only` changes. The v1.3 amendment corrects the prose
+and invariant for outside-workspace writes (they park rather than deny) and
+adds the optional `intent` object. A further change needs a PR note, a
 version bump and the board told. The reason-code enum, the barred classes, the
 four tiers and `narrows_only` are the parts a client may rely on; widening any of
 them is a major change, not a patch.

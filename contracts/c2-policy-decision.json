@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c2-policy-decision.json",
-  "title": "Hutch policy decision contract v1.2",
+  "title": "Hutch policy decision contract v1.3",
   "description": "One policy check: a proposed action, actor and context in; allow, deny or park with a closed reason code out. Reason codes, barred classes and the four permission tiers extend only by a contract change.",
-  "x-contract-version": "1.2.0",
+  "x-contract-version": "1.3.0",
   "x-invariants": [
     "The four permission-profile tiers are disjoint and cover every action class; an overlap or a gap fails closed as deny with denied_policy_unavailable.",
     "Spend is attributed to an action class by the most recent approval.requested in that run; a budget.tick with no preceding request is class other.",
-    "An allowlist miss is denied_outside_workspace; a consequential action with no matching rule is park_new_consequential_action.",
+    "An allowlist miss is denied_outside_workspace except a write outside the workspace, which parks as park_new_consequential_action; a consequential action with no matching rule is park_new_consequential_action.",
     "Unknown cost is never zero cost: an unknown action amount or cap figure parks or denies, never allows for free."
   ],
   "oneOf": [
@@ -205,6 +205,20 @@
         "event_id": { "type": ["string", "null"] }
       }
     },
+    "IntentCheckRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vote", "reason", "configured"],
+      "properties": {
+        "vote": { "type": "string", "enum": ["allow", "flag", "unavailable"] },
+        "reason": { "type": "string" },
+        "configured": { "type": "boolean" },
+        "checker_provider": { "type": ["string", "null"] },
+        "checker_model": { "type": ["string", "null"] },
+        "acting_provider": { "type": ["string", "null"] },
+        "acting_model": { "type": ["string", "null"] }
+      }
+    },
     "PolicyDecision": {
       "type": "object",
       "additionalProperties": false,
@@ -220,6 +234,7 @@
         "matched_rule": { "$ref": "#/$defs/MatchedRule" },
         "approval": { "oneOf": [{ "$ref": "#/$defs/ApprovalRequirement" }, { "type": "null" }] },
         "effective_profile": { "oneOf": [{ "$ref": "#/$defs/EffectiveProfile" }, { "type": "null" }] },
+        "intent": { "oneOf": [{ "$ref": "#/$defs/IntentCheckRecord" }, { "type": "null" }], "description": "Intent checker vote, reason and model identity when the checker ran or was consulted; absent on records written before v1.3." },
         "receipt": { "$ref": "#/$defs/Receipt" }
       }
     },

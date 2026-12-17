@@ -1,0 +1,625 @@
+[
+  {
+    "schema": "BotView",
+    "value": {
+      "id": "default",
+      "configured": true,
+      "name": "Hutch",
+      "face": "capsule",
+      "job_description": "Hutch main assistant",
+      "persona": "Plain language.",
+      "tools": [
+        "read",
+        "write"
+      ],
+      "workspace": "/tmp/workspace",
+      "schedule": {
+        "kind": "manual"
+      },
+      "triggers": [
+        {
+          "kind": "webhook",
+          "path": "/deploy"
+        }
+      ],
+      "memory": {
+        "shared_with": [
+          "alpha"
+        ]
+      },
+      "model": {
+        "sticky": true,
+        "provider": "openrouter",
+        "model": "deepseek-v4.1-flash",
+        "variant": null,
+        "zdr": null
+      }
+    }
+  },
+  {
+    "schema": "Approval",
+    "value": {
+      "id": "hutch-approval-send",
+      "run_id": "run-s0.3-send",
+      "state": "pending",
+      "action": {
+        "class": "send",
+        "tool": "http_request"
+      },
+      "target": {
+        "kind": "url",
+        "value": "http://127.0.0.1:8080/send"
+      },
+      "command": "POST http://127.0.0.1:8080/send",
+      "summary": "send a message",
+      "summary_truncated": false,
+      "cost_so_far": {
+        "known": true,
+        "amount_usd": 0.0001240772,
+        "basis": "hutch_computed"
+      },
+      "source": {
+        "backend": "zeroclaw",
+        "source_approval_id": "approval-send",
+        "correlated_tool_call_id": null,
+        "correlation": "sequence"
+      },
+      "options": [
+        {
+          "decision": "approve_once",
+          "label": "Approve once"
+        },
+        {
+          "decision": "approve_class",
+          "label": "Always allow this class"
+        },
+        {
+          "decision": "deny",
+          "label": "Deny"
+        }
+      ],
+      "requested_at": "2026-12-13T12:00:01.000Z",
+      "expires_at": "2026-12-13T12:05:01.000Z",
+      "policy_reason": "park_new_consequential_action",
+      "decision_id": "policy-decision-send",
+      "decided_by": "phone",
+      "intent_flag": "wrong recipient"
+    }
+  },
+  {
+    "schema": "HousekeepingRoutes",
+    "value": {
+      "available": true,
+      "source": "housekeeping_effective_routes",
+      "selection": "cheapest_available_tier",
+      "budget_policy": "one_per_run",
+      "budget": {
+        "policy": "one_per_run",
+        "source": "policy.json caps",
+        "shared_with_run": true,
+        "independent_pin": false,
+        "available": true,
+        "per_run_usd": 0.5,
+        "per_day_usd": 2.0,
+        "per_action_class_usd": {}
+      },
+      "routes": [
+        {
+          "step": "condenser",
+          "available": true,
+          "unavailable_reason": null,
+          "provider": "test",
+          "model": "cheap-model",
+          "tier": "cheap",
+          "selection": "cheapest_available_tier",
+          "rule_id": "housekeeping-condenser",
+          "reason": "cheapest available tier",
+          "budget": {
+            "policy": "one_per_run",
+            "source": "policy.json caps",
+            "shared_with_run": true,
+            "independent_pin": false,
+            "available": true,
+            "per_run_usd": 0.5,
+            "per_day_usd": 2.0,
+            "per_action_class_usd": {}
+          }
+        }
+      ],
+      "private_runs": {
+        "rule": "run_own_pinned_model_in_memory_only",
+        "detail": "Private runs keep the run own model in memory only."
+      }
+    }
+  },
+  {
+    "schema": "SpendRollup",
+    "value": {
+      "available": true,
+      "source": "transcript_store",
+      "provider_grouping": "serving_endpoint host (when a URL) or recorded endpoint label; fallback: provider field; fallback: unknown",
+      "totals": {
+        "scope": "total",
+        "scope_id": "all",
+        "limit_usd": null,
+        "spent_usd": 0.001,
+        "amount_usd": 0.001,
+        "known_subtotal_usd": 0.001,
+        "remaining_usd": null,
+        "known": true,
+        "pricing_available": true,
+        "basis": "hutch_computed",
+        "priced_tokens": 10,
+        "unpriced_tokens": 0,
+        "cost_records": 1,
+        "unpriced_records": 0
+      },
+      "runs": [
+        {
+          "scope": "run",
+          "scope_id": "run-alpha",
+          "limit_usd": null,
+          "spent_usd": 0.001,
+          "amount_usd": 0.001,
+          "known_subtotal_usd": 0.001,
+          "remaining_usd": null,
+          "known": true,
+          "pricing_available": true,
+          "basis": "hutch_computed",
+          "priced_tokens": 10,
+          "unpriced_tokens": 0,
+          "cost_records": 1,
+          "unpriced_records": 0
+        }
+      ],
+      "days": [
+        {
+          "scope": "day",
+          "scope_id": "2026-12-17",
+          "limit_usd": null,
+          "spent_usd": 0.001,
+          "amount_usd": 0.001,
+          "known_subtotal_usd": 0.001,
+          "remaining_usd": null,
+          "known": true,
+          "pricing_available": true,
+          "basis": "hutch_computed",
+          "priced_tokens": 10,
+          "unpriced_tokens": 0,
+          "cost_records": 1,
+          "unpriced_records": 0
+        }
+      ],
+      "bots": [
+        {
+          "scope": "bot",
+          "scope_id": "default",
+          "limit_usd": null,
+          "spent_usd": 0.001,
+          "amount_usd": 0.001,
+          "known_subtotal_usd": 0.001,
+          "remaining_usd": null,
+          "known": true,
+          "pricing_available": true,
+          "basis": "hutch_computed",
+          "priced_tokens": 10,
+          "unpriced_tokens": 0,
+          "cost_records": 1,
+          "unpriced_records": 0
+        }
+      ],
+      "providers": [
+        {
+          "scope": "provider",
+          "scope_id": "test",
+          "limit_usd": null,
+          "spent_usd": 0.001,
+          "amount_usd": 0.001,
+          "known_subtotal_usd": 0.001,
+          "remaining_usd": null,
+          "known": true,
+          "pricing_available": true,
+          "basis": "hutch_computed",
+          "priced_tokens": 10,
+          "unpriced_tokens": 0,
+          "cost_records": 1,
+          "unpriced_records": 0,
+          "provider_fields": [
+            "test"
+          ]
+        }
+      ],
+      "action_classes": {
+        "other": {
+          "scope": "action_class",
+          "scope_id": "other",
+          "limit_usd": null,
+          "spent_usd": 0.001,
+          "amount_usd": 0.001,
+          "known_subtotal_usd": 0.001,
+          "remaining_usd": null,
+          "known": true,
+          "pricing_available": true,
+          "basis": "hutch_computed",
+          "priced_tokens": 10,
+          "unpriced_tokens": 0,
+          "cost_records": 1,
+          "unpriced_records": 0
+        }
+      }
+    }
+  },
+  {
+    "schema": "Digest",
+    "value": {
+      "digest_id": "digest:2026-12-17T15:00:00Z",
+      "scheduled_for": "2026-12-17T15:00:00Z",
+      "scheduled_for_local": "2026-12-17T07:00:00",
+      "timezone": "America/Vancouver",
+      "generated_at": "2026-12-17T15:00:01Z",
+      "skipped_occurrences": 0,
+      "window_start": "2026-12-16T15:00:00Z",
+      "window_end": "2026-12-17T15:00:00Z",
+      "runs": [
+        {
+          "run_id": "run-alpha",
+          "bot_id": "alpha",
+          "prompt": "summarise",
+          "origin": "schedule:alpha",
+          "state": "completed",
+          "stop_reason": "end_turn",
+          "started_at": "2026-12-17T06:00:00Z",
+          "ended_at": "2026-12-17T06:05:00Z",
+          "content": "done",
+          "tool_calls": [],
+          "spent": {
+            "known": true,
+            "amount_usd": 0.001,
+            "basis": "hutch_computed",
+            "priced_tokens": 120,
+            "unpriced_tokens": 0,
+            "pricing_available": true,
+            "ticks": 1
+          },
+          "records": [
+            1,
+            2
+          ]
+        }
+      ],
+      "spend": {
+        "known": true,
+        "amount_usd": 0.001,
+        "basis": "hutch_computed",
+        "priced_tokens": 120,
+        "unpriced_tokens": 0,
+        "pricing_available": true,
+        "unknown_runs": []
+      },
+      "parked": [],
+      "failed_or_interrupted": [],
+      "records": [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "schema": "Brief",
+    "value": {
+      "brief_id": "brief:2026-12-17T15:00:00Z",
+      "kind": "morning_brief",
+      "scheduled_for": "2026-12-17T15:00:00Z",
+      "scheduled_for_local": "2026-12-17T07:00:00",
+      "timezone": "America/Vancouver",
+      "prepared_at": "2026-12-17T15:00:01Z",
+      "window_start": "2026-12-16T15:00:00Z",
+      "window_end": "2026-12-17T15:00:00Z",
+      "skipped_occurrences": 0,
+      "no_changes": true,
+      "summary": "No changes overnight.",
+      "priorities": [],
+      "overnight_changes": [],
+      "waiting_approvals": [],
+      "standing_rules": {
+        "line_id": "standing-rule-audit:2026-12-17T15:00:00Z",
+        "kind": "standing_rule_audit",
+        "text": "Standing rules in the last 24 hours: 0 created, 0 used, 0 expired, 0 revoked.",
+        "counts": {
+          "created": 0,
+          "used": 0,
+          "expired": 0,
+          "revoked": 0
+        },
+        "source": {
+          "kind": "standing_rule",
+          "id": "standing-rules:2026-12-16T15:00:00Z..2026-12-17T15:00:00Z",
+          "rule_ids": [],
+          "records": [],
+          "window_start": "2026-12-16T15:00:00Z",
+          "window_end": "2026-12-17T15:00:00Z"
+        }
+      },
+      "approval_ids": [],
+      "records": []
+    }
+  },
+  {
+    "schema": "PrivateModelPreview",
+    "value": {
+      "model": "cloud-model",
+      "provider": "openrouter",
+      "provider_name": "OpenRouter",
+      "provider_kind": "openrouter",
+      "local": false,
+      "fully_private": false,
+      "warning": "This private chat sends your messages to OpenRouter. Hutch saves nothing, reads no memory and syncs nothing, but OpenRouter sees the conversation.",
+      "local_option": "A model on this computer is the only fully private option."
+    }
+  },
+  {
+    "schema": "SetupState",
+    "value": {
+      "setup_complete": true,
+      "provider": {
+        "connected": true,
+        "provider": "ollama",
+        "model": "tiny:latest",
+        "kind": "ollama",
+        "local": true,
+        "key_ref": null,
+        "key_present": null,
+        "connected_at": null,
+        "test_run_id": "run-setup-test"
+      },
+      "workspace": {
+        "path": "/tmp/workspace",
+        "exists": true
+      },
+      "default_workspace": {
+        "path": "/home/user/Hutch",
+        "exists": false
+      },
+      "bot": {
+        "id": "default",
+        "configured": true,
+        "name": "Hutch",
+        "face": "capsule",
+        "job_description": "Hutch main assistant",
+        "persona": "Plain language.",
+        "tools": [
+          "read",
+          "write"
+        ],
+        "workspace": "/tmp/workspace",
+        "schedule": {
+          "kind": "manual"
+        },
+        "triggers": [
+          {
+            "kind": "webhook",
+            "path": "/deploy"
+          }
+        ],
+        "memory": {
+          "shared_with": [
+            "alpha"
+          ]
+        },
+        "model": {
+          "sticky": true,
+          "provider": "openrouter",
+          "model": "deepseek-v4.1-flash",
+          "variant": null,
+          "zdr": null
+        }
+      },
+      "engine": {
+        "state": "running",
+        "word": "Running",
+        "detail": "engine is running",
+        "intended": "running",
+        "pid": 1234,
+        "failure": null,
+        "log_path": "/tmp/zeroclaw.log",
+        "restart_count": 0
+      }
+    }
+  },
+  {
+    "schema": "ConnectOutcome",
+    "value": {
+      "connected": false,
+      "running": true,
+      "provider": "ollama",
+      "model": null,
+      "kind": "ollama",
+      "local": true,
+      "key_ref": null,
+      "models": [
+        {
+          "id": "tiny:latest",
+          "context_length": 8000,
+          "state": null
+        }
+      ],
+      "test_run": null
+    }
+  },
+  {
+    "schema": "SubscriptionEntry",
+    "value": {
+      "id": "chatgpt",
+      "display_name": "ChatGPT",
+      "method": "oauth",
+      "available": true,
+      "plans": "ChatGPT plans that OpenAI makes eligible for use in other apps",
+      "reason": null,
+      "status": {
+        "signed_in": false,
+        "plan_usage": false,
+        "email": null,
+        "scopes": [],
+        "connected_at": null,
+        "refreshed_at": null,
+        "access_expires_at": null,
+        "client_registered": false,
+        "signed_out_at": null,
+        "signed_out_reason": null
+      }
+    }
+  },
+  {
+    "schema": "SubscriptionKeyConnect",
+    "value": {
+      "connected": true,
+      "provider": "opencode-go",
+      "key_ref": "keychain:hutch/opencode-go",
+      "model": "go-model",
+      "models": [
+        "go-model"
+      ],
+      "test_run": null
+    }
+  },
+  {
+    "schema": "PushDevice",
+    "value": {
+      "id": "dev-0123456789abcdef",
+      "platform": "android",
+      "registered_at": "2026-12-17T05:00:00Z",
+      "paired": true,
+      "name": "Kevin's A36",
+      "paired_at": "2026-12-17T05:00:00Z"
+    }
+  },
+  {
+    "schema": "PairingSession",
+    "value": {
+      "session_id": "0123456789abcdef",
+      "code": "ABCDEFGHJK",
+      "expires_at": "2026-12-17T05:02:00Z",
+      "qr": "hutch-pairing-v1|http://127.0.0.1:8787|0123456789abcdef|ABCDEFGHJK",
+      "qr_svg": null
+    }
+  },
+  {
+    "schema": "DiffArtifact",
+    "value": {
+      "artifact_kind": "coding_diff",
+      "artifact_id": "diff-run-v13-coding",
+      "run_id": "run-v13-coding",
+      "session_id": "sess-coding",
+      "bot_id": "coding-bot",
+      "chat_id": "chat-1",
+      "workspace": "/tmp/workspace",
+      "created_at": "2026-12-17T03:00:00Z",
+      "summary": "Fixed the bug.",
+      "files": [
+        {
+          "path": "/tmp/workspace/calculator.py",
+          "display_path": "calculator.py",
+          "change": "modified",
+          "inside_workspace": true,
+          "source": "session",
+          "old_sha256": "aa",
+          "new_sha256": "bb",
+          "added": 1,
+          "removed": 1,
+          "hunks": [
+            {
+              "old_start": 1,
+              "old_len": 1,
+              "new_start": 1,
+              "new_len": 1,
+              "lines": [
+                {
+                  "op": "context",
+                  "text": "def add(a, b):\n"
+                },
+                {
+                  "op": "remove",
+                  "text": "    return a - b\n"
+                },
+                {
+                  "op": "add",
+                  "text": "    return a + b\n"
+                }
+              ]
+            }
+          ],
+          "policy": {
+            "decision": "allow",
+            "reason_code": "allowed_by_allowlist",
+            "explanation": "inside workspace",
+            "decision_id": "decision-1",
+            "approval_id": null,
+            "final_state": "allowed"
+          },
+          "applied": true,
+          "error": null,
+          "command": null
+        }
+      ],
+      "patch": "--- a/calculator.py\n+++ b/calculator.py\n",
+      "blocked_commands": [],
+      "state": "applied"
+    }
+  },
+  {
+    "schema": "WebhookResult",
+    "value": {
+      "kind": "webhook",
+      "path": "/deploy",
+      "matched": 1,
+      "results": [
+        {
+          "kind": "trigger",
+          "subject": "alpha",
+          "status": "fired",
+          "detail": "run-v13-trigger",
+          "store_seq": 106
+        }
+      ]
+    }
+  },
+  {
+    "schema": "SkillSummary",
+    "value": {
+      "id": "notes",
+      "name": "Notes",
+      "description": null,
+      "path": "/tmp/skills/notes",
+      "digest": "abc123",
+      "web_search": false,
+      "declared_tools": [
+        "read"
+      ],
+      "scripts": [],
+      "gate": {
+        "passed": false,
+        "accepted_digest": null,
+        "accepted_at": null
+      }
+    }
+  },
+  {
+    "schema": "ChannelMessage",
+    "value": {
+      "channel": "telegram",
+      "conversation_key": "telegram:42:7",
+      "job_chat_id": "job-channel-1",
+      "title": "Summarise the inbox",
+      "message": "summarise today",
+      "message_id": "tg-1",
+      "sender": "42",
+      "action": "start",
+      "target": {
+        "chat_id": "4200",
+        "message_id": "tg-1",
+        "subject": null,
+        "references": []
+      }
+    }
+  }
+]

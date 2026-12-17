@@ -37,17 +37,34 @@ v1.1 file):
 `policy_reason` and `decision_id`, and one legacy-shaped approval omitting both
 optional fields with the `null` default, proving the additive C1 field rule.
 
-The checker validates both `v1.1-records.jsonl` and `v1.2-records.jsonl`
-against C3 (and nested C2 `PolicyDecision` payloads), and validates the C1
-Approval records against the C1 component schema.
+`v1.3-records.jsonl` adds the v1.3 C3 shapes (still alongside the unchanged v1.1
+and v1.2 files). It covers `memory.write` (proposed), `handoff`, `skill.gate`,
+`mcp.refusal`, `channel.message`, `schedule`, `trigger`, a produced `digest`
+with the public-run spend total, `brief`, `watcher`, a coding `diff.artifact`,
+a private cost-only `budget.tick` carrying `bot_id`, a redacted private
+`approval.requested`, a `policy.decision` whose C2 decision carries the
+`intent` fields, `approval.decided` with `intent_override`, both
+`context.condense` forms and a paired `pairing` event, plus a `routing.decision`
+carrying the optional `bot_id` and `key_ref` attribution fields.
+
+`v1.3-c1.json` is a set of C1 response records validated against their named
+C1 component schemas: `BotView`, `Approval` carrying `decided_by` and
+`intent_flag`, `HousekeepingRoutes`, `SpendRollup`, `Digest`, `Brief`,
+`PrivateModelPreview`, `SetupState`, `ConnectOutcome`, `SubscriptionEntry`,
+`SubscriptionKeyConnect`, `PushDevice`, `PairingSession`, `DiffArtifact`,
+`WebhookResult`, `SkillSummary` and `ChannelMessage`.
+
+The checker validates the v1.1, v1.2 and v1.3 JSONL records against C3 (and
+nested C2 `PolicyDecision` payloads), validates the v1.2 and v1.3 C1 records
+against the C1 component schemas, and meta-validates C1-C4.
 
 Run the checker from a temporary venv:
 
 ```sh
-python3 -m venv /tmp/hutch-contract-v1.2
-/tmp/hutch-contract-v1.2/bin/pip install jsonschema PyYAML openapi-spec-validator
-/tmp/hutch-contract-v1.2/bin/python scripts/check_contracts.py
+python3 -m venv /tmp/hutch-contract-v1.3
+/tmp/hutch-contract-v1.3/bin/pip install jsonschema PyYAML openapi-spec-validator
+/tmp/hutch-contract-v1.3/bin/python scripts/check_contracts.py
 ```
 
-The checker is slice evidence. It is not wired into `scripts/check.sh`; see the
-amendment PR for why.
+The checker is slice evidence. It is not wired into `scripts/check.sh`; the
+v1.3 amendment PR restates why (the repo gate declares no Python packages).
