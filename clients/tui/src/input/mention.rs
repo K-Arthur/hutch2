@@ -53,7 +53,12 @@ impl App {
         {
             return None;
         }
-        let text = self.composer.as_str();
+        let cursor = if self.composer_seen_len == self.composer.len() {
+            self.composer_cursor_clamped()
+        } else {
+            self.composer.len()
+        };
+        let text = &self.composer[..cursor];
         if text.starts_with('/') && !text.contains(' ') && !text.contains('\n') {
             let needle = text.to_ascii_lowercase();
             let commands: Vec<_> = SLASH_COMMANDS
@@ -161,13 +166,22 @@ impl App {
                 self.work.t6.mention_selected = 0;
             }
             MentionKind::Bot => {
-                let name = &state.bots[idx].name;
-                if let Some(at_pos) = self.composer.rfind('@') {
-                    self.composer.truncate(at_pos);
-                    self.composer.push('@');
-                    self.composer.push_str(name);
-                    self.composer.push(' ');
-                    self.composer_cursor = self.composer.len();
+                let name = state.bots[idx].name.clone();
+                let cursor = if self.composer_seen_len == self.composer.len() {
+                    self.composer_cursor_clamped()
+                } else {
+                    self.composer.len()
+                };
+                if let Some(at_pos) = self.composer[..cursor].rfind('@') {
+                    let suffix = self.composer[cursor..].to_string();
+                    let mut next = self.composer[..at_pos].to_string();
+                    next.push('@');
+                    next.push_str(&name);
+                    next.push(' ');
+                    let new_cursor = next.len();
+                    next.push_str(&suffix);
+                    self.set_composer(next);
+                    self.composer_cursor = new_cursor;
                     self.composer_seen_len = self.composer.len();
                 }
                 self.work.t6.mention_selected = 0;
