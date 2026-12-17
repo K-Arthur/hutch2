@@ -91,7 +91,7 @@ pub(super) fn append_unmapped_locked(
     let run_seq = next_run_seq(inner, run_id, None)?;
     let store_seq = inner.seq + 1;
     let record = Json::object(vec![
-        ("schema_version", Json::string("1.2.0")),
+        ("schema_version", Json::string("1.3.0")),
         ("store_seq", Json::from(store_seq)),
         ("run_id", Json::string(run_id)),
         ("run_seq", Json::from(run_seq)),
@@ -121,7 +121,7 @@ pub(super) fn append_session_unmapped_locked(
     }
     let store_seq = inner.seq + 1;
     let record = Json::object(vec![
-        ("schema_version", Json::string("1.2.0")),
+        ("schema_version", Json::string("1.3.0")),
         ("store_seq", Json::from(store_seq)),
         ("session_id", Json::string(session_id)),
         ("record_kind", Json::string("unmapped")),

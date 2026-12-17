@@ -6,6 +6,7 @@ mod shape;
 mod standing;
 #[cfg(test)]
 mod tests;
+mod v1_3;
 
 use money::{validate_cost_record, validate_cost_summary, validate_money, validate_receipt};
 use shape::{
@@ -32,6 +33,8 @@ const EVENT_TYPES: &[&str] = &[
     "routing.fallback",
     "routing.fallback_served",
     "cache.measurement",
+    "context.condense",
+    "pairing",
 ];
 
 pub fn validate_event(event: &Json) -> Result<(), String> {
@@ -67,11 +70,16 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
         "routing.fallback" => routing::validate_fallback(payload),
         "routing.fallback_served" => routing::validate_fallback_served(payload),
         "cache.measurement" => routing::validate_cache_measurement(payload),
+        "context.condense" => v1_3::validate_context_condense(payload),
+        "pairing" => v1_3::validate_pairing(payload),
         _ => Err("event has no known type".to_string()),
     }
 }
 
 fn validate_event_scope(event: &Json, event_type: &str) -> Result<(), String> {
+    if event_type == "pairing" {
+        return validate_pairing_scope(event);
+    }
     if event_type == "standing_rule" {
         let has_run = event.get("run_id").is_some();
         let has_seq = event.get("run_seq").is_some();
@@ -95,11 +103,23 @@ fn validate_event_scope(event: &Json, event_type: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_pairing_scope(event: &Json) -> Result<(), String> {
+    if event.get("run_id").is_some() || event.get("run_seq").is_some() {
+        return Err("pairing: run_id and run_seq are not used".to_string());
+    }
+    if let Some(session) = event.get("session_id")
+        && !matches!(session, Json::String(_) | Json::Null)
+    {
+        return Err("pairing: session_id must be a string or null".to_string());
+    }
+    Ok(())
+}
+
 fn require_schema_version(record: &Json, context: &str) -> Result<(), String> {
     match record.get("schema_version").and_then(Json::as_str) {
-        Some("1.0.0") | Some("1.1.0") | Some("1.2.0") => Ok(()),
+        Some("1.0.0") | Some("1.1.0") | Some("1.2.0") | Some("1.3.0") => Ok(()),
         Some(_) => Err(format!(
-            "{context}: schema_version must be 1.0.0, 1.1.0 or 1.2.0"
+            "{context}: schema_version must be 1.0.0, 1.1.0, 1.2.0 or 1.3.0"
         )),
         None => Err(format!("{context}: missing schema_version")),
     }

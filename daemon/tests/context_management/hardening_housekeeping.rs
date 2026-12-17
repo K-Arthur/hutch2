@@ -136,7 +136,7 @@ fn housekeeping_route_summary_matches_the_route_the_run_used() {
     let model = events
         .iter()
         .find_map(|record| {
-            let raw = record.get("raw")?;
+            let raw = record.get("payload")?;
             (raw.get("event").and_then(Json::as_str) == Some("context.condense"))
                 .then(|| raw.get("model_used").cloned())
                 .flatten()

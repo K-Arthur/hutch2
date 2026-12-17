@@ -9,7 +9,10 @@ use std::net::TcpStream;
 use std::sync::Arc;
 
 use crate::json::Json;
-use crate::push::{PAIRING_TTL_SECONDS, PairingError, qr_payload, qr_svg};
+use crate::push::{
+    PAIRING_TTL_SECONDS, PairingError, qr_payload, qr_svg, record_device_removed, record_paired,
+    record_session_created,
+};
 
 use super::super::problem::Problem;
 use super::{respond, respond_problem, supervisor};
@@ -26,26 +29,26 @@ pub(super) fn route(
     if parts.len() == 3 && parts[2] == "sessions" {
         return Some(match request.method.as_str() {
             "POST" => create_session(state, stream),
-            _ => method_not_allowed(stream, "POST"),
+            _ => super::push_request::method_not_allowed(stream, "POST"),
         });
     }
     if parts.len() == 3 && parts[2] == "complete" {
         return Some(match request.method.as_str() {
             "POST" => complete_pairing(state, request, stream),
-            _ => method_not_allowed(stream, "POST"),
+            _ => super::push_request::method_not_allowed(stream, "POST"),
         });
     }
     if parts.len() == 3 && parts[2] == "devices" {
         return Some(match request.method.as_str() {
             "GET" => list_paired(state, stream),
-            _ => method_not_allowed(stream, "GET"),
+            _ => super::push_request::method_not_allowed(stream, "GET"),
         });
     }
     if parts.len() == 4 && parts[2] == "devices" {
         let device_id = parts[3];
         return Some(match request.method.as_str() {
             "DELETE" => remove_paired(state, device_id, stream),
-            _ => method_not_allowed(stream, "DELETE"),
+            _ => super::push_request::method_not_allowed(stream, "DELETE"),
         });
     }
     None
@@ -59,11 +62,34 @@ fn create_session(
         Ok(view) => view,
         Err(error) => return respond_pairing_error(stream, error),
     };
+    if let Err(problem) = record_pairing(state, |store| {
+        record_session_created(store, &view.session_id, &view.expires_at)
+    }) {
+        respond_problem(stream, 503, problem);
+        return Ok(());
+    }
     let base_url = format!("http://127.0.0.1:{}", state.port);
     let qr = qr_payload(&base_url, &view);
     let svg = qr_svg(&qr);
     respond(stream, 201, &view.to_json(&qr, svg.as_deref()));
     Ok(())
+}
+
+fn record_pairing(
+    state: &Arc<crate::channel::ChannelState>,
+    write: impl FnOnce(&crate::store::Store) -> Result<(), crate::store::StoreError>,
+) -> Result<(), Problem> {
+    let store = {
+        let supervisor =
+            supervisor(state).map_err(|message| Problem::new("transcript_unavailable", message))?;
+        supervisor.store()
+    };
+    write(&store).map_err(|error| {
+        Problem::new(
+            "transcript_unavailable",
+            format!("cannot record pairing event: {error}"),
+        )
+    })
 }
 
 struct PairingRequest {
@@ -106,8 +132,17 @@ fn complete_pairing(
             return Ok(());
         }
     };
-    let paired_at = view.paired_at.clone().unwrap_or_default();
-    eprintln!("hutch pairing: device {} paired at {}", view.id, paired_at);
+    let paired_at = view
+        .paired_at
+        .clone()
+        .unwrap_or_else(crate::time::now_rfc3339);
+    let device_name = view.device_name.as_deref().unwrap_or(&parsed.device_name);
+    if let Err(problem) = record_pairing(state, |store| {
+        record_paired(store, &view.id, &view.platform, device_name, &paired_at)
+    }) {
+        respond_problem(stream, 503, problem);
+        return Ok(());
+    }
     respond(stream, 200, &view.to_json());
     Ok(())
 }
@@ -125,7 +160,7 @@ fn list_paired(
             let values = devices.iter().map(|device| device.to_json()).collect();
             respond(stream, 200, &Json::Array(values));
         }
-        Err(error) => respond_device_error(stream, error),
+        Err(error) => super::push_request::respond_device_error(stream, error),
     }
     Ok(())
 }
@@ -141,7 +176,12 @@ fn remove_paired(
     };
     match push.remove_device(device_id) {
         Ok(true) => {
-            eprintln!("hutch pairing: device {device_id} removed");
+            if let Err(problem) =
+                record_pairing(state, |store| record_device_removed(store, device_id))
+            {
+                respond_problem(stream, 503, problem);
+                return Ok(());
+            }
             respond(
                 stream,
                 200,
@@ -206,12 +246,4 @@ fn respond_pairing_error(stream: &mut TcpStream, error: PairingError) -> Result<
         Problem::new(error.code(), error.message()),
     );
     Ok(())
-}
-
-fn respond_device_error(stream: &mut TcpStream, error: crate::push::DeviceError) {
-    super::push_request::respond_device_error(stream, error);
-}
-
-fn method_not_allowed(stream: &mut TcpStream, allowed: &str) -> Result<(), String> {
-    super::push_request::method_not_allowed(stream, allowed)
 }

@@ -308,3 +308,58 @@ fn run_state_tracks_approvals_and_events_in_sequence() {
     assert!(seqs.windows(2).all(|pair| pair[0] < pair[1]));
     assert_eq!(detail.next_cursor, None);
 }
+
+#[test]
+fn run_detail_projects_the_channel_origin_shape() {
+    let dir = TestDir::new("run-origin");
+    let store = store(&dir);
+    store
+        .start_run_from(
+            RunStart {
+                run_id: "run-channel".to_string(),
+                session_id: Some("session-channel".to_string()),
+                prompt: "summarise the inbox".to_string(),
+                bot_id: "hutch".to_string(),
+                backend: "zeroclaw".to_string(),
+                provider: "provider".to_string(),
+                model: "model".to_string(),
+                routing_chain: vec![],
+                routing_index: 0,
+                turn: 1,
+                occurred_at: "2026-12-17T00:00:00Z".to_string(),
+            },
+            "channel:telegram",
+        )
+        .expect("start channel run");
+    store
+        .append_unmapped(
+            "run-channel",
+            "hutch:channel",
+            "channel message",
+            Json::object(vec![
+                ("channel", Json::string("telegram")),
+                ("job_chat_id", Json::string("job-channel-1")),
+                ("message", Json::string("summarise the inbox")),
+            ]),
+        )
+        .expect("channel message");
+    let detail = store.run("run-channel").expect("detail").expect("run");
+    let json = detail.to_json();
+    let origin = json
+        .get("run")
+        .and_then(|run| run.get("origin"))
+        .expect("run origin");
+    assert_eq!(
+        origin.get("ref").and_then(Json::as_str),
+        Some("channel:telegram")
+    );
+    assert_eq!(origin.get("kind").and_then(Json::as_str), Some("channel"));
+    assert_eq!(
+        origin.get("channel").and_then(Json::as_str),
+        Some("telegram")
+    );
+    assert_eq!(
+        origin.get("job_chat_id").and_then(Json::as_str),
+        Some("job-channel-1")
+    );
+}

@@ -55,6 +55,10 @@ fn detail_json(detail: &RunDetail) -> Json {
             ),
         ),
         ("next_cursor", Json::from(detail.next_cursor)),
+        (
+            "context_accounting",
+            crate::store::context_accounting_json(detail.context_accounting.as_ref()),
+        ),
     ])
 }
 
