@@ -47,6 +47,16 @@ pub fn render_compact(
     1
 }
 
+pub fn height_for(app: &App, width: usize, compact_layout: bool) -> usize {
+    if width < 20 {
+        return 0;
+    }
+    if compact_layout || app.compact_density() {
+        return 1;
+    }
+    header_lines(app, width).len() + 2
+}
+
 pub fn render(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, width: usize) -> usize {
     if width < 16 {
         return 0;

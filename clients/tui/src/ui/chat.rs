@@ -3,11 +3,129 @@ use crate::cell::{CellBuffer, Style, draw_line, push_span};
 use crate::glyphs::{run_glyph, run_word};
 use crate::theme::Role;
 use crate::ui::chrome::render_status;
-use crate::ui::components::{composer_height, draw_composer, draw_hints, draw_notice, fit_line};
+use crate::ui::components::{draw_hints, draw_notice, fit_line};
+use crate::ui::composer::{composer_height, composer_max_lines, draw_composer};
 use crate::ui::conversation;
+use crate::ui::edge_cases;
 use crate::ui::handoff;
+use crate::ui::mention;
+use crate::ui::session_tabs;
 use crate::ui::sidebar::render_sidebar;
 use crate::ui::transcript::render_transcript;
+
+pub struct ChatGeometry {
+    pub compact: bool,
+    pub main_w: usize,
+    pub content_x: usize,
+    pub content_w: usize,
+    pub tab_h: usize,
+    pub composer_y: usize,
+    pub composer_h: usize,
+    pub composer_max_lines: usize,
+    pub notice_y: usize,
+    pub mention_y: usize,
+    pub mention_h: usize,
+    pub indicator_y: usize,
+    pub indicator_h: usize,
+    pub transcript_y: usize,
+    pub transcript_h: usize,
+}
+
+pub fn chat_geometry(app: &App, width: usize, height: usize) -> ChatGeometry {
+    let compact = width < 100 || height < 30;
+    let sidebar_w = if !compact && app.sidebar_visible {
+        30.min(width / 2)
+    } else {
+        0
+    };
+    let main_w = width.saturating_sub(sidebar_w);
+    let content_x = sidebar_w + 2;
+    let content_w = main_w.saturating_sub(4);
+    let max_lines = composer_max_lines(app, height);
+    let composer_h = composer_height(app, main_w.saturating_sub(4), max_lines);
+    let composer_y = height.saturating_sub(1 + composer_h).max(1);
+    let mention_h = mention::mention_height(app);
+    let notice_h = usize::from(app.notice.is_some());
+    let notice_y = composer_y.saturating_sub(1);
+    let mention_y = composer_y.saturating_sub(notice_h + mention_h);
+    let indicator_h = usize::from(app.active_run().is_some() || app.sending);
+    let indicator_y = mention_y.saturating_sub(indicator_h);
+    let tab_h = session_tabs::strip_height(app, content_w);
+    let transcript_y = transcript_top(app, compact, content_w, tab_h, indicator_y);
+    cx_geometry(ChatGeometryParts {
+        compact,
+        main_w,
+        content_x,
+        content_w,
+        tab_h,
+        composer_y,
+        composer_h,
+        composer_max_lines: max_lines,
+        notice_y,
+        mention_y,
+        mention_h,
+        indicator_y,
+        indicator_h,
+        transcript_y,
+        transcript_h: indicator_y.saturating_sub(transcript_y),
+    })
+}
+
+struct ChatGeometryParts {
+    compact: bool,
+    main_w: usize,
+    content_x: usize,
+    content_w: usize,
+    tab_h: usize,
+    composer_y: usize,
+    composer_h: usize,
+    composer_max_lines: usize,
+    notice_y: usize,
+    mention_y: usize,
+    mention_h: usize,
+    indicator_y: usize,
+    indicator_h: usize,
+    transcript_y: usize,
+    transcript_h: usize,
+}
+
+fn cx_geometry(parts: ChatGeometryParts) -> ChatGeometry {
+    ChatGeometry {
+        compact: parts.compact,
+        main_w: parts.main_w,
+        content_x: parts.content_x,
+        content_w: parts.content_w,
+        tab_h: parts.tab_h,
+        composer_y: parts.composer_y,
+        composer_h: parts.composer_h,
+        composer_max_lines: parts.composer_max_lines,
+        notice_y: parts.notice_y,
+        mention_y: parts.mention_y,
+        mention_h: parts.mention_h,
+        indicator_y: parts.indicator_y,
+        indicator_h: parts.indicator_h,
+        transcript_y: parts.transcript_y,
+        transcript_h: parts.transcript_h,
+    }
+}
+
+fn transcript_top(
+    app: &App,
+    compact: bool,
+    content_w: usize,
+    tab_h: usize,
+    indicator_y: usize,
+) -> usize {
+    let mut y = 1 + tab_h + conversation::height_for(app, content_w, compact);
+    if let Some(card) = app.current_chat_handoff() {
+        y += handoff::card_height(app, content_w, &card);
+    }
+    let edge_h = edge_cases::banner_height(app, content_w);
+    if edge_h > 0 && indicator_y.saturating_sub(y) >= edge_h + 2 {
+        y += edge_h;
+    }
+    y
+}
 
 pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if width < 20 || height < 6 {
@@ -20,46 +138,27 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if sidebar_w > 0 {
         render_sidebar(buffer, app, 0, 1, sidebar_w, height - 1);
     }
-    let main_x = sidebar_w;
     let main_w = width.saturating_sub(sidebar_w);
     if main_w < 8 {
         return;
     }
-    render_main(buffer, app, main_x, main_w, height, compact);
+    let geometry = chat_geometry(app, width, height);
+    render_main(buffer, app, &geometry, height);
 }
 
-fn render_main(
-    buffer: &mut CellBuffer,
-    app: &App,
-    main_x: usize,
-    main_w: usize,
-    height: usize,
-    compact_layout: bool,
-) {
-    let composer_w = main_w.saturating_sub(4);
-    let composer_h = composer_height(app, composer_w);
-    let composer_y = height.saturating_sub(1 + composer_h);
-    let notice_h = usize::from(app.notice.is_some());
-    let mention_h = crate::ui::mention::mention_height(app);
-    let indicator_h = if app.active_run().is_some() || app.sending {
-        1
-    } else {
-        0
-    };
-    let notice_y = composer_y.saturating_sub(1);
-    let avail_bottom = composer_y.saturating_sub(notice_h);
-    let mention_y = avail_bottom.saturating_sub(mention_h);
-    let indicator_y = mention_y.saturating_sub(indicator_h);
-    let content_x = main_x + 2;
-    let content_w = main_w.saturating_sub(4);
-    let mut y = render_header(buffer, app, content_x, content_w, compact_layout);
-    let avail_after_header = indicator_y.saturating_sub(y);
-    let edge_h = crate::ui::edge_cases::banner_height(app, content_w);
-    if edge_h > 0 && avail_after_header >= edge_h + 2 {
-        y += crate::ui::edge_cases::render(buffer, app, content_x, y, content_w);
+fn render_main(buffer: &mut CellBuffer, app: &App, geometry: &ChatGeometry, height: usize) {
+    let mut y = 1usize;
+    if geometry.tab_h > 0 {
+        y += session_tabs::render(buffer, app, geometry.content_x, y, geometry.content_w);
     }
-    let transcript_h = indicator_y.saturating_sub(y);
-    if content_w > 0 && transcript_h > 0 {
+    y += render_header(buffer, app, geometry, y);
+    let avail_after_header = geometry.indicator_y.saturating_sub(y);
+    let edge_h = edge_cases::banner_height(app, geometry.content_w);
+    if edge_h > 0 && avail_after_header >= edge_h + 2 {
+        y += edge_cases::render(buffer, app, geometry.content_x, y, geometry.content_w);
+    }
+    let transcript_h = geometry.indicator_y.saturating_sub(y);
+    if geometry.content_w > 0 && transcript_h > 0 {
         let items = app.timeline();
         let compact_density = app.compact_density();
         render_transcript(
@@ -67,48 +166,84 @@ fn render_main(
             app,
             &items,
             compact_density,
-            content_x,
+            geometry.content_x,
             y,
-            content_w,
+            geometry.content_w,
             transcript_h,
         );
     }
-    if indicator_h > 0 {
-        render_indicator(buffer, app, content_x, indicator_y, content_w);
+    render_bottom_panels(buffer, app, geometry, height);
+}
+
+fn render_bottom_panels(
+    buffer: &mut CellBuffer,
+    app: &App,
+    geometry: &ChatGeometry,
+    height: usize,
+) {
+    if geometry.indicator_h > 0 {
+        render_indicator(
+            buffer,
+            app,
+            geometry.content_x,
+            geometry.indicator_y,
+            geometry.content_w,
+        );
     }
-    if mention_h > 0 && mention_y < height {
-        crate::ui::mention::render(buffer, app, content_x, mention_y, content_w, mention_h);
+    if geometry.mention_h > 0 && geometry.mention_y < height {
+        mention::render(
+            buffer,
+            app,
+            geometry.content_x,
+            geometry.mention_y,
+            geometry.content_w,
+            geometry.mention_h,
+        );
     }
-    if notice_h > 0 && notice_y < height {
-        draw_notice(buffer, app, content_x, notice_y, content_w);
+    if geometry.notice_y < height {
+        draw_notice(
+            buffer,
+            app,
+            geometry.content_x,
+            geometry.notice_y,
+            geometry.content_w,
+        );
     }
-    let composer_x = main_x + 2;
-    if composer_y + composer_h <= height && composer_w > 0 {
-        draw_composer(buffer, app, composer_x, composer_y, composer_w, app.unicode);
+    if geometry.composer_y + geometry.composer_h <= height && geometry.content_w > 0 {
+        draw_composer(
+            buffer,
+            app,
+            geometry.content_x,
+            geometry.composer_y,
+            geometry.content_w,
+            app.unicode,
+            geometry.composer_max_lines,
+        );
     }
 }
 
 fn render_header(
     buffer: &mut CellBuffer,
     app: &App,
-    content_x: usize,
-    content_w: usize,
-    compact_layout: bool,
+    geometry: &ChatGeometry,
+    mut y: usize,
 ) -> usize {
-    let mut y = 1usize;
+    let start = y;
+    let content_w = geometry.content_w;
     if content_w < 20 {
-        return y;
+        return 0;
     }
-    let compact = compact_layout || app.compact_density();
+    let compact = geometry.compact || app.compact_density();
     y += if compact {
-        conversation::render_compact(buffer, app, content_x, y, content_w)
+        conversation::render_compact(buffer, app, geometry.content_x, y, content_w)
     } else {
-        conversation::render(buffer, app, content_x, y, content_w)
+        conversation::render(buffer, app, geometry.content_x, y, content_w)
     };
     if let Some(card) = app.current_chat_handoff() {
-        y += handoff::render_card(buffer, app, content_x, y, content_w, &card);
+        y += handoff::render_card(buffer, app, geometry.content_x, y, content_w, &card);
     }
-    y
+    let _ = start;
+    y - start
 }
 
 fn render_indicator(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, width: usize) {

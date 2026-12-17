@@ -13,12 +13,10 @@ impl App {
         }
         self.flush_stream_before(&event);
         self.dispatch(event);
-        if self.focus == Focus::Stream && self.screen == Screen::Chat {
+        if self.screen == Screen::Chat {
+            self.mark_active_tab_seen();
             let items = self.timeline();
-            if let Some(cur) = self.stream_focus {
-                let last = items.len().saturating_sub(1);
-                self.work.t6.stream_new_below = last.saturating_sub(cur);
-            }
+            crate::input::stream_nav::update_new_below(self, &items);
         }
         self.maybe_send_queued();
         self.dirty = true;
@@ -110,6 +108,8 @@ impl App {
                 };
                 self.screen = Screen::Chat;
                 self.focus = Focus::Composer;
+                let active_chat = self.active_chat_id.clone();
+                self.remember_tab(&active_chat);
                 if let Some(tx) = &self.worker_tx {
                     let _ = tx.send(WorkerCommand::Subscribe {
                         run_id: run.id.clone(),
@@ -120,7 +120,7 @@ impl App {
             Err(problem) => {
                 let prompt = self.awaiting_run.take().unwrap_or_default();
                 if !prompt.is_empty() && self.composer.is_empty() {
-                    self.composer = prompt;
+                    self.set_composer(prompt);
                 }
                 self.set_notice(format!("send failed: {}", problem.text()));
             }

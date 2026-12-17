@@ -100,6 +100,7 @@ fn prepare(
         prefetch(connected, &mut app);
     }
     app.load_theme_preference();
+    app.load_tabs_preference();
     app.choose_initial_screen();
     if let Some(connected) = &client {
         let worker_tx = worker::spawn_worker(connected.clone(), input_tx);

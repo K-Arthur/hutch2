@@ -61,7 +61,9 @@ pub fn push_center_status(center: &mut Line, app: &App, run_id: Option<&str>) {
             Style::new().fg(Role::Secondary).bg(Role::Panel),
         );
     }
-    if app.screen == Screen::Chat && app.focus == Focus::Stream && app.work.t6.stream_new_below > 0
+    if app.screen == Screen::Chat
+        && (app.focus == Focus::Stream || app.stream_focus.is_some())
+        && app.work.t6.stream_new_below > 0
     {
         let arrow = if app.unicode { "↓" } else { "v" };
         push_span(

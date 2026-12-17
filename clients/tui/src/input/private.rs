@@ -13,8 +13,13 @@ impl App {
             self.insert_newline();
             return;
         }
+        if self.handle_composer_edit_key(&key, ctrl, alt) {
+            return;
+        }
         match key.code {
             KeyCode::Esc => self.close_private_chat(),
+            KeyCode::PageUp => self.scroll_transcript_from_composer(-5, true),
+            KeyCode::PageDown => self.scroll_transcript_from_composer(5, true),
             KeyCode::Enter => {
                 if shift {
                     self.insert_newline();
@@ -25,7 +30,7 @@ impl App {
             }
             KeyCode::Char(ch) if !ctrl && !alt => self.insert_char(ch),
             KeyCode::Backspace => {
-                self.composer.pop();
+                self.composer_backspace();
             }
             KeyCode::Tab => {
                 let items = self.private_timeline();
@@ -44,6 +49,7 @@ impl App {
         if key.code == KeyCode::Esc || key.code == KeyCode::Tab {
             self.focus = Focus::Composer;
             self.private.stream_focus = None;
+            self.work.t6.private_inner_scroll = 0;
             return;
         }
         if len == 0 {
@@ -88,26 +94,32 @@ impl App {
     ) {
         match key.code {
             KeyCode::Char('j') | KeyCode::Down => {
-                self.private.stream_focus =
-                    Some(super::stream_nav::step(self, items, current, 1, true));
+                self.private.stream_focus = Some(super::stream_nav::step_or_scroll(
+                    self, items, current, 1, true,
+                ));
             }
             KeyCode::Char('k') | KeyCode::Up => {
-                self.private.stream_focus =
-                    Some(super::stream_nav::step(self, items, current, -1, true));
+                self.private.stream_focus = Some(super::stream_nav::step_or_scroll(
+                    self, items, current, -1, true,
+                ));
             }
             KeyCode::Char('g') | KeyCode::End => {
                 self.private.stream_focus = Some(super::stream_nav::edge(self, items, true, true));
+                self.work.t6.private_inner_scroll = 0;
             }
             KeyCode::Char('G') | KeyCode::Home => {
                 self.private.stream_focus = Some(super::stream_nav::edge(self, items, false, true));
+                self.work.t6.private_inner_scroll = 0;
             }
             KeyCode::PageUp => {
                 self.private.stream_focus =
                     Some(super::stream_nav::step(self, items, current, -5, true));
+                self.work.t6.private_inner_scroll = 0;
             }
             KeyCode::PageDown => {
                 self.private.stream_focus =
                     Some(super::stream_nav::step(self, items, current, 5, true));
+                self.work.t6.private_inner_scroll = 0;
             }
             KeyCode::Char('x') | KeyCode::Enter | KeyCode::Char('o') => {
                 super::stream_nav::toggle(self, items, current, true);

@@ -209,7 +209,7 @@ fn render_compact_status(buffer: &mut CellBuffer, app: &App, width: usize) {
         Style::new().fg(state_role).bg(Role::Panel).bold(),
     );
     if app.screen == Screen::Chat
-        && app.focus == crate::app::Focus::Stream
+        && (app.focus == crate::app::Focus::Stream || app.stream_focus.is_some())
         && app.work.t6.stream_new_below > 0
     {
         push_span(

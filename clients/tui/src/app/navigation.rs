@@ -71,6 +71,8 @@ impl App {
         self.focus = Focus::Composer;
         let latest = runs_in_chat(&chat, &self.runs).into_iter().next().cloned();
         self.apply_chat_latest(latest);
+        self.remember_tab(&chat.id);
+        self.mark_active_tab_seen();
         self.refresh_chats();
         self.dirty = true;
     }
@@ -134,7 +136,7 @@ impl App {
         self.stream_error = None;
         self.cancel_requested = false;
         self.queue = None;
-        self.composer.clear();
+        self.composer_clear();
         self.history_index = None;
         match run {
             Some(run) => self.load_chat_run(run),

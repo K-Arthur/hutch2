@@ -1,14 +1,10 @@
 use crate::app::{App, Focus};
 use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span, wrap_spans};
 use crate::glyphs::daemon_glyph;
-use crate::logo::{
-    draw_logo, draw_wordmark_only, logo_height, logo_width, wordmark_height, wordmark_width,
-};
+use crate::logo::{draw_logo, draw_wordmark_only};
 use crate::theme::Role;
-use crate::ui::components::{
-    centered_x, composer_height, draw_action_button, draw_composer, draw_hints, draw_notice,
-    fit_line,
-};
+use crate::ui::components::{centered_x, draw_action_button, draw_hints, draw_notice, fit_line};
+use crate::ui::composer::draw_composer;
 
 const HINTS: [(&str, &str); 4] = [
     ("ctrl+k", "commands"),
@@ -18,27 +14,22 @@ const HINTS: [(&str, &str); 4] = [
 ];
 const HINT_GAP: usize = 2;
 
-struct StartLayout {
-    status_max: usize,
-    status_lines: Vec<Line>,
-    use_wordmark: bool,
-    logo_w: usize,
-    logo_h: usize,
-    show_action: bool,
-    notice_h: usize,
-    composer_w: usize,
-    composer_h: usize,
-    top: usize,
-    hints_total: usize,
-}
+mod layout;
+pub(crate) use layout::composer_bounds;
+use layout::{StartLayout, compute_layout};
 
 pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if width < 20 || height < 8 {
         return;
     }
     let layout = compute_layout(app, width, height);
+    draw_intro(buffer, app, width, &layout);
+    draw_composer_block(buffer, app, width, &layout);
+}
+
+fn draw_intro(buffer: &mut CellBuffer, app: &App, width: usize, layout: &StartLayout) {
     let mut y = layout.top;
-    draw_logo_at(buffer, app, width, y, &layout);
+    draw_logo_at(buffer, app, width, y, layout);
     y += layout.logo_h + 1;
     let mut tagline = Line::new();
     push_span(
@@ -61,22 +52,32 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         y += 1;
         let notice_x = (width.saturating_sub(layout.status_max)) / 2;
         draw_notice(buffer, app, notice_x, y, layout.status_max);
-        y += 1;
     }
-    y += 1;
+}
+
+fn draw_composer_block(buffer: &mut CellBuffer, app: &App, width: usize, layout: &StartLayout) {
+    let mut y = layout.composer_y;
     let composer_x = centered_x(width, layout.composer_w);
     let mention_h = crate::ui::mention::mention_height(app);
-    if mention_h > 0 && y > mention_h {
+    if mention_h > 0 && y > 0 {
         crate::ui::mention::render(
             buffer,
             app,
             composer_x,
-            y - mention_h,
+            y.saturating_sub(mention_h),
             layout.composer_w,
-            mention_h,
+            mention_h.min(y),
         );
     }
-    draw_composer(buffer, app, composer_x, y, layout.composer_w, app.unicode);
+    draw_composer(
+        buffer,
+        app,
+        composer_x,
+        y,
+        layout.composer_w,
+        app.unicode,
+        layout.composer_max_lines,
+    );
     y += layout.composer_h + 1;
     let hint_w = layout.hints_total.min(width.saturating_sub(2));
     draw_hints(
@@ -88,65 +89,6 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         HINT_GAP,
         false,
     );
-}
-
-fn compute_layout(app: &App, width: usize, height: usize) -> StartLayout {
-    let compact = width < 100 || height < 30;
-    let status_max =
-        width
-            .saturating_sub(4)
-            .min(if compact { width.saturating_sub(4) } else { 88 });
-    let status_lines = build_status_lines(app, status_max, compact);
-    let use_wordmark = compact;
-    let logo_w = if use_wordmark {
-        wordmark_width(app.unicode)
-    } else {
-        logo_width(app.unicode)
-    };
-    let logo_h = if use_wordmark {
-        wordmark_height(app.unicode)
-    } else {
-        logo_height(app.unicode)
-    };
-    let show_action = app
-        .status
-        .as_ref()
-        .is_some_and(|status| status.needs_start())
-        || app.daemon_starting;
-    let notice_h = usize::from(app.notice.is_some());
-    let composer_w = if compact {
-        width.saturating_sub(4)
-    } else {
-        (width * 72 / 100).max(60).min(width.saturating_sub(4))
-    };
-    let composer_h = composer_height(app, composer_w);
-    let hints_total = hints_width(&HINTS, HINT_GAP);
-    let mut total = logo_h + 3 + status_lines.len();
-    if show_action {
-        total += 2;
-    }
-    if notice_h == 1 {
-        total += 2;
-    }
-    total += 1 + composer_h + 2;
-    let top = if total < height {
-        (height - total) / 2
-    } else {
-        0
-    };
-    StartLayout {
-        status_max,
-        status_lines,
-        use_wordmark,
-        logo_w,
-        logo_h,
-        show_action,
-        notice_h,
-        composer_w,
-        composer_h,
-        top,
-        hints_total,
-    }
 }
 
 fn hints_width(hints: &[(&str, &str)], gap: usize) -> usize {

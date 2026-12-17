@@ -39,6 +39,10 @@ pub enum PaletteAction {
     ToggleDensity,
     OpenFile(usize),
     PerformanceMode,
+    NextTab,
+    PreviousTab,
+    CloseTab,
+    ReopenTab,
 }
 
 mod bot_settings;
@@ -54,7 +58,7 @@ mod palette;
 mod pickers;
 mod private;
 mod screens;
-mod stream_nav;
+pub(crate) mod stream_nav;
 mod t5;
 
 pub use palette::palette_kind;
@@ -133,6 +137,9 @@ impl App {
     }
 
     fn global_key(&mut self, key: KeyEvent, ctrl: bool, alt: bool, shift: bool) -> bool {
+        if self.global_tab_key(key, ctrl, alt, shift) {
+            return true;
+        }
         if ctrl && self.global_ctrl_key(key, shift) {
             return true;
         }
@@ -140,6 +147,37 @@ impl App {
             return true;
         }
         self.global_typed_key(key, ctrl, alt)
+    }
+
+    fn global_tab_key(&mut self, key: KeyEvent, ctrl: bool, alt: bool, shift: bool) -> bool {
+        if matches!(self.screen, Screen::FirstRun | Screen::PrivateChat) {
+            return false;
+        }
+        if ctrl && alt && matches!(key.code, KeyCode::Char('t' | 'T')) {
+            self.reopen_last_closed_tab();
+            return true;
+        }
+        if ctrl && key.code == KeyCode::BackTab {
+            self.cycle_chat_tab(false);
+            return true;
+        }
+        match key.code {
+            KeyCode::Tab if ctrl && !alt => {
+                if shift {
+                    self.cycle_chat_tab(false);
+                } else {
+                    self.cycle_chat_tab(true);
+                }
+            }
+            KeyCode::Down if alt => self.cycle_chat_tab(true),
+            KeyCode::Up if alt => self.cycle_chat_tab(false),
+            KeyCode::Char(digit @ '1'..='9') if alt && !ctrl => {
+                let index = digit.to_digit(10).unwrap_or(1) as usize - 1;
+                self.select_chat_tab(index);
+            }
+            _ => return false,
+        }
+        true
     }
 
     fn global_ctrl_key(&mut self, key: KeyEvent, shift: bool) -> bool {
@@ -154,6 +192,8 @@ impl App {
                 self.open_private_chat()
             }
             KeyCode::Char('p') if !shift => self.open_switcher(),
+            KeyCode::Char('W') if self.screen == Screen::Chat => self.close_active_tab(),
+            KeyCode::Char('w') if shift && self.screen == Screen::Chat => self.close_active_tab(),
             KeyCode::Char('w' | 'W') if self.screen == Screen::PrivateChat => {
                 self.close_private_chat()
             }
@@ -281,8 +321,21 @@ impl App {
             self.insert_newline();
             return;
         }
+        if self.focus == Focus::Composer
+            && self.composer.is_empty()
+            && !ctrl
+            && !alt
+            && self.handle_chat_recovery_key(key.code)
+        {
+            return;
+        }
+        if self.handle_composer_edit_key(&key, ctrl, alt) {
+            return;
+        }
         match key.code {
             KeyCode::Enter => self.key_start_enter(shift),
+            KeyCode::PageUp => self.scroll_transcript_from_composer(-5, false),
+            KeyCode::PageDown => self.scroll_transcript_from_composer(5, false),
             KeyCode::Char(ch) if !ctrl && !alt => {
                 if self.focus == Focus::StartAction {
                     self.focus = Focus::Composer;
@@ -290,7 +343,7 @@ impl App {
                 self.insert_char(ch);
             }
             KeyCode::Backspace => {
-                self.composer.pop();
+                self.composer_backspace();
                 self.work.t6.mention_dismissed = false;
             }
             _ => self.key_start_nav(key),
@@ -316,7 +369,7 @@ impl App {
     fn key_start_nav(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc if self.focus == Focus::StartAction => self.focus = Focus::Composer,
-            KeyCode::Esc => self.composer.clear(),
+            KeyCode::Esc => self.composer_clear(),
             KeyCode::Up if self.composer.is_empty() || self.history_index.is_some() => {
                 self.recall_history(-1);
             }

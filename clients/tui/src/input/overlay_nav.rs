@@ -195,7 +195,7 @@ impl App {
             }
             KeyCode::Char(ch) if !ch.is_control() => {
                 self.overlay = Overlay::None;
-                self.composer = format!("/{ch}");
+                self.set_composer(format!("/{ch}"));
                 self.work.t6.mention_dismissed = false;
                 self.work.t6.mention_selected = 0;
             }

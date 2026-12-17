@@ -37,6 +37,11 @@ impl Style {
         self
     }
 
+    pub const fn bold_if(mut self, on: bool) -> Self {
+        self.bold = on;
+        self
+    }
+
     pub const fn fg_rgb(mut self, rgb: Rgb) -> Self {
         self.fg_rgb = Some(rgb);
         self

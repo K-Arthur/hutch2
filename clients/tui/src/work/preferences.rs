@@ -31,6 +31,34 @@ pub fn save_performance_mode(app_data: &Path, on: bool) -> Result<(), String> {
     write_field(app_data, "performance_mode", Value::Bool(on))
 }
 
+pub fn load_open_tabs(app_data: &Path) -> Result<Vec<String>, String> {
+    let value = read_document(app_data)?;
+    let tabs = value
+        .get("open_tabs")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|tab| !tab.is_empty() && !tab.starts_with("private:"))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(tabs)
+}
+
+pub fn save_open_tabs(app_data: &Path, tabs: &[String]) -> Result<(), String> {
+    let items: Vec<Value> = tabs
+        .iter()
+        .filter(|tab| !tab.starts_with("private:"))
+        .cloned()
+        .map(Value::String)
+        .collect();
+    write_field(app_data, "open_tabs", Value::Array(items))
+}
+
 fn read_document(app_data: &Path) -> Result<Map<String, Value>, String> {
     if app_data.as_os_str().is_empty() {
         return Ok(Map::new());
@@ -108,6 +136,24 @@ mod tests {
         save_performance_mode(&base, false).expect("save");
         assert_eq!(load_performance_mode(&base), Ok(Some(false)));
         assert_eq!(load_theme(&base), Ok(Some("Nord".to_string())));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn open_tabs_round_trip_and_never_persist_private_tabs() {
+        let base =
+            std::env::temp_dir().join(format!("hutch-tui-prefs-tabs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        assert_eq!(load_open_tabs(&base), Ok(Vec::new()));
+        save_open_tabs(
+            &base,
+            &["main".into(), "private:secret".into(), "job-1".into()],
+        )
+        .expect("save");
+        assert_eq!(
+            load_open_tabs(&base),
+            Ok(vec!["main".to_string(), "job-1".to_string()])
+        );
         let _ = fs::remove_dir_all(&base);
     }
 }

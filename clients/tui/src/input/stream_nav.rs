@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::app::App;
+use crate::app::{App, Screen};
 use crate::transcript::{Item, is_terminal_state};
 use crate::ui::transcript::{group_for_index, navigation_starts};
 
@@ -42,6 +42,18 @@ pub(super) fn step(
     targets[next]
 }
 
+fn transcript_viewport(app: &App, private: bool) -> (usize, usize) {
+    if private {
+        match crate::ui::private::private_geometry(app, app.viewport_width, app.viewport_height) {
+            Some(geometry) => (geometry.transcript_h, geometry.content_w),
+            None => (0, app.viewport_width.saturating_sub(8).max(20)),
+        }
+    } else {
+        let geometry = crate::ui::chat::chat_geometry(app, app.viewport_width, app.viewport_height);
+        (geometry.transcript_h, geometry.content_w)
+    }
+}
+
 pub(super) fn step_or_scroll(
     app: &mut App,
     items: &[Item],
@@ -49,31 +61,52 @@ pub(super) fn step_or_scroll(
     delta: isize,
     private: bool,
 ) -> usize {
-    if !private && delta.abs() == 1 {
-        let vp_lines = app.viewport_height.saturating_sub(14).max(4);
-        let content_w = app.viewport_width.saturating_sub(36).max(20);
+    if delta.abs() == 1 {
+        let (viewport_h, content_w) = transcript_viewport(app, private);
+        let visible = viewport_h.saturating_sub(2);
         let block_lines = crate::ui::transcript::block_content_len(app, items, current, content_w);
-        if block_lines > vp_lines {
-            let max_scroll = block_lines - vp_lines;
-            if delta > 0 && app.work.t6.stream_inner_scroll < max_scroll {
-                app.work.t6.stream_inner_scroll += 1;
+        if visible > 0 && block_lines > visible {
+            let max_scroll = block_lines - visible;
+            let inner = if private {
+                app.work.t6.private_inner_scroll
+            } else {
+                app.work.t6.stream_inner_scroll
+            };
+            if delta > 0 && inner < max_scroll {
+                set_inner_scroll(app, private, inner + 1);
                 return current;
             }
-            if delta < 0 && app.work.t6.stream_inner_scroll > 0 {
-                app.work.t6.stream_inner_scroll -= 1;
+            if delta < 0 && inner > 0 {
+                set_inner_scroll(app, private, inner - 1);
                 return current;
             }
         }
     }
     let next = step(app, items, current, delta, private);
-    if !private && next != current {
-        app.work.t6.stream_inner_scroll = 0;
+    if next != current {
+        set_inner_scroll(app, private, 0);
     }
     next
 }
 
-pub(super) fn update_new_below(app: &mut App, items: &[Item]) {
-    if app.focus != crate::app::Focus::Stream {
+fn set_inner_scroll(app: &mut App, private: bool, value: usize) {
+    if private {
+        app.work.t6.private_inner_scroll = value;
+    } else {
+        app.work.t6.stream_inner_scroll = value;
+    }
+}
+
+fn inner_scroll(app: &App, private: bool) -> usize {
+    if private {
+        app.work.t6.private_inner_scroll
+    } else {
+        app.work.t6.stream_inner_scroll
+    }
+}
+
+pub(crate) fn update_new_below(app: &mut App, items: &[Item]) {
+    if app.stream_focus.is_none() {
         app.work.t6.stream_new_below = 0;
         return;
     }
@@ -84,6 +117,56 @@ pub(super) fn update_new_below(app: &mut App, items: &[Item]) {
         app.work.t6.stream_new_below = 0;
     } else {
         app.work.t6.stream_new_below = targets.iter().filter(|&&idx| idx > cur).count();
+    }
+}
+
+pub(super) fn scroll_transcript_keep_focus(app: &mut App, delta: isize, private: bool) {
+    let items = if private {
+        app.private_timeline()
+    } else {
+        app.timeline()
+    };
+    if items.is_empty() {
+        return;
+    }
+    let last = items.len().saturating_sub(1);
+    let anchor = if private {
+        app.private.stream_focus
+    } else {
+        app.stream_focus
+    };
+    let current = anchor.unwrap_or(last);
+    if delta > 0 && anchor.is_none() && current == last {
+        return;
+    }
+    let before = inner_scroll(app, private);
+    let next = step_or_scroll(app, &items, current, delta, private);
+    let after = inner_scroll(app, private);
+    let at_live_edge = next == last && delta > 0 && after == before;
+    if private {
+        if at_live_edge {
+            app.private.stream_focus = None;
+            app.work.t6.private_inner_scroll = 0;
+        } else if anchor.is_some() || next != last || after != before {
+            app.private.stream_focus = Some(next);
+        }
+    } else if at_live_edge {
+        app.stream_focus = None;
+        app.work.t6.stream_inner_scroll = 0;
+        app.work.t6.stream_new_below = 0;
+    } else if anchor.is_some() || next != last || after != before {
+        app.stream_focus = Some(next);
+        update_new_below(app, &items);
+    }
+}
+
+impl App {
+    pub(crate) fn scroll_transcript_from_composer(&mut self, delta: isize, private: bool) {
+        if (private && self.screen == Screen::PrivateChat)
+            || (!private && self.screen == Screen::Chat)
+        {
+            scroll_transcript_keep_focus(self, delta, private);
+        }
     }
 }
 

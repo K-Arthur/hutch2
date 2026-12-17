@@ -15,7 +15,7 @@ impl App {
         self.overlay = Overlay::None;
         self.notice = None;
         self.focus = Focus::Composer;
-        self.composer.clear();
+        self.composer_clear();
         self.composer_expanded = false;
         self.stream_focus = None;
         self.private.open(true);
@@ -84,7 +84,7 @@ impl App {
             self.deferred_stream_since = None;
         }
         self.private.close();
-        self.composer.clear();
+        self.composer_clear();
         self.composer_expanded = false;
         self.overlay = Overlay::None;
         self.focus = Focus::Composer;
@@ -124,12 +124,12 @@ impl App {
             self.set_notice("private model state is missing; nothing was sent");
             return;
         };
-        let Some(tx) = &self.worker_tx else {
+        let Some(tx) = self.worker_tx.clone() else {
             self.set_notice("Channel is not connected");
             return;
         };
         let bot_id = self.main_bot_id();
-        self.composer.clear();
+        self.composer_clear();
         self.composer_expanded = false;
         self.private.start_run(prompt.clone());
         self.focus = Focus::Composer;
@@ -178,7 +178,7 @@ impl App {
                 let prompt = self.private.prompt.clone();
                 self.private.run = None;
                 if self.composer.is_empty() && !prompt.is_empty() {
-                    self.composer = prompt;
+                    self.set_composer(prompt);
                 }
                 self.set_notice(format!("private send failed: {}", problem.text()));
             }

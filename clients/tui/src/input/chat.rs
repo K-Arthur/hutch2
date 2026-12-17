@@ -18,11 +18,16 @@ impl App {
             self.insert_newline();
             return;
         }
+        if self.handle_composer_edit_key(&key, ctrl, alt) {
+            return;
+        }
         if self.composer.is_empty() && !ctrl && !alt && self.handle_chat_recovery_key(key.code) {
             return;
         }
         match key.code {
             KeyCode::Esc => self.handle_esc_chat(),
+            KeyCode::PageUp => self.scroll_transcript_from_composer(-5, false),
+            KeyCode::PageDown => self.scroll_transcript_from_composer(5, false),
             KeyCode::Tab => {
                 let _ = self.try_tab_complete();
             }
@@ -36,9 +41,10 @@ impl App {
             }
             KeyCode::Char(ch) if !ctrl && !alt => self.insert_char(ch),
             KeyCode::Backspace => {
-                self.composer.pop();
-                self.history_index = None;
-                self.work.t6.mention_dismissed = false;
+                if self.composer_backspace() {
+                    self.history_index = None;
+                    self.work.t6.mention_dismissed = false;
+                }
             }
             KeyCode::Up if self.composer.is_empty() || self.history_index.is_some() => {
                 self.recall_history(-1);
@@ -50,7 +56,7 @@ impl App {
         }
     }
 
-    fn handle_chat_recovery_key(&mut self, code: KeyCode) -> bool {
+    pub(super) fn handle_chat_recovery_key(&mut self, code: KeyCode) -> bool {
         if !has_recovery_banner(self) {
             return false;
         }
@@ -64,7 +70,9 @@ impl App {
                 self.open_spend_overlay();
                 self.open_caps_edit(0);
             }
-            KeyCode::Char('o') if daily_cap_reached(self) => self.open_local_ollama_switch(),
+            KeyCode::Char('o') if daemon_offline(self) || daily_cap_reached(self) => {
+                self.open_local_ollama_switch()
+            }
             _ => return false,
         }
         true
@@ -83,7 +91,7 @@ impl App {
             return;
         }
         if !self.composer.is_empty() {
-            self.composer.clear();
+            self.composer_clear();
             self.history_index = None;
             return;
         }
@@ -129,7 +137,7 @@ impl App {
                 if key.code == KeyCode::Char('e') {
                     self.focus = Focus::Composer;
                     self.stream_focus = None;
-                    self.composer = ans.answer;
+                    self.set_composer(ans.answer);
                 } else {
                     self.key_block(key, &items, current);
                 }

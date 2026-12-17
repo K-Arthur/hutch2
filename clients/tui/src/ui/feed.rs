@@ -35,7 +35,7 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         inner_w,
         "Feed",
         "e edit · l plan · r remind · m stopped",
-        "Records from the brief job, watchers and digest. Instructions, reminders and stopped-showing have no store in this build; no fixture card renders here.",
+        "Records from the brief job, watchers and digest. Instructions, reminders and stopped-showing stay read-only until a store or channel route exists.",
     );
     let mut y = frame.y + header_h + 1;
     if y >= content_bottom || inner_w < 20 {
@@ -235,11 +235,9 @@ fn draw_empty_state(
             "No morning brief has been produced yet ({message}). Feed instructions have no store or channel route in this build, so instructions and starter chips are not invented here. Cards appear once the brief job and watchers produce records."
         )
     } else if let Some(error) = &app.work.brief_error {
-        format!(
-            "The morning brief could not be read ({error}). No fixture cards render in the real client path."
-        )
+        format!("The morning brief could not be read ({error}). No sample cards are drawn.")
     } else {
-        "No morning brief is loaded yet. Cards appear once the brief job and watchers produce records; nothing is fixtured."
+        "No morning brief is loaded yet. Cards appear once the brief job and watchers produce records from the store."
             .to_string()
     };
     lines.extend(wrap_text(
