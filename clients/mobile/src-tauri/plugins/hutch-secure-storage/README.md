@@ -113,12 +113,25 @@ Real-device A36 runbook and results (executed Dec 17, 2026 UTC):
    `decided_by: "phone"` with HTTP 200. A real device wipe (factory reset) was
    not performed because it would erase Kevin's phone; Android's platform
    behaviour is that factory reset removes app data and Android Keystore keys.
-4. Lock-screen note: the A36 in this session had its keyguard on `Swipe`, not
-   a credential-gated password plus fingerprint screen (`locksettings
-   get-disabled` false; swipe unlocked without a credential). The cold
-   receiver proved `decided_by: "phone"` across the showing keyguard
-   (`deviceLocked=1`), but the exact password-plus-fingerprint tap remains to
-   repeat if that setting is required on the device.
-
+4. Lock-screen note: the earlier S3.3 run in this session had the A36
+   keyguard on `Swipe`, not a credential-gated password plus fingerprint
+   screen (`locksettings get-disabled` false; swipe unlocked without a
+   credential), so the cold receiver there proved `decided_by: "phone"`
+   across the showing keyguard (`deviceLocked=1`) but not the credential-gated
+   tap. The closing proof (Dec 17, 2026 UTC, 11:10:53–11:12:01) re-ran the
+   lock-screen path with the secure lock engaged: `CredentialType: PASSWORD`,
+   `LockType: PASSWORD, Fingerprint`, `deviceLocked=1`,
+   `isKeyguardShowing=true`, `trustState=UNTRUSTED`, `locksettings
+   get-disabled` false. With the app process killed (`pidof` empty), the phone
+   locked and offline in airplane mode, lock-screen Approve
+   `hutch-approval-1797505853163-3` (11:11:24Z) and Deny
+   `hutch-approval-1797505906916-5` (11:12:01Z) both landed in the daemon
+   transcript as `approval.decided` with `decided_by: "phone"`, decision
+   `approve_once` / `deny`, HTTP 200, state `approved` / `denied`; the keyguard
+   stayed showing and `deviceLocked=1` after each tap. The notifications used
+   the documented local action-notification path over adb reverse because the
+   phone was offline; the wrapped key remained paired as
+   `dev-02000051ff25274d` (`3e04ebc5...e75284`). The iOS half remains
+   code-complete and unverified on a Mac.
 5. Inspect logcat and app files for the absence of private key material; no
    command or log returns it.

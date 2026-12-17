@@ -156,7 +156,18 @@ key with no plaintext key in app files, survived a second `adb install -r`
 with the same public key, and landed cold-keyguard Approve and Deny decisions
 as `decided_by: "phone"` (HTTP 200, `approved` and `denied`). `pm clear`
 removed the wrapped device key and a re-pair created a fresh key; factory
-reset was not performed because it would erase the phone. The A36 keyguard in
-this session was `Swipe` rather than password plus fingerprint, so the
-credential-gated tap remains to repeat if required. The iOS half is
+reset was not performed because it would erase the phone. The iOS half is
 code-complete and unverified, waiting on a Mac.
+
+Closing secure-lock proof (Dec 17, 2026, 11:10:53–11:12:01 UTC): the A36
+secure lock was engaged for the run (`CredentialType: PASSWORD`, `LockType:
+PASSWORD, Fingerprint`, `deviceLocked=1`, `isKeyguardShowing=true`,
+`trustState=UNTRUSTED`, `locksettings get-disabled` false) and the app process
+was confirmed cold before each tap. Lock-screen Approve
+(`hutch-approval-1797505853163-3`, 11:11:24Z) and Deny
+(`hutch-approval-1797505906916-5`, 11:12:01Z) both landed in the daemon
+transcript as `approval.decided` with `decided_by: "phone"` and HTTP 200
+(`approved` and `denied`); the phone stayed locked after each tap. The run
+used the documented local action-notification path over adb reverse because
+the phone was offline in airplane mode. No lock settings, pairing or code were
+changed. S3.3 is closed (see the S3.3 card in `BUILD-PLAN.md`).
