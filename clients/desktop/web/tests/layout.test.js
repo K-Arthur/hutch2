@@ -22,6 +22,15 @@ test("chat composer is fixed at bottom and only chat-thread scrolls", () => {
   assert.match(composerView, /min-height:\s*var\(--composer-height\)/);
   assert.match(composerView, /max-height:\s*min\(var\(--composer-max-height\),\s*30vh\)/);
   assert.match(composerView, /syncInputHeight\(\)/);
+  const approvalCard = readRel("web/src/components/approval-card.js");
+  assert.match(approvalCard, /\.preview\s*\{[^}]*background:\s*var\(--color-surface-sunken\)[^}]*color:\s*var\(--color-text-primary\)/s);
+  assert.doesNotMatch(approvalCard, /\.preview\s*\{[^}]*--color-web-card/s);
+  const bubble = readRel("web/src/components/bubble.js");
+  assert.match(bubble, /\.paper\s*\{[^}]*background:\s*var\(--color-surface-sunken\)[^}]*color:\s*var\(--color-text-primary\)/s);
+  assert.doesNotMatch(bubble, /\.paper\s*\{[^}]*--color-web-card/s);
+  const chatBindings = readRel("web/src/shell/chat-bindings.js");
+  assert.match(chatBindings, /composerDrafts/);
+  assert.match(chatBindings, /drafts\[draftKey\]\s*=/);
   assert.match(viewsCss, /\.chat-view\s*\{[^}]*overflow:\s*hidden/s);
   assert.match(viewsCss, /\.chat-thread\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/s);
   assert.match(viewsCss, /\.composer-wrap\s*\{[^}]*flex:\s*none/s);

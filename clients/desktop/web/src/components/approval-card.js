@@ -78,9 +78,10 @@ const styles = `
   .missing, .cost-missing { color: var(--color-warning); }
   .preview {
     padding: var(--space-12) var(--space-14);
+    border: var(--border-width) solid var(--color-line);
     border-radius: var(--radius-10);
-    background: var(--color-web-card);
-    color: var(--color-web-ink);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-primary);
     font: var(--font-body-small);
     letter-spacing: var(--track-body-small);
     white-space: pre-wrap;
