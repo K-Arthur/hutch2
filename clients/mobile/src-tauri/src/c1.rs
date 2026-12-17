@@ -88,6 +88,30 @@ impl Api {
         self.get("/v1/daemon/status")
     }
 
+    /// Read one approval record for the in-app approval sheet.
+    pub fn approval(&self, approval_id: &str) -> Result<Value, ApiError> {
+        if !valid_identifier(approval_id, 128) {
+            return Err(invalid("the approval id is malformed"));
+        }
+        self.get(&format!("/v1/approvals/{approval_id}"))
+    }
+
+    /// Mint one proof approval for the paired practice gate. It has no run.
+    pub fn practice_approval(&self, summary: &str) -> Result<Value, ApiError> {
+        let text = summary.trim();
+        if text.is_empty() || text.chars().count() > 200 || text.contains('\0') {
+            return Err(invalid("the practice summary is malformed"));
+        }
+        let key = daemon_client::new_idempotency_key("mobile-practice");
+        let body = json!({"summary": text});
+        self.request(
+            "POST",
+            "/v1/push/test",
+            &[("Idempotency-Key", &key)],
+            Some(&body),
+        )
+    }
+
     /// Send one prompt as a new run via `POST /v1/runs`.
     pub fn send_message(&self, bot_id: &str, prompt: &str) -> Result<Value, ApiError> {
         if !valid_identifier(bot_id, 80) {

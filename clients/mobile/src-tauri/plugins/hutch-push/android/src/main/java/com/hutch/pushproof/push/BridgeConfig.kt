@@ -23,6 +23,7 @@ object BridgeConfig {
     private const val CHANNEL_TOKEN_SLOT = "channel_token"
     private const val DEVICE_ID = "device_id"
     private const val LAST_RESULT = "last_action_result"
+    private const val PENDING_APPROVAL = "pending_approval_id"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -79,4 +80,18 @@ object BridgeConfig {
     }
 
     fun lastResult(context: Context): String? = prefs(context).getString(LAST_RESULT, null)
+
+    /** Remember the approval id from a notification body tap until the shell takes it. */
+    fun storePendingApproval(context: Context, approvalId: String) {
+        if (!ApprovalAction.isApprovalId(approvalId)) return
+        prefs(context).edit().putString(PENDING_APPROVAL, approvalId).apply()
+    }
+
+    /** Consume the pending notification approval id once. */
+    fun takePendingApproval(context: Context): String? {
+        val store = prefs(context)
+        val id = store.getString(PENDING_APPROVAL, null)
+        if (id != null) store.edit().remove(PENDING_APPROVAL).apply()
+        return id?.takeIf { ApprovalAction.isApprovalId(it) }
+    }
 }

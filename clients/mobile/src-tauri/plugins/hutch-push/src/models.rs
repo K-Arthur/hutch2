@@ -46,19 +46,59 @@ pub struct PublicKeyResponse {
 }
 
 /// One signed approval decision sent from the Rust command or the proof app.
-#[derive(Debug, Clone, Serialize)]
+///
+/// The optional standing-rule fields are present only for `approve_class` and
+/// are validated again in native code before the request leaves the phone.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct DecideRequest {
     pub base_url: String,
     pub channel_token: String,
     pub approval_id: String,
     pub decision: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standing_action_class: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standing_scope_kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standing_scope_value: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standing_expires_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standing_max_uses: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct DecideResponse {
     pub status: i32,
     pub body: String,
+}
+
+/// Prompt copy for an in-app approval decision.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ConfirmRequest {
+    pub title: String,
+    pub description: String,
+}
+
+/// Structured biometric or device-credential outcome. A cancelled, failed or
+/// unavailable prompt never signs or sends a decision.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfirmResponse {
+    pub confirmed: bool,
+    #[serde(default)]
+    pub code: Option<String>,
+    #[serde(default)]
+    pub message: Option<String>,
+}
+
+/// A notification tap approval id waiting for the shell to consume.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingApprovalResponse {
+    #[serde(default)]
+    pub approval_id: Option<String>,
 }
 
 /// The FCM registration token, consumed by the Rust app layer only.
@@ -141,16 +181,32 @@ mod tests {
             channel_token: "token".to_string(),
             approval_id: "approval-1".to_string(),
             decision: "deny".to_string(),
+            standing_action_class: None,
+            standing_scope_kind: None,
+            standing_scope_value: None,
+            standing_expires_at: None,
+            standing_max_uses: None,
         })
         .expect("decide json");
         assert_eq!(value["baseUrl"], "http://127.0.0.1:8787");
         assert_eq!(value["approvalId"], "approval-1");
+        assert!(value.get("standingActionClass").is_none());
         let key: PublicKeyResponse =
             serde_json::from_str(r#"{"publicKey":"00ff"}"#).expect("public key");
         assert_eq!(key.public_key, "00ff");
         let result: DecideResponse =
             serde_json::from_str(r#"{"status":200,"body":"{}"}"#).expect("decide response");
         assert_eq!(result.status, 200);
+        let confirm: ConfirmResponse =
+            serde_json::from_str(r#"{"confirmed":false,"code":"cancelled"}"#)
+                .expect("confirm response");
+        assert!(!confirm.confirmed);
+        assert_eq!(confirm.code.as_deref(), Some("cancelled"));
+        let pending: PendingApprovalResponse =
+            serde_json::from_str(r#"{"approvalId":"approval-1"}"#).expect("pending");
+        assert_eq!(pending.approval_id.as_deref(), Some("approval-1"));
+        let none: PendingApprovalResponse = serde_json::from_str("{}").expect("empty pending");
+        assert_eq!(none.approval_id, None);
     }
 
     #[test]

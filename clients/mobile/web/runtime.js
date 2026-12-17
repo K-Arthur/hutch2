@@ -6,6 +6,7 @@
   const A = root.HutchApi;
   const appEl = document.getElementById("app");
   const LAST_SYNC_KEY = "hutch.mobile.lastSynced";
+  const CONFIRM_KEY = "hutch.mobile.confirmApprovals";
 
   function readLastSynced() {
     try {
@@ -14,6 +15,21 @@
     } catch (_) {
       return null;
     }
+  }
+
+  function readConfirmMode() {
+    try {
+      return window.localStorage.getItem(CONFIRM_KEY) === "sending_payments"
+        ? "sending_payments" : "every";
+    } catch (_) {
+      return "every";
+    }
+  }
+
+  function saveConfirmMode(mode) {
+    const clean = mode === "sending_payments" ? "sending_payments" : "every";
+    try { window.localStorage.setItem(CONFIRM_KEY, clean); } catch (_) { /* keep the in-memory mode */ }
+    return clean;
   }
 
   const state = {
@@ -44,6 +60,9 @@
     jobReturn: null,
     unpairBusy: false,
     unpairError: "",
+    approval: null,
+    confirmMode: readConfirmMode(),
+    confirmSetupFrom: "",
     lastViewKey: "",
   };
 
@@ -57,7 +76,8 @@
 
   function viewKey() {
     if (state.screen !== "shell") return state.screen;
-    return ["shell", state.tab, state.subview || "", state.job ? state.job.runId : ""].join(":");
+    const approval = state.approval ? `${state.approval.id || "practice"}:${state.approval.phase}` : "";
+    return ["shell", state.tab, state.subview || "", state.job ? state.job.runId : "", approval].join(":");
   }
 
   function isDraftField(element) {
@@ -107,5 +127,14 @@
     return parsed;
   }
 
-  root.HutchRuntime = { appEl, state, render, markOnline, handleFailure, saveLastSynced, viewKey };
+  root.HutchRuntime = {
+    appEl,
+    state,
+    render,
+    markOnline,
+    handleFailure,
+    saveLastSynced,
+    saveConfirmMode,
+    viewKey,
+  };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -212,12 +212,12 @@
       state.session = shell && shell.paired ? shell : { paired: true, paired_at: "" };
       state.pairToken = "";
       state.pairPayload = "";
-      state.screen = "paired";
+      state.screen = "confirm";
+      state.confirmSetupFrom = "onboard";
       state.tab = "feed";
       state.subview = null;
       state.online = true;
       markOnline();
-      refreshAll(true);
     } catch (error) {
       const parsed = A.parseError(error);
       if (parsed.code === "unreachable") {
@@ -288,6 +288,8 @@
       await A.invoke("unpair_phone");
       state.session = { paired: false, paired_at: "" };
       state.screen = "welcome";
+      state.confirmSetupFrom = "";
+      state.approval = null;
       state.tab = "feed";
       state.subview = null;
       state.job = null;

@@ -4,6 +4,7 @@
 //! unchanged. Shell commands speak only to the local daemon over the adb
 //! reverse loopback transport; the webview never receives the channel token.
 
+pub mod approvals;
 pub mod c1;
 pub mod commands;
 pub mod daemon_client;
@@ -32,6 +33,10 @@ pub fn run() {
             commands::decide,
             commands::show_approval_notification,
             commands::last_action_result,
+            approvals::get_approval,
+            approvals::decide_in_app,
+            approvals::create_practice_approval,
+            approvals::take_pending_approval,
             shell::shell_state,
             shell::list_bots,
             shell::list_runs,

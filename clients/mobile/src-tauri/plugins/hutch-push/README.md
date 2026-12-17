@@ -75,3 +75,22 @@ cd gen/android
 
 The live lock-screen proof needs the Samsung A36, Kevin's taps, the running
 daemon with an engine, FCM credentials and the data-only payload above.
+
+## S3.5 additions
+
+- The notification body has a content intent that opens the shell with the
+  approval id; the plugin stores it app-privately and `takePendingApproval`
+  hands it to the webview once. Tapping the notification actions still goes to
+  the broadcast receiver, never an activity.
+- `confirmItIsYou` runs the framework BiometricPrompt (API 28+) with strong
+  biometrics and the device credential, requiring `USE_BIOMETRIC` in the
+  plugin manifest. It resolves `confirmed: false` with a code for cancel,
+  failure, no screen lock, busy or unavailable; nothing is signed in those
+  cases. It is called only from the in-app decision path, not from the cold
+  lock-screen receiver.
+- `decideSigned` accepts `approve_class` in addition to `approve_once` and
+  `deny` and carries the explicit action-class standing rule for that option.
+  The HTTP call now runs on a background executor so Android does not reject
+  it with NetworkOnMainThreadException, and the full daemon response is
+  returned to Rust for the receipt. The lock-screen receiver still offers only
+  Approve (once) and Deny.

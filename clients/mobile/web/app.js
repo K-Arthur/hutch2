@@ -5,6 +5,7 @@
   const A = window.HutchApi;
   const runtime = window.HutchRuntime;
   const actions = window.HutchActions;
+  const approvalActions = window.HutchApprovalActions;
   const state = runtime.state;
   const render = runtime.render;
   const appEl = runtime.appEl;
@@ -58,6 +59,28 @@
       actions.doStopRun();
     } else if (action === "unpair") {
       actions.doUnpair();
+    } else if (action === "open-approval") {
+      approvalActions.openApproval(target.dataset.approval);
+    } else if (action === "approval-option") {
+      approvalActions.chooseOption(target.dataset.decision);
+    } else if (action === "close-approval") {
+      approvalActions.closeApproval();
+    } else if (action === "approval-open-job") {
+      approvalActions.openApprovalRun();
+    } else if (action === "approval-retry") {
+      approvalActions.retryApproval();
+    } else if (action === "practice-approval") {
+      approvalActions.startPractice(target.dataset.decision);
+    } else if (action === "open-confirm-setup") {
+      state.screen = "confirm";
+      state.confirmSetupFrom = "settings";
+      render(true);
+    } else if (action === "confirm-mode") {
+      approvalActions.selectConfirmMode(target.dataset.mode);
+    } else if (action === "confirm-save") {
+      approvalActions.saveConfirmMode();
+    } else if (action === "confirm-later") {
+      approvalActions.skipConfirmSetup();
     }
   }
 
@@ -84,8 +107,11 @@
     appEl.addEventListener("submit", handleSubmit);
     window.addEventListener("resize", () => render(true));
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && state.screen === "shell") actions.refreshAll(true);
+      if (document.hidden) return;
+      if (state.screen === "shell") actions.refreshAll(true);
+      approvalActions.takePendingApproval();
     });
+    window.addEventListener("focus", () => approvalActions.takePendingApproval());
     try {
       const shell = await A.invoke("shell_state", {});
       if (shell && shell.paired) {
@@ -93,6 +119,7 @@
         state.screen = "shell";
         state.tab = "feed";
         await actions.refreshAll(true);
+        approvalActions.takePendingApproval();
       } else {
         state.screen = "welcome";
       }
@@ -106,6 +133,7 @@
     window.setInterval(() => {
       if (state.screen === "shell" && state.subview === "job" && state.job && state.job.watch) render();
     }, 1000);
+    window.setInterval(() => approvalActions.takePendingApproval(), 1500);
   }
 
   boot();

@@ -17,11 +17,16 @@ import java.util.UUID
  * already-decided approvals come back as the daemon's normal refusals.
  */
 object DecisionClient {
-    private const val CONNECT_TIMEOUT_MS = 3000
-    private const val READ_TIMEOUT_MS = 4000
+    private const val CONNECT_TIMEOUT_MS = 5000
+    private const val READ_TIMEOUT_MS = 20000
     private const val MAX_DETAIL = 160
 
-    data class Outcome(val status: Int, val recorded: Boolean, val detail: String) {
+    data class Outcome(
+        val status: Int,
+        val recorded: Boolean,
+        val detail: String,
+        val body: String = detail,
+    ) {
         /** A redacted line for the proof screen; never includes the token. */
         fun summary(approvalId: String, decision: String): String {
             val state = if (recorded) "recorded" else "not recorded"
@@ -29,12 +34,21 @@ object DecisionClient {
         }
     }
 
+    data class StandingRule(
+        val actionClass: String,
+        val scopeKind: String,
+        val scopeValue: String,
+        val expiresAt: String,
+        val maxUses: Int,
+    )
+
     fun decide(
         context: Context,
         approvalId: String,
         decision: String,
         baseUrlOverride: String? = null,
         channelTokenOverride: String? = null,
+        standingRule: StandingRule? = null,
     ): Outcome {
         val (baseUrl, token, deviceId) = try {
             Triple(
@@ -50,6 +64,10 @@ object DecisionClient {
         }
         if (deviceId == null) {
             return Outcome(0, false, "phone is not paired")
+        }
+        val ruleError = validateStandingRule(decision, standingRule)
+        if (ruleError != null) {
+            return Outcome(0, false, ruleError)
         }
         val timestamp = System.currentTimeMillis().toString()
         val nonce = UUID.randomUUID().toString().replace("-", "")
@@ -76,17 +94,49 @@ object DecisionClient {
             connection.setRequestProperty("X-Hutch-Signature", signature)
             connection.setRequestProperty("Idempotency-Key", UUID.randomUUID().toString())
             connection.setRequestProperty("Content-Type", "application/json")
-            val body = JSONObject().put("decision", decision).toString().toByteArray()
+            val body = requestBody(decision, standingRule).toString().toByteArray()
             connection.outputStream.use { stream -> stream.write(body) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            Outcome(status, status in 200..299, collapse(text))
+            Outcome(status, status in 200..299, collapse(text), text)
         } catch (error: IOException) {
             Outcome(0, false, "transport error: ${error.message}")
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun requestBody(decision: String, standingRule: StandingRule?): JSONObject {
+        val body = JSONObject().put("decision", decision)
+        if (standingRule != null) {
+            body.put(
+                "standing_rule",
+                JSONObject()
+                    .put("action_class", standingRule.actionClass)
+                    .put("scope_kind", standingRule.scopeKind)
+                    .put("scope_value", standingRule.scopeValue)
+                    .put("expires_at", standingRule.expiresAt)
+                    .put("max_uses", standingRule.maxUses),
+            )
+        }
+        return body
+    }
+
+    private fun validateStandingRule(decision: String, rule: StandingRule?): String? {
+        if (decision != ApprovalAction.APPROVE_CLASS) {
+            return if (rule == null) null else "a standing rule only belongs with approve_class"
+        }
+        if (rule == null) return "approve_class needs an explicit standing rule"
+        val identifier = Regex("[A-Za-z0-9_-]{1,64}")
+        if (!identifier.matches(rule.actionClass)) return "the standing rule action class is malformed"
+        if (rule.scopeKind != "action_class") return "the standing rule scope is malformed"
+        if (rule.scopeValue != rule.actionClass) return "the standing rule scope must match the class"
+        if (!Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z").matches(rule.expiresAt)) {
+            return "the standing rule expiry is malformed"
+        }
+        if (rule.maxUses !in 1..1000) return "the standing rule use count is malformed"
+        return null
     }
 
     private fun canonicalMessage(

@@ -13,7 +13,10 @@ OUT.mkdir(parents=True, exist_ok=True)
 PAIRS = [
     ("11-welcome", "built-11-welcome"),
     ("11b-pair", "built-11b-pair"),
+    ("12-confirm-face", "built-12-confirm-face"),
     ("14-all-set", "built-14-all-set"),
+    ("02-approval", "built-02-approval"),
+    ("03-confirm", "built-03-confirm"),
     ("15-chat", "built-15-chat"),
     ("06-tasks", "built-06-tasks"),
     ("07-job-chat", "built-07-job-running"),
@@ -44,9 +47,14 @@ def compose(frame_name: str, built_name: str) -> None:
 
 
 def main() -> None:
+    count = 0
     for frame, built in PAIRS:
+        if not (BUILT / f"{built}.png").exists():
+            print(f"skip {built}: no built capture yet")
+            continue
         compose(frame, built)
-    print(f"composed {len(PAIRS)} comparisons in {OUT}")
+        count += 1
+    print(f"composed {count} comparisons in {OUT}")
 
 
 if __name__ == "__main__":

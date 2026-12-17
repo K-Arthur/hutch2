@@ -16,6 +16,10 @@
     arrowUp: '<path d="M12 19V5"/><polyline points="6,11 12,5 18,11"/>',
     eye: '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/>',
     wifiOff: '<path d="M4 4l16 16M8.5 9.5A11 11 0 0 1 20 12M4 12a11 11 0 0 1 2.2-2.5M12 19h.01"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 2.5 15.5 0 18M12 3c-2.5 2.5-2.5 15.5 0 18"/>',
+    undo: '<path d="M9 7L4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 6 6"/>',
+    coins: '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+    fingerprint: '<path d="M12 4a8 8 0 0 1 8 8M4 12a8 8 0 0 1 5-7.4"/><path d="M8 12a4 4 0 0 1 8 0v2M12 12v5M8 14c0 2.5-.5 4.5-1.5 6M16 15c0 2-.4 3.8-1 5.5"/>',
   };
 
   function esc(value) {

@@ -31,6 +31,39 @@ MOCK = r"""
     { id: "run-mail", bot_id: "mail", state: "waiting_approval", terminal: false, prompt: "Send the venue reply to Dana Okafor", created_at: "2026-12-17T09:41:00.000Z", started_at: "2026-12-17T09:41:00.000Z", event_cursor: 3, cost: { known: true, basis: "hutch_computed", amount_usd: 0.12 }, model: "deepseek-v4.1-flash", provider: "openrouter", pending_approval_id: "hutch-approval-1" },
     { id: "run-code", bot_id: "code", state: "failed", terminal: true, prompt: "Run the test suite in hutch-site", created_at: "2026-12-17T08:30:00.000Z", started_at: "2026-12-17T08:30:00.000Z", ended_at: "2026-12-17T08:31:00.000Z", event_cursor: 3, cost: { known: false, basis: "unknown", amount_usd: null }, model: "deepseek-v4.1-flash", provider: "openrouter" }
   ];
+  const nowMs = Date.now();
+  const isoAgo = (minutes) => new Date(nowMs - minutes * 60000).toISOString();
+  const isoIn = (minutes) => new Date(nowMs + minutes * 60000).toISOString();
+  const approvals = {
+    "hutch-approval-1": {
+      id: "hutch-approval-1", run_id: "run-mail", state: "pending",
+      action: { class: "send", tool: "send_email" },
+      target: { kind: "recipient", value: "dana@harbourlane.co" },
+      command: null,
+      summary: "Hi Dana, we would like the Tagus Room on Friday 14 March for 18 people, 9:00 to 17:00. Could you confirm whether the projector is included? Best, Sam",
+      summary_truncated: false,
+      cost_so_far: { known: true, basis: "hutch_computed", amount_usd: 0 },
+      source: { backend: "zeroclaw", source_approval_id: "approval-1", correlated_tool_call_id: "call-9", correlation: "sequence" },
+      options: [
+        { decision: "approve_once", label: "Approve once" },
+        { decision: "approve_class", label: "Always allow this class" },
+        { decision: "deny", label: "Deny" }
+      ],
+      requested_at: isoAgo(4), expires_at: isoIn(3),
+      decided_at: null, decided_by: null, decision: null, standing_rule_id: null,
+      policy_reason: "park_new_consequential_action", decision_id: "policy-decision-1", intent_flag: null
+    }
+  };
+  function decisionFor(current, decision) {
+    const now = new Date().toISOString();
+    const result = Object.assign({}, current, {
+      state: decision === "deny" ? "denied" : "approved",
+      decision, decided_at: now, decided_by: "phone",
+      standing_rule_id: decision === "approve_class" ? "standing-rule-practice-1" : null
+    });
+    approvals[current.id] = result;
+    return result;
+  }
   const details = {
     "run-brief": { run: runs[0], events: [
       { seq: 1, run_seq: 1, type: "run.started", payload: { prompt: "Morning brief" } },
@@ -62,6 +95,7 @@ MOCK = r"""
   const emit = (payload) => state.handlers.forEach((handler) => handler(payload));
   window.__HUTCH_MOCK__ = {
     setOffline(value) { state.offline = value; },
+    expireApproval(id) { if (approvals[id]) approvals[id].state = "expired"; },
     listen(name, handler) { state.handlers.push(handler); return Promise.resolve(() => { state.handlers = state.handlers.filter((h) => h !== handler); }); },
     async invoke(name, args) {
       await emulate(10);
@@ -83,6 +117,41 @@ MOCK = r"""
       if (name === "send_message") return runs[2];
       if (name === "cancel_run") return Object.assign({}, runs[2], { state: "cancelling", terminal: false });
       if (name === "unpair_phone") { state.paired = false; return { removed: true, token_cleared: true }; }
+      if (name === "get_approval") {
+        const current = approvals[args.approvalId];
+        if (!current) throw new Error("approval_not_found:approval not found");
+        return JSON.parse(JSON.stringify(current));
+      }
+      if (name === "decide_in_app") {
+        const current = approvals[args.approvalId];
+        if (!current) throw new Error("approval_not_found:approval not found");
+        if (current.state === "expired") throw new Error("approval_expired:this approval expired; nothing was applied");
+        if (current.state !== "pending") throw new Error("approval_already_decided:this approval was already decided; nothing was changed");
+        const chosen = (current.options || []).find((option) => option.decision === args.decision);
+        if (!chosen) throw new Error("option_not_offered:that choice is not offered for this approval");
+        return decisionFor(current, args.decision);
+      }
+      if (name === "create_practice_approval") {
+        const id = "hutch-approval-practice-" + (Object.keys(approvals).length + 1);
+        const practice = {
+          id, run_id: "push-proof", state: "pending",
+          action: { class: "other", tool: "push.proof" },
+          target: { kind: "other", value: "push-proof" }, command: null,
+          summary: "Call the venue on Monday at 10:00", summary_truncated: false,
+          cost_so_far: { known: false, basis: "unknown", amount_usd: null },
+          source: { backend: "zeroclaw", source_approval_id: "push-proof", correlated_tool_call_id: null, correlation: "sequence" },
+          options: [
+            { decision: "approve_once", label: "Approve once" },
+            { decision: "deny", label: "Deny" }
+          ],
+          requested_at: new Date().toISOString(), expires_at: isoIn(5),
+          decided_at: null, decided_by: null, decision: null, standing_rule_id: null,
+          policy_reason: "push_proof", decision_id: "policy-decision-practice", intent_flag: null
+        };
+        approvals[id] = practice;
+        return JSON.parse(JSON.stringify(practice));
+      }
+      if (name === "take_pending_approval") return {};
       throw new Error("unknown_command:" + name);
     }
   };
@@ -139,8 +208,17 @@ def capture_paired_flow(page) -> None:
     page.fill("#pair-payload", "hutch-pairing-v1|http://127.0.0.1:8787|0123456789abcdef|CODE123456")
     page.fill("#pair-token", "demo-channel-token")
     page.click(".pair-form button[type=submit]")
+    wait(page, ".confirm-screen")
+    shot(page, "built-12-confirm-face")
+    page.click('[data-action="confirm-save"]')
     wait(page, ".paired-screen")
+    wait(page, ".practice-gate")
     shot(page, "built-14-all-set")
+    page.click('.practice-btn.allow')
+    wait(page, ".approval-receipt")
+    shot(page, "built-receipt-practice")
+    page.click('[data-action="close-approval"]')
+    wait(page, ".paired-screen")
     page.click('[data-action="go-shell"]')
     wait(page, ".tabbar")
     shot(page, "built-feed-empty")
@@ -172,6 +250,24 @@ def capture_shell_screens(page) -> None:
     page.wait_for_timeout(120)
     shot(page, "built-07-job-needs-you")
     page.click('[data-action="back-job"]')
+    wait(page, ".tabbar")
+    wait(page, '.task-group button[data-action="open-approval"][data-approval="hutch-approval-1"]')
+    page.click('.task-group button[data-action="open-approval"][data-approval="hutch-approval-1"]')
+    wait(page, ".approval-sheet #approval-title")
+    wait(page, ".approval-opt")
+    shot(page, "built-02-approval")
+    page.click('.approval-opt.primary')
+    wait(page, ".approval-receipt")
+    shot(page, "built-receipt-approved")
+    page.click('[data-action="close-approval"]')
+    wait(page, ".tabbar")
+    page.evaluate("window.__HUTCH_MOCK__.expireApproval('hutch-approval-1')")
+    wait(page, '.task-group button[data-action="open-approval"][data-approval="hutch-approval-1"]')
+    page.click('.task-group button[data-action="open-approval"][data-approval="hutch-approval-1"]')
+    wait(page, ".approval-refusal")
+    shot(page, "built-refusal-expired")
+    page.click('[data-action="close-approval"]')
+    wait(page, ".tabbar")
     page.click('[data-action="tab"][data-tab="computer"]')
     wait(page, ".computer-panel")
     shot(page, "built-09-computer")

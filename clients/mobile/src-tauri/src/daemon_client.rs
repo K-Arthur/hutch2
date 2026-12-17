@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-const TIMEOUT: Duration = Duration::from_secs(5);
+const TIMEOUT: Duration = Duration::from_secs(15);
 const STREAM_READ_TIMEOUT: Duration = Duration::from_millis(300);
 const MAX_RESPONSE_BYTES: u64 = 8 * 1024 * 1024;
 static KEY_COUNTER: AtomicU64 = AtomicU64::new(1);

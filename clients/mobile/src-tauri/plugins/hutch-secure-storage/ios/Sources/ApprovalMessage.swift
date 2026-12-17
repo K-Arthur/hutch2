@@ -32,7 +32,7 @@ enum ApprovalMessage {
     }
 
     static func isValidDecision(_ value: String) -> Bool {
-        return value == "approve_once" || value == "deny"
+        return value == "approve_once" || value == "approve_class" || value == "deny"
     }
 
     static func isValidDeviceId(_ value: String) -> Bool {
@@ -66,7 +66,9 @@ enum ApprovalMessage {
             throw ApprovalMessageError.malformed("the approval id is malformed")
         }
         guard isValidDecision(fields.decision) else {
-            throw ApprovalMessageError.malformed("the phone actions are approve_once and deny only")
+            throw ApprovalMessageError.malformed(
+                "the phone decision is not one of approve_once, approve_class or deny"
+            )
         }
         guard isValidDeviceId(fields.deviceId) else {
             throw ApprovalMessageError.malformed("the device id is malformed")
