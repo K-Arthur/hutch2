@@ -145,6 +145,28 @@ pub(crate) fn provider_http_error(status: u16, body: &str) -> String {
     format!("provider returned HTTP {status}: {message}")
 }
 
+pub(crate) fn billing_error(status: u16, lower_body: &str) -> bool {
+    if status == 402 {
+        return true;
+    }
+    if !matches!(status, 400 | 403 | 422 | 429) {
+        return false;
+    }
+    [
+        "insufficient",
+        "quota",
+        "billing",
+        "credit",
+        "balance",
+        "payment",
+        "spend limit",
+        "budget exceeded",
+        "allowance",
+    ]
+    .iter()
+    .any(|marker| lower_body.contains(marker))
+}
+
 pub(crate) fn join_url(base: &str, path: &str) -> String {
     format!(
         "{}/{}",

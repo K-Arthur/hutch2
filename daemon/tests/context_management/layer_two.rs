@@ -39,6 +39,11 @@ fn assert_summary_outbound(fixture: &Fixture) {
         1,
         "condenser must not fire twice on the same span"
     );
+    assert_eq!(
+        condenser[0].get("model").and_then(Json::as_str),
+        Some("cheap-model"),
+        "a non-private condenser must route to the cheap tier"
+    );
     assert!(condenser[0].to_string().contains("[observation collapsed:"));
 }
 
@@ -94,7 +99,7 @@ fn assert_condense_shape(raw: &Json) {
     assert_eq!(model.get("provider").and_then(Json::as_str), Some("test"));
     assert_eq!(
         model.get("model").and_then(Json::as_str),
-        Some("cloud-model")
+        Some("cheap-model")
     );
 }
 

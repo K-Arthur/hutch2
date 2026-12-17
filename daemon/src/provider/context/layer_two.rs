@@ -1,11 +1,15 @@
+use std::collections::VecDeque;
+
 use crate::json::Json;
 
 use super::input::make_input;
 use super::layer_one::{Layout, Processed};
 use super::{
-    CondenseInput, FiredCondense, HistoryOutcome, SummaryBlock, estimate_tokens, source_hash,
-    summary_message, threshold_tokens,
+    CondenseBlock, CondenseInput, CondenseReply, FiredCondense, HistoryOutcome, SummaryBlock,
+    estimate_tokens, source_hash, summary_message, threshold_tokens,
 };
+
+const CHUNK_SPAN_TARGET_TOKENS: u64 = 3072;
 
 struct Existing {
     source_indices: Vec<usize>,
@@ -25,6 +29,7 @@ struct CondenseMeta {
     layer_one_tokens: u64,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn condense<F>(
     processed: Processed,
     blocks: &[SummaryBlock],
@@ -32,10 +37,11 @@ pub(super) fn condense<F>(
     fraction: f64,
     original_tokens: u64,
     layer_one_tokens: u64,
-    summarize: F,
+    allow_condense: bool,
+    mut summarize: F,
 ) -> Result<HistoryOutcome, String>
 where
-    F: FnOnce(&CondenseInput) -> Result<String, String>,
+    F: FnMut(&CondenseInput) -> CondenseReply,
 {
     let existing = existing(&processed, blocks);
     let meta = CondenseMeta {
@@ -45,21 +51,87 @@ where
         original_tokens,
         layer_one_tokens,
     };
-    let remaining = &existing.source_messages[existing.covered..];
-    if remaining.is_empty() || existing.before_tokens < meta.threshold {
+    let has_remaining = existing.covered < existing.source_messages.len();
+    if !allow_condense || !has_remaining || existing.before_tokens < meta.threshold {
         return Ok(history_outcome(
             existing.before_messages,
             existing.matched,
             None,
+            None,
             meta,
         ));
     }
-    let input = make_input(&processed.messages, &processed.layout, remaining.to_vec());
-    let summary = summarize(&input)?.trim().to_string();
-    if summary.is_empty() {
-        return Err("condenser returned an empty summary".to_string());
+    let queue = split_chunks(&existing.source_messages[existing.covered..]);
+    condense_remaining(&processed, existing, queue, meta, &mut summarize)
+}
+
+fn condense_remaining<F>(
+    processed: &Processed,
+    existing: Existing,
+    mut queue: VecDeque<Vec<Json>>,
+    meta: CondenseMeta,
+    summarize: &mut F,
+) -> Result<HistoryOutcome, String>
+where
+    F: FnMut(&CondenseInput) -> CondenseReply,
+{
+    let mut summaries = Vec::new();
+    while let Some(chunk) = queue.pop_front() {
+        let input = make_input(&processed.messages, &processed.layout, chunk.clone());
+        match summarize(&input) {
+            CondenseReply::Summary(text) => {
+                let trimmed = text.trim().to_string();
+                if trimmed.is_empty() {
+                    return Ok(blocked_outcome(
+                        existing,
+                        CondenseBlock::provider("the condenser returned an empty summary"),
+                        meta,
+                    ));
+                }
+                summaries.push(trimmed);
+            }
+            CondenseReply::Shrink(_) if chunk.len() > 1 => split_front(&mut queue, chunk),
+            CondenseReply::Shrink(block) | CondenseReply::Blocked(block) => {
+                return Ok(blocked_outcome(existing, block, meta));
+            }
+        }
     }
-    Ok(finish(&processed, existing, &summary, meta))
+    let summary = summaries.join("\n\n");
+    if summary.is_empty() {
+        return Ok(blocked_outcome(
+            existing,
+            CondenseBlock::provider("the condenser returned an empty summary"),
+            meta,
+        ));
+    }
+    Ok(finish(processed, existing, &summary, summaries.len(), meta))
+}
+
+fn split_chunks(source: &[Json]) -> VecDeque<Vec<Json>> {
+    let mut chunks = VecDeque::new();
+    let mut current: Vec<Json> = Vec::new();
+    for message in source {
+        if !current.is_empty() {
+            let mut trial = current.clone();
+            trial.push(message.clone());
+            if estimate_tokens(&trial) > CHUNK_SPAN_TARGET_TOKENS {
+                chunks.push_back(std::mem::take(&mut current));
+            }
+        }
+        current.push(message.clone());
+    }
+    if !current.is_empty() {
+        chunks.push_back(current);
+    }
+    chunks
+}
+
+fn split_front(queue: &mut VecDeque<Vec<Json>>, chunk: Vec<Json>) {
+    let middle = chunk.len() / 2;
+    let left = chunk[..middle].to_vec();
+    let right = chunk[middle..].to_vec();
+    queue.push_front(right);
+    queue.push_front(left);
 }
 
 fn existing(processed: &Processed, blocks: &[SummaryBlock]) -> Existing {
@@ -95,6 +167,7 @@ fn finish(
     processed: &Processed,
     existing: Existing,
     summary: &str,
+    chunks: usize,
     meta: CondenseMeta,
 ) -> HistoryOutcome {
     let remaining = &existing.source_messages[existing.covered..];
@@ -123,8 +196,19 @@ fn finish(
         after_tokens,
         before_bytes: existing.before_bytes,
         after_bytes,
+        chunks,
     };
-    history_outcome(messages, blocks, Some(fired), meta)
+    history_outcome(messages, blocks, Some(fired), None, meta)
+}
+
+fn blocked_outcome(existing: Existing, block: CondenseBlock, meta: CondenseMeta) -> HistoryOutcome {
+    history_outcome(
+        existing.before_messages,
+        existing.matched,
+        None,
+        Some(block),
+        meta,
+    )
 }
 
 fn appended_blocks(matched: &[SummaryBlock], block: SummaryBlock) -> Vec<SummaryBlock> {
@@ -143,12 +227,14 @@ fn history_outcome(
     messages: Vec<Json>,
     blocks: Vec<SummaryBlock>,
     fired: Option<FiredCondense>,
+    blocked: Option<CondenseBlock>,
     meta: CondenseMeta,
 ) -> HistoryOutcome {
     HistoryOutcome {
         messages,
         blocks,
         fired,
+        blocked,
         context_length: meta.context_length,
         fraction: meta.fraction,
         threshold_tokens: meta.threshold,

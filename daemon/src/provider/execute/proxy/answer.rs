@@ -1,6 +1,8 @@
 use crate::json::{self, Json};
 use crate::provider::request::{self, ProviderAnswer};
-use crate::provider::routing::{CapabilityNeeds, RouteDecision, RunRequest};
+use crate::provider::routing::{
+    CapabilityNeeds, DEFAULT_MAX_OUTPUT_TOKENS, RouteDecision, RunRequest,
+};
 use crate::provider::types::{Difficulty, ProviderInfo, ProviderKind};
 
 pub(super) struct ParsedProxyRequest {
@@ -41,7 +43,7 @@ pub(super) fn parse_request(body: &Json, bot_id: &str) -> Result<ParsedProxyRequ
         .get("max_tokens")
         .and_then(Json::as_u64)
         .and_then(|value| u32::try_from(value).ok())
-        .unwrap_or(256);
+        .unwrap_or(DEFAULT_MAX_OUTPUT_TOKENS);
     request.reasoning_effort = reasoning_effort(body);
     Ok(ParsedProxyRequest { request, stream })
 }
@@ -99,11 +101,13 @@ pub(super) fn upstream_body(
     model: &str,
     decision: &RouteDecision,
     stream: bool,
+    max_tokens: u32,
 ) -> Result<Json, String> {
     let Json::Object(mut entries) = body.clone() else {
         return Err("proxied request body must be a JSON object".to_string());
     };
     set_entry(&mut entries, "model", Json::string(model));
+    set_entry(&mut entries, "max_tokens", Json::from(max_tokens));
     if decision.provider.provider.kind == ProviderKind::OpenRouter {
         set_entry(
             &mut entries,

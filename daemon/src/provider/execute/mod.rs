@@ -352,6 +352,7 @@ mod tests {
     fn redaction_removes_a_secret_from_an_error() {
         let error = AttemptError {
             trigger: Some(FallbackTrigger::Outage),
+            billing: false,
             message: "failed with sk-secret".to_string(),
         };
         let redacted = redact_error(error, Some("sk-secret"));

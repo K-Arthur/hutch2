@@ -4,12 +4,14 @@
 
 mod cache;
 mod context;
+pub use context::MAX_CONDENSE_REQUEST_TOKENS;
 pub mod credentials;
 mod decision;
 pub mod directory;
 mod encode;
 mod execute;
 pub mod fetch;
+pub mod housekeeping;
 pub mod http;
 pub mod metadata;
 mod parse;
@@ -46,7 +48,10 @@ pub use parse::parse_provider_record;
 pub use provision::provision_bot_key;
 pub use request::FallbackTrigger;
 pub use router_config::parse_router_config;
-pub use routing::{CapabilityNeeds, EffectiveRouting, RouteDecision, RunRequest, resolve_route};
+pub use routing::{
+    CapabilityNeeds, DEFAULT_MAX_OUTPUT_TOKENS, EffectiveRouting, RouteDecision, RunRequest,
+    output_ceiling, resolve_route,
+};
 pub use selection::{capability_note, supports_needs};
 pub use store_config::{
     LoadedConfig, load_config, load_provider_file, load_providers, load_router_config,

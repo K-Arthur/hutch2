@@ -7,6 +7,7 @@ mod bots;
 mod caps;
 mod coding;
 mod create;
+mod housekeeping;
 mod http;
 mod hub;
 mod ingest;

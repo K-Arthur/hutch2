@@ -11,11 +11,12 @@ pub fn body(
     routing: &EffectiveRouting,
     assembly: &PromptAssembly,
     mechanism: CacheMechanism,
+    max_tokens: u32,
 ) -> Json {
     match kind {
-        ProviderKind::Anthropic => anthropic_body(model, request, assembly, mechanism),
-        ProviderKind::OpenRouter => openrouter_body(model, request, routing, assembly),
-        _ => chat_body(model, request, kind, assembly),
+        ProviderKind::Anthropic => anthropic_body(model, request, assembly, mechanism, max_tokens),
+        ProviderKind::OpenRouter => openrouter_body(model, request, routing, assembly, max_tokens),
+        _ => chat_body(model, request, kind, assembly, max_tokens),
     }
 }
 
@@ -24,11 +25,12 @@ fn chat_body(
     request: &RunRequest,
     kind: ProviderKind,
     assembly: &PromptAssembly,
+    max_tokens: u32,
 ) -> Json {
     let mut entries = vec![
         ("model".to_string(), Json::string(model)),
         ("messages".to_string(), messages(assembly)),
-        ("max_tokens".to_string(), Json::from(request.max_tokens)),
+        ("max_tokens".to_string(), Json::from(max_tokens)),
     ];
     if kind == ProviderKind::OpenAi && request.needs.structured_outputs {
         entries.push((
@@ -44,11 +46,12 @@ fn openrouter_body(
     request: &RunRequest,
     routing: &EffectiveRouting,
     assembly: &PromptAssembly,
+    max_tokens: u32,
 ) -> Json {
     let mut entries = vec![
         ("model".to_string(), Json::string(model)),
         ("messages".to_string(), messages(assembly)),
-        ("max_tokens".to_string(), Json::from(request.max_tokens)),
+        ("max_tokens".to_string(), Json::from(max_tokens)),
         (
             "usage".to_string(),
             Json::object(vec![("include", Json::from(true))]),
@@ -72,13 +75,14 @@ fn openrouter_body(
 
 fn anthropic_body(
     model: &str,
-    request: &RunRequest,
+    _request: &RunRequest,
     assembly: &PromptAssembly,
     mechanism: CacheMechanism,
+    max_tokens: u32,
 ) -> Json {
     let mut entries = vec![
         ("model".to_string(), Json::string(model)),
-        ("max_tokens".to_string(), Json::from(request.max_tokens)),
+        ("max_tokens".to_string(), Json::from(max_tokens)),
     ];
     if !assembly.prefix.is_empty() {
         entries.push((
