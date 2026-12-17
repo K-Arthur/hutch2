@@ -1,14 +1,12 @@
 use crate::json::Json;
-use crate::provider::context::{self, CondenseInput, FiredCondense, HistoryOutcome};
-use crate::provider::http::HttpRequest;
-use crate::provider::pricing::ResolvedPricing;
-use crate::provider::prompt;
-use crate::provider::request::{self, ProviderAnswer};
-use crate::provider::routing::{RouteDecision, RunRequest};
-use crate::provider::types::Difficulty;
+use crate::provider::context::{
+    self, CondenseBlock, CondenseBlockKind, CondenseInput, FiredCondense, HistoryOutcome,
+    MAX_CONDENSE_REQUEST_TOKENS,
+};
+use crate::provider::housekeeping;
+use crate::provider::routing::RouteDecision;
 
-use super::super::record::build_cost_with_id;
-use super::super::redact_error;
+use super::condense::HousekeepingTarget;
 use super::{Router, RouterError};
 
 impl Router {
@@ -24,36 +22,51 @@ impl Router {
         let messages = message_array(body)?;
         let fraction = context::threshold_fraction(&self.app_data).map_err(RouterError::new)?;
         let previous = self.context.blocks(run_id);
-        let outcome = context::process_history(
-            messages,
-            &previous,
-            decision.model.context_length,
-            fraction,
-            |input| {
-                self.condense_span(run_id, bot_id, decision, secret, private, input)
-                    .map_err(|error| error.message)
-            },
-        )
+        let allow_condense = self.context.blocked(run_id).is_none();
+        let target = self.housekeeping_target(bot_id, decision, secret, private);
+        let outcome = {
+            let mut summarize = |input: &CondenseInput| {
+                self.condense_chunk(run_id, bot_id, &target, private, input)
+            };
+            context::process_history(
+                messages,
+                &previous,
+                decision.model.context_length,
+                fraction,
+                allow_condense,
+                &mut summarize,
+            )
+        }
         .map_err(RouterError::new)?;
-        self.context.replace_blocks(run_id, outcome.blocks.clone());
-        self.maybe_record_condense(run_id, &outcome, decision, private)?;
+        self.apply_outcome(run_id, &outcome, &target, private)?;
         Ok(replace_messages(body, outcome.messages))
     }
 
-    fn maybe_record_condense(
+    fn apply_outcome(
         &self,
         run_id: &str,
         outcome: &HistoryOutcome,
-        decision: &RouteDecision,
+        target: &HousekeepingTarget,
         private: bool,
     ) -> Result<(), RouterError> {
+        if let Some(block) = &outcome.blocked {
+            self.context.mark_blocked(run_id, block.clone());
+            if !private {
+                self.record_blocked(run_id, block, target)?;
+            }
+        }
+        self.context.replace_blocks(run_id, outcome.blocks.clone());
         let Some(fired) = &outcome.fired else {
             return Ok(());
         };
         if private {
             return Ok(());
         }
-        let raw = condense_event(outcome, fired, decision);
+        let route = target
+            .route
+            .as_ref()
+            .map_err(|message| RouterError::new(message.clone()))?;
+        let raw = condense_event(outcome, fired, route);
         self.store
             .append_unmapped(
                 run_id,
@@ -65,107 +78,97 @@ impl Router {
             .map_err(store_error)
     }
 
-    fn condense_span(
+    fn record_blocked(
         &self,
         run_id: &str,
-        bot_id: &str,
-        decision: &RouteDecision,
-        secret: Option<&str>,
-        private: bool,
-        input: &CondenseInput,
-    ) -> Result<String, RouterError> {
-        let mut request = RunRequest::new(context::build_condense_prompt(input));
-        request.bot_id = bot_id.to_string();
-        request.system = context::CONDENSER_SYSTEM.to_string();
-        request.private = private;
-        request.difficulty = Difficulty::Standard;
-        request.max_tokens = 512;
-        request.user_visible = false;
-        let assembly = prompt::assemble(&request);
-        let http_request = self.condenser_request(&request, decision, secret, &assembly)?;
-        let answer = request::send_attempt(
-            self.transport.as_ref(),
-            &http_request,
-            &decision.provider.provider,
-        )
-        .map_err(|error| RouterError::new(redact_error(error, secret).message))?;
-        let summary = answer.content.trim().to_string();
-        if summary.is_empty() {
-            return Err(RouterError::new("condenser returned an empty summary"));
-        }
-        let usage_present = answer.input_tokens > 0 || answer.output_tokens > 0;
-        let pricing = self.proxy_pricing(decision, &decision.model, &answer, usage_present, secret);
-        self.record_condenser_cost(run_id, bot_id, decision, &answer, pricing, private)?;
-        Ok(summary)
-    }
-
-    fn condenser_request(
-        &self,
-        request: &RunRequest,
-        decision: &RouteDecision,
-        secret: Option<&str>,
-        assembly: &prompt::PromptAssembly,
-    ) -> Result<HttpRequest, RouterError> {
-        request::build_request(
-            &decision.provider.provider,
-            &decision.model,
-            request,
-            decision.variant.as_deref(),
-            &decision.routing,
-            secret,
-            assembly,
-        )
-        .map_err(RouterError::new)
-    }
-
-    fn record_condenser_cost(
-        &self,
-        run_id: &str,
-        bot_id: &str,
-        decision: &RouteDecision,
-        answer: &ProviderAnswer,
-        pricing: ResolvedPricing,
-        private: bool,
+        block: &CondenseBlock,
+        target: &HousekeepingTarget,
     ) -> Result<(), RouterError> {
-        let tick_seq = self.condense_tick_seq(run_id)?;
-        let (cost, _, tick_total) = build_cost_with_id(
-            format!("cost-{run_id}-condense-{tick_seq}"),
-            decision,
-            &decision.model,
-            answer,
-            pricing.unit_prices,
-        );
-        if private {
-            return crate::private::record_private_cost(
-                &self.store,
-                run_id,
-                bot_id,
-                &decision.provider.provider.id,
-                tick_seq,
-                &cost,
-            )
+        let route = target.route.as_ref().ok();
+        let route_desc =
+            housekeeping::route_descriptor(housekeeping::CONDENSER_STEP, route, &target.policy);
+        let diagnostic = diagnostic_json(block);
+        let first_check = first_check(block.kind);
+        let raw = Json::object(vec![
+            ("event", Json::string("context.condense.blocked")),
+            ("step", Json::string(housekeeping::CONDENSER_STEP)),
+            ("blocked", Json::from(true)),
+            ("kind", Json::string(block.kind.as_str())),
+            ("resumable", Json::from(true)),
+            ("why", Json::string(&block.message)),
+            ("plain_language", Json::string(blocked_plain(block, route))),
+            ("housekeeping_route", route_desc.clone()),
+            ("first_check", Json::string(first_check)),
+            ("diagnostic", diagnostic),
+        ]);
+        let reason = blocked_reason(block, route);
+        self.store
+            .append_unmapped(run_id, "hutch:context", &reason, raw)
             .map(|_| ())
-            .map_err(RouterError::new);
-        }
-        let prior = self
-            .store
-            .run(run_id)
-            .map_err(store_error)?
-            .map(|detail| detail.run.cost)
-            .unwrap_or_default();
-        self.append_proxy_tick(run_id, decision, tick_seq, &cost, prior.merged(tick_total))
+            .map_err(store_error)
     }
+}
 
-    fn condense_tick_seq(&self, run_id: &str) -> Result<u64, RouterError> {
-        let records = self.store.records().map_err(store_error)?;
-        let count = records
-            .iter()
-            .filter(|record| {
-                record.get("run_id").and_then(Json::as_str) == Some(run_id)
-                    && record.get("type").and_then(Json::as_str) == Some("budget.tick")
-            })
-            .count() as u64;
-        Ok(count + 1)
+fn first_check(kind: CondenseBlockKind) -> &'static str {
+    match kind {
+        CondenseBlockKind::Budget => "run_budget",
+        CondenseBlockKind::Cap => "condense_cap",
+        CondenseBlockKind::Billing | CondenseBlockKind::Route | CondenseBlockKind::Provider => {
+            "housekeeping_route"
+        }
+    }
+}
+
+fn diagnostic_json(block: &CondenseBlock) -> Json {
+    let checks: &[&str] = match block.kind {
+        CondenseBlockKind::Billing => &["housekeeping_route", "run_budget", "provider_allowance"],
+        CondenseBlockKind::Budget => &["housekeeping_route", "run_budget"],
+        CondenseBlockKind::Cap => &["housekeeping_route", "condense_cap"],
+        CondenseBlockKind::Route => &["housekeeping_route"],
+        CondenseBlockKind::Provider => &["housekeeping_route", "provider_allowance"],
+    };
+    Json::object(vec![
+        ("first_check", Json::string(first_check(block.kind))),
+        (
+            "checks",
+            Json::Array(checks.iter().map(|value| Json::string(*value)).collect()),
+        ),
+    ])
+}
+
+fn blocked_plain(block: &CondenseBlock, route: Option<&RouteDecision>) -> String {
+    let route_text = match route {
+        Some(route) => format!(
+            "provider {} and model {} ({})",
+            route.provider.provider.id,
+            route.model.id,
+            route.tier.as_str()
+        ),
+        None => "no cheap or local route".to_string(),
+    };
+    let why = block.message.trim_end_matches('.');
+    if block.kind == CondenseBlockKind::Billing {
+        format!(
+            "Housekeeping route checked first: the condenser route ({route_text}) failed on billing while the run's main agent can continue. What is blocked: context condensing ({why}). The run continues with uncondensed history and stays resumable from the store."
+        )
+    } else {
+        format!(
+            "What is blocked: context condensing on the housekeeping condenser route ({route_text}); why: {why}. The run continues with uncondensed history and stays resumable from the store."
+        )
+    }
+}
+
+fn blocked_reason(block: &CondenseBlock, route: Option<&RouteDecision>) -> String {
+    let route_name = route
+        .map(|route| format!("{}/{}", route.provider.provider.id, route.model.id))
+        .unwrap_or_else(|| "unavailable".to_string());
+    if block.kind == CondenseBlockKind::Billing {
+        format!("context condense blocked: housekeeping route checked first ({route_name})")
+    } else {
+        format!(
+            "context condense blocked: {} on housekeeping route {route_name}",
+            block.kind.as_str()
+        )
     }
 }
 
@@ -197,6 +200,11 @@ fn condense_event(
         ("after_bytes", Json::from(fired.after_bytes)),
         ("original_tokens", Json::from(outcome.original_tokens)),
         ("layer_one_tokens", Json::from(outcome.layer_one_tokens)),
+        ("chunks", Json::from(fired.chunks)),
+        (
+            "request_cap_tokens",
+            Json::from(MAX_CONDENSE_REQUEST_TOKENS),
+        ),
         (
             "span",
             Json::object(vec![
@@ -227,6 +235,6 @@ fn replace_messages(body: &Json, messages: Vec<Json>) -> Json {
     Json::Object(entries)
 }
 
-fn store_error(error: crate::store::StoreError) -> RouterError {
+pub(super) fn store_error(error: crate::store::StoreError) -> RouterError {
     RouterError::new(format!("transcript store: {error}"))
 }

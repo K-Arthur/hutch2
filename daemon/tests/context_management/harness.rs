@@ -32,9 +32,13 @@ pub fn fixture(
     limit: Option<usize>,
     summary: &'static str,
 ) -> Fixture {
+    let server = mock_server(limit, summary);
+    fixture_with_server(name, context_length, server)
+}
+
+pub fn fixture_with_server(name: &str, context_length: u32, server: MockServer) -> Fixture {
     let dir = TestDir::new(name);
     let app_data = dir.app_data();
-    let server = mock_server(limit, summary);
     write_fixture_config(&app_data, context_length, &server);
     let store = Arc::new(Store::open(paths::transcript_path(&app_data)).expect("store"));
     let credentials = Arc::new(MemoryCredentials::new().with("env:CONTEXT_TEST", "test-secret"));
@@ -65,15 +69,26 @@ fn write_fixture_config(app_data: &Path, context_length: u32, server: &MockServe
         ProviderKind::OpenAi,
         &format!("{}/v1", server.url()),
         "env:CONTEXT_TEST",
-        vec![model(
-            "cloud-model",
-            Tier::Balanced,
-            context_length,
-            0.000001,
-            0.000002,
-            &["tools"],
-            &["openai_functions"],
-        )],
+        vec![
+            model(
+                "cloud-model",
+                Tier::Balanced,
+                context_length,
+                0.000001,
+                0.000002,
+                &["tools"],
+                &["openai_functions"],
+            ),
+            model(
+                "cheap-model",
+                Tier::Cheap,
+                context_length,
+                0.0000005,
+                0.000001,
+                &["tools"],
+                &["openai_functions"],
+            ),
+        ],
     );
     write_provider_record(app_data, &provider).expect("provider");
     write_router_config(

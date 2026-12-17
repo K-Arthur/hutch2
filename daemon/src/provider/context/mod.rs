@@ -17,6 +17,12 @@ pub use prompt::{CONDENSER_SYSTEM, build_condense_prompt};
 pub const DEFAULT_CONDENSE_THRESHOLD_FRACTION: f64 = 0.70;
 pub const MAX_TOOL_OUTPUT_BYTES: usize = 4096;
 pub const KEEP_RECENT_EXCHANGES: usize = 4;
+/// Hard ceiling for one outbound condense request body, measured with the
+/// same deterministic bytes-over-4 token estimate used by layer two.
+pub const MAX_CONDENSE_REQUEST_TOKENS: u64 = 4096;
+/// Explicit output ceiling requested for a condense call (bounded further by
+/// the selected housekeeping model's declared maximum output tokens).
+pub const CONDENSE_MAX_OUTPUT_TOKENS: u32 = 512;
 const MAX_TRACKED_RUNS: usize = 256;
 
 #[derive(Clone, Debug)]
@@ -26,9 +32,77 @@ pub struct SummaryBlock {
     pub summary: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CondenseBlockKind {
+    Cap,
+    Budget,
+    Billing,
+    Route,
+    Provider,
+}
+
+impl CondenseBlockKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cap => "condense_cap",
+            Self::Budget => "run_budget",
+            Self::Billing => "provider_billing",
+            Self::Route => "housekeeping_route",
+            Self::Provider => "housekeeping_provider",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct CondenseBlock {
+    pub kind: CondenseBlockKind,
+    pub message: String,
+}
+
+impl CondenseBlock {
+    fn new(kind: CondenseBlockKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+
+    pub fn cap(message: impl Into<String>) -> Self {
+        Self::new(CondenseBlockKind::Cap, message)
+    }
+
+    pub fn budget(message: impl Into<String>) -> Self {
+        Self::new(CondenseBlockKind::Budget, message)
+    }
+
+    pub fn billing(message: impl Into<String>) -> Self {
+        Self::new(CondenseBlockKind::Billing, message)
+    }
+
+    pub fn route(message: impl Into<String>) -> Self {
+        Self::new(CondenseBlockKind::Route, message)
+    }
+
+    pub fn provider(message: impl Into<String>) -> Self {
+        Self::new(CondenseBlockKind::Provider, message)
+    }
+}
+
+pub enum CondenseReply {
+    Summary(String),
+    Shrink(CondenseBlock),
+    Blocked(CondenseBlock),
+}
+
+#[derive(Default)]
+struct RunContext {
+    blocks: Vec<SummaryBlock>,
+    blocked: Option<CondenseBlock>,
+}
+
 #[derive(Default)]
 pub struct ContextMemory {
-    inner: Mutex<BTreeMap<String, Vec<SummaryBlock>>>,
+    inner: Mutex<BTreeMap<String, RunContext>>,
 }
 
 impl ContextMemory {
@@ -37,23 +111,43 @@ impl ContextMemory {
     }
 
     pub fn blocks(&self, run_id: &str) -> Vec<SummaryBlock> {
-        lock(&self.inner).get(run_id).cloned().unwrap_or_default()
+        lock(&self.inner)
+            .get(run_id)
+            .map(|state| state.blocks.clone())
+            .unwrap_or_default()
     }
 
     pub fn replace_blocks(&self, run_id: &str, blocks: Vec<SummaryBlock>) {
         let mut map = lock(&self.inner);
-        if blocks.is_empty() {
+        if blocks.is_empty() && map.get(run_id).is_none_or(|state| state.blocked.is_none()) {
             map.remove(run_id);
             return;
         }
-        if map.len() >= MAX_TRACKED_RUNS
-            && !map.contains_key(run_id)
-            && let Some(first) = map.keys().next().cloned()
-        {
-            map.remove(&first);
-        }
-        map.insert(run_id.to_string(), blocks);
+        let state = entry(&mut map, run_id);
+        state.blocks = blocks;
     }
+
+    pub fn blocked(&self, run_id: &str) -> Option<CondenseBlock> {
+        lock(&self.inner)
+            .get(run_id)
+            .and_then(|state| state.blocked.clone())
+    }
+
+    pub fn mark_blocked(&self, run_id: &str, block: CondenseBlock) {
+        let mut map = lock(&self.inner);
+        let state = entry(&mut map, run_id);
+        state.blocked = Some(block);
+    }
+}
+
+fn entry<'a>(map: &'a mut BTreeMap<String, RunContext>, run_id: &str) -> &'a mut RunContext {
+    if map.len() >= MAX_TRACKED_RUNS
+        && !map.contains_key(run_id)
+        && let Some(first) = map.keys().next().cloned()
+    {
+        map.remove(&first);
+    }
+    map.entry(run_id.to_string()).or_default()
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -78,12 +172,14 @@ pub struct FiredCondense {
     pub after_tokens: u64,
     pub before_bytes: usize,
     pub after_bytes: usize,
+    pub chunks: usize,
 }
 
 pub struct HistoryOutcome {
     pub messages: Vec<Json>,
     pub blocks: Vec<SummaryBlock>,
     pub fired: Option<FiredCondense>,
+    pub blocked: Option<CondenseBlock>,
     pub context_length: u32,
     pub fraction: f64,
     pub threshold_tokens: u64,
@@ -91,15 +187,17 @@ pub struct HistoryOutcome {
     pub layer_one_tokens: u64,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn process_history<F>(
     messages: &[Json],
     blocks: &[SummaryBlock],
     context_length: u32,
     fraction: f64,
+    allow_condense: bool,
     summarize: F,
 ) -> Result<HistoryOutcome, String>
 where
-    F: FnOnce(&CondenseInput) -> Result<String, String>,
+    F: FnMut(&CondenseInput) -> CondenseReply,
 {
     let layer = layer_one::process(messages);
     let original_tokens = estimate_tokens(messages);
@@ -111,6 +209,7 @@ where
         fraction,
         original_tokens,
         layer_one_tokens,
+        allow_condense,
         summarize,
     )
 }
