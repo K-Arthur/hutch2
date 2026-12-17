@@ -42,9 +42,12 @@ in the generated tree.
 4. The redacted outcome is kept for the proof screen; the notification is
    cancelled once the daemon answers.
 
-Transport configuration (base URL and channel token) is written to
-app-private SharedPreferences by the proof screen's "Arm bridge" button. This
-is proof scaffolding: S3.2 pairing replaces it with a real device credential.
+Transport configuration (base URL, device id and the channel bearer token) is
+written by the proof screen's "Arm bridge" and pairing flow. The base URL,
+device id and redacted last result stay in app-private SharedPreferences; the
+channel token and the Ed25519 device key are handled by S3.3's
+`hutch-secure-storage` plugin behind `DeviceKey`, with legacy S3.1b/S3.2
+plaintext prefs migrated and removed on first use.
 
 ## Payload requirement
 

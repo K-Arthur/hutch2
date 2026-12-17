@@ -15,7 +15,7 @@
       <h2>Transport</h2>
       <label>Daemon base URL <input id="base-url" value="http://127.0.0.1:8787" autocomplete="off"></label>
       <label>Channel token <input id="channel-token" type="password" autocomplete="off" placeholder="from channel-token or --token"></label>
-      <p class="note">Loopback only: pair with <code>adb reverse tcp:8787 tcp:8787</code>. The token is stored app-privately so lock-screen actions work when the app is cold, and it is never logged.</p>
+      <p class="note">Loopback only: pair with <code>adb reverse tcp:8787 tcp:8787</code>. The token is stored in the platform secure storage plugin so lock-screen actions work when the app is cold, and it is never logged.</p>
     </section>
 
     <section>

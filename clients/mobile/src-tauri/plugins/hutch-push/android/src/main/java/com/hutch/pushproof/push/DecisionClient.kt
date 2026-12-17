@@ -36,13 +36,21 @@ object DecisionClient {
         baseUrlOverride: String? = null,
         channelTokenOverride: String? = null,
     ): Outcome {
-        val baseUrl = baseUrlOverride ?: BridgeConfig.baseUrl(context)
-        val token = channelTokenOverride ?: BridgeConfig.channelToken(context)
+        val (baseUrl, token, deviceId) = try {
+            Triple(
+                baseUrlOverride ?: BridgeConfig.baseUrl(context),
+                channelTokenOverride ?: BridgeConfig.channelToken(context),
+                BridgeConfig.deviceId(context),
+            )
+        } catch (error: Exception) {
+            return Outcome(0, false, "secure storage is unavailable")
+        }
         if (baseUrl == null || token == null) {
             return Outcome(0, false, "bridge is not armed")
         }
-        val deviceId = BridgeConfig.deviceId(context)
-            ?: return Outcome(0, false, "phone is not paired")
+        if (deviceId == null) {
+            return Outcome(0, false, "phone is not paired")
+        }
         val timestamp = System.currentTimeMillis().toString()
         val nonce = UUID.randomUUID().toString().replace("-", "")
         val message = canonicalMessage(approvalId, decision, deviceId, timestamp, nonce)

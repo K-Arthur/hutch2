@@ -1453,6 +1453,7 @@ name = "hutch-mobile-proof"
 version = "0.1.0"
 dependencies = [
  "hutch-push",
+ "hutch-secure-storage",
  "serde",
  "serde_json",
  "tauri",
@@ -1465,6 +1466,15 @@ version = "0.1.0"
 
 [[package]]
 name = "hutch-push"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+]
+
+[[package]]
+name = "hutch-secure-storage"
 version = "0.1.0"
 dependencies = [
  "serde",

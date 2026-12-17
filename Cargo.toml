@@ -6,6 +6,7 @@ members = [
     "clients/desktop/src-tauri",
     "clients/mobile/src-tauri",
     "clients/mobile/src-tauri/plugins/hutch-push",
+    "clients/mobile/src-tauri/plugins/hutch-secure-storage",
     "clients/tui",
 ]
 
