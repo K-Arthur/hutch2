@@ -9,6 +9,7 @@ use crate::store::{TerminalRun, TerminalState};
 use crate::supervisor::coding::config::proxy_key_sentinel;
 use crate::supervisor::coding::diff::snapshot;
 use crate::supervisor::coding::finalize::{self, FinalizeInput};
+use crate::supervisor::coding::gate::{self, GateDecision};
 use crate::supervisor::coding::permission::{self, OutsideProposal};
 use crate::supervisor::coding::process::{self, AcpChild, Active, TurnEnd};
 use crate::supervisor::coding::protocol;
@@ -53,47 +54,66 @@ fn run_actor(
     ready: &mut Option<Sender<Result<Started, CodingError>>>,
 ) -> Result<(), CodingError> {
     let mut active = start_session(context, payload, ready)?;
-    let outcome = turn_loop(context, payload, &mut active, &control);
+    let deadline = Instant::now() + context.settings.turn_timeout;
+    let outcome = turn_loop(context, payload, &mut active, &control, deadline);
     match outcome {
         TurnEnd::Prompt(prompt_outcome) => {
-            finish_prompt(context, payload, &mut active, &prompt_outcome)?
+            match gate::run(context, payload, &mut active, &control, deadline)? {
+                GateDecision::Proceed => {
+                    finish_prompt(context, payload, &mut active, &prompt_outcome)?
+                }
+                GateDecision::Aborted { state, detail } => {
+                    abort_run(context, payload, &mut active, state, detail)?
+                }
+            }
         }
         TurnEnd::Aborted { state, detail } => {
-            let _ = abort_teardown(
-                &mut active,
-                &payload.workspace,
-                context.settings.teardown_timeout,
-            );
-            let input = FinalizeInput {
-                store: &context.store,
-                policy: &context.policy,
-                dirs: &payload.dirs,
-                run_id: &payload.run_id,
-                bot_id: &payload.bot_id,
-                chat_id: &payload.chat_id,
-                session_id: &active.session_id,
-                workspace: &payload.workspace,
-                prompt: &payload.prompt,
-                summary: &detail,
-                snapshot: &active.snapshot,
-                proposals: &active.proposals,
-                shutdown: &context.shutdown,
-            };
-            let _ = finalize::finalize_aborted(&input);
-            active.trace.flush_ready();
-            let terminal = TerminalRun {
-                run_id: payload.run_id.clone(),
-                state,
-                detail,
-                ended_at: now_rfc3339(),
-            };
-            let _ = context.store.end_run(&terminal);
+            abort_run(context, payload, &mut active, state, detail)?
         }
     }
     context.attribution.clear();
     active
         .child
         .shutdown_child(context.settings.teardown_timeout);
+    Ok(())
+}
+
+fn abort_run(
+    context: &Arc<LaneContext>,
+    payload: &StartPayload,
+    active: &mut Active,
+    state: TerminalState,
+    detail: String,
+) -> Result<(), CodingError> {
+    let _ = abort_teardown(
+        active,
+        &payload.workspace,
+        context.settings.teardown_timeout,
+    );
+    let input = FinalizeInput {
+        store: &context.store,
+        policy: &context.policy,
+        dirs: &payload.dirs,
+        run_id: &payload.run_id,
+        bot_id: &payload.bot_id,
+        chat_id: &payload.chat_id,
+        session_id: &active.session_id,
+        workspace: &payload.workspace,
+        prompt: &payload.prompt,
+        summary: &detail,
+        snapshot: &active.snapshot,
+        proposals: &active.proposals,
+        shutdown: &context.shutdown,
+    };
+    let _ = finalize::finalize_aborted(&input);
+    active.trace.flush_ready();
+    let terminal = TerminalRun {
+        run_id: payload.run_id.clone(),
+        state,
+        detail,
+        ended_at: now_rfc3339(),
+    };
+    let _ = context.store.end_run(&terminal);
     Ok(())
 }
 
@@ -188,13 +208,13 @@ fn notify_ready(
         })
 }
 
-fn turn_loop(
+pub(super) fn turn_loop(
     context: &Arc<LaneContext>,
     payload: &StartPayload,
     active: &mut Active,
     control: &Receiver<Control>,
+    deadline: Instant,
 ) -> TurnEnd {
-    let deadline = Instant::now() + context.settings.turn_timeout;
     let mut cancel_sent = false;
     loop {
         if context.shutdown.load(Ordering::SeqCst) {

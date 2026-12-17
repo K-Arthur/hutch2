@@ -231,6 +231,12 @@ impl Supervisor {
         self.shared.log.tail(lines)
     }
 
+    /// Swap the running policy gate's policy snapshot. In-flight decisions
+    /// keep their snapshot; the next decision sees the new policy.
+    pub fn reload_policy(&self) -> Arc<crate::policy::config::PolicyFiles> {
+        self.shared.policy.reload()
+    }
+
     pub fn shutdown(&mut self) -> Result<(), SupervisorError> {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.changed.notify_all();

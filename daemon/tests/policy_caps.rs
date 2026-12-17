@@ -194,6 +194,8 @@ fn append_unknown_tick(store: &Store, run_id: &str) {
         input_tokens: 100,
         output_tokens: 10,
         cached_input_tokens: 0,
+        cache_write_input_tokens: 0,
+        cache_write_rate_per_token: None,
         total_tokens: 110,
         unit_prices: None,
         provider_cost_usd: Some(0.0),

@@ -268,6 +268,8 @@ impl WebSearchHost {
             input_tokens: report.prompt_tokens,
             output_tokens: report.completion_tokens,
             cached_input_tokens: report.cached_input_tokens,
+            cache_write_input_tokens: 0,
+            cache_write_rate_per_token: None,
             total_tokens: report
                 .prompt_tokens
                 .saturating_add(report.completion_tokens),

@@ -338,3 +338,78 @@ any client UI (`clients/`).
   the chunks, budget/cap refusal, billing diagnostics, output ceiling,
   pin refusal and route-summary tests) and
   `cargo test -p hutch-daemon provider::request`.
+
+## Harness follow-ups (Lane A, December 17, 2026)
+
+### Anthropic cache-write accounting
+
+- `provider/request.rs` parses Anthropic `usage.cache_creation_input_tokens`
+  alongside cache reads and counts writes in total input tokens. When writes are
+  positive, `provider/execute/` fetches the live rate sheet (`models.dev`) and
+  prices them at `cost.cache_write`; a missing rate or failed fetch leaves the
+  call unknown-cost, never priced at the prompt rate or zero.
+- Runs record the measurement in a run-scoped `hutch:router` unmapped record
+  (`event: "cache.write.measurement"`) carrying `cost_id`, provider, model,
+  generation and endpoint, `cache_write_state` (`measured` or `unavailable`),
+  `cache_write_tokens`, `cache_write_field`, `cache_write_rate_per_token`,
+  `cache_write_rate_source`, `unpriced_cache_write_tokens` and
+  `cache_write_cost_usd`. The budget tick's `computed_usd` includes the write
+  cost and reconciles against that record together with the cost record's
+  prompt, completion and cache-read prices.
+- Contract limit: C3 `CostRecord` and `CacheMeasurementPayload` have no
+  cache-write token or rate fields, C4 `Pricing` has no `cache_write_per_token`,
+  and C1 `BudgetEntry` has no cache-write field. They are named v1.4 friction;
+  this record is the explicit unmapped carrier until the amendment lands.
+- Evidence: `cargo test -p hutch-daemon --test provider_cache_write` and
+  `cargo test -p hutch-daemon --lib provider::request`.
+
+### DeepSeek thinking-mode verification
+
+- Tool-carrying requests use the ACP proxy path. `answer::upstream_body` clones
+  the client body and rewrites only `model`, `max_tokens` and OpenRouter
+  `usage`/`provider`/`stream_options`, so assistant `reasoning_content`,
+  `reasoning` and `tool_calls` pass through unchanged; context layer one clones
+  assistant messages intact. The live OpenRouter DeepSeek
+  `deepseek/deepseek-v4.1-flash-1017` tool-call round trip completed both
+  requests with 200 and the run ended cleanly, with the full reasoning payload
+  sent back on the tool result turn.
+- Evidence: `cargo test -p hutch-daemon --test acp_proxy` (request assembly
+  regression) and the live run records for the two proxied calls.
+
+### Policy gate reload and run detail cap
+
+- `PolicyGate` holds an immutable `Arc<PolicyFiles>` snapshot behind a lock.
+  Each decision clones the snapshot once at its start; `reload()` loads fresh
+  policy files and swaps the snapshot, so in-flight decisions finish against
+  their starting policy, pending approvals and rules stay in place, and the
+  next decision sees the new caps. `PUT /v1/policy/caps` rewrites the policy
+  file atomically and reloads the running gate through the supervisor without a
+  daemon restart.
+- `GET /v1/runs/{id}/detail` reports `run_cap_usd` from the policy cap in force
+  at read time (`null` when no cap is set), covering public and private detail
+  reads. C3 carries no per-run cap snapshot; a historical cap snapshot is v1.4
+  friction.
+- Evidence: `cargo test -p hutch-daemon --test approvals reload` and the policy
+  gate tests.
+
+### Coding lane checks and self-review
+
+- Before a coding diff artifact is finalized, `supervisor/coding/gate.rs` reads
+  `.hutch/checks.json` from the workspace (`lint` and `test` arrays of argv
+  arrays, run directly without a shell). Every command is checked through the
+  coding lane's existing confinement (`permission::check_command`) and runs
+  inside the existing turn deadline; a path outside the workspace is blocked
+  and recorded.
+- Failed checks feed back into the same ACP session as follow-up prompts with
+  bounded `MAX_FIX_ATTEMPTS = 2`, then checks rerun. When checks pass the agent
+  receives a self-review checklist prompt against its diff and the record
+  carries deterministic facts: test files unchanged from baseline, created and
+  scratch-like files, and a reproduction rerun exit code.
+- A workspace with no `.hutch/checks.json` (or empty lint/test arrays) records
+  the plain statement `no lint or test commands configured for this workspace`
+  and completes without a block.
+- Results are run-scoped `hutch:coding` unmapped records with
+  `artifact_kind: "coding_checks"` because C1 `DiffArtifact` and C3
+  `diff.artifact` have no check or self-review fields (v1.4 friction).
+- Evidence: `cargo test -p hutch-daemon --test coding_lane` (failing check
+  feedback/fix path, self-review facts, and no-command plain statement).

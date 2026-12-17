@@ -81,6 +81,9 @@ fn write_caps(
         };
         return reject(stream, status, "cap_write_failed", message);
     }
+    if let Err(message) = reload_policy(state) {
+        return reject(stream, 502, "policy_reload_failed", message);
+    }
     let response = view_json(true, None, &caps);
     lock(&state.cap_writes).insert(key.to_string(), response.clone());
     routes::respond(stream, 200, &response);
@@ -98,6 +101,12 @@ fn reject(
         status,
         Problem::new(code, message).retryable(status >= 500),
     );
+    Ok(())
+}
+
+fn reload_policy(state: &Arc<ChannelState>) -> Result<(), String> {
+    let supervisor = routes::supervisor(state)?;
+    supervisor.reload_policy();
     Ok(())
 }
 

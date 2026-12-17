@@ -50,6 +50,8 @@ pub struct CostInput {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub cached_input_tokens: u64,
+    pub cache_write_input_tokens: u64,
+    pub cache_write_rate_per_token: Option<f64>,
     pub total_tokens: u64,
     pub unit_prices: Option<UnitPrices>,
     pub provider_cost_usd: Option<f64>,
@@ -58,20 +60,22 @@ pub struct CostInput {
 
 impl CostInput {
     pub fn record(&self) -> (Json, Total) {
-        let (priced_tokens, unpriced_tokens, pico, computed, reconciliation) =
-            match self.unit_prices {
-                Some(prices) => {
-                    let pico = self.computed_pico(prices);
-                    (
-                        self.total_tokens,
-                        0,
-                        pico,
-                        Some(pico_to_usd(pico)),
-                        self.reconciliation,
-                    )
-                }
-                None => (0, self.total_tokens, 0, None, Reconciliation::Unavailable),
-            };
+        let prices = self.unit_prices.filter(|_| {
+            self.cache_write_input_tokens == 0 || self.cache_write_rate_per_token.is_some()
+        });
+        let (priced_tokens, unpriced_tokens, pico, computed, reconciliation) = match prices {
+            Some(prices) => {
+                let pico = self.computed_pico(prices);
+                (
+                    self.total_tokens,
+                    0,
+                    pico,
+                    Some(pico_to_usd(pico)),
+                    self.reconciliation,
+                )
+            }
+            None => (0, self.total_tokens, 0, None, Reconciliation::Unavailable),
+        };
         let cost = Json::object(vec![
             ("cost_id", Json::string(&self.cost_id)),
             ("basis", Json::string("hutch_computed")),
@@ -88,23 +92,24 @@ impl CostInput {
             ("total_tokens", Json::from(self.total_tokens)),
             ("priced_tokens", Json::from(priced_tokens)),
             ("unpriced_tokens", Json::from(unpriced_tokens)),
-            ("pricing_available", Json::from(self.unit_prices.is_some())),
-            ("unit_prices", unit_prices_json(self.unit_prices)),
+            ("pricing_available", Json::from(prices.is_some())),
+            ("unit_prices", unit_prices_json(prices)),
             ("computed_usd", Json::from(computed)),
             ("provider_cost_usd", Json::from(self.provider_cost_usd)),
             ("reconciliation", Json::string(reconciliation.as_str())),
         ]);
-        let total = Total::new().added(
-            pico,
-            priced_tokens,
-            unpriced_tokens,
-            self.unit_prices.is_some(),
-        );
+        let total = Total::new().added(pico, priced_tokens, unpriced_tokens, prices.is_some());
         (cost, total)
     }
 
     fn computed_pico(&self, prices: UnitPrices) -> i64 {
-        let input = input_pico(self.input_tokens, self.cached_input_tokens, prices);
+        let input = input_pico_with_cache_write(
+            self.input_tokens,
+            self.cached_input_tokens,
+            self.cache_write_input_tokens,
+            self.cache_write_rate_per_token,
+            prices,
+        );
         let completion = usd_to_pico(prices.completion).saturating_mul(self.output_tokens as i64);
         input.saturating_add(completion)
     }
@@ -158,6 +163,27 @@ pub fn input_pico(input_tokens: u64, cached_input_tokens: u64, prices: UnitPrice
     let prompt = usd_to_pico(prices.prompt).saturating_mul(uncached as i64);
     let cache = usd_to_pico(prices.cache_read).saturating_mul(cached as i64);
     prompt.saturating_add(cache)
+}
+
+/// Input cost split into uncached prompt tokens, cache-read tokens and
+/// cache-write tokens. Write tokens are priced at the write rate when present.
+pub fn input_pico_with_cache_write(
+    input_tokens: u64,
+    cached_input_tokens: u64,
+    cache_write_tokens: u64,
+    cache_write_rate: Option<f64>,
+    prices: UnitPrices,
+) -> i64 {
+    let cached = cached_input_tokens.min(input_tokens);
+    let remaining = input_tokens - cached;
+    let writes = cache_write_tokens.min(remaining);
+    let uncached = remaining - writes;
+    let prompt = usd_to_pico(prices.prompt).saturating_mul(uncached as i64);
+    let cache = usd_to_pico(prices.cache_read).saturating_mul(cached as i64);
+    let write = cache_write_rate
+        .map(|rate| usd_to_pico(rate).saturating_mul(writes as i64))
+        .unwrap_or(0);
+    prompt.saturating_add(cache).saturating_add(write)
 }
 
 pub fn stored_input_cost_usd(cost: &Json) -> Option<f64> {
@@ -309,6 +335,8 @@ mod tests {
             input_tokens: 4_412,
             output_tokens: 137,
             cached_input_tokens: 1_792,
+            cache_write_input_tokens: 0,
+            cache_write_rate_per_token: None,
             total_tokens: 4_549,
             unit_prices: Some(prices()),
             provider_cost_usd: None,

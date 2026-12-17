@@ -23,8 +23,9 @@ impl PolicyGate {
     /// approval; it only skips the run binding because proof runs have none.
     pub fn park_proof_approval(&self, summary: &str) -> Result<Approval, String> {
         let now = crate::time::now_rfc3339();
+        let files = self.files();
         let expires_at =
-            crate::time::add_seconds(&now, u64::from(self.files.config.park_ttl_seconds))
+            crate::time::add_seconds(&now, u64::from(files.config.park_ttl_seconds))
                 .ok_or_else(|| "the proof approval expiry could not be computed".to_string())?;
         let park = ParkRequest {
             approval_id: self.next_id("hutch-approval"),

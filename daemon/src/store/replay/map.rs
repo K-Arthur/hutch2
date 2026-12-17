@@ -89,6 +89,8 @@ fn budget_tick(state: &mut ReplayState, store: &Store, record: &Json) -> Result<
         input_tokens,
         output_tokens,
         cached_input_tokens,
+        cache_write_input_tokens: 0,
+        cache_write_rate_per_token: None,
         total_tokens,
         unit_prices: Some(state.context.prices),
         provider_cost_usd: None,

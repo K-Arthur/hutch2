@@ -19,6 +19,7 @@ use super::routing::{self, RouteDecision, RunRequest};
 use super::store_config::{self, LoadedConfig};
 use super::types::{ModelMetadata, ProviderRecord};
 
+mod cache_write;
 mod checker;
 mod checker_support;
 mod proxy;
@@ -302,7 +303,7 @@ impl Router {
         answer: &ProviderAnswer,
     ) -> ResolvedPricing {
         let cached = answer.cached_input_tokens.unwrap_or(0);
-        if decision.provider.provider.kind == super::types::ProviderKind::OpenRouter {
+        let pricing = if decision.provider.provider.kind == super::types::ProviderKind::OpenRouter {
             let Some(endpoint) = answer.serving_endpoint.as_deref() else {
                 return ResolvedPricing::unknown();
             };
@@ -317,7 +318,32 @@ impl Router {
             pricing::endpoint_pricing(&rates, endpoint, answer.service_tier.as_deref(), cached)
         } else {
             pricing::model_pricing(model, cached)
+        };
+        self.cache_write_pricing(decision, model, answer, pricing)
+    }
+
+    pub(super) fn cache_write_pricing(
+        &self,
+        decision: &RouteDecision,
+        model: &ModelMetadata,
+        answer: &ProviderAnswer,
+        pricing: ResolvedPricing,
+    ) -> ResolvedPricing {
+        if decision.provider.provider.kind != super::types::ProviderKind::Anthropic {
+            return pricing;
         }
+        let writes = answer.cache_write_tokens.unwrap_or(0);
+        if writes == 0 {
+            return pricing;
+        }
+        let rate = metadata::fetch_cache_write_rate(
+            &decision.provider.provider,
+            &model.id,
+            self.transport.as_ref(),
+        )
+        .ok()
+        .flatten();
+        pricing.with_cache_write(writes, rate)
     }
 }
 

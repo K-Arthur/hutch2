@@ -88,6 +88,7 @@ pub fn detail(run: &PrivateRun, total: Total, pending: Option<String>) -> RunDet
         tool_calls: Vec::new(),
         next_cursor,
         context_accounting: None,
+        run_cap_usd: None,
     }
 }
 

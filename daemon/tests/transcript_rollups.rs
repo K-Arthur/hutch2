@@ -54,6 +54,8 @@ fn tick(cost_id: &str) -> Json {
         input_tokens: 1,
         output_tokens: 1,
         cached_input_tokens: 0,
+        cache_write_input_tokens: 0,
+        cache_write_rate_per_token: None,
         total_tokens: 2,
         unit_prices: Some(UnitPrices {
             prompt: 0.000000001,

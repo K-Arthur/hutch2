@@ -15,6 +15,29 @@ pub use openrouter::{
     fetch_openrouter_endpoint_rates, fetch_openrouter_endpoint_rates_with_secret,
 };
 
+/// Fetch the live rate sheet's cache-write price for a provider/model, when
+/// that provider is priced through the rate sheet. A missing entry is `None`.
+pub fn fetch_cache_write_rate(
+    provider: &ProviderInfo,
+    model: &str,
+    transport: &dyn HttpTransport,
+) -> Result<Option<f64>, String> {
+    let catalogs: &'static [&'static str] = match crate::provider::directory::entry_for(provider) {
+        Some(entry) => match entry.prices {
+            crate::provider::directory::PriceSource::RateSheet(catalogs) => catalogs,
+            _ if provider.kind == ProviderKind::Anthropic => &["anthropic"],
+            _ => return Ok(None),
+        },
+        None if provider.kind == ProviderKind::Anthropic => &["anthropic"],
+        None => return Ok(None),
+    };
+    let sheet = rate_sheet::fetch(transport)?;
+    let Some(entry) = rate_sheet::lookup(&sheet, catalogs, model) else {
+        return Ok(None);
+    };
+    rate_sheet::cache_write_per_token(model, entry)
+}
+
 #[derive(Clone, Debug)]
 pub struct ModelSpec {
     pub id: String,

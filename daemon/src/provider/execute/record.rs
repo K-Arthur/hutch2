@@ -8,7 +8,7 @@ use crate::provider::types::ModelMetadata;
 use crate::store::payload::{self, CostSummary};
 use crate::store::{
     CostInput, Direction, EventType, Reconciliation, RecordDraft, Source, SourceKind, Total,
-    UnitPrices, rounded_usd,
+    rounded_usd,
 };
 use crate::time::now_rfc3339;
 
@@ -32,13 +32,14 @@ impl Router {
             input.decision,
             input.model,
             &input.answer,
-            input.pricing.unit_prices,
+            input.pricing,
             input.index,
         );
         let prior = self.prior_total(input.run_id)?;
         let run_total = prior.merged(tick_total);
         self.append_tick(input.run_id, input.decision, input.index, &cost, run_total)?;
         self.record_cache_measurement(&input)?;
+        self.record_cache_write_measurement(&input, &cost.cost_id)?;
         if input.index > 0 {
             self.record_fallback_served(
                 input.run_id,
@@ -255,7 +256,7 @@ fn build_cost(
     decision: &RouteDecision,
     model: &ModelMetadata,
     answer: &ProviderAnswer,
-    unit_prices: Option<UnitPrices>,
+    pricing: ResolvedPricing,
     index: u32,
 ) -> (CostInput, Json, Total) {
     build_cost_with_id(
@@ -263,7 +264,7 @@ fn build_cost(
         decision,
         model,
         answer,
-        unit_prices,
+        pricing,
     )
 }
 
@@ -272,7 +273,7 @@ pub(crate) fn build_cost_with_id(
     decision: &RouteDecision,
     model: &ModelMetadata,
     answer: &ProviderAnswer,
-    unit_prices: Option<UnitPrices>,
+    pricing: ResolvedPricing,
 ) -> (CostInput, Json, Total) {
     let mut cost = CostInput {
         cost_id,
@@ -283,8 +284,10 @@ pub(crate) fn build_cost_with_id(
         input_tokens: answer.input_tokens,
         output_tokens: answer.output_tokens,
         cached_input_tokens: answer.cached_input_tokens.unwrap_or(0),
+        cache_write_input_tokens: answer.cache_write_tokens.unwrap_or(0),
+        cache_write_rate_per_token: pricing.cache_write_rate,
         total_tokens: answer.input_tokens.saturating_add(answer.output_tokens),
-        unit_prices,
+        unit_prices: pricing.unit_prices,
         provider_cost_usd: answer.provider_cost_usd,
         reconciliation: Reconciliation::Pending,
     };

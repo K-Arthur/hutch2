@@ -170,6 +170,11 @@ fn parse_sse_answer(provider: &ProviderInfo, body: &str) -> Result<ProxyAnswer, 
     let usage_present = fields.usage.is_some();
     let usage = fields.usage.unwrap_or(Json::Null);
     let (cached_input_tokens, cache_read_source) = cache_read(&usage);
+    let (cache_write_tokens, cache_write_source) = if provider.kind == ProviderKind::Anthropic {
+        request::anthropic_cache_write(&usage)
+    } else {
+        (None, None)
+    };
     let serving_endpoint = if provider.kind == ProviderKind::OpenRouter {
         fields.endpoint
     } else {
@@ -194,6 +199,8 @@ fn parse_sse_answer(provider: &ProviderInfo, body: &str) -> Result<ProxyAnswer, 
                 .unwrap_or(0),
             cached_input_tokens,
             cache_read_source,
+            cache_write_tokens,
+            cache_write_source,
             provider_cost_usd: usage.get("cost").and_then(Json::as_f64),
         },
         usage_present,

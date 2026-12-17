@@ -69,6 +69,7 @@ pub struct RunDetail {
     pub tool_calls: Vec<ToolCallJoin>,
     pub next_cursor: Option<u32>,
     pub context_accounting: Option<ContextAccounting>,
+    pub run_cap_usd: Option<f64>,
 }
 
 impl RunDetail {
@@ -85,6 +86,7 @@ impl RunDetail {
                 Json::Array(self.tool_calls.iter().map(ToolCallJoin::to_json).collect()),
             ),
             ("next_cursor", Json::from(self.next_cursor)),
+            ("run_cap_usd", Json::from(self.run_cap_usd)),
             (
                 "context_accounting",
                 projections::context_accounting_json(self.context_accounting.as_ref()),
@@ -137,6 +139,7 @@ pub fn project_run(records: &[Json], run_id: &str) -> Option<RunDetail> {
         tool_calls,
         next_cursor: None,
         context_accounting: projections::context_accounting(records, run_id),
+        run_cap_usd: None,
     })
 }
 

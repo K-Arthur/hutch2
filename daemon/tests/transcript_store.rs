@@ -73,6 +73,8 @@ fn cost_input(cost_id: &str, prices: Option<UnitPrices>) -> CostInput {
         input_tokens: 1,
         output_tokens: 1,
         cached_input_tokens: 0,
+        cache_write_input_tokens: 0,
+        cache_write_rate_per_token: None,
         total_tokens: 2,
         unit_prices: prices,
         provider_cost_usd: None,

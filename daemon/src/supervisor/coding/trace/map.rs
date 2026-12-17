@@ -45,8 +45,8 @@ impl TraceRecorder {
     ) -> Result<u64, CodingError> {
         let seq = self.record_trace(Direction::Out, value)?;
         let occurred_at = now_rfc3339();
-        self.pending_methods.insert(id, method.to_string());
-        if method == "session/prompt" {
+        if method == "session/prompt" && !self.started {
+            self.pending_methods.insert(id, method.to_string());
             let payload = payload::run_started(&payload::RunStarted {
                 prompt: self.metadata.prompt.clone(),
                 bot_id: self.metadata.bot_id.clone(),
@@ -69,7 +69,21 @@ impl TraceRecorder {
                 },
             );
             self.started = true;
+        } else if method == "session/prompt" {
+            self.pending_methods
+                .insert(id, "session/prompt.followup".to_string());
+            self.chunks.clear();
+            self.queue.insert(
+                seq,
+                Entry::Unmapped {
+                    raw: value.clone(),
+                    reason:
+                        "session/prompt follow-up: fix attempt or self-review; no C3 event type"
+                            .to_string(),
+                },
+            );
         } else {
+            self.pending_methods.insert(id, method.to_string());
             self.queue.insert(
                 seq,
                 Entry::Unmapped {
@@ -185,6 +199,17 @@ impl TraceRecorder {
         if method == "session/prompt" {
             let outcome = prompt_outcome(seq, &self.chunks, result.as_ref(), error.as_ref());
             self.queue.insert(seq, Entry::PendingPrompt);
+            return vec![TraceAction::PromptResult(outcome)];
+        }
+        if method == "session/prompt.followup" {
+            let outcome = prompt_outcome(seq, &self.chunks, result.as_ref(), error.as_ref());
+            self.push_unmapped(
+                seq,
+                value,
+                "session/prompt follow-up response: fix attempt or self-review; no C3 event type",
+                Direction::In,
+            );
+            self.flush();
             return vec![TraceAction::PromptResult(outcome)];
         }
         let mapped_result = match (&result, &error) {

@@ -37,7 +37,7 @@ impl Router {
             decision,
             model,
             &upstream.answer,
-            pricing.unit_prices,
+            pricing,
         );
         crate::private::record_private_cost(
             &self.store,
