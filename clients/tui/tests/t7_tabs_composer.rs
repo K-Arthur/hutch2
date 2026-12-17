@@ -106,6 +106,18 @@ fn composer_tail_window_keeps_cursor_visible_in_chat_private_and_start() {
 }
 
 #[test]
+fn mention_completion_replaces_only_the_token_before_the_cursor() {
+    let (mut app, _rx) = wired(keyboard_app());
+    app.set_viewport(80, 24);
+    app.open_chat("main");
+    app.set_composer("@Sc tail");
+    app.composer_cursor = 3;
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.composer, "@Scout  tail");
+    assert_eq!(app.composer_cursor, 7);
+}
+
+#[test]
 fn composer_focus_scroll_keeps_composer_and_updates_new_below() {
     let (mut app, _rx) = wired(keyboard_app());
     app.set_viewport(120, 40);
