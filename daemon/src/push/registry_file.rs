@@ -7,6 +7,7 @@ use std::path::Path;
 use crate::json::{self, Json};
 use crate::sha256::sha256_hex;
 
+use super::device_view::{validate_device_name, validate_public_key};
 use super::registry::{Device, DeviceError};
 
 const MAX_TOKEN_LEN: usize = 4096;
@@ -67,8 +68,21 @@ pub(super) fn load(path: &Path) -> Result<Vec<Device>, String> {
 fn parse_device(value: &Json) -> Result<Device, String> {
     let malformed = || "the push device registry is malformed".to_string();
     let object = value.as_object().ok_or_else(malformed)?;
-    if object.len() != 4 {
+    if !(4..=7).contains(&object.len()) {
         return Err(malformed());
+    }
+    for (key, _) in object {
+        if !matches!(
+            key.as_str(),
+            "id" | "platform"
+                | "token"
+                | "registered_at"
+                | "public_key"
+                | "device_name"
+                | "paired_at"
+        ) {
+            return Err(malformed());
+        }
     }
     let field = |name: &str| {
         value
@@ -89,11 +103,57 @@ fn parse_device(value: &Json) -> Result<Device, String> {
     if id != device_id(&token) {
         return Err(malformed());
     }
+    let pairing = parse_pairing(value)?;
     Ok(Device {
         id,
         platform,
         token,
         registered_at,
+        public_key: pairing.public_key,
+        device_name: pairing.device_name,
+        paired_at: pairing.paired_at,
+    })
+}
+
+struct PairingFields {
+    public_key: Option<String>,
+    device_name: Option<String>,
+    paired_at: Option<String>,
+}
+
+fn parse_pairing(value: &Json) -> Result<PairingFields, String> {
+    let malformed = || "the push device registry is malformed".to_string();
+    let text = |name: &str| -> Result<Option<String>, String> {
+        match value.get(name) {
+            None => Ok(None),
+            Some(_) => value
+                .get(name)
+                .and_then(Json::as_str)
+                .map(|text| Some(text.to_string()))
+                .ok_or_else(malformed),
+        }
+    };
+    let public_key = match text("public_key")? {
+        None => None,
+        Some(key) => Some(validate_public_key(&key).map_err(|_| malformed())?),
+    };
+    let device_name = match text("device_name")? {
+        None => None,
+        Some(name) => Some(validate_device_name(&name).map_err(|_| malformed())?),
+    };
+    let paired_at = match text("paired_at")? {
+        None => None,
+        Some(moment) if moment.is_empty() => return Err(malformed()),
+        Some(moment) => Some(moment),
+    };
+    if public_key.is_some() != device_name.is_some() || public_key.is_some() != paired_at.is_some()
+    {
+        return Err(malformed());
+    }
+    Ok(PairingFields {
+        public_key,
+        device_name,
+        paired_at,
     })
 }
 
@@ -106,12 +166,25 @@ pub(super) fn persist(path: &Path, devices: &[Device]) -> Result<(), String> {
     let entries = devices
         .iter()
         .map(|device| {
-            Json::object(vec![
-                ("id", Json::string(&device.id)),
-                ("platform", Json::string(&device.platform)),
-                ("token", Json::string(&device.token)),
-                ("registered_at", Json::string(&device.registered_at)),
-            ])
+            let mut fields = vec![
+                ("id".to_string(), Json::string(&device.id)),
+                ("platform".to_string(), Json::string(&device.platform)),
+                ("token".to_string(), Json::string(&device.token)),
+                (
+                    "registered_at".to_string(),
+                    Json::string(&device.registered_at),
+                ),
+            ];
+            if let Some(public_key) = &device.public_key {
+                fields.push(("public_key".to_string(), Json::string(public_key)));
+            }
+            if let Some(name) = &device.device_name {
+                fields.push(("device_name".to_string(), Json::string(name)));
+            }
+            if let Some(paired_at) = &device.paired_at {
+                fields.push(("paired_at".to_string(), Json::string(paired_at)));
+            }
+            Json::Object(fields)
         })
         .collect();
     let text = Json::object(vec![("devices", Json::Array(entries))]).to_string();

@@ -5,9 +5,11 @@ use std::path::Path;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use ed25519_dalek::{Signer, SigningKey};
 use hutch_daemon::json::{self, Json};
 use hutch_daemon::provider::types::{ProviderKind, Tier};
 use hutch_daemon::provider::{write_provider_record, write_router_config};
+use hutch_daemon::push::canonical_approval_message;
 use hutch_daemon::supervisor::{Pin, SupervisorConfig};
 
 use crate::provider::{
@@ -198,4 +200,48 @@ pub fn call(
         .unwrap_or_default();
     let value = json::parse(&body).unwrap_or(Json::Null);
     (status, value)
+}
+
+pub fn hex(value: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(value.len() * 2);
+    for byte in value {
+        out.push(DIGITS[(byte >> 4) as usize] as char);
+        out.push(DIGITS[(byte & 0x0f) as usize] as char);
+    }
+    out
+}
+
+pub fn signed_headers(
+    device_id: &str,
+    signing: &SigningKey,
+    approval_id: &str,
+    decision: &str,
+    timestamp: &str,
+    nonce: &str,
+) -> Vec<(String, String)> {
+    let message = canonical_approval_message(approval_id, decision, device_id, timestamp, nonce);
+    let signature = hex(&signing.sign(message.as_bytes()).to_bytes());
+    vec![
+        ("X-Hutch-Device-Id".to_string(), device_id.to_string()),
+        ("X-Hutch-Timestamp".to_string(), timestamp.to_string()),
+        ("X-Hutch-Nonce".to_string(), nonce.to_string()),
+        ("X-Hutch-Signature".to_string(), signature),
+    ]
+}
+
+pub fn nonce_counter() -> u64 {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let time = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos() as u64)
+        .unwrap_or(0);
+    time ^ (COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst) * 0x9e37_79b9)
+}
+
+pub fn now_millis() -> String {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis().to_string())
+        .unwrap_or_else(|_| "0".to_string())
 }

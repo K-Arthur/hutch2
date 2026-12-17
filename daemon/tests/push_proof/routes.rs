@@ -172,6 +172,7 @@ fn assert_trigger_replay(harness: &Harness, key: &str, approval_id: &str) {
 }
 
 fn assert_trigger_and_replay(harness: &Harness) {
+    harness.pair_phone("fake-device-token-0001");
     let key = "proof-trigger-key-0001";
     let (status, approval) =
         harness.post("/v1/push/test", Some(key), r#"{"summary":"Push proof #1"}"#);

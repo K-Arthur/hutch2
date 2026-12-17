@@ -35,3 +35,14 @@ None. The S1.1 scaffold has no third-party dependencies.
   app activity, which a secure lock screen turns into an unlock. The native
   bridge (`clients/mobile/src-tauri/plugins/hutch-push`) is first-party code in
   this repository, not a dependency. Declared total is 5.
+
+## Pairing and signed approvals (S3.2)
+
+- `ed25519-dalek` 2.1.1 verifies phone-signed approval decisions in the daemon;
+  it replaces a hand-rolled signature scheme, which the workspace's
+  `unsafe_code = "forbid"` and the signing scheme require us not to invent.
+- `getrandom` 0.3 supplies the OS random source for daemon pairing session ids,
+  pairing codes and decision nonces. It was already in `Cargo.lock` through
+  the Tauri stack and is declared directly here for the daemon. On the phone
+  the platform Ed25519 provider generates and signs with the interim key.
+  Declared total is 7.

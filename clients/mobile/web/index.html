@@ -15,7 +15,7 @@
       <h2>Transport</h2>
       <label>Daemon base URL <input id="base-url" value="http://127.0.0.1:8787" autocomplete="off"></label>
       <label>Channel token <input id="channel-token" type="password" autocomplete="off" placeholder="from channel-token or --token"></label>
-      <p class="note">Loopback only: pair with <code>adb reverse tcp:8787 tcp:8787</code>. The token is stored app-privately so lock-screen actions work when the app is cold (S3.2 pairing replaces this) and is never logged.</p>
+      <p class="note">Loopback only: pair with <code>adb reverse tcp:8787 tcp:8787</code>. The token is stored app-privately so lock-screen actions work when the app is cold, and it is never logged.</p>
     </section>
 
     <section>
@@ -24,6 +24,14 @@
       <button id="register-device">Register device with daemon</button>
       <button id="check-state">Check registration state</button>
       <p id="registration-state">Checking…</p>
+    </section>
+
+    <section>
+      <h2>Pairing</h2>
+      <label>Pairing payload from the desktop QR <input id="pairing-payload" autocomplete="off" placeholder="hutch-pairing-v1|http://127.0.0.1:8787|...|..."></label>
+      <label>Device name <input id="device-name" value="Android phone" maxlength="64" autocomplete="off"></label>
+      <button id="pair-phone">Pair this phone</button>
+      <p id="pairing-state">Not paired yet. Arm the bridge and register FCM first, then paste the desktop pairing payload.</p>
     </section>
 
     <section>

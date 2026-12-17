@@ -226,11 +226,63 @@ export function renderBriefTab(prefs) {
   </hutch-panel>`;
 }
 
-export function renderPhoneTab() {
+export function renderPhoneTab(phones, ui = {}) {
+  const paired = Array.isArray(phones) ? phones : [];
+  const rows = paired
+    .map((phone) => {
+      const name = phone.name || phone.id;
+      const removing = ui.phoneRemoveId === phone.id;
+      const confirm = removing
+        ? `<div class="settings-notice" data-phone-remove-confirm-panel="${escapeHtml(phone.id)}">
+            <strong>Remove ${escapeHtml(name)}?</strong>
+            <p>Its device key is revoked in the daemon at once. Its signed decisions are refused immediately and it receives no further push alerts. Existing decisions stay in the transcript.</p>
+            <div class="settings-rule-actions">
+              <hutch-button size="sm" variant="danger" data-phone-remove-confirm="${escapeHtml(phone.id)}">Remove phone</hutch-button>
+              <hutch-button size="sm" variant="ghost" data-phone-remove-cancel>Keep it paired</hutch-button>
+            </div>
+          </div>`
+        : `<div class="settings-rule-actions">
+            <hutch-button size="sm" variant="ghost" data-phone-remove="${escapeHtml(phone.id)}">Remove</hutch-button>
+          </div>`;
+      return `<div class="settings-rule-row" data-paired-phone="${escapeHtml(phone.id)}">
+        <div class="settings-rule-main">
+          <div class="settings-rule-head">
+            <hutch-badge tone="success">Paired</hutch-badge>
+            <strong>${escapeHtml(name)}</strong>
+          </div>
+          <span class="settings-hint">${escapeHtml(phone.platform || "phone")} · signed approvals · paired ${escapeHtml(phone.paired_at || "recently")}</span>
+          ${confirm}
+        </div>
+      </div>`;
+    })
+    .join("");
+  const session = ui.pairingSession;
+  const pairing = session
+    ? `<div class="settings-notice" data-pairing-session>
+        <strong>Pairing code ${escapeHtml(session.code || "")}</strong>
+        <p>Expires ${escapeHtml(session.expires_at || "")}. Single use. Scan the QR or paste this payload into the phone's Pairing field:</p>
+        ${session.qr_svg ? `<div class="settings-pairing-qr" data-pairing-qr>${session.qr_svg}</div>` : ""}
+        <code data-pairing-payload>${escapeHtml(session.qr || "")}</code>
+      </div>`
+    : "";
+  const empty = paired.length
+    ? rows
+    : '<div class="settings-notice" data-no-paired-phones>No phones are paired on this computer yet. Desktop handles approvals locally until you pair one.</div>';
   return `<hutch-panel>
-    <span slot="header" class="panel-title">Phone companion</span>
-    <p class="settings-section-copy">Paired phones approve with a signed decision and receive push alerts. Pairing, push and revocation are not built into this desktop build yet.</p>
-    <div class="settings-notice">No phones are paired on this computer yet. Desktop handles all approvals locally.</div>
+    <span slot="header" class="panel-title">Paired phones</span>
+    <p class="settings-section-copy">Paired phones approve with a signed decision using a device key held on the phone and receive push alerts. Hutch stores only the phone's public key. Removing a phone revokes its key in the daemon at once.</p>
+    <div class="settings-rule-actions">
+      <hutch-button size="sm" variant="secondary" data-phone-pair>Pair a phone</hutch-button>
+    </div>
+    ${pairing}
+    ${empty}
+  </hutch-panel>
+  <hutch-panel>
+    <span slot="header" class="panel-title">How a paired phone approves</span>
+    <div class="limit-row"><span>Decision</span><strong>Signed device key</strong></div>
+    <p class="settings-hint">A header alone is refused. The daemon verifies the signature against the paired public key and records the decision as phone-originated only on success.</p>
+    <div class="limit-row"><span>Remove a phone</span><strong>Stops at once</strong></div>
+    <p class="settings-hint">Removal revokes the device key and push registration; the removed phone can no longer decide anything or receive pushes.</p>
   </hutch-panel>`;
 }
 

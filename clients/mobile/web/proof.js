@@ -75,6 +75,22 @@ async function registerWithDaemon() {
   }
 }
 
+async function pairPhone() {
+  try {
+    const pairingPayload = text("pairing-payload");
+    const deviceName = text("device-name") || "Android phone";
+    const { channelToken } = transport();
+    const result = await invoke("pair_phone", { pairingPayload, deviceName, channelToken });
+    const body = result.body || {};
+    const id = body.id || "(no device id)";
+    setText("pairing-state", `Pairing HTTP ${result.status}: ${id}`);
+    log(`pairing HTTP ${result.status}: ${id} paired_at=${body.paired_at || "?"}`);
+  } catch (error) {
+    setText("pairing-state", `Pairing failed: ${error}`);
+    log(`pairing failed: ${error}`);
+  }
+}
+
 async function triggerOnce() {
   const { baseUrl, channelToken } = transport();
   const summary = text("summary") || "Push proof approval";
@@ -149,6 +165,7 @@ async function refreshAction() {
 function wire() {
   document.getElementById("arm-bridge").addEventListener("click", armBridge);
   document.getElementById("register-device").addEventListener("click", registerWithDaemon);
+  document.getElementById("pair-phone").addEventListener("click", pairPhone);
   document.getElementById("check-state").addEventListener("click", refreshState);
   document.getElementById("trigger-one").addEventListener("click", triggerOne);
   document.getElementById("trigger-ten").addEventListener("click", triggerTen);

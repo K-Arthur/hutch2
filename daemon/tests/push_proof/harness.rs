@@ -1,7 +1,8 @@
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ed25519_dalek::SigningKey;
 use hutch_daemon::channel::{Channel, ChannelConfig};
 use hutch_daemon::json::Json;
 use hutch_daemon::store::Store;
@@ -19,6 +20,13 @@ pub struct Harness {
     channel: Option<Channel>,
     pub port: u16,
     pub transport: Arc<FakeTransport>,
+    phone: Mutex<Option<PairedPhone>>,
+}
+
+#[derive(Clone)]
+pub struct PairedPhone {
+    pub device_id: String,
+    pub signing: SigningKey,
 }
 
 impl Harness {
@@ -64,6 +72,7 @@ impl Harness {
             channel: Some(channel),
             port,
             transport,
+            phone: Mutex::new(None),
         }
     }
 
@@ -87,6 +96,10 @@ impl Harness {
 
     pub fn post(&self, path: &str, key: Option<&str>, body: &str) -> (u16, Json) {
         harness_support::call(self.port, "POST", path, key, &[], body)
+    }
+
+    pub fn delete_ok(&self, path: &str) -> (u16, Json) {
+        harness_support::call(self.port, "DELETE", path, None, &[], "")
     }
 
     pub fn post_with_headers(
@@ -136,13 +149,63 @@ impl Harness {
         self.post("/v1/runs", Some(key), &body.to_string())
     }
 
+    pub fn pair_phone(&self, token: &str) -> PairedPhone {
+        let signing = SigningKey::from_bytes(&[9u8; 32]);
+        let public_key = harness_support::hex(signing.verifying_key().as_bytes());
+        let (status, session) = self.post("/v1/pairing/sessions", None, "");
+        assert_eq!(status, 201, "{session}");
+        let session_id = session
+            .get("session_id")
+            .and_then(Json::as_str)
+            .expect("session id");
+        let code = session.get("code").and_then(Json::as_str).expect("code");
+        let body = Json::object(vec![
+            ("session_id", Json::string(session_id)),
+            ("code", Json::string(code)),
+            ("platform", Json::string("android")),
+            ("token", Json::string(token)),
+            ("public_key", Json::string(&public_key)),
+            ("device_name", Json::string("Test Phone")),
+        ])
+        .to_string();
+        let (status, paired) = self.post("/v1/pairing/complete", None, &body);
+        assert_eq!(status, 200, "{paired}");
+        let device_id = paired
+            .get("id")
+            .and_then(Json::as_str)
+            .expect("device id")
+            .to_string();
+        let phone = PairedPhone { device_id, signing };
+        *self.phone.lock().expect("phone lock") = Some(phone.clone());
+        phone
+    }
+
     pub fn decide(&self, approval_id: &str, key: &str, decision: &str, phone: bool) -> (u16, Json) {
-        let headers: Vec<(&str, &str)> = if phone {
-            vec![("X-Hutch-Client", "android")]
+        let body = Json::object(vec![("decision", Json::string(decision))]).to_string();
+        let owned: Vec<(String, String)> = if phone {
+            let paired = self
+                .phone
+                .lock()
+                .expect("phone lock")
+                .clone()
+                .expect("pair a phone before signing a decision");
+            let timestamp = harness_support::now_millis();
+            let nonce = format!("{:032x}", crate::harness_support::nonce_counter());
+            harness_support::signed_headers(
+                &paired.device_id,
+                &paired.signing,
+                approval_id,
+                decision,
+                &timestamp,
+                &nonce,
+            )
         } else {
             Vec::new()
         };
-        let body = Json::object(vec![("decision", Json::string(decision))]).to_string();
+        let headers: Vec<(&str, &str)> = owned
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
         self.post_with_headers(
             &format!("/v1/approvals/{approval_id}/decision"),
             Some(key),

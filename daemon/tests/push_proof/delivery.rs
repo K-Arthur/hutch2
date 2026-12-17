@@ -95,6 +95,7 @@ fn assert_phone_decision(records: &[Json]) {
 fn parked_approval_sends_fcm_with_bot_class_summary_and_no_secrets() {
     let harness = Harness::new("push-delivery", APPROVAL_SCRIPT);
     harness.register(DEVICE_TOKEN);
+    harness.pair_phone(DEVICE_TOKEN);
     let run_id = harness.create_run(PROMPT, "push-run-key-0001");
     let approval = harness.wait_for_pending(Some(&run_id));
     let approval_id = approval
@@ -200,6 +201,7 @@ fn assert_late_decision_refused(harness: &Harness, approval_id: &str) {
 fn ten_of_ten_proof_loop_and_late_decisions_are_refused() {
     let harness = Harness::new("push-ten", APPROVAL_SCRIPT);
     harness.register(DEVICE_TOKEN);
+    harness.pair_phone(DEVICE_TOKEN);
     let started = Instant::now();
     let mut results = Vec::new();
     for index in 1..=10 {

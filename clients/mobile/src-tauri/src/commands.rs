@@ -25,6 +25,66 @@ impl ProofState {
     }
 }
 
+/// Parse, validate and complete a pairing session from the desktop QR payload.
+/// The phone's public key comes from the native DeviceKey seam; the private key
+/// stays on the phone and the token is never logged or returned.
+#[tauri::command]
+pub fn pair_phone(
+    app: AppHandle,
+    state: State<'_, ProofState>,
+    pairing_payload: String,
+    device_name: String,
+    channel_token: String,
+) -> Result<Value, String> {
+    let (base_url, session_id, code) = daemon_client::parse_pairing_payload(&pairing_payload)?;
+    daemon_client::DaemonAddress::parse(&base_url)?;
+    if channel_token.trim().is_empty() || channel_token.chars().any(|ch| ch.is_control()) {
+        return Err("enter the channel token from the daemon first".to_string());
+    }
+    let channel_token = channel_token.trim().to_string();
+    let name = device_name.trim();
+    if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
+        return Err("the device name must be between 1 and 64 characters".to_string());
+    }
+    let token = state
+        .token()?
+        .ok_or_else(|| "register for push notifications before pairing".to_string())?;
+    let public_key = hutch_push::public_key(&app)?.public_key;
+    let body = json!({
+        "session_id": session_id,
+        "code": code,
+        "platform": "android",
+        "token": token,
+        "public_key": public_key,
+        "device_name": name,
+    });
+    let response = daemon_client::request(
+        &base_url,
+        "POST",
+        "/v1/pairing/complete",
+        &channel_token,
+        &[],
+        Some(&body),
+    )?;
+    if response.status != 200 {
+        return Ok(json!({"status": response.status, "body": response.body}));
+    }
+    let device_id = response
+        .body
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| "the daemon pairing response has no device id".to_string())?
+        .to_string();
+    let configured = hutch_push::configure(&app, base_url, channel_token)?;
+    hutch_push::set_device_id(&app, device_id)?;
+    Ok(json!({
+        "status": response.status,
+        "body": response.body,
+        "configured": configured.configured,
+    }))
+}
+
 /// Store the loopback transport the native action receiver will use.
 #[tauri::command]
 pub fn configure_bridge(
@@ -106,8 +166,11 @@ pub fn trigger_test_approval(
     Ok(json!({"status": response.status, "body": response.body}))
 }
 
+/// Send one signed approval decision through the native DeviceKey seam. The
+/// daemon records `decided_by: "phone"` only when the signature verifies.
 #[tauri::command]
 pub fn decide(
+    app: AppHandle,
     base_url: String,
     channel_token: String,
     approval_id: String,
@@ -123,17 +186,18 @@ pub fn decide(
     {
         return Err("the approval id contains invalid characters".to_string());
     }
-    let key = daemon_client::new_idempotency_key("phone-decision");
-    let body = json!({"decision": decision});
-    let response = daemon_client::request(
-        &base_url,
-        "POST",
-        &format!("/v1/approvals/{approval_id}/decision"),
-        &channel_token,
-        &[("X-Hutch-Client", "android"), ("Idempotency-Key", &key)],
-        Some(&body),
+    let response = hutch_push::decide_signed(
+        &app,
+        hutch_push::DecideRequest {
+            base_url,
+            channel_token,
+            approval_id,
+            decision,
+        },
     )?;
-    Ok(json!({"status": response.status, "body": response.body}))
+    let body: Value =
+        serde_json::from_str(&response.body).unwrap_or_else(|_| json!({"detail": response.body}));
+    Ok(json!({"status": response.status, "body": body}))
 }
 
 /// Post a local approval notification through the native bridge.

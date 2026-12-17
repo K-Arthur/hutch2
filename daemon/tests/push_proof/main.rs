@@ -8,5 +8,6 @@ mod delivery;
 mod expiry;
 mod harness;
 mod harness_support;
+mod pairing;
 mod private;
 mod routes;

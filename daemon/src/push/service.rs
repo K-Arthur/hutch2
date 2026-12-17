@@ -12,9 +12,10 @@ use crate::policy::Approval;
 use crate::provider::{CredentialStore, HttpTransport};
 use crate::store::Store;
 
+use super::device_view::DeviceView;
 use super::fcm::{FcmClient, SendFailure, ServiceAccount};
 use super::notice::ApprovalNotice;
-use super::registry::{Device, DeviceError, DeviceRegistry, DeviceView};
+use super::registry::{Device, DeviceError, DeviceRegistry};
 use super::signer::{JwtSigner, OpenSslSigner};
 
 #[derive(Clone)]
@@ -67,8 +68,32 @@ impl PushService {
         self.inner.registry.register(platform, token)
     }
 
+    pub fn pair_device(
+        &self,
+        platform: &str,
+        token: &str,
+        public_key: &str,
+        device_name: &str,
+    ) -> Result<DeviceView, DeviceError> {
+        self.inner
+            .registry
+            .pair_device(platform, token, public_key, device_name)
+    }
+
     pub fn devices(&self) -> Result<Vec<DeviceView>, DeviceError> {
         self.inner.registry.list()
+    }
+
+    pub fn paired_devices(&self) -> Result<Vec<DeviceView>, DeviceError> {
+        self.inner.registry.paired()
+    }
+
+    pub fn remove_device(&self, id: &str) -> Result<bool, String> {
+        self.inner.registry.remove(id)
+    }
+
+    pub fn device(&self, id: &str) -> Result<Option<Device>, String> {
+        self.inner.registry.device(id)
     }
 
     /// Spawn a delivery for one parked approval. Private approvals are skipped
@@ -108,6 +133,9 @@ impl PushService {
             }
         };
         for device in devices {
+            if !self.is_current(&device.id) {
+                continue;
+            }
             if let Err(failure) = self.send_to_device(&account, device, notice) {
                 self.log_error(&failure);
             }
@@ -154,6 +182,12 @@ impl PushService {
                 device.id
             )),
         }
+    }
+
+    /// Re-check the live registry before every send so an unpaired phone
+    /// receives no push even if a worker snapshot predates the removal.
+    fn is_current(&self, id: &str) -> bool {
+        matches!(self.inner.registry.device(id), Ok(Some(_)))
     }
 
     fn bot_for(&self, approval: &Approval) -> String {

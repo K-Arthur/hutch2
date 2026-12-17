@@ -224,6 +224,47 @@ any client UI (`clients/`).
   delivery remain blocked on the Android toolchain, phone and Firebase items
   named in `clients/mobile/README.md`.
 
+## Pairing and signed approvals (S3.2)
+
+- `src/push/pairing.rs` owns short-lived single-use pairing sessions: a random
+  128-bit session id, a 10-character Crockford base32 code (50 bits from the
+  OS CSPRNG) stored only as SHA-256, a 120 second TTL, one active session at a
+  time, atomic single-use consumption and a five-wrong-attempt lock. The QR
+  payload is `hutch-pairing-v1|<loopback base URL>|<session id>|<code>`; the
+  loopback bearer token stays in the phone transport field, not the QR.
+- `src/push/signing.rs` verifies Ed25519 signatures with `ed25519-dalek` over
+  `hutch-approval-v1\n<approval id>\n<decision>\n<device id>\n<timestamp>\n<nonce>`.
+  The timestamp must be within 60 seconds of the daemon clock and a used nonce
+  is kept in a replay cache past that window.
+- Device registry join: `DeviceRegistry` keeps one record per push token id
+  and adds optional `public_key` (lowercase hex), `device_name` and `paired_at`.
+  Pairing updates the token-derived record rather than creating a duplicate;
+  the private key never exists on the daemon side, and the list views remain
+  redacted (no token, no public key bytes).
+- Channel extension routes (contract amendment candidates beside `/v1/push`):
+  `POST /v1/pairing/sessions` (201 with `session_id`, `code`, `expires_at`,
+  `qr`, plus `qr_svg` when the local `qrencode` tool is available; the
+  payload is always present, so pairing still works without it),
+  `POST /v1/pairing/complete` (consumes the code, pairs the public key
+  and records `paired_at` plus an audit log line), `GET /v1/pairing/devices`
+  (paired list) and `DELETE /v1/pairing/devices/{id}` (removes the record,
+  revoking key and push token together).
+- Phone origin: `POST /v1/approvals/{id}/decision` earns `decided_by: "phone"`
+  only from a valid signature whose device id is in the live registry. The
+  `X-Hutch-Client: android` header alone is refused `403
+  phone_signature_required`; a bad signature or stale timestamp is `403
+  phone_signature_invalid`; an unpaired or removed device is `403
+  phone_device_not_paired`; an exact signed replay is `409 decision_replayed`.
+  Verification runs before the existing `PolicyQueue::decide_with_rule` call,
+  which is unchanged. Requests with no phone claim stay `client`.
+- Unpairing takes effect at once: every signature check reads the live
+  registry, and push delivery re-checks the registry before each send, so a
+  removed phone's next decision is refused and it receives no further pushes.
+- Evidence: `cargo test -p hutch-daemon --test push_proof` (pairing code
+  reuse/lock/expiry, signed Approve and Deny as phone origin, unsigned claim
+  refusal, replay refusal, forged/unpaired and removed key refusals, no push
+  after removal) and `cargo test -p hutch-daemon --lib push`.
+
 ## Context management (Lane A follow-up)
 
 - `src/provider/context/` transforms the outbound message history on the ACP

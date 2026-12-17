@@ -109,6 +109,12 @@ pub(super) fn respond_device_error(stream: &mut TcpStream, error: DeviceError) {
                 Problem::new("unsupported_push_platform", message),
             );
         }
+        DeviceError::InvalidPublicKey(message) => {
+            respond_problem(stream, 400, Problem::new("invalid_public_key", message));
+        }
+        DeviceError::InvalidName(message) => {
+            respond_problem(stream, 400, Problem::new("invalid_device_name", message));
+        }
         DeviceError::Unavailable(message) => {
             respond_problem(
                 stream,

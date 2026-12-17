@@ -18,6 +18,7 @@ pub fn run() {
         .manage(ProofState::default())
         .invoke_handler(tauri::generate_handler![
             commands::configure_bridge,
+            commands::pair_phone,
             commands::register_push,
             commands::registration_state,
             commands::register_device,

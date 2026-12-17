@@ -14,7 +14,8 @@ use tauri::plugin::PluginHandle;
 mod models;
 
 pub use models::{
-    ConfigureResponse, LastActionResult, RegisterPushResponse, ShowApprovalRequest,
+    ConfigureResponse, DecideRequest, DecideResponse, DeviceIdRequest, DeviceIdResponse,
+    LastActionResult, PublicKeyResponse, RegisterPushResponse, ShowApprovalRequest,
     ShowApprovalResponse,
 };
 
@@ -67,6 +68,27 @@ pub fn configure<R: Runtime>(
             channel_token,
         },
     )
+}
+
+/// Store the paired device id for the native decision signer.
+pub fn set_device_id<R: Runtime>(
+    app: &AppHandle<R>,
+    device_id: String,
+) -> Result<DeviceIdResponse, String> {
+    bridge(app)?.run("setDeviceId", models::DeviceIdRequest { device_id })
+}
+
+/// Read or create the phone's Ed25519 public key (64 lowercase hex chars).
+pub fn public_key<R: Runtime>(app: &AppHandle<R>) -> Result<PublicKeyResponse, String> {
+    bridge(app)?.run("publicKey", ())
+}
+
+/// Sign and send one approval decision from the phone's device key.
+pub fn decide_signed<R: Runtime>(
+    app: &AppHandle<R>,
+    request: DecideRequest,
+) -> Result<DecideResponse, String> {
+    bridge(app)?.run("decideSigned", request)
 }
 
 /// Fetch the FCM registration token from the native side.

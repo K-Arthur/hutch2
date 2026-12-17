@@ -219,11 +219,12 @@ export async function loadScreen(route, state, api) {
     case "settings": {
       const shortcutsCount = Object.keys(effectiveBindings(state.shortcutOverrides || {})).length;
       try {
-        const [settings, standingRules, channels, modelsCatalog] = await Promise.all([
+        const [settings, standingRules, channels, modelsCatalog, pairedPhones] = await Promise.all([
           api.settingsView(),
           api.standingRulesList().catch(() => []),
           api.channelsList().catch(() => ({})),
           api.modelsCatalog().catch(() => ({})),
+          api.pairingList().catch(() => ({ phones: [] })),
         ]);
         const extras = {
           tab: route.tab || "general",
@@ -232,6 +233,7 @@ export async function loadScreen(route, state, api) {
           standingRules: Array.isArray(standingRules) ? standingRules : [],
           channels,
           modelsCatalog,
+          pairedPhones: Array.isArray(pairedPhones?.phones) ? pairedPhones.phones : [],
           assistants: state.assistants,
         };
         return {

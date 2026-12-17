@@ -21,6 +21,19 @@ class ConfigureArgs {
 }
 
 @InvokeArg
+class DeviceIdArgs {
+    var deviceId: String? = null
+}
+
+@InvokeArg
+class DecideArgs {
+    var baseUrl: String? = null
+    var channelToken: String? = null
+    var approvalId: String? = null
+    var decision: String? = null
+}
+
+@InvokeArg
 class ShowApprovalArgs {
     var approvalId: String? = null
     var title: String? = null
@@ -63,6 +76,74 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
         val result = JSObject()
         result.put("configured", true)
         result.put("notificationsEnabled", NotificationManagerCompat.from(host).areNotificationsEnabled())
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun setDeviceId(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val args = invoke.parseArgs(DeviceIdArgs::class.java)
+        val deviceId = args.deviceId?.trim().orEmpty()
+        if (deviceId.isEmpty() || deviceId.length > 80 ||
+            !deviceId.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+        ) {
+            invoke.reject("the paired device id is malformed")
+            return
+        }
+        BridgeConfig.storeDeviceId(host, deviceId)
+        val result = JSObject()
+        result.put("configured", true)
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun publicKey(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        try {
+            val result = JSObject()
+            result.put("publicKey", DeviceKey.publicKeyHex(host))
+            invoke.resolve(result)
+        } catch (error: Exception) {
+            invoke.reject("device key unavailable: ${error.message}")
+        }
+    }
+
+    @Command
+    fun decideSigned(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val args = invoke.parseArgs(DecideArgs::class.java)
+        val baseUrl = args.baseUrl?.trim().orEmpty()
+        val token = args.channelToken?.trim().orEmpty()
+        val approvalId = args.approvalId?.trim().orEmpty()
+        val decision = args.decision?.trim().orEmpty()
+        if (!BridgeConfig.isLoopback(baseUrl) || token.isEmpty()) {
+            invoke.reject("the bridge transport is not configured")
+            return
+        }
+        if (!ApprovalAction.isApprovalId(approvalId)) {
+            invoke.reject("the approval id contains invalid characters")
+            return
+        }
+        if (!ApprovalAction.isDecision(decision)) {
+            invoke.reject("the phone actions are approve_once and deny only")
+            return
+        }
+        val outcome = DecisionClient.decide(host, approvalId, decision, baseUrl, token)
+        val result = JSObject()
+        result.put("status", outcome.status)
+        result.put("body", outcome.detail)
         invoke.resolve(result)
     }
 
