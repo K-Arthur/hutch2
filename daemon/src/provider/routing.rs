@@ -22,6 +22,20 @@ pub struct PinnedRoute {
     pub model_id: String,
 }
 
+pub const DEFAULT_MAX_OUTPUT_TOKENS: u32 = 256;
+
+/// Explicit output ceiling for one outbound provider request. Zero means the
+/// caller did not choose a ceiling and receives the router default; every
+/// ceiling is then bounded by the selected model's declared output maximum.
+pub fn output_ceiling(configured: u32, model_max: u32) -> u32 {
+    let requested = if configured == 0 {
+        DEFAULT_MAX_OUTPUT_TOKENS
+    } else {
+        configured
+    };
+    requested.min(model_max.max(1)).max(1)
+}
+
 #[derive(Clone, Debug)]
 pub struct RunRequest {
     pub bot_id: String,
@@ -56,7 +70,7 @@ impl RunRequest {
             user_visible: true,
             zdr: false,
             variant: None,
-            max_tokens: 256,
+            max_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
             reasoning_effort: None,
             handoff: None,
         }

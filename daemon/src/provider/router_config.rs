@@ -18,10 +18,12 @@ pub fn parse_router_config(value: &Json) -> Result<RouterConfig, String> {
             "pinned_notes",
             "intent_checker",
             "context_management",
+            "housekeeping",
         ],
         "router config",
     )?;
     super::context::validate_config(value.get("context_management"))?;
+    validate_housekeeping(value.get("housekeeping"))?;
     Ok(RouterConfig {
         contract_version: required_str(value, "contract_version", "router config")?.to_string(),
         provider_order: string_array(value, "provider_order", "router config")?,
@@ -34,6 +36,47 @@ pub fn parse_router_config(value: &Json) -> Result<RouterConfig, String> {
         pinned_notes: parse_notes(required_object(value, "pinned_notes", "router config")?)?,
         intent_checker: parse_intent_checker(value.get("intent_checker"))?,
     })
+}
+
+fn validate_housekeeping(value: Option<&Json>) -> Result<(), String> {
+    let Some(value) = value else {
+        return Ok(());
+    };
+    if matches!(value, Json::Null) {
+        return Ok(());
+    }
+    let entries = value
+        .as_object()
+        .ok_or_else(|| "router config: housekeeping must be an object".to_string())?;
+    for (key, item) in entries {
+        if is_pin_key(key) {
+            return Err(pin_reason("housekeeping", key));
+        }
+        let Some(step) = item.as_object() else {
+            return Err(format!(
+                "router config: housekeeping has unknown field {key}"
+            ));
+        };
+        if let Some((inner, _)) = step.iter().next() {
+            if is_pin_key(inner) {
+                return Err(pin_reason(&format!("housekeeping.{key}"), inner));
+            }
+            return Err(format!(
+                "router config: housekeeping.{key} has unknown field {inner}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn is_pin_key(key: &str) -> bool {
+    matches!(key, "provider" | "model" | "provider_id" | "model_id")
+}
+
+fn pin_reason(path: &str, key: &str) -> String {
+    format!(
+        "router config: {path} may not pin {key} independently of the run's budget policy; housekeeping shares the run's budget and routes to the cheapest available tier"
+    )
 }
 
 fn parse_intent_checker(value: Option<&Json>) -> Result<Option<IntentCheckerChoice>, String> {
@@ -187,4 +230,37 @@ pub fn router_config_to_json(config: &RouterConfig) -> Json {
         ));
     }
     Json::Object(entries)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::json;
+
+    #[test]
+    fn housekeeping_pin_is_refused_at_parse_with_the_reason_named() {
+        let base = r#"{"contract_version":"1.0.0","provider_order":[],"difficulty_rules":[],"bots":{},"pinned_notes":{}}"#;
+        parse_router_config(&json::parse(base).expect("json")).expect("valid base");
+        for (shape, field) in [
+            (
+                r#""housekeeping":{"condenser":{"provider":"p","model":"m"}}"#,
+                "housekeeping.condenser",
+            ),
+            (
+                r#""housekeeping":{"provider":"p","model":"m"}"#,
+                "housekeeping",
+            ),
+        ] {
+            let text = format!(
+                "{{\"contract_version\":\"1.0.0\",\"provider_order\":[],\"difficulty_rules\":[],\"bots\":{{}},\"pinned_notes\":{{}},{shape}}}"
+            );
+            let error = parse_router_config(&json::parse(&text).expect("json"))
+                .expect_err("independent housekeeping pin must be refused");
+            assert!(error.contains(field), "{error}");
+            assert!(
+                error.contains("independently of the run's budget policy"),
+                "{error}"
+            );
+        }
+    }
 }

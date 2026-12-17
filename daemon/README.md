@@ -248,8 +248,9 @@ any client UI (`clients/`).
   of provider tokenizers; provider usage counts (`input_tokens`,
   `output_tokens`, `cached_input_tokens` in `budget.tick.cost`) remain the
   measured cross-check when present.
-- The condenser makes one model call through the run's route and transport,
-  records a `budget.tick` priced or honestly unpriced, and replaces the
+- The condenser makes one model call per chunk through the housekeeping route
+  and transport (cheapest tier for non-private runs; the run's own model for
+  private runs), records a `budget.tick` priced or honestly unpriced, and replaces the
   unsummarized middle with one summary block preserving goal, progress,
   remaining work, open approvals and state, plus critical files and failing
   tests for coding runs. Per-run in-memory state keyed by run id keeps each
@@ -259,8 +260,40 @@ any client UI (`clients/`).
   after sizes, span hash and model used; run detail exposes it as an adjacent
   record for a future client meter. C3 has no condense event type and C1 has
   no context accounting field: both are named contract friction.
-- Private runs apply both layers in memory only. The condenser uses the run's
-  own pinned model and writes only a private cost tick through
-  `private::record_private_cost`; no condense event, summary or other store
-  record is written.
-- Evidence: `cargo test -p hutch-daemon --test context_management`.
+
+## Context hardening (Lane A follow-up)
+
+- One outbound condense request body is hard-capped at 4096 estimated tokens
+  (the landed deterministic bytes/4 estimate over the exact serialized HTTP
+  body). A larger span is chunked oldest first with each chunk summary joining
+  the running summary; no single condense request can be priced out of reach.
+- Before each condense call the route's estimated cost (estimated input tokens
+  plus the explicit output ceiling held against the allowance) is checked
+  against the run's remaining budget: `min(per_run_usd - run spend,
+  per_day_usd - day spend)` from the store (unknown spend refuses). A refusal
+  shrinks the chunk. If even one message cannot fit, the run stops condensing
+  in memory, records one plain-language `hutch:context`
+  `event: "context.condense.blocked"` record (what is blocked, why, resumable
+  from the store) and continues the main request. Provider billing wording is
+  never copied into the record or surfaced; a housekeeping billing refusal
+  records `first_check: "housekeeping_route"` with the check order starting at
+  the housekeeping route.
+- Non-private condenser calls use the cheapest available tier in router
+  provider order (cheap first, then local) and never silently use the run's
+  main model; with neither tier the condenser degrades blocked. Private runs
+  keep the run's own pinned model and credential path, in memory only, with no
+  second provider and only the private cost tick.
+- Every outbound router prompt request carries an explicit `max_tokens`
+  ceiling: route settings (main default 256, condenser 512, checker 180),
+  clamped to the selected model's configured `max_output_tokens`.
+- One budget policy per run: `router.json` refuses a `housekeeping` block that
+  tries to pin a provider or model (top level or per step) with the reason
+  named at load; housekeeping shares the run's policy caps.
+- `GET /v1/housekeeping/routes` is the one daemon-side read exposing each
+  effective housekeeping step's provider, model, tier, selection rule and
+  shared budget, with the private exception documented, so a route divergence
+  is visible in product data. Client display remains a later follow-up.
+- Evidence: `cargo test -p hutch-daemon --test context_management` (including
+  the chunks, budget/cap refusal, billing diagnostics, output ceiling,
+  pin refusal and route-summary tests) and
+  `cargo test -p hutch-daemon provider::request`.

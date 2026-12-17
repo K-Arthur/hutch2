@@ -29,6 +29,65 @@ pub fn remaining_cap(caps: &Caps, store: &Store, day: &str) -> Result<Option<f64
     Ok(remaining)
 }
 
+/// Remaining budget for one run under the applicable per-run and per-day caps.
+/// Returns `None` when neither cap applies (unlimited). Unknown spend is not
+/// treated as zero: it refuses the check so the caller can degrade plainly.
+pub fn remaining_run_budget(
+    caps: &Caps,
+    store: &Store,
+    run_id: &str,
+    day: &str,
+) -> Result<Option<f64>, String> {
+    if caps.per_run_usd.is_none() && caps.per_day_usd.is_none() {
+        return Ok(None);
+    }
+    let mut remaining: Option<f64> = None;
+    if let Some(run_cap) = caps.per_run_usd {
+        let records = store.records().map_err(|error| error.to_string())?;
+        let total = crate::store::run_total(&records, run_id);
+        let spent = if total.ticks == 0 {
+            Some(0.0)
+        } else {
+            total.spent_usd()
+        };
+        let Some(spent) = spent else {
+            return Err(
+                "the run spend is unknown; remaining run budget cannot be established".to_string(),
+            );
+        };
+        remaining = Some(min_remaining(remaining, (run_cap - spent).max(0.0)));
+    }
+    if let Some(day_cap) = caps.per_day_usd {
+        let rollups = store.rollups().map_err(|error| error.to_string())?;
+        let spent = rollups
+            .days
+            .iter()
+            .find(|rollup| rollup.scope_id == day)
+            .map(|rollup| {
+                if rollup.total.ticks == 0 {
+                    Some(0.0)
+                } else {
+                    rollup.total.spent_usd()
+                }
+            })
+            .unwrap_or(Some(0.0));
+        let Some(spent) = spent else {
+            return Err(
+                "the day spend is unknown; remaining run budget cannot be established".to_string(),
+            );
+        };
+        remaining = Some(min_remaining(remaining, (day_cap - spent).max(0.0)));
+    }
+    Ok(remaining)
+}
+
+fn min_remaining(current: Option<f64>, value: f64) -> f64 {
+    match current {
+        Some(existing) => existing.min(value),
+        None => value,
+    }
+}
+
 pub fn clamp_max_price(
     max_price: &MaxPrice,
     remaining: Option<f64>,

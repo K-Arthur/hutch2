@@ -1,10 +1,10 @@
 use crate::json::{self, Json};
 
-use super::metadata::{auth_headers, provider_http_error};
+use super::metadata::{auth_headers, billing_error, provider_http_error};
 use super::pricing;
 use super::prompt::{self, PromptAssembly};
 use super::request_body;
-use super::routing::{EffectiveRouting, RunRequest};
+use super::routing::{EffectiveRouting, RunRequest, output_ceiling};
 use super::types::{ModelMetadata, ProviderInfo, ProviderKind};
 
 #[derive(Clone, Debug)]
@@ -41,6 +41,7 @@ impl FallbackTrigger {
 #[derive(Clone, Debug)]
 pub struct AttemptError {
     pub trigger: Option<FallbackTrigger>,
+    pub billing: bool,
     pub message: String,
 }
 
@@ -48,6 +49,7 @@ impl AttemptError {
     pub fn other(message: impl Into<String>) -> Self {
         Self {
             trigger: None,
+            billing: false,
             message: message.into(),
         }
     }
@@ -66,6 +68,7 @@ pub fn build_request(
     let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
     headers.extend(auth_headers(provider, secret));
     let mechanism = prompt::cache_mechanism(provider.kind, model);
+    let max_tokens = output_ceiling(request.max_tokens, model.max_output_tokens);
     let body = request_body::body(
         provider.kind,
         &model_id,
@@ -73,6 +76,7 @@ pub fn build_request(
         routing,
         assembly,
         mechanism,
+        max_tokens,
     );
     let path = match provider.kind {
         ProviderKind::Anthropic => "messages",
@@ -93,6 +97,7 @@ pub fn send_attempt(
 ) -> Result<ProviderAnswer, AttemptError> {
     let response = transport.send(request).map_err(|error| AttemptError {
         trigger: Some(FallbackTrigger::Outage),
+        billing: false,
         message: error,
     })?;
     if !(200..300).contains(&response.status) {
@@ -100,6 +105,7 @@ pub fn send_attempt(
     }
     parse_answer(provider, &response.body).map_err(|error| AttemptError {
         trigger: Some(FallbackTrigger::Outage),
+        billing: false,
         message: error,
     })
 }
@@ -122,7 +128,12 @@ pub fn http_error(status: u16, body: &str) -> AttemptError {
     } else {
         None
     };
-    AttemptError { trigger, message }
+    let billing = billing_error(status, &lower);
+    AttemptError {
+        trigger,
+        billing,
+        message,
+    }
 }
 
 fn context_error(body: &str) -> bool {
@@ -307,6 +318,26 @@ mod tests {
             Some(FallbackTrigger::ContextError)
         );
         assert_eq!(http_error(401, "{}").trigger, None);
+    }
+
+    #[test]
+    fn classifies_billing_refusals_without_treating_context_errors_as_billing() {
+        assert!(http_error(402, "{}").billing);
+        assert!(
+            http_error(
+                400,
+                r#"{"error":{"message":"insufficient credit balance"}}"#
+            )
+            .billing
+        );
+        assert!(
+            !http_error(
+                400,
+                r#"{"error":{"message":"maximum context length exceeded"}}"#
+            )
+            .billing
+        );
+        assert!(!http_error(401, "{}").billing);
     }
 
     #[test]

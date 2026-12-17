@@ -8,6 +8,7 @@ use super::{Router, RouterError, attempt_models, redact_error};
 
 mod answer;
 mod attempt;
+mod condense;
 mod context;
 mod private;
 mod records;
@@ -147,7 +148,15 @@ impl Router {
         private: bool,
     ) -> Result<ProxyResponse, RouterError> {
         for (index, model) in models.iter().enumerate() {
-            match self.proxy_attempt(run_id, decision, model, parsed.stream, body, secret) {
+            match self.proxy_attempt(
+                run_id,
+                decision,
+                model,
+                parsed.stream,
+                body,
+                secret,
+                parsed.request.max_tokens,
+            ) {
                 Ok(upstream) => {
                     return self.proxy_success(
                         run_id, bot_id, parsed, decision, model, index, assembly, upstream, secret,

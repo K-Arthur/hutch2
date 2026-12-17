@@ -35,6 +35,11 @@ fn assert_private_outbound(fixture: &Fixture) {
     assert!(text.contains("Goal: private goal"));
     let condenser = upstream_requests(&fixture.server, true);
     assert_eq!(condenser.len(), 1);
+    assert_eq!(
+        condenser[0].get("model").and_then(Json::as_str),
+        Some("cloud-model"),
+        "a private condenser must keep the run's own model"
+    );
     assert!(condenser[0].to_string().contains("[observation collapsed:"));
 }
 

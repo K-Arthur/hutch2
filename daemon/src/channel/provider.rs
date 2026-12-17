@@ -21,6 +21,9 @@ pub(super) fn extension_route(
     if parts.len() == 3 && parts[0] == "v1" && parts[1] == "providers" && parts[2] == "keys" {
         return Some(route(state, request, stream));
     }
+    if parts.len() == 3 && parts[0] == "v1" && parts[1] == "housekeeping" && parts[2] == "routes" {
+        return Some(super::housekeeping::route(state, request, stream));
+    }
     if parts.len() == 3 && parts[0] == "v1" && parts[1] == "private" && parts[2] == "model" {
         return Some(super::private_route::model(state, request, stream));
     }
