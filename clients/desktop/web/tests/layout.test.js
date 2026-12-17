@@ -22,6 +22,8 @@ test("chat composer is fixed at bottom and only chat-thread scrolls", () => {
   assert.match(composerView, /min-height:\s*var\(--composer-height\)/);
   assert.match(composerView, /max-height:\s*min\(var\(--composer-max-height\),\s*30vh\)/);
   assert.match(composerView, /syncInputHeight\(\)/);
+  assert.match(composerView, /\.composer\s*\{[^}]*position:\s*relative/s);
+  assert.match(composerView, /\.send-tip\s*\{[^}]*position:\s*absolute[^}]*bottom:\s*calc\(100% \+ var\(--space-8\)\)/s);
   const approvalCard = readRel("web/src/components/approval-card.js");
   assert.match(approvalCard, /\.preview\s*\{[^}]*background:\s*var\(--color-surface-sunken\)[^}]*color:\s*var\(--color-text-primary\)/s);
   assert.doesNotMatch(approvalCard, /\.preview\s*\{[^}]*--color-web-card/s);
