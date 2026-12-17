@@ -82,7 +82,9 @@ button reads and writes the real policy caps (preserving day and class caps).
 Model and mode pickers use the daemon's catalog and preferences. The composer
 box has a token min-height and its textarea auto-grows from one line up to
 `min(--composer-max-height, 30vh)` before scrolling internally, so long drafts
-and short windows keep the composer in view without growing the page.
+and short windows keep the composer in view without growing the page. Drafts
+are kept per chat while the app is open. The approval preview and draft-letter
+wrap use the sunken surface and primary text tokens in both themes.
 
 Settings has ten routed tabs, each with its own heading: General, Appearance
 (theme, contrast, text size, density, motion applied live), Rules (real standing

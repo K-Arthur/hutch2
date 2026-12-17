@@ -15,6 +15,8 @@ export function bindChat(main, ctx) {
   let composerCtl = null;
   let sawActive = false;
   const isMain = chat.summary.kind === "main";
+  const draftKey = chat.summary.id;
+  const drafts = (ctx.state.composerDrafts ||= {});
   const sendPrompt = async (rawText) => {
     if (needsSetup) {
       ctx.showError(new Error("Setup is not finished. Connect a provider or choose a local model first."));
@@ -35,10 +37,15 @@ export function bindChat(main, ctx) {
       );
       attachments.clear();
       composerCtl?.clearPastes();
+      delete drafts[draftKey];
       ctx.state.chats = await ctx.api.listChats();
       ctx.refreshSidebar();
       await runView.begin(run, prompt);
     } catch (error) {
+      if (rawText) {
+        drafts[draftKey] = rawText;
+        composer?.setValue?.(rawText);
+      }
       ctx.showError(error);
     }
   };
@@ -94,6 +101,14 @@ export function bindChat(main, ctx) {
       ctx.state.openModelPicker = fn;
     },
   });
+
+  composer?.addEventListener("hutch-composer-input", (event) => {
+    const value = String(event.detail?.value || "");
+    if (value) drafts[draftKey] = value;
+    else delete drafts[draftKey];
+  });
+
+  if (composer && drafts[draftKey]) composer.setValue?.(drafts[draftKey]);
 
   composer?.addEventListener("hutch-composer-send", (event) => {
     sendPrompt(event.detail.text);
