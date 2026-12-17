@@ -1,4 +1,4 @@
-# C5 — Design token contract (v1.1)
+# C5: Design token contract (v1.1)
 
 Status: v1.1, value refresh of the Phase 1 v1 pack. Machine shape: [c5-design-tokens.json](./c5-design-tokens.json).
 Owner: Lane D feeds it, Lane B consumes it. Consumers: desktop, mobile, web,
@@ -11,7 +11,7 @@ in Dark and Light modes, plus the Hutch Colony avatar set and its status-ring
 rules. It is the build artifact every surface consumes, so a screen cannot
 quietly invent a colour, a corner or a state signal.
 
-Figma is the source of the values. The file "Hutch — Design Foundation" is the
+Figma is the source of the values. The file "Hutch Design Foundation" is the
 source of design truth; Kevin declared the Figma work done on December 11, 2026.
 S2.1 generated the code tokens from the frozen Figma v1 export, and the v1.1
 amendment records those values here. The names, types, mode structure, residents
@@ -162,3 +162,5 @@ a PR note, a version bump and the board told, because three clients and the
 design gate consume them. A value-only regeneration from Figma is not a
 structural contract change; it is the S2.1 job, and this pack records its
 result. Adding a new resident or a sixth state is a major change, not a patch.
+The v1.3 amendment checks this prose against the machine token values and finds
+no disagreement; C5 stays at `1.1.0` with no machine change.

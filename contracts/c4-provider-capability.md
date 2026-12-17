@@ -1,4 +1,4 @@
-# C4 — Provider capability contract (v1)
+# C4: Provider capability contract (v1)
 
 Status: v1, frozen for Phase 1. Machine shape: [c4-provider-capability.json](./c4-provider-capability.json).
 Owner: Lane A. Consumers: provider router (S1.7), budget and spend display
@@ -58,7 +58,9 @@ model.
 Pricing has a source. Provider model-level prices, provider rate-sheet prices and
 pinned local prices are different claims, and the record says which one it is.
 OpenRouter exposes both a model-level price and endpoint-level rate sheets; the
-serving endpoint can differ from the model default (S0.4). A cost display must
+serving endpoint can differ from the model default (S0.4). The Pricing object
+carries `endpoint`, `model_level`, `currency`, `source`, `fetched_at` and the
+prompt, completion and nullable cache-read per-token prices. A cost display must
 use the endpoint price when the endpoint is known, and must show the difference
 when only the model-level price is available. A model with no usable price is
 unknown-cost under C2/C3, never zero-cost.
@@ -150,4 +152,6 @@ C4 is versioned `1.0.0`. After Phase 1 starts, a change needs a PR note, a
 version bump and the board told. Adding a provider kind, a tool format, a sort
 value or a variant is additive; changing the meaning of `live` metadata, the ZDR
 scope or the per-bot key rule is a major change. A provider declaration that
-cannot be fetched live is not silently replaced with hand-set values.
+cannot be fetched live is not silently replaced with hand-set values. The v1.3
+amendment reconciles prose with the existing Pricing fields (`endpoint`,
+`model_level`) without moving the version or changing a machine value.

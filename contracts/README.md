@@ -6,9 +6,9 @@ what code is built against. Not here: implementations.
 
 | Contract | Prose | Machine file | Version |
 |---|---|---|---|
-| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.2.0` |
-| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.2.0` |
-| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.2.0` |
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.3.0` |
+| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.3.0` |
+| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.3.0` |
 | C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.0.0` |
 | C5 Design tokens | [c5-design-tokens.md](./c5-design-tokens.md) | [c5-design-tokens.json](./c5-design-tokens.json) (token values) | `1.1.0` |
 
@@ -41,6 +41,25 @@ conditional now requires `send_exception`, matching the prose and shipped rule
 validation. C4 and C5 prose is reconciled with unchanged machine values (their
 versions do not move). Changes are additive for readers; see
 `contracts/conformance` for the v1.2 evidence.
+
+## v1.3 amendment (December 17, 2026)
+
+C1, C2 and C3 were amended to v1.3, ratifying the extension routes and record
+shapes shipped since v1.2. C1 contracts the bot, skills/gate, coding/diff,
+digest/trigger, brief, private-model, spend, housekeeping, push, pairing, setup,
+subscription, plan-key and provider-key routes plus `Approval.decided_by`,
+`Approval.intent_flag`, `RunDetail.context_accounting`, `RunCreate.provider`
+and the expanded C3 event enum. C2 corrects the outside-workspace write prose
+(they park, not deny) and adds the optional `intent` object to the decision
+schema. C3 adds thirteen event types (`memory.write`, `handoff`, `skill.gate`,
+`mcp.refusal`, `channel.message`, `schedule`, `trigger`, `digest`, `brief`,
+`watcher`, `diff.artifact`, `context.condense`, `pairing`), the additive
+`ScopedEnvelope`, optional attribution fields on cost/routing payloads, private
+and intent markers on approval payloads, and `1.3.0` as the new write version
+while `1.0.0`, `1.1.0` and `1.2.0` records remain valid. C4 and C5 prose is
+reconciled with unchanged machine values (their versions do not move).
+Changes are additive for readers; see `contracts/conformance` for the v1.3
+evidence.
 
 ## Change rules
 

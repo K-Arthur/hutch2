@@ -1,6 +1,6 @@
-# C3 — Transcript event contract (v1.2)
+# C3: Transcript event contract (v1.3)
 
-Status: v1.2, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
+Status: v1.3, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
 Owner: Lane A. Consumers: transcript store (S1.4), policy engine, approvals
 service, clients, spend rollups.
 
@@ -14,12 +14,16 @@ has required fields; a record that cannot be mapped is written as an explicit
 The event types are fixed: `run.started`, `tool.proposed`, `approval.requested`,
 `approval.decided`, `tool.executed`, `receipt.stored`, `budget.tick`,
 `run.ended`, the v1.1 additions `run.interrupted`, `policy.decision`,
-`approval.expired` and `approval.withdrawn`, and the v1.2 additions
+`approval.expired` and `approval.withdrawn`, the v1.2 additions
 `standing_rule`, `routing.decision`, `routing.fallback`,
-`routing.fallback_served` and `cache.measurement`. Adding an event type, or a required field to one, is
-a contract change. Migrations are additive: a new field is optional with a
-documented default, and a reader must ignore fields it does not know. `1.0.0`
-and `1.1.0` records remain valid; new writers write `schema_version: 1.2.0`.
+`routing.fallback_served` and `cache.measurement`, and the v1.3 additions
+`memory.write`, `handoff`, `skill.gate`, `mcp.refusal`, `channel.message`,
+`schedule`, `trigger`, `digest`, `brief`, `watcher`, `diff.artifact`,
+`context.condense` and `pairing`. Adding an event type, or a required field to
+one, is a contract change. Migrations are additive: a new field is optional
+with a documented default, and a reader must ignore fields it does not know.
+`1.0.0`, `1.1.0` and `1.2.0` records remain valid; new writers write
+`schema_version: 1.3.0`.
 
 ## Why JSON Schema
 
@@ -33,12 +37,12 @@ event or one explicit unmapped record.
 Every run-scoped event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0` or `1.1.0` on records written before the v1.2
-  amendment and `1.2.0` on new records; a reader accepts all three.
+- `schema_version`: `1.0.0`, `1.1.0` or `1.2.0` on earlier records and
+  `1.3.0` on new records; a reader accepts all four.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
-- `type`: one of the seventeen event types.
+- `type`: one of the thirty event types.
 - `occurred_at` and `recorded_at`: source time and store time.
 - `source`: `kind` (`acp`, `zeroclaw_ledger`, `hutch`, `client`, `provider`),
   a source `ref`, and the source sequence or direction when known.
@@ -75,6 +79,19 @@ vs `session/close`) are mapped by the daemon, not encoded in C3.
 | `routing.fallback` | reason, trigger, fallback_index, first_choice, from_model, to_model |
 | `routing.fallback_served` | fallback_index, first_choice, model, served_model, serving_endpoint, generation_id |
 | `cache.measurement` | provider, model, generation_id, serving_endpoint, mechanism, prefix_layers, prefix_bytes, prefix_sha256, cache_read_state, cache_read_tokens, cache_read_field, cache_rate_per_token, unpriced_cache_tokens |
+| `memory.write` | event (`proposed`, `executed`), tool_call_id, bot_id, file, diff, approval_id |
+| `handoff` | from_chat, to_bot, task, items (id, label, content) |
+| `skill.gate` | event: `gate_passed` with skill_id, name, digest, instructions_sha256, web_search, accepted_at, files; or `refused` with skill_id, script, reason |
+| `mcp.refusal` | event (`tool_refused`), server, tool, allowlist, stage (`tools/list`, `tools/call`), reason |
+| `channel.message` | channel, conversation_key, job_chat_id, title, message, message_id, sender, action (`start`, `steer`), target (`chat_id`, `message_id`, `subject`, `references`) |
+| `schedule` | armed or a status record: bot_id, schedule_key, fingerprint, expression, timezone and the scheduled/fired fields |
+| `trigger` | armed or a status record: bot_id, trigger_key, trigger_fingerprint, trigger_kind, firing_id and the trigger/event fields |
+| `digest` | armed, or produced digest_id, scheduled_for, scheduled_for_local, timezone, generated_at, skipped_occurrences, window_start, window_end, runs, spend, parked, failed_or_interrupted, records |
+| `brief` | armed, or produced brief_id, kind, scheduled_for, scheduled_for_local, timezone, prepared_at, window_start, window_end, skipped_occurrences, no_changes, summary, priorities, overnight_changes, waiting_approvals, standing_rules, approval_ids, records |
+| `watcher` | source_id, status (`armed`, `checked`, `diff`, `error`, `wake_failed`) with watcher_kind, source_fingerprint, observed_at, snapshot, diff_id, changes, wake_required |
+| `diff.artifact` | coding run binding, coding_diff artifact, resolution or discarded payload keyed by `binding_kind` or `artifact_kind` |
+| `context.condense` | fired: event (`context.condense`), threshold, before/after tokens and bytes, original_tokens, layer_one_tokens, chunks, request_cap_tokens, span, model_used; blocked: event (`context.condense.blocked`), step, blocked, kind, resumable, why, plain_language, housekeeping_route, first_check, diagnostic |
+| `pairing` | event (`session_created`, `paired`, `device_removed`) with session_id/expires_at or device_id/platform/device_name/paired_at; never token, key or pairing code |
 
 `run.ended` is the terminal event. A cancel acknowledgement is not completion:
 the run ends only when the original prompt response is stored (S0.2). The
@@ -199,6 +216,71 @@ cache pricing stays in the cost record. Pre-v1.2 unmapped cache measurement
 records remain valid history; the S1.8 follow-up named in the amendment PR
 writes the first-class event.
 
+## v1.3 records from shipped extensions
+
+The v1.3 amendment contracts the shapes already shipped as extension records.
+`ScopedEnvelope` is the additive envelope for the v1.3 event types: run-scoped
+records carry `run_id` and `run_seq`; session-scoped records (scheduler,
+digest, brief, watcher, skill gate and store pairing/session records) carry
+`session_id` without inventing a run id; `run_id` and `run_seq` still appear
+together. Existing event types keep their stricter envelope unchanged.
+
+- **Memory and hand-off.** `memory.write` carries the proposed/executed
+  memory.write fields (`tool_call_id`, `bot_id`, `file`, `diff`,
+  `approval_id`). `handoff` carries `from_chat`, `to_bot`, `task` and the
+  declared `items` (id, label, content). Shipped writes still ride the tool
+  events and a `hutch:handoff` unmapped record; the writer follow-up maps them.
+- **Skills and MCP refusals.** `skill.gate` carries the shipped first-use gate
+  pass or refusal; `mcp.refusal` carries the per-server allowlist refusal
+  (`server`, `tool`, `allowlist`, `stage`, `reason`).
+- **Channel messages.** `channel.message` carries the job-chat message raw
+  shape, including `action` and `target`. Session-scoped channel refusals stay
+  valid as explicit unmapped records.
+- **Scheduler, digest and brief.** `schedule` carries armed or status fields
+  (`fingerprint`, cron expression, timezone, scheduled times, firing id,
+  skipped_occurrences, status and outcome fields). `trigger` carries armed or
+  status fields plus the trigger/event object. `digest` carries armed or the
+  produced digest, including the public-run-window `spend` section: the digest
+  excludes private ticks, while C1's GET /v1/spend includes them and caps share
+  that route's aggregation. `brief` carries armed or the produced brief.
+- **Watchers.** `watcher` carries the watched-source raw fields: source id,
+  watcher kind, fingerprint, observed time, snapshot/digest, diff id, changed
+  count, wake bar, wake_required and changes. Watchers never call a model.
+- **Coding diff artifacts.** `diff.artifact` carries the shipped `hutch:coding`
+  records: the run binding, the `coding_diff` artifact with structured files,
+  hunks, policy outcomes, patch and blocked commands, the resolution record and
+  the discarded record.
+- **Context condensing.** `context.condense` carries the fired condense record
+  and the plain-language blocked record, including the threshold, before/after
+  sizes, span hash and model used. Provider billing wording stays out of the
+  contract surface.
+- **Pairing.** `pairing` carries session creation, successful device pairing
+  and device removal, matching the QR pairing routes. It never carries a token,
+  private key or pairing code. The daemon currently writes only a daemon audit
+  line; the event writer is a named follow-up.
+- **Channel and bot follow-ups.** The shipped channel, watcher, scheduler,
+  pairing and coding writers still write unmapped records; the event types and
+  conformance records define the target shape, and the writer changes are
+  assigned outside this contracts-only slice.
+
+## Private runs, intent and cost additions
+
+`budget.tick` accepts `bot_id` (and optional `key_ref`): a private run writes
+one cost-only tick per provider call with `bot_id` and no `run.started`, and its
+ticks land in the `other` action class. No prompt, content, tool or routing
+text is in the payload. Private approvals are memory-only; the optional
+`private: true` approval payload carries redacted empty content fields, and
+`approval.decided` accepts `intent_override: true` when a flagged approval is
+approved. `approval.requested` also accepts optional `intent_flag`.
+
+`CostRecord` accepts optional nullable `bot_id` and `key_ref` (never the
+secret) and `routing.decision` accepts the same optional attribution fields.
+PR #28's shipped records omit both today, attribution riding
+`run.started.bot_id`; the contract fields are additive and the writer follow-up
+is named in the PR. The token-shaped cost record stays the only cost shape:
+non-token costs (for example web search) write zero token counts, null unit
+prices, null computed_usd and `reconciliation: "unavailable"`.
+
 ## One receipt shape, two source forms
 
 Receipts are asymmetric in the source: a denial is a standalone
@@ -280,12 +362,17 @@ field, remove a required field, or reorder existing `store_seq` values.
 
 ## Change rules
 
-C3 is versioned `1.2.0`. The v1.1 amendment is additive: four new event types,
+C3 is versioned `1.3.0`. The v1.1 amendment is additive: four new event types,
 three optional approval fields, two optional tool-argument fields and the
 session-scoped unmapped form. The v1.2 amendment adds `standing_rule`,
 `routing.decision`, `routing.fallback`, `routing.fallback_served` and
 `cache.measurement`, extends the accepted `schema_version` enum to `1.2.0` for
-new writes, and leaves `1.0.0` and `1.1.0` records valid. A further change needs a PR note, a version
-bump and the board told. The event-type set, the receipt shape, the sequence
-join and the cost record's required fields are the parts a reader may rely on;
-changing any of them is a major change with a migration note.
+new writes, and leaves `1.0.0` and `1.1.0` records valid. The v1.3 amendment
+adds the thirteen shipped extension event types, the additive `ScopedEnvelope`,
+optional attribution fields on cost/routing, `bot_id` on budget ticks, optional
+private/intent markers on approval payloads, and extends `schema_version` with
+`1.3.0` while keeping `1.0.0`, `1.1.0` and `1.2.0` records valid. A further
+change needs a PR note, a version bump and the board told. The event-type set,
+the receipt shape, the sequence join and the cost record's required fields are
+the parts a reader may rely on; changing any of them is a major change with a
+migration note.
