@@ -232,6 +232,8 @@ fn tick(cost_id: &str, pricing: Option<hutch_daemon::store::UnitPrices>) -> Json
         input_tokens: 1,
         output_tokens: 1,
         cached_input_tokens: 0,
+        cache_write_input_tokens: 0,
+        cache_write_rate_per_token: None,
         total_tokens: 2,
         unit_prices: pricing,
         provider_cost_usd: None,

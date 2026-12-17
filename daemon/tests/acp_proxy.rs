@@ -88,6 +88,87 @@ fn assert_cache_record(detail: &RunDetail) {
     );
 }
 
+#[test]
+fn tool_carrying_request_passes_reasoning_content_back_in_full() {
+    let server = costing_server(Some(0), "Relace");
+    let provider = proxied_provider(server.url(), vec![cached_model("vendor/cheap")]);
+    let router = sticky_router("openrouter", "bot-a", "vendor/cheap");
+    let request = reasoning_proxy_request("vendor/cheap");
+    let harness = Harness::new("proxy-reasoning", provider, router, &request);
+    let detail = harness.run("Use the shell tool.", "bot-a");
+    assert_eq!(detail.run.state, "completed", "{:?}", detail.unmapped);
+    let chat = server
+        .requests()
+        .into_iter()
+        .find(|request| request.path.ends_with("/chat/completions"))
+        .expect("chat request");
+    let body = chat.json();
+    let messages = body
+        .get("messages")
+        .and_then(Json::as_array)
+        .expect("messages");
+    let assistant = messages
+        .iter()
+        .find(|message| message.get("role").and_then(Json::as_str) == Some("assistant"))
+        .expect("assistant message");
+    assert_eq!(
+        assistant.get("reasoning_content").and_then(Json::as_str),
+        Some(REASONING_TEXT)
+    );
+    assert_eq!(
+        assistant
+            .get("tool_calls")
+            .and_then(Json::as_array)
+            .map(<[Json]>::len),
+        Some(1)
+    );
+    assert!(messages.iter().any(|message| {
+        message.get("role").and_then(Json::as_str) == Some("tool")
+            && message.get("tool_call_id").and_then(Json::as_str) == Some("call-1")
+    }));
+    assert!(body.get("tools").and_then(Json::as_array).is_some());
+}
+
+const REASONING_TEXT: &str =
+    "Full reasoning block that must be passed back verbatim on the tool call.";
+
+fn reasoning_proxy_request(model: &str) -> Json {
+    let mut request = proxy_request(model);
+    let Json::Object(entries) = &mut request else {
+        return request;
+    };
+    if let Some((_, messages)) = entries.iter_mut().find(|(key, _)| key == "messages")
+        && let Json::Array(items) = messages
+    {
+        items.push(Json::object(vec![
+            ("role", Json::string("assistant")),
+            ("content", Json::string("")),
+            ("reasoning_content", Json::string(REASONING_TEXT)),
+            (
+                "tool_calls",
+                Json::Array(vec![Json::object(vec![
+                    ("id", Json::string("call-1")),
+                    ("type", Json::string("function")),
+                    (
+                        "function",
+                        Json::object(vec![
+                            ("name", Json::string("shell")),
+                            ("arguments", Json::string("{\"command\":\"echo hi\"}")),
+                        ]),
+                    ),
+                ])]),
+            ),
+        ]));
+        items.push(Json::object(vec![
+            ("role", Json::string("tool")),
+            ("tool_call_id", Json::string("call-1")),
+            ("name", Json::string("shell")),
+            ("content", Json::string("hi")),
+        ]));
+    }
+    request
+}
+
 fn assert_upstream_request(server: MockServer) {
     let chat = server
         .requests()

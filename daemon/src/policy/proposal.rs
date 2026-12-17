@@ -90,12 +90,13 @@ impl PolicyGate {
     }
 
     fn ensure_policy_available(&self) -> Result<(), ProposalError> {
-        if self.files.config.available {
+        let files = self.files();
+        if files.config.available {
             Ok(())
         } else {
             Err(ProposalError::new(
                 "policy_unavailable",
-                self.files
+                files
                     .config
                     .unavailable_reason
                     .clone()
@@ -129,12 +130,12 @@ impl PolicyGate {
 }
 
 fn park_decision(
-    gate: &PolicyGate,
+    _gate: &PolicyGate,
     request: &PolicyRequest,
     context: &RunContext,
     now: &str,
 ) -> Result<PolicyDecision, String> {
-    let ttl = gate.files.config.park_ttl_seconds;
+    let ttl = context.files.config.park_ttl_seconds;
     let expires_at = add_seconds(now, u64::from(ttl))
         .ok_or_else(|| "the approval expiry could not be computed".to_string())?;
     let approval = ApprovalRequirement {
@@ -150,7 +151,7 @@ fn park_decision(
         reason_code: ReasonCode::ParkNewConsequentialAction,
         explanation: "skill and memory proposals always park for the user's decision; nothing is written before approval".to_string(),
         decided_at: now.to_string(),
-        policy_version: gate.files.config.version.clone(),
+        policy_version: context.files.config.version.clone(),
         matched_rule: MatchedRule::new(MatchedRuleKind::FailClosed),
         approval: Some(approval),
         effective_profile: None,

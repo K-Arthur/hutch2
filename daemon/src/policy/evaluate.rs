@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::Arc;
 
 use hutch_policy::{
     Action, CheckInput, Decision, IntentCheck, PolicyDecision, ProfileLookup, ReasonCode,
@@ -7,7 +8,7 @@ use hutch_policy::{
 
 use crate::json::Json;
 
-use super::{ActionProposal, GateOutcome, PolicyGate, bridge, intent, spend};
+use super::{ActionProposal, GateOutcome, PolicyGate, bridge, config::PolicyFiles, intent, spend};
 
 pub(super) struct RunContext {
     pub(super) session_id: Option<String>,
@@ -24,6 +25,7 @@ pub(super) struct RunContext {
     pub(super) private: bool,
     pub(super) stated_intent: String,
     pub(super) channel: Option<intent::ChannelOrigin>,
+    pub(super) files: Arc<PolicyFiles>,
 }
 
 pub(super) struct ProposalMeta {
@@ -101,15 +103,16 @@ impl PolicyGate {
         let records = self.store.records().map_err(|error| error.to_string())?;
         let day = now.get(0..10).unwrap_or(now);
         let spend = spend::SpendBook::build(&records, run_id, day);
-        let profile = self.files.profile_for_bot(&run.bot_id);
+        let files = self.files();
+        let profile = files.profile_for_bot(&run.bot_id);
         let profile_id = match &profile {
             ProfileLookup::Present(profile) => Some(profile.id.clone()),
             _ => None,
         };
         let (workspace, allowed_tools) = if strict_tools {
-            self.bot_scope_strict(&run.bot_id)?
+            self.bot_scope_strict(&run.bot_id, &files)?
         } else {
-            self.bot_scope(&run.bot_id)?
+            self.bot_scope(&run.bot_id, &files)?
         };
         let stated_intent = intent::stated_intent(
             &self.app_data,
@@ -133,6 +136,7 @@ impl PolicyGate {
             private: false,
             stated_intent,
             channel,
+            files,
         })
     }
 
@@ -202,7 +206,7 @@ impl PolicyGate {
                 model: context.model.as_deref(),
                 workspace: &context.workspace,
                 cost_so_far: context.spend.run,
-                policy_version: &self.files.config.version,
+                policy_version: &context.files.config.version,
                 now,
                 request_id: &context.request_id,
                 thread,
@@ -260,7 +264,7 @@ impl PolicyGate {
         };
         check(CheckInput {
             request,
-            config: &self.files.config,
+            config: &context.files.config,
             profile: context.profile.clone(),
             standing_rule,
             spend: snapshot,
@@ -271,7 +275,11 @@ impl PolicyGate {
         })
     }
 
-    pub(super) fn bot_scope(&self, bot_id: &str) -> Result<(String, Option<Vec<String>>), String> {
+    pub(super) fn bot_scope(
+        &self,
+        bot_id: &str,
+        files: &PolicyFiles,
+    ) -> Result<(String, Option<Vec<String>>), String> {
         let bot = crate::bots::config::load_optional(&self.app_data, bot_id)
             .map_err(|error| format!("bot config: {error}"))?;
         Ok(match bot {
@@ -279,13 +287,14 @@ impl PolicyGate {
                 resolve_workspace(&self.app_data, &bot.workspace),
                 Some(bot.tools),
             ),
-            None => (self.files.workspace.to_string_lossy().to_string(), None),
+            None => (files.workspace.to_string_lossy().to_string(), None),
         })
     }
 
     pub(super) fn bot_scope_strict(
         &self,
         bot_id: &str,
+        files: &PolicyFiles,
     ) -> Result<(String, Option<Vec<String>>), String> {
         let bot = crate::bots::config::load_optional(&self.app_data, bot_id)
             .map_err(|error| format!("bot config: {error}"))?;
@@ -295,7 +304,7 @@ impl PolicyGate {
                 Some(bot.tools),
             ),
             None => (
-                self.files.workspace.to_string_lossy().to_string(),
+                files.workspace.to_string_lossy().to_string(),
                 Some(Vec::new()),
             ),
         })

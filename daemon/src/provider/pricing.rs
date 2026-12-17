@@ -23,6 +23,7 @@ pub fn request_model(model: &str, variant: Option<&str>) -> String {
 pub struct ResolvedPricing {
     pub unit_prices: Option<UnitPrices>,
     pub cache_rate: Option<f64>,
+    pub cache_write_rate: Option<f64>,
 }
 
 impl ResolvedPricing {
@@ -30,7 +31,23 @@ impl ResolvedPricing {
         Self {
             unit_prices: None,
             cache_rate: None,
+            cache_write_rate: None,
         }
+    }
+
+    /// Attach cache-write pricing from the live rate sheet. When writes were
+    /// measured but no write rate was available, the whole call stays
+    /// unknown-cost rather than pricing writes at the prompt rate.
+    pub fn with_cache_write(mut self, tokens: u64, rate: Option<f64>) -> Self {
+        if tokens == 0 {
+            return self;
+        }
+        let rate = finite_optional(rate);
+        if rate.is_none() {
+            self.unit_prices = None;
+        }
+        self.cache_write_rate = rate;
+        self
     }
 }
 
@@ -44,6 +61,7 @@ pub fn model_pricing(model: &ModelMetadata, cached_input_tokens: u64) -> Resolve
             cached_input_tokens,
         ),
         cache_rate,
+        cache_write_rate: None,
     }
 }
 
@@ -74,6 +92,7 @@ pub fn endpoint_pricing(
             cached_input_tokens,
         ),
         cache_rate,
+        cache_write_rate: None,
     }
 }
 

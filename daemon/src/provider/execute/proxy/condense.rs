@@ -207,7 +207,7 @@ impl Router {
             decision,
             &decision.model,
             answer,
-            pricing.unit_prices,
+            pricing,
         );
         if private {
             return crate::private::record_private_cost(

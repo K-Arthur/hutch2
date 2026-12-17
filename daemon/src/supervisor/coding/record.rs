@@ -57,6 +57,12 @@ pub fn append_discard(
         .map_err(store_error)
 }
 
+pub fn append_checks(store: &Store, run_id: &str, raw: &Json) -> Result<Json, CodingError> {
+    store
+        .append_unmapped(run_id, SOURCE, "coding checks and self-review", raw.clone())
+        .map_err(store_error)
+}
+
 pub fn latest_artifact(store: &Store, run_id: &str) -> Result<Option<Json>, String> {
     let records = store.records().map_err(|error| error.to_string())?;
     let mut artifact = None;

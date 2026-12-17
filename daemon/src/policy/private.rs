@@ -16,15 +16,16 @@ impl PolicyGate {
         let records = self.store.records().map_err(|error| error.to_string())?;
         let day = now.get(0..10).unwrap_or(now);
         let spend = spend::SpendBook::build(&records, run_id, day);
-        let profile = self.files.profile_for_bot(&snapshot.bot_id);
+        let files = self.files();
+        let profile = files.profile_for_bot(&snapshot.bot_id);
         let profile_id = match &profile {
             ProfileLookup::Present(profile) => Some(profile.id.clone()),
             _ => None,
         };
         let (workspace, allowed_tools) = if strict_tools {
-            self.bot_scope_strict(&snapshot.bot_id)?
+            self.bot_scope_strict(&snapshot.bot_id, &files)?
         } else {
-            self.bot_scope(&snapshot.bot_id)?
+            self.bot_scope(&snapshot.bot_id, &files)?
         };
         let prompt = snapshot.prompt.unwrap_or_default();
         Ok(RunContext {
@@ -42,6 +43,7 @@ impl PolicyGate {
             private: true,
             stated_intent: prompt,
             channel: None,
+            files,
         })
     }
 

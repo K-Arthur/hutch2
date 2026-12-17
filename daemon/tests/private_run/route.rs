@@ -14,6 +14,8 @@ fn cost(tokens: u64, price: f64) -> CostInput {
         input_tokens: tokens,
         output_tokens: 0,
         cached_input_tokens: 0,
+        cache_write_input_tokens: 0,
+        cache_write_rate_per_token: None,
         total_tokens: tokens,
         unit_prices: Some(UnitPrices {
             prompt: price,

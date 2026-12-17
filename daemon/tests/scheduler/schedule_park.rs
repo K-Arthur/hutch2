@@ -108,6 +108,8 @@ fn append_budget(harness: &Harness, run_id: &str, occurred_at: &str) -> f64 {
         input_tokens: 100,
         output_tokens: 50,
         cached_input_tokens: 0,
+        cache_write_input_tokens: 0,
+        cache_write_rate_per_token: None,
         total_tokens: 150,
         unit_prices: Some(UnitPrices {
             prompt: 0.000001,

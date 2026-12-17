@@ -69,7 +69,7 @@ impl Router {
             decision,
             model,
             &answer,
-            pricing.unit_prices,
+            pricing,
         );
         let run_total = detail.run.cost.merged(tick_total);
         self.append_proxy_tick(run_id, decision, tick_seq, &cost, run_total)?;
@@ -160,7 +160,7 @@ impl Router {
             return ResolvedPricing::unknown();
         }
         let cached = answer.cached_input_tokens.unwrap_or(0);
-        if decision.provider.provider.kind == ProviderKind::OpenRouter {
+        let base = if decision.provider.provider.kind == ProviderKind::OpenRouter {
             let Some(endpoint) = answer.serving_endpoint.as_deref() else {
                 return ResolvedPricing::unknown();
             };
@@ -175,7 +175,8 @@ impl Router {
             pricing::endpoint_pricing(&rates, endpoint, answer.service_tier.as_deref(), cached)
         } else {
             pricing::model_pricing(model, cached)
-        }
+        };
+        self.cache_write_pricing(decision, model, answer, base)
     }
 
     pub(super) fn record_proxy_error(

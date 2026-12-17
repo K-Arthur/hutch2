@@ -36,7 +36,7 @@ pub(super) fn protected_write_decision(
         reason_code: ReasonCode::DeniedPermissionTier,
         explanation: "direct skill or memory writes from a run are refused; propose the change for approval instead".to_string(),
         decided_at: now.to_string(),
-        policy_version: gate.files.config.version.clone(),
+        policy_version: context.files.config.version.clone(),
         matched_rule: MatchedRule::new(MatchedRuleKind::FailClosed),
         approval: None,
         effective_profile: None,

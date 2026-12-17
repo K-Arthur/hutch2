@@ -284,7 +284,7 @@ impl Router {
             decision,
             &decision.model,
             answer,
-            pricing.unit_prices,
+            pricing,
         );
         let total = run_total(&records, call.run_id).merged(tick_total);
         let (payload, _) = payload::budget_tick(&cost, total.spent_usd(), total.spent_usd());

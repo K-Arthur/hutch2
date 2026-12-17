@@ -55,6 +55,7 @@ fn detail_json(detail: &RunDetail) -> Json {
             ),
         ),
         ("next_cursor", Json::from(detail.next_cursor)),
+        ("run_cap_usd", Json::from(detail.run_cap_usd)),
         (
             "context_accounting",
             crate::store::context_accounting_json(detail.context_accounting.as_ref()),
@@ -192,10 +193,21 @@ fn pump(
 
 pub(super) fn detail(state: &Arc<ChannelState>, run_id: &str) -> Result<Option<RunDetail>, String> {
     let store = store(state)?;
-    if let Some(detail) = store.run(run_id).map_err(|error| error.to_string())? {
-        return Ok(Some(detail));
-    }
-    state.private.detail(run_id, &store)
+    let detail = match store.run(run_id).map_err(|error| error.to_string())? {
+        Some(detail) => Some(detail),
+        None => state.private.detail(run_id, &store)?,
+    };
+    Ok(detail.map(|mut detail| {
+        detail.run_cap_usd = current_run_cap(state);
+        detail
+    }))
+}
+
+fn current_run_cap(state: &Arc<ChannelState>) -> Option<f64> {
+    crate::policy::config::PolicyFiles::load(&state.app_data)
+        .config
+        .caps
+        .per_run_usd
 }
 
 fn private_events(

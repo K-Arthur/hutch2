@@ -1,10 +1,16 @@
+mod checks;
+mod checks_config;
 mod config;
 pub(crate) mod diff;
 mod finalize;
+mod gate;
+mod gate_record;
+mod gate_retry;
 mod permission;
 mod process;
 mod protocol;
 mod record;
+mod review;
 mod session;
 mod settings;
 mod trace;

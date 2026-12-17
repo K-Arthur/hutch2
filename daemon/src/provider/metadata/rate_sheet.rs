@@ -88,6 +88,28 @@ fn positive(value: &Json, key: &str) -> Option<u64> {
         .filter(|value| *value > 0)
 }
 
+/// The live rate sheet's cache-write price per token. A missing rate stays
+/// absent, never guessed or taken from a hand-set value.
+pub(super) fn cache_write_per_token(model: &str, entry: &Json) -> Result<Option<f64>, String> {
+    let Some(cost) = entry.get("cost") else {
+        return Ok(None);
+    };
+    let write = if let Some(text) = cost.get("text") {
+        text.get("input")
+            .and_then(|input| input.get("cache"))
+            .and_then(|cache| number(cache, "write"))
+    } else {
+        number(cost, "cache_write")
+    };
+    match write {
+        Some(value) if value.is_finite() && value >= 0.0 => Ok(Some(value / PER_MILLION)),
+        Some(_) => Err(format!(
+            "model {model} has an invalid cache_write price in the rate sheet"
+        )),
+        None => Ok(None),
+    }
+}
+
 fn prices(cost: &Json) -> Option<(f64, f64, Option<f64>)> {
     if let Some(text) = cost.get("text") {
         let input = text.get("input")?;
