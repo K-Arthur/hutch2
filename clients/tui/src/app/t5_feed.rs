@@ -60,7 +60,7 @@ impl App {
         let bot_id = self.main_bot_id();
         self.open_new_chat_with(&bot_id);
         if self.screen == Screen::Chat {
-            self.composer = format!("Tell me about this feed item: {}", card.line.text);
+            self.set_composer(format!("Tell me about this feed item: {}", card.line.text));
             self.focus = Focus::Composer;
             self.set_notice("discuss draft opened · nothing sent");
         }

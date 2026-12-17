@@ -53,6 +53,16 @@ pub(super) fn draw_model_state(
     height
 }
 
+pub(super) fn state_height(app: &App, width: usize, max_height: usize) -> usize {
+    if max_height == 0 {
+        return 0;
+    }
+    let active = app.private.run.is_some() || app.private.sending;
+    let lines = model_lines(app, width, active);
+    let desired = if active { lines.len() } else { lines.len() + 2 };
+    desired.min(max_height).max(1)
+}
+
 fn draw_lines(
     buffer: &mut CellBuffer,
     x: usize,

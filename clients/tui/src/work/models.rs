@@ -282,7 +282,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    fn fixture_dir(name: &str) -> PathBuf {
+    fn test_dir(name: &str) -> PathBuf {
         let path =
             std::env::temp_dir().join(format!("hutch-tui-models-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn reads_live_provider_metadata_and_router_selection() {
-        let dir = fixture_dir("live");
+        let dir = test_dir("live");
         fs::write(
             dir.join("providers/openrouter.json"),
             r#"{"provider":{"id":"openrouter","display_name":"OpenRouter","kind":"openrouter"},"models":[{"id":"deepseek-v4-flash","display_name":"deepseek-v4-flash","tier":"cheap","context_length":1048576,"pricing":{"prompt_per_token":0.00000009,"completion_per_token":0.00000036}}]}"#,
@@ -314,7 +314,7 @@ mod tests {
 
     #[test]
     fn empty_metadata_is_an_error_not_a_hand_set_list() {
-        let dir = fixture_dir("empty");
+        let dir = test_dir("empty");
         let view = load_models(&dir, "default", None);
         assert!(view.choices.is_empty());
         assert!(

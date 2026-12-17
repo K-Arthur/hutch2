@@ -31,6 +31,20 @@ Written Dec 15, 2026, alongside the TUI design build in Figma (page "08 TUI"). T
 | q | Quit, only from the palette or help overlay, never from the stream |
 | esc | Back out one level; stops a running run when the composer is focused |
 
+## Chat tabs
+
+Open public chats are tabs on the main chat; the tab strip appears when more than one public chat is open and marks pending approvals (`◐`), working runs (`●`), failed or interrupted runs, and unseen activity (`•`). Private chats are never tabs and are never persisted.
+
+| Key | Action |
+|---|---|
+| ctrl+tab / ctrl+shift+tab | Next / previous open chat tab |
+| alt+down / alt+up, ctrl+alt+down / ctrl+alt+up | Same navigation (desktop aliases) |
+| alt+1..9 | Jump to an open chat tab by position |
+| ctrl+shift+w | Close the current chat tab; the Main chat tab stays pinned and an unsent new-chat draft is kept |
+| ctrl+alt+t | Reopen the last closed chat tab at its former position |
+
+Open tabs persist in `$APP_DATA/desktop/tui-preferences.json`; private chat ids and titles never enter that file. `ctrl+p` remains the full chat switcher, including job chats not currently open as tabs.
+
 ## Composer
 
 | Key | Action |
@@ -41,8 +55,17 @@ Written Dec 15, 2026, alongside the TUI design build in Figma (page "08 TUI"). T
 | @ | Address a specific bot |
 | up / down | Recall earlier messages when the composer is empty |
 | tab | Complete a bot name, file name, or command |
-| ctrl+e | Expand the composer to multiline editing |
+| left / right | Move the cursor by character |
+| home / end | Move to the start / end of the current line |
+| ctrl+left / ctrl+right, alt+left / alt+right | Move by word |
+| delete | Delete the character after the cursor |
+| ctrl+backspace / ctrl+delete | Delete the word before / after the cursor |
+| ctrl+a | Move to the start of the current line |
+| ctrl+u / ctrl+w | Clear the composer / delete the previous word |
+| ctrl+e | Switch density (full or compact); a newline expands the composer automatically |
 | esc | Stop the running run; if nothing is running, clear the composer |
+
+The composer is fixed to the bottom of the chat and private panes and remains visible at every supported terminal size. Its box is one input line minimum (four rows including border and hints), grows up to four lines normally and eight lines when expanded, and is capped so its total height never exceeds `max(6, floor(terminal height / 3))` rows. When the text is taller than the visible box, the box shows the tail around the cursor with a leading ellipsis instead of clipping the cursor. On the start screen the layout keeps the composer block on its bottom anchor and drops spacing or the full logo before the composer could leave the viewport.
 
 ## Stream and runs
 
@@ -63,6 +86,8 @@ Written Dec 15, 2026, alongside the TUI design build in Figma (page "08 TUI"). T
 - Follow rule: while the newest block is focused, the view follows new arrivals as they land. As soon as you move up, the view holds your place, the status bar shows "new below" with a count, and g returns to the live edge. Nothing ever scrolls out from under the reader.
 - A block taller than the screen (a long diff, a long message) scrolls line by line inside its own frame once focused: j / k move lines until the block's edge, then step to the next block. enter opens it in full where a full view exists.
 - The mouse wheel scrolls by blocks too, and a click focuses the block it lands on. Lists in overlays scroll the same way: j / k move the highlight, pgup / pgdn page, and the highlight is always visible.
+- With the composer still focused, pgup / pgdn and the mouse wheel scroll the transcript without stealing focus from the composer; the status bar keeps the "new below" count until the live edge is reached again. Clicking inside the actual composer box (including its grown height) returns focus to the composer; clicking the transcript focuses the stream.
+- The private chat stream follows the same block and inner-block scroll rules as the main chat, including line scrolling inside a focused long message and the composer staying fixed while the private transcript scrolls. The sidebar, status bar and tab strip never scroll; the start screen is not scrollable and fits its content instead.
 
 ## Feed
 

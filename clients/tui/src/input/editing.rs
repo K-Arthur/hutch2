@@ -1,3 +1,5 @@
+use crossterm::event::{KeyCode, KeyEvent};
+
 use crate::app::{App, Focus, Screen, SetupMode};
 
 impl App {
@@ -11,14 +13,14 @@ impl App {
                 None => self.history.len() - 1,
             };
             self.history_index = Some(next);
-            self.composer = self.history[next].clone();
+            self.set_composer(self.history[next].clone());
         } else if let Some(index) = self.history_index {
             if index + 1 < self.history.len() {
                 self.history_index = Some(index + 1);
-                self.composer = self.history[index + 1].clone();
+                self.set_composer(self.history[index + 1].clone());
             } else {
                 self.history_index = None;
-                self.composer.clear();
+                self.composer_clear();
             }
         }
     }
@@ -28,7 +30,7 @@ impl App {
             Screen::FirstRun => self.insert_setup_char(ch),
             Screen::PrivateChat => {
                 if self.focus == Focus::Composer {
-                    self.composer.push(ch);
+                    self.composer_insert_char(ch);
                 }
             }
             Screen::Start | Screen::Chat => {
@@ -36,7 +38,7 @@ impl App {
                     self.focus = Focus::Composer;
                 }
                 if self.focus == Focus::Composer {
-                    self.composer.push(ch);
+                    self.composer_insert_char(ch);
                     self.history_index = None;
                     self.work.t6.mention_dismissed = false;
                 }
@@ -61,7 +63,7 @@ impl App {
 
     pub(super) fn clear_composer(&mut self) {
         if self.focus == Focus::Composer {
-            self.composer.clear();
+            self.composer_clear();
             self.history_index = None;
             self.composer_expanded = false;
             self.work.t6.mention_dismissed = false;
@@ -72,24 +74,13 @@ impl App {
         if self.focus != Focus::Composer || self.composer.is_empty() {
             return;
         }
-        while self.composer.ends_with(char::is_whitespace) {
-            self.composer.pop();
-        }
-        while self
-            .composer
-            .chars()
-            .last()
-            .is_some_and(|ch| !ch.is_whitespace())
-        {
-            self.composer.pop();
-        }
+        self.composer_delete_prev_word();
         self.history_index = None;
     }
 
     pub(super) fn insert_newline(&mut self) {
         if self.screen != Screen::FirstRun && self.focus == Focus::Composer {
-            self.composer.push('\n');
-            self.composer_expanded = true;
+            self.composer_insert_newline();
             self.history_index = None;
         }
     }
@@ -110,6 +101,49 @@ impl App {
                 _ => {}
             }
         }
+    }
+
+    pub(super) fn handle_composer_edit_key(
+        &mut self,
+        key: &KeyEvent,
+        ctrl: bool,
+        alt: bool,
+    ) -> bool {
+        if self.focus != Focus::Composer {
+            return false;
+        }
+        match key.code {
+            KeyCode::Left => {
+                if ctrl || alt {
+                    self.composer_move_word_left();
+                } else {
+                    self.composer_move_left();
+                }
+            }
+            KeyCode::Right => {
+                if ctrl || alt {
+                    self.composer_move_word_right();
+                } else {
+                    self.composer_move_right();
+                }
+            }
+            KeyCode::Home => self.composer_move_home(),
+            KeyCode::End => self.composer_move_end(),
+            KeyCode::Delete => {
+                if ctrl || alt {
+                    self.composer_delete_next_word();
+                } else {
+                    self.composer_delete();
+                }
+            }
+            KeyCode::Backspace if ctrl || alt => {
+                self.composer_delete_prev_word();
+            }
+            KeyCode::Char('a' | 'A') if ctrl => self.composer_move_home(),
+            _ => return false,
+        }
+        self.history_index = None;
+        true
     }
 
     fn insert_setup_paste(&mut self, text: &str) {

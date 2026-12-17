@@ -52,6 +52,35 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
   order and the record-derived diff block. S1.11's diff artifact is not on this
   build, so the block names that gap and renders only what the run records carry.
 
+## T6 follow-up: tabs, composer and scrolling
+
+- Open public chats appear as a session tab strip on the main chat when more
+  than one is open, with pending (`◐`), working (`●`), failed and unseen
+  activity markers. `ctrl+tab` / `ctrl+shift+tab`, `alt+down` / `alt+up`
+  (and the `ctrl+alt` aliases), `alt+1..9`, `ctrl+shift+w` and `ctrl+alt+t`
+  switch, close and reopen tabs. Open tabs persist in `tui-preferences.json`;
+  private chats and their titles never enter tabs or preferences. The Main
+  chat tab is pinned.
+- The chat and private composers are fixed to the bottom of their panes and
+  never scroll with the transcript. Their height is one line minimum, four
+  normally, eight expanded, capped at `max(6, floor(height / 3))` rows so a
+  grown composer cannot crowd out the transcript. Text taller than the box
+  shows a tail window around the cursor (with a leading ellipsis) and the
+  composer supports cursor movement, word movement, Delete, Home/End and
+  Ctrl+W/Backspace/Delete word editing.
+- Transcript scrolling is independent from composer focus: PageUp/PageDown
+  and the mouse wheel scroll the stream while the composer remains focused,
+  the new-below count is maintained without losing the composer, private
+  long messages scroll line by line inside their focused panel, and mouse
+  clicks use the rendered composer/transcript geometry rather than a fixed
+  row guess.
+- Runtime screens draw only live daemon and store records; no fixture or demo
+  data remains in `clients/tui/src`. Proof harnesses under `clients/tui/tools/`
+  and unit/integration test support alone build temporary app-data fixtures.
+- Bot and setup payloads with `"zdr": null` (the daemon's unset value) parse as
+  ZDR off, so `/v1/setup` and `/v1/bots/default` no longer fail with an
+  invalid-payload error on first paint.
+
 ## Checks
 
 ```sh

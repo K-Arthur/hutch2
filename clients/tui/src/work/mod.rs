@@ -24,6 +24,7 @@ pub mod settings;
 pub mod spend;
 pub mod state;
 pub mod t6_state;
+pub mod tabs;
 pub mod time;
 
 pub use state::{ActivityPane, Overlay, RunPane, WorkState};

@@ -14,6 +14,7 @@ use crate::transcript::{Item, build_timeline};
 use crate::work::WorkState;
 use crate::work::motion::DensityPreference;
 use crate::work::private::PrivateSession;
+use crate::work::tabs::TabState;
 
 pub use crate::work::state::Overlay;
 
@@ -99,6 +100,8 @@ pub struct App {
     pub spend: Option<SpendSummary>,
     pub spend_error: Option<String>,
     pub composer: String,
+    pub composer_cursor: usize,
+    pub composer_seen_len: usize,
     pub composer_expanded: bool,
     pub queue: Option<String>,
     pub sending: bool,
@@ -131,6 +134,7 @@ pub struct App {
     pub stream_error: Option<String>,
     pub worker_tx: Option<Sender<WorkerCommand>>,
     pub work: WorkState,
+    pub tabs: TabState,
     pub app_data: PathBuf,
     pub active_chat_id: String,
     pub active_bot_id: String,
@@ -169,6 +173,8 @@ macro_rules! app_initial_state {
             spend: None,
             spend_error: None,
             composer: String::new(),
+            composer_cursor: 0,
+            composer_seen_len: 0,
             composer_expanded: false,
             queue: None,
             sending: false,
@@ -201,6 +207,7 @@ macro_rules! app_initial_state {
             stream_error: None,
             worker_tx: None,
             work: WorkState::default(),
+            tabs: TabState::default(),
             app_data: PathBuf::new(),
             active_chat_id: "main".to_string(),
             active_bot_id: "default".to_string(),
@@ -353,6 +360,7 @@ impl App {
 
 mod actions;
 pub(crate) mod bot_settings;
+mod composer;
 mod models_nav;
 mod navigation;
 pub(crate) mod pickers;
@@ -366,6 +374,7 @@ mod t5;
 mod t5_events;
 mod t5_feed;
 mod t5_settings;
+mod tabs;
 mod theme_state;
 mod update;
 mod work;

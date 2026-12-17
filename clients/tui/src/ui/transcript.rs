@@ -20,19 +20,18 @@ pub fn block_content_len(app: &App, items: &[Item], index: usize, width: usize) 
 
 use folding::{DisplayItem, display_items};
 use parts::{PanelBlock, build_panel};
-
 pub struct TranscriptView<'a> {
     pub items: &'a [Item],
     pub collapsed: &'a HashSet<usize>,
     pub expanded: &'a HashSet<usize>,
     pub stream_focus: Option<usize>,
     pub focused: bool,
+    pub inner_scroll: usize,
     pub run_state: &'a str,
     pub run: Option<&'a RunSummary>,
     pub records: &'a [Value],
     pub compact: bool,
 }
-
 struct BuiltBlock {
     panel: Option<PanelBlock>,
     header: Option<Line>,
@@ -61,12 +60,9 @@ pub fn render_transcript(
         items,
         collapsed: &app.collapsed,
         expanded: &app.compact_expanded,
-        stream_focus: if app.focus == Focus::Stream {
-            app.stream_focus
-        } else {
-            None
-        },
+        stream_focus: app.stream_focus,
         focused: app.focus == Focus::Stream,
+        inner_scroll: app.work.t6.stream_inner_scroll,
         run_state: state,
         run: app.current_run.as_ref(),
         records: &app.records,
@@ -115,7 +111,8 @@ pub fn render_view(
             buffer,
             app,
             block,
-            focus_block == Some(index),
+            focus_block == Some(index) && view.focused,
+            view.inner_scroll,
             x,
             cursor,
             width,
@@ -229,6 +226,7 @@ fn draw_block(
     app: &App,
     block: &BuiltBlock,
     focused: bool,
+    inner_scroll: usize,
     x: usize,
     y: usize,
     width: usize,
@@ -238,7 +236,17 @@ fn draw_block(
         return;
     }
     if let Some(panel) = &block.panel {
-        draw_panel_block(buffer, app, panel, focused, x, y, width, max_height);
+        draw_panel_block(
+            buffer,
+            app,
+            panel,
+            focused,
+            inner_scroll,
+            x,
+            y,
+            width,
+            max_height,
+        );
     } else if let Some(header) = &block.header {
         draw_group_block(
             buffer,
@@ -260,6 +268,7 @@ fn draw_panel_block(
     app: &App,
     panel: &PanelBlock,
     focused: bool,
+    inner_scroll: usize,
     x: usize,
     y: usize,
     width: usize,
@@ -298,14 +307,7 @@ fn draw_panel_block(
         ),
     );
     let limit = max_height.saturating_sub(2);
-    let scroll = if focused {
-        app.work
-            .t6
-            .stream_inner_scroll
-            .min(panel.content.len().saturating_sub(limit))
-    } else {
-        0
-    };
+    let scroll = inner_scroll.min(panel.content.len().saturating_sub(limit));
     draw_panel_content(
         buffer,
         x + 2,

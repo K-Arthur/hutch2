@@ -26,6 +26,7 @@ pub(super) fn block_line_count(app: &App, items: &[Item], index: usize, width: u
         expanded: &app.compact_expanded,
         stream_focus: Some(index),
         focused: true,
+        inner_scroll: 0,
         run_state: app
             .current_run
             .as_ref()

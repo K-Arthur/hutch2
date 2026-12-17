@@ -57,6 +57,13 @@ impl App {
                 PaletteAction::ToggleDensity,
             ),
             ("Performance mode".into(), PaletteAction::PerformanceMode),
+            ("Next chat tab".into(), PaletteAction::NextTab),
+            ("Previous chat tab".into(), PaletteAction::PreviousTab),
+            ("Close current chat tab".into(), PaletteAction::CloseTab),
+            (
+                "Reopen last closed chat tab".into(),
+                PaletteAction::ReopenTab,
+            ),
         ];
         self.append_contextual_commands(&mut items);
         items
@@ -151,6 +158,10 @@ impl App {
                 self.open_deliverable();
             }
             PaletteAction::PerformanceMode => self.toggle_performance_mode(),
+            PaletteAction::NextTab => self.cycle_chat_tab(true),
+            PaletteAction::PreviousTab => self.cycle_chat_tab(false),
+            PaletteAction::CloseTab => self.close_active_tab(),
+            PaletteAction::ReopenTab => self.reopen_last_closed_tab(),
             PaletteAction::RunDetail => match self.selected_run_id() {
                 Some(run_id) => self.open_run_detail(&run_id),
                 None => self.set_notice("no run selected for receipts"),

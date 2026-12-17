@@ -12,17 +12,17 @@ impl App {
         }
         if self.active_run().is_some() || self.sending {
             self.queue = Some(trimmed);
-            self.composer.clear();
+            self.composer_clear();
             self.composer_expanded = false;
             self.set_notice("message queued for when the run ends");
             return;
         }
-        let Some(tx) = &self.worker_tx else {
+        let Some(tx) = self.worker_tx.clone() else {
             self.set_notice("Channel is not connected");
             return;
         };
         let (bot_id, prompt) = self.resolve_send_target(&trimmed);
-        self.composer.clear();
+        self.composer_clear();
         self.composer_expanded = false;
         self.history_index = None;
         self.work.t6.mention_dismissed = false;

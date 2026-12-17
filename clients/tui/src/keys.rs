@@ -92,6 +92,11 @@ pub const COMPOSER: &[KeyEntry] = &[
     entry("@", "address a specific bot"),
     entry("tab", "complete bot, slash command or file"),
     entry("up / down", "recall earlier messages when empty"),
+    entry("←/→ home/end", "move cursor by character or line edge"),
+    entry(
+        "ctrl+←/→, delete",
+        "move by word; delete forward; ctrl+a line start",
+    ),
     entry("ctrl+u / ctrl+w", "clear composer / delete word"),
     entry("esc", "stop the running run; else clear the composer"),
 ];
@@ -291,6 +296,10 @@ pub fn sections_for(screen: Screen, focus: Focus, has_handoff: bool) -> Vec<KeyS
         entries: global,
     }];
     push_screen_sections(&mut sections, screen, has_handoff, composing);
+    sections.push(KeySection {
+        title: "Chat tabs",
+        entries: crate::keys_extra::TABS,
+    });
     sections.push(KeySection {
         title: "Overlays",
         entries: OVERLAYS,

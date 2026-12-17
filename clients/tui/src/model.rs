@@ -98,8 +98,15 @@ pub struct BotModel {
     pub provider: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "bool_or_null")]
     pub zdr: bool,
+}
+
+fn bool_or_null<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<bool>::deserialize(deserializer)?.unwrap_or(false))
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -350,5 +357,31 @@ impl SpendSummary {
             Some(cap) => format!("today {spent} of ${cap:.2}"),
             None => format!("today {spent}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn setup_view_accepts_null_bot_model_zdr_from_daemon() {
+        let view: SetupView = serde_json::from_value(serde_json::json!({
+            "setup_complete": false,
+            "provider": {"connected": false, "key_present": null},
+            "workspace": {"path": "/tmp/ws", "exists": true},
+            "default_workspace": {"path": "/home/user/Hutch", "exists": true},
+            "bot": {
+                "id": "default",
+                "configured": true,
+                "name": "Hutch",
+                "model": {"sticky": true, "provider": "openrouter", "model": "deepseek-v4-flash", "zdr": null}
+            }
+        }))
+        .expect("setup view");
+        assert!(!view.setup_complete);
+        let bot = view.bot.expect("bot");
+        assert!(bot.configured);
+        assert!(!bot.model.expect("model").zdr);
     }
 }

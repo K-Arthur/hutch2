@@ -62,6 +62,11 @@ fn footer_line(handoff: &Handoff, width: usize) -> Line {
     line
 }
 
+pub fn card_height(app: &App, width: usize, handoff: &Handoff) -> usize {
+    let inner_w = width.saturating_sub(2);
+    card_lines(app, handoff, inner_w).len() + 2
+}
+
 pub fn render_card(
     buffer: &mut CellBuffer,
     app: &App,
