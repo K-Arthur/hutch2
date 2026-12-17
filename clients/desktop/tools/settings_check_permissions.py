@@ -38,12 +38,13 @@ EXPECTED_BARRED = (
 EXPECTED_THREAD = (
     "The one narrow exception is a reply inside a thread you have already sent in or approved a send in, "
     "to the same recipients only, with no attachment. It is still receipted and counted, and every such send "
-    "still has to pass the intent checker. That checker is not built yet, so today these replies still park. "
-    "If the recipients change or an attachment appears, the action parks as a new send."
+    "passes the intent checker. If the recipients change or an attachment appears, the action parks as a new send."
 )
 EXPECTED_INTENT = (
-    "The intent checker is not built. The thread-reply exception above is designed but not cleared by it, "
-    "so those sends still park."
+    "Before a consequential action parks or proceeds, a separate model from a different provider checks it "
+    "against what you asked. It sees only the intent, the proposed action, recipients and content. A flag "
+    "keeps the action parked and shows the flag; a missing or same-provider checker fails that class closed, "
+    "never open. Private runs skip the checker and contact no second provider."
 )
 EXPECTED_BATCHING = (
     "Low-risk parked items can be batched instead of interrupting. Each one keeps its full card one tap away."

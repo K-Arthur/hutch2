@@ -102,18 +102,21 @@ export function engineBadge(daemon) {
 export function needsPanel(items) {
   if (!Array.isArray(items) || items.length === 0) return "";
   const rows = items
-    .map(
-      (item) => `<div class="needs-row">
+    .map((item) => {
+      const href = item.href || (item.approval_id
+        ? `#/approvals?approval=${encodeURIComponent(item.approval_id)}`
+        : `#/chat/${encodeURIComponent(item.chat_id || "main")}`);
+      return `<div class="needs-row" data-needs-id="${escapeHtml(item.id || item.approval_id || "")}">
         ${icon("alert", "sm")}
         <div class="needs-main">
           <span class="needs-title">${escapeHtml(item.title)}</span>
           <span class="needs-subtitle">${escapeHtml(item.subtitle)}</span>
         </div>
-        <a class="row-action" href="#/chat/${escapeHtml(item.chat_id)}">Review</a>
-      </div>`,
-    )
+        <a class="row-action" href="${escapeHtml(href)}">Review</a>
+      </div>`;
+    })
     .join("");
-  return `<section class="needs-panel" aria-label="Needs you">
+  return `<section class="needs-panel" data-needs-panel aria-label="Needs you">
     <div class="needs-head">${stateMark("needs-you", "Needs you")}<span>Needs you</span><span class="needs-count">${items.length}</span></div>
     ${rows}
   </section>`;

@@ -1,0 +1,49 @@
+/* Brand lockup in the sidebar and onboarding: the Visor mark plus the
+   lowercase hutch wordmark from the brand sheet (05 Mascot / Lockup). */
+.brand-home {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.brand-lockup-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.brand-mark-svg {
+  display: block;
+  width: var(--space-24);
+  height: var(--space-24);
+  flex: none;
+}
+
+.brand-wordmark-svg {
+  display: block;
+  width: auto;
+  height: var(--space-20);
+  flex: none;
+}
+
+.brand-wordmark-svg .wordmark-letters {
+  fill: currentColor;
+}
+
+.brand-wordmark-svg .wordmark-dot {
+  fill: var(--color-primary);
+}
+
+.shell[data-folded="true"] .brand-home,
+.shell[data-folded="true"] .brand-lockup-inner {
+  flex: none;
+  gap: 0;
+}
+
+.shell[data-folded="true"] .brand-wordmark-svg {
+  display: none;
+}

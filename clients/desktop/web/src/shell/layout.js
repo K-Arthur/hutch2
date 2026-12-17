@@ -1,4 +1,5 @@
 import { navForRoute } from "./router.js";
+import { brandLockup } from "./brand.js";
 import { escapeHtml, icon, kbd } from "./util.js";
 import { chatRow, engineBadge } from "./rows.js";
 import { presenceAvatar } from "./presence.js";
@@ -75,9 +76,13 @@ export function renderSidebar(state) {
   const summary = todaySummary(state.spend, todayDate);
   const capAmount = summary.capText ? summary.capText.replace(/^ \/ /, "") : "";
   const user = info?.user || { name: "You", initial: "Y" };
+  const canUseWordmark = /^hutch$/i.test(brandName);
+  const brandVisual = canUseWordmark
+    ? brandLockup(brandName)
+    : `${presenceAvatar(mainBot?.id || "default", brandResident, "sm", true, brandName)}
+      <span class="wordmark">${escapeHtml(brandName)}</span>`;
   return `<div class="sidebar-brand">
-      ${presenceAvatar(mainBot?.id || "default", brandResident, "sm", true, brandName)}
-      <span class="wordmark">${escapeHtml(brandName)}</span>
+      <a class="brand-home" href="#/chat/main" aria-label="${escapeHtml(brandName)} home">${brandVisual}</a>
       <button class="icon-button" type="button" data-action="search" aria-label="Search everything (${escapeHtml(searchKey)})">${icon("search", "md")}</button>
     </div>
     <div class="new-chat-row">

@@ -16,9 +16,9 @@ function whatLooksForPanel(interests) {
 function schedulePanel(feed) {
   return `<hutch-panel>
     <span slot="header" class="rail-title">SCHEDULE AND SPEND</span>
-    <div class="rail-row"><span>Looks</span><span>${escapeHtml(feed?.looked_at || "—")}</span></div>
-    <div class="rail-row"><span>Next look</span><span>${escapeHtml(feed?.next_look || "07:30")}</span></div>
-    <div class="rail-row"><span>Today</span><span>${escapeHtml(feed?.cost_today || "$0.00")}</span></div>
+    <div class="rail-row"><span>Looks</span><span>${escapeHtml(feed?.looked_at || "Not run yet")}</span></div>
+    <div class="rail-row"><span>Next look</span><span>${escapeHtml(feed?.next_look || "Not scheduled")}</span></div>
+    <div class="rail-row"><span>Today</span><span>${escapeHtml(feed?.cost_today || "Not recorded")}</span></div>
   </hutch-panel>`;
 }
 
@@ -71,9 +71,9 @@ export function renderFeed(feed, approvals = null, ui = {}) {
     <a class="icon-button" href="#/feed/instructions" aria-label="Edit instructions">${icon("pencil", "sm")}</a>
   </div>`;
   const subline = `<div class="feed-subline">Looked at ${escapeHtml(
-    feed?.looked_at || "—",
-  )} <span class="dot-sep">·</span> Next look ${escapeHtml(feed?.next_look || "07:30")} <span class="dot-sep">·</span> ${escapeHtml(
-    feed?.cost_today || "$0.00",
+    feed?.looked_at || "Not run yet",
+  )} <span class="dot-sep">·</span> Next look ${escapeHtml(feed?.next_look || "Not scheduled")} <span class="dot-sep">·</span> ${escapeHtml(
+    feed?.cost_today || "Not recorded",
   )}</div>`;
   const cards = [...batchedFeedCards(approvals), ...(feed?.cards || [])];
   const whyCard = ui.whyCardId ? cards.find((c) => c.id === ui.whyCardId) : null;

@@ -1,4 +1,5 @@
 .shell[data-folded="true"] .wordmark,
+.shell[data-folded="true"] .brand-wordmark-svg,
 .shell[data-folded="true"] .new-chat-label,
 .shell[data-folded="true"] .new-chat-kbd,
 .shell[data-folded="true"] .new-chat-more,
@@ -25,6 +26,7 @@
 .shell[data-folded="true"] .sidebar-brand hutch-avatar {
   display: none;
 }
+
 
 .shell[data-folded="true"] .new-chat-row,
 .shell[data-folded="true"] .primary-nav {

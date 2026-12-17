@@ -62,11 +62,13 @@ refresh those files from the export if the Figma art changes.
 Every desktop surface reads live data: the Tauri backend serves chats, bots,
 memory, Activity, Feed, rules, routines, search, Files and settings from the
 daemon channel and the local stores, with no fixture store or seed file left in
-the runtime source. The private chat is main's S2.11 surface composed from
+the runtime source. The sidebar and onboarding carry the Visor mark and vector
+wordmark from the brand sheet; the main chat shows the live Needs you panel and
+recorded-runs status line from the daemon view. The private chat is main's S2.11 surface composed from
 `private-chat.js`, `private-controller*.js`, `private-preview-flow.js` and
 `private-view.js`.
 
-Layout: `shell-main` never scrolls on split views. Chat and private chat keep
+Layout: `shell-main` never scrolls on split views (split panes use `flex: 1 1 0` with contained inner scrolling). Chat and private chat keep
 the composer pinned while only the thread scrolls; Assistants, Settings, Feed,
 Files and the run drawer scroll their own inner panes; list pages (Activity,
 Routines, Spend, Approvals, Search) scroll inside `shell-main`. Route changes

@@ -1,5 +1,5 @@
 import { escapeHtml, stateMark } from "../util.js";
-import { jobLinkCard } from "../rows.js";
+import { jobLinkCard, needsPanel, statusLine } from "../rows.js";
 import { presenceFor } from "../presence.js";
 import { runView } from "../run-view.js";
 import { renderBriefSlot } from "../brief-view.js";
@@ -140,6 +140,8 @@ export function renderChat(data) {
   const proposalPending = pending.filter(isProposalCard);
   const standardPending = pending.filter((c) => !isProposalCard(c));
   const briefSlot = main ? renderBriefSlot(brief, daemon) : "";
+  const needsSlot = main ? needsPanel(chat.needs_you) : "";
+  const statusSlot = main && chat.status_line ? statusLine(chat.status_line) : "";
   const showEngine = main && down;
   const activeDetail = runDetail || (runView.run ? { run: runView.run, events: runView.records, tool_calls: runView.toolCalls } : chat.task?.detail);
   return `<div class="chat-shell-split">
@@ -149,6 +151,8 @@ export function renderChat(data) {
           <div class="chat-date">Today</div>
           ${privateNotice ? `<p class="private-closed-notice" data-private-closed-notice role="status">${escapeHtml(privateNotice)}</p>` : ""}
           ${briefSlot}
+          ${needsSlot}
+          ${statusSlot}
           ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
           ${codingDiff ? renderCodeDiffCard(codingDiff) : ""}
           <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>

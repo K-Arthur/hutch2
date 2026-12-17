@@ -120,9 +120,11 @@ fn pending_approvals(client: Option<&DaemonClient>) -> Value {
                 .unwrap_or("action");
             json!({
                 "id": id,
+                "approval_id": id,
                 "title": title,
                 "subtitle": format!("{class} · waiting for your review"),
                 "chat_id": run_id,
+                "href": format!("#/approvals?approval={id}"),
             })
         })
         .collect();
