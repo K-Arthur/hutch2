@@ -1,10 +1,11 @@
 import { HutchElement, define, escapeHtml, makeSheet } from "./base.js";
 
 const styles = `
-  :host { display: block; width: 100%; max-width: var(--chat-column); }
+  :host { display: block; width: 100%; max-width: var(--chat-column); min-width: 0; }
   .composer {
     display: grid;
     gap: var(--space-10);
+    min-height: var(--composer-height);
     padding: var(--space-12) var(--space-14) var(--space-10);
     border: var(--border-width) solid var(--color-line-strong);
     border-radius: var(--surface-radius);
@@ -19,8 +20,9 @@ const styles = `
   textarea {
     width: 100%;
     min-height: var(--space-24);
-    max-height: var(--composer-max-height);
+    max-height: min(var(--composer-max-height), 30vh);
     resize: none;
+    overflow-y: hidden;
     border: 0;
     padding: 0;
     background: none;
@@ -83,12 +85,15 @@ class HutchComposer extends HutchElement {
   connectedCallback() {
     super.connectedCallback();
     this.draftValue ??= "";
+    this.onWindowResize = () => this.syncInputHeight();
+    window.addEventListener("resize", this.onWindowResize);
     this.addEventListener("click", (event) => this.handleClick(event));
     this.addEventListener("keydown", (event) => this.handleKeydown(event));
     this.addEventListener("input", (event) => {
       const area = event.composedPath().find((node) => node?.tagName === "TEXTAREA");
       if (!area) return;
       this.draftValue = area.value;
+      this.syncInputHeight();
       this.syncSendButton();
       this.emit("hutch-composer-input", {
         value: area.value,
@@ -109,6 +114,13 @@ class HutchComposer extends HutchElement {
         });
       }
     });
+  }
+
+  disconnectedCallback() {
+    if (this.onWindowResize) {
+      window.removeEventListener("resize", this.onWindowResize);
+      this.onWindowResize = null;
+    }
   }
 
   handleClick(event) {
@@ -165,8 +177,24 @@ class HutchComposer extends HutchElement {
     const area = this.shadowRoot?.querySelector("textarea");
     if (area) {
       area.value = this.draftValue;
+      this.syncInputHeight();
       this.syncSendButton();
     }
+  }
+
+  syncInputHeight() {
+    const area = this.shadowRoot?.querySelector("textarea");
+    if (!area) return;
+    const styles = getComputedStyle(area);
+    const min = Number.parseFloat(styles.minHeight) || 0;
+    const max = Number.parseFloat(styles.maxHeight);
+    area.style.height = "auto";
+    const natural = area.scrollHeight;
+    const height = Number.isFinite(max)
+      ? Math.min(Math.max(natural, min), max)
+      : Math.max(natural, min);
+    area.style.height = `${height}px`;
+    area.style.overflowY = natural > height + 1 ? "auto" : "hidden";
   }
 
   focusInput() {
@@ -266,6 +294,7 @@ class HutchComposer extends HutchElement {
     const area = this.shadowRoot.querySelector("textarea");
     if (area) area.value = draft;
     this.draftValue = draft;
+    this.syncInputHeight();
   }
 }
 

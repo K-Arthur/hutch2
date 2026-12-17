@@ -79,7 +79,10 @@ composer. In the composer, `/` and `@` popovers support arrow-key navigation
 and Enter, `running` swaps send for Stop, a typed follow-up offers queue or
 steer, long pastes become files, outside attachments ask first, and the cap
 button reads and writes the real policy caps (preserving day and class caps).
-Model and mode pickers use the daemon's catalog and preferences.
+Model and mode pickers use the daemon's catalog and preferences. The composer
+box has a token min-height and its textarea auto-grows from one line up to
+`min(--composer-max-height, 30vh)` before scrolling internally, so long drafts
+and short windows keep the composer in view without growing the page.
 
 Settings has ten routed tabs, each with its own heading: General, Appearance
 (theme, contrast, text size, density, motion applied live), Rules (real standing

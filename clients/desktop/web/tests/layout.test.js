@@ -18,6 +18,10 @@ test("chat composer is fixed at bottom and only chat-thread scrolls", () => {
   const privateView = readRel("web/src/shell/private-chat.js");
 
   assert.doesNotMatch(composerCss, /^\.composer-wrap\s*\{/m);
+  const composerView = readRel("web/src/components/composer.js");
+  assert.match(composerView, /min-height:\s*var\(--composer-height\)/);
+  assert.match(composerView, /max-height:\s*min\(var\(--composer-max-height\),\s*30vh\)/);
+  assert.match(composerView, /syncInputHeight\(\)/);
   assert.match(viewsCss, /\.chat-view\s*\{[^}]*overflow:\s*hidden/s);
   assert.match(viewsCss, /\.chat-thread\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/s);
   assert.match(viewsCss, /\.composer-wrap\s*\{[^}]*flex:\s*none/s);
