@@ -17,9 +17,11 @@ pub fn parse_router_config(value: &Json) -> Result<RouterConfig, String> {
             "bots",
             "pinned_notes",
             "intent_checker",
+            "context_management",
         ],
         "router config",
     )?;
+    super::context::validate_config(value.get("context_management"))?;
     Ok(RouterConfig {
         contract_version: required_str(value, "contract_version", "router config")?.to_string(),
         provider_order: string_array(value, "provider_order", "router config")?,
