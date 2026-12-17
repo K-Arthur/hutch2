@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-16 20:09:18 -0700",
+  "date": "2026-12-16 20:13:47 -0700",
   "hardware": {
     "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
     "machine": "x86_64",
@@ -288,8 +288,8 @@
             "provider": "unconfigured",
             "receipts": 0,
             "records": 5,
-            "sessionId": "33c7e3a1-fff8-4dc0-b79e-e0c8e01a7c7e",
-            "startedAt": "2026-12-17T03:09:31Z",
+            "sessionId": "2d7d10d4-aacf-426a-abe6-1444a777e555",
+            "startedAt": "2026-12-17T03:14:26Z",
             "state": "running",
             "stopReason": null,
             "terminal": false,
@@ -372,8 +372,8 @@
             "provider": "unconfigured",
             "receipts": 0,
             "records": 5,
-            "sessionId": "33c7e3a1-fff8-4dc0-b79e-e0c8e01a7c7e",
-            "startedAt": "2026-12-17T03:09:33Z",
+            "sessionId": "2d7d10d4-aacf-426a-abe6-1444a777e555",
+            "startedAt": "2026-12-17T03:14:27Z",
             "state": "running",
             "stopReason": null,
             "terminal": false,
@@ -411,11 +411,11 @@
           "passes": true
         }
       ],
-      "app_data": "/tmp/hutch-s25-policy-70165-1797476958252/run-20261217T030930Z-70496/hutch-app-data",
+      "app_data": "/tmp/hutch-s25-policy-82771-1797477227419/run-20261217T031359Z-83125/hutch-app-data",
       "executions": [
         {
-          "seq": 30,
-          "tool_call_id": "call-0b3dbeba-f9f8-4066-a030-519364955aa5",
+          "seq": 31,
+          "tool_call_id": "call-42f351aa-1cf6-4090-aef3-7d4ccd986317",
           "name": "shell",
           "args": {
             "approved": true,
@@ -430,7 +430,7 @@
     "interrupted": {
       "runs": [
         {
-          "run_id": "run-1797477001209-1",
+          "run_id": "run-1797477296150-1",
           "state": "interrupted",
           "terminal": true,
           "stop_reason": "error",
@@ -461,7 +461,7 @@
             "botId": "test",
             "contentMatches": true,
             "costRecords": 0,
-            "endedAt": "2026-12-17T03:10:01Z",
+            "endedAt": "2026-12-17T03:14:56Z",
             "finalContent": "",
             "hasMessages": false,
             "label": "Interrupted",
@@ -472,8 +472,8 @@
             "provider": "openrouter",
             "receipts": 0,
             "records": 3,
-            "sessionId": "b203eed0-9515-477c-a9bb-83e8b07fd3ca",
-            "startedAt": "2026-12-17T03:10:01Z",
+            "sessionId": "01b9fe28-7a3e-4317-97cc-48375020f31a",
+            "startedAt": "2026-12-17T03:14:56Z",
             "state": "interrupted",
             "stopReason": "error",
             "terminal": true,
@@ -499,7 +499,7 @@
             "visible": 2
           },
           "selftest_steps": [
-            "receipts for run-1797477001209-1: 3 records in 3 steps",
+            "receipts for run-1797477296150-1: 3 records in 3 steps",
             "0 receipts, 0 missing, 0 cost records",
             "replay started with the whole record hidden",
             "replay stepped to 2 of 3 without re-executing",
@@ -516,7 +516,7 @@
           "passes": true
         }
       ],
-      "killed_pid": 70965
+      "killed_pid": 84317
     }
   },
   "assertions": [
@@ -666,11 +666,11 @@
     },
     {
       "passed": true,
-      "message": "the receipts selftest passed for run-1797477001209-1"
+      "message": "the receipts selftest passed for run-1797477296150-1"
     },
     {
       "passed": true,
-      "message": "the selftest reported run-1797477001209-1"
+      "message": "the selftest reported run-1797477296150-1"
     },
     {
       "passed": true,
