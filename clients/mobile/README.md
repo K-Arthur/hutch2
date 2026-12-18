@@ -268,3 +268,41 @@ python3 clients/mobile/design/capture.py
 `capture.py` writes `design/evidence/ui-checks.json` (17 screens, zero
 overflow) and `design/evidence/ui-scroll-checks.json` (composer fixed above
 the tab bar, thread scrolls, page scroll hidden).
+
+## S3.6 Live Activity, promoted notification and widget
+
+The full state-back, field list, update mechanism, identity scheme and live
+proof are in [S3.6-STATE-BACK.md](S3.6-STATE-BACK.md). No daemon change and
+no new dependency were added.
+
+- Android promoted notification (`SurfaceNotifications.kt`): one ongoing
+  notification for the active run showing only `Working` or `Needs you`,
+  `Cost so far $...` or `Cost unknown`, and `Updated HH:MM` or `Last synced
+  HH:MM · actions wait`; it requests Android 16+ promotion and falls back to
+  a normal ongoing notification. It clears at terminal state and has no
+  Approve/Deny actions.
+- Android home-screen widget (`SurfaceWidgetProvider.kt`, layout
+  `hutch_widget.xml`): follows frame 36 with generic lines only (`HUTCH`,
+  `N things need you`, `N run working/needs you`, `Tap to review · $...
+  spent today` or staleness). Tapping the count resolves an HMAC approval
+  reference to the S3.5 sheet; tapping the run line resolves the HMAC run
+  reference to the S3.4 job chat.
+- Identity (`SurfaceRefs.kt`): a 256-bit key in the S3.3 secure storage slot
+  `surface_hmac_key` produces `hrun_`/`hapv_` HMAC-SHA-256 references; raw ids
+  never enter a snapshot, PendingIntent extra or OS surface.
+- Update sources: `surfaces.rs` polls `GET /v1/runs?limit=20` and
+  `GET /v1/spend` while the app process lives; `SurfaceWatchService` keeps
+  an active run tracked to terminal; cold FCM approval wakes and the
+  decision receiver call `SurfaceRefresh.kt` over the stored loopback
+  transport. Stale snapshots keep their last counts and show `Last synced
+  HH:MM · actions wait`.
+- iOS Live Activity (`plugins/hutch-push/ios/LiveActivity/`): code-complete
+  Swift `ActivityAttributes`, controller, widget and Keychain-backed HMAC
+  refs, content-free; unverified until a Mac builds and runs the extension.
+- Evidence: `design/evidence/live/S3.6-verification.md`, device captures
+  under `design/evidence/live/device-*.png`, frame exports in
+  `design/frames/36-widget.png` and `04-lock-screen.png`, and comparisons
+  built by `design/native_compare.py` in `design/evidence/compare/`.
+- Checks: `node --test clients/mobile/tests/*.mjs` (21 tests) and
+  `cargo test -p hutch-mobile-proof -p hutch-push -p hutch-secure-storage`
+  (29 + 3 + 6 tests).

@@ -21,5 +21,6 @@ class HutchFirebaseMessagingService : FirebaseMessagingService() {
         val body = message.notification?.body
             ?: listOfNotNull(data["action_class"], data["summary"]).joinToString(": ")
         ApprovalNotifications.show(this, approvalId, title, body)
+        SurfaceRefresh.schedule(this)
     }
 }

@@ -23,3 +23,11 @@ sits beside Android in this same plugin crate:
 Server sending is not built here either: the daemon's `send_to_device` has the
 `"ios"` arm waiting for an Apple key and a device registration with platform
 `ios`.
+
+## S3.6 Live Activity
+
+`LiveActivity/` contains the code-complete S3.6 Swift model, Keychain HMAC
+reference helper, controller and WidgetKit extension entry point. It is
+unverified without a Mac. See `LiveActivity/README.md` for the extension
+target steps, `NSSupportsLiveActivities`, content-free model fields and the
+APNs push-to-update gap.

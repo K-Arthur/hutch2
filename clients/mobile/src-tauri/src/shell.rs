@@ -156,5 +156,12 @@ fn finish_unpair(app: &AppHandle) -> Result<Value, String> {
             Ok(response) => response.deleted,
             Err(_) => false,
         };
-    Ok(json!({"removed": true, "token_cleared": token_cleared}))
+    let surfaces_cleared = hutch_push::clear_surfaces(app)
+        .map(|response| response.updated)
+        .unwrap_or(false);
+    Ok(json!({
+        "removed": true,
+        "token_cleared": token_cleared,
+        "surfaces_cleared": surfaces_cleared
+    }))
 }

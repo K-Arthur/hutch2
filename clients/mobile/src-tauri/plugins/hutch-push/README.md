@@ -94,3 +94,26 @@ daemon with an engine, FCM credentials and the data-only payload above.
   it with NetworkOnMainThreadException, and the full daemon response is
   returned to Rust for the receipt. The lock-screen receiver still offers only
   Approve (once) and Deny.
+
+## S3.6 additions
+
+- `SurfaceNotifications`, `SurfaceSnapshot`, `SurfaceText`, `SurfaceController`,
+  `SurfaceRefs`, `SurfaceRoutes`, `SurfaceRefresh` and `SurfaceWidget` add the
+  promoted ongoing notification and home-screen widget. The snapshot carries
+  only counts, generic state words, cost numbers, times and HMAC references;
+  the 256-bit key lives in `hutch-secure-storage` slot `surface_hmac_key`.
+- `SurfaceWatchService` is a dataSync foreground service started from the
+  FCM wake, decision receiver or app tracker while an active run exists. It
+  refreshes the fast run list every second until terminal (ten minute cap,
+  then marks stale) so the promoted notification and widget clear honestly.
+  The manifest adds `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_DATA_SYNC`.
+- `SurfaceWidgetProvider` is the exported widget receiver guarded by
+  `BIND_APPWIDGET`, with `res/xml/hutch_widget_info.xml` and the content-free
+  layout `res/layout/hutch_widget.xml`.
+- `takePendingSurface` / `resolveSurfaceRef` hand opaque widget or
+  notification refs to the Rust `take_surface_route` command; the shell
+  resolves them against the run list and opens the existing S3.5 sheet or S3.4
+  job chat. The shipped approval notification and lock-screen actions remain
+  unchanged.
+- iOS Live Activity sources are code-complete under `ios/LiveActivity/` and
+  unverified until a Mac; see `ios/README.md` and `ios/LiveActivity/README.md`.

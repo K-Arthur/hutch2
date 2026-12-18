@@ -11,6 +11,8 @@ pub mod daemon_client;
 pub mod session;
 pub mod shell;
 pub mod sse;
+pub mod surface_model;
+pub mod surfaces;
 pub mod watch;
 
 use commands::ProofState;
@@ -23,6 +25,10 @@ pub fn run() {
         .plugin(hutch_secure_storage::init())
         .manage(ProofState::default())
         .manage(WatchState::default())
+        .setup(|app| {
+            surfaces::start(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::configure_bridge,
             commands::pair_phone,
@@ -37,6 +43,7 @@ pub fn run() {
             approvals::decide_in_app,
             approvals::create_practice_approval,
             approvals::take_pending_approval,
+            surfaces::take_surface_route,
             shell::shell_state,
             shell::list_bots,
             shell::list_runs,
