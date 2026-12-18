@@ -8,7 +8,7 @@ mod model;
 mod run;
 
 pub use cost::record_private_cost;
-pub use model::{ChoiceError, PrivateChoice, preview_json, resolve_choice};
+pub use model::{ChoiceError, PrivateChoice, preview_json, resolve_choice, resolve_choice_from};
 pub use run::PrivateState;
 
 use std::collections::HashMap;

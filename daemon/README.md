@@ -433,3 +433,27 @@ any client UI (`clients/`).
   [`PERF-APPROVALS-RESULTS.md`](PERF-APPROVALS-RESULTS.md) and
   `cargo test -p hutch-daemon --test approval_state --test approvals --test
   policy_gate --test scheduler`.
+
+## Store reads and config snapshots (PERF-STORE)
+
+- `src/store/log.rs` keeps the append-only transcript records in shared chunks
+  and serves snapshot reads by cloning the chunk header under the lock and
+  materializing outside it. `src/store/run_index.rs` maintains run summaries
+  and per-run views (the C1 runs list stops at its limit), `Store::run` reads
+  only one run's records, and `src/store/spend.rs::SpendIndex` maintains the
+  spend buckets used by `/v1/spend`. `src/store/reads.rs::sync_tail` folds only
+  complete new lines appended by another store handle, so the transcript stays
+  the source of truth without re-reading all history.
+- `Store::open` still validates every record in full, and `write_record` still
+  flushes and `sync_data`s every record; read state is observed only after a
+  successful durable write.
+- `src/policy/snapshot.rs` shares the policy `PolicyFiles` snapshot across the
+  gate, channel routes and provider router, keeping reload seams.
+  `src/provider/config_cache.rs::ConfigCache` serves provider/router config
+  snapshots and invalidates on config writes or metadata changes instead of
+  loading files per request.
+- Proof: [`PERF-STORE-STATE-BACK.md`](PERF-STORE-STATE-BACK.md),
+  [`PERF-STORE-RESULTS.md`](PERF-STORE-RESULTS.md),
+  [`PERF-STORE-RESULTS.json`](PERF-STORE-RESULTS.json), and
+  `cargo test -p hutch-daemon --test read_scaling --test read_scaling_measure
+  --test transcript_store --test transcript_read --test spend_route`.

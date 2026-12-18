@@ -1,5 +1,4 @@
 use crate::json::{self, Json};
-use crate::policy::config::PolicyFiles;
 use crate::provider::policy_caps::remaining_cap;
 use crate::provider::routing::{self, EffectiveRouting, RouteDecision};
 use crate::provider::store_config::LoadedConfig;
@@ -61,7 +60,7 @@ pub(super) fn checker_routing(
     record: &ProviderRecord,
     model: &ModelMetadata,
 ) -> EffectiveRouting {
-    let policy = PolicyFiles::load(&router.app_data);
+    let policy = router.policy.files();
     let remaining = if policy.config.available {
         let now = now_rfc3339();
         remaining_cap(

@@ -6,9 +6,7 @@ use std::net::TcpStream;
 use std::sync::Arc;
 
 use crate::json::Json;
-use crate::store::{
-    PROVIDER_GROUPING, ProviderSpend, SpendAggregation, SpendGroup, Total, aggregate_spend,
-};
+use crate::store::{PROVIDER_GROUPING, ProviderSpend, SpendAggregation, SpendGroup, Total};
 
 use super::problem::Problem;
 use super::{ChannelState, http, routes};
@@ -39,11 +37,11 @@ fn handle(
         return Ok(());
     }
     let store = routes::store(state)?;
-    let records = match store.records() {
-        Ok(records) => records,
+    let aggregation = match store.spend() {
+        Ok(aggregation) => aggregation,
         Err(error) => return routes::fail(stream, error.to_string()),
     };
-    let view = view_json(&aggregate_spend(&records));
+    let view = view_json(&aggregation);
     routes::respond(stream, 200, &view);
     Ok(())
 }

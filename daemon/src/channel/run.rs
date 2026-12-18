@@ -109,8 +109,12 @@ fn resolve_private(
     bot_id: &str,
     request: &PrivateRequest,
 ) -> Result<crate::private::PrivateStart, StartError> {
-    crate::private::resolve_choice(
-        &state.app_data,
+    let config = state
+        .config_cache
+        .loaded(&state.app_data)
+        .map_err(|message| (400, "private_config_unavailable", message))?;
+    crate::private::resolve_choice_from(
+        &config,
         bot_id,
         request.model.as_deref(),
         request.provider.as_deref(),

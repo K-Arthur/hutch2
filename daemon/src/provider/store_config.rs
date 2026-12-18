@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::json::{self, Json};
 use crate::supervisor::paths;
 
+use super::config_cache::invalidate_config;
 use super::encode::provider_record_to_json;
 use super::parse::parse_provider_record;
 use super::router_config::{parse_router_config, router_config_to_json};
@@ -114,6 +115,7 @@ pub fn write_provider_record(app_data: &Path, record: &ProviderRecord) -> Result
     let text = format!("{}\n", provider_record_to_json(record));
     paths::write_atomic(&path, &text)
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    invalidate_config();
     Ok(path)
 }
 
@@ -125,6 +127,7 @@ pub fn write_router_config(app_data: &Path, router: &RouterConfig) -> Result<Pat
     let text = format!("{value}\n");
     paths::write_atomic(&path, &text)
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    invalidate_config();
     Ok(path)
 }
 

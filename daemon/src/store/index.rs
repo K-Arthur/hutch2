@@ -168,9 +168,18 @@ fn write_record(inner: &mut Inner, record: &Json) -> Result<(), StoreError> {
             source,
         });
     }
+    let stored: Json = json::parse(line.trim_end_matches('\n'))?;
+    inner.read_offset += line.len() as u64;
+    observe_record(inner, &stored);
+    Ok(())
+}
+
+fn observe_record(inner: &mut Inner, record: &Json) {
     inner.approvals.observe(record);
     index_scheduler_record(inner, record);
-    Ok(())
+    inner.records.push(record);
+    inner.run_index.observe(record);
+    inner.spend.observe(record);
 }
 
 pub(super) fn index_text(inner: &mut Inner, text: &str) -> Result<(), StoreError> {
@@ -179,6 +188,10 @@ pub(super) fn index_text(inner: &mut Inner, text: &str) -> Result<(), StoreError
             "transcript ends with a partial record".to_string(),
         ));
     }
+    ingest_lines(inner, text)
+}
+
+pub(super) fn ingest_lines(inner: &mut Inner, text: &str) -> Result<(), StoreError> {
     for line in text.lines() {
         if line.trim().is_empty() {
             continue;
@@ -199,8 +212,7 @@ fn index_record(inner: &mut Inner, record: &Json) -> Result<(), StoreError> {
     } else {
         validate::validate_unmapped(record).map_err(StoreError::Invalid)?;
     }
-    inner.approvals.observe(record);
-    index_scheduler_record(inner, record);
+    observe_record(inner, record);
     inner.seq = inner.seq.max(store_seq);
     let Some(run_id) = record.get("run_id").and_then(Json::as_str) else {
         return Ok(());
@@ -231,17 +243,6 @@ fn index_record(inner: &mut Inner, record: &Json) -> Result<(), StoreError> {
         Some(_) | None => {}
     }
     Ok(())
-}
-
-pub(super) fn parse_records(text: &str) -> Result<Vec<Json>, StoreError> {
-    let mut records = Vec::new();
-    for line in text.lines() {
-        if line.trim().is_empty() {
-            continue;
-        }
-        records.push(json::parse(line)?);
-    }
-    Ok(records)
 }
 
 fn index_scheduler_record(inner: &mut Inner, record: &Json) {

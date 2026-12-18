@@ -95,19 +95,6 @@ impl RunDetail {
     }
 }
 
-pub fn project_runs(records: &[Json]) -> Vec<RunView> {
-    let mut runs = Vec::new();
-    for record in records {
-        if record.get("type").and_then(Json::as_str) != Some("run.started") {
-            continue;
-        }
-        if let Some(view) = view_from_start(records, record) {
-            runs.push(view);
-        }
-    }
-    runs
-}
-
 pub fn project_run(records: &[Json], run_id: &str) -> Option<RunDetail> {
     let start = records.iter().find(|record| {
         record.get("type").and_then(Json::as_str) == Some("run.started")
@@ -203,7 +190,7 @@ fn scan_run(records: &[Json], run_id: &str) -> RunScan {
     scan
 }
 
-fn legacy_resolution(record: &Json, resolved: &mut HashSet<String>) {
+pub(super) fn legacy_resolution(record: &Json, resolved: &mut HashSet<String>) {
     if record.get("record_kind").and_then(Json::as_str) != Some("unmapped")
         || record.get("source").and_then(Json::as_str) != Some("hutch:policy")
     {
@@ -221,7 +208,7 @@ fn legacy_resolution(record: &Json, resolved: &mut HashSet<String>) {
     }
 }
 
-fn is_proposal_request(record: &Json) -> bool {
+pub(super) fn is_proposal_request(record: &Json) -> bool {
     record
         .get("payload")
         .and_then(|payload| payload.get("action"))
@@ -230,7 +217,7 @@ fn is_proposal_request(record: &Json) -> bool {
         .is_some_and(|tool| tool.starts_with("proposal."))
 }
 
-fn payload_field<'a>(record: &'a Json, key: &str) -> Option<&'a str> {
+pub(super) fn payload_field<'a>(record: &'a Json, key: &str) -> Option<&'a str> {
     record
         .get("payload")
         .and_then(|payload| payload.get(key))
@@ -306,7 +293,7 @@ fn run_state(
     (state, false, None, None)
 }
 
-fn terminal_state(stop_reason: &str, source_ref: &str) -> &'static str {
+pub(super) fn terminal_state(stop_reason: &str, source_ref: &str) -> &'static str {
     match (stop_reason, source_ref) {
         ("error", "supervisor:interrupted") => "interrupted",
         ("end_turn", _) => "completed",
@@ -315,7 +302,7 @@ fn terminal_state(stop_reason: &str, source_ref: &str) -> &'static str {
     }
 }
 
-fn string_field(value: &Json, key: &str) -> String {
+pub(super) fn string_field(value: &Json, key: &str) -> String {
     value
         .get(key)
         .and_then(Json::as_str)

@@ -36,18 +36,19 @@ pub(super) fn route(
         );
         return Ok(());
     };
-    match crate::provider::housekeeping::summary_json(app_data, &store) {
-        Ok(view) => {
-            routes::respond(stream, 200, &view);
-            Ok(())
-        }
+    let config = match state.config_cache.loaded(app_data) {
+        Ok(config) => config,
         Err(error) => {
             routes::respond_problem(
                 stream,
                 502,
                 Problem::new("housekeeping_config_unavailable", error),
             );
-            Ok(())
+            return Ok(());
         }
-    }
+    };
+    let policy = state.policy.files();
+    let view = crate::provider::housekeeping::routes_json(&config, &policy, &store);
+    routes::respond(stream, 200, &view);
+    Ok(())
 }

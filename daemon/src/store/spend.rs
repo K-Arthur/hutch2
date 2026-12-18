@@ -52,6 +52,7 @@ impl SpendAggregation {
     }
 }
 
+#[derive(Clone)]
 struct Collector {
     total: Total,
     public_ids: HashSet<String>,
@@ -65,20 +66,15 @@ struct Collector {
 }
 
 impl Collector {
-    fn new(records: &[Json]) -> Self {
-        let public_ids = records
-            .iter()
-            .filter(|record| text(record, "type") == Some("run.started"))
-            .filter_map(|record| text(record, "run_id").map(str::to_string))
-            .collect();
+    fn empty() -> Self {
         let classes = ActionClass::ALL
             .into_iter()
             .map(|class| (class, Total::new()))
             .collect();
         Self {
             total: Total::new(),
-            public_ids,
-            bot_by_run: bot_attribution(records),
+            public_ids: HashSet::new(),
+            bot_by_run: HashMap::new(),
             current_class: HashMap::new(),
             runs: BTreeMap::new(),
             days: BTreeMap::new(),
@@ -86,6 +82,48 @@ impl Collector {
             providers: BTreeMap::new(),
             classes,
         }
+    }
+
+    fn new(records: &[Json]) -> Self {
+        let public_ids = records
+            .iter()
+            .filter(|record| text(record, "type") == Some("run.started"))
+            .filter_map(|record| text(record, "run_id").map(str::to_string))
+            .collect();
+        Self {
+            public_ids,
+            bot_by_run: bot_attribution(records),
+            ..Self::empty()
+        }
+    }
+
+    fn observe(&mut self, record: &Json) {
+        match text(record, "type") {
+            Some("run.started") => self.observe_run_started(record),
+            Some("budget.tick") => self.remember_tick_bot(record),
+            _ => {}
+        }
+        self.apply(record);
+    }
+
+    fn observe_run_started(&mut self, record: &Json) {
+        let Some(run_id) = text(record, "run_id") else {
+            return;
+        };
+        self.public_ids.insert(run_id.to_string());
+        if let Some(bot) = payload_text(record, "bot_id") {
+            self.bot_by_run.insert(run_id.to_string(), bot.to_string());
+        }
+    }
+
+    fn remember_tick_bot(&mut self, record: &Json) {
+        let (Some(run_id), Some(bot)) = (text(record, "run_id"), payload_text(record, "bot_id"))
+        else {
+            return;
+        };
+        self.bot_by_run
+            .entry(run_id.to_string())
+            .or_insert_with(|| bot.to_string());
     }
 
     fn apply(&mut self, record: &Json) {
@@ -177,6 +215,28 @@ pub fn aggregate_spend(records: &[Json]) -> SpendAggregation {
     collector.finish()
 }
 
+/// Maintained spend aggregation updated on the store append path. `snapshot`
+/// clones only the answer-sized buckets, never the transcript.
+pub(crate) struct SpendIndex {
+    collector: Collector,
+}
+
+impl SpendIndex {
+    pub(crate) fn new() -> Self {
+        Self {
+            collector: Collector::empty(),
+        }
+    }
+
+    pub(crate) fn observe(&mut self, record: &Json) {
+        self.collector.observe(record);
+    }
+
+    pub(crate) fn snapshot(&self) -> SpendAggregation {
+        self.collector.clone().finish()
+    }
+}
+
 pub fn derive_provider(cost: &Json) -> String {
     if let Some(endpoint) = text(cost, "serving_endpoint")
         .map(str::trim)
@@ -242,4 +302,11 @@ fn track_class(record: &Json, current: &mut HashMap<String, ActionClass>) {
 
 fn text<'a>(value: &'a Json, key: &str) -> Option<&'a str> {
     value.get(key).and_then(Json::as_str)
+}
+
+fn payload_text<'a>(record: &'a Json, key: &str) -> Option<&'a str> {
+    record
+        .get("payload")
+        .and_then(|payload| payload.get(key))
+        .and_then(Json::as_str)
 }

@@ -4,9 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::policy::config::PolicyFiles;
+use crate::policy::snapshot::PolicySnapshot;
 use crate::store::{EventType, RecordDraft, Source, Store};
 use crate::time::{now_rfc3339, unix_millis};
 
+use super::config_cache::ConfigCache;
 use super::context::ContextMemory;
 use super::credentials::CredentialStore;
 use super::decision::decision_json;
@@ -16,12 +18,13 @@ use super::pricing::{self, ResolvedPricing};
 use super::prompt;
 use super::request::{self, AttemptError, ProviderAnswer};
 use super::routing::{self, RouteDecision, RunRequest};
-use super::store_config::{self, LoadedConfig};
+use super::store_config::LoadedConfig;
 use super::types::{ModelMetadata, ProviderRecord};
 
 mod cache_write;
 mod checker;
 mod checker_support;
+mod construct;
 mod proxy;
 mod record;
 pub use checker::{IntentCheckCall, IntentCheckOutcome, IntentCheckVote, IntentVote};
@@ -61,32 +64,19 @@ pub struct Router {
     transport: Arc<dyn HttpTransport>,
     credentials: Arc<dyn CredentialStore>,
     context: ContextMemory,
+    policy: Arc<PolicySnapshot>,
+    config_cache: ConfigCache,
 }
 
 impl Router {
-    pub fn new(
-        app_data: impl Into<PathBuf>,
-        store: Arc<Store>,
-        transport: Arc<dyn HttpTransport>,
-        credentials: Arc<dyn CredentialStore>,
-    ) -> Self {
-        Self {
-            app_data: app_data.into(),
-            store,
-            transport,
-            credentials,
-            context: ContextMemory::new(),
-        }
-    }
-
     pub fn route(&self, request: &RunRequest) -> Result<RouteDecision, RouterError> {
         let config = self.load()?;
-        let policy = PolicyFiles::load(&self.app_data);
+        let policy = self.policy.files();
         routing::resolve_route(&config, &policy, &self.store, request).map_err(RouterError::new)
     }
 
     pub fn run_task(&self, request: RunRequest) -> Result<RunOutcome, RouterError> {
-        let policy = PolicyFiles::load(&self.app_data);
+        let policy = self.policy.files();
         self.run_task_with_policy(request, &policy)
     }
 
@@ -144,8 +134,10 @@ impl Router {
         Err(RouterError::new(message))
     }
 
-    fn load(&self) -> Result<LoadedConfig, RouterError> {
-        store_config::load_config(&self.app_data).map_err(RouterError::new)
+    fn load(&self) -> Result<Arc<LoadedConfig>, RouterError> {
+        self.config_cache
+            .loaded(&self.app_data)
+            .map_err(RouterError::new)
     }
 
     fn resolve_request(&self, mut request: RunRequest) -> Result<RunRequest, RouterError> {

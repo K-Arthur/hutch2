@@ -16,11 +16,12 @@ mod proposal_guard;
 pub mod queue;
 mod rule_audit;
 pub mod rules;
+pub(crate) mod snapshot;
 mod spend;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use hutch_policy::is_expired;
@@ -40,7 +41,7 @@ pub(crate) fn project_approvals(records: &[crate::json::Json], now: &str) -> Vec
 pub struct PolicyGate {
     app_data: PathBuf,
     store: Arc<Store>,
-    files: RwLock<Arc<config::PolicyFiles>>,
+    files: Arc<snapshot::PolicySnapshot>,
     queue: PolicyQueue,
     rules: RuleStore,
     private: Arc<crate::private::PrivateRuns>,
@@ -120,19 +121,20 @@ impl PolicyGate {
         transport: Arc<dyn HttpTransport>,
         credentials: Arc<dyn CredentialStore>,
     ) -> Result<Self, String> {
-        let files = config::PolicyFiles::load(app_data);
+        let files = snapshot::PolicySnapshot::load(app_data);
         let rules = RuleStore::open(Arc::clone(&store))?;
-        let checker = Router::new(
+        let checker = Router::with_policy(
             app_data.to_path_buf(),
             Arc::clone(&store),
             transport,
             credentials,
+            Arc::clone(&files),
         );
         let gate = Self {
             app_data: app_data.to_path_buf(),
             queue: PolicyQueue::new(Arc::clone(&store)),
             store,
-            files: RwLock::new(Arc::new(files)),
+            files,
             rules,
             private,
             checker,
@@ -146,22 +148,20 @@ impl PolicyGate {
     /// Current immutable policy snapshot. A decision clones this once at its
     /// start, so a reload never changes the policy under an in-flight check.
     pub fn files(&self) -> Arc<config::PolicyFiles> {
-        match self.files.read() {
-            Ok(guard) => Arc::clone(&guard),
-            Err(poisoned) => Arc::clone(&poisoned.into_inner()),
-        }
+        self.files.files()
     }
 
     /// Reload policy files from disk and swap the snapshot. Pending approvals
     /// and in-flight decisions keep their own references; the next decision
     /// sees the new policy.
     pub fn reload(&self) -> Arc<config::PolicyFiles> {
-        let next = Arc::new(config::PolicyFiles::load(&self.app_data));
-        match self.files.write() {
-            Ok(mut guard) => *guard = Arc::clone(&next),
-            Err(poisoned) => *poisoned.into_inner() = Arc::clone(&next),
-        }
-        next
+        self.files.reload()
+    }
+
+    /// Shared policy snapshot used by daemon read routes and the provider
+    /// router so a reload reaches them too.
+    pub(crate) fn snapshot(&self) -> Arc<snapshot::PolicySnapshot> {
+        Arc::clone(&self.files)
     }
 
     pub fn rules(&self) -> &RuleStore {
