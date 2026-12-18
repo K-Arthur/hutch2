@@ -7,7 +7,9 @@
 pub mod approvals;
 pub mod c1;
 pub mod commands;
+pub mod cursors;
 pub mod daemon_client;
+pub mod outbox;
 pub mod session;
 pub mod shell;
 pub mod sse;
@@ -27,6 +29,7 @@ pub fn run() {
         .manage(WatchState::default())
         .setup(|app| {
             surfaces::start(app.handle().clone());
+            outbox::dispatch::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

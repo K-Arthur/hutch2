@@ -56,6 +56,7 @@ pub struct DecideRequest {
     pub channel_token: String,
     pub approval_id: String,
     pub decision: String,
+    pub idempotency_key: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing_action_class: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -72,6 +73,18 @@ pub struct DecideRequest {
 pub struct DecideResponse {
     pub status: i32,
     pub body: String,
+}
+
+/// Result of draining the native cold-decision outbox.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct FlushOutboxResponse {
+    pub pending: u32,
+}
+
+/// Result of clearing the native cold-decision outbox on unpair.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct ClearOutboxResponse {
+    pub cleared: bool,
 }
 
 /// Prompt copy for an in-app approval decision.
@@ -181,6 +194,7 @@ mod tests {
             channel_token: "token".to_string(),
             approval_id: "approval-1".to_string(),
             decision: "deny".to_string(),
+            idempotency_key: "mobile-decision-1".to_string(),
             standing_action_class: None,
             standing_scope_kind: None,
             standing_scope_value: None,
@@ -190,6 +204,7 @@ mod tests {
         .expect("decide json");
         assert_eq!(value["baseUrl"], "http://127.0.0.1:8787");
         assert_eq!(value["approvalId"], "approval-1");
+        assert_eq!(value["idempotencyKey"], "mobile-decision-1");
         assert!(value.get("standingActionClass").is_none());
         let key: PublicKeyResponse =
             serde_json::from_str(r#"{"publicKey":"00ff"}"#).expect("public key");

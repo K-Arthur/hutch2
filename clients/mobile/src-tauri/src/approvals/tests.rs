@@ -1,3 +1,4 @@
+use super::support::{format_rfc3339, standing_expires_at};
 use super::*;
 
 fn approval(state: &str, options: &[&str]) -> Value {
@@ -72,4 +73,42 @@ fn rfc3339_expiry_formats_utc_dates() {
     assert_eq!(format_rfc3339(0), "1970-01-01T00:00:00Z");
     assert_eq!(format_rfc3339(951_782_400), "2000-02-29T00:00:00Z");
     assert!(standing_expires_at().ends_with('Z'));
+}
+
+#[test]
+fn approval_cache_roundtrips_public_records_and_refuses_private() {
+    let dir = std::env::temp_dir().join(format!(
+        "hutch-approval-cache-{}-{}",
+        std::process::id(),
+        CacheCounter::next()
+    ));
+    let item = approval("pending", &["approve_once", "deny"]);
+    cache::save(&dir, &item).expect("save");
+    assert_eq!(
+        cache::load(&dir, "hutch-approval-1").expect("load"),
+        Some(item.clone())
+    );
+    assert!(
+        cache::load(&dir, "hutch-approval-2")
+            .expect("missing")
+            .is_none()
+    );
+    let private = json!({"id": "private-approval-1", "run_id": "private-1"});
+    assert!(cache::save(&dir, &private).is_err());
+    let path = cache::approval_path(&dir, "hutch-approval-1");
+    std::fs::write(&path, "not json").expect("corrupt");
+    assert!(cache::load(&dir, "hutch-approval-1").is_err());
+    cache::clear(&dir).expect("clear");
+    cache::clear(&dir).expect("clear again");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+struct CacheCounter;
+
+impl CacheCounter {
+    fn next() -> u64 {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static VALUE: AtomicU64 = AtomicU64::new(1);
+        VALUE.fetch_add(1, Ordering::SeqCst)
+    }
 }

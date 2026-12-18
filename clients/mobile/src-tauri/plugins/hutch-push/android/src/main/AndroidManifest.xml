@@ -44,5 +44,11 @@
             android:name="com.hutch.pushproof.push.SurfaceWatchService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Drains lock-screen decisions persisted while the phone was offline. -->
+        <service
+            android:name="com.hutch.pushproof.push.DecisionOutboxJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

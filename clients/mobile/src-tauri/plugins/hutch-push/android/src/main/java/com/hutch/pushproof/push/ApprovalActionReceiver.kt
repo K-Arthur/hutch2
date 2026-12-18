@@ -7,13 +7,15 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Runs Approve and Deny from the lock screen without launching an activity.
+ * Persists and delivers Approve and Deny from the lock screen without
+ * launching an activity.
  *
  * The notification action is an explicit broadcast, so the system starts the
- * app process (cold if needed) and delivers here. The HTTP call runs on a
- * background executor under `goAsync()`, which keeps the receiver alive
- * without blocking the main thread; the daemon remains the source of truth for
- * whether a decision was recorded.
+ * app process (cold if needed) and delivers here. The decision is first
+ * committed to [DecisionOutbox]; the HTTP call runs on a background executor
+ * under `goAsync()` and uses the outbox's stable idempotency key. Offline
+ * decisions stay queued for the network job and the next app start; the daemon
+ * remains the source of truth for whether a decision was recorded.
  */
 class ApprovalActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -26,12 +28,37 @@ class ApprovalActionReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         executor.execute {
             try {
-                val outcome = DecisionClient.decide(appContext, approvalId, decision)
-                BridgeConfig.recordResult(appContext, outcome.summary(approvalId, decision))
-                if (outcome.status != 0) {
+                val enqueued = DecisionOutbox.enqueue(appContext, approvalId, decision)
+                if (enqueued.alreadyAnswered) {
+                    BridgeConfig.recordResult(
+                        appContext,
+                        "$approvalId $decision already answered; not sent again",
+                    )
                     ApprovalNotifications.cancel(appContext, approvalId)
+                } else {
+                    val flushed = DecisionOutbox.flush(appContext, enqueued.item.idempotencyKey)
+                    val outcome = flushed.outcome
+                    if (outcome != null) {
+                        BridgeConfig.recordResult(appContext, outcome.summary(approvalId, decision))
+                        if (outcome.status != 0) {
+                            ApprovalNotifications.cancel(appContext, approvalId)
+                        }
+                    } else {
+                        BridgeConfig.recordResult(
+                            appContext,
+                            "$approvalId $decision queued on this phone; will send when connected",
+                        )
+                    }
+                    if (flushed.resolved.contains(approvalId)) {
+                        ApprovalNotifications.cancel(appContext, approvalId)
+                    }
                 }
                 SurfaceRefresh.refresh(appContext)
+            } catch (error: Exception) {
+                BridgeConfig.recordResult(
+                    appContext,
+                    "$approvalId $decision outbox error: ${error.message}",
+                )
             } finally {
                 pending.finish()
             }

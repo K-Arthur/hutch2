@@ -217,8 +217,13 @@
     return mode === "sending_payments" ? "Only sending and payments" : "Every approval";
   }
 
+  function isQueued(result) {
+    return Boolean(result && result.state === "queued");
+  }
+
   function receiptTitle(result) {
     if (!result) return "Recorded";
+    if (isQueued(result)) return "Waiting to send";
     if (result.state === "denied" || result.decision === "deny") return "Denied";
     if (result.decision === "approve_class") return "Allowed for this class";
     if (result.decision === "approve_once") return "Allowed once";
@@ -227,6 +232,7 @@
 
   function receiptOrigin(result) {
     if (!result) return "";
+    if (isQueued(result)) return "Decided on this phone";
     if (result.decided_by === "phone") return "Decided on this phone";
     if (result.decided_by === "client") return "Decided on another device";
     return "";
@@ -234,6 +240,9 @@
 
   function receiptNote(approval, result) {
     if (isPractice(approval) || isPractice(result)) return "Practice complete. No run was changed.";
+    if (isQueued(result)) {
+      return "Your computer is unreachable right now. This decision is saved on your phone and will be sent once when the connection is back.";
+    }
     if (result && result.standing_rule_id) {
       return "Always allow is now on for this class. You can change it on your computer.";
     }
@@ -263,6 +272,7 @@
     policyNotes,
     confirmationRequired,
     modeLabel,
+    isQueued,
     receiptTitle,
     receiptOrigin,
     receiptNote,

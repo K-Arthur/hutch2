@@ -112,11 +112,15 @@
 
   function renderChat(state) {
     const botLabel = M.botName(state.bots, state.chatBotId || "default");
-    const disabled = state.online === false || state.sendBusy;
+    const disabled = state.sendBusy;
+    const notice = state.sendError
+      ? `<p class="composer-note" role="alert">${esc(state.sendError)}</p>`
+      : state.sendNotice
+        ? `<p class="composer-note" role="status">${esc(state.sendNotice)}</p>` : "";
     return `<section class="screen tab-screen chat-screen">${U.topHeader(botLabel)}` +
       `${U.offlineBanner(state)}` +
       `<div class="screen-body chat-scroll" id="chat-scroll">${renderChatThread(state)}</div>` +
-      `${state.sendError ? `<p class="composer-note" role="alert">${esc(state.sendError)}</p>` : ""}` +
+      `${notice}` +
       `<form class="composer" data-action="send-message">` +
       `<input id="message-input" autocomplete="off" placeholder="Message ${esc(botLabel)}" maxlength="8000" value="${esc(state.messageDraft || "")}"${disabled ? " disabled" : ""}>` +
       `<button class="send-btn" type="submit" aria-label="Send message"${disabled ? " disabled" : ""}>${icon("arrowUp", 18)}</button>` +
@@ -240,7 +244,7 @@
     const done = steps.filter((step) => step.status === "done").length;
     const total = steps.length;
     const pct = total ? Math.round((done / total) * 100) : 0;
-    const canStop = !watch.terminal && state.online !== false;
+    const canStop = !watch.terminal;
     const stopLabel = watch.state === "cancelling" ? "Stopping…" : "Stop";
     return `<section class="run-strip"><div class="run-strip-top">` +
       `<span>${total ? `Step ${Math.min(done + 1, total)} of ${total}` : esc(watch.status.label)}</span>` +
@@ -305,7 +309,8 @@
       `<div class="chat-user-row"><div class="user-bubble">${esc(watch.prompt || run.prompt)}</div></div>` +
       `<article class="chat-turn job-turn"><div class="chat-assistant-header">${avatar(face, 22, "")}` +
       `<strong>${esc(botLabel)}</strong><span>${esc(M.clockTime(run.started_at || run.created_at))}</span></div>` +
-      `${needsCard}${content}${steps}${jobStatusStrip(job, state)}</article>` +
+      `${needsCard}${content}${steps}${jobStatusStrip(job, state)}` +
+      `${job.notice ? `<p class="composer-note" role="status">${esc(job.notice)}</p>` : ""}</article>` +
       `</div></section>`;
   }
 

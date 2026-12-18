@@ -12,14 +12,17 @@ import java.util.UUID
  *
  * Each decision is signed with the phone's Ed25519 device key over the
  * approval id, decision, paired device id, timestamp and nonce. The daemon
- * records `decided_by: "phone"` from the signature, not a header claim. A
- * fresh idempotency key and nonce are generated per tap; expired, replayed and
- * already-decided approvals come back as the daemon's normal refusals.
+ * records `decided_by: "phone"` from the signature, not a header claim. The
+ * caller supplies the stable idempotency key persisted by the outbox when one
+ * exists; otherwise a fresh key and nonce are generated per tap. Expired,
+ * replayed and already-decided approvals come back as the daemon's normal
+ * refusals.
  */
 object DecisionClient {
     private const val CONNECT_TIMEOUT_MS = 5000
     private const val READ_TIMEOUT_MS = 30000
     private const val MAX_DETAIL = 160
+    private val IDEMPOTENCY_KEY = Regex("[A-Za-z0-9_-]{8,128}")
 
     data class Outcome(
         val status: Int,
@@ -49,6 +52,7 @@ object DecisionClient {
         baseUrlOverride: String? = null,
         channelTokenOverride: String? = null,
         standingRule: StandingRule? = null,
+        idempotencyKey: String? = null,
     ): Outcome {
         val (baseUrl, token, deviceId) = try {
             Triple(
@@ -68,6 +72,10 @@ object DecisionClient {
         val ruleError = validateStandingRule(decision, standingRule)
         if (ruleError != null) {
             return Outcome(0, false, ruleError)
+        }
+        val requestKey = idempotencyKey ?: UUID.randomUUID().toString()
+        if (!IDEMPOTENCY_KEY.matches(requestKey)) {
+            return Outcome(0, false, "the idempotency key is malformed")
         }
         val timestamp = System.currentTimeMillis().toString()
         val nonce = UUID.randomUUID().toString().replace("-", "")
@@ -92,7 +100,7 @@ object DecisionClient {
             connection.setRequestProperty("X-Hutch-Timestamp", timestamp)
             connection.setRequestProperty("X-Hutch-Nonce", nonce)
             connection.setRequestProperty("X-Hutch-Signature", signature)
-            connection.setRequestProperty("Idempotency-Key", UUID.randomUUID().toString())
+            connection.setRequestProperty("Idempotency-Key", requestKey)
             connection.setRequestProperty("Content-Type", "application/json")
             val body = requestBody(decision, standingRule).toString().toByteArray()
             connection.outputStream.use { stream -> stream.write(body) }

@@ -148,6 +148,15 @@ test("confirmation policy and cancel, failure and unavailable notices", () => {
   assert.ok(AM.confirmationNotice({ code: "confirmation_unavailable", message: "Set a screen lock" }).includes("screen lock"));
 });
 
+test("queued decisions show a truthful waiting receipt", () => {
+  const queued = { state: "queued", queued: true, decision: "approve_once" };
+  assert.equal(AM.isQueued(queued), true);
+  assert.equal(AM.receiptTitle(queued), "Waiting to send");
+  assert.equal(AM.receiptOrigin(queued), "Decided on this phone");
+  assert.ok(AM.receiptNote(sample(), queued).includes("sent once"));
+  assert.equal(AM.isQueued({ state: "approved" }), false);
+});
+
 test("receipts name the decision and the device that made it", () => {
   const result = {
     state: "approved", decision: "approve_once", decided_by: "phone",
