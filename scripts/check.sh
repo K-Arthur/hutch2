@@ -27,4 +27,7 @@ python3 scripts/check_limits.py
 echo "== dependency manifest =="
 python3 scripts/check_deps.py
 
+echo "== performance harness =="
+python3 scripts/perf/check_harness.py
+
 echo "ALL CHECKS PASSED"

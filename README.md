@@ -36,7 +36,9 @@ Both are working documents, kept in the open on purpose.
 - `clients/` holds the desktop, terminal and mobile clients. They speak
   only the C1 client API.
 - `contracts/` holds the C1 to C5 contracts between the parts.
-- `docs/` holds product docs, including the dependency list.
+- `docs/` holds product docs, including the dependency list and performance baselines.
+- `scripts/perf/` holds the deterministic fixture generator and load-gated
+  performance measurement harness; see its [README](scripts/perf/README.md).
 
 ## Building from source
 
