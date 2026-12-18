@@ -81,7 +81,8 @@ pub(super) fn process(
         start_epoch: due.latest - 86_400,
         end_epoch: due.latest,
     };
-    let built = brief::build(records, &window)?;
+    let all = store.records().map_err(|error| error.to_string())?;
+    let built = brief::build(&all, &window)?;
     let stored = records::append(
         store,
         records::BRIEF_SESSION,

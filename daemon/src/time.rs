@@ -1,4 +1,4 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub fn now_rfc3339() -> String {
     let seconds = SystemTime::now()
@@ -25,6 +25,39 @@ pub fn add_seconds(timestamp: &str, seconds: u64) -> Option<String> {
         .checked_add(i64::from(hour) * 3_600 + i64::from(minute) * 60 + i64::from(second))?;
     let total = total.checked_add(i64::try_from(seconds).ok()?)?;
     Some(format_rfc3339(total, fraction))
+}
+
+/// Parse a UTC RFC3339 timestamp into milliseconds since the Unix epoch.
+pub fn parse_millis(value: &str) -> Option<i64> {
+    let (date, time) = value.split_once('T')?;
+    let (clock, fraction) = split_fraction(time.strip_suffix('Z')?)?;
+    let days = days_from_civil(parse_component(date, '-', 3)?);
+    let (hour, minute, second) = parse_clock(clock)?;
+    let millis = parse_fraction(fraction)?;
+    days.checked_mul(86_400)?
+        .checked_add(i64::from(hour) * 3_600 + i64::from(minute) * 60 + i64::from(second))?
+        .checked_mul(1_000)?
+        .checked_add(millis)
+}
+
+fn parse_fraction(fraction: &str) -> Option<i64> {
+    if fraction.is_empty() {
+        return Some(0);
+    }
+    if !fraction.chars().all(|character| character.is_ascii_digit()) {
+        return None;
+    }
+    let digits = &fraction[..fraction.len().min(3)];
+    let padded = format!("{digits:0<3}");
+    padded.parse().ok()
+}
+
+/// Time remaining until a UTC RFC3339 timestamp, or zero when it has passed.
+pub fn duration_until(timestamp: &str) -> Option<Duration> {
+    let target = parse_millis(timestamp)?;
+    let now = i64::try_from(unix_millis()).ok()?;
+    let delta = target.saturating_sub(now);
+    Some(Duration::from_millis(u64::try_from(delta.max(0)).ok()?))
 }
 
 fn split_fraction(time: &str) -> Option<(&str, &str)> {

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::json::Json;
 use crate::policy::{Approval, ApprovalState, GateError, RuleError, RulePatch, RuleSpec, RuleView};
 use crate::proposals::ProposalError;
@@ -48,10 +50,14 @@ impl Supervisor {
     }
 
     pub fn approval(&self, approval_id: &str) -> Result<Option<Approval>, SupervisorError> {
-        Ok(self
-            .approvals(None)?
-            .into_iter()
-            .find(|approval| approval.id == approval_id))
+        self.shared
+            .policy
+            .approval(approval_id)
+            .map_err(SupervisorError::Policy)
+    }
+
+    pub(crate) fn policy(&self) -> Arc<crate::policy::PolicyGate> {
+        Arc::clone(&self.shared.policy)
     }
 
     pub fn create_rule(&self, spec: &RuleSpec, created_by: &str) -> Result<RuleView, RuleError> {

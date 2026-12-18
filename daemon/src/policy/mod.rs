@@ -9,7 +9,7 @@ mod evaluate;
 mod evaluate_record;
 mod intent;
 mod private;
-mod projection;
+pub(crate) mod projection;
 mod proof;
 mod proposal;
 mod proposal_guard;
@@ -21,6 +21,7 @@ mod spend;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
 
 use hutch_policy::is_expired;
 
@@ -175,6 +176,30 @@ impl PolicyGate {
         Ok(approvals)
     }
 
+    /// Look up one approval without listing every approval. Reconcile still
+    /// runs for pending candidates and proposal dispositions only.
+    pub fn approval(&self, approval_id: &str) -> Result<Option<Approval>, String> {
+        self.reconcile(&crate::time::now_rfc3339())?;
+        if let Some(approval) = self.private.approval(approval_id) {
+            return Ok(Some(approval));
+        }
+        self.queue.get(approval_id)
+    }
+
+    /// Notification tokens for queue and private approval changes.
+    pub fn approval_generation(&self) -> (u64, u64) {
+        (self.queue.generation(), self.private.approval_generation())
+    }
+
+    /// Block until an approval change is signalled or `timeout` elapses.
+    pub fn wait_for_approval_change(&self, approval_id: &str, seen: (u64, u64), timeout: Duration) {
+        if self.private.has_approval(approval_id) {
+            self.private.wait_for_approval_change(seen.1, timeout);
+        } else {
+            self.queue.wait_for_change(seen.0, timeout);
+        }
+    }
+
     pub fn wait_for(
         &self,
         approval_id: &str,
@@ -217,7 +242,7 @@ impl PolicyGate {
     }
 
     fn reconcile(&self, now: &str) -> Result<(), String> {
-        for approval in self.queue.all(None)? {
+        for approval in self.queue.reconcile_candidates(now)? {
             match approval.state {
                 ApprovalState::Pending => self.reconcile_pending(&approval, now)?,
                 ApprovalState::Expired => self.reconcile_expired(&approval)?,
@@ -240,25 +265,21 @@ impl PolicyGate {
             }
             return Ok(());
         }
-        match self
-            .store
-            .run(&approval.run_id)
-            .map_err(|error| error.to_string())?
-        {
+        match self.store.run_terminal(&approval.run_id) {
             None => self.queue.record_state(
                 approval,
                 "withdrawn",
                 "run missing from the transcript store",
             ),
-            Some(detail) if detail.run.terminal => {
+            Some(true) => {
                 self.queue
                     .record_state(approval, "withdrawn", "run ended before a decision")
             }
-            Some(_) if is_expired(&approval.expires_at, now) => {
+            Some(false) if is_expired(&approval.expires_at, now) => {
                 self.queue
                     .record_state(approval, "expired", "approval timeout; fail closed")
             }
-            Some(_) => Ok(()),
+            Some(false) => Ok(()),
         }
     }
 

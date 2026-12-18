@@ -48,8 +48,10 @@ pub(super) fn get(
 ) -> Result<(), String> {
     let wait = request.query_u32("wait_seconds", 0).unwrap_or(0).min(60);
     let deadline = Instant::now() + Duration::from_secs(u64::from(wait));
+    let policy = { supervisor(state)?.policy() };
     loop {
-        let approval = supervisor(state)?
+        let seen = policy.approval_generation();
+        let approval = policy
             .approval(approval_id)
             .map_err(|error| error.to_string())?;
         match approval {
@@ -65,8 +67,22 @@ pub(super) fn get(
                 respond(stream, 200, &approval.to_json());
                 return Ok(());
             }
-            Some(_) => std::thread::sleep(Duration::from_millis(50)),
+            Some(approval) => {
+                let pause = wait_pause(deadline, &approval.expires_at);
+                policy.wait_for_approval_change(approval_id, seen, pause);
+            }
         }
+    }
+}
+
+fn wait_pause(deadline: Instant, expires_at: &str) -> Duration {
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    let expiry = crate::time::duration_until(expires_at).unwrap_or(remaining);
+    let pause = remaining.min(expiry);
+    if pause.is_zero() {
+        Duration::from_millis(1)
+    } else {
+        pause
     }
 }
 

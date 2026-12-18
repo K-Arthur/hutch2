@@ -413,3 +413,23 @@ any client UI (`clients/`).
   `diff.artifact` have no check or self-review fields (v1.4 friction).
 - Evidence: `cargo test -p hutch-daemon --test coding_lane` (failing check
   feedback/fix path, self-review facts, and no-command plain statement).
+
+## Approval state (PERF-APPROVALS)
+
+- `src/policy/projection/index.rs` is the incrementally maintained approval
+  projection. `Store::open` folds the transcript once and every append updates
+  it in store order; approval lookup is O(1) and filtered lists scan only the
+  matching state bucket. Later meta, decision, intent-flag and backend records
+  refresh the affected approval, preserving the pure `project_approvals`
+  semantics.
+- `PolicyQueue` waits on a notification generation and condvar instead of
+  re-projecting on a timer; run end, decision, expiry/withdrawal, shutdown and
+  private-approval changes all wake it. The approvals long-poll uses the same
+  notification path and does not poll every 50 ms. The idle scheduler tick
+  reads the maintained scheduler/watcher/digest/brief record subset rather
+  than the full transcript; digest/brief composition still loads all records
+  only when due.
+- Proof: [`PERF-APPROVALS-STATE-BACK.md`](PERF-APPROVALS-STATE-BACK.md),
+  [`PERF-APPROVALS-RESULTS.md`](PERF-APPROVALS-RESULTS.md) and
+  `cargo test -p hutch-daemon --test approval_state --test approvals --test
+  policy_gate --test scheduler`.

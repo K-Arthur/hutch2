@@ -51,7 +51,7 @@ pub(crate) fn tick(state: &Arc<ChannelState>, now: &str) -> Result<Json, String>
     let _guard = state.scheduler_guard();
     let now_epoch = parse_utc(now)?;
     let store = state.ingest.store().clone();
-    let mut records = store.records().map_err(|error| error.to_string())?;
+    let mut records = store.scheduler_records();
     records::reconcile_attempts(&store, &mut records, now)?;
     let bots = crate::bots::config::list(&state.app_data)?;
     let mut events = Vec::new();

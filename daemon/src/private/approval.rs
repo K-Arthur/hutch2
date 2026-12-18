@@ -12,6 +12,7 @@ impl PrivateRuns {
     pub fn enqueue_approval(&self, approval: Approval) {
         let mut state = self.lock();
         state.approvals.insert(approval.id.clone(), approval);
+        state.generation = state.generation.wrapping_add(1);
         drop(state);
         self.changed.notify_all();
     }
@@ -87,6 +88,7 @@ impl PrivateRuns {
         approval.decided_by = Some(decided_by.to_string());
         redact(approval);
         let decided = approval.clone();
+        state.generation = state.generation.wrapping_add(1);
         drop(state);
         self.changed.notify_all();
         Ok(decided)
@@ -108,7 +110,8 @@ impl PrivateRuns {
                 return Ok(approval);
             }
             if shutdown.load(Ordering::SeqCst) {
-                return Ok(withdraw_by_id(&mut state, approval_id, "daemon stopped"));
+                let result = withdraw_by_id(&mut state, approval_id, "daemon stopped");
+                return Ok(signal(self, &mut state, result));
             }
             if state
                 .runs
@@ -116,18 +119,17 @@ impl PrivateRuns {
                 .map(|run| run.state.terminal())
                 .unwrap_or(true)
             {
-                return Ok(withdraw_by_id(
-                    &mut state,
-                    approval_id,
-                    "run ended before a decision",
-                ));
+                let result = withdraw_by_id(&mut state, approval_id, "run ended before a decision");
+                return Ok(signal(self, &mut state, result));
             }
             if Instant::now() >= deadline || is_expired(&approval.expires_at, &now_rfc3339()) {
-                return Ok(expire_by_id(&mut state, approval_id));
+                let result = expire_by_id(&mut state, approval_id);
+                return Ok(signal(self, &mut state, result));
             }
+            let pause = wait_pause(deadline, &approval.expires_at);
             let (guard, _) = self
                 .changed
-                .wait_timeout(state, Duration::from_millis(100))
+                .wait_timeout(state, pause)
                 .map_err(|error| error.to_string())?;
             state = guard;
         }
@@ -146,10 +148,13 @@ impl PrivateRuns {
                 withdraw(approval, reason);
             }
         }
-        drop(state);
         if !pending.is_empty() {
+            state.generation = state.generation.wrapping_add(1);
+            drop(state);
             self.changed.notify_all();
+            return Ok(());
         }
+        drop(state);
         Ok(())
     }
 
@@ -166,10 +171,40 @@ impl PrivateRuns {
                 withdraw(approval, reason);
             }
         }
-        drop(state);
         if !pending.is_empty() {
+            state.generation = state.generation.wrapping_add(1);
+            drop(state);
             self.changed.notify_all();
         }
+    }
+
+    pub fn approval_generation(&self) -> u64 {
+        self.lock().generation
+    }
+
+    pub fn wait_for_approval_change(&self, seen: u64, timeout: Duration) {
+        let state = self.lock();
+        if state.generation != seen {
+            return;
+        }
+        let _ = self.changed.wait_timeout(state, timeout);
+    }
+}
+
+fn signal(runs: &PrivateRuns, state: &mut super::State, approval: Approval) -> Approval {
+    state.generation = state.generation.wrapping_add(1);
+    runs.changed.notify_all();
+    approval
+}
+
+fn wait_pause(deadline: Instant, expires_at: &str) -> Duration {
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    let expiry = crate::time::duration_until(expires_at).unwrap_or(remaining);
+    let pause = remaining.min(expiry);
+    if pause.is_zero() {
+        Duration::from_millis(1)
+    } else {
+        pause
     }
 }
 

@@ -168,6 +168,8 @@ fn write_record(inner: &mut Inner, record: &Json) -> Result<(), StoreError> {
             source,
         });
     }
+    inner.approvals.observe(record);
+    index_scheduler_record(inner, record);
     Ok(())
 }
 
@@ -197,6 +199,8 @@ fn index_record(inner: &mut Inner, record: &Json) -> Result<(), StoreError> {
     } else {
         validate::validate_unmapped(record).map_err(StoreError::Invalid)?;
     }
+    inner.approvals.observe(record);
+    index_scheduler_record(inner, record);
     inner.seq = inner.seq.max(store_seq);
     let Some(run_id) = record.get("run_id").and_then(Json::as_str) else {
         return Ok(());
@@ -238,4 +242,16 @@ pub(super) fn parse_records(text: &str) -> Result<Vec<Json>, StoreError> {
         records.push(json::parse(line)?);
     }
     Ok(records)
+}
+
+fn index_scheduler_record(inner: &mut Inner, record: &Json) {
+    if record.get("record_kind").and_then(Json::as_str) != Some("unmapped") {
+        return;
+    }
+    if matches!(
+        record.get("source").and_then(Json::as_str),
+        Some("hutch:scheduler" | "hutch:watcher" | "hutch:digest" | "hutch:brief")
+    ) {
+        inner.scheduler_records.push(record.clone());
+    }
 }
