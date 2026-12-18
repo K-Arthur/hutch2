@@ -12,11 +12,16 @@ use tauri::{AppHandle, Manager, Runtime};
 use tauri::plugin::PluginHandle;
 
 mod models;
+mod surface_models;
 
 pub use models::{
     BridgeStateResponse, ConfigureResponse, ConfirmRequest, ConfirmResponse, DecideRequest,
     DecideResponse, DeviceIdRequest, DeviceIdResponse, LastActionResult, PendingApprovalResponse,
     PublicKeyResponse, RegisterPushResponse, ShowApprovalRequest, ShowApprovalResponse,
+};
+pub use surface_models::{
+    PendingSurfaceResponse, ResolveSurfaceRequest, ResolvedSurface, SurfaceAck,
+    SurfaceUpdateRequest,
 };
 
 const UNAVAILABLE: &str = "the native push bridge is unavailable on this platform";
@@ -128,6 +133,49 @@ pub fn show_approval<R: Runtime>(
 /// Read the last native action outcome for the proof screen.
 pub fn last_action_result<R: Runtime>(app: &AppHandle<R>) -> Result<LastActionResult, String> {
     bridge(app)?.run("lastActionResult", ())
+}
+
+/// Update the promoted notification, widget and Live Activity snapshot.
+pub fn update_surfaces<R: Runtime>(
+    app: &AppHandle<R>,
+    request: SurfaceUpdateRequest,
+) -> Result<SurfaceAck, String> {
+    bridge(app)?.run("updateSurfaces", request)
+}
+
+/// Mark the last surface snapshot stale without inventing new counts.
+pub fn mark_surfaces_stale<R: Runtime>(app: &AppHandle<R>) -> Result<SurfaceAck, String> {
+    bridge(app)?.run("markSurfacesStale", ())
+}
+
+/// Clear every surface snapshot and surface HMAC key on unpair.
+pub fn clear_surfaces<R: Runtime>(app: &AppHandle<R>) -> Result<SurfaceAck, String> {
+    bridge(app)?.run("clearSurfaces", ())
+}
+
+/// Take one opaque surface route captured from a notification or widget tap.
+pub fn take_pending_surface<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Result<PendingSurfaceResponse, String> {
+    bridge(app)?.run("takePendingSurface", ())
+}
+
+/// Match an opaque surface ref against raw candidates inside native code.
+pub fn resolve_surface_ref<R: Runtime>(
+    app: &AppHandle<R>,
+    kind: String,
+    reference: String,
+    candidates: Vec<String>,
+) -> Result<ResolvedSurface, String> {
+    let joined = candidates.join("\n");
+    bridge(app)?.run(
+        "resolveSurfaceRef",
+        ResolveSurfaceRequest {
+            kind,
+            reference,
+            candidates: joined,
+        },
+    )
 }
 
 /// Register the bridge with the app.

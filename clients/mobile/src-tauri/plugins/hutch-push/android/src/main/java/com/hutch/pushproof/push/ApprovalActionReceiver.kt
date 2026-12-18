@@ -31,6 +31,7 @@ class ApprovalActionReceiver : BroadcastReceiver() {
                 if (outcome.status != 0) {
                     ApprovalNotifications.cancel(appContext, approvalId)
                 }
+                SurfaceRefresh.refresh(appContext)
             } finally {
                 pending.finish()
             }

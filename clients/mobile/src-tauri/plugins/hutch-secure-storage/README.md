@@ -143,3 +143,12 @@ The canonical `hutch-approval-v1` signing validation now accepts
 use the daemon's Always allow option. The lock-screen receiver still sends
 only `approve_once` and `deny`; the device key itself and the cold lock-screen
 signing path are unchanged.
+
+## S3.6 note
+
+The S3.6 surfaces use the same encrypted credential slot mechanism for a
+separate 256-bit HMAC key in slot `surface_hmac_key` (Android Keystore-wrapped
+AES-GCM SharedPreferences; iOS Keychain AccessibleAfterFirstUnlockThisDeviceOnly,
+synchronizable off). `SurfaceRefs` deletes the slot on unpair; the key is never
+returned to the webview or logs and produces only `hrun_`/`hapv_` HMAC
+references for the notification, widget and Live Activity snapshots.

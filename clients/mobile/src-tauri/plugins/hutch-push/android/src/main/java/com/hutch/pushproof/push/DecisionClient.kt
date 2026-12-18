@@ -18,7 +18,7 @@ import java.util.UUID
  */
 object DecisionClient {
     private const val CONNECT_TIMEOUT_MS = 5000
-    private const val READ_TIMEOUT_MS = 20000
+    private const val READ_TIMEOUT_MS = 30000
     private const val MAX_DETAIL = 160
 
     data class Outcome(

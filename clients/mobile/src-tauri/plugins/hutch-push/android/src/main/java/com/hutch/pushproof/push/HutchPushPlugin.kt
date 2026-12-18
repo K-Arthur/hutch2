@@ -71,6 +71,7 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
 
     override fun onNewIntent(intent: Intent) {
         captureApprovalIntent(intent)
+        SurfaceRoutes.capture(hostContext, intent)
     }
 
     private fun captureApprovalIntent(intent: Intent?) {
@@ -308,6 +309,73 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
         }
         val result = JSObject()
         BridgeConfig.lastResult(host)?.let { last -> result.put("result", last) }
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun updateSurfaces(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val args = invoke.parseArgs(UpdateSurfacesArgs::class.java)
+        val result = JSObject()
+        result.put("updated", SurfacePluginCommands.update(hostContext, args))
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun markSurfacesStale(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val result = JSObject()
+        result.put("updated", SurfacePluginCommands.markStale(hostContext))
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun clearSurfaces(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val result = JSObject()
+        result.put("updated", SurfacePluginCommands.clear(hostContext))
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun takePendingSurface(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        SurfaceRoutes.capture(hostContext, host.intent)
+        val result = JSObject()
+        SurfacePluginCommands.takePending(hostContext)?.let { (kind, ref) ->
+            result.put("kind", kind)
+            result.put("reference", ref)
+        }
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun resolveSurfaceRef(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val args = invoke.parseArgs(ResolveSurfaceArgs::class.java)
+        val resolved = SurfacePluginCommands.resolve(hostContext, args)
+        val result = JSObject()
+        if (resolved.isNotEmpty()) result.put("id", resolved)
         invoke.resolve(result)
     }
 

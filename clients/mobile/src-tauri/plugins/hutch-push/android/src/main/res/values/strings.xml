@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hutch_widget_description">Pending approvals and run status, with no message content</string>
+</resources>

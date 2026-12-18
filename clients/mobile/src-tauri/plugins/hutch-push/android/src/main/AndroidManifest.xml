@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application>
         <!--
@@ -23,5 +25,24 @@
         <receiver
             android:name="com.hutch.pushproof.push.ApprovalActionReceiver"
             android:exported="false" />
+
+        <!-- Content-free home-screen widget: pending count and run state. -->
+        <receiver
+            android:name="com.hutch.pushproof.push.SurfaceWidgetProvider"
+            android:exported="true"
+            android:permission="android.permission.BIND_APPWIDGET">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hutch_widget_info" />
+        </receiver>
+
+        <!-- Keeps the active-run tracker alive until the run is terminal. -->
+        <service
+            android:name="com.hutch.pushproof.push.SurfaceWatchService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

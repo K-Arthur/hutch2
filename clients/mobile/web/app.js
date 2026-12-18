@@ -6,6 +6,7 @@
   const runtime = window.HutchRuntime;
   const actions = window.HutchActions;
   const approvalActions = window.HutchApprovalActions;
+  const surfaceActions = window.HutchSurfaceActions;
   const state = runtime.state;
   const render = runtime.render;
   const appEl = runtime.appEl;
@@ -112,8 +113,12 @@
       if (document.hidden) return;
       if (state.screen === "shell") actions.refreshAll(true);
       approvalActions.takePendingApproval();
+      surfaceActions.takePendingSurface();
     });
-    window.addEventListener("focus", () => approvalActions.takePendingApproval());
+    window.addEventListener("focus", () => {
+      approvalActions.takePendingApproval();
+      surfaceActions.takePendingSurface();
+    });
     try {
       const shell = await A.invoke("shell_state", {});
       if (shell && shell.paired) {
@@ -122,6 +127,7 @@
         state.tab = "feed";
         await actions.refreshAll(true);
         approvalActions.takePendingApproval();
+        surfaceActions.takePendingSurface();
       } else {
         state.screen = "welcome";
       }
@@ -136,6 +142,7 @@
       if (state.screen === "shell" && state.subview === "job" && state.job && state.job.watch) render();
     }, 1000);
     window.setInterval(() => approvalActions.takePendingApproval(), 1500);
+    window.setInterval(() => surfaceActions.takePendingSurface(), 1500);
   }
 
   boot();
