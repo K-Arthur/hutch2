@@ -10,7 +10,6 @@ use crate::json::Json;
 use crate::store::{EventType, RecordDraft, Source, Store, payload};
 
 use super::bridge;
-use super::projection::project_approvals;
 
 pub use approval::{Approval, ApprovalState};
 
@@ -37,19 +36,31 @@ pub struct ParkRequest {
 
 pub struct PolicyQueue {
     store: Arc<Store>,
-    wait_lock: Mutex<()>,
-    transition: Mutex<()>,
+    inner: Arc<QueueInner>,
+}
+
+struct QueueInner {
+    wait_lock: Mutex<u64>,
     changed: Condvar,
+    transition: Mutex<()>,
 }
 
 impl PolicyQueue {
     pub fn new(store: Arc<Store>) -> Self {
-        Self {
-            store,
-            wait_lock: Mutex::new(()),
-            transition: Mutex::new(()),
+        let inner = Arc::new(QueueInner {
+            wait_lock: Mutex::new(0),
             changed: Condvar::new(),
-        }
+            transition: Mutex::new(()),
+        });
+        let listener_inner = Arc::clone(&inner);
+        store.on_append(Arc::new(move |record| {
+            if record_affects_waiters(record) {
+                let mut generation = lock(&listener_inner.wait_lock);
+                *generation = generation.wrapping_add(1);
+                listener_inner.changed.notify_all();
+            }
+        }));
+        Self { store, inner }
     }
 
     pub fn store(&self) -> &Arc<Store> {
@@ -93,24 +104,22 @@ impl PolicyQueue {
         self.store
             .append(draft)
             .map_err(|error| error.to_string())?;
-        self.changed.notify_all();
         self.get(&request.approval_id)?
             .ok_or_else(|| "approval was not projected after enqueue".to_string())
     }
 
     pub fn get(&self, approval_id: &str) -> Result<Option<Approval>, String> {
-        let records = self.store.records().map_err(|error| error.to_string())?;
-        Ok(project_approvals(&records, &crate::time::now_rfc3339())
-            .into_iter()
-            .find(|approval| approval.id == approval_id))
+        Ok(self
+            .store
+            .approval(approval_id, &crate::time::now_rfc3339()))
     }
 
     pub fn all(&self, state: Option<ApprovalState>) -> Result<Vec<Approval>, String> {
-        let records = self.store.records().map_err(|error| error.to_string())?;
-        Ok(project_approvals(&records, &crate::time::now_rfc3339())
-            .into_iter()
-            .filter(|approval| state.is_none_or(|wanted| approval.state == wanted))
-            .collect())
+        Ok(self.store.approvals(state, &crate::time::now_rfc3339()))
+    }
+
+    pub(crate) fn reconcile_candidates(&self, now: &str) -> Result<Vec<Approval>, String> {
+        Ok(self.store.reconcile_approvals(now))
     }
 
     pub fn decide(
@@ -132,7 +141,7 @@ impl PolicyQueue {
         if !matches!(decision, "approve_once" | "approve_class" | "deny") {
             return Err(format!("unknown approval decision {decision}"));
         }
-        let _guard = lock(&self.transition);
+        let _guard = lock(&self.inner.transition);
         let approval = self
             .get(approval_id)?
             .ok_or_else(|| format!("unknown approval {approval_id}"))?;
@@ -176,7 +185,6 @@ impl PolicyQueue {
         self.store
             .append(draft)
             .map_err(|error| error.to_string())?;
-        self.changed.notify_all();
         self.get(approval_id)?
             .ok_or_else(|| format!("approval {approval_id} disappeared"))
     }
@@ -189,11 +197,14 @@ impl PolicyQueue {
     ) -> Result<Approval, String> {
         let deadline = Instant::now() + Duration::from_secs(u64::from(ttl_seconds));
         loop {
+            let generation = self.generation();
+            let now = crate::time::now_rfc3339();
             let approval = self
-                .get(approval_id)?
+                .store
+                .approval(approval_id, &now)
                 .ok_or_else(|| format!("unknown approval {approval_id}"))?;
             if !approval.is_pending() {
-                if self.resolved(approval_id)? {
+                if self.store.approval_resolved(approval_id) {
                     return Ok(approval);
                 }
                 let (state, reason) = match approval.state {
@@ -217,13 +228,25 @@ impl PolicyQueue {
                 self.record_state(&approval, "expired", "approval timeout; fail closed")?;
                 return self.require(approval_id);
             }
-            let guard = lock(&self.wait_lock);
-            let _ = self.changed.wait_timeout(guard, Duration::from_millis(100));
+            let pause = pause_until(deadline, &approval.expires_at);
+            self.wait_for_change(generation, pause);
         }
     }
 
+    pub(crate) fn generation(&self) -> u64 {
+        *lock(&self.inner.wait_lock)
+    }
+
+    pub(crate) fn wait_for_change(&self, seen: u64, timeout: Duration) {
+        let guard = lock(&self.inner.wait_lock);
+        if *guard != seen {
+            return;
+        }
+        let _ = self.inner.changed.wait_timeout(guard, timeout);
+    }
+
     pub fn withdraw_run(&self, run_id: &str, reason: &str) -> Result<(), String> {
-        let _guard = lock(&self.transition);
+        let _guard = lock(&self.inner.transition);
         let approvals = self
             .all(Some(ApprovalState::Pending))?
             .into_iter()
@@ -236,7 +259,7 @@ impl PolicyQueue {
     }
 
     pub fn withdraw_all(&self, reason: &str) -> Result<(), String> {
-        let _guard = lock(&self.transition);
+        let _guard = lock(&self.inner.transition);
         let approvals = self
             .all(Some(ApprovalState::Pending))?
             .into_iter()
@@ -254,7 +277,7 @@ impl PolicyQueue {
         state: &str,
         reason: &str,
     ) -> Result<(), String> {
-        let _guard = lock(&self.transition);
+        let _guard = lock(&self.inner.transition);
         self.record_state_locked(approval, state, reason)
     }
 
@@ -290,62 +313,52 @@ impl PolicyQueue {
         self.store
             .append(draft)
             .map_err(|error| error.to_string())?;
-        self.changed.notify_all();
         Ok(())
     }
 
     fn resolved(&self, approval_id: &str) -> Result<bool, String> {
-        let records = self.store.records().map_err(|error| error.to_string())?;
-        for record in &records {
-            let id = record
-                .get("payload")
-                .and_then(|payload| payload.get("approval_id"))
-                .and_then(Json::as_str)
-                .or_else(|| {
-                    record
-                        .get("raw")
-                        .and_then(|raw| raw.get("approval_id"))
-                        .and_then(Json::as_str)
-                });
-            if id != Some(approval_id) {
-                continue;
-            }
-            match record.get("type").and_then(Json::as_str) {
-                Some("approval.decided")
-                | Some("approval.expired")
-                | Some("approval.withdrawn") => return Ok(true),
-                _ => {
-                    let legacy = record.get("record_kind").and_then(Json::as_str)
-                        == Some("unmapped")
-                        && record.get("source").and_then(Json::as_str) == Some("hutch:policy")
-                        && record
-                            .get("raw")
-                            .and_then(|raw| raw.get("state"))
-                            .and_then(Json::as_str)
-                            .is_some();
-                    if legacy {
-                        return Ok(true);
-                    }
-                }
-            }
-        }
-        Ok(false)
+        Ok(self.store.approval_resolved(approval_id))
     }
 
     fn run_ended(&self, approval: &Approval) -> Result<bool, String> {
-        match self
-            .store
-            .run(&approval.run_id)
-            .map_err(|error| error.to_string())?
-        {
-            Some(detail) => Ok(detail.run.terminal),
-            None => Ok(true),
-        }
+        Ok(self.store.run_terminal(&approval.run_id).unwrap_or(true))
     }
 
     fn require(&self, approval_id: &str) -> Result<Approval, String> {
         self.get(approval_id)?
             .ok_or_else(|| format!("approval {approval_id} disappeared"))
+    }
+}
+
+fn record_affects_waiters(record: &Json) -> bool {
+    let kind = record.get("type").and_then(Json::as_str);
+    if matches!(
+        kind,
+        Some(
+            "approval.requested"
+                | "approval.decided"
+                | "approval.expired"
+                | "approval.withdrawn"
+                | "run.ended"
+        )
+    ) {
+        return true;
+    }
+    record.get("record_kind").and_then(Json::as_str) == Some("unmapped")
+        && matches!(
+            record.get("source").and_then(Json::as_str),
+            Some("hutch:policy" | "hutch:intent")
+        )
+}
+
+fn pause_until(deadline: Instant, expires_at: &str) -> Duration {
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    let expiry = crate::time::duration_until(expires_at).unwrap_or(remaining);
+    let pause = remaining.min(expiry);
+    if pause.is_zero() {
+        Duration::from_millis(1)
+    } else {
+        pause
     }
 }
 

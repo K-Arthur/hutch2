@@ -1,6 +1,7 @@
 //! The append-only C3 transcript store. One JSON record per line, never
 //! rewritten; `store_seq` is monotonic and assigned here.
 
+mod approvals;
 mod cost;
 mod index;
 mod join;
@@ -18,9 +19,12 @@ use std::fmt;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::json::{Json, JsonError};
+use crate::policy::projection::ApprovalIndex;
+
+pub type AppendListener = Arc<dyn Fn(&Json) + Send + Sync>;
 
 pub use cost::{
     CostInput, NonTokenCostInput, Reconciliation, Total, UnitPrices, pico_to_usd, rounded_usd,
@@ -135,6 +139,7 @@ pub struct RunStart {
 pub struct Store {
     path: PathBuf,
     inner: Mutex<Inner>,
+    listeners: Mutex<Vec<AppendListener>>,
 }
 
 struct Inner {
@@ -145,6 +150,8 @@ struct Inner {
     ended: HashSet<String>,
     totals: HashMap<String, Total>,
     failed: Option<String>,
+    approvals: ApprovalIndex,
+    scheduler_records: Vec<Json>,
 }
 
 impl Store {
@@ -180,11 +187,14 @@ impl Store {
             ended: HashSet::new(),
             totals: HashMap::new(),
             failed: None,
+            approvals: ApprovalIndex::default(),
+            scheduler_records: Vec::new(),
         };
         index::index_text(&mut inner, &text)?;
         Ok(Self {
             path,
             inner: Mutex::new(inner),
+            listeners: Mutex::new(Vec::new()),
         })
     }
 
@@ -193,8 +203,12 @@ impl Store {
     }
 
     pub fn append(&self, draft: RecordDraft) -> Result<Json, StoreError> {
-        let mut inner = self.lock();
-        index::append_locked(&mut inner, draft)
+        let record = {
+            let mut inner = self.lock();
+            index::append_locked(&mut inner, draft)?
+        };
+        self.notify_append(&record);
+        Ok(record)
     }
 
     pub fn append_unmapped(
@@ -204,8 +218,12 @@ impl Store {
         reason: &str,
         raw: Json,
     ) -> Result<Json, StoreError> {
-        let mut inner = self.lock();
-        index::append_unmapped_locked(&mut inner, run_id, source, reason, raw)
+        let record = {
+            let mut inner = self.lock();
+            index::append_unmapped_locked(&mut inner, run_id, source, reason, raw)?
+        };
+        self.notify_append(&record);
+        Ok(record)
     }
 
     pub fn append_session_unmapped(
@@ -215,8 +233,12 @@ impl Store {
         reason: &str,
         raw: Json,
     ) -> Result<Json, StoreError> {
-        let mut inner = self.lock();
-        index::append_session_unmapped_locked(&mut inner, session_id, source, reason, raw)
+        let record = {
+            let mut inner = self.lock();
+            index::append_session_unmapped_locked(&mut inner, session_id, source, reason, raw)?
+        };
+        self.notify_append(&record);
+        Ok(record)
     }
 
     pub fn start_run(&self, start: RunStart) -> Result<Json, StoreError> {
@@ -265,46 +287,58 @@ impl Store {
     }
 
     pub fn end_run(&self, terminal: &TerminalRun) -> Result<bool, StoreError> {
-        let mut inner = self.lock();
-        if inner.ended.contains(&terminal.run_id) {
-            return Ok(false);
+        let records = {
+            let mut inner = self.lock();
+            if inner.ended.contains(&terminal.run_id) {
+                return Ok(false);
+            }
+            if !inner.started.contains(&terminal.run_id) {
+                return Err(StoreError::UnknownRun(terminal.run_id.clone()));
+            }
+            let total = inner
+                .totals
+                .get(&terminal.run_id)
+                .copied()
+                .unwrap_or_else(Total::new);
+            let reason = format!(
+                "supervisor state {}: {}",
+                terminal.state.as_str(),
+                terminal.detail
+            );
+            let raw = Json::object(vec![
+                ("state", Json::string(terminal.state.as_str())),
+                ("detail", Json::string(&terminal.detail)),
+                ("ended_at", Json::string(&terminal.ended_at)),
+            ]);
+            let first = index::append_unmapped_locked(
+                &mut inner,
+                &terminal.run_id,
+                "supervisor",
+                &reason,
+                raw,
+            )?;
+            let payload = payload::run_ended(
+                terminal.state.stop_reason(),
+                "",
+                0,
+                true,
+                &terminal.ended_at,
+                CostSummary::from_total(&total),
+            );
+            let source = Source::hutch(format!("supervisor:{}", terminal.state.as_str()));
+            let draft = RecordDraft::new(
+                EventType::RunEnded,
+                terminal.run_id.clone(),
+                terminal.ended_at.clone(),
+                source,
+                payload,
+            );
+            let second = index::append_locked(&mut inner, draft)?;
+            vec![first, second]
+        };
+        for record in &records {
+            self.notify_append(record);
         }
-        if !inner.started.contains(&terminal.run_id) {
-            return Err(StoreError::UnknownRun(terminal.run_id.clone()));
-        }
-        let total = inner
-            .totals
-            .get(&terminal.run_id)
-            .copied()
-            .unwrap_or_else(Total::new);
-        let reason = format!(
-            "supervisor state {}: {}",
-            terminal.state.as_str(),
-            terminal.detail
-        );
-        let raw = Json::object(vec![
-            ("state", Json::string(terminal.state.as_str())),
-            ("detail", Json::string(&terminal.detail)),
-            ("ended_at", Json::string(&terminal.ended_at)),
-        ]);
-        index::append_unmapped_locked(&mut inner, &terminal.run_id, "supervisor", &reason, raw)?;
-        let payload = payload::run_ended(
-            terminal.state.stop_reason(),
-            "",
-            0,
-            true,
-            &terminal.ended_at,
-            CostSummary::from_total(&total),
-        );
-        let source = Source::hutch(format!("supervisor:{}", terminal.state.as_str()));
-        let draft = RecordDraft::new(
-            EventType::RunEnded,
-            terminal.run_id.clone(),
-            terminal.ended_at.clone(),
-            source,
-            payload,
-        );
-        index::append_locked(&mut inner, draft)?;
         Ok(true)
     }
 

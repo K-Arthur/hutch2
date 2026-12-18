@@ -86,7 +86,10 @@ pub(super) fn process(
         records::DIGEST_SESSION,
         records::DIGEST_SOURCE,
         records::DIGEST_PRODUCED,
-        digest::build(records, &window)?,
+        digest::build(
+            &store.records().map_err(|error| error.to_string())?,
+            &window,
+        )?,
     )?;
     let seq = records::store_seq(&stored);
     records.push(stored);

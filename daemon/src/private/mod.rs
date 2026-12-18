@@ -56,6 +56,7 @@ pub struct PrivateRuns {
 struct State {
     runs: HashMap<String, PrivateRun>,
     approvals: HashMap<String, Approval>,
+    generation: u64,
 }
 
 impl Default for PrivateRuns {
@@ -216,6 +217,7 @@ impl PrivateRuns {
             state
                 .approvals
                 .retain(|_, approval| approval.run_id != run_id);
+            state.generation = state.generation.wrapping_add(1);
             true
         };
         if changed {
