@@ -108,7 +108,7 @@
       subview: state.subview && state.subview !== "job" ? state.subview : null,
     };
     state.subview = "job";
-    state.job = { runId: runId, loading: true, detail: null, watch: null, offline: false, returnTab: returnTab };
+    state.job = { runId: runId, loading: true, detail: null, watch: null, offline: false, notice: "", returnTab: returnTab };
     render(true);
     await loadJobDetail(runId, true);
   }
@@ -239,12 +239,18 @@
     const text = (state.messageDraft || "").trim();
     if (!text) return;
     state.sendError = "";
+    state.sendNotice = "";
     state.sendBusy = true;
     render(true);
     try {
-      await A.invoke("send_message", { botId: state.chatBotId || "default", prompt: text });
+      const result = await A.invoke("send_message", { botId: state.chatBotId || "default", prompt: text });
       state.messageDraft = "";
-      markOnline();
+      if (result && result.queued) {
+        state.online = false;
+        state.sendNotice = "Saved on this phone. It will send when your computer is back.";
+      } else {
+        markOnline();
+      }
       await refreshAll(true);
       await loadChatDetails();
       render(true);
@@ -258,18 +264,22 @@
   }
 
   async function doStopRun() {
-    if (!state.job || !state.job.watch || state.online === false) return;
+    if (!state.job || !state.job.watch) return;
     const runId = state.job.runId;
     try {
       const run = await A.invoke("cancel_run", { runId: runId });
+      const queued = Boolean(run && run.queued);
       if (state.job && state.job.runId === runId && state.job.watch && run) {
         state.job.watch = M.applyState(state.job.watch, {
           state: run.state || "cancelling",
           terminal: Boolean(run.terminal),
           pending_approval_id: run.pending_approval_id || null,
         });
+        state.job.notice = queued
+          ? "Stop saved on this phone. It will send when your computer is back." : "";
       }
-      markOnline();
+      if (queued) state.online = false;
+      else markOnline();
       render();
       refreshAll();
     } catch (error) {
@@ -318,6 +328,7 @@
     state.tab = tab;
     state.subview = null;
     state.sendError = "";
+    state.sendNotice = "";
     render(true);
     refreshAll(true);
   }

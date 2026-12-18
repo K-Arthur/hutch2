@@ -114,28 +114,40 @@ impl Api {
 
     /// Send one prompt as a new run via `POST /v1/runs`.
     pub fn send_message(&self, bot_id: &str, prompt: &str) -> Result<Value, ApiError> {
-        if !valid_identifier(bot_id, 80) {
-            return Err(invalid("the bot id is malformed"));
-        }
-        let prompt = validate_prompt(prompt)?;
-        let body = json!({"prompt": prompt, "bot_id": bot_id});
         let key = daemon_client::new_idempotency_key("mobile-send");
+        self.send_message_keyed(bot_id, prompt, &key)
+    }
+
+    /// Send one prompt with an outbox-supplied stable idempotency key.
+    pub fn send_message_keyed(
+        &self,
+        bot_id: &str,
+        prompt: &str,
+        key: &str,
+    ) -> Result<Value, ApiError> {
+        let prompt = validate_send(bot_id, prompt)?;
+        let body = json!({"prompt": prompt, "bot_id": bot_id});
         self.request(
             "POST",
             "/v1/runs",
-            &[("Idempotency-Key", &key), ("X-Hutch-Client", "android")],
+            &[("Idempotency-Key", key), ("X-Hutch-Client", "android")],
             Some(&body),
         )
     }
 
     /// Request cancellation; the run ends only on its terminal record.
     pub fn cancel(&self, run_id: &str) -> Result<Value, ApiError> {
-        validate_run_id(run_id)?;
         let key = daemon_client::new_idempotency_key("mobile-cancel");
+        self.cancel_keyed(run_id, &key)
+    }
+
+    /// Request cancellation with an outbox-supplied stable idempotency key.
+    pub fn cancel_keyed(&self, run_id: &str, key: &str) -> Result<Value, ApiError> {
+        validate_run_id(run_id)?;
         self.request(
             "POST",
             &format!("/v1/runs/{run_id}/cancel"),
-            &[("Idempotency-Key", &key), ("X-Hutch-Client", "android")],
+            &[("Idempotency-Key", key), ("X-Hutch-Client", "android")],
             Some(&json!({})),
         )
     }
@@ -207,6 +219,14 @@ pub(crate) fn validate_run_id(run_id: &str) -> Result<(), ApiError> {
     } else {
         Err(invalid("the run id is malformed"))
     }
+}
+
+/// Validate and normalise one outbound message before it enters the outbox.
+pub(crate) fn validate_send(bot_id: &str, prompt: &str) -> Result<String, ApiError> {
+    if !valid_identifier(bot_id, 80) {
+        return Err(invalid("the bot id is malformed"));
+    }
+    validate_prompt(prompt)
 }
 
 fn validate_prompt(prompt: &str) -> Result<String, ApiError> {

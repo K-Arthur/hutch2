@@ -15,9 +15,10 @@ mod models;
 mod surface_models;
 
 pub use models::{
-    BridgeStateResponse, ConfigureResponse, ConfirmRequest, ConfirmResponse, DecideRequest,
-    DecideResponse, DeviceIdRequest, DeviceIdResponse, LastActionResult, PendingApprovalResponse,
-    PublicKeyResponse, RegisterPushResponse, ShowApprovalRequest, ShowApprovalResponse,
+    BridgeStateResponse, ClearOutboxResponse, ConfigureResponse, ConfirmRequest, ConfirmResponse,
+    DecideRequest, DecideResponse, DeviceIdRequest, DeviceIdResponse, FlushOutboxResponse,
+    LastActionResult, PendingApprovalResponse, PublicKeyResponse, RegisterPushResponse,
+    ShowApprovalRequest, ShowApprovalResponse,
 };
 pub use surface_models::{
     PendingSurfaceResponse, ResolveSurfaceRequest, ResolvedSurface, SurfaceAck,
@@ -108,6 +109,20 @@ pub fn confirm_it_is_you<R: Runtime>(
     request: ConfirmRequest,
 ) -> Result<ConfirmResponse, String> {
     bridge(app)?.run("confirmItIsYou", request)
+}
+
+/// Drain any decisions persisted by the cold lock-screen receiver's outbox.
+pub fn flush_decision_outbox<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Result<FlushOutboxResponse, String> {
+    bridge(app)?.run("flushOutbox", ())
+}
+
+/// Drop the cold-decision outbox when this phone is unpaired.
+pub fn clear_decision_outbox<R: Runtime>(
+    app: &AppHandle<R>,
+) -> Result<ClearOutboxResponse, String> {
+    bridge(app)?.run("clearOutbox", ())
 }
 
 /// Take the approval id from a notification body tap, if one is waiting.

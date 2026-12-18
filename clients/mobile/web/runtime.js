@@ -49,6 +49,7 @@
     messageDraft: "",
     sendBusy: false,
     sendError: "",
+    sendNotice: "",
     pairPayload: "",
     pairBase: "http://127.0.0.1:8787",
     pairName: "Android phone",

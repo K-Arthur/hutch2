@@ -306,3 +306,38 @@ no new dependency were added.
 - Checks: `node --test clients/mobile/tests/*.mjs` (21 tests) and
   `cargo test -p hutch-mobile-proof -p hutch-push -p hutch-secure-storage`
   (29 + 3 + 6 tests).
+
+## ARDEN-OUTBOX durable outbox
+
+The full state-back, design, edge analysis and test list are in
+[ARDEN-OUTBOX-STATE-BACK.md](ARDEN-OUTBOX-STATE-BACK.md). Clients/mobile only;
+no daemon or contract change and no new dependency.
+
+- Rust outbox (`src-tauri/src/outbox.rs`): decisions and commands are written
+  atomically to `<app data>/mobile/outbox.json` (temp + fsync + rename) before
+  any send attempt. Pending items flush FIFO with one stable `Idempotency-Key`
+  each; retryable failures keep the head and stop the pass; terminal refusals
+  remove only that item. Decisions keep a local answered set that refuses a
+  second send, and a background worker drains the queue when the daemon is back.
+  `send_message` and `cancel_run` go through the same queue and return a queued
+  marker when offline; the online state then survives the reconnect.
+- Decisions stay signed the S3.2/S3.5 way: `DecisionClient` still signs the
+  canonical message with a fresh timestamp and nonce; the outbox only supplies
+  the persisted idempotency key (`idempotencyKey` on `DecideRequest`). The in-app
+  sheet caches the last public approval record so an offline decision can still
+  be confirmed (forced confirmation) and queued; private records are never
+  cached.
+- Cold lock-screen decisions use `DecisionOutbox.kt` with the same
+  write-before-send, FIFO, stable-key and answered-set rules in app-private
+  storage, plus `DecisionOutboxJobService` on a network-required JobScheduler
+  job so they drain when connectivity returns. The Rust worker also calls the
+  native `flushOutbox` while the app lives. Unpair clears both outboxes.
+- Run streams persist their last `run_seq` in
+  `<app data>/mobile/streams/<run_id>.json`, resume with `?after=`, save each
+  accepted record, and skip any replayed `run_seq <= last`.
+- Offline chat send and Stop now queue and show a saved-to-send notice instead
+  of being disabled; the offline vocabulary "actions wait" is literal.
+- Checks: `cargo test -p hutch-mobile-proof -p hutch-push -p
+  hutch-secure-storage` (38 + 4 + 6) and `node --test
+  clients/mobile/tests/*.mjs` (25), including the outbox persistence,
+  restart/replay, command-order and stream-resume tests.

@@ -2,26 +2,38 @@
 //!
 //! The phone fetches the daemon's approval record, renders the daemon's own
 //! options, asks the platform confirmation gate before a decision leaves the
-//! phone, and sends the signed decision through the shipped hutch-push bridge.
+//! phone, and submits the signed decision intent through the durable outbox.
 //! Refusals keep the daemon's named code so the webview maps them to plain
 //! language. Private runs never enter the in-app decision path.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::Path;
 
 use serde_json::{Value, json};
 use tauri::AppHandle;
 
 use crate::c1::ApiError;
+use crate::outbox::{self, DecisionIntent, SubmitResult};
+use crate::session;
 use crate::shell;
+
+use support::{
+    clean_detail, confirmation_prompt_text, fallback, is_private_approval, private_id,
+    private_refusal, standing_expires_at, text_at, validate_approval_id, validate_decision,
+};
+
+mod cache;
+mod support;
+#[cfg(test)]
+mod tests;
 
 const CONFIRM_TITLE: &str = "Confirm it's you";
 const PRACTICE_SUMMARY: &str = "Call the venue on Monday at 10:00";
 const APPROVE_CLASS: &str = "approve_class";
-const STANDING_DAYS_SECONDS: u64 = 7 * 24 * 3600;
 const STANDING_MAX_USES: u32 = 100;
-const MAX_PROMPT_CHARS: usize = 120;
 
-/// Fetch one approval record for the in-app sheet.
+/// Fetch one approval record for the in-app sheet and cache the public record.
+/// When the computer is unreachable, the last cached public record is used so
+/// a decision can still be queued offline.
 #[tauri::command]
 pub fn get_approval(app: AppHandle, approval_id: String) -> Result<Value, String> {
     validate_approval_id(&approval_id)?;
@@ -29,17 +41,27 @@ pub fn get_approval(app: AppHandle, approval_id: String) -> Result<Value, String
         return Err(private_refusal());
     }
     let ctx = shell::context(&app)?;
-    let approval = ctx
-        .api
-        .approval(&approval_id)
-        .map_err(ApiError::into_command_string)?;
+    let app_data = session::app_data_dir(&app)?;
+    let approval = match ctx.api.approval(&approval_id) {
+        Ok(value) => {
+            if is_private_approval(&value) {
+                return Err(private_refusal());
+            }
+            cache::save(&app_data, &value)?;
+            value
+        }
+        Err(ApiError::Unreachable(detail)) => cache::load(&app_data, &approval_id)
+            .map_err(|error| format!("unavailable:{error}"))?
+            .ok_or_else(|| ApiError::Unreachable(detail).into_command_string())?,
+        Err(error) => return Err(error.into_command_string()),
+    };
     if is_private_approval(&approval) {
         return Err(private_refusal());
     }
     Ok(approval)
 }
 
-/// Fetch, confirm when needed and send one signed in-app decision.
+/// Fetch, confirm when needed and submit one signed in-app decision.
 #[tauri::command]
 pub fn decide_in_app(
     app: AppHandle,
@@ -61,19 +83,17 @@ pub fn decide_in_app_mode(
     validate_approval_id(approval_id)?;
     validate_decision(decision)?;
     let ctx = shell::context(app)?;
-    let approval = ctx
-        .api
-        .approval(approval_id)
-        .map_err(ApiError::into_command_string)?;
+    let app_data = session::app_data_dir(app)?;
+    let (approval, remote) = fetch_or_cached(&ctx, &app_data, approval_id)?;
     if is_private_approval(&approval) {
         return Err(private_refusal());
     }
     check_pending_and_offered(&approval, decision)?;
     let action_class = text_at(&approval, "/action/class");
-    if needs_confirmation(confirm_mode, &action_class) {
+    if !remote || needs_confirmation(confirm_mode, &action_class) {
         confirm_step(app, &approval)?;
     }
-    send_signed_decision(app, &ctx, approval_id, decision, &approval)
+    submit_decision(app, &ctx, &app_data, approval_id, decision, &approval)
 }
 
 /// Create one proof approval for the paired confirmation practice gate.
@@ -87,7 +107,19 @@ pub fn create_practice_approval(app: AppHandle) -> Result<Value, String> {
     if is_private_approval(&approval) {
         return Err(private_refusal());
     }
+    let app_data = session::app_data_dir(&app)?;
+    cache::save(&app_data, &approval)?;
     Ok(approval)
+}
+
+/// Remove cached approval records when this phone is unpaired.
+pub(crate) fn clear_local_cache(app_data: &Path) -> Result<(), String> {
+    cache::clear(app_data)
+}
+
+/// Collapse whitespace from a daemon or transport message for the shell.
+pub(crate) fn clean_message(value: &str) -> String {
+    clean_detail(value)
 }
 
 /// Consume an approval id handed in by a notification body tap.
@@ -98,6 +130,88 @@ pub fn take_pending_approval(app: AppHandle) -> Result<Value, String> {
         Some(id) if validate_approval_id(&id).is_ok() => Ok(json!({"approvalId": id})),
         _ => Ok(json!({})),
     }
+}
+
+fn fetch_or_cached(
+    ctx: &shell::Context,
+    app_data: &Path,
+    approval_id: &str,
+) -> Result<(Value, bool), String> {
+    match ctx.api.approval(approval_id) {
+        Ok(value) => {
+            if !is_private_approval(&value) {
+                cache::save(app_data, &value)?;
+            }
+            Ok((value, true))
+        }
+        Err(ApiError::Unreachable(detail)) => {
+            let cached = cache::load(app_data, approval_id)
+                .map_err(|error| format!("unavailable:{error}"))?
+                .ok_or_else(|| ApiError::Unreachable(detail).into_command_string())?;
+            Ok((cached, false))
+        }
+        Err(error) => Err(error.into_command_string()),
+    }
+}
+
+fn submit_decision(
+    app: &AppHandle,
+    ctx: &shell::Context,
+    app_data: &Path,
+    approval_id: &str,
+    decision: &str,
+    approval: &Value,
+) -> Result<Value, String> {
+    let intent = decision_intent(approval_id, decision, approval)?;
+    let outcome = outbox::submit_decision(app_data, intent, &mut |item| {
+        outbox::dispatch::send_item(app, ctx, item)
+    })?;
+    match outcome {
+        SubmitResult::Delivered { body, .. } => Ok(body),
+        SubmitResult::Refused { code, message, .. } => {
+            Err(format!("{code}:{}", clean_detail(&message)))
+        }
+        SubmitResult::Queued { pending, .. } => Ok(json!({
+            "state": "queued",
+            "queued": true,
+            "approval_id": approval_id,
+            "decision": decision,
+            "pending": pending,
+        })),
+        SubmitResult::AlreadyAnswered(_) => Err(
+            "decision_replayed:this decision was already sent; Hutch did not apply it twice"
+                .to_string(),
+        ),
+    }
+}
+
+fn decision_intent(
+    approval_id: &str,
+    decision: &str,
+    approval: &Value,
+) -> Result<DecisionIntent, String> {
+    let mut intent = DecisionIntent {
+        approval_id: approval_id.to_string(),
+        decision: decision.to_string(),
+        standing_action_class: None,
+        standing_scope_kind: None,
+        standing_scope_value: None,
+        standing_expires_at: None,
+        standing_max_uses: None,
+    };
+    if decision != APPROVE_CLASS {
+        return Ok(intent);
+    }
+    let action_class = text_at(approval, "/action/class");
+    if action_class.is_empty() {
+        return Err("invalid_standing_rule:this approval has no action class".into());
+    }
+    intent.standing_action_class = Some(action_class.clone());
+    intent.standing_scope_kind = Some("action_class".into());
+    intent.standing_scope_value = Some(action_class);
+    intent.standing_expires_at = Some(standing_expires_at());
+    intent.standing_max_uses = Some(STANDING_MAX_USES);
+    Ok(intent)
 }
 
 fn confirm_step(app: &AppHandle, approval: &Value) -> Result<(), String> {
@@ -122,103 +236,29 @@ fn confirm_step(app: &AppHandle, approval: &Value) -> Result<(), String> {
     }
     let code = response.code.unwrap_or_else(|| "failed".to_string());
     let message = response.message.unwrap_or_default();
-    Err(match code.as_str() {
+    Err(confirm_refusal(&code, &message))
+}
+
+fn confirm_refusal(code: &str, message: &str) -> String {
+    match code {
         "cancelled" => "confirmation_cancelled:confirmation was cancelled; nothing was sent".into(),
         "failed" => "confirmation_failed:that did not match; nothing was sent".into(),
         "busy" => "confirmation_busy:another confirmation is already open; nothing was sent".into(),
         "no_screen_lock" => format!(
             "confirmation_unavailable:{}",
             fallback(
-                &message,
+                message,
                 "Set a screen lock on this phone before approving from the app."
             )
         ),
         _ => format!(
             "confirmation_unavailable:{}",
             fallback(
-                &message,
+                message,
                 "Confirmation is unavailable on this phone; nothing was sent."
             )
         ),
-    })
-}
-
-fn send_signed_decision(
-    app: &AppHandle,
-    ctx: &shell::Context,
-    approval_id: &str,
-    decision: &str,
-    approval: &Value,
-) -> Result<Value, String> {
-    let request = decision_request(ctx, approval_id, decision, approval)?;
-    let response = hutch_push::decide_signed(app, request).map_err(|error| {
-        format!(
-            "decision_bridge_unavailable:{}",
-            fallback(
-                &clean_detail(&error),
-                "The phone's decision path is unavailable."
-            )
-        )
-    })?;
-    interpret_decision_response(response)
-}
-
-fn decision_request(
-    ctx: &shell::Context,
-    approval_id: &str,
-    decision: &str,
-    approval: &Value,
-) -> Result<hutch_push::DecideRequest, String> {
-    let mut request = hutch_push::DecideRequest {
-        base_url: ctx.paired.base_url.clone(),
-        channel_token: ctx.token.clone(),
-        approval_id: approval_id.to_string(),
-        decision: decision.to_string(),
-        standing_action_class: None,
-        standing_scope_kind: None,
-        standing_scope_value: None,
-        standing_expires_at: None,
-        standing_max_uses: None,
-    };
-    if decision != APPROVE_CLASS {
-        return Ok(request);
     }
-    let action_class = text_at(approval, "/action/class");
-    if action_class.is_empty() {
-        return Err("invalid_standing_rule:this approval has no action class".into());
-    }
-    request.standing_action_class = Some(action_class.clone());
-    request.standing_scope_kind = Some("action_class".into());
-    request.standing_scope_value = Some(action_class);
-    request.standing_expires_at = Some(standing_expires_at());
-    request.standing_max_uses = Some(STANDING_MAX_USES);
-    Ok(request)
-}
-
-fn interpret_decision_response(response: hutch_push::DecideResponse) -> Result<Value, String> {
-    if response.status == 0 {
-        return Err(format!(
-            "unreachable:{}",
-            fallback(
-                &clean_detail(&response.body),
-                "Your computer is unreachable."
-            )
-        ));
-    }
-    let body: Value = serde_json::from_str(&response.body)
-        .unwrap_or_else(|_| json!({"message": clean_detail(&response.body)}));
-    if (200..300).contains(&response.status) {
-        return Ok(body);
-    }
-    let code = body
-        .get("code")
-        .and_then(Value::as_str)
-        .unwrap_or("approval_decision_failed");
-    let message = body
-        .get("message")
-        .and_then(Value::as_str)
-        .unwrap_or("the daemon refused the decision");
-    Err(format!("{code}:{}", clean_detail(message)))
 }
 
 fn check_pending_and_offered(approval: &Value, decision: &str) -> Result<(), String> {
@@ -277,118 +317,5 @@ fn confirmation_description(approval: &Value) -> String {
     } else {
         "Approve this step".to_string()
     };
-    let clean = clean_detail(&base);
-    let clipped = truncate_chars(clean.trim_end_matches('.'), MAX_PROMPT_CHARS);
-    format!("{clipped}. Use your fingerprint, face or phone PIN.")
+    confirmation_prompt_text(&base)
 }
-
-fn validate_approval_id(value: &str) -> Result<(), String> {
-    let valid = !value.is_empty()
-        && value.len() <= 128
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'));
-    if valid {
-        Ok(())
-    } else {
-        Err("invalid_request:the approval id is malformed".into())
-    }
-}
-
-fn validate_decision(value: &str) -> Result<(), String> {
-    if matches!(value, "approve_once" | APPROVE_CLASS | "deny") {
-        Ok(())
-    } else {
-        Err("invalid_decision:that choice is not offered for this approval".into())
-    }
-}
-
-fn private_id(approval_id: &str) -> bool {
-    approval_id.starts_with("private-approval-")
-}
-
-fn is_private_approval(approval: &Value) -> bool {
-    private_id(text_at(approval, "/id").as_str())
-        || text_at(approval, "/run_id").starts_with("private-")
-}
-
-fn private_refusal() -> String {
-    "private_approval_not_available:private runs stay on your computer".into()
-}
-
-fn text_at(value: &Value, pointer: &str) -> String {
-    value
-        .pointer(pointer)
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string()
-}
-
-fn clean_detail(value: &str) -> String {
-    value
-        .chars()
-        .filter(|ch| !ch.is_control())
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn fallback(value: &str, default: &str) -> String {
-    let clean = clean_detail(value);
-    if clean.is_empty() {
-        default.to_string()
-    } else {
-        clean
-    }
-}
-
-fn truncate_chars(value: &str, max: usize) -> String {
-    if value.chars().count() <= max {
-        return value.to_string();
-    }
-    let mut out: String = value.chars().take(max).collect();
-    out = out.trim_end().to_string();
-    out.push_str("...");
-    out
-}
-
-fn standing_expires_at() -> String {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs() as i64)
-        .unwrap_or(0);
-    format_rfc3339(now.saturating_add(STANDING_DAYS_SECONDS as i64))
-}
-
-fn format_rfc3339(seconds: i64) -> String {
-    let days = seconds.div_euclid(86_400);
-    let rem = seconds.rem_euclid(86_400);
-    let (year, month, day) = civil_from_days(days);
-    let hour = rem / 3_600;
-    let minute = (rem % 3_600) / 60;
-    let second = rem % 60;
-    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
-}
-
-fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    let shifted = days + 719_468;
-    let era = if shifted >= 0 {
-        shifted
-    } else {
-        shifted - 146_096
-    } / 146_097;
-    let day_of_era = shifted - era * 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let year = year_of_era + era * 400;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let mp = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * mp + 2) / 5 + 1;
-    let month = mp + if mp < 10 { 3 } else { -9 };
-    let year = year + if month <= 2 { 1 } else { 0 };
-    (year, month as u32, day as u32)
-}
-
-#[cfg(test)]
-mod tests;

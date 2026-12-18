@@ -34,6 +34,7 @@ class DecideArgs {
     var channelToken: String? = null
     var approvalId: String? = null
     var decision: String? = null
+    var idempotencyKey: String? = null
     var standingActionClass: String? = null
     var standingScopeKind: String? = null
     var standingScopeValue: String? = null
@@ -186,6 +187,7 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
             return
         }
         val rule = standingRule(args)
+        val requestKey = args.idempotencyKey?.trim().orEmpty()
         decideExecutor.execute {
             val outcome = try {
                 DecisionClient.decide(
@@ -195,6 +197,7 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
                     baseUrl,
                     token,
                     standingRule = rule,
+                    idempotencyKey = if (requestKey.isEmpty()) null else requestKey,
                 )
             } catch (error: Exception) {
                 host.runOnUiThread {
@@ -235,6 +238,48 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
             expiresAt,
             maxUses ?: 0,
         )
+    }
+
+    @Command
+    fun flushOutbox(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val appContext = host.applicationContext
+        decideExecutor.execute {
+            try {
+                val result = DecisionOutbox.flush(appContext)
+                for (approvalId in result.resolved) {
+                    ApprovalNotifications.cancel(appContext, approvalId)
+                }
+                val payload = JSObject()
+                payload.put("pending", result.pending)
+                host.runOnUiThread { invoke.resolve(payload) }
+            } catch (error: Exception) {
+                host.runOnUiThread {
+                    invoke.reject("cannot flush the decision outbox: ${error.message}")
+                }
+            }
+        }
+    }
+
+    @Command
+    fun clearOutbox(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        try {
+            DecisionOutbox.clear(host.applicationContext)
+            val payload = JSObject()
+            payload.put("cleared", true)
+            invoke.resolve(payload)
+        } catch (error: Exception) {
+            invoke.reject("cannot clear the decision outbox: ${error.message}")
+        }
     }
 
     @Command

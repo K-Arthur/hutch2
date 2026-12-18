@@ -11,11 +11,13 @@ the proof app through Tauri's mobile plugin mechanism.
 
 - `src/` — the Rust plugin: `init()` registers the Android plugin class and
   manages the handle; `configure`, `bridge_state`, `set_device_id`,
-  `public_key`, `decide_signed`, `register_push`, `show_approval` and
-  `last_action_result` call into it. `bridge_state` returns only the non-secret
-  loopback URL and device id (and triggers the legacy token migration) so the
-  S3.4 shell can carry over an existing S3.2 pairing. On non-Android hosts
-  every call returns an error so the workspace still builds on the desktop.
+  `public_key`, `decide_signed`, `confirm_it_is_you`, `flush_decision_outbox`,
+  `clear_decision_outbox`, `register_push`, `show_approval` and
+  `last_action_result` call into it. `decide_signed` carries the outbox's
+  stable `idempotencyKey`; `bridge_state` returns only the non-secret loopback
+  URL and device id (and triggers the legacy token migration) so the S3.4 shell
+  can carry over an existing S3.2 pairing. On non-Android hosts every call
+  returns an error so the workspace still builds on the desktop.
 - `android/` — the Gradle library module: the plugin class, the FCM service,
   the action receiver, the notification builder, the loopback decision client
   and the transport storage.
@@ -38,12 +40,15 @@ in the generated tree.
    Each action is an explicit broadcast `PendingIntent` to
    `ApprovalActionReceiver`; no action launches an activity, so a secure lock
    screen does not force an unlock first.
-3. The receiver runs the decision on a background executor under
-   `goAsync()`: `POST /v1/approvals/<id>/decision` over the adb-reverse
-   loopback, with `X-Hutch-Client: android`, the channel token and a fresh
-   idempotency key.
+3. The receiver first commits the decision to `DecisionOutbox` (app-private
+   storage, write-before-send, FIFO, stable idempotency key, answered set),
+   then runs the flush on a background executor under `goAsync()`: `POST
+   /v1/approvals/<id>/decision` over the adb-reverse loopback, with
+   `X-Hutch-Client: android`, the channel token and the outbox's persisted
+   idempotency key. Offline decisions stay queued; `DecisionOutboxJobService`
+   retries when a network is available, and `flushOutbox` drains from the app.
 4. The redacted outcome is kept for the proof screen; the notification is
-   cancelled once the daemon answers.
+   cancelled once the daemon answers (or the decision was already answered).
 
 Transport configuration (base URL, device id and the channel bearer token) is
 written by the proof screen's "Arm bridge" and pairing flow. The base URL,

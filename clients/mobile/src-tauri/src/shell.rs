@@ -8,7 +8,8 @@
 use serde_json::{Value, json};
 use tauri::{AppHandle, State};
 
-use crate::c1::{Api, ApiError};
+use crate::c1::{self, Api, ApiError};
+use crate::outbox::{self, OutboxPayload, SubmitResult};
 use crate::session::{self, PairedSession};
 use crate::watch::WatchState;
 
@@ -81,22 +82,66 @@ pub fn get_run_detail(app: AppHandle, run_id: String) -> Result<Value, String> {
         .map_err(ApiError::into_command_string)
 }
 
-/// POST /v1/runs to send one message from the phone.
+/// POST /v1/runs to send one message from the phone, durably queued first.
 #[tauri::command]
 pub fn send_message(app: AppHandle, bot_id: String, prompt: String) -> Result<Value, String> {
     let ctx = context(&app)?;
-    ctx.api
-        .send_message(&bot_id, &prompt)
-        .map_err(ApiError::into_command_string)
+    let normalized = c1::validate_send(&bot_id, &prompt).map_err(ApiError::into_command_string)?;
+    let payload = OutboxPayload::Send {
+        bot_id: bot_id.clone(),
+        prompt: normalized.clone(),
+    };
+    let result = submit_command(&app, &ctx, payload)?;
+    queued_or_body(result, json!({"bot_id": bot_id, "prompt": normalized}))
 }
 
-/// POST /v1/runs/{id}/cancel; the ack is not completion.
+/// POST /v1/runs/{id}/cancel; the ack is not completion, and it is queued first.
 #[tauri::command]
 pub fn cancel_run(app: AppHandle, run_id: String) -> Result<Value, String> {
     let ctx = context(&app)?;
-    ctx.api
-        .cancel(&run_id)
-        .map_err(ApiError::into_command_string)
+    c1::validate_run_id(&run_id).map_err(ApiError::into_command_string)?;
+    let payload = OutboxPayload::Cancel {
+        run_id: run_id.clone(),
+    };
+    let result = submit_command(&app, &ctx, payload)?;
+    queued_or_body(result, json!({"run_id": run_id, "state": "cancelling"}))
+}
+
+fn submit_command(
+    app: &AppHandle,
+    ctx: &Context,
+    payload: OutboxPayload,
+) -> Result<SubmitResult, String> {
+    let app_data = session::app_data_dir(app)?;
+    outbox::submit_command(&app_data, payload, &mut |item| {
+        outbox::dispatch::send_item(app, ctx, item)
+    })
+}
+
+fn queued_or_body(result: SubmitResult, queued_fields: Value) -> Result<Value, String> {
+    match result {
+        SubmitResult::Delivered { body, .. } => Ok(body),
+        SubmitResult::Refused { code, message, .. } => Err(format!(
+            "{code}:{}",
+            crate::approvals::clean_message(&message)
+        )),
+        SubmitResult::Queued {
+            pending, reason, ..
+        } => {
+            let mut response = json!({"queued": true, "pending": pending, "reason": reason});
+            if let (Some(target), Some(extra)) =
+                (response.as_object_mut(), queued_fields.as_object())
+            {
+                for (key, value) in extra {
+                    target.insert(key.clone(), value.clone());
+                }
+            }
+            Ok(response)
+        }
+        SubmitResult::AlreadyAnswered(_) => {
+            Err("invalid_request:the outbox rejected the command".to_string())
+        }
+    }
 }
 
 /// GET /v1/daemon/status for the Computer tab.
@@ -116,14 +161,16 @@ pub fn watch_run(
     run_id: String,
     after: Option<u32>,
 ) -> Result<Value, String> {
-    crate::c1::validate_run_id(&run_id).map_err(ApiError::into_command_string)?;
+    c1::validate_run_id(&run_id).map_err(ApiError::into_command_string)?;
     let ctx = context(&app)?;
+    let cursor_dir = session::app_data_dir(&app).ok();
     state.start(
         app,
         ctx.paired.base_url,
         ctx.token,
         run_id,
         after.unwrap_or(0),
+        cursor_dir,
     );
     Ok(json!({"watching": true}))
 }
@@ -151,6 +198,9 @@ pub fn unpair_phone(app: AppHandle, state: State<'_, WatchState>) -> Result<Valu
 fn finish_unpair(app: &AppHandle) -> Result<Value, String> {
     let app_data = session::app_data_dir(app)?;
     session::clear(&app_data)?;
+    outbox::clear(&app_data)?;
+    crate::approvals::clear_local_cache(&app_data)?;
+    crate::cursors::clear(&app_data)?;
     let token_cleared =
         match hutch_secure_storage::credential_delete(app, "channel_token".to_string()) {
             Ok(response) => response.deleted,
@@ -159,9 +209,14 @@ fn finish_unpair(app: &AppHandle) -> Result<Value, String> {
     let surfaces_cleared = hutch_push::clear_surfaces(app)
         .map(|response| response.updated)
         .unwrap_or(false);
+    let outbox_cleared = match hutch_push::clear_decision_outbox(app) {
+        Ok(response) => response.cleared,
+        Err(_) => false,
+    };
     Ok(json!({
         "removed": true,
         "token_cleared": token_cleared,
-        "surfaces_cleared": surfaces_cleared
+        "surfaces_cleared": surfaces_cleared,
+        "outbox_cleared": outbox_cleared
     }))
 }
