@@ -60,6 +60,9 @@ pub struct Channel {
 
 pub(crate) struct ChannelState {
     pub supervisor: Arc<Mutex<Supervisor>>,
+    pub store: Arc<crate::store::Store>,
+    pub policy: Arc<crate::policy::snapshot::PolicySnapshot>,
+    pub config_cache: crate::provider::config_cache::ConfigCache,
     pub ingest: Arc<ingest::Ingest>,
     pub hub: Arc<hub::Hub>,
     pub private: Arc<crate::private::PrivateRuns>,
@@ -86,6 +89,7 @@ impl Channel {
     pub fn start(supervisor: Supervisor, config: ChannelConfig) -> io::Result<Self> {
         let app_data = supervisor.app_data();
         let store = supervisor.store();
+        let policy = supervisor.policy().snapshot();
         let private = supervisor.private_runs();
         let hub = Arc::new(hub::Hub::new(Arc::clone(&store)));
         let ingest = Arc::new(ingest::Ingest::new_with_private(
@@ -99,6 +103,9 @@ impl Channel {
         let port = addr.port();
         let state = Arc::new(ChannelState {
             supervisor: Arc::new(Mutex::new(supervisor)),
+            store,
+            policy,
+            config_cache: crate::provider::config_cache::ConfigCache::default(),
             ingest,
             hub: Arc::clone(&hub),
             private,
@@ -156,12 +163,7 @@ impl Channel {
     }
 
     pub fn store(&self) -> Result<Arc<crate::store::Store>, String> {
-        let supervisor = self
-            .state
-            .supervisor
-            .lock()
-            .map_err(|error| format!("the supervisor is unavailable: {error}"))?;
-        Ok(supervisor.store())
+        Ok(Arc::clone(&self.state.store))
     }
 
     pub fn port(&self) -> u16 {
@@ -201,17 +203,16 @@ impl ChannelState {
             }
             return Some(run_id);
         }
-        if let Ok(store) = self.supervisor.lock().map(|supervisor| supervisor.store()) {
-            let terminal = store
-                .run(&run_id)
-                .ok()
-                .flatten()
-                .map(|detail| detail.run.terminal)
-                .unwrap_or(true);
-            if terminal {
-                *active = None;
-                return None;
-            }
+        let terminal = self
+            .store
+            .run(&run_id)
+            .ok()
+            .flatten()
+            .map(|detail| detail.run.terminal)
+            .unwrap_or(true);
+        if terminal {
+            *active = None;
+            return None;
         }
         Some(run_id)
     }

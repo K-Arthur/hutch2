@@ -5,12 +5,15 @@ mod approvals;
 mod cost;
 mod index;
 mod join;
+mod log;
 pub mod payload;
 mod projections;
 mod read;
+mod reads;
 mod record;
 mod replay;
 mod rollup;
+mod run_index;
 mod spend;
 mod validate;
 
@@ -23,6 +26,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::json::{Json, JsonError};
 use crate::policy::projection::ApprovalIndex;
+
+use self::log::RecordLog;
+use self::run_index::RunIndex;
+use self::spend::SpendIndex;
 
 pub type AppendListener = Arc<dyn Fn(&Json) + Send + Sync>;
 
@@ -152,6 +159,10 @@ struct Inner {
     failed: Option<String>,
     approvals: ApprovalIndex,
     scheduler_records: Vec<Json>,
+    records: RecordLog,
+    run_index: RunIndex,
+    spend: SpendIndex,
+    read_offset: u64,
 }
 
 impl Store {
@@ -189,6 +200,10 @@ impl Store {
             failed: None,
             approvals: ApprovalIndex::default(),
             scheduler_records: Vec::new(),
+            records: RecordLog::new(),
+            run_index: RunIndex::default(),
+            spend: SpendIndex::new(),
+            read_offset: text.len() as u64,
         };
         index::index_text(&mut inner, &text)?;
         Ok(Self {
@@ -205,6 +220,7 @@ impl Store {
     pub fn append(&self, draft: RecordDraft) -> Result<Json, StoreError> {
         let record = {
             let mut inner = self.lock();
+            self.sync_tail(&mut inner)?;
             index::append_locked(&mut inner, draft)?
         };
         self.notify_append(&record);
@@ -220,6 +236,7 @@ impl Store {
     ) -> Result<Json, StoreError> {
         let record = {
             let mut inner = self.lock();
+            self.sync_tail(&mut inner)?;
             index::append_unmapped_locked(&mut inner, run_id, source, reason, raw)?
         };
         self.notify_append(&record);
@@ -235,6 +252,7 @@ impl Store {
     ) -> Result<Json, StoreError> {
         let record = {
             let mut inner = self.lock();
+            self.sync_tail(&mut inner)?;
             index::append_session_unmapped_locked(&mut inner, session_id, source, reason, raw)?
         };
         self.notify_append(&record);
@@ -289,6 +307,7 @@ impl Store {
     pub fn end_run(&self, terminal: &TerminalRun) -> Result<bool, StoreError> {
         let records = {
             let mut inner = self.lock();
+            self.sync_tail(&mut inner)?;
             if inner.ended.contains(&terminal.run_id) {
                 return Ok(false);
             }
@@ -340,42 +359,6 @@ impl Store {
             self.notify_append(record);
         }
         Ok(true)
-    }
-
-    pub fn records(&self) -> Result<Vec<Json>, StoreError> {
-        let mut inner = self.lock();
-        let mut text = String::new();
-        inner
-            .file
-            .seek(SeekFrom::Start(0))
-            .and_then(|_| inner.file.read_to_string(&mut text))
-            .map_err(|source| StoreError::Io {
-                context: format!("read {}", self.path.display()),
-                source,
-            })?;
-        index::parse_records(&text)
-    }
-
-    pub fn runs(&self) -> Result<Vec<RunView>, StoreError> {
-        let mut runs = read::project_runs(&self.records()?);
-        runs.reverse();
-        Ok(runs)
-    }
-
-    pub fn run(&self, run_id: &str) -> Result<Option<RunDetail>, StoreError> {
-        Ok(read::project_run(&self.records()?, run_id))
-    }
-
-    pub fn rollups(&self) -> Result<RollupSet, StoreError> {
-        Ok(rollups(&self.records()?))
-    }
-
-    pub fn rollup_for_run(&self, run_id: &str) -> Result<Option<Rollup>, StoreError> {
-        Ok(self
-            .rollups()?
-            .runs
-            .into_iter()
-            .find(|rollup| rollup.scope_id == run_id))
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {

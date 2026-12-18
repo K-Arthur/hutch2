@@ -3,6 +3,7 @@
 //! ZeroClaw config renderer.
 
 mod cache;
+pub(crate) mod config_cache;
 mod context;
 pub use context::MAX_CONDENSE_REQUEST_TOKENS;
 pub mod credentials;

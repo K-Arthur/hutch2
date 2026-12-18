@@ -204,10 +204,7 @@ pub(super) fn detail(state: &Arc<ChannelState>, run_id: &str) -> Result<Option<R
 }
 
 fn current_run_cap(state: &Arc<ChannelState>) -> Option<f64> {
-    crate::policy::config::PolicyFiles::load(&state.app_data)
-        .config
-        .caps
-        .per_run_usd
+    state.policy.files().config.caps.per_run_usd
 }
 
 fn private_events(

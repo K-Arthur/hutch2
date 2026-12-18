@@ -240,16 +240,11 @@ fn runs_list(
     };
     let filter = request.query_value("state");
     let store = store(state)?;
-    let runs = match store.runs() {
+    let runs = match store.runs_page(filter, limit) {
         Ok(runs) => runs,
         Err(error) => return fail(stream, error.to_string()),
     };
-    let values: Vec<Json> = runs
-        .into_iter()
-        .filter(|run| filter.is_none_or(|wanted| run.state == wanted))
-        .take(limit)
-        .map(|run| run.to_json())
-        .collect();
+    let values: Vec<Json> = runs.into_iter().map(|run| run.to_json()).collect();
     respond(stream, 200, &Json::Array(values));
     Ok(())
 }
@@ -327,8 +322,7 @@ pub(super) fn supervisor(
 }
 
 pub(super) fn store(state: &Arc<ChannelState>) -> Result<Arc<crate::store::Store>, String> {
-    let supervisor = supervisor(state)?;
-    Ok(supervisor.store())
+    Ok(Arc::clone(&state.store))
 }
 
 pub(super) fn respond(stream: &mut TcpStream, status: u16, value: &Json) {

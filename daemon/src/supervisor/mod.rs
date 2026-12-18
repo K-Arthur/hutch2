@@ -102,7 +102,7 @@ impl Supervisor {
         })?;
         let installed = install::read_installed(&config.app_data)?;
         let (store, private, policy, push) = open_store_and_policy(&config)?;
-        let (proxy, attribution, proxy_base) = match start_proxy(&config, &store) {
+        let (proxy, attribution, proxy_base) = match start_proxy(&config, &store, &policy) {
             Ok(value) => value,
             Err(error) => return Err(record_proxy_failure(&config, installed, &log, error)),
         };
@@ -330,19 +330,21 @@ fn open_store_and_policy(config: &SupervisorConfig) -> Result<Core, SupervisorEr
 fn start_proxy(
     config: &SupervisorConfig,
     store: &Arc<crate::store::Store>,
+    policy: &Arc<PolicyGate>,
 ) -> Result<(ProxyServer, Arc<ProxyAttribution>, String), String> {
     let attribution = Arc::new(ProxyAttribution::new());
     let credentials = config
         .credential_store
         .clone()
         .unwrap_or_else(proxy::system_credentials);
-    let proxy = ProxyServer::start(
+    let proxy = ProxyServer::start_with_policy(
         config.app_data.clone(),
         Arc::clone(store),
         proxy::system_http(),
         credentials,
         Arc::clone(&attribution),
         config.proxy_port,
+        policy.snapshot(),
     )?;
     let proxy_base = proxy.base_url().to_string();
     Ok((proxy, attribution, proxy_base))

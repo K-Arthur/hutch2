@@ -58,12 +58,14 @@ impl Hub {
     }
 
     pub fn catch_up(&self, run_id: &str, after: u32) -> Result<Vec<Json>, String> {
-        let records = self.store.records().map_err(|error| error.to_string())?;
+        let records = self
+            .store
+            .run_records(run_id)
+            .map_err(|error| error.to_string())?;
         Ok(records
             .into_iter()
             .filter(|record| {
-                record.get("run_id").and_then(Json::as_str) == Some(run_id)
-                    && record.get("run_seq").and_then(Json::as_u32).unwrap_or(0) > after
+                record.get("run_seq").and_then(Json::as_u32).unwrap_or(0) > after
                     && !is_approval(record)
             })
             .collect())

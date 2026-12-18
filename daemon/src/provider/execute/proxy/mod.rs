@@ -1,5 +1,4 @@
 use crate::json::Json;
-use crate::policy::config::PolicyFiles;
 use crate::provider::prompt::{self, PromptAssembly};
 use crate::provider::routing::{self, PinnedRoute, RouteDecision};
 use crate::provider::types::{ModelMetadata, ProviderKind};
@@ -97,7 +96,7 @@ impl Router {
             }
         }
         let config = self.load()?;
-        let policy = PolicyFiles::load(&self.app_data);
+        let policy = self.policy.files();
         let decision = match pinned {
             Some(pinned) => crate::provider::pinned::resolve_pinned_route(
                 &config,

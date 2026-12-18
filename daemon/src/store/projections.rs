@@ -121,13 +121,19 @@ pub fn run_origin(records: &[Json], run_id: &str, start: &Json) -> Option<RunOri
         .get("source")
         .and_then(|source| source.get("ref"))
         .and_then(Json::as_str)?;
+    let channel = !reference.is_empty() && reference.starts_with("channel:");
+    let job_chat_id = channel
+        .then(|| channel_job_chat_id(records, run_id))
+        .flatten();
+    run_origin_value(reference, job_chat_id)
+}
+
+pub(super) fn run_origin_value(reference: &str, job_chat_id: Option<String>) -> Option<RunOrigin> {
     if reference.is_empty() {
         return None;
     }
     let channel = reference.strip_prefix("channel:").map(str::to_string);
-    let job_chat_id = channel
-        .as_ref()
-        .and_then(|_| channel_job_chat_id(records, run_id));
+    let job_chat_id = channel.as_ref().and(job_chat_id);
     Some(RunOrigin {
         reference: reference.to_string(),
         kind: origin_kind(reference),
@@ -152,28 +158,30 @@ fn origin_kind(reference: &str) -> Option<&'static str> {
     }
 }
 
-fn channel_job_chat_id(records: &[Json], run_id: &str) -> Option<String> {
-    records.iter().find_map(|record| {
-        if record.get("run_id").and_then(Json::as_str) != Some(run_id) {
-            return None;
-        }
-        if record.get("type").and_then(Json::as_str) == Some("channel.message") {
-            return record
-                .get("payload")?
-                .get("job_chat_id")?
-                .as_str()
-                .map(str::to_string);
-        }
-        if record.get("record_kind").and_then(Json::as_str) == Some("unmapped")
-            && record.get("source").and_then(Json::as_str) == Some("hutch:channel")
-            && record.get("reason").and_then(Json::as_str) == Some("channel message")
-        {
-            return record
-                .get("raw")?
-                .get("job_chat_id")?
-                .as_str()
-                .map(str::to_string);
-        }
-        None
-    })
+pub(super) fn channel_job_chat_id(records: &[Json], run_id: &str) -> Option<String> {
+    records
+        .iter()
+        .filter(|record| record.get("run_id").and_then(Json::as_str) == Some(run_id))
+        .find_map(channel_chat_id)
+}
+
+pub(super) fn channel_chat_id(record: &Json) -> Option<String> {
+    if record.get("type").and_then(Json::as_str) == Some("channel.message") {
+        return record
+            .get("payload")?
+            .get("job_chat_id")?
+            .as_str()
+            .map(str::to_string);
+    }
+    if record.get("record_kind").and_then(Json::as_str) == Some("unmapped")
+        && record.get("source").and_then(Json::as_str) == Some("hutch:channel")
+        && record.get("reason").and_then(Json::as_str) == Some("channel message")
+    {
+        return record
+            .get("raw")?
+            .get("job_chat_id")?
+            .as_str()
+            .map(str::to_string);
+    }
+    None
 }

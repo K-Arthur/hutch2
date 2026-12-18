@@ -52,7 +52,16 @@ pub fn resolve_choice(
 ) -> Result<PrivateChoice, ChoiceError> {
     let config = load_config(app_data)
         .map_err(|message| ChoiceError::new("private_config_unavailable", message))?;
-    let (record, model_id) = configured(&config, bot_id, model, provider)?;
+    resolve_choice_from(&config, bot_id, model, provider)
+}
+
+pub fn resolve_choice_from(
+    config: &LoadedConfig,
+    bot_id: &str,
+    model: Option<&str>,
+    provider: Option<&str>,
+) -> Result<PrivateChoice, ChoiceError> {
+    let (record, model_id) = configured(config, bot_id, model, provider)?;
     let info = &record.provider;
     Ok(PrivateChoice {
         provider_id: info.id.clone(),

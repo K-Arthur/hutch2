@@ -1,6 +1,8 @@
 //! Condenser call construction, hard request cap, reserve budget check and the
 //! one-shot send path for the separate housekeeping route.
 
+use std::sync::Arc;
+
 use crate::policy::config::PolicyFiles;
 use crate::provider::context::{
     self, CONDENSE_MAX_OUTPUT_TOKENS, CondenseBlock, CondenseInput, CondenseReply,
@@ -20,7 +22,7 @@ use super::super::record::build_cost_with_id;
 use super::{Router, RouterError};
 
 pub(super) struct HousekeepingTarget {
-    pub(super) policy: PolicyFiles,
+    pub(super) policy: Arc<PolicyFiles>,
     pub(super) route: Result<RouteDecision, String>,
     secret: Result<Option<String>, String>,
 }
@@ -33,7 +35,7 @@ impl Router {
         main_secret: Option<&str>,
         private: bool,
     ) -> HousekeepingTarget {
-        let policy = PolicyFiles::load(&self.app_data);
+        let policy = self.policy.files();
         if private {
             return HousekeepingTarget {
                 policy,

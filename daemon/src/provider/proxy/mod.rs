@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
+use crate::policy::snapshot::PolicySnapshot;
 use crate::provider::Router;
 use crate::provider::credentials::{CredentialStore, SystemCredentials};
 use crate::provider::http::{HttpTransport, SystemHttp};
@@ -70,6 +71,27 @@ impl ProxyServer {
         attribution: Arc<ProxyAttribution>,
         port: Option<u16>,
     ) -> Result<Self, String> {
+        let policy = PolicySnapshot::load(&app_data);
+        Self::start_with_policy(
+            app_data,
+            store,
+            transport,
+            credentials,
+            attribution,
+            port,
+            policy,
+        )
+    }
+
+    pub(crate) fn start_with_policy(
+        app_data: PathBuf,
+        store: Arc<Store>,
+        transport: Arc<dyn HttpTransport>,
+        credentials: Arc<dyn CredentialStore>,
+        attribution: Arc<ProxyAttribution>,
+        port: Option<u16>,
+        policy: Arc<PolicySnapshot>,
+    ) -> Result<Self, String> {
         let listener = TcpListener::bind(("127.0.0.1", port.unwrap_or(0)))
             .map_err(|error| format!("cannot bind loopback listener: {error}"))?;
         let addr = listener
@@ -81,7 +103,13 @@ impl ProxyServer {
                 addr.ip()
             ));
         }
-        let router = Arc::new(Router::new(app_data, store, transport, credentials));
+        let router = Arc::new(Router::with_policy(
+            app_data,
+            store,
+            transport,
+            credentials,
+            policy,
+        ));
         let stop = Arc::new(AtomicBool::new(false));
         let handle = server::spawn(listener, router, attribution, Arc::clone(&stop));
         Ok(Self {

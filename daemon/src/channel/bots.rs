@@ -54,7 +54,11 @@ fn list(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), String>
         Ok(path) => path,
         Err(problem) => return fail(stream, 502, problem),
     };
-    match bots::list_views(&app_data) {
+    let router = match state.config_cache.router(&app_data) {
+        Ok(router) => router,
+        Err(error) => return fail(stream, 502, Problem::new("bot_config_unavailable", error)),
+    };
+    match bots::list_views_cached(&app_data, router.as_deref()) {
         Ok(views) => send(stream, 200, &Json::Array(views)),
         Err(error) => fail(stream, 502, Problem::new("bot_config_unavailable", error)),
     }
@@ -65,7 +69,11 @@ fn get(state: &Arc<ChannelState>, bot_id: &str, stream: &mut TcpStream) -> Resul
         Ok(path) => path,
         Err(problem) => return fail(stream, 502, problem),
     };
-    match bots::get_view(&app_data, bot_id) {
+    let router = match state.config_cache.router(&app_data) {
+        Ok(router) => router,
+        Err(error) => return fail(stream, 502, Problem::new("bot_config_unavailable", error)),
+    };
+    match bots::get_view_cached(&app_data, bot_id, router.as_deref()) {
         Ok(view) => send(stream, 200, &view),
         Err(error) => fail(
             stream,

@@ -87,11 +87,11 @@ impl Router {
     fn checker_config(
         &self,
         choice: &IntentCheckerChoice,
-    ) -> Result<store_config::LoadedConfig, IntentCheckOutcome> {
-        store_config::load_config(&self.app_data).map_err(|error| {
+    ) -> Result<std::sync::Arc<store_config::LoadedConfig>, IntentCheckOutcome> {
+        self.load().map_err(|error| {
             unavailable(
                 true,
-                format!("intent checker configuration: {error}"),
+                format!("intent checker configuration: {}", error.message),
                 Some(choice.provider.clone()),
                 Some(choice.model.clone()),
             )
@@ -169,8 +169,19 @@ impl Router {
 
     fn checker_choice(&self) -> Result<IntentCheckerChoice, IntentCheckOutcome> {
         let exists = store_config::router_path(&self.app_data).exists();
-        let router = match store_config::load_router_config(&self.app_data) {
-            Ok(router) => router,
+        let router = match self.config_cache.router(&self.app_data) {
+            Ok(Some(router)) => router,
+            Ok(None) => {
+                return Err(unavailable(
+                    exists,
+                    format!(
+                        "intent checker configuration unavailable: cannot read {}",
+                        store_config::router_path(&self.app_data).display()
+                    ),
+                    None,
+                    None,
+                ));
+            }
             Err(error) => {
                 return Err(unavailable(
                     exists,
@@ -180,7 +191,7 @@ impl Router {
                 ));
             }
         };
-        router.intent_checker.ok_or_else(|| {
+        router.intent_checker.clone().ok_or_else(|| {
             unavailable(
                 false,
                 "intent_checker is not configured in router.json".to_string(),

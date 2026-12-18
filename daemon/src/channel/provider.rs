@@ -1,7 +1,7 @@
 use std::net::TcpStream;
 use std::sync::Arc;
 
-use crate::provider::{key_limits_json, load_providers};
+use crate::provider::key_limits_json;
 
 use super::problem::Problem;
 use super::{ChannelState, http, routes};
@@ -62,7 +62,7 @@ pub(super) fn route(
         );
         return Ok(());
     };
-    match load_providers(app_data) {
+    match state.config_cache.providers(app_data) {
         Ok(providers) => {
             routes::respond(stream, 200, &key_limits_json(&providers));
             Ok(())

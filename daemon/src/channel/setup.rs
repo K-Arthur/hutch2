@@ -205,6 +205,7 @@ fn set_workspace(
     };
     match setup::workspace::set_workspace(&state.app_data, path) {
         Ok(outcome) => {
+            routes::supervisor(state)?.reload_policy();
             respond(stream, 200, &outcome.to_json());
             Ok(())
         }
