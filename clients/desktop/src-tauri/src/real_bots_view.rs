@@ -153,7 +153,7 @@ fn standing_rules_for(client: Option<&DaemonClient>, bot_id: &str) -> Vec<Value>
     let Some(client) = client else {
         return Vec::new();
     };
-    let Ok(Value::Array(rules)) = client.get("/v1/standing-rules", TIMEOUT) else {
+    let Ok(Value::Array(rules)) = client.get_cached("/v1/standing-rules", TIMEOUT) else {
         return Vec::new();
     };
     let _ = bot_id;

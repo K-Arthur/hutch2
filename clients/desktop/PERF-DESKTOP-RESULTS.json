@@ -1,0 +1,1830 @@
+{
+  "generated_at": "2026-12-18T15:02:46-0700",
+  "census": {
+    "sizes": {
+      "1000": {
+        "tasks": {
+          "runs": [
+            {
+              "spawn": 1797631272709,
+              "setup": 1797631272939,
+              "at": 1797631273605,
+              "received": 1797631273607,
+              "spawn_to_setup_ms": 230,
+              "spawn_to_first_frame_ms": 896,
+              "setup_to_first_frame_ms": 666,
+              "ipc_ms": 2,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.959,
+                  "p95": 28.786,
+                  "min": 0.541,
+                  "max": 28.786,
+                  "n": 8
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631274933,
+              "setup": 1797631275149,
+              "at": 1797631275904,
+              "received": 1797631275906,
+              "spawn_to_setup_ms": 216,
+              "spawn_to_first_frame_ms": 971,
+              "setup_to_first_frame_ms": 755,
+              "ipc_ms": 2,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 19.03,
+                  "p95": 25.965,
+                  "min": 5.859,
+                  "max": 25.965,
+                  "n": 8
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631277253,
+              "setup": 1797631277542,
+              "at": 1797631278099,
+              "received": 1797631278100,
+              "spawn_to_setup_ms": 289,
+              "spawn_to_first_frame_ms": 846,
+              "setup_to_first_frame_ms": 557,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.709,
+                  "p95": 26.333,
+                  "min": 8.264,
+                  "max": 26.333,
+                  "n": 8
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 230,
+                "p95": 289,
+                "min": 216,
+                "max": 289,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 896,
+                "p95": 971,
+                "min": 846,
+                "max": 971,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 666,
+                "p95": 755,
+                "min": 557,
+                "max": 755,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 2,
+                "p95": 2,
+                "min": 1,
+                "max": 2,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 8,
+              "p95": 8,
+              "min": 8,
+              "max": 8,
+              "n": 3
+            }
+          }
+        },
+        "activity": {
+          "runs": [
+            {
+              "spawn": 1797631279471,
+              "setup": 1797631279689,
+              "at": 1797631280225,
+              "received": 1797631280226,
+              "spawn_to_setup_ms": 218,
+              "spawn_to_first_frame_ms": 754,
+              "setup_to_first_frame_ms": 536,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 23.336,
+                  "p95": 29.702,
+                  "min": 13.304,
+                  "max": 29.702,
+                  "n": 8
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631281590,
+              "setup": 1797631281808,
+              "at": 1797631282336,
+              "received": 1797631282338,
+              "spawn_to_setup_ms": 218,
+              "spawn_to_first_frame_ms": 746,
+              "setup_to_first_frame_ms": 528,
+              "ipc_ms": 2,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.523,
+                  "p95": 28.294,
+                  "min": 5.542,
+                  "max": 28.294,
+                  "n": 8
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631283708,
+              "setup": 1797631283918,
+              "at": 1797631284459,
+              "received": 1797631284460,
+              "spawn_to_setup_ms": 210,
+              "spawn_to_first_frame_ms": 751,
+              "setup_to_first_frame_ms": 541,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 20.471,
+                  "p95": 25.478,
+                  "min": 5.01,
+                  "max": 25.478,
+                  "n": 8
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 218,
+                "p95": 218,
+                "min": 210,
+                "max": 218,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 751,
+                "p95": 754,
+                "min": 746,
+                "max": 754,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 536,
+                "p95": 541,
+                "min": 528,
+                "max": 541,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 1,
+                "p95": 2,
+                "min": 1,
+                "max": 2,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 8,
+              "p95": 8,
+              "min": 8,
+              "max": 8,
+              "n": 3
+            }
+          }
+        },
+        "chat": {
+          "runs": [
+            {
+              "spawn": 1797631285826,
+              "setup": 1797631286059,
+              "at": 1797631286658,
+              "received": 1797631286667,
+              "spawn_to_setup_ms": 233,
+              "spawn_to_first_frame_ms": 832,
+              "setup_to_first_frame_ms": 599,
+              "ipc_ms": 9,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.747,
+                  "p95": 25.005,
+                  "min": 2.747,
+                  "max": 25.005,
+                  "n": 9
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631287995,
+              "setup": 1797631288235,
+              "at": 1797631288783,
+              "received": 1797631288789,
+              "spawn_to_setup_ms": 240,
+              "spawn_to_first_frame_ms": 788,
+              "setup_to_first_frame_ms": 548,
+              "ipc_ms": 6,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 21.718,
+                  "p95": 26.055,
+                  "min": 2.91,
+                  "max": 26.055,
+                  "n": 9
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631290163,
+              "setup": 1797631290404,
+              "at": 1797631291023,
+              "received": 1797631291025,
+              "spawn_to_setup_ms": 241,
+              "spawn_to_first_frame_ms": 860,
+              "setup_to_first_frame_ms": 619,
+              "ipc_ms": 2,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 23.634,
+                  "p95": 25.353,
+                  "min": 1.79,
+                  "max": 25.353,
+                  "n": 9
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 240,
+                "p95": 241,
+                "min": 233,
+                "max": 241,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 832,
+                "p95": 860,
+                "min": 788,
+                "max": 860,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 599,
+                "p95": 619,
+                "min": 548,
+                "max": 619,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 6,
+                "p95": 9,
+                "min": 2,
+                "max": 9,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 9,
+              "p95": 9,
+              "min": 9,
+              "max": 9,
+              "n": 3
+            }
+          }
+        },
+        "approvals": {
+          "runs": [
+            {
+              "spawn": 1797631292381,
+              "setup": 1797631292622,
+              "at": 1797631293206,
+              "received": 1797631293210,
+              "spawn_to_setup_ms": 241,
+              "spawn_to_first_frame_ms": 825,
+              "setup_to_first_frame_ms": 584,
+              "ipc_ms": 4,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 24.151,
+                  "p95": 25.274,
+                  "min": 17.168,
+                  "max": 25.274,
+                  "n": 9
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631294549,
+              "setup": 1797631294796,
+              "at": 1797631295346,
+              "received": 1797631295351,
+              "spawn_to_setup_ms": 247,
+              "spawn_to_first_frame_ms": 797,
+              "setup_to_first_frame_ms": 550,
+              "ipc_ms": 5,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 23.902,
+                  "p95": 25.219,
+                  "min": 3.239,
+                  "max": 25.219,
+                  "n": 9
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631296716,
+              "setup": 1797631296933,
+              "at": 1797631297486,
+              "received": 1797631297491,
+              "spawn_to_setup_ms": 217,
+              "spawn_to_first_frame_ms": 770,
+              "setup_to_first_frame_ms": 553,
+              "ipc_ms": 5,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 23.647,
+                  "p95": 25.315,
+                  "min": 1.266,
+                  "max": 25.315,
+                  "n": 9
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 241,
+                "p95": 247,
+                "min": 217,
+                "max": 247,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 797,
+                "p95": 825,
+                "min": 770,
+                "max": 825,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 553,
+                "p95": 584,
+                "min": 550,
+                "max": 584,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 5,
+                "p95": 5,
+                "min": 4,
+                "max": 5,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 9,
+              "p95": 9,
+              "min": 9,
+              "max": 9,
+              "n": 3
+            }
+          }
+        }
+      },
+      "2000": {
+        "tasks": {
+          "runs": [
+            {
+              "spawn": 1797631301178,
+              "setup": 1797631301402,
+              "at": 1797631301973,
+              "received": 1797631301974,
+              "spawn_to_setup_ms": 224,
+              "spawn_to_first_frame_ms": 795,
+              "setup_to_first_frame_ms": 571,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 21.073,
+                  "p95": 28.78,
+                  "min": 3.508,
+                  "max": 28.78,
+                  "n": 8
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631303345,
+              "setup": 1797631303563,
+              "at": 1797631304134,
+              "received": 1797631304135,
+              "spawn_to_setup_ms": 218,
+              "spawn_to_first_frame_ms": 789,
+              "setup_to_first_frame_ms": 571,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 21.514,
+                  "p95": 25.749,
+                  "min": 10.94,
+                  "max": 25.749,
+                  "n": 8
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631305463,
+              "setup": 1797631305687,
+              "at": 1797631306237,
+              "received": 1797631306238,
+              "spawn_to_setup_ms": 224,
+              "spawn_to_first_frame_ms": 774,
+              "setup_to_first_frame_ms": 550,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 19.816,
+                  "p95": 25.768,
+                  "min": 3.204,
+                  "max": 25.768,
+                  "n": 8
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 224,
+                "p95": 224,
+                "min": 218,
+                "max": 224,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 789,
+                "p95": 795,
+                "min": 774,
+                "max": 795,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 571,
+                "p95": 571,
+                "min": 550,
+                "max": 571,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 1,
+                "p95": 1,
+                "min": 1,
+                "max": 1,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 8,
+              "p95": 8,
+              "min": 8,
+              "max": 8,
+              "n": 3
+            }
+          }
+        },
+        "activity": {
+          "runs": [
+            {
+              "spawn": 1797631307581,
+              "setup": 1797631307820,
+              "at": 1797631308345,
+              "received": 1797631308347,
+              "spawn_to_setup_ms": 239,
+              "spawn_to_first_frame_ms": 764,
+              "setup_to_first_frame_ms": 525,
+              "ipc_ms": 2,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 20.991,
+                  "p95": 26.143,
+                  "min": 1.934,
+                  "max": 26.143,
+                  "n": 8
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631309701,
+              "setup": 1797631309935,
+              "at": 1797631310508,
+              "received": 1797631310509,
+              "spawn_to_setup_ms": 234,
+              "spawn_to_first_frame_ms": 807,
+              "setup_to_first_frame_ms": 573,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.797,
+                  "p95": 26.497,
+                  "min": 13.105,
+                  "max": 26.497,
+                  "n": 8
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631311870,
+              "setup": 1797631312125,
+              "at": 1797631312697,
+              "received": 1797631312698,
+              "spawn_to_setup_ms": 255,
+              "spawn_to_first_frame_ms": 827,
+              "setup_to_first_frame_ms": 572,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.117,
+                  "p95": 25.434,
+                  "min": 7.549,
+                  "max": 25.434,
+                  "n": 8
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 239,
+                "p95": 255,
+                "min": 234,
+                "max": 255,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 807,
+                "p95": 827,
+                "min": 764,
+                "max": 827,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 572,
+                "p95": 573,
+                "min": 525,
+                "max": 573,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 1,
+                "p95": 2,
+                "min": 1,
+                "max": 2,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 8,
+              "p95": 8,
+              "min": 8,
+              "max": 8,
+              "n": 3
+            }
+          }
+        },
+        "chat": {
+          "runs": [
+            {
+              "spawn": 1797631314039,
+              "setup": 1797631314281,
+              "at": 1797631314914,
+              "received": 1797631314918,
+              "spawn_to_setup_ms": 242,
+              "spawn_to_first_frame_ms": 875,
+              "setup_to_first_frame_ms": 633,
+              "ipc_ms": 4,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.848,
+                  "p95": 26.444,
+                  "min": 9.994,
+                  "max": 26.444,
+                  "n": 9
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631316257,
+              "setup": 1797631316498,
+              "at": 1797631317129,
+              "received": 1797631317134,
+              "spawn_to_setup_ms": 241,
+              "spawn_to_first_frame_ms": 872,
+              "setup_to_first_frame_ms": 631,
+              "ipc_ms": 5,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.223,
+                  "p95": 26.028,
+                  "min": 8.305,
+                  "max": 26.028,
+                  "n": 9
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631318477,
+              "setup": 1797631318786,
+              "at": 1797631319413,
+              "received": 1797631319414,
+              "spawn_to_setup_ms": 309,
+              "spawn_to_first_frame_ms": 936,
+              "setup_to_first_frame_ms": 627,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 21.654,
+                  "p95": 25.54,
+                  "min": 10.849,
+                  "max": 25.54,
+                  "n": 9
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 242,
+                "p95": 309,
+                "min": 241,
+                "max": 309,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 875,
+                "p95": 936,
+                "min": 872,
+                "max": 936,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 631,
+                "p95": 633,
+                "min": 627,
+                "max": 633,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 4,
+                "p95": 5,
+                "min": 1,
+                "max": 5,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 9,
+              "p95": 9,
+              "min": 9,
+              "max": 9,
+              "n": 3
+            }
+          }
+        },
+        "approvals": {
+          "runs": [
+            {
+              "spawn": 1797631320746,
+              "setup": 1797631320995,
+              "at": 1797631321580,
+              "received": 1797631321581,
+              "spawn_to_setup_ms": 249,
+              "spawn_to_first_frame_ms": 834,
+              "setup_to_first_frame_ms": 585,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 20.583,
+                  "p95": 25.759,
+                  "min": 1.598,
+                  "max": 25.759,
+                  "n": 9
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631322914,
+              "setup": 1797631323149,
+              "at": 1797631323722,
+              "received": 1797631323725,
+              "spawn_to_setup_ms": 235,
+              "spawn_to_first_frame_ms": 808,
+              "setup_to_first_frame_ms": 573,
+              "ipc_ms": 3,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 23.107,
+                  "p95": 25.936,
+                  "min": 16.664,
+                  "max": 25.936,
+                  "n": 9
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631325083,
+              "setup": 1797631325314,
+              "at": 1797631325907,
+              "received": 1797631325908,
+              "spawn_to_setup_ms": 231,
+              "spawn_to_first_frame_ms": 824,
+              "setup_to_first_frame_ms": 593,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 22.984,
+                  "p95": 25.739,
+                  "min": 10.977,
+                  "max": 25.739,
+                  "n": 9
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 235,
+                "p95": 249,
+                "min": 231,
+                "max": 249,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 824,
+                "p95": 834,
+                "min": 808,
+                "max": 834,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 585,
+                "p95": 593,
+                "min": 573,
+                "max": 593,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 1,
+                "p95": 3,
+                "min": 1,
+                "max": 3,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 9,
+              "p95": 9,
+              "min": 9,
+              "max": 9,
+              "n": 3
+            }
+          }
+        }
+      },
+      "4000": {
+        "tasks": {
+          "runs": [
+            {
+              "spawn": 1797631329720,
+              "setup": 1797631330010,
+              "at": 1797631330625,
+              "received": 1797631330626,
+              "spawn_to_setup_ms": 290,
+              "spawn_to_first_frame_ms": 905,
+              "setup_to_first_frame_ms": 615,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 24.01,
+                  "p95": 33.305,
+                  "min": 3.776,
+                  "max": 33.305,
+                  "n": 8
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631331988,
+              "setup": 1797631332268,
+              "at": 1797631332833,
+              "received": 1797631332834,
+              "spawn_to_setup_ms": 280,
+              "spawn_to_first_frame_ms": 845,
+              "setup_to_first_frame_ms": 565,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 19.388,
+                  "p95": 27.412,
+                  "min": 2.705,
+                  "max": 27.412,
+                  "n": 8
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631334206,
+              "setup": 1797631334471,
+              "at": 1797631335054,
+              "received": 1797631335055,
+              "spawn_to_setup_ms": 265,
+              "spawn_to_first_frame_ms": 848,
+              "setup_to_first_frame_ms": 583,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 21.944,
+                  "p95": 27.099,
+                  "min": 11.243,
+                  "max": 27.099,
+                  "n": 8
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 280,
+                "p95": 290,
+                "min": 265,
+                "max": 290,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 848,
+                "p95": 905,
+                "min": 845,
+                "max": 905,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 583,
+                "p95": 615,
+                "min": 565,
+                "max": 615,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 1,
+                "p95": 1,
+                "min": 1,
+                "max": 1,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 8,
+              "p95": 8,
+              "min": 8,
+              "max": 8,
+              "n": 3
+            }
+          }
+        },
+        "activity": {
+          "runs": [
+            {
+              "spawn": 1797631336424,
+              "setup": 1797631336701,
+              "at": 1797631337278,
+              "received": 1797631337278,
+              "spawn_to_setup_ms": 277,
+              "spawn_to_first_frame_ms": 854,
+              "setup_to_first_frame_ms": 577,
+              "ipc_ms": 0,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 19.895,
+                  "p95": 36.458,
+                  "min": 14.663,
+                  "max": 36.458,
+                  "n": 8
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631338642,
+              "setup": 1797631338870,
+              "at": 1797631339458,
+              "received": 1797631339458,
+              "spawn_to_setup_ms": 228,
+              "spawn_to_first_frame_ms": 816,
+              "setup_to_first_frame_ms": 588,
+              "ipc_ms": 0,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 19.177,
+                  "p95": 42.635,
+                  "min": 4.646,
+                  "max": 42.635,
+                  "n": 8
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631340811,
+              "setup": 1797631341034,
+              "at": 1797631341668,
+              "received": 1797631341670,
+              "spawn_to_setup_ms": 223,
+              "spawn_to_first_frame_ms": 857,
+              "setup_to_first_frame_ms": 634,
+              "ipc_ms": 2,
+              "census": {
+                "total_requests": 8,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 7,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 24.06,
+                  "p95": 36.121,
+                  "min": 10.753,
+                  "max": 36.121,
+                  "n": 8
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 228,
+                "p95": 277,
+                "min": 223,
+                "max": 277,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 854,
+                "p95": 857,
+                "min": 816,
+                "max": 857,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 588,
+                "p95": 634,
+                "min": 577,
+                "max": 634,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 0,
+                "p95": 2,
+                "min": 0,
+                "max": 2,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 8,
+              "p95": 8,
+              "min": 8,
+              "max": 8,
+              "n": 3
+            }
+          }
+        },
+        "chat": {
+          "runs": [
+            {
+              "spawn": 1797631343031,
+              "setup": 1797631343273,
+              "at": 1797631343905,
+              "received": 1797631343906,
+              "spawn_to_setup_ms": 242,
+              "spawn_to_first_frame_ms": 874,
+              "setup_to_first_frame_ms": 632,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 22.578,
+                  "p95": 39.279,
+                  "min": 16.803,
+                  "max": 39.279,
+                  "n": 9
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631345251,
+              "setup": 1797631345495,
+              "at": 1797631346073,
+              "received": 1797631346080,
+              "spawn_to_setup_ms": 244,
+              "spawn_to_first_frame_ms": 822,
+              "setup_to_first_frame_ms": 578,
+              "ipc_ms": 7,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 19.447,
+                  "p95": 31.953,
+                  "min": 1.159,
+                  "max": 31.953,
+                  "n": 9
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631347419,
+              "setup": 1797631347654,
+              "at": 1797631348226,
+              "received": 1797631348232,
+              "spawn_to_setup_ms": 235,
+              "spawn_to_first_frame_ms": 807,
+              "setup_to_first_frame_ms": 572,
+              "ipc_ms": 6,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/brief": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/policy/caps": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1
+                },
+                "statuses": {
+                  "200": 8,
+                  "404": 1
+                },
+                "request_ms": {
+                  "median": 18.805,
+                  "p95": 27.297,
+                  "min": 1.426,
+                  "max": 27.297,
+                  "n": 9
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 242,
+                "p95": 244,
+                "min": 235,
+                "max": 244,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 822,
+                "p95": 874,
+                "min": 807,
+                "max": 874,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 578,
+                "p95": 632,
+                "min": 572,
+                "max": 632,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 6,
+                "p95": 7,
+                "min": 1,
+                "max": 7,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 9,
+              "p95": 9,
+              "min": 9,
+              "max": 9,
+              "n": 3
+            }
+          }
+        },
+        "approvals": {
+          "runs": [
+            {
+              "spawn": 1797631349588,
+              "setup": 1797631349805,
+              "at": 1797631350476,
+              "received": 1797631350477,
+              "spawn_to_setup_ms": 217,
+              "spawn_to_first_frame_ms": 888,
+              "setup_to_first_frame_ms": 671,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 22.397,
+                  "p95": 26.391,
+                  "min": 14.687,
+                  "max": 26.391,
+                  "n": 9
+                }
+              },
+              "label": "warm-1"
+            },
+            {
+              "spawn": 1797631351806,
+              "setup": 1797631352042,
+              "at": 1797631352661,
+              "received": 1797631352662,
+              "spawn_to_setup_ms": 236,
+              "spawn_to_first_frame_ms": 855,
+              "setup_to_first_frame_ms": 619,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 21.475,
+                  "p95": 26.925,
+                  "min": 5.142,
+                  "max": 26.925,
+                  "n": 9
+                }
+              },
+              "label": "warm-2"
+            },
+            {
+              "spawn": 1797631354024,
+              "setup": 1797631354260,
+              "at": 1797631354913,
+              "received": 1797631354914,
+              "spawn_to_setup_ms": 236,
+              "spawn_to_first_frame_ms": 889,
+              "setup_to_first_frame_ms": 653,
+              "ipc_ms": 1,
+              "census": {
+                "total_requests": 9,
+                "by_request": {
+                  "GET /v1/approvals": 1,
+                  "GET /v1/approvals?state=pending": 1,
+                  "GET /v1/bots": 1,
+                  "GET /v1/daemon/status": 1,
+                  "GET /v1/runs/{id}/detail": 1,
+                  "GET /v1/runs/{id}/events?after=0": 1,
+                  "GET /v1/runs?limit=100": 1,
+                  "GET /v1/runs?limit=200": 1,
+                  "GET /v1/standing-rules": 1
+                },
+                "statuses": {
+                  "200": 9
+                },
+                "request_ms": {
+                  "median": 19.504,
+                  "p95": 26.695,
+                  "min": 4.902,
+                  "max": 26.695,
+                  "n": 9
+                }
+              },
+              "label": "warm-3"
+            }
+          ],
+          "summary": {
+            "clocks": {
+              "spawn_to_setup_ms": {
+                "median": 236,
+                "p95": 236,
+                "min": 217,
+                "max": 236,
+                "n": 3
+              },
+              "spawn_to_first_frame_ms": {
+                "median": 888,
+                "p95": 889,
+                "min": 855,
+                "max": 889,
+                "n": 3
+              },
+              "setup_to_first_frame_ms": {
+                "median": 653,
+                "p95": 671,
+                "min": 619,
+                "max": 671,
+                "n": 3
+              },
+              "ipc_ms": {
+                "median": 1,
+                "p95": 1,
+                "min": 1,
+                "max": 1,
+                "n": 3
+              }
+            },
+            "request_count": {
+              "median": 9,
+              "p95": 9,
+              "min": 9,
+              "max": 9,
+              "n": 3
+            }
+          }
+        }
+      }
+    },
+    "budget_ms": 1000.0,
+    "warmups": 1,
+    "warm_runs": 3
+  },
+  "idle": {
+    "records": 4000,
+    "seconds": 300.0,
+    "settle_seconds": 2.0,
+    "total_requests": 11,
+    "by_request": {
+      "GET /v1/approvals?state=pending": 3,
+      "GET /v1/daemon/status": 5,
+      "GET /v1/runs?limit=200": 3
+    },
+    "request_ms": {
+      "median": 19.568,
+      "p95": 24.723,
+      "min": 8.608,
+      "max": 24.723,
+      "n": 11
+    },
+    "state_change": {
+      "run_id": "run-00199",
+      "changed_at_ms": 1797631399741.181,
+      "presence_updated_after_ms": 56.819,
+      "latest_state": "run-00199:completed"
+    },
+    "state_change_log": [
+      "1797631367171 presence change available=true runs=200 approvals=1 latest=run-00199:waiting_approval",
+      "1797631399798 presence change available=true runs=200 approvals=0 latest=run-00199:completed",
+      "1797631399845 presence change available=true runs=200 approvals=0 latest=run-00199:completed"
+    ]
+  }
+}

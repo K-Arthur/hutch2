@@ -196,7 +196,7 @@ pub fn get_chat(
         ));
     }
     if let Some(client) = client
-        && let Ok(detail) = client.get(&format!("/v1/runs/{chat_id}/detail"), TIMEOUT)
+        && let Ok(detail) = client.get_cached(&format!("/v1/runs/{chat_id}/detail"), TIMEOUT)
         && !is_private_run(detail.get("run").unwrap_or(&Value::Null))
     {
         return Ok(real_chats_views::chat_from_run_detail(
@@ -316,7 +316,7 @@ pub fn fetch_runs(client: Option<&DaemonClient>) -> Vec<Value> {
         return Vec::new();
     };
     client
-        .get("/v1/runs?limit=100", TIMEOUT)
+        .get_cached("/v1/runs?limit=100", TIMEOUT)
         .ok()
         .and_then(|val| val.as_array().cloned())
         .unwrap_or_default()

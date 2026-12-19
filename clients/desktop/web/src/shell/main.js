@@ -250,7 +250,14 @@ function sendFirstFrame() {
   firstFrameSent = true;
   window.requestAnimationFrame(() =>
     window.requestAnimationFrame(() => {
-      api.firstFrame(performance.timeOrigin + performance.now()).catch(() => {});
+      api
+        .firstFrame(performance.timeOrigin + performance.now())
+        .catch(() => {})
+        .then(() => {
+          if (!state.spend && state.route.name !== "spend") {
+            window.setTimeout(() => loadSpendSummary(), 0);
+          }
+        });
     }),
   );
 }
@@ -366,9 +373,6 @@ async function boot() {
     .catch((error) => showError(error));
   onPresenceChange(updatePresenceView);
   sendFirstFrame();
-  if (!state.spend && state.route.name !== "spend") {
-    window.setTimeout(() => loadSpendSummary(), 0);
-  }
   window.addEventListener("hashchange", onHashChange);
   try {
     const mode = await api.selftestMode();

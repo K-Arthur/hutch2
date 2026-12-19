@@ -14,7 +14,7 @@ struct Decision {
     standing_rule_id: Option<String>,
 }
 
-pub fn compute(details: &[Value], rules: Option<&Value>, now: i64) -> Value {
+pub fn compute(approvals: &[Value], rules: Option<&Value>, now: i64) -> Value {
     let Some(rule_list) = rules.and_then(Value::as_array) else {
         return json!({
             "available": false,
@@ -25,8 +25,8 @@ pub fn compute(details: &[Value], rules: Option<&Value>, now: i64) -> Value {
         });
     };
     let mut decisions: HashMap<String, Decision> = HashMap::new();
-    for detail in details {
-        collect_decisions(detail, &mut decisions);
+    for approval in approvals {
+        collect_decision(approval, &mut decisions);
     }
     let cutoff = now - WINDOW_SECONDS;
     let mut approved = 0u64;
@@ -62,26 +62,26 @@ pub fn compute(details: &[Value], rules: Option<&Value>, now: i64) -> Value {
     })
 }
 
-fn collect_decisions(detail: &Value, decisions: &mut HashMap<String, Decision>) {
-    for event in records::events(detail) {
-        if event.get("type").and_then(Value::as_str) != Some("approval.decided") {
-            continue;
-        }
-        let Some(payload) = event.get("payload") else {
-            continue;
-        };
-        let Some(approval_id) = payload.get("approval_id").and_then(Value::as_str) else {
-            continue;
-        };
-        decisions.insert(
-            approval_id.to_string(),
-            Decision {
-                decision: records::text_or(payload, "decision"),
-                decided_at: records::text_or(payload, "decided_at"),
-                standing_rule_id: records::text(payload, "standing_rule_id"),
-            },
-        );
+fn collect_decision(approval: &Value, decisions: &mut HashMap<String, Decision>) {
+    let Some(approval_id) = approval.get("id").and_then(Value::as_str) else {
+        return;
+    };
+    let decision = records::text_or(approval, "decision");
+    if decision.is_empty() {
+        return;
     }
+    let decided_at = records::text_or(approval, "decided_at");
+    if decided_at.is_empty() {
+        return;
+    }
+    decisions.insert(
+        approval_id.to_string(),
+        Decision {
+            decision,
+            decided_at,
+            standing_rule_id: records::text(approval, "standing_rule_id"),
+        },
+    );
 }
 
 fn rule_is_revoked(rules: &[Value], rule_id: &str) -> bool {
@@ -122,4 +122,44 @@ fn label_for(approved: u64, undone: u64) -> (Value, String, Value) {
         format!("{undone} of {approved} approved decisions later undone ({text})"),
         note,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn regret_reads_decisions_from_the_approval_list_records() {
+        let now = records::parse_rfc3339_secs("2026-12-18T12:00:00Z").expect("time");
+        let approvals = vec![
+            json!({
+                "id": "a1",
+                "state": "approved",
+                "decision": "approve_class",
+                "decided_at": "2026-12-17T10:00:00Z",
+                "standing_rule_id": "rule-1"
+            }),
+            json!({
+                "id": "a2",
+                "state": "approved",
+                "decision": "approve_once",
+                "decided_at": "2026-12-17T11:00:00Z",
+                "standing_rule_id": null
+            }),
+            json!({
+                "id": "a3",
+                "state": "expired",
+                "decision": null,
+                "decided_at": null,
+                "standing_rule_id": null
+            }),
+        ];
+        let rules = json!([{ "id": "rule-1", "state": "revoked" }]);
+        let regret = compute(&approvals, Some(&rules), now);
+        assert_eq!(regret["available"], true);
+        assert_eq!(regret["approved_decisions"], 2);
+        assert_eq!(regret["undone"], 1);
+        assert!(regret["label"].as_str().unwrap().contains("1 of 2"));
+    }
 }

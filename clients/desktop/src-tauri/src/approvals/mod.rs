@@ -1,5 +1,6 @@
 mod batching;
 mod card;
+mod compact;
 mod consequence;
 mod cost;
 mod private_approval_card;
@@ -27,7 +28,12 @@ pub(crate) fn private_card(approval: &Value, detail: Option<&Value>) -> Value {
 }
 
 #[tauri::command]
-pub fn approvals_view(practice: Option<bool>, state: State<'_, AppState>) -> Result<Value, String> {
+pub fn approvals_view(
+    practice: Option<bool>,
+    scope: Option<String>,
+    focus: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
     if practice.unwrap_or(false) {
         let slot = state
             .practice
@@ -36,7 +42,12 @@ pub fn approvals_view(practice: Option<bool>, state: State<'_, AppState>) -> Res
         let session = slot
             .as_ref()
             .ok_or_else(|| "There is no active practice approval.".to_string())?;
-        let mut view = view::build_view(session.client(), session.app_data())?;
+        let mut view = view::build_view(
+            session.client(),
+            session.app_data(),
+            scope.as_deref(),
+            focus.as_deref(),
+        )?;
         if let Some(map) = view.as_object_mut() {
             map.insert("practice".to_string(), json!(true));
             map.insert("source".to_string(), json!("practice_store"));
@@ -44,7 +55,7 @@ pub fn approvals_view(practice: Option<bool>, state: State<'_, AppState>) -> Res
         return Ok(view);
     }
     let client = client_wait(&state, Duration::from_secs(2))?;
-    view::build_view(&client, &state.app_data)
+    view::build_view(&client, &state.app_data, scope.as_deref(), focus.as_deref())
 }
 
 #[tauri::command]

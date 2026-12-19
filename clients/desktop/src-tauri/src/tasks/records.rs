@@ -76,6 +76,77 @@ fn channel_fields(detail: &Value) -> Option<TaskFields> {
     })
 }
 
+/// Derives task fields from a `GET /v1/runs` list item's `origin` summary
+/// instead of fetching each run's full detail. Returns `None` for ordinary
+/// chat runs, so the chat list only loads details for runs it groups as tasks.
+pub fn task_fields_from_run(run: &Value, bots: &BTreeMap<String, Value>) -> Option<TaskFields> {
+    let origin = run.get("origin")?;
+    let reference = origin.get("ref").and_then(Value::as_str)?;
+    if let Some(channel) = reference.strip_prefix("channel:") {
+        return channel_run_fields(run, origin, channel);
+    }
+    let (origin_name, bot, suffix) = reference_fields(reference)?;
+    let prompt = run
+        .get("prompt")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let title = bot_title(&bot, bots).unwrap_or_else(|| truncate(&prompt, 64));
+    let message = if prompt.trim().is_empty() {
+        title.clone()
+    } else {
+        prompt
+    };
+    Some(TaskFields {
+        id: format!("task-{origin_name}-{suffix}"),
+        origin: origin_name.to_string(),
+        channel: origin_name.to_string(),
+        title,
+        message,
+        bot_id: bot,
+    })
+}
+
+fn reference_fields(reference: &str) -> Option<(&'static str, String, String)> {
+    if let Some(bot) = reference.strip_prefix("schedule:") {
+        return Some(("schedule", bot.to_string(), sanitize(bot)));
+    }
+    if let Some(rest) = reference.strip_prefix("trigger:") {
+        return Some((
+            "trigger",
+            rest.split(':').next().unwrap_or("hutch").to_string(),
+            sanitize(rest),
+        ));
+    }
+    None
+}
+
+fn channel_run_fields(run: &Value, origin: &Value, channel: &str) -> Option<TaskFields> {
+    let job_id = origin
+        .get("job_chat_id")
+        .and_then(Value::as_str)?
+        .to_string();
+    if job_id.is_empty() {
+        return None;
+    }
+    let prompt = run.get("prompt").and_then(Value::as_str).unwrap_or("");
+    let message = prompt.to_string();
+    let bot_id = run
+        .get("bot_id")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("hutch")
+        .to_string();
+    Some(TaskFields {
+        id: job_id,
+        origin: "channel".to_string(),
+        channel: channel.to_string(),
+        title: truncate(&message, 64),
+        message,
+        bot_id,
+    })
+}
+
 pub fn schedule_record(detail: &Value) -> Option<&Value> {
     unmapped_raw(detail, "hutch:scheduler", "schedule run")
 }
@@ -152,6 +223,20 @@ pub fn ended_content(detail: &Value) -> Option<String> {
 
 pub fn task_state(details: &[&Value]) -> (&'static str, &'static str) {
     let states: Vec<&str> = details.iter().map(|detail| run_state(detail)).collect();
+    state_words(&states)
+}
+
+/// Aggregates task state from run-list items (oldest to newest) without run
+/// details, keeping the existing needs-you > running > latest-failed order.
+pub fn task_state_runs(runs: &[&Value]) -> (&'static str, &'static str) {
+    let states: Vec<&str> = runs
+        .iter()
+        .map(|run| run.get("state").and_then(Value::as_str).unwrap_or(""))
+        .collect();
+    state_words(&states)
+}
+
+fn state_words(states: &[&str]) -> (&'static str, &'static str) {
     if states.contains(&"waiting_approval") {
         return ("needs-you", "Waiting for approval");
     }
@@ -178,10 +263,15 @@ pub fn run_state(detail: &Value) -> &str {
         .unwrap_or("")
 }
 
-pub fn task_cost(details: &[&Value]) -> String {
+/// Sums the run-list cost totals for a task; an unknown-priced run makes the
+/// whole task cost blank instead of claiming zero.
+pub fn task_cost_runs(runs: &[&Value]) -> String {
     let mut total = 0.0;
-    for detail in details {
-        let cost = detail.get("run").and_then(|run| run.get("cost"));
+    if runs.is_empty() {
+        return String::new();
+    }
+    for run in runs {
+        let cost = run.get("cost");
         let known = cost
             .and_then(|cost| cost.get("known"))
             .and_then(Value::as_bool)
@@ -195,11 +285,7 @@ pub fn task_cost(details: &[&Value]) -> String {
         };
         total += amount;
     }
-    if details.is_empty() {
-        String::new()
-    } else {
-        format!("${total:.2}")
-    }
+    format!("${total:.2}")
 }
 
 pub fn bot_title(bot_id: &str, bots: &BTreeMap<String, Value>) -> Option<String> {

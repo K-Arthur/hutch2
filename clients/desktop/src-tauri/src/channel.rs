@@ -1,11 +1,14 @@
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+const READ_CACHE_TTL: Duration = Duration::from_secs(2);
 static REQUEST_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Debug)]
@@ -43,10 +46,16 @@ impl Problem {
     }
 }
 
+struct CachedRead {
+    value: Value,
+    at: Instant,
+}
+
 #[derive(Clone)]
 pub struct DaemonClient {
     base: String,
     token: String,
+    cache: Arc<Mutex<HashMap<String, CachedRead>>>,
 }
 
 impl DaemonClient {
@@ -60,15 +69,51 @@ impl DaemonClient {
         Self {
             base,
             token: token.into(),
+            cache: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
     pub fn status(&self) -> Result<Value, String> {
-        self.get("/v1/daemon/status", Duration::from_secs(2))
+        self.get_cached("/v1/daemon/status", Duration::from_secs(2))
     }
 
     pub fn get(&self, path: &str, timeout: Duration) -> Result<Value, String> {
         self.request("GET", path, None, timeout)
+    }
+
+    /// Returns a recent GET response for the same path when one was fetched
+    /// within the read-cache window, so screens sharing one load do not repeat
+    /// the same daemon reads. Writes invalidate the whole cache immediately.
+    pub fn get_cached(&self, path: &str, timeout: Duration) -> Result<Value, String> {
+        if let Ok(cache) = self.cache.lock()
+            && let Some(entry) = cache.get(path)
+            && entry.at.elapsed() < READ_CACHE_TTL
+        {
+            return Ok(entry.value.clone());
+        }
+        let value = self.get(path, timeout)?;
+        if let Ok(mut cache) = self.cache.lock() {
+            cache.retain(|_, entry| entry.at.elapsed() < READ_CACHE_TTL);
+            if cache.len() >= 64 {
+                cache.clear();
+            }
+            cache.insert(
+                path.to_string(),
+                CachedRead {
+                    value: value.clone(),
+                    at: Instant::now(),
+                },
+            );
+        }
+        Ok(value)
+    }
+
+    /// Clears all cached GET responses so the next read sees daemon state
+    /// after a write, presence event or idle wakeup.
+    pub fn invalidate_cache(&self) {
+        if let Ok(mut cache) = self.cache.lock() {
+            cache.clear();
+        }
     }
 
     pub fn post(
@@ -117,9 +162,13 @@ impl DaemonClient {
             .write_all(request.as_bytes())
             .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
         let mut response = String::new();
-        stream
+        let read = stream
             .read_to_string(&mut response)
-            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()));
+        if method != "GET" {
+            self.invalidate_cache();
+        }
+        read?;
         parse_response(&response)
     }
 
@@ -231,5 +280,49 @@ fn problem_from_body(status: u16, value: &Value) -> Problem {
             .and_then(Value::as_bool)
             .unwrap_or(false),
         details: value.get("details").cloned().filter(|item| !item.is_null()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn cached_reads_reuse_a_response_until_a_write_invalidates_the_cache() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let mut served = 0;
+            while served < 2 {
+                let (mut stream, _) = listener.accept().expect("accept");
+                let mut buffer = [0u8; 1024];
+                let _ = stream.read(&mut buffer);
+                let body = format!("{{\"served\":{}}}", served + 1);
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(response.as_bytes());
+                served += 1;
+            }
+            served
+        });
+        let client = DaemonClient::new(format!("http://127.0.0.1:{port}"), "token");
+        let first = client
+            .get_cached("/v1/bots", Duration::from_secs(2))
+            .expect("first");
+        let second = client
+            .get_cached("/v1/bots", Duration::from_secs(2))
+            .expect("cached");
+        assert_eq!(first["served"], 1);
+        assert_eq!(second["served"], 1);
+        client.invalidate_cache();
+        let third = client
+            .get_cached("/v1/bots", Duration::from_secs(2))
+            .expect("after write");
+        assert_eq!(third["served"], 2);
+        assert_eq!(server.join().expect("server"), 2);
     }
 }

@@ -55,7 +55,7 @@ pub fn save_bot_meta(app_data: &Path, bot_id: &str, meta: BotMeta) -> Result<(),
 
 pub fn raw_bots(client: Option<&DaemonClient>, app_data: &Path) -> Vec<Value> {
     if let Some(client) = client
-        && let Ok(Value::Array(items)) = client.get("/v1/bots", TIMEOUT)
+        && let Ok(Value::Array(items)) = client.get_cached("/v1/bots", TIMEOUT)
         && !items.is_empty()
     {
         return sort_bots(items);

@@ -6,30 +6,27 @@ use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
 
-use super::{card, regret, settings};
+use super::{card, compact, regret, settings};
 
 const APPROVALS_TIMEOUT: Duration = Duration::from_secs(10);
 const DETAIL_TIMEOUT: Duration = Duration::from_secs(5);
 
-pub fn build_view(client: &DaemonClient, app_data: &Path) -> Result<Value, String> {
-    let approvals = client
-        .request_problem("GET", "/v1/approvals", None, APPROVALS_TIMEOUT)
-        .map_err(|problem| problem.text())?;
-    let list: Vec<Value> = approvals
-        .as_array()
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|approval| !private_run(approval))
-        .collect();
-    let rules = client
-        .request_problem("GET", "/v1/standing-rules", None, DETAIL_TIMEOUT)
-        .ok();
+pub fn build_view(
+    client: &DaemonClient,
+    app_data: &Path,
+    scope: Option<&str>,
+    focus: Option<&str>,
+) -> Result<Value, String> {
+    let list = fetch_approvals(client, scope)?;
+    let rules = if matches!(scope, Some("pending" | "brief")) {
+        None
+    } else {
+        client.get_cached("/v1/standing-rules", DETAIL_TIMEOUT).ok()
+    };
     let settings = settings::load(app_data)?;
-    let details = fetch_details(client, &list);
+    let details = fetch_details(client, &list, focus);
     let (cards, skipped) = build_cards(&list, &details, &settings);
-    let detail_values: Vec<Value> = details.into_values().flatten().collect();
-    let regret = regret::compute(&detail_values, rules.as_ref(), now_secs());
+    let regret = regret::compute(&list, rules.as_ref(), now_secs());
     let brief_ids: Vec<Value> = cards
         .iter()
         .filter(|card| in_brief(card))
@@ -54,6 +51,36 @@ pub fn build_view(client: &DaemonClient, app_data: &Path) -> Result<Value, Strin
     }))
 }
 
+fn fetch_approvals(client: &DaemonClient, scope: Option<&str>) -> Result<Vec<Value>, String> {
+    let paths: &[&str] = match scope {
+        Some("pending") => &["/v1/approvals?state=pending"],
+        Some("brief") => &["/v1/approvals?state=pending", "/v1/approvals?state=expired"],
+        _ => &["/v1/approvals"],
+    };
+    let mut list = Vec::new();
+    for path in paths {
+        let response = client.get_cached(path, APPROVALS_TIMEOUT)?;
+        if let Some(items) = response.as_array() {
+            list.extend(items.iter().cloned());
+        }
+    }
+    list.sort_by(|left, right| {
+        let left = left
+            .get("requested_at")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let right = right
+            .get("requested_at")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        left.cmp(right)
+    });
+    Ok(list
+        .into_iter()
+        .filter(|approval| !private_run(approval))
+        .collect())
+}
+
 fn private_run(approval: &Value) -> bool {
     approval
         .get("run_id")
@@ -61,9 +88,27 @@ fn private_run(approval: &Value) -> bool {
         .is_some_and(|run_id| run_id.starts_with("private-"))
 }
 
-fn fetch_details(client: &DaemonClient, list: &[Value]) -> HashMap<String, Option<Value>> {
+fn needs_detail(approval: &Value, focus: Option<&str>) -> bool {
+    let state = approval
+        .get("state")
+        .and_then(Value::as_str)
+        .unwrap_or("pending");
+    if state == "pending" {
+        return true;
+    }
+    focus.is_some_and(|wanted| approval.get("id").and_then(Value::as_str) == Some(wanted))
+}
+
+fn fetch_details(
+    client: &DaemonClient,
+    list: &[Value],
+    focus: Option<&str>,
+) -> HashMap<String, Option<Value>> {
     let mut details: HashMap<String, Option<Value>> = HashMap::new();
     for approval in list {
+        if !needs_detail(approval, focus) {
+            continue;
+        }
         let Some(run_id) = approval.get("run_id").and_then(Value::as_str) else {
             continue;
         };
@@ -71,9 +116,7 @@ fn fetch_details(client: &DaemonClient, list: &[Value]) -> HashMap<String, Optio
             continue;
         }
         let path = format!("/v1/runs/{run_id}/detail");
-        let detail = client
-            .request_problem("GET", &path, None, DETAIL_TIMEOUT)
-            .ok();
+        let detail = client.get_cached(&path, DETAIL_TIMEOUT).ok();
         details.insert(run_id.to_string(), detail);
     }
     details
@@ -105,6 +148,7 @@ fn build_cards(
                     "reason": reason,
                 })),
             },
+            None if is_settled(approval) => cards.push(compact::build(approval, settings)),
             None => skipped.push(json!({
                 "approval_id": approval_id,
                 "run_id": run_id,
@@ -113,6 +157,13 @@ fn build_cards(
         }
     }
     (cards, skipped)
+}
+
+fn is_settled(approval: &Value) -> bool {
+    approval
+        .get("state")
+        .and_then(Value::as_str)
+        .is_some_and(|state| state != "pending")
 }
 
 fn in_brief(card: &Value) -> bool {

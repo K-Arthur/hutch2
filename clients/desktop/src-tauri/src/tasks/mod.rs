@@ -17,7 +17,7 @@ const RUN_LIMIT: usize = 100;
 const TIMEOUT: Duration = Duration::from_millis(1500);
 
 struct TaskRun {
-    detail: Value,
+    run: Value,
     message: String,
 }
 
@@ -27,6 +27,7 @@ struct Task {
     channel: String,
     title: String,
     bot_id: String,
+    schedule_text: Option<String>,
     runs: Vec<TaskRun>,
 }
 
@@ -79,21 +80,52 @@ pub fn collect_summaries(
             run_ids: std::collections::BTreeSet::new(),
         };
     };
-    let collected = collect(client);
+    let Collected { mut tasks, bots } = collect(client);
+    for task in &mut tasks {
+        refine_metadata(client, &bots, task);
+    }
     let mut run_ids = std::collections::BTreeSet::new();
-    for task in &collected.tasks {
+    for task in &tasks {
         for run in &task.runs {
-            if let Some(id) = run.detail.pointer("/run/id").and_then(Value::as_str) {
+            if let Some(id) = run.run.get("id").and_then(Value::as_str) {
                 run_ids.insert(id.to_string());
             }
         }
     }
-    let summaries = collected
-        .tasks
+    let summaries = tasks
         .iter()
-        .map(|task| summary_of(task, assistants, &collected.bots))
+        .map(|task| summary_of(task, assistants, &bots))
         .collect();
     TaskList { summaries, run_ids }
+}
+
+/// Fetches only the latest run detail of a task chat to refine its title,
+/// channel label and schedule sentence. Older runs stay summary-only.
+fn refine_metadata(client: &DaemonClient, bots: &BTreeMap<String, Value>, task: &mut Task) {
+    let Some(latest) = task.runs.last() else {
+        return;
+    };
+    let Some(run_id) = latest.run.get("id").and_then(Value::as_str) else {
+        return;
+    };
+    let Ok(detail) = client.get_cached(&format!("/v1/runs/{run_id}/detail"), TIMEOUT) else {
+        return;
+    };
+    if let Some(fields) = records::task_fields(&detail, bots) {
+        task.origin = fields.origin;
+        task.channel = fields.channel;
+        task.title = fields.title;
+        task.bot_id = fields.bot_id;
+    }
+    task.schedule_text = schedule_text(&detail);
+}
+
+fn schedule_text(detail: &Value) -> Option<String> {
+    let raw = records::schedule_record(detail)?;
+    let schedule = raw.get("schedule")?;
+    let expression = schedule.get("expression").and_then(Value::as_str)?;
+    let timezone = schedule.get("timezone").and_then(Value::as_str)?;
+    Some(schedule::describe(expression, timezone))
 }
 
 pub fn view(
@@ -103,18 +135,26 @@ pub fn view(
     app_data: &Path,
 ) -> Option<ChatView> {
     let client = client?;
-    let collected = collect(client);
-    let task = collected.tasks.iter().find(|item| item.id == id)?;
-    let summary = summary_of(task, assistants, &collected.bots);
-    let assistant = assistant_for(assistants, &collected.bots, &task.bot_id);
-    let details: Vec<Value> = task.runs.iter().map(|run| run.detail.clone()).collect();
+    let Collected { mut tasks, bots } = collect(client);
+    let task = tasks.iter_mut().find(|item| item.id == id)?;
+    let mut details: Vec<Value> = Vec::new();
     let mut messages = Vec::new();
+    let assistant = assistant_for(assistants, &bots, &task.bot_id);
     for run in &task.runs {
-        messages.push(user_message(&run.message));
-        if let Some(content) = records::ended_content(&run.detail) {
+        let Some(run_id) = run.run.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        let Ok(detail) = client.get_cached(&format!("/v1/runs/{run_id}/detail"), TIMEOUT) else {
+            continue;
+        };
+        let message = records::task_fields(&detail, &bots)
+            .map(|fields| fields.message)
+            .unwrap_or_else(|| run.message.clone());
+        messages.push(user_message(&message));
+        if let Some(content) = records::ended_content(&detail) {
             messages.push(assistant_message(&content, &assistant.id));
         }
-        if records::run_state(&run.detail) == "waiting_approval" {
+        if records::run_state(&detail) == "waiting_approval" {
             messages.push(Message {
                 kind: "record".to_string(),
                 text: "Waiting for your approval in the chat or the approvals inbox.".to_string(),
@@ -122,14 +162,17 @@ pub fn view(
                 ..Message::default()
             });
         }
+        details.push(detail);
     }
+    task.schedule_text = details.iter().rev().find_map(schedule_text);
+    let summary = summary_of(task, assistants, &bots);
     let task_json = details::build(
         &task.origin,
         &task.bot_id,
         &details,
         app_data,
         Some(client),
-        &collected.bots,
+        &bots,
     );
     Some(ChatView {
         summary,
@@ -144,7 +187,7 @@ pub fn view(
 
 fn collect(client: &DaemonClient) -> Collected {
     let bots = fetch_bots(client);
-    let Ok(runs) = client.get(&format!("/v1/runs?limit={RUN_LIMIT}"), TIMEOUT) else {
+    let Ok(runs) = client.get_cached(&format!("/v1/runs?limit={RUN_LIMIT}"), TIMEOUT) else {
         return Collected {
             tasks: Vec::new(),
             bots,
@@ -158,21 +201,11 @@ fn collect(client: &DaemonClient) -> Collected {
     };
     let mut tasks: Vec<Task> = Vec::new();
     for item in items {
-        let Some(run_id) = item.get("id").and_then(Value::as_str) else {
-            continue;
-        };
-        let detail = match client.get(&format!("/v1/runs/{run_id}/detail"), TIMEOUT) {
-            Ok(detail) => detail,
-            Err(error) => {
-                eprintln!("hutch desktop: cannot read {run_id} for tasks: {error}");
-                continue;
-            }
-        };
-        let Some(fields) = records::task_fields(&detail, &bots) else {
+        let Some(fields) = records::task_fields_from_run(item, &bots) else {
             continue;
         };
         let run = TaskRun {
-            detail,
+            run: item.clone(),
             message: fields.message,
         };
         if let Some(task) = tasks.iter_mut().find(|task| task.id == fields.id) {
@@ -184,6 +217,7 @@ fn collect(client: &DaemonClient) -> Collected {
                 channel: fields.channel,
                 title: fields.title,
                 bot_id: fields.bot_id,
+                schedule_text: None,
                 runs: vec![run],
             });
         }
@@ -197,7 +231,7 @@ fn collect(client: &DaemonClient) -> Collected {
 
 fn fetch_bots(client: &DaemonClient) -> BTreeMap<String, Value> {
     let mut map = BTreeMap::new();
-    let Ok(value) = client.get("/v1/bots", TIMEOUT) else {
+    let Ok(value) = client.get_cached("/v1/bots", TIMEOUT) else {
         return map;
     };
     let Some(items) = value.as_array() else {
@@ -217,8 +251,8 @@ fn summary_of(
     bots: &BTreeMap<String, Value>,
 ) -> ChatSummary {
     let assistant = assistant_for(assistants, bots, &task.bot_id);
-    let refs: Vec<&Value> = task.runs.iter().map(|run| &run.detail).collect();
-    let (state, state_word) = records::task_state(&refs);
+    let refs: Vec<&Value> = task.runs.iter().map(|run| &run.run).collect();
+    let (state, state_word) = records::task_state_runs(&refs);
     let summary = match task.origin.as_str() {
         "channel" => format!("via {}", channel_label(&task.channel)),
         "schedule" => "Scheduled task".to_string(),
@@ -241,7 +275,7 @@ fn summary_of(
         updated: "Just now".to_string(),
         summary,
         detail,
-        cost: records::task_cost(&refs),
+        cost: records::task_cost_runs(&refs),
         elapsed: String::new(),
         href: format!("#/chat/{}", task.id),
         origin_channel: task.channel.clone(),
@@ -252,18 +286,7 @@ fn task_detail_line(task: &Task, state_word: &str) -> String {
     if task.origin == "channel" {
         return format!("via {} · {state_word}", channel_label(&task.channel));
     }
-    let schedule_text = task
-        .runs
-        .iter()
-        .rev()
-        .find_map(|run| records::schedule_record(&run.detail))
-        .and_then(|raw| {
-            let schedule = raw.get("schedule")?;
-            let expression = schedule.get("expression").and_then(Value::as_str)?;
-            let timezone = schedule.get("timezone").and_then(Value::as_str)?;
-            Some(schedule::describe(expression, timezone))
-        });
-    match schedule_text {
+    match &task.schedule_text {
         Some(text) => format!("{text} · {state_word}"),
         None => format!("Triggered task · {state_word}"),
     }
@@ -342,3 +365,6 @@ pub fn chat_identity(detail: &Value, bots: &BTreeMap<String, Value>) -> Option<(
 pub fn bot_map(client: Option<&DaemonClient>) -> BTreeMap<String, Value> {
     client.map(fetch_bots).unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests;

@@ -67,6 +67,7 @@ pub struct AppState {
     pub service: Mutex<Option<daemon_service::DaemonService>>,
     pub run_stream: Mutex<Option<commands_run::RunStream>>,
     pub presence_wake: presence::Wake,
+    pub presence_lock: Mutex<()>,
     pub practice: Mutex<Option<practice::PracticeSession>>,
     pub download: Arc<Mutex<local_models::DownloadState>>,
 }
@@ -120,6 +121,7 @@ fn build_state(args: &[String], app_data: &Path) -> AppState {
         service: Mutex::new(None),
         run_stream: Mutex::new(None),
         presence_wake: presence::Wake::new(),
+        presence_lock: Mutex::new(()),
         practice: Mutex::new(None),
         download: Arc::new(Mutex::new(local_models::DownloadState::default())),
     }
@@ -285,7 +287,7 @@ fn spawn_status_poll(handle: AppHandle) {
                 let _ = handle.emit("daemon-status", &view);
                 last = Some(encoded);
             }
-            std::thread::sleep(Duration::from_secs(1));
+            std::thread::sleep(Duration::from_secs(60));
         }
     });
 }
@@ -338,6 +340,7 @@ fn attach_client(app: &AppHandle, client: channel::DaemonClient) {
                     }
                     commands_run::daemon_view(&state)
                 };
+                app.state::<AppState>().presence_wake.notify();
                 let _ = app.emit("daemon-status", &view);
                 return;
             }

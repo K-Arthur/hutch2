@@ -101,6 +101,26 @@ onboarding, Tasks and deliverables, and the private chat surface each keep
 their detailed contracts, harness commands and evidence paths in
 [docs/shell-surfaces.md](docs/shell-surfaces.md).
 
+## Performance: bounded screen loads and idle traffic
+
+Screen loads read through a short-lived shared GET cache (2 s TTL, cleared on
+writes and presence refreshes), so boot and the routed screen share bots, runs,
+approvals and policy reads. The chat list classifies task runs from the run
+list's `origin` field instead of fetching up to 100 run details. The Approvals
+screen reads the approval list once, fetches run details only for pending or
+focused cards, and builds settled cards from the approval record; embedded
+Activity/main-chat/Feed views use pending or brief approval scopes. Presence is
+event-driven at idle (active-run SSE plus a local transcript file check, with a
+60 s status heartbeat). Freshness bounds, edge cases and test names are in
+[PERF-DESKTOP-STATE-BACK.md](PERF-DESKTOP-STATE-BACK.md); the fresh request
+census, first-frame clocks and 300-second idle trace are in
+[PERF-DESKTOP-RESULTS.md](PERF-DESKTOP-RESULTS.md) and
+[PERF-DESKTOP-RESULTS.json](PERF-DESKTOP-RESULTS.json), produced by:
+
+```sh
+python3 clients/desktop/tools/measure_perf_desktop.py
+```
+
 ## Checks
 
 ```sh

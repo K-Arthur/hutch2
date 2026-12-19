@@ -34,9 +34,9 @@ async function loadBrief(api) {
   }
 }
 
-async function loadApprovals(api, practice = false) {
+async function loadApprovals(api, practice = false, scope = "full", focus = null) {
   try {
-    return await api.approvalsView(practice);
+    return await api.approvalsView(practice, scope, focus);
   } catch (error) {
     return {
       available: false,
@@ -55,7 +55,7 @@ export async function loadScreen(route, state, api) {
       const privateNotice = consumePrivateNotice();
       const needsApprovals = route.id === "main" || Boolean(chat.task);
       const briefRequest = route.id === "main" ? loadBrief(api) : Promise.resolve(null);
-      const approvalsRequest = needsApprovals ? loadApprovals(api) : Promise.resolve(null);
+      const approvalsRequest = needsApprovals ? loadApprovals(api, false, "pending") : Promise.resolve(null);
       const runId = runView.run?.id || chat.task?.detail?.run?.id || chat.task?.run_id || null;
       const detailReq = state.drawerOpen && runId && !chat.task?.detail
         ? api.runDetail(runId).catch(() => null)
@@ -113,7 +113,7 @@ export async function loadScreen(route, state, api) {
     case "private":
       return { data: { route: route.name }, html: "<hutch-private-chat data-private-route></hutch-private-chat>" };
     case "feed": {
-      const [feed, approvals] = await Promise.all([api.feed(), loadApprovals(api)]);
+      const [feed, approvals] = await Promise.all([api.feed(), loadApprovals(api, false, "brief")]);
       return { data: { feed, approvals }, html: renderFeed(feed, approvals, state.feedUi || {}) };
     }
     case "feed-instructions": {
@@ -122,8 +122,9 @@ export async function loadScreen(route, state, api) {
     }
     case "approvals": {
       const practice = route.query.get("practice") === "1";
+      const focusId = route.query.get("approval") || null;
       try {
-        const approvals = await api.approvalsView(practice);
+        const approvals = await api.approvalsView(practice, "full", focusId);
         return {
           data: { approvals, practice },
           html: renderApprovals(approvals, route, state.approvalNotices || {}, "", practice),
@@ -137,7 +138,10 @@ export async function loadScreen(route, state, api) {
       }
     }
     case "activity": {
-      const [activity, approvals] = await Promise.all([api.activity(), loadApprovals(api)]);
+      const [activity, approvals] = await Promise.all([
+        api.activity(),
+        loadApprovals(api, false, "pending"),
+      ]);
       return {
         data: { activity, approvals },
         html: renderActivity(activity, route, {

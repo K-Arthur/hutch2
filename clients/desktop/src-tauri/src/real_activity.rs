@@ -72,7 +72,7 @@ fn build_updates(
 ) -> Vec<Value> {
     let mut updates = Vec::new();
     if let Some(client) = client
-        && let Ok(brief) = client.get("/v1/brief", TIMEOUT)
+        && let Ok(brief) = client.get_cached("/v1/brief", TIMEOUT)
     {
         let summary = brief
             .get("summary")
