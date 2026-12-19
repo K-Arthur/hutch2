@@ -11,7 +11,7 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 
 pub fn list_standing_rules(client: Option<&DaemonClient>) -> Result<Value, String> {
     let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
-    let value = client.get("/v1/standing-rules", TIMEOUT)?;
+    let value = client.get_cached("/v1/standing-rules", TIMEOUT)?;
     match value {
         Value::Array(items) => Ok(Value::Array(items.into_iter().map(enrich_rule).collect())),
         other => Ok(other),

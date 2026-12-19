@@ -76,7 +76,7 @@ fn collect_brief_cards(client: Option<&DaemonClient>, state: &FeedState, cards: 
     let Some(client) = client else {
         return;
     };
-    let Ok(brief) = client.get("/v1/brief", TIMEOUT) else {
+    let Ok(brief) = client.get_cached("/v1/brief", TIMEOUT) else {
         return;
     };
     for section in ["priorities", "overnight_changes"] {
@@ -304,7 +304,7 @@ fn last_look_label(client: Option<&DaemonClient>) -> String {
         return "Not run yet".to_string();
     };
     client
-        .get("/v1/brief", TIMEOUT)
+        .get_cached("/v1/brief", TIMEOUT)
         .ok()
         .and_then(|b| {
             b.get("prepared_at")
@@ -319,7 +319,7 @@ fn today_cost_label(client: Option<&DaemonClient>) -> String {
     let Some(client) = client else {
         return "Engine stopped".to_string();
     };
-    let Ok(view) = client.get("/v1/spend", TIMEOUT) else {
+    let Ok(view) = client.get_cached("/v1/spend", TIMEOUT) else {
         return "Unknown".to_string();
     };
     let today = real_chats::format_utc_date(real_chats::now_secs() / 86_400);

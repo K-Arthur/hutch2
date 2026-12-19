@@ -1,7 +1,7 @@
 use std::io::{BufRead, BufReader};
 use std::sync::Condvar;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -11,8 +11,9 @@ use crate::channel::DaemonClient;
 use crate::commands_run::{client, client_wait};
 
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(3);
-const DISCOVERY_WAIT: Duration = Duration::from_millis(180);
-const RETRY_WAIT: Duration = Duration::from_millis(120);
+const IDLE_POLL: Duration = Duration::from_millis(250);
+const RETRY_WAIT: Duration = Duration::from_millis(500);
+const NO_CLIENT_WAIT: Duration = Duration::from_secs(3600);
 
 pub struct Wake {
     marker: Mutex<u64>,
@@ -34,13 +35,17 @@ impl Wake {
         }
     }
 
-    pub fn wait(&self, duration: Duration) {
+    pub fn wait(&self, duration: Duration) -> bool {
         if let Ok(guard) = self.marker.lock() {
             let seen = *guard;
-            let _ = self
+            if let Ok((_, timeout)) = self
                 .signal
-                .wait_timeout_while(guard, duration, |current| *current == seen);
+                .wait_timeout_while(guard, duration, |current| *current == seen)
+            {
+                return !timeout.timed_out();
+            }
         }
+        false
     }
 }
 
@@ -59,8 +64,8 @@ fn unavailable(reason: impl Into<String>) -> Value {
 }
 
 fn snapshot(client: &DaemonClient) -> Result<Value, String> {
-    let mut runs = client.get("/v1/runs?limit=200", SNAPSHOT_TIMEOUT)?;
-    let mut approvals = client.get("/v1/approvals?state=pending", SNAPSHOT_TIMEOUT)?;
+    let mut runs = client.get_cached("/v1/runs?limit=200", SNAPSHOT_TIMEOUT)?;
+    let mut approvals = client.get_cached("/v1/approvals?state=pending", SNAPSHOT_TIMEOUT)?;
     if let Some(list) = approvals.as_array_mut() {
         list.retain(|approval| {
             !approval
@@ -95,7 +100,7 @@ fn add_approval_runs(client: &DaemonClient, runs: &mut Value, approvals: &Value)
             continue;
         }
         let path = format!("/v1/runs/{run_id}/detail");
-        if let Ok(detail) = client.get(&path, SNAPSHOT_TIMEOUT)
+        if let Ok(detail) = client.get_cached(&path, SNAPSHOT_TIMEOUT)
             && let Some(run) = detail.get("run").cloned()
         {
             list.push(run);
@@ -111,9 +116,23 @@ pub fn presence_snapshot(state: State<'_, AppState>) -> Value {
         client(&state)
     };
     match client {
-        Ok(client) => snapshot(&client).unwrap_or_else(unavailable),
+        Ok(client) => locked_snapshot(state.inner(), &client, false).unwrap_or_else(unavailable),
         Err(error) => unavailable(error),
     }
+}
+
+/// Serialises boot/command and monitor snapshots so a shared read cache is
+/// filled once rather than raced; optionally clears the cache first.
+fn locked_snapshot(
+    state: &AppState,
+    client: &DaemonClient,
+    invalidate: bool,
+) -> Result<Value, String> {
+    let _guard = state.presence_lock.lock();
+    if invalidate {
+        client.invalidate_cache();
+    }
+    snapshot(client)
 }
 
 pub fn start_monitor(app: AppHandle) {
@@ -122,36 +141,97 @@ pub fn start_monitor(app: AppHandle) {
 
 fn monitor_loop(app: AppHandle) {
     let mut last = String::new();
+    let mut first_snapshot = true;
     loop {
         let client = {
             let state = app.state::<AppState>();
             state.channel.lock().ok().and_then(|slot| slot.clone())
         };
         let Some(client) = client else {
-            wait_for_wake(&app, Duration::from_millis(100));
+            wait_for_wake(&app, NO_CLIENT_WAIT);
             continue;
         };
-        let payload = snapshot(&client).unwrap_or_else(unavailable);
+        let payload = {
+            let state = app.state::<AppState>();
+            let outcome = locked_snapshot(&state, &client, !first_snapshot);
+            first_snapshot = false;
+            outcome.unwrap_or_else(unavailable)
+        };
         emit_if_changed(&app, &payload, &mut last);
         if let Some(run_id) = active_run(&payload) {
             if !follow_run(&app, &client, &run_id, &mut last) {
                 wait_for_wake(&app, RETRY_WAIT);
             }
         } else {
-            wait_for_wake(&app, DISCOVERY_WAIT);
+            wait_for_idle_change(&app);
         }
     }
 }
 
-fn wait_for_wake(app: &AppHandle, duration: Duration) {
+fn wait_for_wake(app: &AppHandle, duration: Duration) -> bool {
     let state = app.state::<AppState>();
-    state.presence_wake.wait(duration);
+    state.presence_wake.wait(duration)
+}
+
+fn transcript_stamp(app: &AppHandle) -> Option<(u64, u128)> {
+    let state = app.state::<AppState>();
+    let path = state.app_data.join("transcript").join("events.jsonl");
+    let metadata = std::fs::metadata(path).ok()?;
+    let modified = metadata
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_millis();
+    Some((metadata.len(), modified))
+}
+
+fn wait_for_idle_change(app: &AppHandle) {
+    let baseline = transcript_stamp(app);
+    loop {
+        if wait_for_wake(app, IDLE_POLL) {
+            return;
+        }
+        if transcript_stamp(app) != baseline {
+            return;
+        }
+    }
 }
 
 fn emit_if_changed(app: &AppHandle, payload: &Value, last: &mut String) {
     let encoded = payload.to_string();
     if encoded != *last {
         let _ = app.emit("presence", payload);
+        let latest = payload
+            .get("runs")
+            .and_then(Value::as_array)
+            .and_then(|runs| runs.first())
+            .map(|run| {
+                format!(
+                    "{}:{}",
+                    run.get("id").and_then(Value::as_str).unwrap_or(""),
+                    run.get("state").and_then(Value::as_str).unwrap_or("")
+                )
+            })
+            .unwrap_or_default();
+        let approvals = payload
+            .get("approvals")
+            .and_then(Value::as_array)
+            .map(Vec::len)
+            .unwrap_or(0);
+        crate::frame::log(&format!(
+            "presence change available={} runs={} approvals={} latest={latest}",
+            payload
+                .get("available")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            payload
+                .get("runs")
+                .and_then(Value::as_array)
+                .map(Vec::len)
+                .unwrap_or(0),
+            approvals
+        ));
         *last = encoded;
     }
 }
@@ -173,7 +253,8 @@ fn follow_run(app: &AppHandle, client: &DaemonClient, run_id: &str, last: &mut S
 }
 
 fn refresh_presence(app: &AppHandle, client: &DaemonClient, last: &mut String) {
-    if let Ok(payload) = snapshot(client) {
+    let state = app.state::<AppState>();
+    if let Ok(payload) = locked_snapshot(&state, client, true) {
         emit_if_changed(app, &payload, last);
     }
 }
@@ -187,14 +268,20 @@ fn read_run_stream(
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
     let mut event = String::new();
+    let mut initial_state = true;
     loop {
         line.clear();
         match reader.read_line(&mut line) {
             Ok(0) => return false,
             Ok(_) => {
-                if let Some(done) =
-                    handle_stream_line(app, client, line.trim_end(), &mut event, last)
-                {
+                if let Some(done) = handle_stream_line(
+                    app,
+                    client,
+                    line.trim_end(),
+                    &mut event,
+                    &mut initial_state,
+                    last,
+                ) {
                     return done;
                 }
             }
@@ -204,7 +291,8 @@ fn read_run_stream(
                     std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
                 ) =>
             {
-                refresh_presence(app, client, last);
+                // An idle stream is expected: wait for the next real event
+                // instead of re-requesting a full presence snapshot.
             }
             Err(_) => return false,
         }
@@ -216,6 +304,7 @@ fn handle_stream_line(
     client: &DaemonClient,
     text: &str,
     event: &mut String,
+    initial_state: &mut bool,
     last: &mut String,
 ) -> Option<bool> {
     if text.is_empty() {
@@ -233,6 +322,12 @@ fn handle_stream_line(
             .get("terminal")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        if *initial_state {
+            *initial_state = false;
+            if !terminal {
+                return None;
+            }
+        }
         refresh_presence(app, client, last);
         return terminal.then_some(true);
     }

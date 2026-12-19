@@ -76,7 +76,8 @@ export const api = {
   spendView: () => invoke("spend_view"),
   capsView: () => invoke("caps_view"),
   setCaps: (caps) => invoke("set_caps", { caps }),
-  approvalsView: (practice = false) => invoke("approvals_view", { practice }),
+  approvalsView: (practice = false, scope = "full", focus = null) =>
+    invoke("approvals_view", { practice, scope, focus }),
   setApprovalSettings: (batchLowRisk) => invoke("set_approval_settings", { batchLowRisk }),
   decideApprovalResult: (approvalId, decision, practice = false) =>
     invoke("approval_decide", { approvalId, decision, practice }),

@@ -19,12 +19,12 @@ fn client(state: &AppState) -> Result<DaemonClient, String> {
 const SPEND_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn fetch_spend(client: &DaemonClient) -> Result<Value, String> {
-    let route = client.get("/v1/spend", SPEND_TIMEOUT)?;
+    let route = client.get_cached("/v1/spend", SPEND_TIMEOUT)?;
     spend::from_route(route)
 }
 
 fn fetch_caps(client: &DaemonClient) -> Value {
-    match client.get("/v1/policy/caps", Duration::from_secs(5)) {
+    match client.get_cached("/v1/policy/caps", Duration::from_secs(5)) {
         Ok(value) => value,
         Err(error) => json!({
             "available": false,
@@ -39,7 +39,7 @@ fn fetch_caps(client: &DaemonClient) -> Value {
 }
 
 fn fetch_key_limits(client: &DaemonClient) -> Value {
-    match client.get("/v1/providers/keys", Duration::from_secs(5)) {
+    match client.get_cached("/v1/providers/keys", Duration::from_secs(5)) {
         Ok(value) => json!({
             "active": value.get("active").and_then(Value::as_bool).unwrap_or(true),
             "records": value.get("records").cloned().unwrap_or_else(|| json!([])),

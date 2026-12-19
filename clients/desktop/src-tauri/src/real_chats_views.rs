@@ -101,7 +101,7 @@ fn pending_approvals(client: Option<&DaemonClient>) -> Value {
     let Some(client) = client else {
         return json!([]);
     };
-    let Ok(Value::Array(items)) = client.get("/v1/approvals?state=pending", TIMEOUT) else {
+    let Ok(Value::Array(items)) = client.get_cached("/v1/approvals?state=pending", TIMEOUT) else {
         return json!([]);
     };
     let mapped: Vec<Value> = items
@@ -154,7 +154,8 @@ pub fn local_chat_view(
     let mut last_detail: Option<Value> = None;
     if let Some(client) = client {
         for run_id in &local.linked_run_ids {
-            let Ok(detail) = client.get(&format!("/v1/runs/{run_id}/detail"), TIMEOUT) else {
+            let Ok(detail) = client.get_cached(&format!("/v1/runs/{run_id}/detail"), TIMEOUT)
+            else {
                 continue;
             };
             let run = detail.get("run").unwrap_or(&Value::Null);

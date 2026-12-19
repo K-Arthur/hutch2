@@ -66,6 +66,7 @@ pub fn ensure_service(app: &AppHandle, app_data: &Path) -> Result<(), String> {
             .map_err(|error| format!("the channel is unavailable: {error}"))? = Some(client);
     }
     let state = app.state::<AppState>();
+    state.presence_wake.notify();
     let view = crate::commands_run::daemon_view(&state);
     let _ = app.emit("daemon-status", &view);
     Ok(())
