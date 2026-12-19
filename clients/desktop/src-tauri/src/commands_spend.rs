@@ -75,14 +75,14 @@ pub fn spend_view_from(state: &AppState) -> Result<Value, String> {
     Ok(view)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn spend_view(state: State<'_, AppState>) -> Result<Value, String> {
     spend_view_from(&state)
 }
 
 /// Reads the policy caps without loading the whole spend rollup, so the chat
 /// composer always shows the real per-run cap currently in force.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn caps_view(state: State<'_, AppState>) -> Value {
     match client(&state) {
         Ok(client) => fetch_caps(&client),
@@ -98,7 +98,7 @@ pub fn caps_view(state: State<'_, AppState>) -> Value {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_caps(caps: Value, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client(&state)?;
     client.request(

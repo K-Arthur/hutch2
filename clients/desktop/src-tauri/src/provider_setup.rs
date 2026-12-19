@@ -41,7 +41,7 @@ pub fn connect_own_key(
     secret: &str,
     model: &str,
 ) -> Result<Value, String> {
-    hosted(provider_id)?;
+    hosted(app_data, provider_id)?;
     let outcome = connect_key(app_data, provider_id, secret, model)?;
     ensure_policy(app_data)?;
     Ok(json!({

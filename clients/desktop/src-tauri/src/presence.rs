@@ -108,7 +108,7 @@ fn add_approval_runs(client: &DaemonClient, runs: &mut Value, approvals: &Value)
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn presence_snapshot(state: State<'_, AppState>) -> Value {
     let client = if channel_expected() {
         client_wait(&state, Duration::from_secs(2))

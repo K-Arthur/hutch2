@@ -16,25 +16,25 @@ fn client_opt(state: &AppState) -> Option<DaemonClient> {
     state.channel.lock().ok().and_then(|slot| slot.clone())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn preferences_get(state: State<'_, AppState>) -> Result<Value, String> {
     let prefs = preferences::load_preferences(&state.app_data)?;
     serde_json::to_value(prefs).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn preferences_patch(patch: Value, state: State<'_, AppState>) -> Result<Value, String> {
     let prefs = preferences::patch_preferences(&state.app_data, &patch)?;
     serde_json::to_value(prefs).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shortcuts_get(state: State<'_, AppState>) -> Result<Value, String> {
     let map = preferences::load_shortcuts(&state.app_data)?;
     Ok(json!({ "bindings": map }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shortcuts_save(
     bindings: BTreeMap<String, Option<String>>,
     state: State<'_, AppState>,
@@ -43,18 +43,18 @@ pub fn shortcuts_save(
     Ok(json!({ "bindings": saved }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shortcuts_reset(state: State<'_, AppState>) -> Result<Value, String> {
     preferences::reset_shortcuts(&state.app_data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn bot_create(payload: Value, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_bots::create_bot(client.as_ref(), &state.app_data, &payload)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn bot_update(
     bot_id: String,
     payload: Value,
@@ -64,13 +64,13 @@ pub fn bot_update(
     real_bots::update_bot(client.as_ref(), &state.app_data, &bot_id, &payload)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn standing_rules_list(state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_rules::list_standing_rules(client.as_ref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn standing_rule_edit(
     rule_id: String,
     patch: Value,
@@ -80,25 +80,25 @@ pub fn standing_rule_edit(
     real_rules::edit_standing_rule(client.as_ref(), &rule_id, &patch)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn standing_rule_revoke(rule_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_rules::revoke_standing_rule(client.as_ref(), &rule_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn skills_list(state: State<'_, AppState>) -> Value {
     let client = client_opt(&state);
     real_rules::list_skills(client.as_ref(), &state.app_data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn skill_get(skill_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_rules::get_skill(client.as_ref(), &skill_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn skill_pass_gate(
     skill_id: String,
     digest: String,
@@ -108,13 +108,13 @@ pub fn skill_pass_gate(
     real_rules::pass_skill_gate(client.as_ref(), &skill_id, &digest)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn coding_diff_get(run_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_rules::get_coding_diff(client.as_ref(), &run_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn coding_diff_action(
     run_id: String,
     action: String,
@@ -124,12 +124,12 @@ pub fn coding_diff_action(
     real_rules::coding_diff_action(client.as_ref(), &run_id, &action)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn feed_instructions_get(state: State<'_, AppState>) -> Value {
     real_feed::get_instructions(&state.app_data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn feed_instructions_save(
     content: String,
     note: Option<String>,
@@ -138,7 +138,7 @@ pub fn feed_instructions_save(
     real_feed::save_instructions(&state.app_data, &content, note.as_deref().unwrap_or(""))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn feed_version_restore(
     version_id: String,
     state: State<'_, AppState>,
@@ -146,7 +146,7 @@ pub fn feed_version_restore(
     real_feed::restore_version(&state.app_data, &version_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn feed_mute_source(
     source: String,
     muted: bool,
@@ -156,19 +156,19 @@ pub fn feed_mute_source(
     serde_json::to_value(next).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn feed_dismiss(card_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let next = real_feed::dismiss_card(&state.app_data, &card_id)?;
     serde_json::to_value(next).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn routine_create(payload: Value, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_routines::create_routine(client.as_ref(), &state.app_data, &payload)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn routine_toggle(
     routine_id: String,
     enabled: bool,
@@ -178,7 +178,7 @@ pub fn routine_toggle(
     real_routines::toggle_routine(client.as_ref(), &state.app_data, &routine_id, enabled)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn memory_save(
     memory_id: String,
     content: String,
@@ -187,28 +187,28 @@ pub fn memory_save(
     real_memory::save_memory(&state.app_data, &memory_id, &content)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn memory_open(memory_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     real_memory::open_memory(&state.app_data, &memory_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn channels_list(state: State<'_, AppState>) -> Value {
     crate::real_channels::list_channels(&state.app_data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn channel_save(payload: Value, state: State<'_, AppState>) -> Result<Value, String> {
     crate::real_channels::save_channel(&state.app_data, &payload)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn models_catalog(state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_rules::models_catalog(client.as_ref(), &state.app_data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_pasted_attachment(
     text: String,
     chat_id: String,

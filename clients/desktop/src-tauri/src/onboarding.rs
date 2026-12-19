@@ -7,14 +7,15 @@ use tauri::{AppHandle, State};
 use crate::AppState;
 use crate::{local_models, platform, practice, provider_catalog, provider_setup, service, setup};
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_status(state: State<'_, AppState>) -> Value {
     setup::status(&state.app_data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_options(state: State<'_, AppState>) -> Value {
-    let (providers, subscriptions, catalog_error) = match provider_catalog::catalog() {
+    let (providers, subscriptions, catalog_error) = match provider_catalog::catalog(&state.app_data)
+    {
         Ok(catalog) => (
             provider_catalog::hosted_options(&catalog),
             catalog.get("subscriptions").cloned().unwrap_or(json!([])),
@@ -36,7 +37,7 @@ pub fn onboarding_options(state: State<'_, AppState>) -> Value {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_connect_own_key(
     provider_id: String,
     key: String,
@@ -47,7 +48,7 @@ pub fn onboarding_connect_own_key(
     Ok(json!({ "result": result, "status": setup::status(&state.app_data) }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_connect_local(
     provider_id: String,
     api_base: String,
@@ -58,28 +59,28 @@ pub fn onboarding_connect_local(
     Ok(json!({ "result": result, "status": setup::status(&state.app_data) }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_local_detect() -> Value {
     local_models::detect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_local_size(model: String) -> Result<Value, String> {
     local_models::download_size(&model)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_local_download(model: String, state: State<'_, AppState>) -> Value {
     local_models::start_download(Arc::clone(&state.download), model);
     local_models::snapshot(&state.download)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_download_status(state: State<'_, AppState>) -> Value {
     local_models::snapshot(&state.download)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_workspace_default() -> Value {
     let path = setup::default_workspace();
     json!({
@@ -88,12 +89,12 @@ pub fn onboarding_workspace_default() -> Value {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_choose_workspace() -> Result<Value, String> {
     platform::choose_workspace().map(|path| json!({ "path": path }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_set_workspace(path: String, state: State<'_, AppState>) -> Result<Value, String> {
     let policy = setup::write_workspace_policy(&state.app_data, std::path::Path::new(&path))?;
     setup::update_marker(
@@ -103,12 +104,12 @@ pub fn onboarding_set_workspace(path: String, state: State<'_, AppState>) -> Res
     Ok(json!({ "policy": policy, "status": setup::status(&state.app_data) }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_permissions(state: State<'_, AppState>) -> Value {
     platform::permissions(&state.app_data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_practice_start(state: State<'_, AppState>) -> Result<Value, String> {
     stop_practice(&state);
     let session = practice::start(&state.app_data)?;
@@ -131,7 +132,7 @@ pub fn onboarding_practice_start(state: State<'_, AppState>) -> Result<Value, St
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_practice_status(state: State<'_, AppState>) -> Value {
     let session = state.practice.lock().ok().and_then(|slot| {
         slot.as_ref()
@@ -153,14 +154,14 @@ pub fn onboarding_practice_status(state: State<'_, AppState>) -> Value {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_skip(state: State<'_, AppState>) -> Result<Value, String> {
     stop_practice(&state);
     let marker = setup::mark_skipped(&state.app_data)?;
     Ok(json!({ "marker": marker, "status": setup::status(&state.app_data) }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_engine_start(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -169,7 +170,7 @@ pub fn onboarding_engine_start(
     Ok(json!({ "daemon": daemon, "status": setup::status(&state.app_data) }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_first_run(
     app: AppHandle,
     prompt: String,
@@ -218,7 +219,7 @@ pub fn onboarding_first_run(
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn onboarding_complete(state: State<'_, AppState>) -> Result<Value, String> {
     stop_practice(&state);
     let marker = setup::mark_completed(&state.app_data)?;

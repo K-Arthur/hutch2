@@ -1,0 +1,33 @@
+{
+  "generated_at": "2026-12-19T13:41:44-0700",
+  "runs": [
+    {
+      "run": 1,
+      "passed": true,
+      "exit_code": 0,
+      "resource_count": 0,
+      "link_stylesheets": 34,
+      "script_elements": 4,
+      "groups": {},
+      "navigation": {
+        "dom_content_loaded_ms": 69,
+        "load_event_end_ms": 69
+      },
+      "entries": []
+    },
+    {
+      "run": 2,
+      "passed": true,
+      "exit_code": 0,
+      "resource_count": 0,
+      "link_stylesheets": 34,
+      "script_elements": 4,
+      "groups": {},
+      "navigation": {
+        "dom_content_loaded_ms": 79,
+        "load_event_end_ms": 79
+      },
+      "entries": []
+    }
+  ]
+}

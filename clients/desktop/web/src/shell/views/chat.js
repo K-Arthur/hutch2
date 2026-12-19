@@ -125,6 +125,53 @@ function composerHtml(chat, daemon, down, busy, uiState) {
   </hutch-composer>`;
 }
 
+function updateChatComposer(root, data, daemon) {
+  const composer = root.querySelector("hutch-composer");
+  if (!composer) return;
+  const down = ENGINE_DOWN.has(daemon.state);
+  const needsSetup = Boolean(data?.needsSetup);
+  const mainChat = data?.chat?.summary?.kind === "main";
+  const assistantName =
+    composer.getAttribute("assistant") || data?.chat?.assistant?.name || "Hutch";
+  const placeholder = down
+    ? "The engine is stopped. Restart it to keep going."
+    : needsSetup
+      ? "Finish setup to connect a provider"
+      : mainChat
+        ? "Ask Hutch anything, or hand it a job"
+        : `Ask ${assistantName} for something, or reply…`;
+  if (composer.getAttribute("placeholder") !== placeholder) {
+    composer.setAttribute("placeholder", placeholder);
+  }
+  if (down || needsSetup) {
+    if (!composer.hasAttribute("disabled")) composer.setAttribute("disabled", "");
+  } else if (composer.hasAttribute("disabled")) {
+    composer.removeAttribute("disabled");
+  }
+}
+
+export function syncChatDaemon(root, state, daemon) {
+  if (!root || !state.data?.chat) return;
+  const briefSlot = root.querySelector("[data-brief-slot]");
+  if (briefSlot) {
+    const next = renderBriefSlot(state.data.brief, daemon);
+    if (briefSlot.innerHTML !== next) briefSlot.innerHTML = next;
+  }
+  const engineSlot = root.querySelector("[data-engine-slot]");
+  if (engineSlot) {
+    const next = ENGINE_DOWN.has(daemon.state) ? enginePanel(daemon) : "";
+    if (engineSlot.innerHTML !== next) engineSlot.innerHTML = next;
+  }
+  updateChatComposer(
+    root,
+    {
+      chat: state.data.chat,
+      needsSetup: !state.info?.selftest_active && state.info?.onboarding?.connected !== true,
+    },
+    daemon,
+  );
+}
+
 export function renderChat(data) {
   const {
     chat, chats, daemon, approvals, approvalNotices = {}, brief = null, privateNotice = "",
@@ -150,7 +197,7 @@ export function renderChat(data) {
         <div class="chat-column">
           <div class="chat-date">Today</div>
           ${privateNotice ? `<p class="private-closed-notice" data-private-closed-notice role="status">${escapeHtml(privateNotice)}</p>` : ""}
-          ${briefSlot}
+          <div data-brief-slot>${briefSlot}</div>
           ${needsSlot}
           ${statusSlot}
           ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
@@ -159,7 +206,7 @@ export function renderChat(data) {
           ${stoppedRetryBar(chat, runView.run)}
           ${proposalPending.map((c) => renderProposalCard(c, approvalNotices[c.id]?.message || "")).join("")}
           ${chat.task && chat.task.origin !== "chat" ? renderTaskPanel(chat.task) : ""}
-          ${showEngine ? `<div data-engine-slot>${enginePanel(daemon)}</div>` : ""}
+          <div data-engine-slot>${showEngine ? enginePanel(daemon) : ""}</div>
         </div>
       </div>
       <div class="composer-wrap">

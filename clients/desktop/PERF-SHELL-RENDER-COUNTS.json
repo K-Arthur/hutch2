@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-19T13:41:40-0700",
+  "records": 4000,
+  "route": "#/activity?tab=tasks",
+  "active_run": "run-00199",
+  "report": {
+    "details": {
+      "daemon": {
+        "added_elements": 0,
+        "attribute_changes": 1,
+        "child_list_changes": 1,
+        "mutated_elements": 2,
+        "removed_elements": 0,
+        "text_changes": 0,
+        "total": 2,
+        "violations": []
+      },
+      "main_elements": 825,
+      "presence": {
+        "added_elements": 25,
+        "attribute_changes": 325,
+        "child_list_changes": 25,
+        "mutated_elements": 150,
+        "removed_elements": 25,
+        "text_changes": 0,
+        "total": 350,
+        "violations": []
+      },
+      "render_deltas": {
+        "daemon": 1,
+        "presence": 1,
+        "route": 0,
+        "sidebar": 0,
+        "topbar": 0
+      },
+      "render_totals": {
+        "daemon": 1,
+        "presence": 1,
+        "route": 1,
+        "sidebar": 1,
+        "topbar": 2
+      },
+      "route": "#/activity?tab=tasks",
+      "sidebar_elements": 568
+    },
+    "passed": true,
+    "selftest": "render-counts",
+    "steps": [
+      "presence: 150 changed elements, 350 mutations, 0 sidebar/topbar/route renders",
+      "daemon status: 2 changed elements, 2 mutations, 0 sidebar/topbar/route renders"
+    ],
+    "exit_code": 0
+  },
+  "meta": {
+    "ended_at_ms": 1797712899899.9521,
+    "presence_log": [
+      "1797712899307 presence change available=true runs=200 approvals=0 latest=run-00199:running",
+      "1797712899960 presence change available=true runs=200 approvals=0 latest=run-00199:completed"
+    ]
+  }
+}

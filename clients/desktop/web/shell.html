@@ -4,47 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hutch</title>
-  <link rel="preload" href="assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="src/tokens/tokens.colors.generated.css">
-  <link rel="stylesheet" href="src/tokens/tokens.type.generated.css">
-  <link rel="stylesheet" href="src/tokens/tokens.scales.generated.css">
-  <link rel="stylesheet" href="src/tokens/tokens.accessibility.generated.css">
-  <link rel="stylesheet" href="src/tokens/assets.generated.css">
-  <link rel="stylesheet" href="src/tokens/metrics.css">
-  <link rel="stylesheet" href="src/styles/base.css">
-  <link rel="stylesheet" href="src/shell/shell.css">
-  <link rel="stylesheet" href="src/shell/shell-brand.css">
-  <link rel="stylesheet" href="src/shell/shell-chrome.css">
-  <link rel="stylesheet" href="src/shell/shell-folded.css">
-  <link rel="stylesheet" href="src/shell/shell-views.css">
-  <link rel="stylesheet" href="src/shell/shell-feed.css">
-  <link rel="stylesheet" href="src/shell/shell-people.css">
-  <link rel="stylesheet" href="src/shell/shell-files.css">
-  <link rel="stylesheet" href="src/shell/shell-task.css">
-  <link rel="stylesheet" href="src/shell/shell-search.css">
-  <link rel="stylesheet" href="src/shell/shell-run.css">
-  <link rel="stylesheet" href="src/shell/shell-receipts.css">
-  <link rel="stylesheet" href="src/shell/shell-receipts-cards.css">
-  <link rel="stylesheet" href="src/shell/shell-spend.css">
-  <link rel="stylesheet" href="src/shell/shell-spend-summary.css">
-  <link rel="stylesheet" href="src/shell/shell-settings.css">
-  <link rel="stylesheet" href="src/shell/shell-approvals.css">
-  <link rel="stylesheet" href="src/shell/shell-brief.css">
-  <link rel="stylesheet" href="src/shell/shell-onboarding.css">
-  <link rel="stylesheet" href="src/shell/shell-onboarding-flow.css">
-  <link rel="stylesheet" href="src/shell/shell-shortcuts.css">
-  <link rel="stylesheet" href="src/shell/shell-appearance.css">
-  <link rel="stylesheet" href="src/shell/shell-composer.css">
-  <link rel="stylesheet" href="src/shell/shell-drawer.css">
-  <link rel="stylesheet" href="src/shell/shell-private.css">
-  <link rel="stylesheet" href="src/shell/shell-addons.css">
-  <link rel="stylesheet" href="src/shell/shell-modals.css">
-</head>
-<body>
-  <a class="skip-link" href="#shell-main">Skip to main content</a>
-  <div class="shell" id="shell"></div>
-  <noscript>The Hutch shell needs JavaScript to render.</noscript>
   <script>
     (function () {
       try {
@@ -58,6 +17,93 @@
       } catch (error) {
         document.documentElement.dataset.theme = "dark";
       }
+    })();
+  </script>
+  <style>
+    html, body { margin: 0; min-height: 100%; }
+    html[data-theme="dark"], html[data-theme="dark"] body { background: #09090b; color-scheme: dark; }
+    html[data-theme="light"], html[data-theme="light"] body { background: #eceee6; color-scheme: light; }
+    .skip-link { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+    .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    .sidebar { background: #070709; }
+    html[data-theme="light"] .sidebar { background: #e3e6dc; }
+    .main { display: flex; flex-direction: column; min-width: 0; min-height: 100vh; }
+    .topbar { min-height: 48px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+    html[data-theme="light"] .topbar { border-bottom-color: rgba(0,0,0,0.09); }
+    .shell-main { flex: 1 1 0; min-height: 0; }
+  </style>
+  <script>
+    (function () {
+      var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+      window.__hutchStage = invoke
+        ? function (name, at) { invoke("shell_stage", { name: name, at: at }).catch(function () {}); }
+        : null;
+      if (!window.__hutchStage) return;
+      window.__hutchStage("navigation", performance.timeOrigin);
+      window.__hutchSkeletonStaged = true;
+      window.requestAnimationFrame(function mark() {
+        window.__hutchStage("skeleton", performance.timeOrigin + performance.now());
+      });
+    })();
+  </script>
+  <link rel="preload" href="assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="src/tokens/tokens.colors.generated.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/tokens/tokens.type.generated.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/tokens/tokens.scales.generated.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/tokens/tokens.accessibility.generated.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/tokens/assets.generated.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/tokens/metrics.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/styles/base.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-brand.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-chrome.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-folded.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-views.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-feed.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-people.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-files.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-task.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-search.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-run.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-receipts.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-receipts-cards.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-spend.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-spend-summary.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-settings.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-approvals.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-brief.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-onboarding.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-onboarding-flow.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-shortcuts.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-appearance.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-composer.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-drawer.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-private.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-addons.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-modals.css" media="print" onload="this.media='all'">
+</head>
+<body>
+  <a class="skip-link" href="#shell-main">Skip to main content</a>
+  <div class="shell" id="shell" data-layout="scroll">
+    <aside class="sidebar" id="sidebar-slot" aria-label="Chats and navigation"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar-slot"></header>
+      <main class="shell-main" id="shell-main" tabindex="-1"></main>
+    </div>
+  </div>
+  <noscript>The Hutch shell needs JavaScript to render.</noscript>
+  <script>
+    (function () {
+      try {
+        var shell = document.getElementById("shell");
+        if (shell) {
+          shell.dataset.folded = localStorage.getItem("hutch.sidebar") === "folded" ? "true" : "false";
+        }
+      } catch (error) {
+        // The folded preference is optional; the default open sidebar still paints.
+      }
+      if (window.__hutchStage) window.__hutchStage("parse", performance.timeOrigin + performance.now());
     })();
   </script>
   <script type="module" src="src/shell/main.js"></script>

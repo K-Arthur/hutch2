@@ -27,7 +27,7 @@ pub(crate) fn private_card(approval: &Value, detail: Option<&Value>) -> Value {
     private_approval_card::build(approval, detail)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn approvals_view(
     practice: Option<bool>,
     scope: Option<String>,
@@ -58,7 +58,7 @@ pub fn approvals_view(
     view::build_view(&client, &state.app_data, scope.as_deref(), focus.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_approval_settings(
     batch_low_risk: bool,
     state: State<'_, AppState>,
@@ -66,7 +66,7 @@ pub fn set_approval_settings(
     settings::save(&state.app_data, settings::Settings { batch_low_risk })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn approval_decide(
     approval_id: String,
     decision: String,

@@ -52,7 +52,7 @@ pub fn shutdown(state: &AppState) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn daemon_start(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client(&state)?;
     let view = client.post(
@@ -64,7 +64,7 @@ pub fn daemon_start(app: AppHandle, state: State<'_, AppState>) -> Result<Value,
     Ok(view)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn daemon_stop(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client(&state)?;
     let view = client.post("/v1/daemon/stop", Some(&json!({})), Duration::from_secs(30))?;
@@ -72,7 +72,7 @@ pub fn daemon_stop(app: AppHandle, state: State<'_, AppState>) -> Result<Value, 
     Ok(view)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_run(
     assistant_id: String,
     prompt: String,
@@ -109,7 +109,7 @@ pub fn create_run(
     Ok(result)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn decide_approval(
     approval_id: String,
     decision: String,
@@ -123,7 +123,7 @@ pub fn decide_approval(
     )
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cancel_run(run_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client(&state)?;
     client.post(
@@ -133,20 +133,20 @@ pub fn cancel_run(run_id: String, state: State<'_, AppState>) -> Result<Value, S
     )
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn run_detail(run_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_wait(&state, Duration::from_secs(2))?;
     client.get(&format!("/v1/runs/{run_id}/detail"), Duration::from_secs(5))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_runs(limit: Option<u32>, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_wait(&state, Duration::from_secs(2))?;
     let path = format!("/v1/runs?limit={}", limit.unwrap_or(50).clamp(1, 200));
     client.get(&path, Duration::from_secs(5))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subscribe_run(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -177,13 +177,13 @@ pub fn subscribe_run(
     Ok(json!({ "subscribed": true, "after": after }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn unsubscribe_run(state: State<'_, AppState>) -> Result<Value, String> {
     stop_stream(&state)?;
     Ok(json!({ "subscribed": false }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn selftest_drop_run_stream(
     app: AppHandle,
     state: State<'_, AppState>,

@@ -23,6 +23,15 @@ pub fn log(message: &str) {
     }
 }
 
+pub fn stage(name: &str, at: f64) {
+    log(&format!(
+        "stage name={} at={} received={}",
+        name,
+        at.round() as u128,
+        now_ms()
+    ));
+}
+
 pub fn received_first_frame(app: &AppHandle, at: f64) {
     log(&format!(
         "first_frame at={} received={}",

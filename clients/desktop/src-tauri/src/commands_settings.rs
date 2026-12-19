@@ -6,12 +6,12 @@ use tauri::{AppHandle, Emitter, State};
 use crate::AppState;
 use crate::{commands_run, settings, settings_delete, settings_export, settings_providers};
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings_view(state: State<'_, AppState>) -> Result<Value, String> {
     settings::view(&state.app_data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings_save_key(
     provider_id: String,
     key: String,
@@ -21,7 +21,7 @@ pub fn settings_save_key(
     settings_providers::save_key(&state.app_data, &provider_id, &key, &model)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings_remove_key(
     provider_id: String,
     state: State<'_, AppState>,
@@ -29,12 +29,12 @@ pub fn settings_remove_key(
     settings_providers::remove_key(&state.app_data, &provider_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings_test_key(provider_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     settings_providers::test_key(&state.app_data, &provider_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn export_everything(
     destination: Option<String>,
     state: State<'_, AppState>,
@@ -42,7 +42,7 @@ pub fn export_everything(
     settings_export::export(&state.app_data, destination.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_everything(
     confirmation: String,
     app: AppHandle,

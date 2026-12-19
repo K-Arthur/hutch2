@@ -23,20 +23,20 @@ fn valid_device_id(device_id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pairing_list(state: State<'_, AppState>) -> Result<Value, String> {
     let client = client(&state)?;
     let phones = client.get("/v1/pairing/devices", PAIRING_TIMEOUT)?;
     Ok(json!({ "phones": phones }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pairing_start(state: State<'_, AppState>) -> Result<Value, String> {
     let client = client(&state)?;
     client.post("/v1/pairing/sessions", Some(&json!({})), PAIRING_TIMEOUT)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pairing_remove(device_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     if !valid_device_id(&device_id) {
         return Err("the paired device id is malformed".to_string());
