@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::AppState;
 
@@ -25,7 +25,7 @@ pub fn report(app: &AppHandle, name: &str, passed: bool, steps: Vec<String>, det
 
 /// Writes a screenshot handshake marker in selftest mode and waits for the
 /// harness to capture the visible window. Without the env var this is a no-op.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn selftest_marker(name: String, state: State<'_, AppState>) -> Result<Value, String> {
     if state.selftest.is_none() {
         return Err("Selftest markers are only available in selftest mode.".to_string());
@@ -48,8 +48,24 @@ pub fn selftest_marker(name: String, state: State<'_, AppState>) -> Result<Value
     Ok(json!({ "captured": true }))
 }
 
+/// Emits one daemon-status event in selftest mode so a harness can trace how
+/// the shell updates that view without a real engine state change.
+#[tauri::command(async)]
+pub fn selftest_daemon_emit(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    view: Value,
+) -> Result<Value, String> {
+    if state.selftest.is_none() {
+        return Err("Daemon events are only emitted in selftest mode.".to_string());
+    }
+    app.emit("daemon-status", &view)
+        .map_err(|error| error.to_string())?;
+    Ok(json!({ "emitted": true }))
+}
+
 /// Resizes the main window for a compact-window selftest screenshot.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn selftest_resize_window(
     width: f64,
     height: f64,

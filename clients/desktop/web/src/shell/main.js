@@ -19,6 +19,8 @@ import { setupBanner } from "./setup-banner.js";
 import { applyAppearance } from "./appearance.js";
 import { bindGlobalClicks, bindKeyboard } from "./keybindings.js";
 import { chatWith, newChat } from "./new-chat-action.js";
+import { reportSkeletonStage, stageNow } from "./frame-stages.js";
+import { applyDaemonUpdate, applyPresenceUpdate } from "./daemon-dom.js";
 
 const state = {
   info: null,
@@ -56,6 +58,7 @@ const state = {
   },
 };
 let firstFrameSent = false, routeGeneration = 0;
+const renderStats = { sidebar: 0, topbar: 0, route: 0, presence: 0, daemon: 0 };
 function foldSaved() {
   try {
     return localStorage.getItem("hutch.sidebar") === "folded";
@@ -81,11 +84,13 @@ function main() {
 }
 
 function refreshSidebar() {
+  renderStats.sidebar += 1;
   const slot = document.getElementById("sidebar-slot");
   if (slot) slot.innerHTML = renderSidebar(state);
 }
 
 function refreshTopbar() {
+  renderStats.topbar += 1;
   const old = document.getElementById("topbar-slot");
   if (!old) return;
   const slot = old.cloneNode(false);
@@ -114,6 +119,7 @@ async function refreshAll() {
 }
 
 async function renderRoute() {
+  renderStats.route += 1;
   const generation = ++routeGeneration;
   state.route = parseHash();
   try {
@@ -214,16 +220,7 @@ function toggleFold() {
 }
 
 function applyDaemon(view) {
-  state.daemon = view;
-  document.querySelectorAll("[data-engine-badge]").forEach((badge) => {
-    badge.dataset.daemonState = view.state;
-    const word = badge.querySelector("[data-engine-word]");
-    if (word) word.textContent = view.word;
-  });
-  document.querySelectorAll("[data-engine-word]").forEach((node) => {
-    if (!node.closest("[data-engine-badge]")) node.textContent = view.word;
-  });
-  if (state.route.name === "chat" || state.route.name === "settings") renderRoute();
+  applyDaemonUpdate(state, view, renderStats);
 }
 
 function showError(error) {
@@ -272,9 +269,7 @@ function renderFatal(message) {
 
 function updatePresenceView() {
   state.presence = snapshotState();
-  refreshSidebar();
-  refreshTopbar();
-  applyPresenceDom(main());
+  applyPresenceUpdate(state, root(), renderStats);
 }
 
 async function boot() {
@@ -285,6 +280,15 @@ async function boot() {
   applyTheme();
   state.theme = themeChoice();
   state.folded = foldSaved();
+  state.route = parseHash();
+  updatePriorNav();
+  const shell = root();
+  if (shell && !shell.querySelector("#shell-main")) {
+    shell.innerHTML = shellSkeleton();
+    shell.dataset.layout = "scroll";
+  }
+  if (shell) shell.dataset.folded = String(state.folded);
+  reportSkeletonStage();
   try {
     const [info, chats, assistants, daemon, presence, preferences, shortcuts] = await Promise.all([
       api.appInfo(),
@@ -332,11 +336,9 @@ async function boot() {
   }
   state.route = parseHash();
   updatePriorNav();
-  const outlet = root();
-  outlet.innerHTML = shellSkeleton();
-  outlet.dataset.folded = String(state.folded);
   refreshSidebar();
   refreshTopbar();
+  stageNow("boot");
   await renderRoute();
   const keyDeps = {
     state,
@@ -389,6 +391,7 @@ async function boot() {
     runView,
     setTheme,
     navigate,
+    renders: renderStats,
     presence: { snapshot: snapshotState, forBot: presenceFor },
   };
 }

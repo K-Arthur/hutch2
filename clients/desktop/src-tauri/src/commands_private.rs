@@ -52,7 +52,7 @@ fn encode_query(value: &str) -> String {
 
 /// Reads the daemon's pre-send model preview. The client never answers
 /// local-or-cloud itself: every flag and warning comes from this response.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn private_model_preview(
     bot_id: Option<String>,
     provider: Option<String>,
@@ -81,7 +81,7 @@ pub fn private_model_preview(
 
 /// Lists configured providers and their declared models for the private
 /// picker. Local-or-cloud and warnings still come only from the preview route.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn private_model_options(state: State<'_, AppState>) -> Value {
     match settings_providers_store::configured_records(&state.app_data) {
         Ok(records) => {
@@ -124,7 +124,7 @@ fn provider_entry(record: &Value) -> Option<Value> {
 
 /// Starts a private run with the exact provider and model the preview named.
 /// Empty values are refused here and never fall back to a saved or default run.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn private_create_run(
     assistant_id: String,
     prompt: String,
@@ -166,7 +166,7 @@ pub fn private_create_run(
 
 /// Reads one private run's live cards and state. Private approvals stay out of
 /// the global inbox and are rendered only here through the existing cards.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn private_approvals(run_id: String, state: State<'_, AppState>) -> Value {
     let client = match resolve_client(&state, true) {
         Ok(client) => client,
@@ -222,7 +222,7 @@ pub fn private_approvals(run_id: String, state: State<'_, AppState>) -> Value {
 
 /// Closes the main window without ending background work when the user's
 /// preference keeps assistants running; otherwise shuts the engine down.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn window_close_or_hide(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     let keep_running = preferences::load_preferences(&state.app_data)
         .map(|prefs| prefs.general.keep_running_on_close)
@@ -240,7 +240,7 @@ pub fn window_close_or_hide(app: AppHandle, state: State<'_, AppState>) -> Resul
 
 /// Quits Hutch immediately after run shutdown; the client confirms first when
 /// a job is active.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_quit_now(app: AppHandle, state: State<'_, AppState>) -> Value {
     crate::commands_run::shutdown(&state);
     app.exit(0);

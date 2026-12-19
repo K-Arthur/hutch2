@@ -10,7 +10,7 @@ use crate::platform;
 
 const BRIEF_TIMEOUT: Duration = Duration::from_secs(5);
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn brief_view(state: State<'_, AppState>) -> Value {
     let client = match client(&state) {
         Ok(client) => client,
@@ -25,7 +25,7 @@ pub fn brief_view(state: State<'_, AppState>) -> Value {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_brief_source(path: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client(&state)?;
     let brief = client.get("/v1/brief", BRIEF_TIMEOUT)?;

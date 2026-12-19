@@ -33,7 +33,7 @@ pub fn delete_app_data(app_data: &Path) -> Result<Value, String> {
 
 fn collect_keychain_refs(app_data: &Path) -> Result<BTreeSet<String>, String> {
     let mut refs = BTreeSet::new();
-    if let Some(items) = provider_setup::options()?.as_array() {
+    if let Some(items) = provider_setup::options(app_data)?.as_array() {
         for item in items {
             let id = item.get("id").and_then(Value::as_str).unwrap_or("");
             let kind = item.get("kind").and_then(Value::as_str).unwrap_or("");

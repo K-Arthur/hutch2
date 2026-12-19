@@ -121,6 +121,42 @@ census, first-frame clocks and 300-second idle trace are in
 python3 clients/desktop/tools/measure_perf_desktop.py
 ```
 
+That tool also reads the frame log's `skeleton` and `boot` stage marks and reports
+`skeleton_ms`, `boot_ms`, `skeleton_to_boot_ms` and `boot_to_screen_ms` beside
+the existing spawn/setup/first-frame clocks.
+
+## Performance: shell first paint, command concurrency and onboarding cache
+
+The shell skeleton is static in `shell.html` and paints before any boot data
+load; the theme script runs first and the full stylesheets load asynchronously
+while the critical skeleton layout is inline. The frame log records
+`navigation`, `parse`, `skeleton`, `boot` and `first_frame` stages, so spawn to
+skeleton and boot versus screen costs are reported separately. Boot data still
+loads in parallel; the screen render runs after it.
+
+All Tauri commands run with `#[tauri::command(async)]` on the Tauri async
+runtime instead of blocking the IPC/main-thread path, so a cheap invoke returns
+while a delayed heavy command is in flight.
+
+The provider/setup catalog is cached in memory and in
+`desktop/provider-catalog.json` keyed by the daemon binary path, size and mtime,
+so warm onboarding opens no longer spawn `hutch-daemon setup options`. Presence
+and daemon-status events update only the affected DOM nodes and nav badge; they
+never replace the sidebar, topbar or route screen.
+
+Measurements, edge cases, and test names are in
+[PERF-SHELL-STATE-BACK.md](PERF-SHELL-STATE-BACK.md); stage clocks for the
+1,000 / 2,000 / 4,000-record baseline fixtures and onboarding cold/warm opens
+are in [PERF-SHELL-RESULTS.md](PERF-SHELL-RESULTS.md) and
+[PERF-SHELL-RESULTS.json](PERF-SHELL-RESULTS.json), produced by:
+
+```sh
+python3 clients/desktop/tools/measure_perf_shell.py --sizes 1000,2000,4000
+python3 clients/desktop/tools/check_invoke_concurrency.py
+python3 clients/desktop/tools/check_render_counts.py
+python3 clients/desktop/tools/measure_shell_assets.py
+```
+
 ## Checks
 
 ```sh

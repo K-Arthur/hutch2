@@ -54,6 +54,7 @@ export const api = {
   selftestMode: () => invoke("selftest_mode"),
   selftestData: () => invoke("selftest_data"),
   report: (payload) => invoke("selftest_report", payload),
+  shellStage: (name, at) => invoke("shell_stage", { name, at }),
   firstFrame: (at) => invoke("shell_first_frame", { at }),
   daemonStart: () => invoke("daemon_start"),
   daemonStop: () => invoke("daemon_stop"),
@@ -66,6 +67,7 @@ export const api = {
     invoke("private_create_run", { assistantId, prompt, provider, model }),
   privateApprovals: (runId) => invoke("private_approvals", { runId }),
   selftestMarker: (name) => invoke("selftest_marker", { name }),
+  selftestDaemonEmit: (view) => invoke("selftest_daemon_emit", { view }),
   selftestResize: (width, height) => invoke("selftest_resize_window", { width, height }),
   cancelRun: (runId) => invoke("cancel_run", { runId }),
   decideApproval: (approvalId, decision) =>

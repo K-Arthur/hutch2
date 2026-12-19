@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,7 @@ from baseline_desktop import census_summary, desktop_clocks  # noqa: E402
 from baseline_fixture import now_iso, policy_file  # noqa: E402
 from perf_daemon import Daemon  # noqa: E402
 from perf_desktop import parse_first_frame_log, run_desktop  # noqa: E402
+from perf_environment import median_p95  # noqa: E402
 from perf_proxy import RequestProxy  # noqa: E402
 
 DEFAULT_DAEMON = Path("/home/karthur/CodingProjects/hutch/target/release/hutch-daemon")
@@ -41,6 +43,26 @@ ROUTES = (
     ("approvals", "#/approvals"),
 )
 BUDGET_MS = 1000.0
+STAGE_RE = re.compile(r"^\d+ stage name=([a-z-]+) at=(\d+) received=(\d+)$")
+STAGE_CLOCKS = ("skeleton_ms", "boot_ms", "skeleton_to_boot_ms", "boot_to_screen_ms")
+
+
+def _add_stage_clocks(row: dict, log: Path) -> None:
+    ats = {}
+    if log.exists():
+        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            match = STAGE_RE.match(line)
+            if match:
+                ats[match.group(1)] = int(match.group(2))
+    skeleton, boot, frame = ats.get("skeleton"), ats.get("boot"), row.get("at")
+    if skeleton is not None:
+        row["skeleton_ms"] = skeleton - row["spawn"]
+    if boot is not None:
+        row["boot_ms"] = boot - row["spawn"]
+    if skeleton is not None and boot is not None:
+        row["skeleton_to_boot_ms"] = boot - skeleton
+    if boot is not None and frame is not None:
+        row["boot_to_screen_ms"] = frame - boot
 
 
 def _prepare_fixture(base: Path, records: int) -> None:
@@ -61,10 +83,14 @@ def _measure_routes(binary: Path, daemon: Daemon, base: Path, token: str, args, 
             time.sleep(args.spacing)
             log = log_dir / f"{name}-{index + 1}.log"
             row = run_desktop(binary, base, daemon.port, token, route, log)
+            _add_stage_clocks(row, log)
             row["census"] = census_summary(row.pop("requests"))
             row["label"] = f"warm-{index + 1}"
             rows.append(row)
-        out[name] = {"runs": rows, "summary": desktop_clocks(rows)}
+        summary = desktop_clocks(rows)
+        for key in STAGE_CLOCKS:
+            summary["clocks"][key] = median_p95([r[key] for r in rows if r.get(key) is not None])
+        out[name] = {"runs": rows, "summary": summary}
     return out
 
 

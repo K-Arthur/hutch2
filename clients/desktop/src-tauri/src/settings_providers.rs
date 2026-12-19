@@ -11,7 +11,7 @@ pub fn list(app_data: &Path) -> Result<Value, String> {
     let selected = setup::selected_engine(app_data);
     let mut entries = Vec::new();
     let mut seen = BTreeSet::new();
-    if let Some(items) = provider_setup::options()?.as_array() {
+    if let Some(items) = provider_setup::options(app_data)?.as_array() {
         for option in items {
             let id = option.get("id").and_then(Value::as_str).unwrap_or("");
             if id.is_empty() {
@@ -61,7 +61,7 @@ pub fn save_key(
     model: &str,
 ) -> Result<Value, String> {
     validate_id(provider_id)?;
-    let profile = provider_setup::hosted(provider_id)?;
+    let profile = provider_setup::hosted(app_data, provider_id)?;
     let kind = profile.get("kind").and_then(Value::as_str).unwrap_or("");
     if matches!(kind, "ollama" | "lmstudio" | "local") {
         return Err(format!(

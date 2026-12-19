@@ -15,6 +15,7 @@ import {
 } from "./selftest-settings.js";
 import { channelsTest } from "./selftest-channels.js";
 import { tasksTest, deliverableExportTest } from "./selftest-tasks.js";
+import { invokeConcurrencyTest, renderCountsTest, shellAssetsTest } from "./selftest-perf.js";
 import { briefDaemonDownTest, briefNotReadyTest, briefTest } from "./selftest-brief.js";
 import {
   privateChatTest,
@@ -212,6 +213,9 @@ export async function runSelftest(mode, ctx) {
   let details = {};
   try {
     if (mode.name === "job-chat") details = await jobChat(ctx.api, ctx, steps);
+    else if (mode.name === "invoke-concurrency") details = await invokeConcurrencyTest(ctx.api, steps);
+    else if (mode.name === "shell-assets") details = await shellAssetsTest(ctx.api, steps);
+    else if (mode.name === "render-counts") details = await renderCountsTest(ctx.api, steps);
     else if (mode.name === "search") details = await search(ctx.api, ctx, steps);
     else if (mode.name === "gallery") details = await galleryMode(steps);
     else if (mode.name === "theme") details = await themeMode(steps);

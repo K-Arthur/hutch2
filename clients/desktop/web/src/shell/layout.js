@@ -28,6 +28,17 @@ const NAV = [
   ["files", "folder", "Files", "#/files"],
 ];
 
+export function updateSidebarPresenceBadge(root, count, folded) {
+  const item = root?.querySelector('hutch-nav-item[href="#/activity"]');
+  if (!item) return;
+  const next = count > 0 && !folded ? String(count) : "";
+  if (next) {
+    if (item.getAttribute("badge") !== next) item.setAttribute("badge", next);
+  } else if (item.hasAttribute("badge")) {
+    item.removeAttribute("badge");
+  }
+}
+
 export function shellSkeleton() {
   return `<aside class="sidebar" id="sidebar-slot" aria-label="Chats and navigation"></aside>
     <div class="main">

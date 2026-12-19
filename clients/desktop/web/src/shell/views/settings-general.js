@@ -113,8 +113,8 @@ export function renderGeneralTab(prefs, shortcutsCount, info, daemon) {
     ${panel("Engine & build", `<div class="limit-row"><span>Version</span><span>${escapeHtml(info?.version || "0.1.0")}</span></div>
       <div class="limit-row"><span>Data source</span><span>Live local stores &amp; engine</span></div>
       <div class="limit-row"><span>Engine state</span><span data-engine-word>${escapeHtml(daemon?.word || "Engine stopped")}</span></div>
-      <div class="limit-row"><span>Detail</span><span>${escapeHtml(daemon?.detail || "")}</span></div>
-      <div class="limit-row"><span>Log</span><span class="mono">${escapeHtml(daemon?.log_path || "not recorded")}</span></div>
+      <div class="limit-row"><span>Detail</span><span data-engine-detail>${escapeHtml(daemon?.detail || "")}</span></div>
+      <div class="limit-row"><span>Log</span><span class="mono" data-engine-log>${escapeHtml(daemon?.log_path || "not recorded")}</span></div>
       <div class="setting-row">
         <div class="setting-copy"><span class="setting-name">Design gallery</span><span class="setting-note">Inspect design system components in the current appearance.</span></div>
         <a class="row-action" href="#/gallery">Open gallery</a>

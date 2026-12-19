@@ -141,48 +141,62 @@ export function presenceMarkSlot(botId) {
   )}">${markInner(botId)}</span>`;
 }
 
+function setAttr(node, name, value) {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
+
+function removeAttr(node, name) {
+  if (node.hasAttribute(name)) node.removeAttribute(name);
+}
+
+function setData(node, key, value) {
+  if (node.dataset[key] !== value) node.dataset[key] = value;
+}
+
 function updateAvatar(node) {
   const value = presenceFor(node.dataset.presenceAvatar);
-  node.dataset.presence = value.state || "unavailable";
-  node.setAttribute("state", value.avatar || "idle");
-  node.setAttribute("state-label", value.label);
+  setData(node, "presence", value.state || "unavailable");
+  setAttr(node, "state", value.avatar || "idle");
+  setAttr(node, "state-label", value.label);
 }
 
 function updateBadge(node) {
   const value = presenceFor(node.dataset.presenceBadge);
-  node.dataset.presence = value.state || "unavailable";
+  setData(node, "presence", value.state || "unavailable");
   if (value.available && value.badge) {
-    node.setAttribute("state", value.badge);
-    node.removeAttribute("tone");
+    setAttr(node, "state", value.badge);
+    removeAttr(node, "tone");
   } else {
-    node.removeAttribute("state");
-    node.setAttribute("tone", "neutral");
+    removeAttr(node, "state");
+    setAttr(node, "tone", "neutral");
   }
-  node.setAttribute("label", value.available ? value.label : "State unknown");
+  setAttr(node, "label", value.available ? value.label : "State unknown");
 }
 
 function updateRow(node) {
   const value = presenceFor(node.dataset.presenceBot);
-  node.dataset.presence = value.state || "unavailable";
+  setData(node, "presence", value.state || "unavailable");
   const word = value.available ? value.label : "State unknown";
   if (node.dataset.presenceAria === "assistant") {
-    node.setAttribute("aria-label", `${node.dataset.presenceName || ""}, ${word}`);
+    setAttr(node, "aria-label", `${node.dataset.presenceName || ""}, ${word}`);
   } else if (node.dataset.presenceAria === "chat") {
-    node.setAttribute(
+    setAttr(
+      node,
       "aria-label",
       `${node.dataset.chatTitle || ""}, ${node.dataset.assistantName || ""}, ${word}`,
     );
   }
 }
 
+function updateMarkSlot(node) {
+  const html = markInner(node.dataset.presenceMarkSlot);
+  if (node.innerHTML !== html) node.innerHTML = html;
+}
+
 export function applyPresenceDom(root = document) {
   if (!root) return;
   root.querySelectorAll("[data-presence-avatar]").forEach(updateAvatar);
   root.querySelectorAll("[data-presence-badge]").forEach(updateBadge);
-  root
-    .querySelectorAll("[data-presence-mark-slot]")
-    .forEach((node) => {
-      node.innerHTML = markInner(node.dataset.presenceMarkSlot);
-    });
+  root.querySelectorAll("[data-presence-mark-slot]").forEach(updateMarkSlot);
   root.querySelectorAll("[data-presence-bot]").forEach(updateRow);
 }

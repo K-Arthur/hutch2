@@ -16,12 +16,12 @@ fn daemon_client(state: &AppState) -> Option<DaemonClient> {
     state.channel.lock().ok().and_then(|slot| slot.clone())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn daemon_status(state: State<'_, AppState>) -> Value {
     crate::commands_run::daemon_view(&state)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_app_info(state: State<'_, AppState>) -> Result<Value, String> {
     Ok(json!({
         "name": "Hutch",
@@ -35,19 +35,19 @@ pub fn get_app_info(state: State<'_, AppState>) -> Result<Value, String> {
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_chats(state: State<'_, AppState>) -> Result<Vec<ChatSummary>, String> {
     let client = daemon_client(&state);
     Ok(real_chats::list_chats(client.as_ref(), &state.app_data))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_chat(chat_id: String, state: State<'_, AppState>) -> Result<ChatView, String> {
     let client = daemon_client(&state);
     real_chats::get_chat(client.as_ref(), &state.app_data, &chat_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn send_message(
     chat_id: String,
     text: String,
@@ -72,7 +72,7 @@ pub fn send_message(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_chat(
     assistant_id: String,
     state: State<'_, AppState>,
@@ -81,7 +81,7 @@ pub fn create_chat(
     real_chats::create_chat(&state.app_data, &assistant_id, client.as_ref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_assistants(state: State<'_, AppState>) -> Result<Value, String> {
     let client = daemon_client(&state);
     Ok(Value::Array(real_bots::list_assistant_summaries(
@@ -90,7 +90,7 @@ pub fn list_assistants(state: State<'_, AppState>) -> Result<Value, String> {
     )))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_assistant(assistant_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = daemon_client(&state);
     let chats: Vec<Value> = real_chats::list_chats(client.as_ref(), &state.app_data)
@@ -101,7 +101,7 @@ pub fn get_assistant(assistant_id: String, state: State<'_, AppState>) -> Result
     real_bots::get_assistant_view(client.as_ref(), &state.app_data, &assistant_id, chats)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_activity(state: State<'_, AppState>) -> Result<Value, String> {
     let client = daemon_client(&state);
     Ok(real_activity::list_activity(
@@ -110,13 +110,13 @@ pub fn list_activity(state: State<'_, AppState>) -> Result<Value, String> {
     ))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_feed(state: State<'_, AppState>) -> Result<Value, String> {
     let client = daemon_client(&state);
     Ok(real_feed::feed_view(client.as_ref(), &state.app_data))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_files(
     filter: String,
     query: String,
@@ -127,7 +127,7 @@ pub fn list_files(
     Ok(json!(files))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_file(file_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = daemon_client(&state);
     files_view::get_real(client.as_ref(), &state.app_data, &file_id)?
@@ -135,7 +135,7 @@ pub fn get_file(file_id: String, state: State<'_, AppState>) -> Result<Value, St
         .ok_or_else(|| "That file is not available.".to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn export_file(
     file_id: String,
     destination: Option<String>,
@@ -150,18 +150,18 @@ pub fn export_file(
     )
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn choose_attachment(state: State<'_, AppState>) -> Result<Value, String> {
     let path = attachments::choose(&state.app_data)?;
     Ok(json!({ "path": path }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn check_attachment(path: String, state: State<'_, AppState>) -> Result<Value, String> {
     attachments::check(&state.app_data, &path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn allow_attachment(
     path: String,
     chat_id: String,
@@ -172,7 +172,7 @@ pub fn allow_attachment(
     Ok(json!(files_view::view_of(file)))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_hutch_folder(
     file_id: Option<String>,
     state: State<'_, AppState>,
@@ -190,12 +190,12 @@ pub fn open_hutch_folder(
     Ok(json!({ "path": folder.to_string_lossy() }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_memory(memory_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     real_memory::get_memory(&state.app_data, &memory_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_routines(state: State<'_, AppState>) -> Result<Value, String> {
     let client = daemon_client(&state);
     Ok(real_routines::list_routines(
@@ -204,7 +204,7 @@ pub fn list_routines(state: State<'_, AppState>) -> Result<Value, String> {
     ))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn search(query: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = daemon_client(&state);
     Ok(real_search::search(
@@ -214,7 +214,7 @@ pub fn search(query: String, state: State<'_, AppState>) -> Result<Value, String
     ))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn selftest_mode(state: State<'_, AppState>) -> Value {
     json!({
         "active": state.selftest.is_some(),
@@ -223,7 +223,7 @@ pub fn selftest_mode(state: State<'_, AppState>) -> Value {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
     if state.selftest.is_none() {
         return Err("Selftest data is only available in selftest mode.".to_string());
@@ -244,7 +244,7 @@ pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn selftest_report(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -260,7 +260,12 @@ pub fn selftest_report(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
+pub fn shell_stage(name: String, at: f64) {
+    crate::frame::stage(&name, at);
+}
+
+#[tauri::command(async)]
 pub fn shell_first_frame(app: AppHandle, at: f64) {
     crate::frame::received_first_frame(&app, at);
 }

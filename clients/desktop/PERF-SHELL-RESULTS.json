@@ -1,0 +1,1250 @@
+{
+  "generated_at": "2026-12-19T13:36:54-0700",
+  "stages": {
+    "sizes": {
+      "1000": {
+        "tasks": {
+          "clocks": {
+            "setup_ms": {
+              "median": 239,
+              "min": 235,
+              "max": 256,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 548,
+              "min": 546,
+              "max": 569,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 637,
+              "min": 630,
+              "max": 672,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 799,
+              "min": 778,
+              "max": 827,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 800,
+              "min": 778,
+              "max": 829,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 89,
+              "min": 84,
+              "max": 103,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 155,
+              "min": 148,
+              "max": 162,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712616021,
+              "setup_ms": 235,
+              "skeleton_ms": 548,
+              "boot_ms": 637,
+              "screen_ms": 799,
+              "first_frame_received_ms": 800,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 89,
+              "boot_to_screen_ms": 162,
+              "setup_to_skeleton_ms": 313
+            },
+            {
+              "spawn": 1797712617688,
+              "setup_ms": 239,
+              "skeleton_ms": 546,
+              "boot_ms": 630,
+              "screen_ms": 778,
+              "first_frame_received_ms": 778,
+              "screen_ipc_ms": 0,
+              "catalog": [],
+              "skeleton_to_boot_ms": 84,
+              "boot_to_screen_ms": 148,
+              "setup_to_skeleton_ms": 307
+            },
+            {
+              "spawn": 1797712619304,
+              "setup_ms": 256,
+              "skeleton_ms": 569,
+              "boot_ms": 672,
+              "screen_ms": 827,
+              "first_frame_received_ms": 829,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 103,
+              "boot_to_screen_ms": 155,
+              "setup_to_skeleton_ms": 313
+            }
+          ]
+        },
+        "activity": {
+          "clocks": {
+            "setup_ms": {
+              "median": 230,
+              "min": 226,
+              "max": 238,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 510,
+              "min": 493,
+              "max": 543,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 606,
+              "min": 589,
+              "max": 637,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 750,
+              "min": 735,
+              "max": 782,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 752,
+              "min": 736,
+              "max": 783,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 96,
+              "min": 94,
+              "max": 96,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 145,
+              "min": 144,
+              "max": 146,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712622343,
+              "setup_ms": 230,
+              "skeleton_ms": 543,
+              "boot_ms": 637,
+              "screen_ms": 782,
+              "first_frame_received_ms": 783,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 94,
+              "boot_to_screen_ms": 145,
+              "setup_to_skeleton_ms": 313
+            },
+            {
+              "spawn": 1797712623960,
+              "setup_ms": 238,
+              "skeleton_ms": 510,
+              "boot_ms": 606,
+              "screen_ms": 750,
+              "first_frame_received_ms": 752,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 96,
+              "boot_to_screen_ms": 144,
+              "setup_to_skeleton_ms": 272
+            },
+            {
+              "spawn": 1797712625582,
+              "setup_ms": 226,
+              "skeleton_ms": 493,
+              "boot_ms": 589,
+              "screen_ms": 735,
+              "first_frame_received_ms": 736,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 96,
+              "boot_to_screen_ms": 146,
+              "setup_to_skeleton_ms": 267
+            }
+          ]
+        },
+        "chat": {
+          "clocks": {
+            "setup_ms": {
+              "median": 235,
+              "min": 226,
+              "max": 241,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 497,
+              "min": 487,
+              "max": 506,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 592,
+              "min": 581,
+              "max": 596,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 754,
+              "min": 747,
+              "max": 758,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 757,
+              "min": 750,
+              "max": 759,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 99,
+              "min": 75,
+              "max": 105,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 166,
+              "min": 158,
+              "max": 166,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712628268,
+              "setup_ms": 226,
+              "skeleton_ms": 487,
+              "boot_ms": 592,
+              "screen_ms": 758,
+              "first_frame_received_ms": 759,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 105,
+              "boot_to_screen_ms": 166,
+              "setup_to_skeleton_ms": 261
+            },
+            {
+              "spawn": 1797712629886,
+              "setup_ms": 241,
+              "skeleton_ms": 506,
+              "boot_ms": 581,
+              "screen_ms": 747,
+              "first_frame_received_ms": 750,
+              "screen_ipc_ms": 3,
+              "catalog": [],
+              "skeleton_to_boot_ms": 75,
+              "boot_to_screen_ms": 166,
+              "setup_to_skeleton_ms": 265
+            },
+            {
+              "spawn": 1797712631503,
+              "setup_ms": 235,
+              "skeleton_ms": 497,
+              "boot_ms": 596,
+              "screen_ms": 754,
+              "first_frame_received_ms": 757,
+              "screen_ipc_ms": 3,
+              "catalog": [],
+              "skeleton_to_boot_ms": 99,
+              "boot_to_screen_ms": 158,
+              "setup_to_skeleton_ms": 262
+            }
+          ]
+        },
+        "approvals": {
+          "clocks": {
+            "setup_ms": {
+              "median": 229,
+              "min": 224,
+              "max": 234,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 519,
+              "min": 518,
+              "max": 537,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 614,
+              "min": 605,
+              "max": 625,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 771,
+              "min": 764,
+              "max": 782,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 772,
+              "min": 765,
+              "max": 783,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 88,
+              "min": 86,
+              "max": 96,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 157,
+              "min": 157,
+              "max": 159,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712634240,
+              "setup_ms": 234,
+              "skeleton_ms": 537,
+              "boot_ms": 625,
+              "screen_ms": 782,
+              "first_frame_received_ms": 783,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 88,
+              "boot_to_screen_ms": 157,
+              "setup_to_skeleton_ms": 303
+            },
+            {
+              "spawn": 1797712635857,
+              "setup_ms": 229,
+              "skeleton_ms": 518,
+              "boot_ms": 614,
+              "screen_ms": 771,
+              "first_frame_received_ms": 772,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 96,
+              "boot_to_screen_ms": 157,
+              "setup_to_skeleton_ms": 289
+            },
+            {
+              "spawn": 1797712637474,
+              "setup_ms": 224,
+              "skeleton_ms": 519,
+              "boot_ms": 605,
+              "screen_ms": 764,
+              "first_frame_received_ms": 765,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 86,
+              "boot_to_screen_ms": 159,
+              "setup_to_skeleton_ms": 295
+            }
+          ]
+        }
+      },
+      "2000": {
+        "tasks": {
+          "clocks": {
+            "setup_ms": {
+              "median": 232,
+              "min": 219,
+              "max": 245,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 520,
+              "min": 495,
+              "max": 536,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 628,
+              "min": 602,
+              "max": 641,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 809,
+              "min": 778,
+              "max": 825,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 810,
+              "min": 779,
+              "max": 827,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 107,
+              "min": 105,
+              "max": 108,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 181,
+              "min": 176,
+              "max": 184,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712640442,
+              "setup_ms": 219,
+              "skeleton_ms": 520,
+              "boot_ms": 628,
+              "screen_ms": 809,
+              "first_frame_received_ms": 810,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 108,
+              "boot_to_screen_ms": 181,
+              "setup_to_skeleton_ms": 301
+            },
+            {
+              "spawn": 1797712642110,
+              "setup_ms": 245,
+              "skeleton_ms": 536,
+              "boot_ms": 641,
+              "screen_ms": 825,
+              "first_frame_received_ms": 827,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 105,
+              "boot_to_screen_ms": 184,
+              "setup_to_skeleton_ms": 291
+            },
+            {
+              "spawn": 1797712643778,
+              "setup_ms": 232,
+              "skeleton_ms": 495,
+              "boot_ms": 602,
+              "screen_ms": 778,
+              "first_frame_received_ms": 779,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 107,
+              "boot_to_screen_ms": 176,
+              "setup_to_skeleton_ms": 263
+            }
+          ]
+        },
+        "activity": {
+          "clocks": {
+            "setup_ms": {
+              "median": 227,
+              "min": 226,
+              "max": 228,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 492,
+              "min": 487,
+              "max": 504,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 591,
+              "min": 582,
+              "max": 600,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 768,
+              "min": 760,
+              "max": 785,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 768,
+              "min": 761,
+              "max": 786,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 96,
+              "min": 95,
+              "max": 99,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 178,
+              "min": 177,
+              "max": 185,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712646514,
+              "setup_ms": 227,
+              "skeleton_ms": 504,
+              "boot_ms": 600,
+              "screen_ms": 785,
+              "first_frame_received_ms": 786,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 96,
+              "boot_to_screen_ms": 185,
+              "setup_to_skeleton_ms": 277
+            },
+            {
+              "spawn": 1797712648132,
+              "setup_ms": 228,
+              "skeleton_ms": 492,
+              "boot_ms": 591,
+              "screen_ms": 768,
+              "first_frame_received_ms": 768,
+              "screen_ipc_ms": 0,
+              "catalog": [],
+              "skeleton_to_boot_ms": 99,
+              "boot_to_screen_ms": 177,
+              "setup_to_skeleton_ms": 264
+            },
+            {
+              "spawn": 1797712649750,
+              "setup_ms": 226,
+              "skeleton_ms": 487,
+              "boot_ms": 582,
+              "screen_ms": 760,
+              "first_frame_received_ms": 761,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 95,
+              "boot_to_screen_ms": 178,
+              "setup_to_skeleton_ms": 261
+            }
+          ]
+        },
+        "chat": {
+          "clocks": {
+            "setup_ms": {
+              "median": 227,
+              "min": 218,
+              "max": 237,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 537,
+              "min": 489,
+              "max": 538,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 629,
+              "min": 584,
+              "max": 641,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 809,
+              "min": 769,
+              "max": 832,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 811,
+              "min": 771,
+              "max": 833,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 95,
+              "min": 92,
+              "max": 103,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 185,
+              "min": 180,
+              "max": 191,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712652484,
+              "setup_ms": 227,
+              "skeleton_ms": 489,
+              "boot_ms": 584,
+              "screen_ms": 769,
+              "first_frame_received_ms": 771,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 95,
+              "boot_to_screen_ms": 185,
+              "setup_to_skeleton_ms": 262
+            },
+            {
+              "spawn": 1797712654102,
+              "setup_ms": 218,
+              "skeleton_ms": 537,
+              "boot_ms": 629,
+              "screen_ms": 809,
+              "first_frame_received_ms": 811,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 92,
+              "boot_to_screen_ms": 180,
+              "setup_to_skeleton_ms": 319
+            },
+            {
+              "spawn": 1797712655770,
+              "setup_ms": 237,
+              "skeleton_ms": 538,
+              "boot_ms": 641,
+              "screen_ms": 832,
+              "first_frame_received_ms": 833,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 103,
+              "boot_to_screen_ms": 191,
+              "setup_to_skeleton_ms": 301
+            }
+          ]
+        },
+        "approvals": {
+          "clocks": {
+            "setup_ms": {
+              "median": 227,
+              "min": 217,
+              "max": 240,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 526,
+              "min": 505,
+              "max": 535,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 623,
+              "min": 610,
+              "max": 624,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 821,
+              "min": 815,
+              "max": 831,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 822,
+              "min": 817,
+              "max": 833,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 97,
+              "min": 89,
+              "max": 105,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 205,
+              "min": 198,
+              "max": 207,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712658656,
+              "setup_ms": 227,
+              "skeleton_ms": 526,
+              "boot_ms": 623,
+              "screen_ms": 821,
+              "first_frame_received_ms": 822,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 97,
+              "boot_to_screen_ms": 198,
+              "setup_to_skeleton_ms": 299
+            },
+            {
+              "spawn": 1797712660324,
+              "setup_ms": 217,
+              "skeleton_ms": 505,
+              "boot_ms": 610,
+              "screen_ms": 815,
+              "first_frame_received_ms": 817,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 105,
+              "boot_to_screen_ms": 205,
+              "setup_to_skeleton_ms": 288
+            },
+            {
+              "spawn": 1797712661991,
+              "setup_ms": 240,
+              "skeleton_ms": 535,
+              "boot_ms": 624,
+              "screen_ms": 831,
+              "first_frame_received_ms": 833,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 89,
+              "boot_to_screen_ms": 207,
+              "setup_to_skeleton_ms": 295
+            }
+          ]
+        }
+      },
+      "4000": {
+        "tasks": {
+          "clocks": {
+            "setup_ms": {
+              "median": 225,
+              "min": 224,
+              "max": 230,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 486,
+              "min": 474,
+              "max": 494,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 586,
+              "min": 580,
+              "max": 598,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 764,
+              "min": 758,
+              "max": 777,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 765,
+              "min": 759,
+              "max": 777,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 104,
+              "min": 100,
+              "max": 106,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 178,
+              "min": 178,
+              "max": 179,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712665072,
+              "setup_ms": 230,
+              "skeleton_ms": 494,
+              "boot_ms": 598,
+              "screen_ms": 777,
+              "first_frame_received_ms": 777,
+              "screen_ipc_ms": 0,
+              "catalog": [],
+              "skeleton_to_boot_ms": 104,
+              "boot_to_screen_ms": 179,
+              "setup_to_skeleton_ms": 264
+            },
+            {
+              "spawn": 1797712666690,
+              "setup_ms": 225,
+              "skeleton_ms": 486,
+              "boot_ms": 586,
+              "screen_ms": 764,
+              "first_frame_received_ms": 765,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 100,
+              "boot_to_screen_ms": 178,
+              "setup_to_skeleton_ms": 261
+            },
+            {
+              "spawn": 1797712668308,
+              "setup_ms": 224,
+              "skeleton_ms": 474,
+              "boot_ms": 580,
+              "screen_ms": 758,
+              "first_frame_received_ms": 759,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 106,
+              "boot_to_screen_ms": 178,
+              "setup_to_skeleton_ms": 250
+            }
+          ]
+        },
+        "activity": {
+          "clocks": {
+            "setup_ms": {
+              "median": 225,
+              "min": 215,
+              "max": 239,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 482,
+              "min": 468,
+              "max": 535,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 592,
+              "min": 577,
+              "max": 636,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 772,
+              "min": 762,
+              "max": 819,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 772,
+              "min": 764,
+              "max": 819,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 109,
+              "min": 101,
+              "max": 110,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 183,
+              "min": 180,
+              "max": 185,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712671095,
+              "setup_ms": 215,
+              "skeleton_ms": 468,
+              "boot_ms": 577,
+              "screen_ms": 762,
+              "first_frame_received_ms": 764,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 109,
+              "boot_to_screen_ms": 185,
+              "setup_to_skeleton_ms": 253
+            },
+            {
+              "spawn": 1797712672714,
+              "setup_ms": 225,
+              "skeleton_ms": 482,
+              "boot_ms": 592,
+              "screen_ms": 772,
+              "first_frame_received_ms": 772,
+              "screen_ipc_ms": 0,
+              "catalog": [],
+              "skeleton_to_boot_ms": 110,
+              "boot_to_screen_ms": 180,
+              "setup_to_skeleton_ms": 257
+            },
+            {
+              "spawn": 1797712674331,
+              "setup_ms": 239,
+              "skeleton_ms": 535,
+              "boot_ms": 636,
+              "screen_ms": 819,
+              "first_frame_received_ms": 819,
+              "screen_ipc_ms": 0,
+              "catalog": [],
+              "skeleton_to_boot_ms": 101,
+              "boot_to_screen_ms": 183,
+              "setup_to_skeleton_ms": 296
+            }
+          ]
+        },
+        "chat": {
+          "clocks": {
+            "setup_ms": {
+              "median": 235,
+              "min": 226,
+              "max": 248,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 533,
+              "min": 520,
+              "max": 534,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 626,
+              "min": 613,
+              "max": 647,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 818,
+              "min": 805,
+              "max": 831,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 822,
+              "min": 808,
+              "max": 833,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 93,
+              "min": 92,
+              "max": 114,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 192,
+              "min": 184,
+              "max": 192,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712677168,
+              "setup_ms": 226,
+              "skeleton_ms": 520,
+              "boot_ms": 613,
+              "screen_ms": 805,
+              "first_frame_received_ms": 808,
+              "screen_ipc_ms": 3,
+              "catalog": [],
+              "skeleton_to_boot_ms": 93,
+              "boot_to_screen_ms": 192,
+              "setup_to_skeleton_ms": 294
+            },
+            {
+              "spawn": 1797712678835,
+              "setup_ms": 248,
+              "skeleton_ms": 534,
+              "boot_ms": 626,
+              "screen_ms": 818,
+              "first_frame_received_ms": 822,
+              "screen_ipc_ms": 4,
+              "catalog": [],
+              "skeleton_to_boot_ms": 92,
+              "boot_to_screen_ms": 192,
+              "setup_to_skeleton_ms": 286
+            },
+            {
+              "spawn": 1797712680503,
+              "setup_ms": 235,
+              "skeleton_ms": 533,
+              "boot_ms": 647,
+              "screen_ms": 831,
+              "first_frame_received_ms": 833,
+              "screen_ipc_ms": 2,
+              "catalog": [],
+              "skeleton_to_boot_ms": 114,
+              "boot_to_screen_ms": 184,
+              "setup_to_skeleton_ms": 298
+            }
+          ]
+        },
+        "approvals": {
+          "clocks": {
+            "setup_ms": {
+              "median": 228,
+              "min": 228,
+              "max": 235,
+              "n": 3
+            },
+            "skeleton_ms": {
+              "median": 495,
+              "min": 495,
+              "max": 508,
+              "n": 3
+            },
+            "boot_ms": {
+              "median": 610,
+              "min": 600,
+              "max": 620,
+              "n": 3
+            },
+            "screen_ms": {
+              "median": 872,
+              "min": 863,
+              "max": 875,
+              "n": 3
+            },
+            "first_frame_received_ms": {
+              "median": 873,
+              "min": 863,
+              "max": 875,
+              "n": 3
+            },
+            "skeleton_to_boot_ms": {
+              "median": 112,
+              "min": 105,
+              "max": 115,
+              "n": 3
+            },
+            "boot_to_screen_ms": {
+              "median": 262,
+              "min": 255,
+              "max": 263,
+              "n": 3
+            }
+          },
+          "runs": [
+            {
+              "spawn": 1797712683439,
+              "setup_ms": 228,
+              "skeleton_ms": 508,
+              "boot_ms": 620,
+              "screen_ms": 875,
+              "first_frame_received_ms": 875,
+              "screen_ipc_ms": 0,
+              "catalog": [],
+              "skeleton_to_boot_ms": 112,
+              "boot_to_screen_ms": 255,
+              "setup_to_skeleton_ms": 280
+            },
+            {
+              "spawn": 1797712685157,
+              "setup_ms": 228,
+              "skeleton_ms": 495,
+              "boot_ms": 610,
+              "screen_ms": 872,
+              "first_frame_received_ms": 873,
+              "screen_ipc_ms": 1,
+              "catalog": [],
+              "skeleton_to_boot_ms": 115,
+              "boot_to_screen_ms": 262,
+              "setup_to_skeleton_ms": 267
+            },
+            {
+              "spawn": 1797712686874,
+              "setup_ms": 235,
+              "skeleton_ms": 495,
+              "boot_ms": 600,
+              "screen_ms": 863,
+              "first_frame_received_ms": 863,
+              "screen_ipc_ms": 0,
+              "catalog": [],
+              "skeleton_to_boot_ms": 105,
+              "boot_to_screen_ms": 263,
+              "setup_to_skeleton_ms": 260
+            }
+          ]
+        }
+      }
+    }
+  },
+  "onboarding": {
+    "cold": {
+      "clocks": {
+        "setup_ms": {
+          "median": 227,
+          "min": 227,
+          "max": 227,
+          "n": 1
+        },
+        "skeleton_ms": {
+          "median": 484,
+          "min": 484,
+          "max": 484,
+          "n": 1
+        },
+        "boot_ms": {
+          "median": 521,
+          "min": 521,
+          "max": 521,
+          "n": 1
+        },
+        "screen_ms": {
+          "median": 608,
+          "min": 608,
+          "max": 608,
+          "n": 1
+        },
+        "first_frame_received_ms": {
+          "median": 610,
+          "min": 610,
+          "max": 610,
+          "n": 1
+        },
+        "skeleton_to_boot_ms": {
+          "median": 37,
+          "min": 37,
+          "max": 37,
+          "n": 1
+        },
+        "boot_to_screen_ms": {
+          "median": 87,
+          "min": 87,
+          "max": 87,
+          "n": 1
+        }
+      },
+      "runs": [
+        {
+          "spawn": 1797712688141,
+          "setup_ms": 227,
+          "skeleton_ms": 484,
+          "boot_ms": 521,
+          "screen_ms": 608,
+          "first_frame_received_ms": 610,
+          "screen_ipc_ms": 2,
+          "catalog": [
+            {
+              "received": 1797712688669,
+              "source": "spawn",
+              "ms": 3.485,
+              "note": null
+            }
+          ],
+          "skeleton_to_boot_ms": 37,
+          "boot_to_screen_ms": 87,
+          "setup_to_skeleton_ms": 257
+        }
+      ]
+    },
+    "warm": {
+      "clocks": {
+        "setup_ms": {
+          "median": 229,
+          "min": 227,
+          "max": 232,
+          "n": 3
+        },
+        "skeleton_ms": {
+          "median": 481,
+          "min": 480,
+          "max": 502,
+          "n": 3
+        },
+        "boot_ms": {
+          "median": 529,
+          "min": 528,
+          "max": 545,
+          "n": 3
+        },
+        "screen_ms": {
+          "median": 615,
+          "min": 615,
+          "max": 631,
+          "n": 3
+        },
+        "first_frame_received_ms": {
+          "median": 616,
+          "min": 616,
+          "max": 632,
+          "n": 3
+        },
+        "skeleton_to_boot_ms": {
+          "median": 48,
+          "min": 43,
+          "max": 48,
+          "n": 3
+        },
+        "boot_to_screen_ms": {
+          "median": 86,
+          "min": 86,
+          "max": 87,
+          "n": 3
+        }
+      },
+      "runs": [
+        {
+          "spawn": 1797712689608,
+          "setup_ms": 227,
+          "skeleton_ms": 502,
+          "boot_ms": 545,
+          "screen_ms": 631,
+          "first_frame_received_ms": 632,
+          "screen_ipc_ms": 1,
+          "catalog": [
+            {
+              "received": 1797712690156,
+              "source": "disk",
+              "ms": 0.0,
+              "note": null
+            }
+          ],
+          "skeleton_to_boot_ms": 43,
+          "boot_to_screen_ms": 86,
+          "setup_to_skeleton_ms": 275
+        },
+        {
+          "spawn": 1797712691075,
+          "setup_ms": 229,
+          "skeleton_ms": 480,
+          "boot_ms": 528,
+          "screen_ms": 615,
+          "first_frame_received_ms": 616,
+          "screen_ipc_ms": 1,
+          "catalog": [
+            {
+              "received": 1797712691606,
+              "source": "disk",
+              "ms": 0.0,
+              "note": null
+            }
+          ],
+          "skeleton_to_boot_ms": 48,
+          "boot_to_screen_ms": 87,
+          "setup_to_skeleton_ms": 251
+        },
+        {
+          "spawn": 1797712692542,
+          "setup_ms": 232,
+          "skeleton_ms": 481,
+          "boot_ms": 529,
+          "screen_ms": 615,
+          "first_frame_received_ms": 616,
+          "screen_ipc_ms": 1,
+          "catalog": [
+            {
+              "received": 1797712693075,
+              "source": "disk",
+              "ms": 0.0,
+              "note": null
+            }
+          ],
+          "skeleton_to_boot_ms": 48,
+          "boot_to_screen_ms": 86,
+          "setup_to_skeleton_ms": 249
+        }
+      ]
+    },
+    "catalog": {
+      "cold_sources": [
+        "spawn"
+      ],
+      "warm_sources": [
+        "disk",
+        "disk",
+        "disk"
+      ],
+      "cold_spawn_ms": [
+        3.485
+      ],
+      "warm_spawned": false,
+      "cold_spawned": true
+    }
+  }
+}

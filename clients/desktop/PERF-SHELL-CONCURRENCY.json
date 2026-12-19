@@ -1,0 +1,128 @@
+{
+  "generated_at": "2026-12-19T13:41:42-0700",
+  "delay_ms": 1200.0,
+  "report": {
+    "details": {
+      "cheap_during_heavy": true,
+      "cheap_ms": 1,
+      "cheap_resolved_at_ms": 288,
+      "cheap_started_after_heavy_ms": 81,
+      "cheap_started_at_ms": 287,
+      "cheap_state": "stopped",
+      "heavy_ms": 1205,
+      "heavy_resolved_at_ms": 1411,
+      "heavy_started_at_ms": 206,
+      "heavy_state": "list"
+    },
+    "passed": true,
+    "selftest": "invoke-concurrency",
+    "steps": [
+      "heavy list_runs 1205 ms; cheap daemon_status 1 ms during heavy"
+    ],
+    "exit_code": 0
+  },
+  "heavy_requests": [
+    {
+      "method": "GET",
+      "path": "/v1/runs?limit=50",
+      "arrival_ms": 1797712901447.617,
+      "delay_ms": 1200.0,
+      "status": 200,
+      "headers_ms": 1.991
+    }
+  ],
+  "requests_during_trace": [
+    {
+      "method": "GET",
+      "path": "/v1/daemon/status",
+      "arrival_ms": 1797712901072.25,
+      "delay_ms": 0.0,
+      "headers_ms": 18.608,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runs?limit=200",
+      "arrival_ms": 1797712901094.404,
+      "delay_ms": 0.0,
+      "headers_ms": 24.254,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/approvals?state=pending",
+      "arrival_ms": 1797712901119.492,
+      "delay_ms": 0.0,
+      "headers_ms": 24.194,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runs/run-00009/events?after=0",
+      "arrival_ms": 1797712901144.624,
+      "delay_ms": 0.0,
+      "headers_ms": 24.507,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/bots",
+      "arrival_ms": 1797712901311.763,
+      "delay_ms": 0.0,
+      "headers_ms": 7.621,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/bots",
+      "arrival_ms": 1797712901312.179,
+      "delay_ms": 0.0,
+      "headers_ms": 7.423,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runs?limit=100",
+      "arrival_ms": 1797712901320.375,
+      "delay_ms": 0.0,
+      "headers_ms": 24.415,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runs/run-00009/detail",
+      "arrival_ms": 1797712901359.786,
+      "delay_ms": 0.0,
+      "headers_ms": 14.243,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/v1/brief",
+      "arrival_ms": 1797712901360.082,
+      "delay_ms": 0.0,
+      "headers_ms": 13.415,
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runs?limit=50",
+      "arrival_ms": 1797712901447.617,
+      "delay_ms": 1200.0,
+      "headers_ms": 1.991,
+      "status": 200
+    }
+  ],
+  "trace": {
+    "cheap_during_heavy": true,
+    "cheap_ms": 1,
+    "cheap_resolved_at_ms": 288,
+    "cheap_started_after_heavy_ms": 81,
+    "cheap_started_at_ms": 287,
+    "cheap_state": "stopped",
+    "heavy_ms": 1205,
+    "heavy_resolved_at_ms": 1411,
+    "heavy_started_at_ms": 206,
+    "heavy_state": "list"
+  }
+}
