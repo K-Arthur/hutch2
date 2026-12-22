@@ -19,6 +19,7 @@ use super::registry::{Device, DeviceError, DeviceRegistry};
 use super::relay_client::{RelayClient, RelaySettings};
 use super::relay_store::RelaySubscriptionStore;
 use super::signer::{JwtSigner, OpenSslSigner};
+use crate::account::{AccountError, AccountStore};
 
 #[derive(Clone)]
 pub struct PushService {
@@ -31,6 +32,7 @@ pub(super) struct Inner {
     pub(super) fcm: FcmClient,
     pub(super) relay_store: RelaySubscriptionStore,
     pub(super) relay: RelayClient,
+    pub(super) account: AccountStore,
 }
 
 impl PushService {
@@ -87,8 +89,96 @@ impl PushService {
                 fcm: FcmClient::new(transport.clone(), signer, credentials, reference),
                 relay_store: RelaySubscriptionStore::open(app_data),
                 relay: RelayClient::new(transport, relay_settings),
+                account: AccountStore::open(app_data),
             }),
         }
+    }
+
+    pub fn account(&self) -> AccountStore {
+        self.inner.account.clone()
+    }
+
+    pub fn account_view(&self) -> crate::json::Json {
+        self.inner.account.view()
+    }
+
+    /// Refresh entitlement; a lapsed account drops its relay registrations.
+    pub fn refresh_account(&self) -> Result<crate::json::Json, String> {
+        let view = self
+            .inner
+            .account
+            .refresh()
+            .map_err(|error| error.to_string())?;
+        let active = self
+            .inner
+            .account
+            .cached()
+            .map_err(|error| error.to_string())?
+            .is_some_and(|entitlement| entitlement.relay_enabled);
+        if !active && let Err(error) = self.clear_relay_subscriptions() {
+            self.log_error(&error.to_string());
+        }
+        Ok(view)
+    }
+
+    pub fn link_account(
+        &self,
+        base_url: &str,
+        account_id: &str,
+        account_token: &str,
+        device_id: Option<&str>,
+        sync_key: Option<&str>,
+    ) -> Result<crate::json::Json, String> {
+        let view = self
+            .inner
+            .account
+            .link_account(base_url, account_id, account_token, device_id, sync_key)
+            .map_err(|error| error.to_string())?;
+        let active = self
+            .inner
+            .account
+            .cached()
+            .map_err(|error| error.to_string())?
+            .is_some_and(|entitlement| entitlement.relay_enabled);
+        if !active && let Err(error) = self.clear_relay_subscriptions() {
+            self.log_error(&error.to_string());
+        }
+        Ok(view)
+    }
+
+    pub fn sync_push(&self) -> Result<crate::json::Json, String> {
+        self.inner
+            .account
+            .sync_push()
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn sync_pull(&self) -> Result<crate::json::Json, String> {
+        self.inner
+            .account
+            .sync_pull()
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn clear_relay_subscriptions(&self) -> Result<usize, String> {
+        self.inner
+            .relay_store
+            .clear()
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn account_error_code(error: &AccountError) -> (&'static str, u16) {
+        (
+            match error {
+                AccountError::NotLinked | AccountError::Required(_) => "account_required",
+                AccountError::Inactive(_) => "subscription_inactive",
+                AccountError::HouseholdLimit(_) => "household_limit_reached",
+                AccountError::Invalid(_) => "invalid_account",
+                AccountError::Unavailable(_) => "relay_unavailable",
+                AccountError::Client { .. } => "account_error",
+            },
+            error.status(),
+        )
     }
 
     pub fn register_device(&self, platform: &str, token: &str) -> Result<DeviceView, DeviceError> {

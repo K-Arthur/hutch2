@@ -286,10 +286,3 @@ export function renderPhoneTab(phones, ui = {}) {
   </hutch-panel>`;
 }
 
-export function renderRelayTab() {
-  return `<hutch-panel>
-    <span slot="header" class="panel-title">Relay & sharing</span>
-    <p class="settings-section-copy">Encrypted off-device relay is disabled until end-to-end relay keys are configured.</p>
-    <div class="settings-notice">All workspace data, transcripts, and keys remain strictly on this machine.</div>
-  </hutch-panel>`;
-}

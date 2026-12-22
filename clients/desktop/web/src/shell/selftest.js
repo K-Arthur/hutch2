@@ -17,6 +17,7 @@ import { channelsTest } from "./selftest-channels.js";
 import { tasksTest, deliverableExportTest } from "./selftest-tasks.js";
 import { invokeConcurrencyTest, renderCountsTest, shellAssetsTest } from "./selftest-perf.js";
 import { briefDaemonDownTest, briefNotReadyTest, briefTest } from "./selftest-brief.js";
+import { relayTest } from "./selftest-relay.js";
 import {
   privateChatTest,
   privateReloadSourceTest,
@@ -240,6 +241,7 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "settings-delete") details = await settingsDeleteTest(ctx.api, ctx, steps);
     else if (mode.name === "settings-clean") details = await settingsCleanTest(ctx.api, ctx, steps);
     else if (mode.name === "settings-keys") details = await settingsKeysTest(ctx.api, ctx, steps);
+    else if (mode.name === "relay") details = await relayTest(ctx.api, ctx, steps);
     else if (mode.name === "channels") details = await channelsTest(ctx.api, ctx, steps);
     else if (mode.name === "tasks") details = await tasksTest(ctx.api, ctx, steps);
     else if (mode.name === "deliverable-export") details = await deliverableExportTest(ctx.api, ctx, steps);

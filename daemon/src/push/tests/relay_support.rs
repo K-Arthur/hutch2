@@ -6,6 +6,9 @@ use crate::provider::{BinaryHttpRequest, HttpRequest, HttpResponse, HttpTranspor
 use crate::push::{PushService, RelaySettings, hex, signer::JwtSigner};
 use crate::store::Store;
 
+use hutch_accounts::http::ServerHandle;
+use hutch_accounts::server::{AccountService, Config as AccountsConfig};
+
 use super::support::Dir;
 
 pub(super) struct FakeSigner;
@@ -119,4 +122,29 @@ pub(super) fn paired_device(service: &PushService) -> String {
         .expect("pair");
     assert_eq!(view.id, paired.id);
     paired.id
+}
+
+pub(super) fn link_active_account(
+    service: &PushService,
+    dir: &Dir,
+) -> (ServerHandle, Arc<AccountService>) {
+    let config = AccountsConfig {
+        listen: "127.0.0.1:0".to_string(),
+        data_file: dir.0.join("accounts.json"),
+        stripe_api_base: None,
+        stripe_secret: None,
+        stripe_webhook_secret: None,
+        clock_file: None,
+    };
+    let (handle, accounts) = hutch_accounts::serve(config).expect("accounts service");
+    let (account_id, token, _) =
+        hutch_accounts::handlers::create_account_record(&accounts, "unit@example.com")
+            .expect("create account");
+    hutch_accounts::handlers::start_trial(&accounts, &account_id, &token).expect("trial");
+    let base_url = format!("http://127.0.0.1:{}", handle.addr().port());
+    service
+        .account()
+        .link_account(&base_url, &account_id, &token, Some("desktop-unit"), None)
+        .expect("link active account");
+    (handle, accounts)
 }

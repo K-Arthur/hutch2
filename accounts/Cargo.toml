@@ -1,0 +1,24 @@
+[package]
+name = "hutch-accounts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "hutch_accounts"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hutch-accounts"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+getrandom = "0.3"
+hmac = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[lints]
+workspace = true

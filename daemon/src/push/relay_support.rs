@@ -21,6 +21,11 @@ pub enum RelayRegisterError {
     RelayUnavailable(String),
     StoreUnavailable(String),
     EntropyUnavailable,
+    Account {
+        code: &'static str,
+        status: u16,
+        message: String,
+    },
 }
 
 impl fmt::Display for RelayRegisterError {
@@ -36,6 +41,7 @@ impl fmt::Display for RelayRegisterError {
             Self::EntropyUnavailable => {
                 formatter.write_str("the system random source is unavailable")
             }
+            Self::Account { message, .. } => formatter.write_str(message),
         }
     }
 }
@@ -51,6 +57,7 @@ impl RelayRegisterError {
             Self::RelayUnavailable(_) => "relay_unavailable",
             Self::StoreUnavailable(_) => "relay_store_unavailable",
             Self::EntropyUnavailable => "relay_entropy_unavailable",
+            Self::Account { code, .. } => code,
         }
     }
 
@@ -61,6 +68,7 @@ impl RelayRegisterError {
             Self::InvalidPublicKey(_) | Self::InvalidSecret(_) => 400,
             Self::RelayNotConfigured | Self::RelayUnavailable(_) | Self::StoreUnavailable(_) => 503,
             Self::EntropyUnavailable => 503,
+            Self::Account { status, .. } => *status,
         }
     }
 }

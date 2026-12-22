@@ -8,7 +8,7 @@ use crate::json::{self, Json};
 use crate::provider::BinaryHttpRequest;
 use crate::push::{RelayRegisterError, hex};
 
-use super::relay_support::{FakeRelay, paired_device, service, wait_for};
+use super::relay_support::{FakeRelay, link_active_account, paired_device, service, wait_for};
 use super::support::{Dir, approval};
 
 fn assert_register_request(relay: &FakeRelay) {
@@ -85,6 +85,7 @@ fn relay_push_is_content_free_encrypted_and_needs_no_fcm_credential() {
     let relay = FakeRelay::new();
     let credential_calls = Arc::new(AtomicUsize::new(0));
     let (service, _store) = service(&dir, Arc::clone(&relay), Arc::clone(&credential_calls));
+    let _accounts = link_active_account(&service, &dir);
     let device_id = paired_device(&service);
     let (private, public) = generate_device_keypair().expect("keypair");
     let secret = [7u8; 16];
@@ -127,6 +128,7 @@ fn gone_answer_prunes_subscription_and_unpaired_is_refused() {
     let relay = FakeRelay::new();
     let credential_calls = Arc::new(AtomicUsize::new(0));
     let (service, _store) = service(&dir, Arc::clone(&relay), Arc::clone(&credential_calls));
+    let _accounts = link_active_account(&service, &dir);
     let device_id = paired_device(&service);
     let (_, public) = generate_device_keypair().expect("keypair");
     let secret = [8u8; 16];

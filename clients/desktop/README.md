@@ -92,7 +92,13 @@ Settings has ten routed tabs, each with its own heading: General, Appearance
 (theme, contrast, text size, density, motion applied live), Rules (real standing
 rules with edit and revoke), Connections (provider keys), Channels (the daemon's
 `channels/config.json` schema with secrets in the keychain), Models, Phone,
-Brief and updates, Data and privacy, and Relay and sharing.
+Brief and updates, Data and privacy, and Relay and sharing. Relay and sharing
+renders the S4.2 Desktop 19 state (plan, household devices, what goes through
+the relay) from the daemon's account entitlement, and switches to the Desktop
+19b lapsed state (what stopped, what keeps working, nothing deleted) when the
+subscription or trial is not active. The account entitlement is cached by the
+daemon and refreshed over the loopback channel; the desktop never sells and
+holds no Stripe key or card data.
 
 ## Per-surface detail (S2.3 to S2.11)
 
@@ -161,6 +167,7 @@ python3 clients/desktop/tools/measure_shell_assets.py
 
 ```sh
 ./clients/desktop/check.sh
+python3 clients/desktop/tools/check_relay_subscription.py  # S4.2 end-to-end proof
 ```
 
 This re-runs the generator and confirms the generated files are byte-identical,

@@ -4,6 +4,7 @@ mod brief;
 mod channel;
 mod channel_jobs;
 mod commands;
+mod commands_account;
 mod commands_pairing;
 mod commands_private;
 mod commands_run;
@@ -133,6 +134,8 @@ macro_rules! build_hutch_app {
             .manage($state)
             .invoke_handler(tauri::generate_handler![
                 commands::daemon_status,
+                commands_account::account_view,
+                commands_account::account_refresh,
                 commands::get_app_info,
                 commands::list_chats,
                 commands::get_chat,

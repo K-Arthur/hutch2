@@ -596,3 +596,20 @@ any client UI (`clients/`).
 - Payloads use `push-crypto/` (RFC 8291 aes128gcm, fixed body sizes, counts /
   times / HMAC-keyed ids only). See `relay/README.md` and
   `relay/S4.1-STATE-BACK.md`.
+
+## Account entitlement and encrypted sync (S4.2)
+
+- `src/account/` holds the local account link (`<app-data>/account/account.json`,
+  0600, fail-closed), entitlement cache, XChaCha20-Poly1305 sync bundle
+  encryption and the accounts-service HTTP client.
+- `src/channel/routes/account.rs` adds extension routes `GET/PUT/POST/DELETE
+  /v1/account`, `POST /v1/account/refresh`, `POST /v1/account/sync/push` and
+  `POST /v1/account/sync/pull` (contract-amendment candidates, not in C1).
+- `src/push/relay_service.rs` enforces activity before minting a relay
+  endpoint and counts paired phones against the household limit; a lapse
+  clears stored relay subscriptions and blocks relay delivery. Local routes
+  never consult the account link.
+- `src/push/relay_store.rs` gains `clear` for lapse cleanup. The S4.1
+  forwarder itself stays stateless and per-push check free.
+- Verification: `cargo test -p hutch-daemon --test push_proof` and
+  `python3 clients/desktop/tools/check_relay_subscription.py`.

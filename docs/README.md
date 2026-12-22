@@ -13,3 +13,7 @@ edit them here. Dated performance baselines live in
 The push-only relay forwarder (S4.1) lives in [`../relay/`](../relay/) with its
 protocol and runbook in [relay/README.md](../relay/README.md) and the build
 record in [relay/S4.1-STATE-BACK.md](../relay/S4.1-STATE-BACK.md).
+
+Accounts and Relay + Sync (S4.2) live in [`../accounts/`](../accounts/) with
+routes in [accounts/README.md](../accounts/README.md) and the build record and
+differences in [accounts/S4.2-STATE-BACK.md](../accounts/S4.2-STATE-BACK.md).

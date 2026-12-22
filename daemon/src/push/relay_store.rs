@@ -161,6 +161,18 @@ impl RelaySubscriptionStore {
         Ok(true)
     }
 
+    pub fn clear(&self) -> Result<usize, RelayStoreError> {
+        let mut state = self.lock()?;
+        ensure_loaded(&state)?;
+        let removed = state.subscriptions.len();
+        if removed == 0 {
+            return Ok(0);
+        }
+        persist(&self.path, &[]).map_err(RelayStoreError::Unavailable)?;
+        state.subscriptions = Vec::new();
+        Ok(removed)
+    }
+
     pub fn touch(&self, id: &str) -> Result<Option<RelaySubscription>, RelayStoreError> {
         self.update(id, |subscription| {
             subscription.last_seen = now_rfc3339();
