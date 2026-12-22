@@ -351,6 +351,8 @@ The app is free. The precedents that work in December 2026 all sell the hosted l
 
 ---
 
+**Amendment (December 22, 2026, coding-plans research, adopted by Kevin): working with the plans users already pay for.** Hutch treats each coding plan on its own published terms. A plan key is its own credential class, bound to its plan, region and endpoint, never pooled, resold or shared across users, and never silently replaced by a metered key when the plan runs dry: at a cap the run parks and shows the reset path. Plans sold for use from other tools are routed directly, with the identity those plans require (a stable per-conversation session ID and Hutch's own user agent, which OpenCode Go requires today and Command Code requires from December 23, 2026). Plans whose terms lend quota only to named tools are reached only through that tool: MiMo and GLM plan keys run through OpenCode over ACP, the consuming client those terms name, and Hutch offers no direct profile for them without the provider's written confirmation. Command Code joins OpenCode Go as a plan provider on the same bring-your-own-key shape. The Cursor lesson above stands and is now policy in the build plan: no provider's plan shape is hard-coded into Hutch's UX or pricing, catalogues are read live or dated, and a pinned model disappearing is routine. Detail and done conditions live in the build plan's Command Code and token-plan entries.
+
 ## 10. Legal and compliance checklist
 
 This is planning, not legal advice; the launch gate includes a real lawyer pass.
