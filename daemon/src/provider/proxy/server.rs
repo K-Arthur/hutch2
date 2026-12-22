@@ -102,6 +102,7 @@ fn dispatch(state: &ServerState, request: &Request) -> Response {
     };
     match state.router.run_proxied(
         &active.run_id,
+        &active.conversation_id,
         &active.bot_id,
         active.pinned.as_ref(),
         &body,

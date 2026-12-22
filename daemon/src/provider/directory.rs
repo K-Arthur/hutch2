@@ -185,6 +185,7 @@ pub const DIRECTORY: [HostedEntry; 14] = [
     },
     HostedEntry {
         plan: true,
+        session_header: Some("CommandCode-Session-Id"),
         ..entry(
             "commandcode",
             ProviderKind::Other,

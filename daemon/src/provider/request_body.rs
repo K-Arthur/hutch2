@@ -4,6 +4,7 @@ use super::prompt::{CacheMechanism, PromptAssembly};
 use super::routing::{EffectiveRouting, RunRequest};
 use super::types::ProviderKind;
 
+#[allow(clippy::too_many_arguments)]
 pub fn body(
     kind: ProviderKind,
     model: &str,
@@ -12,11 +13,14 @@ pub fn body(
     assembly: &PromptAssembly,
     mechanism: CacheMechanism,
     max_tokens: u32,
+    effort: Option<&str>,
 ) -> Json {
     match kind {
         ProviderKind::Anthropic => anthropic_body(model, request, assembly, mechanism, max_tokens),
-        ProviderKind::OpenRouter => openrouter_body(model, request, routing, assembly, max_tokens),
-        _ => chat_body(model, request, kind, assembly, max_tokens),
+        ProviderKind::OpenRouter => {
+            openrouter_body(model, request, routing, assembly, max_tokens, effort)
+        }
+        _ => chat_body(model, request, kind, assembly, max_tokens, effort),
     }
 }
 
@@ -26,6 +30,7 @@ fn chat_body(
     kind: ProviderKind,
     assembly: &PromptAssembly,
     max_tokens: u32,
+    effort: Option<&str>,
 ) -> Json {
     let mut entries = vec![
         ("model".to_string(), Json::string(model)),
@@ -38,6 +43,12 @@ fn chat_body(
             Json::object(vec![("type", Json::string("json_object"))]),
         ));
     }
+    if let Some(effort) = effort {
+        entries.push((
+            "reasoning".to_string(),
+            Json::object(vec![("effort", Json::string(effort))]),
+        ));
+    }
     Json::Object(entries)
 }
 
@@ -47,6 +58,7 @@ fn openrouter_body(
     routing: &EffectiveRouting,
     assembly: &PromptAssembly,
     max_tokens: u32,
+    effort: Option<&str>,
 ) -> Json {
     let mut entries = vec![
         ("model".to_string(), Json::string(model)),
@@ -64,7 +76,7 @@ fn openrouter_body(
             Json::object(vec![("type", Json::string("json_object"))]),
         ));
     }
-    if let Some(effort) = &request.reasoning_effort {
+    if let Some(effort) = effort {
         entries.push((
             "reasoning".to_string(),
             Json::object(vec![("effort", Json::string(effort))]),

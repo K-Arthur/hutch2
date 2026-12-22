@@ -86,6 +86,7 @@ pub struct EffectiveRouting {
     pub max_price: MaxPrice,
     pub allow_fallbacks: bool,
     pub zdr_flag: Option<String>,
+    pub quantizations: Option<Vec<String>>,
 }
 
 impl EffectiveRouting {
@@ -115,6 +116,12 @@ impl EffectiveRouting {
         ));
         if let Some(flag) = &self.zdr_flag {
             entries.push((flag.clone(), Json::from(true)));
+        }
+        if let Some(quantizations) = &self.quantizations {
+            entries.push((
+                "quantizations".to_string(),
+                Json::Array(quantizations.iter().map(Json::string).collect()),
+            ));
         }
         Json::Object(entries)
     }
@@ -319,5 +326,13 @@ pub(super) fn effective_routing(
         } else {
             None
         },
+        quantizations: (provider.provider.kind == ProviderKind::OpenRouter
+            && super::deepseek::is_deepseek_route(&provider.provider.id, &model.id))
+        .then(|| {
+            super::deepseek::ALLOWED_QUANTIZATIONS
+                .iter()
+                .map(|value| (*value).to_string())
+                .collect()
+        }),
     }
 }

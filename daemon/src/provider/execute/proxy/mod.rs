@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::json::Json;
+use crate::provider::deepseek;
 use crate::provider::prompt::{self, PromptAssembly};
 use crate::provider::routing::{self, PinnedRoute, RouteDecision};
 use crate::provider::types::{ModelMetadata, ProviderKind};
@@ -14,6 +15,7 @@ mod context;
 mod prefix;
 mod private;
 mod records;
+mod retry;
 
 use answer::ParsedProxyRequest;
 use context::ContextBody;
@@ -33,15 +35,19 @@ impl Router {
     pub(crate) fn run_proxied(
         &self,
         run_id: &str,
+        conversation_id: &str,
         bot_id: &str,
         pinned: Option<&PinnedRoute>,
         body: &Json,
     ) -> Result<ProxyResponse, RouterError> {
         let (mut parsed, decision, private) = self.resolve_proxy(run_id, pinned, body, bot_id)?;
+        self.context.set_conversation(run_id, conversation_id);
         self.ensure_proxy_provider(run_id, &decision, private)?;
         let secret = self.proxy_secret(run_id, &decision, &parsed.request.bot_id, !private)?;
         let models = attempt_models(&decision);
         let bot = parsed.request.bot_id.clone();
+        let repaired = deepseek::complete_tool_results(body);
+        let body = &repaired;
         let context =
             self.context_body(run_id, &bot, body, &decision, secret.as_deref(), private)?;
         let processed =
@@ -114,14 +120,17 @@ impl Router {
                 pinned,
             )
             .map_err(RouterError::new)?,
-            None => {
-                let decision =
-                    routing::resolve_route(&config, &policy, &self.store, &parsed.request)
-                        .map_err(RouterError::new)?;
-                self.append_proxy_decision(run_id, &decision, &parsed.request)?;
-                decision
-            }
+            None => routing::resolve_route(&config, &policy, &self.store, &parsed.request)
+                .map_err(RouterError::new)?,
         };
+        if deepseek::is_deepseek_route(&decision.provider.provider.id, &decision.model.id) {
+            parsed.request.reasoning_effort =
+                deepseek::proxy_effort(&decision.provider.provider.id, &decision.model.id, body)
+                    .map(str::to_string);
+        }
+        if pinned.is_none() {
+            self.append_proxy_decision(run_id, &decision, &parsed.request)?;
+        }
         Ok((parsed, decision, private))
     }
 
@@ -155,7 +164,7 @@ impl Router {
         private: bool,
     ) -> Result<ProxyResponse, RouterError> {
         for (index, model) in models.iter().enumerate() {
-            match self.proxy_attempt(
+            match self.proxy_attempt_model(
                 run_id,
                 decision,
                 model,

@@ -1,5 +1,6 @@
 use crate::json::{self, Json};
 
+use super::deepseek::{self, ToolCallInfo};
 use super::metadata::{auth_headers, billing_error, provider_http_error};
 use super::pricing;
 use super::prompt::{self, PromptAssembly};
@@ -10,6 +11,9 @@ use super::types::{ModelMetadata, ProviderInfo, ProviderKind};
 #[derive(Clone, Debug)]
 pub struct ProviderAnswer {
     pub content: String,
+    pub reasoning: String,
+    pub tool_calls: Vec<ToolCallInfo>,
+    pub finish_reason: Option<String>,
     pub model: String,
     pub generation_id: Option<String>,
     pub serving_endpoint: Option<String>,
@@ -70,7 +74,16 @@ pub fn build_request(
     let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
     headers.extend(auth_headers(provider, secret));
     let mechanism = prompt::cache_mechanism(provider.kind, model);
-    let max_tokens = output_ceiling(request.max_tokens, model.max_output_tokens);
+    let base_max_tokens = output_ceiling(request.max_tokens, model.max_output_tokens);
+    let is_deepseek = deepseek::is_deepseek_route(&provider.id, &model.id);
+    let effort = deepseek::direct_effort(&provider.id, provider.kind, &model.id, request);
+    let max_tokens = if is_deepseek {
+        effort.as_deref().map_or(base_max_tokens, |value| {
+            deepseek::output_ceiling(base_max_tokens, model.max_output_tokens, value)
+        })
+    } else {
+        base_max_tokens
+    };
     let body = request_body::body(
         provider.kind,
         &model_id,
@@ -79,6 +92,7 @@ pub fn build_request(
         assembly,
         mechanism,
         max_tokens,
+        effort.as_deref(),
     );
     let path = match provider.kind {
         ProviderKind::Anthropic => "messages",
@@ -183,6 +197,12 @@ fn parse_anthropic(provider: &ProviderInfo, value: &Json) -> Result<ProviderAnsw
         .saturating_add(cache_write.unwrap_or(0));
     Ok(ProviderAnswer {
         content,
+        reasoning: deepseek::parse_anthropic_reasoning(value.get("content").unwrap_or(&Json::Null)),
+        tool_calls: deepseek::parse_anthropic_tools(value.get("content").unwrap_or(&Json::Null)),
+        finish_reason: value
+            .get("stop_reason")
+            .and_then(Json::as_str)
+            .map(str::to_string),
         model: value
             .get("model")
             .and_then(Json::as_str)
@@ -257,6 +277,9 @@ fn parse_chat(provider: &ProviderInfo, value: &Json) -> Result<ProviderAnswer, S
     let (cached_input_tokens, cache_read_source) = chat_cache_read(usage);
     Ok(ProviderAnswer {
         content: message_content(message),
+        reasoning: deepseek::parse_reasoning(message),
+        tool_calls: deepseek::parse_tool_calls(message),
+        finish_reason: deepseek::parse_finish_reason(choice),
         model: value
             .get("model")
             .and_then(Json::as_str)

@@ -24,8 +24,8 @@ pub struct PlanProvider {
     pub models_path: &'static str,
     pub chat_path: &'static str,
     pub usage_path: Option<&'static str>,
-    /// Sends `x-opencode-session`, which OpenCode asks clients to send.
-    pub session_header: bool,
+    /// Header the plan asks clients to send with a stable session id.
+    pub session_header: Option<&'static str>,
     pub plans: &'static str,
     pub key_page: &'static str,
 }
@@ -38,7 +38,7 @@ pub const PROVIDERS: [PlanProvider; 2] = [
         models_path: "/v1/models",
         chat_path: "/openai/v1/chat/completions",
         usage_path: Some("/v1/usage"),
-        session_header: true,
+        session_header: Some("x-opencode-session"),
         plans: "OpenCode Go, Go Plus and Go Teams",
         key_page: "https://opencode.ai/console",
     },
@@ -49,7 +49,7 @@ pub const PROVIDERS: [PlanProvider; 2] = [
         models_path: "/models",
         chat_path: "/chat/completions",
         usage_path: None,
-        session_header: false,
+        session_header: Some("CommandCode-Session-Id"),
         plans: "Command Code GOAT, Pro, Max and Team (the Go plan has no API access)",
         key_page: "https://commandcode.ai/studio",
     },
@@ -278,12 +278,12 @@ fn send(
     ];
     if body.is_some() {
         headers.push(("Content-Type".to_string(), "application/json".to_string()));
-        if provider.session_header {
+        if let Some(header) = provider.session_header {
             let session = deps
                 .entropy
                 .value("session")
                 .map_err(|error| SetupError::unavailable("entropy_unavailable", error))?;
-            headers.push(("x-opencode-session".to_string(), session));
+            headers.push((header.to_string(), session));
         }
     }
     let base = deps.plan_base(provider.id, provider.api_base);

@@ -1,4 +1,5 @@
 use crate::json::Json;
+use crate::provider::deepseek::{self, CompletionContext};
 use crate::provider::http::HttpRequest;
 use crate::provider::pricing;
 use crate::provider::request::{self, AttemptError, FallbackTrigger};
@@ -20,15 +21,24 @@ impl Router {
         secret: Option<&str>,
         requested_max_tokens: u32,
     ) -> Result<UpstreamSuccess, AttemptError> {
-        let model_id = pricing::request_model(&model.id, decision.variant.as_deref());
-        let max_tokens = output_ceiling(requested_max_tokens, model.max_output_tokens);
-        let upstream = answer::upstream_body(body, &model_id, decision, stream, max_tokens)
-            .map_err(AttemptError::other)?;
         let provider = &decision.provider.provider;
+        let model_id = pricing::request_model(&model.id, decision.variant.as_deref());
+        let base_max_tokens = output_ceiling(requested_max_tokens, model.max_output_tokens);
+        let effort = deepseek::proxy_effort(&provider.id, &model.id, body);
+        let max_tokens = effort.map_or(base_max_tokens, |value| {
+            deepseek::output_ceiling(base_max_tokens, model.max_output_tokens, value)
+        });
+        let upstream = answer::upstream_body(body, &model_id, decision, stream, max_tokens, effort)
+            .map_err(AttemptError::other)?;
         let request = HttpRequest {
             method: "POST".to_string(),
             url: crate::provider::metadata::join_url(&provider.api_base, "chat/completions"),
-            headers: upstream_headers(provider, secret, run_id, stream),
+            headers: upstream_headers(
+                provider,
+                secret,
+                &self.context.session_token(run_id),
+                stream,
+            ),
             body: Some(upstream.to_string()),
         };
         let response = self
@@ -48,6 +58,10 @@ impl Router {
                 billing: false,
                 message,
             })?;
+        let context = CompletionContext::from_body(body);
+        if let Some(kind) = deepseek::detect_silent(&parsed_answer.answer, &context) {
+            return Err(deepseek::silent_attempt_error(kind));
+        }
         Ok(UpstreamSuccess {
             answer: parsed_answer.answer,
             usage_present: parsed_answer.usage_present,
@@ -59,7 +73,7 @@ impl Router {
 fn upstream_headers(
     provider: &ProviderInfo,
     secret: Option<&str>,
-    run_id: &str,
+    session: &str,
     stream: bool,
 ) -> Vec<(String, String)> {
     let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
@@ -69,7 +83,7 @@ fn upstream_headers(
         }
     }
     headers.extend(crate::provider::directory::request_headers(
-        provider, run_id,
+        provider, session,
     ));
     headers.push((
         "Accept".to_string(),

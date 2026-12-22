@@ -6,7 +6,7 @@ use super::input::make_input;
 use super::layer_one::{Layout, Processed};
 use super::{
     CondenseBlock, CondenseInput, CondenseReply, FiredCondense, FrozenPrefix, HistoryOutcome,
-    SummaryBlock, estimate_tokens, source_hash, summary_message, threshold_tokens,
+    SummaryBlock, estimate_tokens, source_hash, summary_message,
 };
 
 const CHUNK_SPAN_TARGET_TOKENS: u64 = 3072;
@@ -36,6 +36,7 @@ pub(super) fn condense<F>(
     blocks: &[SummaryBlock],
     context_length: u32,
     fraction: f64,
+    threshold: u64,
     original_tokens: u64,
     layer_one_tokens: u64,
     allow_condense: bool,
@@ -48,7 +49,7 @@ where
     let meta = CondenseMeta {
         context_length,
         fraction,
-        threshold: threshold_tokens(context_length, fraction),
+        threshold,
         original_tokens,
         layer_one_tokens,
     };

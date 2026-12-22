@@ -5,6 +5,10 @@ use crate::provider::routing::{
 };
 use crate::provider::types::{Difficulty, ProviderInfo, ProviderKind};
 
+mod sse;
+
+use sse::parse_sse_answer;
+
 pub(super) struct ParsedProxyRequest {
     pub request: RunRequest,
     pub stream: bool,
@@ -102,6 +106,7 @@ pub(super) fn upstream_body(
     decision: &RouteDecision,
     stream: bool,
     max_tokens: u32,
+    effort: Option<&str>,
 ) -> Result<Json, String> {
     let Json::Object(mut entries) = body.clone() else {
         return Err("proxied request body must be a JSON object".to_string());
@@ -116,15 +121,31 @@ pub(super) fn upstream_body(
         );
         set_entry(&mut entries, "provider", decision.routing.provider_object());
         if stream {
-            let mut options = match entries.iter().find(|(key, _)| key == "stream_options") {
-                Some((_, Json::Object(existing))) => existing.clone(),
-                _ => Vec::new(),
-            };
-            set_entry(&mut options, "include_usage", Json::from(true));
-            set_entry(&mut entries, "stream_options", Json::Object(options));
+            ensure_stream_usage(&mut entries);
         }
     }
+    if let Some(effort) = effort {
+        set_reasoning_effort(&mut entries, effort);
+    }
     Ok(Json::Object(entries))
+}
+
+fn ensure_stream_usage(entries: &mut Vec<(String, Json)>) {
+    let mut options = match entries.iter().find(|(key, _)| key == "stream_options") {
+        Some((_, Json::Object(existing))) => existing.clone(),
+        _ => Vec::new(),
+    };
+    set_entry(&mut options, "include_usage", Json::from(true));
+    set_entry(entries, "stream_options", Json::Object(options));
+}
+
+fn set_reasoning_effort(entries: &mut Vec<(String, Json)>, effort: &str) {
+    let mut reasoning = match entries.iter().find(|(key, _)| key == "reasoning") {
+        Some((_, Json::Object(existing))) => existing.clone(),
+        _ => Vec::new(),
+    };
+    set_entry(&mut reasoning, "effort", Json::string(effort));
+    set_entry(entries, "reasoning", Json::Object(reasoning));
 }
 
 fn set_entry(entries: &mut Vec<(String, Json)>, key: &str, value: Json) {
@@ -155,124 +176,4 @@ fn parse_json_answer(provider: &ProviderInfo, body: &str) -> Result<ProxyAnswer,
         answer,
         usage_present,
     })
-}
-
-struct SseFields {
-    id: Option<String>,
-    model: String,
-    endpoint: Option<String>,
-    service_tier: Option<String>,
-    usage: Option<Json>,
-}
-
-fn parse_sse_answer(provider: &ProviderInfo, body: &str) -> Result<ProxyAnswer, String> {
-    let fields = collect_sse_fields(body)?;
-    let usage_present = fields.usage.is_some();
-    let usage = fields.usage.unwrap_or(Json::Null);
-    let (cached_input_tokens, cache_read_source) = cache_read(&usage);
-    let (cache_write_tokens, cache_write_source) = if provider.kind == ProviderKind::Anthropic {
-        request::anthropic_cache_write(&usage)
-    } else {
-        (None, None)
-    };
-    let serving_endpoint = if provider.kind == ProviderKind::OpenRouter {
-        fields.endpoint
-    } else {
-        Some(provider.api_base.clone())
-    };
-    Ok(ProxyAnswer {
-        answer: ProviderAnswer {
-            content: String::new(),
-            model: fields.model,
-            generation_id: fields.id,
-            serving_endpoint,
-            service_tier: fields.service_tier,
-            input_tokens: usage
-                .get("prompt_tokens")
-                .and_then(Json::as_u64)
-                .or_else(|| usage.get("input_tokens").and_then(Json::as_u64))
-                .unwrap_or(0),
-            output_tokens: usage
-                .get("completion_tokens")
-                .and_then(Json::as_u64)
-                .or_else(|| usage.get("output_tokens").and_then(Json::as_u64))
-                .unwrap_or(0),
-            cached_input_tokens,
-            cache_read_source,
-            cache_write_tokens,
-            cache_write_source,
-            provider_cost_usd: usage.get("cost").and_then(Json::as_f64),
-        },
-        usage_present,
-    })
-}
-
-fn collect_sse_fields(body: &str) -> Result<SseFields, String> {
-    let mut fields = SseFields {
-        id: None,
-        model: String::new(),
-        endpoint: None,
-        service_tier: None,
-        usage: None,
-    };
-    for line in body.lines() {
-        let line = line.trim_start();
-        let Some(payload) = line.strip_prefix("data:") else {
-            continue;
-        };
-        let payload = payload.trim();
-        if payload.is_empty() || payload == "[DONE]" {
-            continue;
-        }
-        let chunk = json::parse(payload)
-            .map_err(|error| format!("provider stream chunk is not JSON: {error}"))?;
-        capture_sse_chunk(&mut fields, &chunk);
-    }
-    Ok(fields)
-}
-
-fn capture_sse_chunk(fields: &mut SseFields, chunk: &Json) {
-    if let Some(value) = chunk.get("id").and_then(Json::as_str)
-        && !value.is_empty()
-        && fields.id.is_none()
-    {
-        fields.id = Some(value.to_string());
-    }
-    if let Some(value) = chunk.get("model").and_then(Json::as_str)
-        && !value.is_empty()
-    {
-        fields.model = value.to_string();
-    }
-    if let Some(value) = chunk.get("provider").and_then(Json::as_str)
-        && !value.is_empty()
-    {
-        fields.endpoint = Some(value.to_string());
-    }
-    if let Some(value) = chunk.get("service_tier").and_then(Json::as_str)
-        && !value.is_empty()
-    {
-        fields.service_tier = Some(value.to_string());
-    }
-    if let Some(value) = chunk.get("usage")
-        && value.as_object().is_some()
-    {
-        fields.usage = Some(value.clone());
-    }
-}
-
-fn cache_read(usage: &Json) -> (Option<u64>, Option<&'static str>) {
-    if let Some(value) = usage
-        .get("prompt_tokens_details")
-        .and_then(|details| details.get("cached_tokens"))
-        .and_then(Json::as_u64)
-    {
-        return (
-            Some(value),
-            Some("usage.prompt_tokens_details.cached_tokens"),
-        );
-    }
-    if let Some(value) = usage.get("prompt_cache_hit_tokens").and_then(Json::as_u64) {
-        return (Some(value), Some("usage.prompt_cache_hit_tokens"));
-    }
-    (None, None)
 }
