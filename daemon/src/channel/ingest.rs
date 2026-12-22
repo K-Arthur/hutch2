@@ -12,6 +12,7 @@ mod tools;
 pub(crate) struct Ingest {
     store: Arc<Store>,
     private: Arc<crate::private::PrivateRuns>,
+    scrubber: Arc<crate::scrub::SecretScrubber>,
     state: Mutex<IngestState>,
     counter: AtomicU64,
 }
@@ -41,10 +42,15 @@ pub(crate) struct Proposal {
 }
 
 impl Ingest {
-    pub fn new_with_private(store: Arc<Store>, private: Arc<crate::private::PrivateRuns>) -> Self {
+    pub fn new_with_private(
+        store: Arc<Store>,
+        private: Arc<crate::private::PrivateRuns>,
+        scrubber: Arc<crate::scrub::SecretScrubber>,
+    ) -> Self {
         Self {
             store,
             private,
+            scrubber,
             state: Mutex::new(IngestState {
                 runs: HashMap::new(),
             }),
@@ -71,6 +77,7 @@ impl Ingest {
         let Ok(message) = json::parse(line) else {
             return;
         };
+        let message = self.scrubber.scrub_message(&message);
         self.observe(&message);
     }
 

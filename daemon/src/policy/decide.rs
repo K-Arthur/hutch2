@@ -25,6 +25,16 @@ impl PolicyGate {
         decided_by: &str,
         rule: Option<RuleSpec>,
     ) -> Result<Approval, GateError> {
+        if let Some(reason) = crate::policy::carve_out::private_approval_refusal(
+            approval_id,
+            decision,
+            rule.is_some(),
+        ) {
+            return Err(GateError::new(
+                "private_approval_class_not_supported",
+                reason,
+            ));
+        }
         if let Some(result) = self.decide_private(approval_id, decision, decided_by, rule.is_some())
         {
             return result;

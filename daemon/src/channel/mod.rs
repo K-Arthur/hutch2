@@ -91,10 +91,12 @@ impl Channel {
         let store = supervisor.store();
         let policy = supervisor.policy().snapshot();
         let private = supervisor.private_runs();
+        let scrubber = supervisor.scrubber();
         let hub = Arc::new(hub::Hub::new(Arc::clone(&store)));
         let ingest = Arc::new(ingest::Ingest::new_with_private(
             Arc::clone(&store),
             Arc::clone(&private),
+            scrubber,
         ));
         let ingress = Arc::clone(&ingest);
         supervisor.set_inbound_observer(Some(Arc::new(move |line| ingress.observe_line(line))));

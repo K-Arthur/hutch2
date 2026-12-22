@@ -125,6 +125,9 @@ impl PushService {
     }
 
     fn deliver(&self, notice: &ApprovalNotice, devices: &[Device]) {
+        if notice.approval_id.starts_with("private-approval-") {
+            return;
+        }
         let account = match self.inner.fcm.account() {
             Ok(account) => account,
             Err(message) => {

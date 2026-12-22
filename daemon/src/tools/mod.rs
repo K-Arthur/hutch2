@@ -98,6 +98,16 @@ impl ToolHost {
     {
         let now = now_rfc3339();
         self.record_proposal(call, &now)?;
+        if let Some(reason) = crate::policy::carve_out::sensitive_class_refusal(call.action.class) {
+            return self.deny_with(
+                call,
+                Decision::Deny,
+                ReasonCode::DeniedBarredClass,
+                None,
+                &now,
+                reason.to_string(),
+            );
+        }
         let proposal = ActionProposal {
             action: call.action.clone(),
             summary: call.summary.clone(),
@@ -178,7 +188,7 @@ impl ToolHost {
     where
         F: FnOnce() -> Result<ToolExecution, String>,
     {
-        let execution = match executor() {
+        let mut execution = match executor() {
             Ok(execution) => execution,
             Err(error) => ToolExecution {
                 output: error,
@@ -188,6 +198,7 @@ impl ToolHost {
                 costs: Vec::new(),
             },
         };
+        execution.output = self.gate.scrubber().scrub_text(&execution.output);
         let receipt = self.append_execution(call, &execution, approval_id, now)?;
         for (index, item) in execution.costs.iter().enumerate() {
             self.record_root_cost(
@@ -274,6 +285,26 @@ impl ToolHost {
         now: &str,
         reason: String,
     ) -> Result<CallResult, String> {
+        self.deny_with(
+            call,
+            decision.decision,
+            decision.reason_code,
+            approval_id,
+            now,
+            reason,
+        )
+    }
+
+    fn deny_with(
+        &self,
+        call: &ProposedCall,
+        decision: Decision,
+        reason_code: ReasonCode,
+        approval_id: Option<&str>,
+        now: &str,
+        reason: String,
+    ) -> Result<CallResult, String> {
+        let reason = self.gate.scrubber().scrub_text(&reason);
         let command = match call.action.target.kind {
             hutch_policy::TargetKind::Command => Some(call.action.target.value.clone()),
             _ => None,
@@ -297,8 +328,8 @@ impl ToolHost {
             .map_err(|error| error.to_string())?;
         Ok(CallResult {
             tool_call_id: call.tool_call_id.clone(),
-            decision: decision.decision,
-            reason_code: decision.reason_code,
+            decision,
+            reason_code,
             approval_id: approval_id.map(str::to_string),
             receipt: Some(receipt),
             output: Some(reason),

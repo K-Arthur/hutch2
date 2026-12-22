@@ -488,3 +488,37 @@ any client UI (`clients/`).
   [`PERF-STORE-RESULTS.json`](PERF-STORE-RESULTS.json), and
   `cargo test -p hutch-daemon --test read_scaling --test read_scaling_measure
   --test transcript_store --test transcript_read --test spend_route`.
+
+## Post-execution secret scrub and in-tool carve-outs (item 10)
+
+- Every tool result, error and preview checked before the model or a record
+  keeps it: `src/scrub.rs` matches saved secret values from configured
+  credential references (provider keys and bot key refs, Telegram/email channel
+  credentials, plan-key records, ChatGPT tokens, FCM when devices exist) and
+  replaces each value with `[redacted]`. References resolve only through the
+  allowlisted `CredentialStore`; a reference that is not present is skipped,
+  while any config parse error or credential failure makes the check
+  unavailable and the content becomes `[tool result withheld: secret scrub
+  unavailable]` (routing fields are preserved for structured events).
+  Matching values are never logged, stored, or returned in errors; `Debug`
+  prints only the value count.
+- The scrub runs on the `ToolHost` result/error path (`src/tools/mod.rs`,
+  covering skills, MCP and web search, before the returned result, receipt and
+  `tool.executed` payload), on ACP ingest before `tool.executed`, receipts or
+  private in-memory events (`src/channel/ingest.rs`), on coding-lane ACP tool
+  updates before the store/trace write
+  (`src/supervisor/coding/trace`), on the outbound proxied request body before
+  the model sees it (`src/provider/execute/proxy/mod.rs`, private included with
+  no new records), and on the web-search report record.
+- Belt-and-braces refusals inside execution paths (`src/policy/carve_out.rs`):
+  `pay`, `sign` and `delete` are refused by `ToolHost::run` before the gate can
+  allow, park or approve them; private proposals and memory writes are refused
+  again in `proposals::apply`/`verify_ready` and `bots::memory::apply_for_run`;
+  private approvals refuse `approve_class` and any standing rule in
+  `PolicyGate::decide_with_rule`; push delivery re-checks private notices.
+  Private runs still keep content out of records: the scrub never creates a
+  record, and ingest keeps private content memory-only.
+- Inventory, limits and remaining gaps are recorded in
+  [`OUTPUT-SCRUB-CARVEOUTS-STATE-BACK.md`](OUTPUT-SCRUB-CARVEOUTS-STATE-BACK.md).
+- Evidence: `cargo test -p hutch-daemon --test scrub_carveouts` plus the
+  existing policy, approvals, channel, provider, coding and private-run suites.

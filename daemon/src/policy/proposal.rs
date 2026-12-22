@@ -16,7 +16,8 @@ use super::{Approval, GateOutcome, PolicyGate, intent};
 impl PolicyGate {
     pub fn submit_proposal(&self, body: &Json) -> Result<Json, ProposalError> {
         let run_id = request::run_id_only(body)?;
-        if self.private.is_private(&run_id) {
+        if self.private.is_private(&run_id) || crate::policy::carve_out::is_private_run_id(&run_id)
+        {
             return Err(private_refusal());
         }
         let parsed = request::parse(body)?;
@@ -112,7 +113,7 @@ impl PolicyGate {
         meta: ProposalMeta,
         now: &str,
     ) -> Result<GateOutcome, String> {
-        if self.private.is_private(run_id) {
+        if self.private.is_private(run_id) || crate::policy::carve_out::is_private_run_id(run_id) {
             return Err("private run cannot propose".to_string());
         }
         let context = self.context(run_id, now, false)?;

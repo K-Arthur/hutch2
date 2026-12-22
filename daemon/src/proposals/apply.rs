@@ -14,6 +14,11 @@ use super::records::{field, optional_field};
 /// Verifies that a pending proposal can still be applied against the current
 /// disk state before an approval decision is recorded.
 pub fn verify_ready(app_data: &Path, proposed: &Json) -> Result<(), ProposalError> {
+    if let Some(run_id) = field(proposed, "run_id")
+        && crate::policy::carve_out::is_private_run_id(&run_id)
+    {
+        return Err(private_refusal());
+    }
     match field(proposed, "kind").as_deref() {
         Some("new_skill") => verify_new_skill(app_data, proposed),
         Some("skill_edit") => verify_skill_edit(app_data, proposed),
@@ -29,6 +34,14 @@ pub fn apply(
     approval: &Approval,
     proposed: &Json,
 ) -> Result<String, ProposalError> {
+    if let Some(run_id) = field(proposed, "run_id")
+        && crate::policy::carve_out::is_private_run_id(&run_id)
+    {
+        return Err(private_refusal());
+    }
+    if crate::policy::carve_out::is_private_run_id(&approval.run_id) {
+        return Err(private_refusal());
+    }
     verify_ready(app_data, proposed)?;
     match field(proposed, "kind").as_deref() {
         Some("new_skill") => apply_new_skill(app_data, store, approval, proposed),
@@ -36,6 +49,13 @@ pub fn apply(
         Some("memory_edit") => apply_memory_edit(app_data, store, approval, proposed),
         _ => Err(failed("proposal record has an unknown kind")),
     }
+}
+
+fn private_refusal() -> ProposalError {
+    ProposalError::new(
+        "private_proposal_refused",
+        "a private run cannot propose skills or memory edits; nothing was saved",
+    )
 }
 
 fn verify_new_skill(app_data: &Path, proposed: &Json) -> Result<(), ProposalError> {

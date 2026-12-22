@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::json::Json;
 use crate::provider::prompt::{self, PromptAssembly};
 use crate::provider::routing::{self, PinnedRoute, RouteDecision};
@@ -40,6 +42,9 @@ impl Router {
         let bot = parsed.request.bot_id.clone();
         let processed =
             self.context_body(run_id, &bot, body, &decision, secret.as_deref(), private)?;
+        let processed =
+            crate::scrub::SecretScrubber::new(&self.app_data, Arc::clone(&self.credentials))
+                .scrub_json(&processed);
         parsed = answer::parse_request(&processed, &bot).map_err(RouterError::new)?;
         if private {
             parsed.request.private = true;

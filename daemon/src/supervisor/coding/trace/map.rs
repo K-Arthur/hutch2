@@ -114,10 +114,11 @@ impl TraceRecorder {
     }
 
     pub fn record_inbound(&mut self, line: &str) -> Result<Vec<TraceAction>, CodingError> {
-        let (value, incoming) = match protocol::parse_incoming(line) {
+        let (value, _) = match protocol::parse_incoming(line) {
             Ok(pair) => pair,
             Err(error) => {
                 let wrapped = Json::object(vec![("unparseable_acp_line", Json::string(line))]);
+                let wrapped = self.scrubber.scrub_json(&wrapped);
                 let seq = self.record_trace(Direction::In, &wrapped)?;
                 self.queue.insert(
                     seq,
@@ -130,6 +131,13 @@ impl TraceRecorder {
                 return Ok(Vec::new());
             }
         };
+        let value = self.scrubber.scrub_message(&value);
+        let (_, incoming) = protocol::parse_incoming(&value.to_string()).map_err(|error| {
+            CodingError::new(
+                "backend_error",
+                format!("cannot re-read scrubbed ACP message: {error}"),
+            )
+        })?;
         let seq = self.record_trace(Direction::In, &value)?;
         self.map_incoming(seq, value, incoming)
     }
