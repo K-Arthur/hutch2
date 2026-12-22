@@ -11,6 +11,8 @@ use hutch_daemon::supervisor::{Supervisor, paths};
 use crate::harness_support::{self, TOKEN};
 use crate::support::{TestDir, pin_for, write_fake, write_policy};
 use crate::transport::FakeTransport;
+use hutch_accounts::http::ServerHandle;
+use hutch_accounts::server::AccountService;
 
 pub use crate::harness_support::APPROVAL_SCRIPT;
 
@@ -21,6 +23,7 @@ pub struct Harness {
     pub port: u16,
     pub transport: Arc<FakeTransport>,
     phone: Mutex<Option<PairedPhone>>,
+    _accounts: Option<(ServerHandle, Arc<AccountService>)>,
 }
 
 #[derive(Clone)]
@@ -74,6 +77,15 @@ impl Harness {
         )
         .expect("channel");
         let port = channel.port();
+        let accounts = if relay {
+            Some(link_active_trial(
+                &app_data,
+                &dir.path().join("accounts.json"),
+                port,
+            ))
+        } else {
+            None
+        };
         Self {
             app_data,
             _dir: dir,
@@ -81,6 +93,7 @@ impl Harness {
             port,
             transport,
             phone: Mutex::new(None),
+            _accounts: accounts,
         }
     }
 
@@ -244,4 +257,36 @@ impl Drop for Harness {
             channel.wait();
         }
     }
+}
+
+fn link_active_trial(
+    app_data: &Path,
+    data_file: &Path,
+    daemon_port: u16,
+) -> (ServerHandle, Arc<AccountService>) {
+    let config = hutch_accounts::server::Config {
+        listen: "127.0.0.1:0".to_string(),
+        data_file: data_file.to_path_buf(),
+        stripe_api_base: None,
+        stripe_secret: None,
+        stripe_webhook_secret: None,
+        clock_file: None,
+    };
+    let (server, service) = hutch_accounts::serve(config).expect("accounts service");
+    let (account_id, token, _) =
+        hutch_accounts::handlers::create_account_record(&service, "relay-test@example.com")
+            .expect("create account");
+    hutch_accounts::handlers::start_trial(&service, &account_id, &token).expect("start trial");
+    let base_url = format!("http://127.0.0.1:{}", server.addr().port());
+    let body = Json::object(vec![
+        ("base_url", Json::string(base_url)),
+        ("account_id", Json::string(account_id)),
+        ("account_token", Json::string(token)),
+    ])
+    .to_string();
+    let (status, value) =
+        harness_support::call(daemon_port, "POST", "/v1/account", None, &[], &body);
+    assert_eq!(status, 200, "link account: {value}");
+    let _ = app_data;
+    (server, service)
 }

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "accounts",
     "daemon",
     "policy",
     "clients/desktop/src-tauri",

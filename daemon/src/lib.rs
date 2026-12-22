@@ -1,3 +1,4 @@
+pub mod account;
 pub mod bots;
 pub mod brief;
 pub mod channel;

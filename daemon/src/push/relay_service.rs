@@ -14,6 +14,7 @@ use super::relay_support::{
     normalize_public_key, normalize_secret, ttl_seconds,
 };
 use super::service::PushService;
+use crate::account::AccountError;
 
 impl PushService {
     pub fn relay_subscription(&self, device_id: &str) -> Result<Option<RelaySubscription>, String> {
@@ -33,6 +34,15 @@ impl PushService {
         let public_key = normalize_public_key(device_public_key)?;
         let secret = normalize_secret(auth_secret)?;
         let (device, provider) = self.paired_device(device_id)?;
+        let (link, _entitlement) = self.inner.account.require_relay().map_err(account_error)?;
+        let name = device
+            .device_name
+            .clone()
+            .unwrap_or_else(|| "Paired phone".to_string());
+        self.inner
+            .account
+            .register_phone(&link, &device.id, &name)
+            .map_err(account_error)?;
         let settings = self
             .inner
             .relay
@@ -103,6 +113,20 @@ impl PushService {
         subscription: &RelaySubscription,
         notice: &ApprovalNotice,
     ) -> Result<(), String> {
+        let (entitlement, checked_at) = self
+            .inner
+            .account
+            .cached_with_age()
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| "Relay and Sync is stopped; no relay push was sent".to_string())?;
+        if crate::account::now_unix().saturating_sub(checked_at)
+            > crate::account::MAX_CACHED_AGE_SECONDS
+        {
+            return Err("the relay entitlement cache is stale; no relay push was sent".to_string());
+        }
+        if !entitlement.relay_enabled {
+            return Err("Relay and Sync is stopped; no relay push was sent".to_string());
+        }
         let (ciphertext, topic, ttl) = encrypted_push(subscription, notice)?;
         match self
             .inner
@@ -129,6 +153,15 @@ impl PushService {
                 subscription.device_id
             )),
         }
+    }
+}
+
+fn account_error(error: AccountError) -> RelayRegisterError {
+    let (code, status) = super::service::PushService::account_error_code(&error);
+    RelayRegisterError::Account {
+        code,
+        status,
+        message: error.to_string(),
     }
 }
 

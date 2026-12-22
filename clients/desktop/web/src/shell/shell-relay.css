@@ -1,0 +1,134 @@
+/* Desktop 19 and 19b: relay and sharing, and the lapsed state. */
+
+.relay-tab {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.relay-card {
+  display: grid;
+}
+
+.relay-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+}
+
+.relay-card-title {
+  color: var(--color-text-primary);
+  font: var(--font-label);
+}
+
+.relay-card-meta {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.relay-divider {
+  height: 1px;
+  background: var(--color-line);
+}
+
+.relay-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border-top: 1px solid var(--color-line);
+}
+
+.relay-card-head + .relay-divider + .relay-row,
+.relay-divider + .relay-row:first-child {
+  border-top: 0;
+}
+
+.relay-row-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+}
+
+.relay-row-text {
+  display: grid;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.relay-row-title {
+  color: var(--color-text-primary);
+  font: var(--font-label-small);
+}
+
+.relay-row-sub {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.relay-row-trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  flex: none;
+}
+
+.relay-plan-actions {
+  gap: var(--space-12);
+}
+
+.relay-price {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.relay-status {
+  font: var(--font-meta);
+}
+
+.relay-status.success { color: var(--color-success); }
+.relay-status.warning { color: var(--color-warning); }
+.relay-status.muted { color: var(--color-text-tertiary); }
+
+.relay-banner {
+  display: grid;
+  gap: var(--space-10);
+  padding: var(--space-16);
+  border: var(--border-width) solid var(--color-warning-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-warning-wash);
+}
+
+.relay-banner-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  color: var(--color-warning);
+  font: var(--font-label-small);
+}
+
+.relay-banner p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.relay-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.relay-footnote {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}

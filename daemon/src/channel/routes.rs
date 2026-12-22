@@ -8,6 +8,7 @@ use crate::supervisor::{Supervisor, SupervisorError};
 use super::problem::Problem;
 use super::{ChannelState, http, status};
 
+mod account;
 mod approvals;
 mod approvals_origin;
 mod approvals_request;
@@ -69,6 +70,7 @@ fn extension_route(
 ) -> Option<Result<(), String>> {
     super::automation::route(state, request, stream, parts)
         .or_else(|| lifecycle_route(state, request, stream, parts))
+        .or_else(|| account::route(state, request, stream, parts))
         .or_else(|| push::route(state, request, stream, parts))
         .or_else(|| pairing::route(state, request, stream, parts))
         .or_else(|| super::setup::route(state, request, stream, parts))

@@ -25,6 +25,9 @@ What is built and merged today:
   daemon verifies, unpairing, and an Android proof app. The full mobile shell
   is next. The push-only relay forwarder is built: a stateless content-free
   wake path through FCM/APNs while direct connections carry the data path.
+  Accounts and Relay + Sync subscriptions live in `accounts/` (Stripe test-mode
+  checkout, signed webhook entitlement, encrypted sync blobs) and the desktop
+  Settings > Relay and sharing surface renders the active and lapsed states.
 
 The build order and every slice card live in [BUILD-PLAN.md](BUILD-PLAN.md).
 The product direction lives in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md).
@@ -38,6 +41,7 @@ Both are working documents, kept in the open on purpose.
   only the C1 client API.
 - `contracts/` holds the C1 to C5 contracts between the parts.
 - `relay/` is the push-only relay forwarder (stateless endpoint sealing, FCM/APNs forwarding) and `push-crypto/` holds the shared RFC 8291 payload code.
+- `accounts/` is the web-side account, Stripe test-mode checkout, entitlement webhook and opaque encrypted-sync service (S4.2).
 - `docs/` holds product docs, including the dependency list and performance baselines.
 - `scripts/perf/` holds the deterministic fixture generator and load-gated
   performance measurement harness; see its [README](scripts/perf/README.md).

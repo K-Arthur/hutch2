@@ -12,9 +12,9 @@ import {
   renderChannelsTab,
   renderModelsTab,
   renderPhoneTab,
-  renderRelayTab,
   renderRulesTab,
 } from "./settings-work.js";
+import { renderRelayTab } from "./settings-relay.js";
 
 const SETTINGS_TABS = [
   { id: "general", label: "General", title: "General", subtitle: "How Hutch starts and updates. Nothing here changes what assistants may do." },
@@ -120,7 +120,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
           ${wrap("phone", renderPhoneTab(extras.pairedPhones, ui))}
           ${wrap("brief", renderBriefTab(prefs))}
           ${wrap("data", dataBody)}
-          ${wrap("relay", renderRelayTab())}
+          ${wrap("relay", renderRelayTab(extras.account))}
         </div>
       </div>`;
 

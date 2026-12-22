@@ -67,3 +67,12 @@ None. The S1.1 scaffold has no third-party dependencies.
   additional dependency count. The relay HTTP server and client use std and
   the existing curl/openssl subprocess pattern, adding no HTTP library.
   Declared total is 14 in the tracked workspace.
+
+## Accounts, entitlement and encrypted sync (S4.2)
+
+No new third-party dependency name was added. `hutch-accounts` reuses the
+already declared `serde`, `serde_json`, `hmac`, `sha2`, `base64` and
+`getrandom` for its store, webhook signature verification and opaque sync
+storage; the daemon reuses the already declared `chacha20poly1305` for the
+end-to-end sync bundle. `hutch-accounts` is first-party workspace code and
+replaces no dependency.

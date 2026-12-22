@@ -84,6 +84,8 @@ export const api = {
   decideApprovalResult: (approvalId, decision, practice = false) =>
     invoke("approval_decide", { approvalId, decision, practice }),
   settingsView: () => invoke("settings_view"),
+  accountView: () => invoke("account_view"),
+  accountRefresh: () => invoke("account_refresh"),
   settingsSaveKey: (providerId, key, model) =>
     invoke("settings_save_key", { providerId, key, model }),
   settingsRemoveKey: (providerId) => invoke("settings_remove_key", { providerId }),

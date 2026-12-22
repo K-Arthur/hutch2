@@ -303,6 +303,27 @@ function bindRulesAndChannels(main, ctx) {
   });
 }
 
+function bindRelayEvents(main, ctx) {
+  const view = main.querySelector("[data-settings-view]");
+  if (!view) return;
+  view.addEventListener("click", async (event) => {
+    const node = event.composedPath().find((item) => item?.dataset && (item.dataset.relayRefresh !== undefined || item.dataset.relayDismiss !== undefined));
+    if (!node) return;
+    if (node.dataset.relayRefresh !== undefined) {
+      try {
+        await ctx.api.accountRefresh();
+        await ctx.refreshRoute();
+      } catch (err) {
+        ctx.showError?.(err);
+      }
+    } else if (node.dataset.relayDismiss !== undefined) {
+      const ui = settingsUi(ctx);
+      ui.relayDismissed = true;
+      await ctx.refreshRoute();
+    }
+  });
+}
+
 function bindPhoneEvents(main, ctx) {
   const view = main.querySelector("[data-settings-view]");
   if (!view) return;
@@ -355,4 +376,5 @@ export function bindSettings(main, ctx) {
   bindPreferencesEvents(main, ctx);
   bindRulesAndChannels(main, ctx);
   bindPhoneEvents(main, ctx);
+  bindRelayEvents(main, ctx);
 }

@@ -9,9 +9,11 @@ hutch-policy = { path = "../policy" }
 hutch-push-crypto = { path = "../push-crypto" }
 ed25519-dalek = "2"
 getrandom = "0.3"
+chacha20poly1305 = "0.10"
 
 [dev-dependencies]
 ed25519-dalek = "2"
+hutch-accounts = { path = "../accounts" }
 
 [lints]
 workspace = true
