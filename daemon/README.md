@@ -522,3 +522,19 @@ any client UI (`clients/`).
   [`OUTPUT-SCRUB-CARVEOUTS-STATE-BACK.md`](OUTPUT-SCRUB-CARVEOUTS-STATE-BACK.md).
 - Evidence: `cargo test -p hutch-daemon --test scrub_carveouts` plus the
   existing policy, approvals, channel, provider, coding and private-run suites.
+
+## Prefix stability for the router (item 11)
+
+- `context/layer_one.rs` freezes each run's outbound message representation
+  (raw message SHA-256 plus processed form) so an append-only multi-step proxy
+  run never re-collapses or re-caps an earlier message; cache-write measurement
+  from PR #65 and private-run rules are unchanged.
+- `context/prefix.rs` and `proxy/prefix.rs` record a `hutch:router`
+  `prefix.mutation` unmapped record when the outbound prefix changes mid-run:
+  `context_condense` (layer-two summary), `context_limit_shrink` (hard limit
+  fallback), `tool_list_changed` (client/tool-loading mutation) or
+  `history_rewritten` (client changed earlier messages), each with the first
+  changed message and estimated re-read tokens/cost.
+- Evidence and before/after fixture cache numbers:
+  [`PREFIX-STABILITY-STATE-BACK.md`](PREFIX-STABILITY-STATE-BACK.md);
+  `cargo test -p hutch-daemon --test prefix_stability`.

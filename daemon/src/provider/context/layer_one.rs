@@ -1,4 +1,4 @@
-use super::{KEEP_RECENT_EXCHANGES, MAX_TOOL_OUTPUT_BYTES};
+use super::{FrozenEntry, FrozenPrefix, KEEP_RECENT_EXCHANGES, MAX_TOOL_OUTPUT_BYTES};
 
 const APPROVAL_MARKERS: &[&str] = &[
     "approval",
@@ -21,17 +21,29 @@ pub(super) struct Layout {
 pub(super) struct Processed {
     pub messages: Vec<Json>,
     pub layout: Layout,
+    pub frozen: FrozenPrefix,
 }
 
 use crate::json::Json;
 
-pub(super) fn process(messages: &[Json]) -> Processed {
+/// Processes outbound history for one request while freezing already-sent
+/// messages: a raw message whose SHA-256 still matches the previous entry
+/// reuses its exact processed form, so provider prompt-cache prefixes stay
+/// byte-identical across steps. New messages are still capped/collapsed by the
+/// normal head/middle/tail rules, and approval messages stay pinned.
+pub(super) fn process(messages: &[Json], previous: &[FrozenEntry]) -> Processed {
     let head_end = head_end(messages);
     let tail_start = tail_start(messages, head_end);
     let mut approval = approval_marks(messages);
     pin_partners(messages, &mut approval);
+    let raw_hashes = raw_hashes(messages);
+    let kept = common_prefix(&raw_hashes, previous);
     let mut out = Vec::with_capacity(messages.len());
     for (index, message) in messages.iter().enumerate() {
+        if index < kept {
+            out.push(previous[index].processed.clone());
+            continue;
+        }
         let role = message_role(message);
         let replacement = if approval[index] || index < head_end {
             message.clone()
@@ -44,6 +56,14 @@ pub(super) fn process(messages: &[Json]) -> Processed {
         };
         out.push(replacement);
     }
+    let frozen = raw_hashes
+        .into_iter()
+        .zip(out.iter().cloned())
+        .map(|(raw_sha256, processed)| FrozenEntry {
+            raw_sha256,
+            processed,
+        })
+        .collect();
     Processed {
         messages: out,
         layout: Layout {
@@ -51,7 +71,23 @@ pub(super) fn process(messages: &[Json]) -> Processed {
             tail_start,
             approval,
         },
+        frozen,
     }
+}
+
+fn raw_hashes(messages: &[Json]) -> Vec<String> {
+    messages
+        .iter()
+        .map(|message| crate::sha256::sha256_hex(message.to_string().as_bytes()))
+        .collect()
+}
+
+fn common_prefix(raw_hashes: &[String], previous: &[FrozenEntry]) -> usize {
+    raw_hashes
+        .iter()
+        .zip(previous)
+        .take_while(|(hash, entry)| **hash == entry.raw_sha256)
+        .count()
 }
 
 fn head_end(messages: &[Json]) -> usize {

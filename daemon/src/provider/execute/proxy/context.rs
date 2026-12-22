@@ -11,6 +11,12 @@ use crate::time::now_rfc3339;
 use super::condense::HousekeepingTarget;
 use super::{Router, RouterError};
 
+pub(super) struct ContextBody {
+    pub body: Json,
+    pub condensed: bool,
+    pub context_limit_shrink: bool,
+}
+
 impl Router {
     pub(super) fn prepare_context(
         &self,
@@ -20,10 +26,11 @@ impl Router {
         decision: &RouteDecision,
         secret: Option<&str>,
         private: bool,
-    ) -> Result<Json, RouterError> {
+    ) -> Result<ContextBody, RouterError> {
         let messages = message_array(body)?;
         let fraction = context::threshold_fraction(&self.app_data).map_err(RouterError::new)?;
         let previous = self.context.blocks(run_id);
+        let frozen = self.context.frozen(run_id);
         let allow_condense = self.context.blocked(run_id).is_none();
         let target = self.housekeeping_target(bot_id, decision, secret, private);
         let outcome = {
@@ -33,6 +40,7 @@ impl Router {
             context::process_history(
                 messages,
                 &previous,
+                &frozen,
                 decision.model.context_length,
                 fraction,
                 allow_condense,
@@ -40,8 +48,14 @@ impl Router {
             )
         }
         .map_err(RouterError::new)?;
+        let condensed = outcome.fired.is_some();
+        let context_limit_shrink = outcome.context_limit_shrink;
         self.apply_outcome(run_id, &outcome, &target, private)?;
-        Ok(replace_messages(body, outcome.messages))
+        Ok(ContextBody {
+            body: replace_messages(body, outcome.messages),
+            condensed,
+            context_limit_shrink,
+        })
     }
 
     fn apply_outcome(
@@ -58,6 +72,7 @@ impl Router {
             }
         }
         self.context.replace_blocks(run_id, outcome.blocks.clone());
+        self.context.replace_frozen(run_id, outcome.frozen.clone());
         let Some(fired) = &outcome.fired else {
             return Ok(());
         };

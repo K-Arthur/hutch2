@@ -11,10 +11,12 @@ mod answer;
 mod attempt;
 mod condense;
 mod context;
+mod prefix;
 mod private;
 mod records;
 
 use answer::ParsedProxyRequest;
+use context::ContextBody;
 
 pub struct ProxyResponse {
     pub content_type: &'static str,
@@ -40,11 +42,12 @@ impl Router {
         let secret = self.proxy_secret(run_id, &decision, &parsed.request.bot_id, !private)?;
         let models = attempt_models(&decision);
         let bot = parsed.request.bot_id.clone();
-        let processed =
+        let context =
             self.context_body(run_id, &bot, body, &decision, secret.as_deref(), private)?;
         let processed =
             crate::scrub::SecretScrubber::new(&self.app_data, Arc::clone(&self.credentials))
-                .scrub_json(&processed);
+                .scrub_json(&context.body);
+        self.record_prefix_mutation(run_id, &processed, &decision, &context, private)?;
         parsed = answer::parse_request(&processed, &bot).map_err(RouterError::new)?;
         if private {
             parsed.request.private = true;
@@ -71,7 +74,7 @@ impl Router {
         decision: &RouteDecision,
         secret: Option<&str>,
         private: bool,
-    ) -> Result<Json, RouterError> {
+    ) -> Result<ContextBody, RouterError> {
         match self.prepare_context(run_id, bot_id, body, decision, secret, private) {
             Ok(processed) => Ok(processed),
             Err(error) => {
