@@ -181,6 +181,9 @@ fn metadata(
         fetched_at: Some(fetched_at.to_string()),
         context_length: size(card.context, "context length")?,
         max_output_tokens: size(card.output, "max output")?,
+        hard_limit_tokens: None,
+        compaction_trigger_tokens: None,
+        output_cap_tokens: None,
         tier: spec.tier,
         pricing: Pricing {
             currency: "USD".to_string(),
@@ -189,6 +192,7 @@ fn metadata(
             prompt_per_token: card.prompt_per_token,
             completion_per_token: card.completion_per_token,
             cache_read_per_token: card.cache_read_per_token,
+            cache_write_per_token: None,
             endpoint: None,
             model_level: true,
         },

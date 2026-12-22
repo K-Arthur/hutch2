@@ -120,6 +120,9 @@ pub fn model(
         fetched_at: Some("2026-12-15T00:00:00Z".to_string()),
         context_length,
         max_output_tokens: 1000,
+        hard_limit_tokens: None,
+        compaction_trigger_tokens: None,
+        output_cap_tokens: None,
         tier,
         pricing: Pricing {
             currency: "USD".to_string(),
@@ -128,6 +131,7 @@ pub fn model(
             prompt_per_token: prompt,
             completion_per_token: completion,
             cache_read_per_token: Some(prompt / 2.0),
+            cache_write_per_token: None,
             endpoint: None,
             model_level: true,
         },

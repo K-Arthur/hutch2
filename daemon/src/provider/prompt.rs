@@ -104,6 +104,9 @@ mod tests {
             fetched_at: Some("2026-12-15T00:00:00Z".to_string()),
             context_length: 1000,
             max_output_tokens: 100,
+            hard_limit_tokens: None,
+            compaction_trigger_tokens: None,
+            output_cap_tokens: None,
             tier: crate::provider::types::Tier::Cheap,
             pricing: crate::provider::types::Pricing {
                 currency: "USD".to_string(),
@@ -112,6 +115,7 @@ mod tests {
                 prompt_per_token: 0.0,
                 completion_per_token: 0.0,
                 cache_read_per_token: None,
+                cache_write_per_token: None,
                 endpoint: None,
                 model_level: true,
             },

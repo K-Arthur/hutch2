@@ -45,7 +45,6 @@ impl ProviderKind {
         !self.is_local()
     }
 }
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tier {
     Frontier,
@@ -74,7 +73,6 @@ impl Tier {
         }
     }
 }
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Difficulty {
     Trivial,
@@ -100,7 +98,6 @@ impl Difficulty {
         }
     }
 }
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuthMethod {
     ApiKey,
@@ -126,7 +123,6 @@ impl AuthMethod {
         }
     }
 }
-
 #[derive(Clone, Debug)]
 pub struct ProviderAuth {
     pub method: AuthMethod,
@@ -150,6 +146,7 @@ pub struct Pricing {
     pub prompt_per_token: f64,
     pub completion_per_token: f64,
     pub cache_read_per_token: Option<f64>,
+    pub cache_write_per_token: Option<f64>,
     pub endpoint: Option<String>,
     pub model_level: bool,
 }
@@ -170,6 +167,9 @@ pub struct ModelMetadata {
     pub fetched_at: Option<String>,
     pub context_length: u32,
     pub max_output_tokens: u32,
+    pub hard_limit_tokens: Option<u32>,
+    pub compaction_trigger_tokens: Option<u32>,
+    pub output_cap_tokens: Option<u32>,
     pub tier: Tier,
     pub pricing: Pricing,
     pub supported_parameters: Vec<String>,
@@ -332,7 +332,7 @@ pub struct RouterConfig {
     pub intent_checker: Option<IntentCheckerChoice>,
 }
 
-pub const CONTRACT_VERSION: &str = "1.0.0";
+pub const CONTRACT_VERSION: &str = "1.1.0";
 
 pub fn default_zdr_note() -> String {
     "Zero Data Retention covers inference routing only; it never covers plugins or web search."

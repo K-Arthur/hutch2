@@ -69,6 +69,7 @@ pub(super) fn validate_cost_record(cost: &Json) -> Result<(), String> {
     ] {
         require_integer(cost, key, 0, context)?;
     }
+    validate_cache_write_cost(cost, context)?;
     let available = require_bool(cost, "pricing_available", context)?;
     validate_unit_prices(require(cost, "unit_prices", context)?)?;
     let computed = require(cost, "computed_usd", context)?;
@@ -86,6 +87,29 @@ pub(super) fn validate_cost_record(cost: &Json) -> Result<(), String> {
         &["pending", "matched", "mismatch", "unavailable"],
         context,
     )?;
+    Ok(())
+}
+
+fn validate_cache_write_cost(cost: &Json, context: &str) -> Result<(), String> {
+    match cost.get("cache_write_input_tokens") {
+        None => {}
+        Some(Json::Int(value)) if *value >= 0 => {}
+        Some(_) => {
+            return Err(format!(
+                "{context}: cache_write_input_tokens must be a non-negative integer"
+            ));
+        }
+    }
+    match cost.get("cache_write_rate_per_token") {
+        None | Some(Json::Null) => {}
+        Some(Json::Int(value)) if *value >= 0 => {}
+        Some(Json::Float(value)) if value.is_finite() && *value >= 0.0 => {}
+        Some(_) => {
+            return Err(format!(
+                "{context}: cache_write_rate_per_token must be non-negative or null"
+            ));
+        }
+    }
     Ok(())
 }
 

@@ -1,13 +1,8 @@
 use std::collections::HashMap;
 
 use super::types::*;
-
 pub fn validate_provider_record(record: &ProviderRecord) -> Result<(), String> {
-    if record.contract_version != CONTRACT_VERSION {
-        return Err(format!(
-            "provider record contract_version must be {CONTRACT_VERSION}"
-        ));
-    }
+    super::validate_v14::validate_contract_version(&record.contract_version)?;
     validate_provider(&record.provider)?;
     if record.fetched_at.is_empty() {
         return Err("provider record fetched_at must not be empty".to_string());
@@ -57,6 +52,7 @@ fn validate_model(kind: &ProviderKind, model: &ModelMetadata) -> Result<(), Stri
             model.id
         ));
     }
+    super::validate_v14::validate_model_limits(model)?;
     match model.metadata_source.as_str() {
         "live" => {
             if model.fetched_at.as_deref().unwrap_or("").is_empty() {
@@ -123,6 +119,7 @@ fn validate_pricing(kind: &ProviderKind, model: &ModelMetadata) -> Result<(), St
             model.id
         ));
     }
+    super::validate_v14::validate_cache_write_price(model)?;
     if kind.is_hosted() {
         if pricing.source == "pinned" {
             return Err(format!(
@@ -303,7 +300,6 @@ fn validate_bot_keys(record: &ProviderRecord) -> Result<(), String> {
     }
     Ok(())
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,6 +325,9 @@ mod tests {
                 fetched_at: Some("2026-12-15T00:00:00Z".to_string()),
                 context_length: 1000,
                 max_output_tokens: 100,
+                hard_limit_tokens: None,
+                compaction_trigger_tokens: None,
+                output_cap_tokens: None,
                 tier: Tier::Cheap,
                 pricing: Pricing {
                     currency: "USD".to_string(),
@@ -337,6 +336,7 @@ mod tests {
                     prompt_per_token: 0.000001,
                     completion_per_token: 0.000002,
                     cache_read_per_token: None,
+                    cache_write_per_token: None,
                     endpoint: None,
                     model_level: true,
                 },

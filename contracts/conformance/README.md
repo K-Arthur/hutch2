@@ -54,16 +54,32 @@ C1 component schemas: `BotView`, `Approval` carrying `decided_by` and
 `SubscriptionKeyConnect`, `PushDevice`, `PairingSession`, `DiffArtifact`,
 `WebhookResult`, `SkillSummary` and `ChannelMessage`.
 
-The checker validates the v1.1, v1.2 and v1.3 JSONL records against C3 (and
-nested C2 `PolicyDecision` payloads), validates the v1.2 and v1.3 C1 records
-against the C1 component schemas, and meta-validates C1-C4.
+`v1.4-records.jsonl` adds the v1.4 C3 shapes while keeping every prior version's
+file unchanged: a `run.started` carrying the `run_cap_usd` snapshot and phone
+client origin, a `budget.tick` cost record with `cache_write_input_tokens` and
+`cache_write_rate_per_token`, a `cache.measurement` with the optional nullable
+cache-write fields, three `diff.artifact` `coding_checks` variants (configured,
+plain no-commands and config error), and a v1.4 unmapped record proving the
+version range widened. `v1.4-c1.json` validates `Run` referencing `RunOrigin`
+with the client kind/platform, `RunCreate.origin`, `RunDetail` referencing
+unmapped records (including the `ChannelMessage` raw shape) with a blocked-only
+`ContextAccounting` whose numeric fields are null and the `run_cap_usd` snapshot,
+`BudgetEntry.cache_write_input_tokens`, `DiffArtifact` checks/self-review fields
+and `Transcript` referencing `ChannelMessage`. `v1.4-c4.json` validates both a
+v1.0.0 provider record (unchanged) and a v1.1.0 record carrying
+`cache_write_per_token` and the optional per-model context limit fields.
+
+The checker validates the v1.1 through v1.4 JSONL records against C3 (and
+nested C2 `PolicyDecision` payloads), validates the v1.2 through v1.4 C1
+records against the C1 component schemas, validates the v1.4 C4 records, and
+meta-validates C1-C4.
 
 Run the checker from a temporary venv:
 
 ```sh
-python3 -m venv /tmp/hutch-contract-v1.3
-/tmp/hutch-contract-v1.3/bin/pip install jsonschema PyYAML openapi-spec-validator
-/tmp/hutch-contract-v1.3/bin/python scripts/check_contracts.py
+python3 -m venv /tmp/hutch-contract-v1.4
+/tmp/hutch-contract-v1.4/bin/pip install jsonschema PyYAML openapi-spec-validator
+/tmp/hutch-contract-v1.4/bin/python scripts/check_contracts.py
 ```
 
 The checker is slice evidence. It is not wired into `scripts/check.sh`; the

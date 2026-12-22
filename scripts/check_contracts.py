@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Contract v1.3 slice evidence.
+"""Contract v1.4 slice evidence.
 
 Meta-validates C2, C3 and C4 against the JSON Schema 2020-12 metaschema,
 meta-validates every C1 component schema and the OpenAPI document, validates the
-committed v1.1, v1.2 and v1.3 conformance records against C3 (and their C2
-decisions), validates the v1.2 and v1.3 C1 component records, and compares C5
-with the generated desktop tokens.
+committed v1.1, v1.2, v1.3 and v1.4 conformance records against C3 (and their C2
+decisions), validates the v1.2, v1.3 and v1.4 C1 component records, validates
+the v1.4 C4 provider capability records, and compares C5 with the generated
+desktop tokens.
 
 This is not wired into scripts/check.sh: it needs jsonschema, PyYAML and
 openapi-spec-validator, which the repo gate does not declare. Run it in a
@@ -73,7 +74,7 @@ def check_records() -> None:
     decision_schema = {"$schema": c2["$schema"], "$defs": c2["$defs"], "$ref": "#/$defs/PolicyDecision"}
     decision_validator = Draft202012Validator(decision_schema)
     validator = Draft202012Validator(c3)
-    for name in ("v1.1-records.jsonl", "v1.2-records.jsonl", "v1.3-records.jsonl"):
+    for name in ("v1.1-records.jsonl", "v1.2-records.jsonl", "v1.3-records.jsonl", "v1.4-records.jsonl"):
         records = CONTRACTS / "conformance" / name
         count = 0
         for number, line in enumerate(records.read_text(encoding="utf-8").splitlines(), start=1):
@@ -110,14 +111,26 @@ def check_c1_approvals(document: dict) -> None:
     print(f"OK conformance v1.2-approval.json: {len(items)} C1 Approval records")
 
 def check_c1_shapes(document: dict) -> None:
-    """Validate the v1.3 C1 response records against their named schemas."""
-    entries = load_json(CONTRACTS / "conformance/v1.3-c1.json")
+    """Validate the committed C1 component conformance records."""
+    for name in ("v1.3-c1.json", "v1.4-c1.json"):
+        entries = load_json(CONTRACTS / "conformance" / name)
+        for number, entry in enumerate(entries, start=1):
+            validator = c1_validator(document, entry["schema"])
+            errors = sorted(validator.iter_errors(entry["value"]), key=str)
+            if errors:
+                fail(f"{name}:{number} {entry['schema']}: {errors[0].message}")
+        print(f"OK conformance {name}: {len(entries)} C1 records")
+
+def check_c4_records() -> None:
+    """Validate the v1.4 C4 provider capability conformance records."""
+    schema = load_json(CONTRACTS / "c4-provider-capability.json")
+    validator = Draft202012Validator(schema)
+    entries = load_json(CONTRACTS / "conformance/v1.4-c4.json")
     for number, entry in enumerate(entries, start=1):
-        validator = c1_validator(document, entry["schema"])
-        errors = sorted(validator.iter_errors(entry["value"]), key=str)
+        errors = sorted(validator.iter_errors(entry), key=str)
         if errors:
-            fail(f"v1.3-c1.json:{number} {entry['schema']}: {errors[0].message}")
-    print(f"OK conformance v1.3-c1.json: {len(entries)} C1 records")
+            fail(f"v1.4-c4.json:{number}: {errors[0].message}")
+    print(f"OK conformance v1.4-c4.json: {len(entries)} C4 records")
 
 def color_tuple(value: str) -> tuple[int, int, int, float]:
     """Parse a hex or rgba colour into an rgba tuple."""
@@ -223,6 +236,7 @@ def main() -> int:
     if openapi is not None:
         check_c1_approvals(openapi)
         check_c1_shapes(openapi)
+    check_c4_records()
     check_c5()
     if FAILURES:
         print(f"FAIL {len(FAILURES)} contract check(s)")

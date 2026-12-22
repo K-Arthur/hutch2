@@ -176,7 +176,8 @@ fn validate_cache_read(payload: &Json) -> Result<(), String> {
     require_nullable_string(payload, "cache_read_field", context)?;
     require_nullable_number(payload, "cache_rate_per_token", context)?;
     require_nullable_integer(payload, "unpriced_cache_tokens", context)?;
-    require_nonnegative_nullable_integer(payload, "unpriced_cache_tokens", context)
+    require_nonnegative_nullable_integer(payload, "unpriced_cache_tokens", context)?;
+    super::v1_4::validate_cache_write_fields(payload)
 }
 
 fn require_nonnegative_nullable_integer(

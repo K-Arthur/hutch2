@@ -1,6 +1,6 @@
-# C1: Client API contract (v1.3)
+# C1: Client API contract (v1.4)
 
-Status: v1.3, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
+Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
 
 ## What this contract is
@@ -205,8 +205,9 @@ itself. ZeroClaw's own ledger priced a real run at `$0.00` with every token
 unpriced (S0.4), so a provider's `cost_usd` is never treated as a price.
 
 Each budget entry carries the generation id, serving endpoint, model, input,
-output and cached-input token counts, the unit prices used, the computed USD
-figure and the provider figure when one is available. `priced_tokens` and
+output, cached-input and (optional, v1.4) cache-write token counts, the unit
+prices used, the computed USD figure and the provider figure when one is
+available. `priced_tokens` and
 `unpriced_tokens` are separate; `pricing_available: false` means the cost is
 unknown, never zero. Reconciliation is a state (`pending`, `matched`, `mismatch`,
 `unavailable`), not a silent correction. A client shows the difference when the
@@ -232,9 +233,9 @@ and S2.5 consume: `run`, the full `events` and `unmapped` C3 records,
 `sequence`, and approval ids are never compared to tool-call ids (S0.4). The
 receipt on the join is an association summary: its `run_seq` points at the full
 unified receipt in the events array, where command, target, output and recorded
-time are read. `run_cap_usd` is the per-run cap in force when known; S2.5 found
-the daemon does not expose it yet, so it is optional until S2.6's spend work
-wires it.
+time are read. `run_cap_usd` is the per-run cap snapshot recorded on `run.started.run_cap_usd`
+at run start, falling back to the read-time policy cap for runs recorded before
+v1.4; it is `null` when no cap was set.
 
 ## Settings
 
@@ -287,6 +288,9 @@ ids, workspace, summary, structured `files`, `patch`, `blocked_commands` and a
 `state` (`pending_approval`, `applied`, `partially_applied`, `rejected`,
 `aborted`, `empty` or `discarded`). Coding records are contracted in C3 as
 `diff.artifact`; the shipped writer still uses unmapped `hutch:coding` records.
+v1.4 adds optional `checks` and `self_review` fields to `DiffArtifact` and the
+matching `coding_checks` C3 payload variant, covering the shipped lint/test gate
+and self-review records.
 
 ### Scheduler, triggers, digest, brief and watchers
 
@@ -309,8 +313,9 @@ The channel message shape is `ChannelMessage`: `channel`, `conversation_key`,
 `job_chat_id`, `title`, `message`, `message_id`, `sender`, `action`
 (`start`/`steer`) and `target` (`chat_id`, `message_id`, `subject`,
 `references`). `RunOrigin` documents the `run.started.source.ref` forms:
-`supervisor`, `router`, `channel:<channel>`, `schedule:<bot_id>` and
-`trigger:<bot_id>:<index>`. C3 contracts the same message as the
+`supervisor`, `router`, `channel:<channel>`, `schedule:<bot_id>`,
+`trigger:<bot_id>:<index>` and (v1.4) `client:<platform>`; v1.4 also carries the
+client `platform` field on the projection. C3 contracts the same message as the
 `channel.message` event type; the shipped writes still use `hutch:channel`
 unmapped records.
 
@@ -347,7 +352,9 @@ and reason; an unavailable step says why.
 `RunDetail.context_accounting` is the additive, optional accounting object for
 the run's outbound context (`original_tokens`, `layer_one_tokens`,
 `after_tokens`, `context_length`, `threshold_tokens`, `condense_count`,
-`blocked`). Shipped PR #53 records condense data as adjacent `hutch:context`
+`blocked`). v1.4 makes every numeric field nullable and optional with default
+`null`, so a blocked-only run can carry `blocked: true` without inventing
+numbers; a fired condense still fills them. Shipped PR #53 records condense data as adjacent `hutch:context`
 records; the C1 projection is a follow-up.
 
 ### Push and pairing
@@ -389,6 +396,22 @@ from a live paired device; the unsigned `X-Hutch-Client: android` claim is
 refused. The shipped `Approval::to_json` omits `decided_by` today; serializing
 it is a named follow-up.
 
+## v1.4 amendment (December 18, 2026)
+
+C1 moves to `1.4.0` additively. `Run` references `RunOrigin` through optional
+`origin` (the field the daemon already projects); `RunCreate` accepts optional
+`ClientOrigin` (`{platform: "desktop" | "phone"}`); `RunOrigin` adds kind
+`client` and the nullable `client` field, with `ref` accepting `client:<platform>`.
+`RunDetail` references the run response unmapped shape and its `run_cap_usd`
+reports the `run.started.run_cap_usd` snapshot with the read-time policy cap as
+the legacy fallback. `BudgetEntry` gains optional `cache_write_input_tokens`;
+`DiffArtifact` gains optional `checks` and `self_review` fields matching the C3
+`coding_checks` records; and `ContextAccounting` numeric fields become nullable
+and optional for blocked-only runs. `ChannelMessage` is referenced by run
+transcript/detail unmapped entries when `source` is `hutch:channel` and `reason`
+is `channel message`. Existing clients that ignore the new fields remain
+correct; writer projections for the new fields are follow-ups.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -404,7 +427,7 @@ it is a named follow-up.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.3.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.4.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -416,7 +439,10 @@ and the v1.3 fields (`Approval.decided_by`, `Approval.intent_flag`,
 `RunDetail.context_accounting`, `RunCreate.provider`) and C3 event enum.
 After Phase 1 starts, a change needs a note in the PR, a version bump where the
 version is visible to clients, and the board told so every client and relay lane knows.
-Additive fields may land in `/v1` only when an old client can ignore them and
-remain correct; anything else takes `/v2` and a migration note. The approval
+The v1.4 amendment added the run-start cap snapshot reference, client origin
+shape, cache-write budget/measurement fields, coding check/self-review fields
+and nullable blocked-only context accounting. Additive fields may land in `/v1`
+only when an old client can ignore them and remain correct; anything else takes
+`/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`
 or `cost_so_far` is a breaking change.

@@ -99,6 +99,9 @@ fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
             "fetched_at",
             "context_length",
             "max_output_tokens",
+            "hard_limit_tokens",
+            "compaction_trigger_tokens",
+            "output_cap_tokens",
             "tier",
             "pricing",
             "supported_parameters",
@@ -108,6 +111,8 @@ fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
         ],
         "model",
     )?;
+    let (hard_limit_tokens, compaction_trigger_tokens, output_cap_tokens) =
+        parse_optional_limits(value)?;
     Ok(ModelMetadata {
         id: required_str(value, "id", "model")?.to_string(),
         display_name: required_str(value, "display_name", "model")?.to_string(),
@@ -115,6 +120,9 @@ fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
         fetched_at: optional_str(value, "fetched_at", "model")?.map(str::to_string),
         context_length: required_u32(value, "context_length", "model")?,
         max_output_tokens: required_u32(value, "max_output_tokens", "model")?,
+        hard_limit_tokens,
+        compaction_trigger_tokens,
+        output_cap_tokens,
         tier: required_enum(value, "tier", "model", Tier::parse)?,
         pricing: parse_pricing(required_object(value, "pricing", "model")?)?,
         supported_parameters: enum_array(
@@ -129,6 +137,18 @@ fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
     })
 }
 
+type ModelLimits = (Option<u32>, Option<u32>, Option<u32>);
+
+fn parse_optional_limits(value: &Json) -> Result<ModelLimits, String> {
+    let hard = optional_u32(value, "hard_limit_tokens", "model")?;
+    let trigger = optional_u32(value, "compaction_trigger_tokens", "model")?;
+    let output = optional_u32(value, "output_cap_tokens", "model")?;
+    if hard == Some(0) || output == Some(0) {
+        return Err("model: hard_limit_tokens and output_cap_tokens must be positive".to_string());
+    }
+    Ok((hard, trigger, output))
+}
+
 fn parse_pricing(value: &Json) -> Result<Pricing, String> {
     check_keys(
         value,
@@ -139,11 +159,18 @@ fn parse_pricing(value: &Json) -> Result<Pricing, String> {
             "prompt_per_token",
             "completion_per_token",
             "cache_read_per_token",
+            "cache_write_per_token",
             "endpoint",
             "model_level",
         ],
         "pricing",
     )?;
+    let cache_write_per_token = optional_f64(value, "cache_write_per_token", "pricing")?;
+    if let Some(rate) = cache_write_per_token
+        && (!rate.is_finite() || rate < 0.0)
+    {
+        return Err("pricing: cache_write_per_token must be non-negative".to_string());
+    }
     Ok(Pricing {
         currency: required_str(value, "currency", "pricing")?.to_string(),
         source: required_enum(value, "source", "pricing", |text| match text {
@@ -154,6 +181,7 @@ fn parse_pricing(value: &Json) -> Result<Pricing, String> {
         prompt_per_token: required_f64(value, "prompt_per_token", "pricing")?,
         completion_per_token: required_f64(value, "completion_per_token", "pricing")?,
         cache_read_per_token: optional_f64(value, "cache_read_per_token", "pricing")?,
+        cache_write_per_token,
         endpoint: optional_str(value, "endpoint", "pricing")?.map(str::to_string),
         model_level: required_bool(value, "model_level", "pricing")?,
     })

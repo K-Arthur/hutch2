@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c4-provider-capability.json",
-  "title": "Hutch provider capability contract v1",
+  "title": "Hutch provider capability contract v1.1",
   "description": "One provider account's declared models, live metadata, pricing source, caching, tool formats, routing defaults, fallbacks, variants, ZDR flags and per-bot provisioning keys. Routing and cost display read this file; they never hardcode a provider.",
   "type": "object",
   "additionalProperties": false,
   "required": ["contract_version", "provider", "fetched_at", "models", "routing", "fallbacks", "variants", "zdr", "bot_keys"],
   "properties": {
-    "contract_version": { "type": "string", "const": "1.0.0" },
+    "contract_version": { "type": "string", "enum": ["1.0.0", "1.1.0"], "description": "1.0.0 records remain valid; new records are written 1.1.0." },
     "provider": { "$ref": "#/$defs/Provider" },
     "fetched_at": { "type": "string", "format": "date-time" },
     "models": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Model" } },
@@ -54,6 +54,7 @@
         "prompt_per_token": { "type": "number", "minimum": 0 },
         "completion_per_token": { "type": "number", "minimum": 0 },
         "cache_read_per_token": { "type": ["number", "null"], "minimum": 0 },
+        "cache_write_per_token": { "type": ["number", "null"], "minimum": 0, "default": null, "description": "Live cache-write unit price when the provider rate sheet carries one; absent on pre-v1.1 records." },
         "endpoint": { "type": ["string", "null"] },
         "model_level": { "type": "boolean" }
       }
@@ -80,6 +81,9 @@
         "fetched_at": { "type": ["string", "null"], "format": "date-time" },
         "context_length": { "type": "integer", "minimum": 1 },
         "max_output_tokens": { "type": "integer", "minimum": 1 },
+        "hard_limit_tokens": { "type": ["integer", "null"], "minimum": 1, "default": null, "description": "Optional per-model hard context limit in tokens, resolved at call time." },
+        "compaction_trigger_tokens": { "type": ["integer", "null"], "minimum": 0, "default": null, "description": "Optional per-model token threshold that triggers context compaction, resolved at call time." },
+        "output_cap_tokens": { "type": ["integer", "null"], "minimum": 1, "default": null, "description": "Optional per-model output cap in tokens per request, resolved at call time." },
         "tier": { "type": "string", "enum": ["frontier", "balanced", "cheap", "local"] },
         "pricing": { "$ref": "#/$defs/Pricing" },
         "supported_parameters": {

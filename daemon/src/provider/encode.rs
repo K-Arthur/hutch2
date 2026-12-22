@@ -52,6 +52,12 @@ pub fn model_json(model: &ModelMetadata) -> Json {
         ("fetched_at", Json::from(model.fetched_at.clone())),
         ("context_length", Json::from(model.context_length)),
         ("max_output_tokens", Json::from(model.max_output_tokens)),
+        ("hard_limit_tokens", Json::from(model.hard_limit_tokens)),
+        (
+            "compaction_trigger_tokens",
+            Json::from(model.compaction_trigger_tokens),
+        ),
+        ("output_cap_tokens", Json::from(model.output_cap_tokens)),
         ("tier", Json::string(model.tier.as_str())),
         ("pricing", pricing_json(&model.pricing)),
         (
@@ -89,6 +95,10 @@ fn pricing_json(pricing: &Pricing) -> Json {
         (
             "cache_read_per_token",
             Json::from(pricing.cache_read_per_token),
+        ),
+        (
+            "cache_write_per_token",
+            Json::from(pricing.cache_write_per_token),
         ),
         ("endpoint", Json::from(pricing.endpoint.clone())),
         ("model_level", Json::from(pricing.model_level)),

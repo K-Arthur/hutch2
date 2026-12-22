@@ -33,6 +33,7 @@ pub use prompt::CacheMechanism;
 pub mod types;
 pub mod validate;
 mod validate_router;
+mod validate_v14;
 pub mod zeroclaw;
 
 pub use credentials::{CredentialStore, SystemCredentials};

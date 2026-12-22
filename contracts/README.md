@@ -6,10 +6,10 @@ what code is built against. Not here: implementations.
 
 | Contract | Prose | Machine file | Version |
 |---|---|---|---|
-| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.3.0` |
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.4.0` |
 | C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.3.0` |
-| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.3.0` |
-| C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.0.0` |
+| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.4.0` |
+| C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.1.0` |
 | C5 Design tokens | [c5-design-tokens.md](./c5-design-tokens.md) | [c5-design-tokens.json](./c5-design-tokens.json) (token values) | `1.1.0` |
 
 C5's machine file is the token value document, not a JSON Schema: the values are
@@ -60,6 +60,25 @@ while `1.0.0`, `1.1.0` and `1.2.0` records remain valid. C4 and C5 prose is
 reconciled with unchanged machine values (their versions do not move).
 Changes are additive for readers; see `contracts/conformance` for the v1.3
 evidence.
+
+## v1.4 amendment (December 18, 2026)
+
+C1, C3 and C4 were amended to v1.4, v1.4 and v1.1 respectively, ratifying the
+shipped shapes named in the December 17 seed list and closing the six gaps.
+C1 adds optional `Run.origin` (`RunOrigin`), `RunCreate.origin` (`ClientOrigin`),
+a `client` origin kind/platform on `RunOrigin`, the `run.started.run_cap_usd`
+snapshot reference with read-time fallback, `BudgetEntry.cache_write_input_tokens`,
+`DiffArtifact.checks`/`self_review`, nullable blocked-only `ContextAccounting`
+numeric fields, and references `ChannelMessage` from run transcript/detail
+unmapped records. C3 adds optional `run.started.run_cap_usd` and the client
+origin object, optional `CostRecord` cache-write token count and rate, optional
+nullable cache-write fields on `cache.measurement`, and the `coding_checks`
+`diff.artifact` payload variant covering the lint/test gate, bounded fix
+attempts and self-review. C4 adds optional nullable `Pricing.cache_write_per_token`
+and per-model context limit fields (`hard_limit_tokens`,
+`compaction_trigger_tokens`, `output_cap_tokens`) resolved at call time, with the
+router consumption on the follow-on list. C2 and C5 are untouched and prior
+version records remain valid; see `contracts/conformance` for the v1.4 evidence.
 
 ## Change rules
 

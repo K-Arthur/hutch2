@@ -115,6 +115,21 @@ pub(super) fn require_nullable_number(
     }
 }
 
+pub(super) fn optional_nullable_number(
+    value: &Json,
+    key: &str,
+    context: &str,
+) -> Result<(), String> {
+    match value.get(key) {
+        None | Some(Json::Null) => Ok(()),
+        Some(Json::Int(number)) if *number >= 0 => Ok(()),
+        Some(Json::Float(number)) if number.is_finite() && *number >= 0.0 => Ok(()),
+        Some(_) => Err(format!(
+            "{context}: {key} must be a non-negative number or null"
+        )),
+    }
+}
+
 pub(super) fn require_const(
     value: &Json,
     key: &str,

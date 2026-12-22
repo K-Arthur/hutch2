@@ -73,6 +73,9 @@ fn rich_model(
             .map_err(|_| format!("model {} context length is too large", spec.id))?,
         max_output_tokens: u32::try_from(max_output_tokens)
             .map_err(|_| format!("model {} max output is too large", spec.id))?,
+        hard_limit_tokens: None,
+        compaction_trigger_tokens: None,
+        output_cap_tokens: None,
         tier: spec.tier,
         pricing,
         supported_parameters,
@@ -138,6 +141,7 @@ fn rich_pricing(spec: &ModelSpec, entry: &Json, fetched_at: &str) -> Result<Pric
         prompt_per_token: prompt,
         completion_per_token: completion,
         cache_read_per_token: cache_read,
+        cache_write_per_token: None,
         endpoint: None,
         model_level: true,
     })

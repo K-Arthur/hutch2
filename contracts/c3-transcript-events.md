@@ -1,6 +1,6 @@
-# C3: Transcript event contract (v1.3)
+# C3: Transcript event contract (v1.4)
 
-Status: v1.3, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
+Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
 Owner: Lane A. Consumers: transcript store (S1.4), policy engine, approvals
 service, clients, spend rollups.
 
@@ -22,8 +22,8 @@ The event types are fixed: `run.started`, `tool.proposed`, `approval.requested`,
 `context.condense` and `pairing`. Adding an event type, or a required field to
 one, is a contract change. Migrations are additive: a new field is optional
 with a documented default, and a reader must ignore fields it does not know.
-`1.0.0`, `1.1.0` and `1.2.0` records remain valid; new writers write
-`schema_version: 1.3.0`.
+`1.0.0`, `1.1.0`, `1.2.0` and `1.3.0` records remain valid; new writers write
+`schema_version: 1.4.0`.
 
 ## Why JSON Schema
 
@@ -37,8 +37,8 @@ event or one explicit unmapped record.
 Every run-scoped event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0`, `1.1.0` or `1.2.0` on earlier records and
-  `1.3.0` on new records; a reader accepts all four.
+- `schema_version`: `1.0.0`, `1.1.0`, `1.2.0` or `1.3.0` on earlier records and
+  `1.4.0` on new records; a reader accepts all five.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
@@ -62,7 +62,7 @@ vs `session/close`) are mapped by the daemon, not encoded in C3.
 
 | Type | Required payload fields |
 |---|---|
-| `run.started` | prompt, bot_id, backend, provider, model, routing (fallback chain and index), request_id, turn |
+| `run.started` | prompt, bot_id, backend, provider, model, routing (fallback chain and index), request_id, turn; optional run_cap_usd (v1.4 cap snapshot) and origin (v1.4 client platform) |
 | `tool.proposed` | tool_call_id, tool_name, raw_input (full arguments), status, approval_id, proposed_at; optional args_source, args_source_seq when the source split the proposal |
 | `approval.requested` | approval_id, source_approval_id, correlated_tool_call_id, action, target, command, summary, summary_truncated, cost_so_far, options, expires_at; optional policy_reason, decision_id, requested_at |
 | `approval.decided` | approval_id, decision, option_id, decided_by, decided_at, standing_rule_id |
@@ -78,7 +78,7 @@ vs `session/close`) are mapped by the daemon, not encoded in C3.
 | `routing.decision` | decision (`routed`), rule_id, reason, difficulty, tier, sticky, provider, provider_kind, model, variant, zdr, zdr_scope, zdr_excludes, zdr_note, fallback_chain, fallback_triggers, fallback_skipped, routing_object, needs, price_source, metadata_source, model_fetched_at, pinned_note, assembly (stable layers, volatile context count), reasoning_effort |
 | `routing.fallback` | reason, trigger, fallback_index, first_choice, from_model, to_model |
 | `routing.fallback_served` | fallback_index, first_choice, model, served_model, serving_endpoint, generation_id |
-| `cache.measurement` | provider, model, generation_id, serving_endpoint, mechanism, prefix_layers, prefix_bytes, prefix_sha256, cache_read_state, cache_read_tokens, cache_read_field, cache_rate_per_token, unpriced_cache_tokens |
+| `cache.measurement` | provider, model, generation_id, serving_endpoint, mechanism, prefix_layers, prefix_bytes, prefix_sha256, cache_read_state, cache_read_tokens, cache_read_field, cache_rate_per_token, unpriced_cache_tokens; optional v1.4 cache_write_state, cache_write_tokens, cache_write_field, cache_write_rate_per_token, cache_write_rate_source, unpriced_cache_write_tokens, cache_write_cost_usd, cost_id |
 | `memory.write` | event (`proposed`, `executed`), tool_call_id, bot_id, file, diff, approval_id |
 | `handoff` | from_chat, to_bot, task, items (id, label, content) |
 | `skill.gate` | event: `gate_passed` with skill_id, name, digest, instructions_sha256, web_search, accepted_at, files; or `refused` with skill_id, script, reason |
@@ -89,7 +89,7 @@ vs `session/close`) are mapped by the daemon, not encoded in C3.
 | `digest` | armed, or produced digest_id, scheduled_for, scheduled_for_local, timezone, generated_at, skipped_occurrences, window_start, window_end, runs, spend, parked, failed_or_interrupted, records |
 | `brief` | armed, or produced brief_id, kind, scheduled_for, scheduled_for_local, timezone, prepared_at, window_start, window_end, skipped_occurrences, no_changes, summary, priorities, overnight_changes, waiting_approvals, standing_rules, approval_ids, records |
 | `watcher` | source_id, status (`armed`, `checked`, `diff`, `error`, `wake_failed`) with watcher_kind, source_fingerprint, observed_at, snapshot, diff_id, changes, wake_required |
-| `diff.artifact` | coding run binding, coding_diff artifact, resolution or discarded payload keyed by `binding_kind` or `artifact_kind` |
+| `diff.artifact` | coding run binding, coding_diff artifact, resolution, discarded or v1.4 coding_checks payload keyed by `binding_kind` or `artifact_kind` (including checks, fix_attempts and self_review) |
 | `context.condense` | fired: event (`context.condense`), threshold, before/after tokens and bytes, original_tokens, layer_one_tokens, chunks, request_cap_tokens, span, model_used; blocked: event (`context.condense.blocked`), step, blocked, kind, resumable, why, plain_language, housekeeping_route, first_check, diagnostic |
 | `pairing` | event (`session_created`, `paired`, `device_removed`) with session_id/expires_at or device_id/platform/device_name/paired_at; never token, key or pairing code |
 
@@ -216,6 +216,16 @@ cache pricing stays in the cost record. Pre-v1.2 unmapped cache measurement
 records remain valid history; the S1.8 follow-up named in the amendment PR
 writes the first-class event.
 
+v1.4 adds the Anthropic cache-write measurement fields to `cache.measurement` (`cost_id`,
+`cache_write_state`, `cache_write_tokens`, `cache_write_field`,
+`cache_write_rate_per_token`, `cache_write_rate_source`,
+`unpriced_cache_write_tokens` and `cache_write_cost_usd`). They are optional and
+nullable so pre-v1.4 records remain valid; a missing write rate stays unknown, never
+priced at the prompt rate or zero. The same fields sit beside the cache-write token
+count and unit price on `CostRecord` (`cache_write_input_tokens` and
+`cache_write_rate_per_token`), contracting what the daemon already records in the
+explicit `hutch:router` cache-write unmapped record until the writer follow-up maps it.
+
 ## v1.3 records from shipped extensions
 
 The v1.3 amendment contracts the shapes already shipped as extension records.
@@ -249,7 +259,10 @@ together. Existing event types keep their stricter envelope unchanged.
 - **Coding diff artifacts.** `diff.artifact` carries the shipped `hutch:coding`
   records: the run binding, the `coding_diff` artifact with structured files,
   hunks, policy outcomes, patch and blocked commands, the resolution record and
-  the discarded record.
+  the discarded record. v1.4 adds the shipped `coding_checks` record as a
+  `diff.artifact` payload variant: `configured`, `passed`, `statement`,
+  `max_fix_attempts`, bounded `fix_attempts`, command `checks` and `self_review`
+  facts (with the plain no-commands and config-error variants).
 - **Context condensing.** `context.condense` carries the fired condense record
   and the plain-language blocked record, including the threshold, before/after
   sizes, span hash and model used. Provider billing wording stays out of the
@@ -360,9 +373,20 @@ field, add a new event type in a new contract version, or backfill records with
 a documented default. A migration may not change the meaning of an existing
 field, remove a required field, or reorder existing `store_seq` values.
 
+## v1.4 additions
+
+C3 moves to `1.4.0` additively: `run.started` gains optional `run_cap_usd` and client
+`origin`, `CostRecord` gains optional `cache_write_input_tokens` and
+`cache_write_rate_per_token`, `cache.measurement` gains the optional nullable
+cache-write fields above, and `diff.artifact` gains the `coding_checks` payload
+variant covering the shipped lint/test gate, bounded fix attempts and self-review
+records. `schema_version` accepts `1.0.0` through `1.4.0`; `1.0.0`, `1.1.0`,
+`1.2.0` and `1.3.0` records remain valid. Runner consumption of the cap snapshot,
+client origin projection and writer mapping remain follow-ups.
+
 ## Change rules
 
-C3 is versioned `1.3.0`. The v1.1 amendment is additive: four new event types,
+C3 is versioned `1.4.0`. The v1.1 amendment is additive: four new event types,
 three optional approval fields, two optional tool-argument fields and the
 session-scoped unmapped form. The v1.2 amendment adds `standing_rule`,
 `routing.decision`, `routing.fallback`, `routing.fallback_served` and
@@ -371,7 +395,8 @@ new writes, and leaves `1.0.0` and `1.1.0` records valid. The v1.3 amendment
 adds the thirteen shipped extension event types, the additive `ScopedEnvelope`,
 optional attribution fields on cost/routing, `bot_id` on budget ticks, optional
 private/intent markers on approval payloads, and extends `schema_version` with
-`1.3.0` while keeping `1.0.0`, `1.1.0` and `1.2.0` records valid. A further
+`1.3.0` while keeping `1.0.0`, `1.1.0` and `1.2.0` records valid; v1.4 adds the
+optional fields above and `1.4.0` while keeping every prior version valid. A further
 change needs a PR note, a version bump and the board told. The event-type set,
 the receipt shape, the sequence join and the cost record's required fields are
 the parts a reader may rely on; changing any of them is a major change with a
