@@ -8,6 +8,8 @@ members = [
     "clients/mobile/src-tauri/plugins/hutch-push",
     "clients/mobile/src-tauri/plugins/hutch-secure-storage",
     "clients/tui",
+    "push-crypto",
+    "relay",
 ]
 
 [workspace.package]

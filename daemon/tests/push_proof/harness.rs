@@ -31,18 +31,22 @@ pub struct PairedPhone {
 
 impl Harness {
     pub fn new(name: &str, script: &str) -> Self {
-        Self::build(name, script, false, 60)
+        Self::build(name, script, false, 60, false)
     }
 
     pub fn new_with_providers(name: &str, script: &str) -> Self {
-        Self::build(name, script, true, 60)
+        Self::build(name, script, true, 60, false)
     }
 
     pub fn new_with_ttl(name: &str, script: &str, ttl: u32) -> Self {
-        Self::build(name, script, false, ttl)
+        Self::build(name, script, false, ttl, false)
     }
 
-    fn build(name: &str, script: &str, providers: bool, ttl: u32) -> Self {
+    pub fn new_with_relay(name: &str, script: &str) -> Self {
+        Self::build(name, script, false, 60, true)
+    }
+
+    fn build(name: &str, script: &str, providers: bool, ttl: u32, relay: bool) -> Self {
         let dir = TestDir::new(name);
         let app_data = dir.app_data();
         write_policy(&app_data, &dir.path().join("workspace"), ttl);
@@ -53,6 +57,10 @@ impl Harness {
         let pin = pin_for(&binary, "0.9.1", name);
         let transport = FakeTransport::new();
         let settings = harness_support::settings(&dir, &binary, &pin, Arc::clone(&transport));
+        if relay {
+            let config = r#"{"base_url":"http://relay.test","registration_token":"relay-register-token","app":"com.hutch.pushproof","environment":"prod"}"#;
+            std::fs::write(app_data.join("relay.json"), config).expect("relay config");
+        }
         let mut supervisor = Supervisor::new(settings).expect("supervisor");
         supervisor.start().expect("start");
         let channel = Channel::start(
@@ -225,40 +233,6 @@ impl Harness {
                 panic!("run {run_id} never reached {wanted}: status {status} {value}");
             }
             std::thread::sleep(Duration::from_millis(25));
-        }
-    }
-
-    pub fn wait_for_pending(&self, run_id: Option<&str>) -> Json {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
-            let approvals = self.get_ok("/v1/approvals?state=pending");
-            let found = approvals.as_array().and_then(|items| {
-                items.iter().find(|item| {
-                    run_id.is_none_or(|wanted| {
-                        item.get("run_id").and_then(Json::as_str) == Some(wanted)
-                    })
-                })
-            });
-            if let Some(approval) = found {
-                return approval.clone();
-            }
-            if Instant::now() >= deadline {
-                panic!("no pending approval appeared");
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-    }
-
-    pub fn wait_for_fcm_sends(&self, count: usize) {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while self.transport.fcm_count() < count {
-            if Instant::now() >= deadline {
-                panic!(
-                    "expected {count} FCM sends, saw {}",
-                    self.transport.fcm_count()
-                );
-            }
-            std::thread::sleep(Duration::from_millis(20));
         }
     }
 }

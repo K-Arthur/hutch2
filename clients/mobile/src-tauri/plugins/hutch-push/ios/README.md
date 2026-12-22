@@ -31,3 +31,15 @@ reference helper, controller and WidgetKit extension entry point. It is
 unverified without a Mac. See `LiveActivity/README.md` for the extension
 target steps, `NSSupportsLiveActivities`, content-free model fields and the
 APNs push-to-update gap.
+
+
+## S4.1 relay push extension (code-complete, unverified)
+
+`RelayPushDecrypt.swift` mirrors the Android relay decryption with CryptoKit:
+P-256 ECDH, HKDF-SHA256, AES-128-GCM and fixed-size padding removal. The
+Keychain item for the P-256 private key and auth secret must use an access
+group shared with the notification extension; the extension calls `decrypt`
+on the `hutch.body` field and shows only the fixed generic alert from the APNs
+envelope when decryption fails or cannot run. No Swift on this host can compile
+or run it; the Mac pass adds the Keychain sharing entitlement, extension target
+wiring and a live APNs proof, the same standing caveat as S3.3/S3.6.

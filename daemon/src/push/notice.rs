@@ -16,9 +16,11 @@ const ACTION_LIMIT: usize = 64;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApprovalNotice {
     pub approval_id: String,
+    pub run_id: String,
     pub bot_id: String,
     pub action_class: String,
     pub summary: String,
+    pub requested_at: String,
     pub expires_at: String,
 }
 
@@ -26,9 +28,11 @@ impl ApprovalNotice {
     pub fn new(approval: &Approval, bot_id: &str) -> Self {
         Self {
             approval_id: clean(&approval.id, 128, "approval"),
+            run_id: clean(&approval.run_id, 128, "run"),
             bot_id: clean(bot_id, BOT_LIMIT, "unknown"),
             action_class: clean(&approval.action_class, ACTION_LIMIT, "action"),
             summary: clean(&approval.summary, SUMMARY_LIMIT, "(no summary)"),
+            requested_at: clean(&approval.requested_at, 64, ""),
             expires_at: clean(&approval.expires_at, 64, ""),
         }
     }

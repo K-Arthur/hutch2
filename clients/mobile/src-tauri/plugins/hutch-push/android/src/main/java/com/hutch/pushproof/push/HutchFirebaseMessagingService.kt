@@ -13,6 +13,10 @@ import com.google.firebase.messaging.RemoteMessage
 class HutchFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
+        if (data["kind"] == "hutch_relay") {
+            handleRelay(data["body"].orEmpty())
+            return
+        }
         if (data["kind"] != "hutch_approval") return
         val approvalId = data["approval_id"].orEmpty()
         if (!ApprovalAction.isApprovalId(approvalId)) return
@@ -21,6 +25,22 @@ class HutchFirebaseMessagingService : FirebaseMessagingService() {
         val body = message.notification?.body
             ?: listOfNotNull(data["action_class"], data["summary"]).joinToString(": ")
         ApprovalNotifications.show(this, approvalId, title, body)
+        SurfaceRefresh.schedule(this)
+    }
+
+    /**
+     * Relay pushes carry only ciphertext. On decryption failure show the
+     * fixed generic fallback and nothing else; on success show counts and
+     * times only, mark enrolment verified, and wake the direct fetch.
+     */
+    private fun handleRelay(encoded: String) {
+        val payload = if (encoded.isEmpty()) null else RelayCrypto.decryptPayload(this, encoded)
+        if (payload == null) {
+            ApprovalNotifications.showGeneric(this)
+            return
+        }
+        ApprovalNotifications.showRelay(this, payload)
+        RelayEnrolment.confirmVerified(this)
         SurfaceRefresh.schedule(this)
     }
 }

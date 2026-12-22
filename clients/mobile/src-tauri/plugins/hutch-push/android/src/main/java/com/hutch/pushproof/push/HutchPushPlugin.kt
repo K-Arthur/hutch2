@@ -346,6 +346,20 @@ class HutchPushPlugin(activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    fun enrolRelay(invoke: Invoke) {
+        val host = presentingActivity(invoke)
+        if (host == null) {
+            invoke.reject("the plugin host is unavailable")
+            return
+        }
+        val outcome = RelayEnrolment.enrol(host)
+        val result = JSObject()
+        result.put("enrolled", outcome.ok)
+        result.put("detail", outcome.detail)
+        invoke.resolve(result)
+    }
+
+    @Command
     fun lastActionResult(invoke: Invoke) {
         val host = presentingActivity(invoke)
         if (host == null) {

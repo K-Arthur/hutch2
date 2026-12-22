@@ -27,6 +27,14 @@ pub use surface_models::{
 
 const UNAVAILABLE: &str = "the native push bridge is unavailable on this platform";
 
+/// Result of enrolling this paired phone for relay push.
+#[derive(Debug, Clone, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct EnrolRelayResponse {
+    pub enrolled: bool,
+    pub detail: String,
+}
+
 /// The plugin handle managed as app state.
 pub struct HutchPush<R: Runtime> {
     #[cfg(target_os = "android")]
@@ -143,6 +151,11 @@ pub fn show_approval<R: Runtime>(
     request: ShowApprovalRequest,
 ) -> Result<ShowApprovalResponse, String> {
     bridge(app)?.run("showApproval", request)
+}
+
+/// Register this paired phone's relay subscription and mint its endpoint.
+pub fn enrol_relay<R: Runtime>(app: &AppHandle<R>) -> Result<EnrolRelayResponse, String> {
+    bridge(app)?.run("enrolRelay", ())
 }
 
 /// Read the last native action outcome for the proof screen.

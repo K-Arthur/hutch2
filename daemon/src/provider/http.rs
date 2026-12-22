@@ -1,7 +1,8 @@
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
-use std::process::{Command, Stdio};
 use std::time::Duration;
+
+use super::http_url::Url;
 
 #[derive(Clone, Debug)]
 pub struct HttpRequest {
@@ -17,8 +18,31 @@ pub struct HttpResponse {
     pub body: String,
 }
 
+/// A request with an arbitrary binary body, used for the opaque Web Push
+/// ciphertext sent to the relay endpoint.
+#[derive(Clone, Debug)]
+pub struct BinaryHttpRequest {
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
 pub trait HttpTransport: Send + Sync {
     fn send(&self, request: &HttpRequest) -> Result<HttpResponse, String>;
+
+    /// Send a binary body. Implementations that only support text reject
+    /// non-UTF-8 bodies instead of corrupting them.
+    fn send_bytes(&self, request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
+        let body = std::str::from_utf8(&request.body)
+            .map_err(|_| "the HTTP transport does not support binary bodies".to_string())?;
+        self.send(&HttpRequest {
+            method: request.method.clone(),
+            url: request.url.clone(),
+            headers: request.headers.clone(),
+            body: Some(body.to_string()),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -28,84 +52,14 @@ impl HttpTransport for SystemHttp {
     fn send(&self, request: &HttpRequest) -> Result<HttpResponse, String> {
         let url = Url::parse(&request.url)?;
         if url.scheme == "https" {
-            curl_send(request)
+            super::http_curl::curl_send(request)
         } else {
             stdio_send(request, &url)
         }
     }
-}
 
-#[derive(Clone, Debug)]
-struct Url {
-    scheme: String,
-    host: String,
-    port: u16,
-    path: String,
-}
-
-impl Url {
-    fn parse(value: &str) -> Result<Self, String> {
-        let (scheme, rest) = value
-            .split_once("://")
-            .ok_or_else(|| format!("url {value} has no scheme"))?;
-        let scheme = scheme.to_ascii_lowercase();
-        let (authority, path) = match rest.find('/') {
-            Some(index) => (&rest[..index], &rest[index..]),
-            None => (rest, "/"),
-        };
-        let (host, port) = split_authority(authority, &scheme)?;
-        if host.is_empty() {
-            return Err(format!("url {value} has no host"));
-        }
-        Ok(Self {
-            scheme,
-            host,
-            port,
-            path: if path.is_empty() {
-                "/".to_string()
-            } else {
-                path.to_string()
-            },
-        })
-    }
-
-    fn host_header(&self) -> String {
-        let default = match self.scheme.as_str() {
-            "https" => 443,
-            _ => 80,
-        };
-        if self.port == default {
-            self.host.clone()
-        } else {
-            format!("{}:{}", self.host, self.port)
-        }
-    }
-}
-
-fn split_authority(authority: &str, scheme: &str) -> Result<(String, u16), String> {
-    let default = if scheme == "https" { 443 } else { 80 };
-    if let Some(rest) = authority.strip_prefix('[')
-        && let Some((host, tail)) = rest.split_once(']')
-    {
-        let port = match tail.strip_prefix(':') {
-            Some(port) => port
-                .parse()
-                .map_err(|_| format!("invalid port in {authority}"))?,
-            None => default,
-        };
-        return Ok((host.to_string(), port));
-    }
-    match authority.rsplit_once(':') {
-        Some((host, port))
-            if !host.is_empty() && port.chars().all(|value| value.is_ascii_digit()) =>
-        {
-            Ok((
-                host.to_string(),
-                port.parse()
-                    .map_err(|_| format!("invalid port in {authority}"))?,
-            ))
-        }
-        _ => Ok((authority.to_string(), default)),
+    fn send_bytes(&self, request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
+        super::http_binary::send(request)
     }
 }
 
@@ -228,87 +182,9 @@ fn decode_chunked(mut body: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
-fn curl_send(request: &HttpRequest) -> Result<HttpResponse, String> {
-    let mut config = String::new();
-    config.push_str("silent\nshow-error\nmax-time = \"120\"\n");
-    config.push_str(&format!("url = \"{}\"\n", curl_escape(&request.url)));
-    config.push_str(&format!("request = \"{}\"\n", curl_escape(&request.method)));
-    for (name, value) in &request.headers {
-        config.push_str(&format!(
-            "header = \"{}: {}\"\n",
-            curl_escape(name),
-            curl_escape(value)
-        ));
-    }
-    if let Some(body) = &request.body {
-        config.push_str(&format!("data-binary = \"{}\"\n", curl_escape(body)));
-    }
-    config.push_str("write-out = \"\\n%{http_code}\"\n");
-    let mut child = Command::new("curl")
-        .args(["--config", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("cannot run curl: {error}"))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(config.as_bytes())
-            .map_err(|error| format!("cannot pass the request to curl: {error}"))?;
-    }
-    let output = child
-        .wait_with_output()
-        .map_err(|error| format!("curl did not finish: {error}"))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!(
-            "curl failed: {}",
-            stderr.lines().next().unwrap_or("unknown error")
-        ));
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let (body, status) = text
-        .rsplit_once('\n')
-        .ok_or_else(|| "curl returned no status code".to_string())?;
-    let status = status
-        .trim()
-        .parse()
-        .map_err(|_| format!("curl returned an invalid status code {status}"))?;
-    Ok(HttpResponse {
-        status,
-        body: body.to_string(),
-    })
-}
-
-fn curl_escape(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for character in value.chars() {
-        match character {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            character => out.push(character),
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parses_urls_with_defaults_and_paths() {
-        let url = Url::parse("http://127.0.0.1:8080/v1/models").expect("url");
-        assert_eq!(url.host, "127.0.0.1");
-        assert_eq!(url.port, 8080);
-        assert_eq!(url.path, "/v1/models");
-        let url = Url::parse("https://openrouter.ai").expect("url");
-        assert_eq!(url.port, 443);
-        assert_eq!(url.host_header(), "openrouter.ai");
-    }
 
     #[test]
     fn decodes_chunked_bodies() {
@@ -317,10 +193,5 @@ mod tests {
             decode_chunked(body).expect("chunked"),
             b"Wikipedia".to_vec()
         );
-    }
-
-    #[test]
-    fn curl_config_escapes_quotes_and_newlines() {
-        assert_eq!(curl_escape("a\"b\nc"), "a\\\"b\\nc");
     }
 }

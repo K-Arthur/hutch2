@@ -23,7 +23,8 @@ What is built and merged today:
 - The start of the phone companion: a push path from the daemon, QR pairing
   with a short-lived single-use code, Ed25519-signed phone approvals that the
   daemon verifies, unpairing, and an Android proof app. The full mobile shell
-  is next.
+  is next. The push-only relay forwarder is built: a stateless content-free
+  wake path through FCM/APNs while direct connections carry the data path.
 
 The build order and every slice card live in [BUILD-PLAN.md](BUILD-PLAN.md).
 The product direction lives in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md).
@@ -36,6 +37,7 @@ Both are working documents, kept in the open on purpose.
 - `clients/` holds the desktop, terminal and mobile clients. They speak
   only the C1 client API.
 - `contracts/` holds the C1 to C5 contracts between the parts.
+- `relay/` is the push-only relay forwarder (stateless endpoint sealing, FCM/APNs forwarding) and `push-crypto/` holds the shared RFC 8291 payload code.
 - `docs/` holds product docs, including the dependency list and performance baselines.
 - `scripts/perf/` holds the deterministic fixture generator and load-gated
   performance measurement harness; see its [README](scripts/perf/README.md).

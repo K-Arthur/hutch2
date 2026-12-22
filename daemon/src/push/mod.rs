@@ -8,6 +8,7 @@
 //! approvals never enter this module's send path.
 
 mod account;
+mod delivery;
 mod device_view;
 mod fcm;
 mod hex;
@@ -16,8 +17,15 @@ mod pairing;
 mod pairing_events;
 mod registry;
 mod registry_file;
+mod relay_client;
+mod relay_registration;
+mod relay_service;
+mod relay_store;
+mod relay_store_file;
+mod relay_store_parse;
+mod relay_support;
 mod service;
-mod signer;
+pub(crate) mod signer;
 mod signing;
 #[cfg(test)]
 mod tests;
@@ -30,6 +38,10 @@ pub use pairing::{
 };
 pub use pairing_events::{record_device_removed, record_paired, record_session_created};
 pub use registry::{Device, DeviceError};
+pub use relay_client::{RelayClient, RelayPushResult, RelaySettings};
+pub use relay_registration::RelayRegistration;
+pub use relay_store::{RelayStoreError, RelaySubscription, RelaySubscriptionStore};
+pub use relay_support::RelayRegisterError;
 pub use service::PushService;
 pub use signing::{
     MAX_SKEW_MS, canonical_approval_message, check_timestamp, validate_nonce, verify_signature,
