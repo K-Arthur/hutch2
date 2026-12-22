@@ -32,7 +32,7 @@ pub fn provision_bot_key(
             "bot {bot_id} already has a provisioning key on {provider_id}"
         ));
     }
-    let management = credentials.resolve(management_ref)?;
+    let management = credentials.provider_key_resolve(management_ref)?;
     let body = Json::object(vec![
         (
             "name",
@@ -43,8 +43,11 @@ pub fn provision_bot_key(
     let payload = post_keys(&record, &management, &body.to_string(), transport)?;
     let secret = find_string(&payload, "key")
         .ok_or_else(|| "the provider key response did not contain a key".to_string())?;
-    let key_ref = format!("keychain:hutch/{provider_id}/{bot_id}");
-    credentials.store(&key_ref, &secret)?;
+    let key_ref = format!(
+        "keychain:{}/{provider_id}/{bot_id}",
+        crate::setup::catalog::keychain_service()
+    );
+    credentials.provider_key_store(&key_ref, &secret)?;
     let key = BotKey {
         bot_id: bot_id.to_string(),
         key_ref,

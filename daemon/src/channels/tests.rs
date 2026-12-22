@@ -150,6 +150,17 @@ fn config_round_trips_without_storing_secrets() {
 }
 
 #[test]
+fn channel_credentials_use_only_the_allowlisted_operations() {
+    assert!(config::clear_credential("env:CHANNEL_TEST_TOKEN").is_ok());
+    for error in [
+        config::resolve_credential("keychain:hutch/openrouter").expect_err("cross-family"),
+        config::clear_credential("keychain:hutch/openrouter").expect_err("cross-family"),
+    ] {
+        assert!(error.contains("channel_credential"), "{error}");
+    }
+}
+
+#[test]
 fn mime_parses_headers_text_and_transfers() {
     let raw = b"From: Paired <Paired@Example.com>\r\nSubject: Hello\r\nMessage-ID: <m1@example.com>\r\nReferences: <root@example.com> <m1@example.com>\r\n\r\nBody text";
     let headers = mime::header_map(raw);

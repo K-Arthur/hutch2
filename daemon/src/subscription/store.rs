@@ -61,7 +61,7 @@ impl TokenSet {
 }
 
 pub fn load_tokens(credentials: &dyn CredentialStore) -> Result<Option<TokenSet>, String> {
-    let Ok(text) = credentials.resolve(&credential_ref()) else {
+    let Ok(text) = credentials.chatgpt_tokens_resolve(&credential_ref()) else {
         return Ok(None);
     };
     let value = json::parse(&text).map_err(|_| "stored ChatGPT sign-in is not JSON".to_string())?;
@@ -69,11 +69,13 @@ pub fn load_tokens(credentials: &dyn CredentialStore) -> Result<Option<TokenSet>
 }
 
 pub fn save_tokens(credentials: &dyn CredentialStore, tokens: &TokenSet) -> Result<(), String> {
-    credentials.store(&credential_ref(), &tokens.to_json().to_string())
+    credentials.chatgpt_tokens_store(&credential_ref(), &tokens.to_json().to_string())
 }
 
 pub fn clear_tokens(credentials: &dyn CredentialStore) -> Result<(), String> {
-    credentials.remove(&credential_ref()).map(|_| ())
+    credentials
+        .chatgpt_tokens_remove(&credential_ref())
+        .map(|_| ())
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

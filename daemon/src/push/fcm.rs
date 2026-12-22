@@ -58,7 +58,7 @@ impl FcmClient {
     pub fn account(&self) -> Result<ServiceAccount, String> {
         let text = self
             .credentials
-            .resolve(&self.reference)
+            .fcm_credential_resolve(&self.reference)
             .map_err(|error| format!("the FCM credential is unavailable: {error}"))?;
         ServiceAccount::parse(&text)
     }

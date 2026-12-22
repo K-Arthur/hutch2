@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use crate::json::{self, Json};
 use crate::provider::SystemCredentials;
@@ -283,38 +282,14 @@ fn u16_field(value: &Json, key: &str, default: u16) -> Result<u16, String> {
 }
 
 pub fn resolve_credential(reference: &str) -> Result<String, String> {
-    SystemCredentials.resolve(reference)
+    SystemCredentials.channel_credential_resolve(reference)
 }
 
 pub fn clear_credential(reference: &str) -> Result<(), String> {
     if reference.starts_with("env:") {
         return Ok(());
     }
-    let rest = reference
-        .strip_prefix("keychain:")
-        .ok_or_else(|| format!("credential {reference} is not a keychain reference"))?;
-    let parts: Vec<&str> = rest.split('/').collect();
-    if parts.len() < 2 || parts.len() > 3 || parts.iter().any(|part| part.is_empty()) {
-        return Err(format!(
-            "credential {reference} must be keychain:<service>/<provider>[/<bot>]"
-        ));
-    }
-    let mut command = Command::new("secret-tool");
-    command.args(["clear", "service", parts[0], "provider", parts[1]]);
-    if let Some(bot) = parts.get(2) {
-        command.args(["bot", bot]);
-    }
-    let output = command
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("secret-tool clear failed for {reference}: {error}"))?;
-    if output.status.success() {
-        return Ok(());
-    }
-    let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    Err(if detail.is_empty() {
-        format!("the OS keychain could not clear {reference}")
-    } else {
-        format!("the OS keychain could not clear {reference}: {detail}")
-    })
+    SystemCredentials
+        .channel_credential_remove(reference)
+        .map(|_| ())
 }

@@ -67,11 +67,11 @@ pub fn connect_hosted(
     let key_ref = catalog::credential_ref(&profile);
     let model = hosted_model(profile, &key_ref, model, &key, transport.as_ref())?;
     let previous = credentials
-        .resolve(&key_ref)
+        .provider_key_resolve(&key_ref)
         .ok()
         .filter(|value| !value.is_empty());
     credentials
-        .store(&key_ref, &key)
+        .provider_key_store(&key_ref, &key)
         .map_err(|error| SetupError::unavailable("keychain_unavailable", error))?;
     let test_run = match connect_hosted_run(
         app_data,
@@ -338,10 +338,10 @@ fn local_info(profile: &catalog::LocalProfile, api_base: &str) -> ProviderInfo {
 fn restore_key(credentials: &dyn CredentialStore, key_ref: &str, previous: Option<&str>) {
     match previous {
         Some(value) => {
-            let _ = credentials.store(key_ref, value);
+            let _ = credentials.provider_key_store(key_ref, value);
         }
         None => {
-            let _ = credentials.remove(key_ref);
+            let _ = credentials.provider_key_remove(key_ref);
         }
     }
 }

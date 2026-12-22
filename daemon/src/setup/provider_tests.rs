@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use crate::provider::credentials::CredentialStore;
+use crate::provider::credentials::{CredentialStore, SecretAction, SecretReply, SecretRequest};
 use crate::provider::http::{HttpRequest, HttpResponse, HttpTransport};
 use crate::store::Store;
 use crate::supervisor::paths;
@@ -25,34 +25,46 @@ impl FakeCredentials {
 }
 
 impl CredentialStore for FakeCredentials {
-    fn resolve(&self, reference: &str) -> Result<String, String> {
-        self.values
-            .lock()
-            .expect("values")
-            .get(reference)
-            .cloned()
-            .ok_or_else(|| format!("credential {reference} is not in memory"))
-    }
-
-    fn store(&self, reference: &str, secret: &str) -> Result<(), String> {
-        self.values
-            .lock()
-            .expect("values")
-            .insert(reference.to_string(), secret.to_string());
-        Ok(())
-    }
-
-    fn remove(&self, reference: &str) -> Result<bool, String> {
-        self.removed
-            .lock()
-            .expect("removed")
-            .push(reference.to_string());
-        Ok(self
-            .values
-            .lock()
-            .expect("values")
-            .remove(reference)
-            .is_some())
+    fn execute(&self, request: SecretRequest) -> Result<SecretReply, String> {
+        match request.action() {
+            SecretAction::Resolve => self
+                .values
+                .lock()
+                .expect("values")
+                .get(request.reference())
+                .cloned()
+                .map(SecretReply::Value)
+                .ok_or_else(|| format!("credential {} is not in memory", request.reference())),
+            SecretAction::Store => {
+                let secret = request
+                    .secret()
+                    .ok_or_else(|| "store request has no secret".to_string())?;
+                self.values
+                    .lock()
+                    .expect("values")
+                    .insert(request.reference().to_string(), secret.to_string());
+                Ok(SecretReply::Stored)
+            }
+            SecretAction::Remove => {
+                self.removed
+                    .lock()
+                    .expect("removed")
+                    .push(request.reference().to_string());
+                Ok(SecretReply::Removed(
+                    self.values
+                        .lock()
+                        .expect("values")
+                        .remove(request.reference())
+                        .is_some(),
+                ))
+            }
+            SecretAction::Present => Ok(SecretReply::Present(
+                self.values
+                    .lock()
+                    .expect("values")
+                    .contains_key(request.reference()),
+            )),
+        }
     }
 }
 
@@ -142,7 +154,7 @@ fn hosted_connect_stores_only_the_reference_and_never_leaks_the_key() {
     assert!(!outcome.to_json().to_string().contains(key));
     assert_eq!(
         credentials
-            .resolve("keychain:hutch/openrouter")
+            .provider_key_resolve("keychain:hutch/openrouter")
             .expect("stored"),
         key
     );
@@ -187,7 +199,11 @@ fn a_bad_key_surfaces_the_provider_rejection_and_removes_the_stored_key() {
     assert!(error.message.contains("invalid api key"));
     assert!(!error.message.contains(key));
     assert!(error.message.contains("[redacted]"));
-    assert!(credentials.resolve("keychain:hutch/openrouter").is_err());
+    assert!(
+        credentials
+            .provider_key_resolve("keychain:hutch/openrouter")
+            .is_err()
+    );
     assert!(
         credentials
             .removed
@@ -205,7 +221,7 @@ fn a_failed_reconnect_restores_the_previous_key() {
     let store = Arc::new(Store::open(paths::transcript_path(&dir.0)).expect("open store"));
     let credentials = Arc::new(FakeCredentials::new());
     credentials
-        .store("keychain:hutch/openrouter", "sk-previous")
+        .provider_key_store("keychain:hutch/openrouter", "sk-previous")
         .expect("previous");
     let key = "sk-bad-replacement";
     let transport = Arc::new(FakeHttp {
@@ -227,7 +243,7 @@ fn a_failed_reconnect_restores_the_previous_key() {
     assert_eq!(error.code, "provider_rejected");
     assert_eq!(
         credentials
-            .resolve("keychain:hutch/openrouter")
+            .provider_key_resolve("keychain:hutch/openrouter")
             .expect("restored"),
         "sk-previous"
     );

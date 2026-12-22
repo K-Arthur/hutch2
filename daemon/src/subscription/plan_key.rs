@@ -92,7 +92,10 @@ pub fn status(
     provider: &PlanProvider,
 ) -> Result<Connection, SetupError> {
     let record = load_record(app_data, provider)?;
-    let key = deps.credentials.resolve(&credential_ref(provider)).ok();
+    let key = deps
+        .credentials
+        .plan_key_resolve(&credential_ref(provider))
+        .ok();
     Ok(Connection {
         connected: key.is_some(),
         connected_at: number(&record, "connected_at"),
@@ -126,7 +129,7 @@ pub fn keep(
     key: &str,
 ) -> Result<(), SetupError> {
     deps.credentials
-        .store(&credential_ref(provider), key)
+        .plan_key_store(&credential_ref(provider), key)
         .map_err(|error| SetupError::unavailable("keychain_unavailable", error))?;
     let record = Json::object(vec![
         ("provider", Json::string(provider.id)),
@@ -157,7 +160,7 @@ pub fn disconnect(
 ) -> Result<bool, SetupError> {
     let removed = deps
         .credentials
-        .remove(&credential_ref(provider))
+        .plan_key_remove(&credential_ref(provider))
         .map_err(|error| SetupError::unavailable("keychain_unavailable", error))?;
     let record = Json::object(vec![
         ("provider", Json::string(provider.id)),
@@ -170,7 +173,7 @@ pub fn disconnect(
 
 pub fn stored_key(deps: &Deps, provider: &PlanProvider) -> Result<String, SetupError> {
     deps.credentials
-        .resolve(&credential_ref(provider))
+        .plan_key_resolve(&credential_ref(provider))
         .map_err(|_| {
             SetupError::new(
                 "sign_in_required",

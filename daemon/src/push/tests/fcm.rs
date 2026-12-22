@@ -2,7 +2,8 @@ use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::json;
-use crate::provider::{CredentialStore, HttpRequest, HttpResponse, HttpTransport};
+use crate::provider::credentials::{CredentialStore, SecretAction, SecretReply, SecretRequest};
+use crate::provider::{HttpRequest, HttpResponse, HttpTransport};
 
 use super::super::fcm::{FcmClient, SendFailure, ServiceAccount};
 use super::super::notice::ApprovalNotice;
@@ -20,15 +21,13 @@ impl super::super::signer::JwtSigner for FakeSigner {
 struct FakeCredentials;
 
 impl CredentialStore for FakeCredentials {
-    fn resolve(&self, reference: &str) -> Result<String, String> {
-        assert_eq!(reference, "env:TEST_FCM_KEY");
-        Ok(service_account_text(
+    fn execute(&self, request: SecretRequest) -> Result<SecretReply, String> {
+        assert_eq!(request.operation(), "fcm_credential.resolve");
+        assert_eq!(request.action(), SecretAction::Resolve);
+        assert_eq!(request.reference(), "env:TEST_FCM_KEY");
+        Ok(SecretReply::Value(service_account_text(
             "-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----",
-        ))
-    }
-
-    fn store(&self, _reference: &str, _secret: &str) -> Result<(), String> {
-        Err("not used".to_string())
+        )))
     }
 }
 

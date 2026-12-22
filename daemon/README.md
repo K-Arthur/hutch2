@@ -414,6 +414,37 @@ any client UI (`clients/`).
 - Evidence: `cargo test -p hutch-daemon --test coding_lane` (failing check
   feedback/fix path, self-review facts, and no-command plain statement).
 
+## Secret operation allowlist (item 9)
+
+- `provider/credentials.rs` is the daemon's one credential seam. It exposes a
+  named allowlist of 13 operations (`provider_key.resolve/store/remove/present`,
+  `plan_key.resolve/store/remove`, `chatgpt_tokens.resolve/store/remove`,
+  `fcm_credential.resolve`, `channel_credential.resolve/remove`) and no raw
+  reference read/write/delete method. `SecretRequest::new` refuses any operation
+  not listed, any action/secret mismatch and any reference outside the
+  operation's slot family; the fields are private and `Debug` redacts secrets.
+- Slot shape is enforced here: provider keys are `env:<NAME>` or
+  `keychain:<service>/<provider>[/<bot>]` under Hutch's configured keychain
+  service (or default `hutch`), with other secret families' slots reserved and
+  refused; plan keys are only `keychain:<service>/opencode-go|commandcode`;
+  ChatGPT tokens only `keychain:<service>/chatgpt`; FCM only `env:<NAME>` or
+  `keychain:<service>/fcm`; channel credentials only `env:<NAME>` or
+  `keychain:<service>/telegram|email[/<slot>]`.
+- `provider/credentials/backend.rs` is the only code that runs `secret-tool`
+  (lookup/store/clear/presence) or reads `env:` values. The old direct
+  `secret-tool clear` in `channels/config.rs` and the direct `keychain_present`
+  lookup are gone; every caller uses the named trait methods, and setup presence
+  checks use `provider_key.present`. Channel Telegram/email credentials resolve
+  and clear through `channel_credential.*`.
+- Inventory and code evidence: `daemon/SECRET-OPERATION-ALLOWLIST-STATE-BACK.md`
+  (including pairing material: phone pairing session hashes stay in memory, the
+  device registry public keys/push tokens stay in the 0600 file, and the
+  channel bearer token and FCM temporary key file are unchanged local storage,
+  not keychain slots).
+- Evidence: `cargo test -p hutch-daemon --test secret_allowlist` plus the
+  existing `provider_keys`, `provider_cost`, `provider_router`, `push_proof`,
+  `subscription`, `setup_routes` and library suites.
+
 ## Approval state (PERF-APPROVALS)
 
 - `src/policy/projection/index.rs` is the incrementally maintained approval
