@@ -10,6 +10,7 @@ pub mod keys;
 pub mod keys_extra;
 pub mod logo;
 pub mod model;
+pub(crate) mod record_order;
 pub mod service;
 pub mod sse;
 pub mod theme;

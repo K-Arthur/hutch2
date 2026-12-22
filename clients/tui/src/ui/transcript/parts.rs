@@ -1,10 +1,11 @@
+use super::bounded::{flatten_preview, wrap_text_bounded};
+use super::tool_lines::tool_lines;
 use crate::app::App;
-use crate::cell::{Line, Style, line_width, push_span, wrap_text};
-use crate::glyphs::{action_for, run_glyph, tool_glyph, tool_word};
+use crate::cell::{Line, Style, push_span, wrap_text};
+use crate::glyphs::run_glyph;
 use crate::theme::Role;
-use crate::transcript::{Item, ItemKind, ToolState, ToolView};
+use crate::transcript::{Item, ItemKind};
 use crate::ui::approval::{approval_lines, batch_lines};
-use crate::ui::components::fit_line;
 
 use super::TranscriptView;
 
@@ -35,6 +36,8 @@ pub(super) fn block_line_count(app: &App, items: &[Item], index: usize, width: u
         run: app.current_run.as_ref(),
         records: &app.records,
         compact: app.compact_density(),
+        last_tool: None,
+        transcribed_cost: None,
     };
     build_panel(app, &view, item, index, width).content.len()
 }
@@ -46,11 +49,39 @@ pub(super) fn build_panel(
     index: usize,
     width: usize,
 ) -> PanelBlock {
+    build_panel_inner(app, view, item, index, width, None)
+}
+
+pub(super) fn build_panel_bounded(
+    app: &App,
+    view: &TranscriptView<'_>,
+    item: &Item,
+    index: usize,
+    width: usize,
+    max_lines: usize,
+) -> PanelBlock {
+    build_panel_inner(app, view, item, index, width, Some(max_lines))
+}
+
+fn build_panel_inner(
+    app: &App,
+    view: &TranscriptView<'_>,
+    item: &Item,
+    index: usize,
+    width: usize,
+    max_body_lines: Option<usize>,
+) -> PanelBlock {
     let inner_width = width.saturating_sub(4).max(2);
     let compact_expanded = view.compact && view.expanded.contains(&index);
     let collapsed = !view.compact && view.collapsed.contains(&index);
-    let (mut content, bg, border, pulse) =
-        item_panel(app, view, item, inner_width, compact_expanded);
+    let (mut content, bg, border, pulse) = item_panel(
+        app,
+        view,
+        item,
+        inner_width,
+        compact_expanded,
+        max_body_lines,
+    );
     let preserve = matches!(item.kind, ItemKind::Approval(_) | ItemKind::Batch(_));
     if !preserve && collapsed {
         trim_block(&mut content);
@@ -79,20 +110,39 @@ fn item_panel(
     item: &Item,
     inner_width: usize,
     compact_expanded: bool,
+    max_body_lines: Option<usize>,
 ) -> (Vec<Line>, Role, Role, bool) {
     let compact = view.compact && !compact_expanded;
     match &item.kind {
-        ItemKind::User(text) => (
-            user_lines(app, text, item.time.as_deref(), inner_width, compact),
-            Role::Raised,
-            Role::Tertiary,
-            false,
-        ),
+        ItemKind::User(text) => {
+            let lines = user_lines(
+                app,
+                text,
+                item.time.as_deref(),
+                inner_width,
+                compact,
+                max_body_lines,
+            );
+            (lines, Role::Raised, Role::Tertiary, false)
+        }
         ItemKind::Assistant(text) => {
-            let (lines, bg, border) =
-                assistant_block(app, view, text, item.time.as_deref(), inner_width, compact);
+            let (lines, bg, border) = assistant_block(
+                app,
+                view,
+                text,
+                item.time.as_deref(),
+                inner_width,
+                compact,
+                max_body_lines,
+            );
             (lines, bg, border, false)
         }
+        _ => other_panel(app, item, inner_width),
+    }
+}
+
+fn other_panel(app: &App, item: &Item, inner_width: usize) -> (Vec<Line>, Role, Role, bool) {
+    match &item.kind {
         ItemKind::Tool(tool) => (
             tool_lines(app, tool, inner_width),
             Role::Panel,
@@ -124,6 +174,9 @@ fn item_panel(
             Role::Tertiary,
             false,
         ),
+        ItemKind::User(_) | ItemKind::Assistant(_) => {
+            (Vec::new(), Role::Panel, Role::Tertiary, false)
+        }
     }
 }
 
@@ -160,6 +213,7 @@ fn user_lines(
     time: Option<&str>,
     inner_width: usize,
     compact: bool,
+    max_body_lines: Option<usize>,
 ) -> Vec<Line> {
     if compact {
         return vec![compact_message_line(
@@ -169,11 +223,24 @@ fn user_lines(
             time,
             text,
             Role::Text,
+            0,
         )];
     }
     let mut lines = header_line(app, "You", None, time, Role::Text);
-    lines.extend(wrap_text(text, inner_width, Style::new().fg(Role::Text)));
+    lines.extend(wrap_body(
+        text,
+        inner_width,
+        Style::new().fg(Role::Text),
+        max_body_lines,
+    ));
     lines
+}
+
+fn wrap_body(text: &str, width: usize, style: Style, max_lines: Option<usize>) -> Vec<Line> {
+    match max_lines {
+        Some(limit) => wrap_text_bounded(text, width, style, limit).0,
+        None => wrap_text(text, width, style),
+    }
 }
 
 fn assistant_block(
@@ -183,6 +250,7 @@ fn assistant_block(
     time: Option<&str>,
     inner_width: usize,
     compact: bool,
+    max_body_lines: Option<usize>,
 ) -> (Vec<Line>, Role, Role) {
     let terminal = crate::transcript::is_terminal_state(view.run_state);
     let glyph = if terminal {
@@ -203,6 +271,7 @@ fn assistant_block(
             time,
             text,
             Role::Text,
+            inner_width,
         );
         if !terminal && crate::work::motion::cursor_visible(app.motion_active(), app.motion_time_ms)
         {
@@ -211,7 +280,12 @@ fn assistant_block(
         return (vec![line], Role::Panel, Role::Tertiary);
     }
     let mut lines = vec![assistant_header(app, view, time, terminal)];
-    let mut body = wrap_text(text, inner_width, Style::new().fg(Role::Text));
+    let mut body = wrap_body(
+        text,
+        inner_width,
+        Style::new().fg(Role::Text),
+        max_body_lines,
+    );
     if !terminal
         && crate::work::motion::cursor_visible(app.motion_active(), app.motion_time_ms)
         && let Some(last) = body.last_mut()
@@ -264,6 +338,7 @@ fn compact_message_line(
     time: Option<&str>,
     text: &str,
     _name_color: Role,
+    inner_width: usize,
 ) -> Line {
     let mut line = Line::new();
     if let Some((glyph, role)) = glyph {
@@ -277,7 +352,7 @@ fn compact_message_line(
             Style::new().fg(Role::Tertiary),
         );
     }
-    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = flatten_preview(text, inner_width.saturating_add(32));
     if !flat.is_empty() {
         push_span(&mut line, "  ", Style::new());
         push_span(&mut line, flat, Style::new().fg(Role::Text));
@@ -319,71 +394,5 @@ pub(super) fn trim_block(content: &mut Vec<Line>) {
                 Style::new().fg(Role::Secondary),
             );
         }
-    }
-}
-
-pub(super) fn tool_lines(app: &App, tool: &ToolView, inner_width: usize) -> Vec<Line> {
-    let state_key = tool.status.key();
-    let state_role = match tool.status {
-        ToolState::Parked => Role::Warning,
-        ToolState::Done => Role::Success,
-        ToolState::Failed | ToolState::Denied => Role::Error,
-        ToolState::Running | ToolState::Proposed => Role::Primary,
-    };
-    let state_glyph = tool_glyph(state_key, app.unicode);
-    let action = action_for(&tool.name);
-    let action_text = if app.unicode {
-        action.unicode.to_string()
-    } else {
-        action.ascii.to_string()
-    };
-    let mut header = Line::new();
-    push_span(
-        &mut header,
-        format!("{state_glyph} "),
-        Style::new().fg(state_role).bold(),
-    );
-    push_span(
-        &mut header,
-        format!("{action_text} "),
-        Style::new().fg(Role::Secondary),
-    );
-    push_span(
-        &mut header,
-        tool.name.clone(),
-        Style::new().fg(Role::Text).bold(),
-    );
-    let state_text = tool_word(state_key);
-    let right_width = state_text.chars().count();
-    let left_width = line_width(&header);
-    if left_width + 2 + right_width <= inner_width {
-        let spaces = inner_width - left_width - right_width;
-        push_span(&mut header, " ".repeat(spaces), Style::new());
-        push_span(
-            &mut header,
-            state_text.to_string(),
-            Style::new().fg(state_role),
-        );
-    } else {
-        header = fit_line(&header, inner_width);
-    }
-    let mut lines = vec![header];
-    let summary = tool_summary(tool);
-    if !summary.is_empty() {
-        let wrapped = wrap_text(&summary, inner_width, Style::new().fg(Role::Secondary));
-        lines.extend(wrapped.into_iter().take(4));
-    }
-    lines
-}
-
-fn tool_summary(tool: &ToolView) -> String {
-    if !tool.output.trim().is_empty() {
-        tool.output.trim().to_string()
-    } else if let Some(approval) = &tool.approval {
-        approval.clone()
-    } else if !tool.command.trim().is_empty() {
-        tool.command.trim().to_string()
-    } else {
-        String::new()
     }
 }

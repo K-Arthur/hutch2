@@ -33,10 +33,10 @@ impl App {
                 self.composer_backspace();
             }
             KeyCode::Tab => {
-                let items = self.private_timeline();
-                if !items.is_empty() {
+                let len = self.with_private_timeline(|items| items.len());
+                if len > 0 {
                     self.focus = Focus::Stream;
-                    self.private.stream_focus = Some(items.len() - 1);
+                    self.private.stream_focus = Some(len - 1);
                 }
             }
             _ => {}
@@ -44,22 +44,35 @@ impl App {
     }
 
     fn key_private_stream(&mut self, key: KeyEvent) {
-        let items = self.private_timeline();
-        let len = items.len();
         if key.code == KeyCode::Esc || key.code == KeyCode::Tab {
             self.focus = Focus::Composer;
             self.private.stream_focus = None;
             self.work.t6.private_inner_scroll = 0;
             return;
         }
+        let (len, current, kind) = self.with_private_timeline(|items| {
+            if items.is_empty() {
+                return (0, 0, None);
+            }
+            let current = self
+                .private
+                .stream_focus
+                .unwrap_or(items.len() - 1)
+                .min(items.len() - 1);
+            let kind = match &items[current].kind {
+                ItemKind::Approval(id) => Some(id.clone()),
+                _ => None,
+            };
+            (items.len(), current, kind)
+        });
         if len == 0 {
             return;
         }
-        let current = self.private.stream_focus.unwrap_or(len - 1).min(len - 1);
-        let kind = items[current].kind.clone();
-        match kind {
-            ItemKind::Approval(id) => self.key_private_approval(key, &id, &items, current),
-            _ => self.key_private_block(key, &items, current),
+        if let Some(id) = kind {
+            let items = self.private_timeline();
+            self.key_private_approval(key, &id, &items, current);
+        } else {
+            self.key_private_block(key, current, len);
         }
     }
 
@@ -86,47 +99,67 @@ impl App {
         }
     }
 
-    fn key_private_block(
-        &mut self,
-        key: KeyEvent,
-        items: &[crate::transcript::Item],
-        current: usize,
-    ) {
+    fn key_private_block(&mut self, key: KeyEvent, current: usize, len: usize) {
         match key.code {
-            KeyCode::Char('j') | KeyCode::Down => {
-                self.private.stream_focus = Some(super::stream_nav::step_or_scroll(
-                    self, items, current, 1, true,
-                ));
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                self.private.stream_focus = Some(super::stream_nav::step_or_scroll(
-                    self, items, current, -1, true,
-                ));
-            }
+            KeyCode::Char('j') | KeyCode::Down => self.private_step(current, 1),
+            KeyCode::Char('k') | KeyCode::Up => self.private_step(current, -1),
             KeyCode::Char('g') | KeyCode::End => {
-                self.private.stream_focus = Some(super::stream_nav::edge(self, items, true, true));
+                let target = self.private_edge(len, true);
+                self.private.stream_focus = Some(target);
                 self.work.t6.private_inner_scroll = 0;
             }
             KeyCode::Char('G') | KeyCode::Home => {
-                self.private.stream_focus = Some(super::stream_nav::edge(self, items, false, true));
+                let target = self.private_edge(len, false);
+                self.private.stream_focus = Some(target);
                 self.work.t6.private_inner_scroll = 0;
             }
-            KeyCode::PageUp => {
-                self.private.stream_focus =
-                    Some(super::stream_nav::step(self, items, current, -5, true));
-                self.work.t6.private_inner_scroll = 0;
-            }
-            KeyCode::PageDown => {
-                self.private.stream_focus =
-                    Some(super::stream_nav::step(self, items, current, 5, true));
-                self.work.t6.private_inner_scroll = 0;
-            }
+            KeyCode::PageUp => self.private_page(current, -5),
+            KeyCode::PageDown => self.private_page(current, 5),
             KeyCode::Char('x') | KeyCode::Enter | KeyCode::Char('o') => {
-                super::stream_nav::toggle(self, items, current, true);
+                self.private_toggle(current);
             }
             KeyCode::Char('s') => self.private_cancel_run(),
             _ => {}
         }
+    }
+
+    fn private_step(&mut self, current: usize, delta: isize) {
+        let (next, inner) = self.with_private_timeline(|items| {
+            super::stream_nav::plan_step_or_scroll(self, items, current, delta, true)
+        });
+        self.private.stream_focus = Some(next);
+        if let Some(value) = inner {
+            self.work.t6.private_inner_scroll = value;
+        }
+    }
+
+    fn private_page(&mut self, current: usize, delta: isize) {
+        let target = self.with_private_timeline(|items| {
+            super::stream_nav::step(self, items, current, delta, true)
+        });
+        self.private.stream_focus = Some(target);
+        self.work.t6.private_inner_scroll = 0;
+    }
+
+    fn private_edge(&self, len: usize, newest: bool) -> usize {
+        if !self.compact_density() {
+            return if newest { len.saturating_sub(1) } else { 0 };
+        }
+        self.with_private_timeline(|items| super::stream_nav::edge(self, items, newest, true))
+    }
+
+    fn private_toggle(&mut self, current: usize) {
+        if !self.compact_density() {
+            toggle_private_set(&mut self.private.collapsed, current);
+            return;
+        }
+        let terminal = crate::transcript::is_terminal_state(self.private.state());
+        let key = self.with_private_timeline(|items| {
+            crate::ui::transcript::group_for_index(items, current, true, terminal)
+                .map(|(key, _)| key)
+                .unwrap_or(current)
+        });
+        toggle_private_set(&mut self.private.expanded, key);
     }
 
     fn private_cancel_run(&mut self) {
@@ -138,5 +171,11 @@ impl App {
             let _ = tx.send(crate::events::WorkerCommand::CancelRun { run_id });
             self.set_notice("stopping the private run");
         }
+    }
+}
+
+fn toggle_private_set(set: &mut std::collections::HashSet<usize>, key: usize) {
+    if !set.insert(key) {
+        set.remove(&key);
     }
 }

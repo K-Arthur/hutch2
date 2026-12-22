@@ -23,9 +23,6 @@ impl App {
     }
 
     pub(super) fn defer_stream_event(&mut self, event: &AppEvent) -> bool {
-        if !self.performance_mode {
-            return false;
-        }
         let AppEvent::SseRecord(value) = event else {
             return false;
         };
@@ -43,10 +40,7 @@ impl App {
         if self.deferred_stream.is_empty() {
             return;
         }
-        if matches!(event, AppEvent::SseRecord(_) | AppEvent::SseState(_))
-            && self.performance_mode
-            && matches!(event, AppEvent::SseRecord(value) if Self::is_stream_text_record(value))
-        {
+        if matches!(event, AppEvent::SseRecord(value) if Self::is_stream_text_record(value)) {
             return;
         }
         self.flush_deferred_stream();
@@ -93,19 +87,22 @@ impl App {
         if self.focus != crate::app::Focus::Stream {
             return None;
         }
-        let items = self.timeline();
-        let index = self.stream_focus.unwrap_or(items.len().saturating_sub(1));
-        match &items.get(index)?.kind {
-            crate::transcript::ItemKind::Approval(id) => Some(id.clone()),
-            _ => None,
-        }
+        self.with_timeline(|items| {
+            let index = self.stream_focus.unwrap_or(items.len().saturating_sub(1));
+            match items.get(index).map(|item| &item.kind) {
+                Some(crate::transcript::ItemKind::Approval(id)) => Some(id.clone()),
+                _ => None,
+            }
+        })
     }
 
     fn refocus_stream_approval(&mut self, id: &str) {
-        let items = self.timeline();
-        if let Some(index) = items.iter().position(|item| {
-            matches!(&item.kind, crate::transcript::ItemKind::Approval(found) if found == id)
-        }) {
+        let index = self.with_timeline(|items| {
+            items.iter().position(|item| {
+                matches!(&item.kind, crate::transcript::ItemKind::Approval(found) if found == id)
+            })
+        });
+        if let Some(index) = index {
             self.focus = crate::app::Focus::Stream;
             self.stream_focus = Some(index);
         }
@@ -120,17 +117,40 @@ impl App {
     }
 
     pub fn tick_motion(&mut self, now_ms: u64) {
+        let before = self.motion_time_ms;
         self.motion_time_ms = now_ms;
-        if self.performance_mode
-            && !self.deferred_stream.is_empty()
+        if !self.deferred_stream.is_empty()
             && self
                 .deferred_stream_since
                 .is_some_and(|since| now_ms >= since.saturating_add(PERF_STREAM_CHUNK_MS))
         {
             self.flush_deferred_stream();
         }
-        if self.motion_active() && self.motion_running() {
+        if self.motion_active()
+            && self.motion_running()
+            && self.motion_visual_changed(before, now_ms)
+        {
             self.dirty = true;
         }
+    }
+
+    fn motion_visual_changed(&self, before: u64, now: u64) -> bool {
+        if self.working_presence() && self.unicode {
+            let was = crate::work::motion::presence_cycle_char(true, true, before);
+            let is = crate::work::motion::presence_cycle_char(true, true, now);
+            if was != is {
+                return true;
+            }
+        }
+        if self.live_run_active()
+            && crate::work::motion::cursor_visible(true, before)
+                != crate::work::motion::cursor_visible(true, now)
+        {
+            return true;
+        }
+        self.approval_attention.values().any(|started| {
+            crate::work::motion::approval_pulse_active(true, before, *started)
+                != crate::work::motion::approval_pulse_active(true, now, *started)
+        })
     }
 }

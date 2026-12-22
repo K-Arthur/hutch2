@@ -64,6 +64,8 @@ fn started_private_app() -> (App, Receiver<WorkerCommand>, PathBuf) {
 
 fn park_private_approval(app: &mut App, rx: &Receiver<WorkerCommand>) -> ApprovalView {
     app.update(AppEvent::SseRecord(chunk_record(1, "private answer part")));
+    app.set_motion_time(120);
+    app.tick_motion(120);
     let live = text(&ui::render(app, 120, 40));
     for needle in [
         SECRET,

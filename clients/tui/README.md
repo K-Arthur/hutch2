@@ -81,6 +81,19 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
   ZDR off, so `/v1/setup` and `/v1/bots/default` no longer fail with an
   invalid-payload error on first paint.
 
+## Frame cost and streaming
+
+- The transcript timeline is built incrementally and cached; streamed text
+  records coalesce in 120 ms chunks in the default mode (the same chunking
+  performance mode uses), and bursts apply as one batch before the next frame.
+- Rendering builds only the visible transcript blocks and bounds huge block
+  wrapping to the screen budget. Approval cards, chats, History rows and
+  per-run cost/pending-question metadata are cached off their inputs, and
+  motion ticks only dirty the screen when a visible glyph or cursor changes.
+- `clients/tui/tests/t7_perf_frames.rs` holds the headless flat-cost, burst,
+  per-record and parked-motion proofs; see
+  `clients/tui/PERF-TUI-FRAMES-STATE-BACK.md` for the design and residuals.
+
 ## Checks
 
 ```sh

@@ -303,45 +303,12 @@ fn run_cost_label(app: &App) -> String {
         {
             return format!("run ${amount:.4}");
         }
-        let records = if app.screen == Screen::PrivateChat {
-            &app.private.records
-        } else {
-            &app.records
-        };
-        if let Some(amount) = transcribed_run_cost(records) {
+        if let Some(amount) = app.transcribed_run_cost(app.screen == Screen::PrivateChat) {
             return format!("run ${amount:.4}");
         }
         return "run cost unknown".to_string();
     }
     "run -".to_string()
-}
-
-fn transcribed_run_cost(records: &[serde_json::Value]) -> Option<f64> {
-    let mut total = 0.0;
-    let mut saw = false;
-    for record in records {
-        if record.get("type").and_then(|value| value.as_str()) != Some("budget.tick") {
-            continue;
-        }
-        let Some(cost) = record.pointer("/payload/cost") else {
-            continue;
-        };
-        saw = true;
-        let priced = cost
-            .get("pricing_available")
-            .and_then(|value| value.as_bool())
-            .unwrap_or(false);
-        let unpriced = cost
-            .get("unpriced_tokens")
-            .and_then(|value| value.as_u64())
-            .unwrap_or(0);
-        if !priced || unpriced > 0 {
-            return None;
-        }
-        let amount = cost.get("computed_usd").and_then(|value| value.as_f64())?;
-        total += amount;
-    }
-    if saw { Some(total) } else { None }
 }
 
 fn status_spend_label(app: &App) -> String {

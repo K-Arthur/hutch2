@@ -73,7 +73,7 @@ fn question_header(app: &App, q: &QuestionCard, width: usize) -> Line {
         Style::new().fg(Role::Text).bold(),
     );
     let req = if q.required { "required" } else { "optional" };
-    let pending = crate::work::question::pending_questions(&app.records);
+    let pending = app.pending_questions();
     let total = pending.len().max(1);
     let pos = pending
         .iter()

@@ -1,7 +1,7 @@
 use crate::app::{App, Focus, Overlay, Screen};
 use crate::events::WorkerCommand;
 use crate::model::{BotView, RunSummary};
-use crate::work::chats::{build_chats, chat_by_id, public_chats, runs_in_chat};
+use crate::work::chats::{chat_by_id, public_chats, runs_in_chat};
 use crate::work::presence::{Presence, presence_for};
 
 impl App {
@@ -21,12 +21,7 @@ impl App {
     }
 
     pub fn chats(&self) -> Vec<crate::work::chats::Chat> {
-        build_chats(
-            &self.runs,
-            &self.work.details,
-            &self.bots,
-            &self.main_bot_id(),
-        )
+        crate::app::chat_cache::cached_chats(self)
     }
 
     pub fn public_chats(&self) -> Vec<crate::work::chats::Chat> {

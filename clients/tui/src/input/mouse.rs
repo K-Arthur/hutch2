@@ -108,10 +108,10 @@ impl App {
             && row < geometry.transcript_y + geometry.transcript_h
             && geometry.transcript_h > 0
         {
-            let items = self.timeline();
-            if !items.is_empty() {
+            let len = self.with_timeline(|items| items.len());
+            if len > 0 {
                 self.focus = Focus::Stream;
-                self.stream_focus = Some(items.len() - 1);
+                self.stream_focus = Some(len - 1);
                 self.work.t6.stream_inner_scroll = 0;
                 self.work.t6.stream_new_below = 0;
             }
@@ -132,10 +132,10 @@ impl App {
             && row < geometry.transcript_y + geometry.transcript_h
             && geometry.transcript_h > 0
         {
-            let items = self.private_timeline();
-            if !items.is_empty() {
+            let len = self.with_private_timeline(|items| items.len());
+            if len > 0 {
                 self.focus = Focus::Stream;
-                self.private.stream_focus = Some(items.len() - 1);
+                self.private.stream_focus = Some(len - 1);
                 self.work.t6.private_inner_scroll = 0;
             }
         }

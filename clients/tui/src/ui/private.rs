@@ -190,38 +190,45 @@ fn draw_transcript(
     height: usize,
     compact: bool,
 ) {
-    let items = app.private_timeline();
-    if items.is_empty() {
-        let mut lines =
-            vec!["Private chat · nothing typed here is saved or shown anywhere else.".to_string()];
-        if app.private.loading_model {
-            lines.push("Waiting for the daemon's model state before anything can be sent.".into());
-        } else if app.private.model_error.is_some() {
-            lines.push("Sending is blocked until the model state resolves.".into());
-        } else {
-            lines.push(
-                "Type a message below and press Enter when the model state above is clear.".into(),
-            );
+    app.with_private_timeline_meta(|items, last_tool, transcribed_cost| {
+        if items.is_empty() {
+            let mut lines = vec![
+                "Private chat · nothing typed here is saved or shown anywhere else.".to_string(),
+            ];
+            if app.private.loading_model {
+                lines.push(
+                    "Waiting for the daemon's model state before anything can be sent.".into(),
+                );
+            } else if app.private.model_error.is_some() {
+                lines.push("Sending is blocked until the model state resolves.".into());
+            } else {
+                lines.push(
+                    "Type a message below and press Enter when the model state above is clear."
+                        .into(),
+                );
+            }
+            for (index, text) in lines.iter().take(height).enumerate() {
+                let line = Line::from(vec![push_span_text(text, Style::new().fg(Role::Secondary))]);
+                draw_line(buffer, x, y + index, &fit_line(&line, width), width);
+            }
+            return;
         }
-        for (index, text) in lines.iter().take(height).enumerate() {
-            let line = Line::from(vec![push_span_text(text, Style::new().fg(Role::Secondary))]);
-            draw_line(buffer, x, y + index, &fit_line(&line, width), width);
-        }
-        return;
-    }
-    let view = TranscriptView {
-        items: &items,
-        collapsed: &app.private.collapsed,
-        expanded: &app.private.expanded,
-        stream_focus: app.private.stream_focus,
-        focused: app.focus == Focus::Stream,
-        inner_scroll: app.work.t6.private_inner_scroll,
-        run_state: app.private.state(),
-        run: app.private.run.as_ref(),
-        records: &app.private.records,
-        compact,
-    };
-    render_view(buffer, app, &view, x, y, width, height);
+        let view = TranscriptView {
+            items,
+            collapsed: &app.private.collapsed,
+            expanded: &app.private.expanded,
+            stream_focus: app.private.stream_focus,
+            focused: app.focus == Focus::Stream,
+            inner_scroll: app.work.t6.private_inner_scroll,
+            run_state: app.private.state(),
+            run: app.private.run.as_ref(),
+            records: &app.private.records,
+            compact,
+            last_tool,
+            transcribed_cost,
+        };
+        render_view(buffer, app, &view, x, y, width, height);
+    });
 }
 
 fn push_span_text(text: &str, style: Style) -> crate::cell::Span {

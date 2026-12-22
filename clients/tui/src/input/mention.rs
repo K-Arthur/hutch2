@@ -147,10 +147,13 @@ impl App {
         if self.complete_workspace_file() {
             return true;
         }
-        if self.composer.is_empty() && self.screen == Screen::Chat && !self.timeline().is_empty() {
-            self.focus = Focus::Stream;
-            self.stream_focus = Some(self.timeline().len() - 1);
-            return true;
+        if self.composer.is_empty() && self.screen == Screen::Chat {
+            let len = self.with_timeline(|items| items.len());
+            if len > 0 {
+                self.focus = Focus::Stream;
+                self.stream_focus = Some(len - 1);
+                return true;
+            }
         }
         false
     }

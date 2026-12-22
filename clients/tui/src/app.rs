@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
@@ -10,7 +11,11 @@ use crate::model::{
     SpendSummary, ToolCallJoin,
 };
 use crate::theme::{Theme, themes};
-use crate::transcript::{Item, build_timeline};
+use crate::transcript::Item;
+
+pub(crate) mod card_cache;
+pub(crate) mod chat_cache;
+pub(crate) mod timeline_cache;
 use crate::work::WorkState;
 use crate::work::motion::DensityPreference;
 use crate::work::private::PrivateSession;
@@ -149,6 +154,13 @@ pub struct App {
     pub deferred_stream: Vec<Value>,
     pub deferred_stream_since: Option<u64>,
     pub private: PrivateSession,
+    pub(crate) records_rev: u64,
+    pub(crate) details_rev: u64,
+    pub(crate) card_cache: RefCell<card_cache::CardCache>,
+    pub(crate) chat_cache: RefCell<chat_cache::ChatCache>,
+    pub(crate) history_cache: RefCell<crate::ui::history::HistoryCache>,
+    pub(crate) timeline_cache: RefCell<timeline_cache::PublicTimelineCache>,
+    pub(crate) private_timeline_cache: RefCell<timeline_cache::PrivateTimelineCache>,
 }
 
 macro_rules! app_initial_state {
@@ -222,6 +234,13 @@ macro_rules! app_initial_state {
             deferred_stream: Vec::new(),
             deferred_stream_since: None,
             private: PrivateSession::default(),
+            records_rev: 0,
+            details_rev: 0,
+            card_cache: RefCell::new(card_cache::CardCache::default()),
+            chat_cache: RefCell::new(chat_cache::ChatCache::default()),
+            history_cache: RefCell::new(crate::ui::history::HistoryCache::default()),
+            timeline_cache: RefCell::new(timeline_cache::PublicTimelineCache::default()),
+            private_timeline_cache: RefCell::new(timeline_cache::PrivateTimelineCache::default()),
         }
     };
 }
@@ -306,37 +325,7 @@ impl App {
     }
 
     pub fn timeline(&self) -> Vec<Item> {
-        if self.current_run.is_none() && self.chat_prompt.is_empty() {
-            return Vec::new();
-        }
-        let state = self
-            .current_run
-            .as_ref()
-            .map(|run| run.state.as_str())
-            .unwrap_or(if self.sending {
-                "starting"
-            } else {
-                "completed"
-            });
-        let pending = self
-            .current_run
-            .as_ref()
-            .and_then(|run| run.pending_approval_id.as_deref());
-        let created_at = self
-            .current_run
-            .as_ref()
-            .map(|run| run.created_at.as_str())
-            .unwrap_or("");
-        let mut items = build_timeline(
-            &self.chat_prompt,
-            &self.records,
-            &self.tool_calls,
-            state,
-            pending,
-            created_at,
-        );
-        self.augment_timeline(&mut items);
-        items
+        self.with_timeline(|items| items.to_vec())
     }
 
     pub fn choose_initial_screen(&mut self) {

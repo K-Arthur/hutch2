@@ -6,7 +6,7 @@ use crate::transcript::{Item, ItemKind};
 use crate::work::activity::{ActivityEntry, activity_entries};
 use crate::work::approval::ApprovalView;
 use crate::work::diff::{DiffView, build_diff};
-use crate::work::inbox::{ApprovalCard, build_card};
+use crate::work::inbox::ApprovalCard;
 use crate::work::regret::{Regret, compute_regret};
 use crate::work::rules::StandingRule;
 use crate::work::run::{RunDetailView, build_run_detail};
@@ -31,9 +31,8 @@ impl App {
     }
 
     pub fn card_for(&self, approval: &ApprovalView) -> ApprovalCard {
-        let detail = self.work.details.get(&approval.run_id);
         let refusal = self.work.refusals.get(&approval.id).cloned();
-        build_card(approval, detail, self.work.batch_setting, refusal)
+        crate::app::card_cache::cached_card(self, approval, refusal)
     }
 
     pub fn card_by_id(&self, approval_id: &str) -> Option<ApprovalCard> {
@@ -139,11 +138,12 @@ impl App {
     }
 
     pub fn focus_approval_item(&mut self, approval_id: &str) -> bool {
-        let items = self.timeline();
-        let found = items.iter().position(|item| match &item.kind {
-            ItemKind::Approval(id) => id == approval_id,
-            ItemKind::Batch(ids) => ids.iter().any(|id| id == approval_id),
-            _ => false,
+        let found = self.with_timeline(|items| {
+            items.iter().position(|item| match &item.kind {
+                ItemKind::Approval(id) => id == approval_id,
+                ItemKind::Batch(ids) => ids.iter().any(|id| id == approval_id),
+                _ => false,
+            })
         });
         if let Some(index) = found {
             self.focus = Focus::Stream;
