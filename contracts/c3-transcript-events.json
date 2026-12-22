@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c3-transcript-events.json",
-  "title": "Hutch transcript event contract v1.3",
+  "title": "Hutch transcript event contract v1.4",
   "description": "Append-only transcript records: thirty event types plus explicit unmapped records. Approvals join to tool calls by sequence, never by id. Cost is Hutch-computed and unknown is never zero.",
-  "x-contract-version": "1.3.0",
+  "x-contract-version": "1.4.0",
   "$ref": "#/$defs/Record",
   "$defs": {
     "Source": {"type": "object", "additionalProperties": false, "required": ["kind", "ref"], "properties": {"kind": {"type": "string", "enum": ["acp", "zeroclaw_ledger", "hutch", "client", "provider"]}, "ref": {"type": "string", "minLength": 1}, "seq": {"type": ["integer", "null"]}, "direction": {"type": ["string", "null"], "enum": ["in", "out", null]}}},
@@ -42,6 +42,8 @@
         "input_tokens": {"type": "integer", "minimum": 0},
         "output_tokens": {"type": "integer", "minimum": 0},
         "cached_input_tokens": {"type": "integer", "minimum": 0},
+        "cache_write_input_tokens": {"type": "integer", "minimum": 0, "default": 0, "description": "Anthropic cache-write input tokens priced at cache_write_rate_per_token; absent or 0 on records before v1.4 and non-Anthropic calls."},
+        "cache_write_rate_per_token": {"type": ["number", "null"], "minimum": 0, "default": null, "description": "Live rate-sheet cache-write unit price used for this call; null when no write rate was available."},
         "total_tokens": {"type": "integer", "minimum": 0},
         "priced_tokens": {"type": "integer", "minimum": 0},
         "unpriced_tokens": {"type": "integer", "minimum": 0},
@@ -52,6 +54,7 @@
         "reconciliation": {"type": "string", "enum": ["pending", "matched", "mismatch", "unavailable"]}
       }
     },
+    "ClientOrigin": {"type": "object", "additionalProperties": false, "required": ["platform"], "properties": {"platform": {"type": "string", "enum": ["desktop", "phone"], "description": "Client platform that started the run."}}},
     "RunStartedPayload": {
       "type": "object",
       "additionalProperties": false,
@@ -64,7 +67,9 @@
         "model": {"type": "string"},
         "routing": {"type": "object", "additionalProperties": false, "required": ["fallback_chain", "fallback_index"], "properties": {"fallback_chain": {"type": "array", "items": {"type": "string"}}, "fallback_index": {"type": "integer", "minimum": 0}, "variant": {"type": ["string", "null"]}}},
         "request_id": {"type": "string"},
-        "turn": {"type": "integer", "minimum": 1}
+        "turn": {"type": "integer", "minimum": 1},
+        "run_cap_usd": {"type": ["number", "null"], "minimum": 0, "default": null, "description": "Per-run spend cap captured from the policy snapshot at run start; null when no cap was set or the record predates v1.4."},
+        "origin": {"oneOf": [{"$ref": "#/$defs/ClientOrigin"}, {"type": "null"}], "default": null, "description": "Client platform origin for a run started through the direct run route; null on legacy and non-client runs."}
       }
     },
     "ToolProposedPayload": {
@@ -253,7 +258,7 @@
       "required": ["event_id", "schema_version", "store_seq", "type", "occurred_at", "recorded_at", "source", "payload"],
       "properties": {
         "event_id": {"type": "string", "minLength": 1},
-        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0"], "description": "1.0.0, 1.1.0 and 1.2.0 records remain valid; new records are written 1.3.0."},
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.4.0."},
         "store_seq": {"type": "integer", "minimum": 1},
         "run_id": {"type": "string", "minLength": 1},
         "run_seq": {"type": "integer", "minimum": 1},
@@ -272,7 +277,7 @@
       "required": ["event_id", "schema_version", "store_seq", "run_id", "run_seq", "session_id", "type", "occurred_at", "recorded_at", "source", "payload"],
       "properties": {
         "event_id": {"type": "string", "minLength": 1},
-        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0"], "description": "1.0.0, 1.1.0 and 1.2.0 records remain valid; new records are written 1.3.0."},
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.4.0."},
         "store_seq": {"type": "integer", "minimum": 1},
         "run_id": {"type": "string"},
         "run_seq": {"type": "integer", "minimum": 1},
@@ -304,7 +309,7 @@
       "additionalProperties": false,
       "required": ["schema_version", "store_seq", "record_kind", "source", "reason", "raw", "mapped", "recorded_at"],
       "properties": {
-        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0"], "description": "1.0.0, 1.1.0 and 1.2.0 records remain valid; new records are written 1.3.0."},
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.4.0."},
         "store_seq": {"type": "integer", "minimum": 1},
         "run_id": {"type": "string"},
         "run_seq": {"type": "integer", "minimum": 1},
@@ -372,11 +377,19 @@
         "cache_read_tokens": {"type": ["integer", "null"], "minimum": 0},
         "cache_read_field": {"type": ["string", "null"]},
         "cache_rate_per_token": {"type": ["number", "null"], "minimum": 0},
-        "unpriced_cache_tokens": {"type": ["integer", "null"], "minimum": 0}
+        "unpriced_cache_tokens": {"type": ["integer", "null"], "minimum": 0},
+        "cost_id": {"type": ["string", "null"], "default": null, "description": "Cost record the cache-write measurement reconciles with; absent on pre-v1.4 records."},
+        "cache_write_state": {"type": ["string", "null"], "enum": ["measured", "unavailable", null], "default": null, "description": "Cache-write measurement state; absent on pre-v1.4 records."},
+        "cache_write_tokens": {"type": ["integer", "null"], "minimum": 0, "default": null},
+        "cache_write_field": {"type": ["string", "null"], "default": null},
+        "cache_write_rate_per_token": {"type": ["number", "null"], "minimum": 0, "default": null},
+        "cache_write_rate_source": {"type": ["string", "null"], "default": null},
+        "unpriced_cache_write_tokens": {"type": ["integer", "null"], "minimum": 0, "default": null},
+        "cache_write_cost_usd": {"type": ["number", "null"], "minimum": 0, "default": null}
       }
     },
     "CacheMeasurementEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "cache.measurement"}, "payload": {"$ref": "#/$defs/CacheMeasurementPayload"}}}]},
-    "ScopedEnvelope": {"type":"object","additionalProperties":false,"required":["event_id","schema_version","store_seq","type","occurred_at","recorded_at","source","payload"],"properties":{"event_id":{"type":"string","minLength":1},"schema_version":{"type":"string","enum":["1.0.0","1.1.0","1.2.0","1.3.0"],"description":"Records written before v1.3 remain valid; new records are written 1.3.0."},"store_seq":{"type":"integer","minimum":1},"run_id":{"type":"string","minLength":1},"run_seq":{"type":"integer","minimum":1},"session_id":{"type":["string","null"]},"type":{"type":"string","enum":["memory.write","handoff","skill.gate","mcp.refusal","channel.message","schedule","trigger","digest","brief","watcher","diff.artifact","context.condense","pairing"]},"occurred_at":{"type":"string","format":"date-time"},"recorded_at":{"type":"string","format":"date-time"},"source":{"$ref":"#/$defs/Source"},"payload":{"type":"object","additionalProperties":true}},"allOf":[{"if":{"required":["run_id"]},"then":{"required":["run_seq"]}},{"if":{"required":["run_seq"]},"then":{"required":["run_id"]}}]},
+    "ScopedEnvelope": {"type":"object","additionalProperties":false,"required":["event_id","schema_version","store_seq","type","occurred_at","recorded_at","source","payload"],"properties":{"event_id":{"type":"string","minLength":1},"schema_version":{"type":"string","enum":["1.0.0","1.1.0","1.2.0","1.3.0","1.4.0"],"description":"Records written before v1.4 remain valid; new records are written 1.4.0."},"store_seq":{"type":"integer","minimum":1},"run_id":{"type":"string","minLength":1},"run_seq":{"type":"integer","minimum":1},"session_id":{"type":["string","null"]},"type":{"type":"string","enum":["memory.write","handoff","skill.gate","mcp.refusal","channel.message","schedule","trigger","digest","brief","watcher","diff.artifact","context.condense","pairing"]},"occurred_at":{"type":"string","format":"date-time"},"recorded_at":{"type":"string","format":"date-time"},"source":{"$ref":"#/$defs/Source"},"payload":{"type":"object","additionalProperties":true}},"allOf":[{"if":{"required":["run_id"]},"then":{"required":["run_seq"]}},{"if":{"required":["run_seq"]},"then":{"required":["run_id"]}}]},
     "MemoryWritePayload": {"type":"object","additionalProperties":false,"required":["event","tool_call_id","bot_id","file","diff","approval_id"],"properties":{"event":{"type":"string","enum":["proposed","executed"]},"tool_call_id":{"type":"string","minLength":1},"bot_id":{"type":"string","minLength":1},"file":{"type":"string","minLength":1},"diff":{"type":"string"},"approval_id":{"type":["string","null"]}}},
     "MemoryWriteEvent": {"allOf":[{"$ref":"#/$defs/ScopedEnvelope"},{"required":["run_id","run_seq"],"properties":{"type":{"const":"memory.write"},"payload":{"$ref":"#/$defs/MemoryWritePayload"}}}]},
     "HandoffItem": {"type":"object","additionalProperties":false,"required":["id","label","content"],"properties":{"id":{"type":"string","minLength":1},"label":{"type":"string"},"content":{"type":"string"}}},
@@ -429,7 +442,14 @@
     "CodingDiffArtifactPayload": {"type":"object","additionalProperties":false,"required":["artifact_kind","artifact_id","run_id","session_id","bot_id","chat_id","workspace","created_at","summary","files","patch","blocked_commands","state"],"properties":{"artifact_kind":{"const":"coding_diff"},"artifact_id":{"type":"string"},"run_id":{"type":"string"},"session_id":{"type":"string"},"bot_id":{"type":"string"},"chat_id":{"type":"string"},"workspace":{"type":"string"},"created_at":{"type":"string","format":"date-time"},"summary":{"type":"string"},"files":{"type":"array","items":{"$ref":"#/$defs/DiffFileChange"}},"patch":{"type":"string"},"blocked_commands":{"type":"array","items":{"type":"object","additionalProperties":true}},"state":{"type":"string","enum":["pending_approval","applied","partially_applied","rejected","aborted","empty"]}}},
     "CodingDiffResolutionPayload": {"type":"object","additionalProperties":false,"required":["artifact_kind","artifact_id","run_id","state","applied","not_applied","files","resolved_at"],"properties":{"artifact_kind":{"const":"coding_diff_resolution"},"artifact_id":{"type":"string"},"run_id":{"type":"string"},"state":{"type":"string"},"applied":{"type":"array","items":{"type":"string"}},"not_applied":{"type":"array","items":{"type":"string"}},"files":{"type":"array","items":{"$ref":"#/$defs/DiffFileChange"}},"resolved_at":{"type":"string","format":"date-time"}}},
     "CodingDiffDiscardedPayload": {"type":"object","additionalProperties":false,"required":["artifact_kind","artifact_id","run_id","state","discarded_at"],"properties":{"artifact_kind":{"const":"coding_diff_discarded"},"artifact_id":{"type":"string"},"run_id":{"type":"string"},"state":{"const":"discarded"},"discarded_at":{"type":"string","format":"date-time"}}},
-    "DiffArtifactPayload": {"oneOf":[{"$ref":"#/$defs/CodingRunBindingPayload"},{"$ref":"#/$defs/CodingDiffArtifactPayload"},{"$ref":"#/$defs/CodingDiffResolutionPayload"},{"$ref":"#/$defs/CodingDiffDiscardedPayload"}]},
+    "CodingCheckResult": {"type":"object","additionalProperties":false,"required":["kind","command","exit_code","passed","output_tail"],"properties":{"kind":{"type":"string","enum":["lint","test"]},"command":{"type":"array","minItems":1,"items":{"type":"string"}},"exit_code":{"type":["integer","null"]},"passed":{"type":"boolean"},"output_tail":{"type":"string"}}},
+    "CodingFixAttempt": {"type":"object","additionalProperties":false,"required":["attempt","reason","feedback","agent_response"],"properties":{"attempt":{"type":"integer","minimum":1},"reason":{"type":"string","enum":["checks_failed","self_review_failed"]},"feedback":{"type":"string"},"agent_response":{"type":"string"}}},
+    "CodingReviewFacts": {"type":"object","additionalProperties":false,"required":["test_files_unchanged","changed_test_files","created_files","scratch_files","reproduction_rerun"],"properties":{"test_files_unchanged":{"type":"boolean"},"changed_test_files":{"type":"array","items":{"type":"string"}},"created_files":{"type":"array","items":{"type":"string"}},"scratch_files":{"type":"array","items":{"type":"string"}},"reproduction_rerun":{"type":"array","items":{"$ref":"#/$defs/CodingCheckResult"}}}},
+    "CodingSelfReview": {"type":"object","additionalProperties":false,"required":["agent_prompted"],"properties":{"agent_prompted":{"type":"boolean"},"agent_response":{"type":"string"},"agent_passed":{"type":"boolean"},"deterministic":{"$ref":"#/$defs/CodingReviewFacts"},"passed":{"type":"boolean"},"skipped_reason":{"type":"string"}},"allOf":[{"if":{"properties":{"agent_prompted":{"const":true}},"required":["agent_prompted"]},"then":{"required":["agent_response","agent_passed","deterministic","passed"]}},{"if":{"properties":{"agent_prompted":{"const":false}},"required":["agent_prompted"]},"then":{"required":["skipped_reason"]}}]},
+    "CodingChecksResultPayload": {"type":"object","additionalProperties":false,"required":["artifact_kind","configured","passed","statement","max_fix_attempts","fix_attempts","checks","self_review","recorded_at"],"properties":{"artifact_kind":{"const":"coding_checks"},"configured":{"type":"boolean"},"passed":{"type":"boolean"},"statement":{"type":["string","null"]},"max_fix_attempts":{"type":"integer","minimum":0},"fix_attempts":{"type":"array","items":{"$ref":"#/$defs/CodingFixAttempt"}},"checks":{"type":"array","items":{"$ref":"#/$defs/CodingCheckResult"}},"self_review":{"$ref":"#/$defs/CodingSelfReview"},"recorded_at":{"type":"string","format":"date-time"}}},
+    "CodingChecksConfigErrorPayload": {"type":"object","additionalProperties":false,"required":["artifact_kind","configured","passed","statement","error","recorded_at"],"properties":{"artifact_kind":{"const":"coding_checks"},"configured":{"const":true},"passed":{"const":false},"statement":{"type":"null"},"error":{"type":"string"},"recorded_at":{"type":"string","format":"date-time"}}},
+    "CodingChecksPayload": {"oneOf":[{"$ref":"#/$defs/CodingChecksResultPayload"},{"$ref":"#/$defs/CodingChecksConfigErrorPayload"}]},
+    "DiffArtifactPayload": {"oneOf":[{"$ref":"#/$defs/CodingRunBindingPayload"},{"$ref":"#/$defs/CodingDiffArtifactPayload"},{"$ref":"#/$defs/CodingDiffResolutionPayload"},{"$ref":"#/$defs/CodingDiffDiscardedPayload"},{"$ref":"#/$defs/CodingChecksPayload"}]},
     "DiffArtifactEvent": {"allOf":[{"$ref":"#/$defs/ScopedEnvelope"},{"required":["run_id","run_seq"],"properties":{"type":{"const":"diff.artifact"},"payload":{"$ref":"#/$defs/DiffArtifactPayload"}}}]},
     "ContextThreshold": {"type":"object","additionalProperties":false,"required":["basis","fraction","context_length","threshold_tokens"],"properties":{"basis":{"const":"fraction_of_context_length"},"fraction":{"type":"number"},"context_length":{"type":"integer","minimum":1},"threshold_tokens":{"type":"integer","minimum":1}}},
     "ContextSpan": {"type":"object","additionalProperties":false,"required":["index","messages","source_sha256"],"properties":{"index":{"type":"integer","minimum":0},"messages":{"type":"integer","minimum":0},"source_sha256":{"type":"string"}}},

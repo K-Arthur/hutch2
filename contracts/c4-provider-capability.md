@@ -1,6 +1,6 @@
-# C4: Provider capability contract (v1)
+# C4: Provider capability contract (v1.1)
 
-Status: v1, frozen for Phase 1. Machine shape: [c4-provider-capability.json](./c4-provider-capability.json).
+Status: v1.1, additive amendment of the v1 capability pack. Machine shape: [c4-provider-capability.json](./c4-provider-capability.json).
 Owner: Lane A. Consumers: provider router (S1.7), budget and spend display
 (S2.6), onboarding (S2.7), test clients.
 
@@ -36,10 +36,16 @@ or the process environment.
 Each model declares:
 
 - `context_length` and `max_output_tokens`.
+- Optional per-model context limits resolved at call time: `hard_limit_tokens`
+  (hard context limit), `compaction_trigger_tokens` (compaction trigger) and
+  `output_cap_tokens` (per-request output cap); absent on v1.0.0 records and
+  left nullable until the router consumes them.
 - `tier`: `frontier`, `balanced`, `cheap` or `local`, so difficulty routing can
   pick a cost class without knowing the provider.
-- Pricing: prompt, completion and cache-read price per token, the currency, the
-  source and the fetch time.
+- Pricing: prompt, completion, cache-read and (v1.1, optional nullable)
+  `cache_write_per_token` price per token, the currency, the source and the
+  fetch time. A model with no cache-write rate keeps writes unknown-cost rather
+  than pricing them at the prompt rate.
 - Supported parameters (`tools`, `structured_outputs`, `reasoning`,
   `temperature`, `top_p`, `seed`, `logprobs`, `vision`, `audio`, `streaming`).
 - Caching support and mode (implicit or explicit), and whether cache reads have
@@ -146,12 +152,23 @@ first, and the provider limit catches a bug or a run that escaped the local
 ledger. The key reference and the limit are visible in settings; the key itself
 is not.
 
+## v1.1 amendment (December 18, 2026)
+
+C4 moves to `1.1.0` additively. `Pricing` gains optional nullable
+`cache_write_per_token`; `Model` gains optional nullable `hard_limit_tokens`,
+`compaction_trigger_tokens` and `output_cap_tokens` as per-model context limits
+resolved at call time. `contract_version` accepts `1.0.0` and `1.1.0`; existing
+v1.0.0 records remain valid. Router consumption of the per-model fields is a
+follow-up and is not a reader obligation of this amendment.
+
 ## Change rules
 
-C4 is versioned `1.0.0`. After Phase 1 starts, a change needs a PR note, a
+C4 is versioned `1.1.0`. After Phase 1 starts, a change needs a PR note, a
 version bump and the board told. Adding a provider kind, a tool format, a sort
 value or a variant is additive; changing the meaning of `live` metadata, the ZDR
 scope or the per-bot key rule is a major change. A provider declaration that
 cannot be fetched live is not silently replaced with hand-set values. The v1.3
-amendment reconciles prose with the existing Pricing fields (`endpoint`,
-`model_level`) without moving the version or changing a machine value.
+amendment reconciled prose with the existing Pricing fields (`endpoint`,
+`model_level`) without moving the version or changing a machine value. The v1.1
+(December 18, 2026) amendment adds the optional cache-write and per-model
+context-limit fields and moves the machine `contract_version` to `1.1.0`.

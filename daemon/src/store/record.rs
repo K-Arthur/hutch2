@@ -21,6 +21,7 @@ pub enum EventType {
     CacheMeasurement,
     ContextCondense,
     Pairing,
+    DiffArtifact,
 }
 
 impl EventType {
@@ -45,6 +46,7 @@ impl EventType {
             Self::CacheMeasurement => "cache.measurement",
             Self::ContextCondense => "context.condense",
             Self::Pairing => "pairing",
+            Self::DiffArtifact => "diff.artifact",
         }
     }
 

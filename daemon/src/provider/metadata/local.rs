@@ -145,16 +145,14 @@ fn ollama_model(
             .map_err(|_| format!("model {} context length is too large", spec.id))?,
         max_output_tokens: u32::try_from(context_length)
             .map_err(|_| format!("model {} max output is too large", spec.id))?,
+        hard_limit_tokens: None,
+        compaction_trigger_tokens: None,
+        output_cap_tokens: None,
         tier: spec.tier,
         pricing: local_zero_pricing(fetched_at),
         supported_parameters,
         modalities,
-        caching: Caching {
-            supported: false,
-            modes: Vec::new(),
-            min_tokens: None,
-            cache_read_priced: false,
-        },
+        caching: unavailable_caching(),
         tool_formats: if tools {
             vec!["openai_functions".to_string()]
         } else {
@@ -237,6 +235,9 @@ fn local_model(
             .map_err(|_| format!("model {} context length is too large", spec.id))?,
         max_output_tokens: u32::try_from(max_output_tokens)
             .map_err(|_| format!("model {} max output is too large", spec.id))?,
+        hard_limit_tokens: None,
+        compaction_trigger_tokens: None,
+        output_cap_tokens: None,
         tier: spec.tier,
         pricing: local_zero_pricing(fetched_at),
         supported_parameters: Vec::new(),
@@ -251,6 +252,15 @@ fn local_model(
     })
 }
 
+fn unavailable_caching() -> Caching {
+    Caching {
+        supported: false,
+        modes: Vec::new(),
+        min_tokens: None,
+        cache_read_priced: false,
+    }
+}
+
 fn local_zero_pricing(fetched_at: &str) -> Pricing {
     Pricing {
         currency: "USD".to_string(),
@@ -259,6 +269,7 @@ fn local_zero_pricing(fetched_at: &str) -> Pricing {
         prompt_per_token: 0.0,
         completion_per_token: 0.0,
         cache_read_per_token: Some(0.0),
+        cache_write_per_token: None,
         endpoint: None,
         model_level: true,
     }

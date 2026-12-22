@@ -6,7 +6,10 @@ mod shape;
 mod standing;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_v1_4;
 mod v1_3;
+mod v1_4;
 
 use money::{validate_cost_record, validate_cost_summary, validate_money, validate_receipt};
 use shape::{
@@ -35,6 +38,7 @@ const EVENT_TYPES: &[&str] = &[
     "cache.measurement",
     "context.condense",
     "pairing",
+    "diff.artifact",
 ];
 
 pub fn validate_event(event: &Json) -> Result<(), String> {
@@ -72,6 +76,7 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
         "cache.measurement" => routing::validate_cache_measurement(payload),
         "context.condense" => v1_3::validate_context_condense(payload),
         "pairing" => v1_3::validate_pairing(payload),
+        "diff.artifact" => v1_4::validate_diff_artifact(payload),
         _ => Err("event has no known type".to_string()),
     }
 }
@@ -117,9 +122,9 @@ fn validate_pairing_scope(event: &Json) -> Result<(), String> {
 
 fn require_schema_version(record: &Json, context: &str) -> Result<(), String> {
     match record.get("schema_version").and_then(Json::as_str) {
-        Some("1.0.0") | Some("1.1.0") | Some("1.2.0") | Some("1.3.0") => Ok(()),
+        Some("1.0.0") | Some("1.1.0") | Some("1.2.0") | Some("1.3.0") | Some("1.4.0") => Ok(()),
         Some(_) => Err(format!(
-            "{context}: schema_version must be 1.0.0, 1.1.0, 1.2.0 or 1.3.0"
+            "{context}: schema_version must be 1.0.0, 1.1.0, 1.2.0, 1.3.0 or 1.4.0"
         )),
         None => Err(format!("{context}: missing schema_version")),
     }
@@ -164,7 +169,7 @@ fn validate_run_started(payload: &Json) -> Result<(), String> {
     require_nullable_string(routing, "variant", "routing")?;
     require_string(payload, "request_id", context)?;
     require_integer(payload, "turn", 1, context)?;
-    Ok(())
+    v1_4::validate_run_started_extras(payload)
 }
 
 fn validate_tool_proposed(payload: &Json) -> Result<(), String> {

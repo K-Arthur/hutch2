@@ -4,6 +4,9 @@ use crate::provider::http::HttpTransport;
 use crate::provider::types::*;
 
 use super::{EndpointRate, ModelSpec, get_json, join_url, now, number, resolve_secret};
+use pricing::openrouter_pricing;
+
+mod pricing;
 
 pub(super) fn models(
     provider: &ProviderInfo,
@@ -74,17 +77,11 @@ fn openrouter_model(
             .map_err(|_| format!("model {} context length is too large", spec.id))?,
         max_output_tokens: u32::try_from(max_output_tokens)
             .map_err(|_| format!("model {} max output is too large", spec.id))?,
+        hard_limit_tokens: None,
+        compaction_trigger_tokens: None,
+        output_cap_tokens: None,
         tier: spec.tier,
-        pricing: Pricing {
-            currency: "USD".to_string(),
-            source: "provider_models_api".to_string(),
-            fetched_at: fetched_at.to_string(),
-            prompt_per_token: prompt,
-            completion_per_token: completion,
-            cache_read_per_token: cache_read,
-            endpoint: None,
-            model_level: true,
-        },
+        pricing: openrouter_pricing(fetched_at, prompt, completion, cache_read),
         supported_parameters,
         modalities,
         caching,
