@@ -18,6 +18,7 @@ mod server;
 pub struct ActiveRun {
     pub run_id: String,
     pub bot_id: String,
+    pub conversation_id: String,
     pub pinned: Option<PinnedRoute>,
 }
 
@@ -35,6 +36,19 @@ impl ProxyAttribution {
         *lock(&self.active) = Some(ActiveRun {
             run_id: run_id.to_string(),
             bot_id: bot_id.to_string(),
+            conversation_id: run_id.to_string(),
+            pinned: None,
+        });
+    }
+
+    /// Bind the run to a stable conversation identity (for example a coding
+    /// chat id) so plan-route session headers stay stable across runs in the
+    /// same conversation and differ across conversations.
+    pub fn set_conversation(&self, run_id: &str, bot_id: &str, conversation_id: &str) {
+        *lock(&self.active) = Some(ActiveRun {
+            run_id: run_id.to_string(),
+            bot_id: bot_id.to_string(),
+            conversation_id: conversation_id.to_string(),
             pinned: None,
         });
     }
@@ -43,6 +57,7 @@ impl ProxyAttribution {
         *lock(&self.active) = Some(ActiveRun {
             run_id: run_id.to_string(),
             bot_id: bot_id.to_string(),
+            conversation_id: run_id.to_string(),
             pinned: Some(pinned),
         });
     }

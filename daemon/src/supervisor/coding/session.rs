@@ -140,7 +140,9 @@ fn start_session(
         "session/prompt",
         protocol::session_prompt_params(&session_id, &payload.prompt),
     )?;
-    context.attribution.set(&payload.run_id, &payload.bot_id);
+    context
+        .attribution
+        .set_conversation(&payload.run_id, &payload.bot_id, &payload.chat_id);
     notify_ready(ready, &session_id, child.pid, context)?;
     Ok(Active {
         child,

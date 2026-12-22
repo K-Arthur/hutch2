@@ -8,6 +8,7 @@ mod context;
 pub use context::MAX_CONDENSE_REQUEST_TOKENS;
 pub mod credentials;
 mod decision;
+pub mod deepseek;
 pub mod directory;
 mod encode;
 mod execute;

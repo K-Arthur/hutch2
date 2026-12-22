@@ -538,3 +538,35 @@ any client UI (`clients/`).
 - Evidence and before/after fixture cache numbers:
   [`PREFIX-STABILITY-STATE-BACK.md`](PREFIX-STABILITY-STATE-BACK.md);
   `cargo test -p hutch-daemon --test prefix_stability`.
+
+## DeepSeek 1214 hardening (item 12)
+
+- `src/provider/deepseek/` owns the six failure-shape defenses in the router
+  and ACP proxy: every assistant tool call in a proxied conversation gets a
+  matching tool result (a missing result is synthesised as denied/failed),
+  reasoning fields (`reasoning_content` / `reasoning`) pass through every
+  turn unchanged, and HTTP-200 silent failures are retried once per model then
+  failed over: prose tool calls, invalid tool arguments, one-sentence
+  unfinished stops, and empty content/reasoning with zero completion tokens
+  after a tool result. The empty-content shape rotates the proxy conversation's
+  provider session before retry/next request; SSE assembly concatenates
+  fragments by index and never lets an empty name fragment overwrite an
+  accumulated tool name.
+- Effort is selected per turn class (`routine` low, `standard` medium, judged
+  work high) for DeepSeek routes, with reasoning token headroom added to the
+  same `max_tokens` completion budget (then clamped to the model maximum).
+  Layer-two compaction caps the DeepSeek threshold at 300,000 estimated tokens
+  instead of the configured fraction of a 1M window; other routes keep the
+  configured fraction. OpenRouter DeepSeek routes send
+  `provider.quantizations` with every non-4-bit label plus `unknown`, keeping
+  the provider's unlabelled endpoint while excluding fp4/int4.
+- Plan routes carry a stable per-conversation session header and Hutch's own
+  `User-Agent`: OpenCode Go `x-opencode-session`, Command Code
+  `CommandCode-Session-Id`. Direct router requests use the run identity; the
+  ACP proxy uses the conversation identity (a coding chat id when present,
+  otherwise the run id), and OpenCode's rendered coding config points its
+  provider base URL at the loopback proxy so the proxy emits these headers on
+  its behalf (no ACP provider path bypasses it; Anthropic still fails closed).
+- Evidence and shape-by-shape reproduction notes:
+  [`DEEPSEEK-1214-STATE-BACK.md`](DEEPSEEK-1214-STATE-BACK.md);
+  `cargo test -p hutch-daemon --test deepseek_hardening`.

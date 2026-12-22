@@ -37,10 +37,12 @@ impl Router {
             let mut summarize = |input: &CondenseInput| {
                 self.condense_chunk(run_id, bot_id, &target, private, input)
             };
-            context::process_history(
+            let route_key = format!("{}/{}", decision.provider.provider.id, decision.model.id);
+            context::process_history_for_model(
                 messages,
                 &previous,
                 &frozen,
+                &route_key,
                 decision.model.context_length,
                 fraction,
                 allow_condense,

@@ -1,11 +1,14 @@
 //! Outbound history processing: deterministic layer one collapse and cap, and
 //! the threshold condenser (layer two) with per-run summary state.
 
+mod history;
 mod input;
 mod layer_one;
 mod layer_two;
 mod prefix;
 mod prompt;
+
+pub use history::process_history_for_model;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -113,6 +116,8 @@ struct RunContext {
     blocked: Option<CondenseBlock>,
     frozen: FrozenPrefix,
     prefix: Option<prefix::PrefixSnapshot>,
+    conversation: Option<String>,
+    session_epoch: u32,
 }
 
 #[derive(Default)]
@@ -136,7 +141,11 @@ impl ContextMemory {
         let mut map = lock(&self.inner);
         if blocks.is_empty()
             && map.get(run_id).is_none_or(|state| {
-                state.blocked.is_none() && state.frozen.is_empty() && state.prefix.is_none()
+                state.blocked.is_none()
+                    && state.frozen.is_empty()
+                    && state.prefix.is_none()
+                    && state.conversation.is_none()
+                    && state.session_epoch == 0
             })
         {
             map.remove(run_id);
@@ -193,6 +202,35 @@ impl ContextMemory {
         let state = entry(&mut map, run_id);
         state.blocked = Some(block);
     }
+
+    /// Records the conversation identity used for plan-route session headers.
+    pub fn set_conversation(&self, run_id: &str, conversation_id: &str) {
+        let mut map = lock(&self.inner);
+        let state = entry(&mut map, run_id);
+        state.conversation = Some(conversation_id.to_string());
+    }
+
+    /// Rotates to a fresh provider session after an empty-content failure.
+    pub fn bump_session_epoch(&self, run_id: &str) {
+        let mut map = lock(&self.inner);
+        let state = entry(&mut map, run_id);
+        state.session_epoch = state.session_epoch.saturating_add(1);
+    }
+
+    /// Stable session id for the current conversation; changes only when a
+    /// fresh session is escalated after the empty-content shape.
+    pub fn session_token(&self, run_id: &str) -> String {
+        let map = lock(&self.inner);
+        let Some(state) = map.get(run_id) else {
+            return run_id.to_string();
+        };
+        let base = state.conversation.as_deref().unwrap_or(run_id);
+        if state.session_epoch == 0 {
+            base.to_string()
+        } else {
+            format!("{base}~fresh{}", state.session_epoch)
+        }
+    }
 }
 
 fn entry<'a>(map: &'a mut BTreeMap<String, RunContext>, run_id: &str) -> &'a mut RunContext {
@@ -242,57 +280,6 @@ pub struct HistoryOutcome {
     pub threshold_tokens: u64,
     pub original_tokens: u64,
     pub layer_one_tokens: u64,
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn process_history<F>(
-    messages: &[Json],
-    previous_blocks: &[SummaryBlock],
-    frozen: &[FrozenEntry],
-    context_length: u32,
-    fraction: f64,
-    allow_condense: bool,
-    summarize: F,
-) -> Result<HistoryOutcome, String>
-where
-    F: FnMut(&CondenseInput) -> CondenseReply,
-{
-    let original_tokens = estimate_tokens(messages);
-    let (layer, context_limit_shrink) = layer_one_for_run(messages, frozen, context_length);
-    let layer_one_tokens = estimate_tokens(&layer.messages);
-    let mut outcome = layer_two::condense(
-        layer,
-        previous_blocks,
-        context_length,
-        fraction,
-        original_tokens,
-        layer_one_tokens,
-        allow_condense,
-        summarize,
-    )?;
-    outcome.context_limit_shrink = context_limit_shrink;
-    Ok(outcome)
-}
-
-/// Layer one normally freezes messages once sent so the provider prefix stays
-/// stable. If the frozen history would already reach the model's hard context
-/// length, prefix stability is sacrificed to keep the run alive; the caller
-/// records this as `context_limit_shrink` with its re-read cost.
-fn layer_one_for_run(
-    messages: &[Json],
-    frozen: &[FrozenEntry],
-    context_length: u32,
-) -> (layer_one::Processed, bool) {
-    let layer = layer_one::process(messages, frozen);
-    if frozen.is_empty() || estimate_tokens(&layer.messages) < u64::from(context_length) {
-        return (layer, false);
-    }
-    let fresh = layer_one::process(messages, &[]);
-    if estimate_tokens(&fresh.messages) < estimate_tokens(&layer.messages) {
-        (fresh, true)
-    } else {
-        (layer, false)
-    }
 }
 
 pub fn estimate_tokens(messages: &[Json]) -> u64 {
@@ -351,15 +338,6 @@ pub fn threshold_fraction(app_data: &Path) -> Result<f64, String> {
             .as_f64()
             .ok_or_else(|| "router config: condense threshold must be a number".to_string()),
         None => Ok(DEFAULT_CONDENSE_THRESHOLD_FRACTION),
-    }
-}
-
-pub(super) fn threshold_tokens(context_length: u32, fraction: f64) -> u64 {
-    let estimated = (f64::from(context_length) * fraction).floor();
-    if estimated.is_finite() && estimated > 0.0 {
-        estimated as u64
-    } else {
-        1
     }
 }
 

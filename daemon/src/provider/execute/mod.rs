@@ -15,8 +15,7 @@ use super::decision::decision_json;
 use super::http::HttpTransport;
 use super::metadata;
 use super::pricing::{self, ResolvedPricing};
-use super::prompt;
-use super::request::{self, AttemptError, ProviderAnswer};
+use super::request::{AttemptError, ProviderAnswer};
 use super::routing::{self, RouteDecision, RunRequest};
 use super::store_config::LoadedConfig;
 use super::types::{ModelMetadata, ProviderRecord};
@@ -25,12 +24,12 @@ mod cache_write;
 mod checker;
 mod checker_support;
 mod construct;
+mod direct;
 mod proxy;
 mod record;
 pub use checker::{IntentCheckCall, IntentCheckOutcome, IntentCheckVote, IntentVote};
 pub use checker_support::CHECKER_CRITERIA;
 pub use proxy::ProxyResponse;
-use record::SuccessInput;
 
 static RUN_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -91,9 +90,16 @@ impl Router {
             ));
         }
         let config = self.load()?;
-        let request = self.resolve_request(request)?;
+        let mut request = self.resolve_request(request)?;
         let decision = routing::resolve_route(&config, policy, &self.store, &request)
             .map_err(RouterError::new)?;
+        if super::deepseek::is_deepseek_route(&decision.provider.provider.id, &decision.model.id) {
+            request.reasoning_effort = super::deepseek::direct_effort_value(
+                &decision.provider.provider.id,
+                &decision.model.id,
+                &request,
+            );
+        }
         let run_id = self.mint_run_id();
         let occurred_at = now_rfc3339();
         self.start_run(&run_id, &decision, &request, &occurred_at)?;
@@ -101,7 +107,7 @@ impl Router {
         let models = attempt_models(&decision);
         let mut last_error = None;
         for (index, model) in models.iter().enumerate() {
-            let outcome = self.attempt(
+            let outcome = self.attempt_with_silent_retries(
                 &run_id,
                 &decision,
                 model,
@@ -239,53 +245,6 @@ impl Router {
         }
         metadata::resolve_secret(&provider.provider, self.credentials.as_ref())
             .map_err(RouterError::new)
-    }
-
-    fn attempt(
-        &self,
-        run_id: &str,
-        decision: &RouteDecision,
-        model: &ModelMetadata,
-        request: &RunRequest,
-        secret: Option<&str>,
-        index: u32,
-    ) -> Result<RunOutcome, AttemptError> {
-        let assembly = prompt::assemble(request);
-        let mechanism = prompt::cache_mechanism(decision.provider.provider.kind, model);
-        let mut http_request = request::build_request(
-            &decision.provider.provider,
-            model,
-            request,
-            decision.variant.as_deref(),
-            &decision.routing,
-            secret,
-            &assembly,
-        )
-        .map_err(AttemptError::other)?;
-        http_request
-            .headers
-            .extend(super::directory::request_headers(
-                &decision.provider.provider,
-                run_id,
-            ));
-        let answer = request::send_attempt(
-            self.transport.as_ref(),
-            &http_request,
-            &decision.provider.provider,
-        )
-        .map_err(|error| redact_error(error, secret))?;
-        let pricing = self.resolve_pricing(decision, model, &answer);
-        self.record_success(SuccessInput {
-            run_id,
-            decision,
-            model,
-            answer,
-            pricing,
-            index,
-            assembly: &assembly,
-            mechanism,
-        })
-        .map_err(AttemptError::other)
     }
 
     fn resolve_pricing(
