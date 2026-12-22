@@ -570,3 +570,29 @@ any client UI (`clients/`).
 - Evidence and shape-by-shape reproduction notes:
   [`DEEPSEEK-1214-STATE-BACK.md`](DEEPSEEK-1214-STATE-BACK.md);
   `cargo test -p hutch-daemon --test deepseek_hardening`.
+
+
+## Relay push subscriptions (S4.1)
+
+- `src/push/relay_store.rs` / `relay_store_file.rs` — the daemon-side
+  subscription store at `<app-data>/push/relay_subscriptions.json` (0600,
+  fail-closed, one record per device: endpoint, P-256 public key, per-device
+  auth secret, timestamps). Unseen subscriptions expire after 30 days and a
+  forwarder `404`/`410` prunes the record.
+- `src/push/relay_client.rs` — registration (`POST /v1/register` on the relay)
+  and opaque binary push sends (`HttpTransport::send_bytes`). Relay settings
+  come from `<app-data>/relay.json` (`base_url`, optional `registration_token`,
+  `app`, `environment`) or the `HUTCH_RELAY_URL`, `HUTCH_RELAY_TOKEN`,
+  `HUTCH_RELAY_APP`, `HUTCH_RELAY_ENVIRONMENT` environment variables.
+- `src/push/service.rs` — a device with a relay subscription receives the
+  encrypted content-free payload through the endpoint and resolves no FCM/APNs
+  credential; devices without one keep the direct FCM path. Private runs never
+  push on either path.
+- `src/channel/routes/relay.rs` — `POST /v1/push/relay/subscriptions` (paired
+  device only; registration rides S3.2) and
+  `POST /v1/push/relay/subscriptions/{id}/verified` (last enrolment step after
+  a test push decrypts on device). Both are extension routes outside C1 and
+  recorded as contract-amendment candidates.
+- Payloads use `push-crypto/` (RFC 8291 aes128gcm, fixed body sizes, counts /
+  times / HMAC-keyed ids only). See `relay/README.md` and
+  `relay/S4.1-STATE-BACK.md`.

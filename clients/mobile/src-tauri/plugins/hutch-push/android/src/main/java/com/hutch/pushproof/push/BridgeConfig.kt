@@ -24,6 +24,8 @@ object BridgeConfig {
     private const val DEVICE_ID = "device_id"
     private const val LAST_RESULT = "last_action_result"
     private const val PENDING_APPROVAL = "pending_approval_id"
+    private const val RELAY_SUBSCRIPTION = "relay_subscription_id"
+    private const val RELAY_VERIFIED = "relay_verified"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -86,6 +88,20 @@ object BridgeConfig {
         if (!ApprovalAction.isApprovalId(approvalId)) return
         prefs(context).edit().putString(PENDING_APPROVAL, approvalId).apply()
     }
+
+    fun storeRelaySubscription(context: Context, subscriptionId: String) {
+        prefs(context).edit().putString(RELAY_SUBSCRIPTION, subscriptionId.trim()).apply()
+    }
+
+    fun relaySubscriptionId(context: Context): String? =
+        prefs(context).getString(RELAY_SUBSCRIPTION, null)?.takeIf { it.isNotBlank() }
+
+    fun markRelayVerified(context: Context, verified: Boolean) {
+        prefs(context).edit().putBoolean(RELAY_VERIFIED, verified).apply()
+    }
+
+    fun relayVerified(context: Context): Boolean =
+        prefs(context).getBoolean(RELAY_VERIFIED, false)
 
     /** Consume the pending notification approval id once. */
     fun takePendingApproval(context: Context): String? {

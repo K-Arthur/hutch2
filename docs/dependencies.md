@@ -46,3 +46,24 @@ None. The S1.1 scaffold has no third-party dependencies.
   the Tauri stack and is declared directly here for the daemon. On the phone
   the platform Ed25519 provider generates and signs with the interim key.
   Declared total is 7.
+
+## Push-only relay forwarder (S4.1)
+
+- `chacha20poly1305` 0.10 implements XChaCha20-Poly1305 for the stateless
+  endpoint seal; it replaces a hand-rolled AEAD, which `unsafe_code = "forbid"`
+  and the seal requirement do not allow us to invent.
+- `aes-gcm` 0.10 implements the RFC 8291 aes128gcm payload record on the
+  daemon and device; it replaces a hand-rolled AES-GCM implementation.
+- `p256` 0.13 supplies P-256 ECDH for RFC 8291 and ES256 signing for the APNs
+  provider token; it replaces a hand-rolled curve and ECDSA implementation.
+- `hkdf` 0.12 derives the RFC 8291 keys and nonce from the shared secret and
+  auth secret.
+- `hmac` 0.12 and `sha2` 0.10 produce the HMAC-SHA-256 keyed ids, collapse
+  topics and HKDF hash; they replace hand-rolled MAC and SHA-256 code.
+- `base64` 0.22 encodes base64url endpoint tokens and push fields without
+  hand-rolled codec edge cases.
+- `serde`, `serde_json` and `getrandom` are reused from the declarations above
+  for relay config, strict payload shapes and endpoint nonces, with no
+  additional dependency count. The relay HTTP server and client use std and
+  the existing curl/openssl subprocess pattern, adding no HTTP library.
+  Declared total is 14 in the tracked workspace.

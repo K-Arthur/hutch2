@@ -13,6 +13,8 @@ use super::super::problem::Problem;
 use super::push_request::{
     method_not_allowed, parse_registration, parse_trigger, respond_device_error,
 };
+mod relay;
+
 use super::{respond, respond_problem, supervisor};
 
 pub(super) fn route(
@@ -23,6 +25,9 @@ pub(super) fn route(
 ) -> Option<Result<(), String>> {
     if parts.len() < 2 || parts[0] != "v1" || parts[1] != "push" {
         return None;
+    }
+    if let Some(result) = relay::route(state, request, stream, parts) {
+        return Some(result);
     }
     if parts.len() == 3 && parts[2] == "devices" {
         return Some(match request.method.as_str() {

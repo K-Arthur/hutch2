@@ -341,3 +341,28 @@ no daemon or contract change and no new dependency.
   hutch-secure-storage` (38 + 4 + 6) and `node --test
   clients/mobile/tests/*.mjs` (25), including the outbox persistence,
   restart/replay, command-order and stream-resume tests.
+
+
+## S4.1 relay push (code-complete Android, live proof owed)
+
+The push-only relay path wakes this phone when work waits while the desktop is
+off the local network; the data path stays on the direct connection. The
+forwarder holds no readable content and no stored subscription.
+
+- `RelayCrypto.kt` generates a per-device P-256 key pair and a 16-byte auth
+  secret. The private key is wrapped by the S3.3 Android Keystore AES-GCM key
+  in a secure credential slot and never leaves the device or crosses to the
+  webview. It decrypts RFC 8291 aes128gcm records and parses the content-free
+  S3.6 shape (counts, times, HMAC-keyed ids).
+- `RelayEnrolment.kt` registers the subscription over the paired loopback
+  transport (`POST /v1/push/relay/subscriptions`) and records the verified
+  answer only after a relay push decrypts on the device. The native command is
+  `enrolRelay` (`hutch_push::enrol_relay`).
+- `HutchFirebaseMessagingService` handles `kind: hutch_relay`: a failed or
+  absent decryption posts only the fixed generic fallback (`Hutch` / `New
+  notification`, no actions, no extras); success posts counts/time only, marks
+  enrolment verified, and schedules the direct-connection surface refresh.
+  Notification taps open the app, which fetches over the direct connection.
+- No new Android dependency or permission is added. The live A36/FCM proof and
+  Kotlin/Gradle compile run are owed on the build host with the A36 and FCM
+  credential, as recorded in `relay/S4.1-STATE-BACK.md`.

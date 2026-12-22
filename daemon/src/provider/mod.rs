@@ -15,6 +15,9 @@ mod execute;
 pub mod fetch;
 pub mod housekeeping;
 pub mod http;
+mod http_binary;
+mod http_curl;
+mod http_url;
 pub mod metadata;
 mod parse;
 mod parse_json;
@@ -48,7 +51,7 @@ pub use execute::{
     ProxyResponse, Router, RouterError, RunOutcome,
 };
 pub use fetch::{FetchOptions, fetch_provider};
-pub use http::{HttpRequest, HttpResponse, HttpTransport, SystemHttp};
+pub use http::{BinaryHttpRequest, HttpRequest, HttpResponse, HttpTransport, SystemHttp};
 pub use metadata::{EndpointRate, LocalModel, ModelSpec};
 pub use parse::parse_provider_record;
 pub use provision::provision_bot_key;

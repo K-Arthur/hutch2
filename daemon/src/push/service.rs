@@ -1,9 +1,9 @@
 //! The push service: device registration, worker-thread delivery and the
-//! private-run exclusion.
-//!
-//! Delivery is asynchronous so a slow or failing FCM call never blocks the
-//! policy park path; failures are logged without tokens, keys or message
-//! bodies. Empty registries short-circuit before credential resolution.
+//! private-run exclusion. Delivery is asynchronous so a slow or failing push
+//! call never blocks the policy park path; failures are logged without tokens,
+//! keys or message bodies. A paired device with a relay subscription receives
+//! the encrypted, content-free payload through the forwarder endpoint with no
+//! Apple or Google credential here.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -13,20 +13,24 @@ use crate::provider::{CredentialStore, HttpTransport};
 use crate::store::Store;
 
 use super::device_view::DeviceView;
-use super::fcm::{FcmClient, SendFailure, ServiceAccount};
+use super::fcm::FcmClient;
 use super::notice::ApprovalNotice;
 use super::registry::{Device, DeviceError, DeviceRegistry};
+use super::relay_client::{RelayClient, RelaySettings};
+use super::relay_store::RelaySubscriptionStore;
 use super::signer::{JwtSigner, OpenSslSigner};
 
 #[derive(Clone)]
 pub struct PushService {
-    inner: Arc<Inner>,
+    pub(super) inner: Arc<Inner>,
 }
 
-struct Inner {
-    store: Arc<Store>,
-    registry: DeviceRegistry,
-    fcm: FcmClient,
+pub(super) struct Inner {
+    pub(super) store: Arc<Store>,
+    pub(super) registry: DeviceRegistry,
+    pub(super) fcm: FcmClient,
+    pub(super) relay_store: RelaySubscriptionStore,
+    pub(super) relay: RelayClient,
 }
 
 impl PushService {
@@ -37,13 +41,14 @@ impl PushService {
         credentials: Arc<dyn CredentialStore>,
         reference: String,
     ) -> Self {
-        Self::with_signer(
+        Self::with_relay_settings(
             app_data,
             store,
             transport,
             credentials,
             reference,
             Arc::new(OpenSslSigner),
+            RelaySettings::from_app_data(app_data),
         )
     }
 
@@ -55,11 +60,33 @@ impl PushService {
         reference: String,
         signer: Arc<dyn JwtSigner>,
     ) -> Self {
+        Self::with_relay_settings(
+            app_data,
+            store,
+            transport,
+            credentials,
+            reference,
+            signer,
+            RelaySettings::from_app_data(app_data),
+        )
+    }
+
+    pub fn with_relay_settings(
+        app_data: &Path,
+        store: Arc<Store>,
+        transport: Arc<dyn HttpTransport>,
+        credentials: Arc<dyn CredentialStore>,
+        reference: String,
+        signer: Arc<dyn JwtSigner>,
+        relay_settings: Option<RelaySettings>,
+    ) -> Self {
         Self {
             inner: Arc::new(Inner {
                 store,
                 registry: DeviceRegistry::open(app_data),
-                fcm: FcmClient::new(transport, signer, credentials, reference),
+                fcm: FcmClient::new(transport.clone(), signer, credentials, reference),
+                relay_store: RelaySubscriptionStore::open(app_data),
+                relay: RelayClient::new(transport, relay_settings),
             }),
         }
     }
@@ -122,89 +149,6 @@ impl PushService {
         if let Err(error) = spawned {
             self.log_error(&format!("cannot start the push worker: {error}"));
         }
-    }
-
-    fn deliver(&self, notice: &ApprovalNotice, devices: &[Device]) {
-        if notice.approval_id.starts_with("private-approval-") {
-            return;
-        }
-        let account = match self.inner.fcm.account() {
-            Ok(account) => account,
-            Err(message) => {
-                self.log_error(&message);
-                return;
-            }
-        };
-        for device in devices {
-            if !self.is_current(&device.id) {
-                continue;
-            }
-            if let Err(failure) = self.send_to_device(&account, device, notice) {
-                self.log_error(&failure);
-            }
-        }
-    }
-
-    fn send_to_device(
-        &self,
-        account: &ServiceAccount,
-        device: &Device,
-        notice: &ApprovalNotice,
-    ) -> Result<(), String> {
-        match device.platform.as_str() {
-            "android" => self.send_android(account, device, notice),
-            // APNs attach point: when a Mac is available, an "ios" arm builds
-            // the same ApprovalNotice as an APNs payload and authenticates
-            // with the Apple key; registration accepts platform "ios" then too.
-            other => Err(format!(
-                "push platform {other} is not built in this pass (device {})",
-                device.id
-            )),
-        }
-    }
-
-    fn send_android(
-        &self,
-        account: &ServiceAccount,
-        device: &Device,
-        notice: &ApprovalNotice,
-    ) -> Result<(), String> {
-        match self.inner.fcm.send(account, &device.token, notice) {
-            Ok(()) => Ok(()),
-            Err(SendFailure::Unregistered) => {
-                if let Err(error) = self.inner.registry.remove(&device.id) {
-                    self.log_error(&error);
-                }
-                Err(format!(
-                    "FCM reported device {} as unregistered; removed it",
-                    device.id
-                ))
-            }
-            Err(SendFailure::Other(message)) => Err(format!(
-                "delivery to device {} failed: {message}",
-                device.id
-            )),
-        }
-    }
-
-    /// Re-check the live registry before every send so an unpaired phone
-    /// receives no push even if a worker snapshot predates the removal.
-    fn is_current(&self, id: &str) -> bool {
-        matches!(self.inner.registry.device(id), Ok(Some(_)))
-    }
-
-    fn bot_for(&self, approval: &Approval) -> String {
-        if approval.is_proof() {
-            return "proof".to_string();
-        }
-        match self.inner.store.run(&approval.run_id) {
-            Ok(Some(detail)) => detail.run.bot_id,
-            _ => "unknown".to_string(),
-        }
-    }
-
-    fn log_error(&self, message: &str) {
-        eprintln!("hutch push: {message}");
     }
 }
 
