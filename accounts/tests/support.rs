@@ -180,12 +180,17 @@ pub fn send_webhook(
     secret: &str,
     event: &serde_json::Value,
 ) -> (u16, serde_json::Value) {
+    send_webhook_at(client, secret, event, hutch_accounts::now_unix())
+}
+
+pub fn send_webhook_at(
+    client: &TestClient,
+    secret: &str,
+    event: &serde_json::Value,
+    now: u64,
+) -> (u16, serde_json::Value) {
     let payload = event.to_string();
-    let signature = hutch_accounts::stripe::sign_webhook(
-        secret,
-        hutch_accounts::now_unix(),
-        payload.as_bytes(),
-    );
+    let signature = hutch_accounts::stripe::sign_webhook(secret, now, payload.as_bytes());
     let (status, body) = raw_call(
         client.port,
         "POST",

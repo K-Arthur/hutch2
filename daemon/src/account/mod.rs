@@ -9,12 +9,20 @@ pub mod crypto;
 pub mod model;
 pub mod store;
 pub mod sync;
+mod sync_filter;
+#[cfg(test)]
+mod tests;
 
 use crate::json::Json;
 use crate::time::{now_rfc3339, unix_millis};
 
 pub use model::Entitlement;
 pub use store::{AccountError, AccountStore, Link};
+
+/// How often the daemon background refresh pulls entitlement from the web.
+pub const REFRESH_INTERVAL_SECONDS: u64 = 30;
+/// Relay delivery refuses a cached entitlement older than this (fail closed).
+pub const MAX_CACHED_AGE_SECONDS: u64 = 60;
 
 impl AccountStore {
     /// Link this computer to a web account and register the desktop with the
@@ -194,7 +202,7 @@ fn new_device_id() -> Result<String, AccountError> {
     Ok(format!("desktop-{}", crypto::encode_hex(&bytes)))
 }
 
-fn now_unix() -> u64 {
+pub(crate) fn now_unix() -> u64 {
     let millis = unix_millis();
     u64::try_from(millis / 1000).unwrap_or(0)
 }

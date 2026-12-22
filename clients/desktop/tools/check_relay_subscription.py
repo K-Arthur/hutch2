@@ -34,6 +34,7 @@ from relay_subscription_support import (
     fake_http_server,
     pair_phone,
     register_relay_subscription,
+    seed_provider,
     send_webhook,
     start_accounts,
     start_relay,
@@ -167,16 +168,54 @@ def main() -> int:
         (app_data / "bots" / "research.json").write_text(json.dumps({"id": "research", "name": "Research", "marker": marker}), encoding="utf-8")
         (app_data / "skills" / "lens").mkdir(parents=True, exist_ok=True)
         (app_data / "skills" / "lens" / "SKILL.md").write_text(f"# Lens\n\n{marker}\n", encoding="utf-8")
+        provider_secret = "PLANTED-PROVIDER-SECRET-4F2A"
+        ref_secret = "PLANTED-REF-SECRET-9C1D"
+        channel_secret = "PLANTED-CHANNEL-SECRET-7E3B"
+        (app_data / "providers").mkdir(parents=True, exist_ok=True)
+        (app_data / "providers" / "openrouter.json").write_text(json.dumps({
+            "provider": {"id": "openrouter", "auth": {"method": "api_key", "credential_ref": "keychain:hutch/openrouter"}},
+            "api_key": f"sk-{provider_secret}",
+        }), encoding="utf-8")
+        (app_data / "providers" / "leaky.json").write_text(json.dumps({
+            "provider": {"id": "leaky", "auth": {"method": "api_key", "credential_ref": ref_secret}},
+        }), encoding="utf-8")
+        (app_data / "channels").mkdir(parents=True, exist_ok=True)
+        (app_data / "channels" / "config.json").write_text(json.dumps({
+            "version": 1,
+            "telegram": {"enabled": False, "credential_ref": "keychain:hutch/telegram/bot-token", "secret": channel_secret},
+        }), encoding="utf-8")
         status, pushed = service.request("POST", "/v1/account/sync/push", {})
         check(status == 200 and pushed.get("pushed") is True, f"encrypted sync push: {status} {pushed}")
         stored_text = accounts_file.read_text(encoding="utf-8")
         check(marker not in stored_text, "accounts service stores only opaque ciphertext for sync")
         status, pulled = service_b.request("POST", "/v1/account/sync/pull", {})
         check(status == 200 and pulled.get("pulled") is True, f"sync pull: {status} {pulled}")
-        check((app_data_b / "bots" / "research.json").read_text(encoding="utf-8") == (app_data / "bots" / "research.json").read_text(encoding="utf-8"), "assistant config synced")
+        check(
+            json.loads((app_data_b / "bots" / "research.json").read_text(encoding="utf-8"))
+            == json.loads((app_data / "bots" / "research.json").read_text(encoding="utf-8")),
+            "assistant config synced",
+        )
         check((app_data_b / "skills" / "lens" / "SKILL.md").read_text(encoding="utf-8") == (app_data / "skills" / "lens" / "SKILL.md").read_text(encoding="utf-8"), "skill library synced")
         check((app_data_b / "router.json").exists() == (app_data / "router.json").exists(), "settings sync matches")
         check((app_data_b / "transcript" / "sync_index.json").exists(), "transcript index synced")
+        for secret in (provider_secret, ref_secret, channel_secret):
+            leaked = [
+                str(path.relative_to(app_data_b))
+                for path in app_data_b.rglob("*")
+                if path.is_file() and secret.encode() in path.read_bytes()
+            ]
+            check(not leaked, f"planted secret {secret} appears nowhere in what synced: {leaked}")
+            check(secret not in stored_text, f"planted secret {secret} absent from the accounts store")
+        synced_provider = (app_data_b / "providers" / "openrouter.json").read_text(encoding="utf-8")
+        check("keychain:hutch/openrouter" in synced_provider, "sync keeps keychain references, never secret values")
+        for planted in (
+            app_data / "providers" / "openrouter.json",
+            app_data / "providers" / "leaky.json",
+            app_data / "channels" / "config.json",
+        ):
+            if planted.exists():
+                planted.unlink()
+        seed_provider(app_data)
 
         memory_file = app_data / "memory" / "about-you.md"
         memory_file.parent.mkdir(parents=True, exist_ok=True)
@@ -233,6 +272,51 @@ def main() -> int:
         check("Jobs, assistants and approvals at your desk" in stopped_ui["details"]["working"], "19b lists what keeps working")
         check("Nothing is deleted" in stopped_ui["details"]["footnote"], "19b says nothing is deleted")
 
+        student = create_account(accounts_port, "student@example.com")
+        student_id, student_token = student["account_id"], student["token"]
+        status, student_checkout = accounts_request(
+            accounts_port, "POST", f"/v1/accounts/{student_id}/checkout", student_token,
+            {"plan": "student_monthly"},
+        )
+        check(status == 200 and student_checkout["plan"] == "student_monthly", f"student checkout: {status} {student_checkout}")
+        student_event = {
+            "id": "evt_student_1",
+            "type": "checkout.session.completed",
+            "data": {"object": {
+                "id": student_checkout["session_id"],
+                "customer": "cus_student",
+                "subscription": "sub_student",
+                "metadata": {"account_id": student_id, "plan": "student_monthly"},
+                "current_period_end": BASE_NOW + 5 * 365 * 86_400,
+            }},
+        }
+        status, receipt = send_webhook(accounts_port, student_event)
+        check(status == 200 and receipt["duplicate"] is False, f"student purchase webhook: {status} {receipt}")
+        status, student_linked = service.request(
+            "POST", "/v1/account",
+            {"base_url": api_base, "account_id": student_id, "account_token": student_token},
+        )
+        check(status == 200 and student_linked["entitlement"]["relay_enabled"] is True, f"student plan unlocks relay: {status} {student_linked}")
+        check(student_linked["entitlement"]["student_verified_until"] == BASE_NOW + 365 * 86_400, "student verification is recorded for one year")
+        status, student_sub = register_relay_subscription(service, device_id)
+        check(status == 201, f"student relay registration succeeded: {status} {student_sub}")
+        clock.write_text(str(BASE_NOW + 365 * 86_400), encoding="utf-8")
+        status, student_lapsed = service.request("GET", "/v1/account")
+        check(
+            student_lapsed["entitlement"]["relay_enabled"] is False
+            and student_lapsed["entitlement"]["stop_reason"] == "student_verification_lapsed",
+            f"student verification lapse stops the relay: {student_lapsed}",
+        )
+        status, student_refused = register_relay_subscription(service, device_id)
+        check(status == 403 and student_refused.get("code") == "subscription_inactive", f"student relay refused after verification lapse: {status} {student_refused}")
+        status, reverified = accounts_request(accounts_port, "POST", f"/v1/accounts/{student_id}/student/reverify", student_token, {})
+        check(status == 200 and reverified["entitlement"]["active"] is True, f"student re-verification restores relay: {status} {reverified}")
+        status, student_renewed = service.request("GET", "/v1/account")
+        check(status == 200 and student_renewed["entitlement"]["relay_enabled"] is True, "daemon learns re-verified student entitlement")
+        status, student_sub2 = register_relay_subscription(service, device_id)
+        check(status == 201, f"re-verified student relay registration succeeded: {status} {student_sub2}")
+        clock.write_text(str(BASE_NOW), encoding="utf-8")
+
         trial = create_account(accounts_port, "trial@example.com")
         trial_id, trial_token = trial["account_id"], trial["token"]
         stripe_before_trial = stripe.count(lambda _item: True)
@@ -267,7 +351,8 @@ def main() -> int:
             "purchase": {"account_id": account_id, "checkout_session": checkout["session_id"], "subscription_id": subscription_id},
             "lapse": {"desktop_19": active_ui["details"], "desktop_19b": stopped_ui["details"], "relay_pushes_before_lock": fcm_before, "relay_pushes_after_lock": fcm_after},
             "trial": {"account_id": trial_id, "day_30": day30["entitlement"], "stripe_calls": stripe_before_trial},
-            "sync": {"encrypted_blob_hidden": True, "pulled": pulled},
+            "sync": {"encrypted_blob_hidden": True, "pulled": pulled, "planted_secrets_excluded": [provider_secret, ref_secret, channel_secret]},
+            "student": {"account_id": student_id, "verified_until": BASE_NOW + 365 * 86_400, "lapse_reason": "student_verification_lapsed", "reverified": True},
         }
         evidence("relay-subscription.json", payload)
         print(f"{len(ASSERTIONS)} assertions passed")

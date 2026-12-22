@@ -601,7 +601,9 @@ any client UI (`clients/`).
 
 - `src/account/` holds the local account link (`<app-data>/account/account.json`,
   0600, fail-closed), entitlement cache, XChaCha20-Poly1305 sync bundle
-  encryption and the accounts-service HTTP client.
+  encryption, sync secret filtering, and the accounts-service HTTP client.
+  Entitlement refreshes in the background every 30 s; relay delivery fails
+  closed when the cache is older than 60 s; registration and sync fetch fresh.
 - `src/channel/routes/account.rs` adds extension routes `GET/PUT/POST/DELETE
   /v1/account`, `POST /v1/account/refresh`, `POST /v1/account/sync/push` and
   `POST /v1/account/sync/pull` (contract-amendment candidates, not in C1).

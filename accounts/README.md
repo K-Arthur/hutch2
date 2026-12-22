@@ -17,6 +17,7 @@ and live keys are refused at startup.
 | `GET /account` | Account page showing entitlement and plan forms |
 | `POST /web/checkout`, `POST /v1/accounts/{id}/checkout` | Create a Stripe test-mode hosted Checkout Session |
 | `POST /web/trial`, `POST /v1/accounts/{id}/trial` | Start the 30-day trial with no card (idempotent) |
+| `POST /v1/accounts/{id}/student/reverify` | Record annual student re-verification for another 365 days |
 | `GET /v1/accounts/{id}/entitlement` | Entitlement state for the desktop/daemon |
 | `POST /v1/accounts/{id}/devices` | Count a paired desktop or phone against household limits (3 / 5) |
 | `DELETE /v1/accounts/{id}/devices/{device_id}` | Remove a device from the household count |
@@ -45,7 +46,8 @@ python3 clients/desktop/tools/check_relay_subscription.py
 The scripted proof drives the real accounts service, real relay forwarder
 (against a scripted FCM endpoint), real daemon channel and real desktop shell:
 purchase via signed webhook, relay delivery, encrypted sync between two
-computers, refund locking registration and delivery, Desktop 19/19b rendering,
-local features/transcript/memory use while lapsed, and the day-30 trial stop
-with no card and no charge attempt. Evidence lands in
+computers with planted-secret exclusion, refund locking registration and
+delivery, Desktop 19/19b rendering, local features/transcript/memory use while
+lapsed, student annual re-verification lapse/re-verify under the test clock,
+and the day-30 trial stop with no card and no charge attempt. Evidence lands in
 `clients/desktop/design/evidence/relay-subscription.json`.

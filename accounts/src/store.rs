@@ -41,6 +41,10 @@ pub struct Account {
     #[serde(default)]
     pub trial_ends_at: Option<u64>,
     #[serde(default)]
+    pub student_verified_at: Option<u64>,
+    #[serde(default)]
+    pub student_verified_until: Option<u64>,
+    #[serde(default)]
     pub stripe_customer_id: Option<String>,
     #[serde(default)]
     pub stripe_subscription_id: Option<String>,
@@ -239,6 +243,8 @@ pub fn new_account(email: &str, now: u64) -> Result<(Account, String), ApiError>
         referred_by: None,
         trial_started_at: None,
         trial_ends_at: None,
+        student_verified_at: None,
+        student_verified_until: None,
         stripe_customer_id: None,
         stripe_subscription_id: None,
         plan: None,

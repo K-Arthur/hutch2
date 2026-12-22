@@ -31,8 +31,9 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use crate::supervisor::Supervisor;
 
@@ -129,6 +130,7 @@ impl Channel {
             subscriptions: crate::subscription::flow::SignInFlow::new(),
             stop: AtomicBool::new(false),
         });
+        spawn_account_refresh(&state);
         let workers = crate::channels::spawn(Arc::clone(&state), &app_data)?;
         let hub_thread = hub.start();
         let server_thread = server::spawn(Arc::clone(&state), listener);
@@ -233,6 +235,40 @@ impl ChannelState {
     pub(crate) fn scheduler_guard(&self) -> std::sync::MutexGuard<'_, ()> {
         lock(&self.scheduler_lock)
     }
+}
+
+fn spawn_account_refresh(state: &Arc<ChannelState>) {
+    let weak: Weak<ChannelState> = Arc::downgrade(state);
+    let _ = std::thread::Builder::new()
+        .name("hutch-account-refresh".to_string())
+        .spawn(move || {
+            loop {
+                for _ in 0..crate::account::REFRESH_INTERVAL_SECONDS {
+                    let Some(strong) = weak.upgrade() else {
+                        return;
+                    };
+                    if strong.stop.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    drop(strong);
+                    std::thread::sleep(Duration::from_secs(1));
+                }
+                let Some(strong) = weak.upgrade() else {
+                    return;
+                };
+                if strong.stop.load(Ordering::SeqCst) {
+                    return;
+                }
+                let push = {
+                    let supervisor = lock(&strong.supervisor);
+                    supervisor.push()
+                };
+                if matches!(push.account().current_link(), Ok(Some(_))) {
+                    let _ = push.refresh_account();
+                }
+                drop(strong);
+            }
+        });
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

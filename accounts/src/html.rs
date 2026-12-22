@@ -46,7 +46,7 @@ button {{ background:var(--primary); color:var(--ink); border:0; border-radius:8
     <p>{lapse}</p>
     <p class="muted">{lan}</p>
   </div>
-  <p class="muted">30-day trial with no card: the trial auto-stops at day 30 and never auto-charges. Student relay is $4.99 a month. Founder lifetime relay is $149 once, relay only, capped at 500 buyers, with a minimum 3-year guarantee and pro-rata refund if the relay service closes earlier. Supporter is a voluntary $3 to $5 a month tier with no features attached. Referral: give a month, get a month, up to 6 earned months a year.</p>
+  <p class="muted">30-day trial with no card: the trial auto-stops at day 30 and never auto-charges. Student relay is $4.99 a month, with annual re-verification. Founder lifetime relay is $149 once, relay only, capped at 500 buyers, with a minimum 3-year guarantee and pro-rata refund if the relay service closes earlier. Supporter is a voluntary $3 to $5 a month tier with no features attached. Referral: give a month, get a month, up to 6 earned months a year.</p>
   <form method="POST" action="/web/signup">
     <input type="email" name="email" placeholder="you@example.com" required aria-label="Email">
     <button type="submit">Create account and choose a plan</button>

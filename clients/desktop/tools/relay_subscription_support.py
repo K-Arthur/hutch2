@@ -19,7 +19,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from channel_fixtures import write_policy, write_scripted_acp
+from channel_fixtures import write_live_provider, write_policy, write_scripted_acp
 from channel_harness import Serve, fresh_dir, run_selftest
 from shell_harness import ROOT, write_evidence as evidence
 
@@ -166,10 +166,19 @@ def create_account(port: int, email: str) -> dict:
     return value
 
 
+def seed_provider(app_data: Path) -> None:
+    write_live_provider(app_data)
+    router_path = app_data / "router.json"
+    router = json.loads(router_path.read_text(encoding="utf-8"))
+    router["contract_version"] = "1.1.0"
+    router_path.write_text(json.dumps(router, indent=2) + "\n", encoding="utf-8")
+
+
 def create_daemon(root: Path, name: str, relay_port: int) -> tuple[Serve, Path, Path]:
     app_data = fresh_dir(f"hutch-s42-{name}")
     workspace = fresh_dir(f"hutch-s42-{name}-ws")
     write_policy(app_data, workspace)
+    seed_provider(app_data)
     source = write_scripted_acp(root / f"acp-{name}")
     relay = {
         "base_url": f"http://127.0.0.1:{relay_port}",

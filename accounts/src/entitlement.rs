@@ -32,6 +32,7 @@ pub struct Entitlement {
     pub price_label: String,
     pub status: String,
     pub trial_ends_at: Option<u64>,
+    pub student_verified_until: Option<u64>,
     pub current_period_end: Option<u64>,
     pub stopped_at: Option<u64>,
     pub stop_reason: Option<String>,
@@ -85,6 +86,7 @@ pub fn compute(account: &Account, now: u64) -> Entitlement {
         price_label: plans::price_label(account.plan.as_deref()),
         status: status.to_string(),
         trial_ends_at: account.trial_ends_at,
+        student_verified_until: account.student_verified_until,
         current_period_end: account.current_period_end,
         stopped_at,
         stop_reason: reason,
@@ -206,6 +208,19 @@ fn paid_state(account: &Account, now: u64) -> Option<State> {
     let plan_id = account.plan.as_deref()?;
     if plan_id == "supporter_monthly" {
         return None;
+    }
+    if plan_id == "student_monthly" {
+        let verified_until = account.student_verified_until.unwrap_or(0);
+        if now >= verified_until {
+            return Some((
+                false,
+                false,
+                false,
+                "student_verification_required",
+                Some(verified_until),
+                Some("student_verification_lapsed".to_string()),
+            ));
+        }
     }
     let period_end = account.current_period_end.unwrap_or(0);
     if account.status == "active" && now < period_end {

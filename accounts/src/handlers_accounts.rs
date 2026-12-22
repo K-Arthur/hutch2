@@ -35,6 +35,7 @@ fn account_route(service: &AccountService, request: &Request, parts: &[&str]) ->
     match (request.method.as_str(), parts[3..].join("/").as_str()) {
         ("GET", "entitlement") => respond(entitlement_view(service, request, account_id)),
         ("POST", "trial") => respond(trial(service, request, account_id)),
+        ("POST", "student/reverify") => respond(reverify_student(service, request, account_id)),
         ("POST", "checkout") => respond(checkout(service, request, account_id)),
         ("GET", "referral") => respond(referral_view(service, request, account_id)),
         ("POST", "referrals/redeem") => respond(redeem_referral(service, request, account_id)),
@@ -94,6 +95,30 @@ fn trial(service: &AccountService, request: &Request, account_id: &str) -> Resul
     let token = bearer(request)?;
     let entitlement = crate::handlers::start_trial(service, account_id, &token)?;
     Ok(serde_json::json!({"entitlement": entitlement}))
+}
+
+fn reverify_student(
+    service: &AccountService,
+    request: &Request,
+    account_id: &str,
+) -> Result<Value, ApiError> {
+    let token = bearer(request)?;
+    let now = service.now();
+    service.store.with(|data| {
+        let account = authenticate_by_id_mut(data, account_id, &token)
+            .ok_or_else(|| ApiError::unauthorized("the account or token is wrong"))?;
+        if account.plan.as_deref() != Some("student_monthly") {
+            return Err(ApiError::conflict(
+                "not_a_student_plan",
+                "Annual student re-verification applies only to the student relay plan.",
+            ));
+        }
+        account.student_verified_at = Some(now);
+        account.student_verified_until = Some(now + 365 * 86_400);
+        account.updated_at = now;
+        let entitlement = entitlement::compute(account, now);
+        Ok(serde_json::json!({"entitlement": entitlement}))
+    })
 }
 
 fn checkout(

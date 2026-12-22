@@ -167,8 +167,18 @@ impl AccountStore {
     }
 
     pub fn save_entitlement(&self, entitlement: Entitlement) -> Result<(), AccountError> {
-        let link = self.current_link()?;
-        self.save(link, Some(entitlement))
+        let mut link = self.current_link()?.ok_or(AccountError::NotLinked)?;
+        link.updated_at = super::now_unix();
+        self.save(Some(link), Some(entitlement))
+    }
+
+    pub fn cached_with_age(&self) -> Result<Option<(Entitlement, u64)>, AccountError> {
+        self.load_error()?;
+        let state = self.lock()?;
+        match (&state.link, &state.entitlement) {
+            (Some(link), Some(entitlement)) => Ok(Some((entitlement.clone(), link.updated_at))),
+            _ => Ok(None),
+        }
     }
 
     pub fn clear(&self) -> Result<(), AccountError> {
@@ -225,6 +235,7 @@ pub fn unlinked_entitlement() -> Entitlement {
         price_label: "Free on your home network".to_string(),
         status: "unlinked".to_string(),
         trial_ends_at: None,
+        student_verified_until: None,
         current_period_end: None,
         stopped_at: None,
         stop_reason: Some("no_account".to_string()),

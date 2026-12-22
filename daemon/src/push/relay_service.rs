@@ -113,12 +113,17 @@ impl PushService {
         subscription: &RelaySubscription,
         notice: &ApprovalNotice,
     ) -> Result<(), String> {
-        let entitlement = self
+        let (entitlement, checked_at) = self
             .inner
             .account
-            .cached()
+            .cached_with_age()
             .map_err(|error| error.to_string())?
             .ok_or_else(|| "Relay and Sync is stopped; no relay push was sent".to_string())?;
+        if crate::account::now_unix().saturating_sub(checked_at)
+            > crate::account::MAX_CACHED_AGE_SECONDS
+        {
+            return Err("the relay entitlement cache is stale; no relay push was sent".to_string());
+        }
         if !entitlement.relay_enabled {
             return Err("Relay and Sync is stopped; no relay push was sent".to_string());
         }

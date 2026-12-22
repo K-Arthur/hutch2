@@ -10,6 +10,7 @@ use crate::supervisor::paths;
 use super::crypto;
 use super::model::Entitlement;
 use super::store::{AccountError, AccountStore};
+use super::sync_filter;
 use super::{Link, client};
 
 const MAX_FILES: usize = 1024;
@@ -108,7 +109,8 @@ fn collect_directory(
         if *total > MAX_BUNDLE_BYTES {
             return Err("the sync bundle exceeds its size cap".to_string());
         }
-        files.push((relative, crypto::encode_hex(&bytes)));
+        let filtered = sync_filter::sanitize_file(&relative, &bytes);
+        files.push((relative, crypto::encode_hex(&filtered)));
     }
     Ok(())
 }
@@ -123,7 +125,8 @@ fn read_entry(app_data: &Path, relative: &str) -> Result<Option<(String, String)
     if bytes.len() > MAX_FILE_BYTES {
         return Ok(None);
     }
-    Ok(Some((relative.to_string(), crypto::encode_hex(&bytes))))
+    let filtered = sync_filter::sanitize_file(relative, &bytes);
+    Ok(Some((relative.to_string(), crypto::encode_hex(&filtered))))
 }
 
 fn transcript_index(app_data: &Path) -> Result<Vec<Json>, String> {

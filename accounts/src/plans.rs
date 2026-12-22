@@ -60,7 +60,7 @@ pub fn plans() -> Vec<Plan> {
             interval: "month",
             relay: true,
             sync: true,
-            details: "Student relay at $4.99 a month.",
+            details: "Student relay at $4.99 a month, with annual re-verification.",
         },
         Plan {
             id: "founder_lifetime",

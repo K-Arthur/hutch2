@@ -160,6 +160,10 @@ fn complete_checkout(
     if plan.id == "founder_lifetime" {
         return complete_founder_checkout(account, data, object, now);
     }
+    if plan.id == "student_monthly" {
+        account.student_verified_at = Some(now);
+        account.student_verified_until = Some(now + 365 * 86_400);
+    }
     if plan.id == "supporter_monthly" {
         let amount = object
             .get("amount_total")
