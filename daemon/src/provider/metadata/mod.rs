@@ -109,7 +109,9 @@ pub fn resolve_secret(
     if provider.auth.method == AuthMethod::None {
         return Ok(None);
     }
-    credentials.resolve(&provider.auth.credential_ref).map(Some)
+    credentials
+        .provider_key_resolve(&provider.auth.credential_ref)
+        .map(Some)
 }
 
 pub(crate) fn auth_headers(provider: &ProviderInfo, secret: Option<&str>) -> Vec<(String, String)> {

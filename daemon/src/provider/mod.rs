@@ -36,7 +36,10 @@ mod validate_router;
 mod validate_v14;
 pub mod zeroclaw;
 
-pub use credentials::{CredentialStore, SystemCredentials};
+pub use credentials::{
+    CredentialStore, SecretAction, SecretReply, SecretRequest, SystemCredentials,
+    allowlist_operations,
+};
 pub use decision::decision_json;
 pub use encode::{bot_key_json, provider_record_to_json};
 pub use execute::{

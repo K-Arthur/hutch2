@@ -19,7 +19,7 @@ use crate::support::{TestDir, config};
 use crate::transport::FakeTransport;
 
 pub const TOKEN: &str = "push-proof-token-0123456789";
-pub const CREDENTIAL_REF: &str = "keychain:test/fcm";
+pub const CREDENTIAL_REF: &str = "keychain:hutch/fcm";
 const TOKEN_URI: &str = "https://oauth2.googleapis.com/token";
 
 pub const APPROVAL_SCRIPT: &str = r#"#!/usr/bin/env python3

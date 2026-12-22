@@ -233,7 +233,7 @@ impl Router {
         if let Some(key) = provider.bot_key(bot_id) {
             return self
                 .credentials
-                .resolve(&key.key_ref)
+                .provider_key_resolve(&key.key_ref)
                 .map(Some)
                 .map_err(RouterError::new);
         }

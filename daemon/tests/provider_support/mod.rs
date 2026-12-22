@@ -9,7 +9,8 @@ use hutch_daemon::json::{self, Json};
 mod mock;
 use hutch_daemon::provider::types::*;
 use hutch_daemon::provider::{
-    CredentialStore, Router, RunRequest, SystemHttp, write_provider_record, write_router_config,
+    CredentialStore, Router, RunRequest, SecretAction, SecretReply, SecretRequest, SystemHttp,
+    write_provider_record, write_router_config,
 };
 use hutch_daemon::store::Store;
 use hutch_daemon::supervisor::paths;
@@ -80,27 +81,25 @@ impl MemoryCredentials {
 }
 
 impl CredentialStore for MemoryCredentials {
-    fn resolve(&self, reference: &str) -> Result<String, String> {
-        self.values
-            .lock()
-            .expect("credentials")
-            .get(reference)
-            .cloned()
-            .ok_or_else(|| format!("credential {reference} is not in memory"))
-    }
-
-    fn store(&self, reference: &str, secret: &str) -> Result<(), String> {
-        self.insert(reference, secret);
-        Ok(())
-    }
-
-    fn remove(&self, reference: &str) -> Result<bool, String> {
-        Ok(self
-            .values
-            .lock()
-            .expect("credentials")
-            .remove(reference)
-            .is_some())
+    fn execute(&self, request: SecretRequest) -> Result<SecretReply, String> {
+        let mut values = self.values.lock().expect("credentials");
+        let reference = request.reference();
+        match request.action() {
+            SecretAction::Resolve => values
+                .get(reference)
+                .cloned()
+                .map(SecretReply::Value)
+                .ok_or_else(|| format!("credential {reference} is not in memory")),
+            SecretAction::Store => {
+                let secret = request
+                    .secret()
+                    .ok_or_else(|| "store request has no secret".to_string())?;
+                values.insert(reference.to_string(), secret.to_string());
+                Ok(SecretReply::Stored)
+            }
+            SecretAction::Remove => Ok(SecretReply::Removed(values.remove(reference).is_some())),
+            SecretAction::Present => Ok(SecretReply::Present(values.contains_key(reference))),
+        }
     }
 }
 

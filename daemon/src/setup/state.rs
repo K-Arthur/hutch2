@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use crate::bots;
 use crate::bots::config::MAIN_BOT_ID;
 use crate::json::{self, Json};
-use crate::provider::credentials::keychain_present;
+use crate::provider::SystemCredentials;
+use crate::provider::credentials::CredentialStore;
 use crate::provider::types::AuthMethod;
 use crate::provider::{load_provider_file, load_router_config, provider_path, router_path};
 use crate::supervisor::paths;
@@ -130,7 +131,9 @@ fn provider_view(app_data: &Path, marker: &Json) -> Result<Json, SetupError> {
         if record.provider.auth.method == AuthMethod::None || local {
             true
         } else {
-            keychain_present(&record.provider.auth.credential_ref)
+            SystemCredentials
+                .provider_key_present(&record.provider.auth.credential_ref)
+                .unwrap_or(false)
         }
     });
     let declared = match (&record, &model_id) {

@@ -341,7 +341,7 @@ fn bot_run_uses_its_key_and_secrets_never_reach_files() {
     assert_eq!(chats[0].header("authorization"), Some("Bearer sk-or-bot-a"));
     assert_eq!(
         credentials
-            .resolve("keychain:hutch/openrouter/bot-a")
+            .provider_key_resolve("keychain:hutch/openrouter/bot-a")
             .expect("stored"),
         "sk-or-bot-a"
     );

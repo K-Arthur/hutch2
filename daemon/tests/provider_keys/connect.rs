@@ -47,7 +47,10 @@ fn xai_connects_with_the_newest_priced_tool_model_and_rate_sheet_prices() {
     assert_eq!(outcome.model.as_deref(), Some("grok-new"));
     assert!(outcome.test_run.is_some());
     assert_eq!(
-        connected.credentials.resolve("keychain:hutch/xai").ok(),
+        connected
+            .credentials
+            .provider_key_resolve("keychain:hutch/xai")
+            .ok(),
         Some(key.to_string())
     );
     let model = model_record(&connected.dir.app_data(), "xai");

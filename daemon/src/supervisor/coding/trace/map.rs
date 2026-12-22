@@ -318,16 +318,23 @@ impl TraceRecorder {
             &outcome.occurred_at,
             summary,
         );
-        self.queue.insert(
-            outcome.trace_seq,
-            Entry::Event {
-                event_type: EventType::RunEnded,
-                payload,
-                occurred_at: outcome.occurred_at.clone(),
-                direction: Direction::In,
-            },
-        );
-        self.flush();
+        let ended = Entry::Event {
+            event_type: EventType::RunEnded,
+            payload,
+            occurred_at: outcome.occurred_at.clone(),
+            direction: Direction::In,
+        };
+        // The run's terminal record must land after every trace line it
+        // accounts for, including gate follow-up prompts that arrived after
+        // the initial prompt response and share its queue order.
+        let pending: Vec<(u64, Entry)> = std::mem::take(&mut self.queue).into_iter().collect();
+        for (seq, entry) in pending {
+            if seq != outcome.trace_seq {
+                self.emit_entry(seq, entry);
+            }
+        }
+        self.emit_entry(outcome.trace_seq, ended);
+        self.emit_cursor = self.seq + 1;
     }
 
     pub fn resolve_open_proposals(&mut self) {
