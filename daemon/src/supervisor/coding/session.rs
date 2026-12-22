@@ -172,6 +172,7 @@ fn open_session(
             turn: 1,
         },
         &payload.dirs.trace_path,
+        context.policy.scrubber(),
     )?;
     let mut trace = trace;
     let mut next_id = 0u64;

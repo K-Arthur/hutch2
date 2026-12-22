@@ -212,7 +212,7 @@ impl WebSearchHost {
         input: &WebSearchInput,
         report: &response::SearchReport,
     ) -> Result<(), String> {
-        let raw = Json::object(vec![
+        let raw = self.gate.scrubber().scrub_json(&Json::object(vec![
             ("tool", Json::string(TOOL_NAME)),
             ("server_tool", Json::string(SERVER_TOOL)),
             ("skill_id", Json::string(skill_id)),
@@ -231,7 +231,7 @@ impl WebSearchHost {
             ("search_cost_usd", Json::from(report.search_cost_usd)),
             ("pricing_available", Json::from(report.pricing_available)),
             ("zdr_notice", Json::string(ZDR_NOTICE)),
-        ]);
+        ]));
         self.store
             .append_unmapped(
                 run_id,

@@ -69,6 +69,7 @@ pub struct TraceRecorder {
     pub(super) store: Arc<Store>,
     pub(super) metadata: TraceMetadata,
     trace_file: File,
+    scrubber: Arc<crate::scrub::SecretScrubber>,
     pub(super) seq: u64,
     emit_cursor: u64,
     pub(super) started: bool,
@@ -84,6 +85,7 @@ impl TraceRecorder {
         store: Arc<Store>,
         metadata: TraceMetadata,
         trace_path: &Path,
+        scrubber: Arc<crate::scrub::SecretScrubber>,
     ) -> Result<Self, CodingError> {
         let trace_file = std::fs::OpenOptions::new()
             .create(true)
@@ -99,6 +101,7 @@ impl TraceRecorder {
             store,
             metadata,
             trace_file,
+            scrubber,
             seq: 0,
             emit_cursor: 1,
             started: false,

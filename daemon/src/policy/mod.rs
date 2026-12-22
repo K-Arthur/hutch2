@@ -3,6 +3,7 @@
 //! approvals in the append-only store, and own standing rules.
 
 pub mod bridge;
+pub mod carve_out;
 pub mod config;
 mod decide;
 mod evaluate;
@@ -27,6 +28,7 @@ use std::time::Duration;
 use hutch_policy::is_expired;
 
 use crate::provider::{CredentialStore, HttpTransport, Router, SystemCredentials, SystemHttp};
+use crate::scrub::SecretScrubber;
 use crate::store::Store;
 use crate::time::unix_millis;
 
@@ -46,6 +48,7 @@ pub struct PolicyGate {
     rules: RuleStore,
     private: Arc<crate::private::PrivateRuns>,
     checker: Router,
+    scrub: Arc<SecretScrubber>,
     counter: AtomicU64,
     park_hook: Mutex<Option<proof::ParkHook>>,
 }
@@ -123,6 +126,7 @@ impl PolicyGate {
     ) -> Result<Self, String> {
         let files = snapshot::PolicySnapshot::load(app_data);
         let rules = RuleStore::open(Arc::clone(&store))?;
+        let scrub = Arc::new(SecretScrubber::new(app_data, Arc::clone(&credentials)));
         let checker = Router::with_policy(
             app_data.to_path_buf(),
             Arc::clone(&store),
@@ -138,6 +142,7 @@ impl PolicyGate {
             rules,
             private,
             checker,
+            scrub,
             counter: AtomicU64::new(1),
             park_hook: Mutex::new(None),
         };
@@ -166,6 +171,16 @@ impl PolicyGate {
 
     pub fn rules(&self) -> &RuleStore {
         &self.rules
+    }
+
+    /// The shared post-execution secret scrubber for this daemon's gate.
+    pub fn scrubber(&self) -> Arc<SecretScrubber> {
+        Arc::clone(&self.scrub)
+    }
+
+    /// Whether `run_id` names a live private run in this gate's registry.
+    pub fn is_private_run(&self, run_id: &str) -> bool {
+        self.private.is_private(run_id) || carve_out::is_private_run_id(run_id)
     }
 
     pub fn approvals(&self, state: Option<ApprovalState>) -> Result<Vec<Approval>, String> {

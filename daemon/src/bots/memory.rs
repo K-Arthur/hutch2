@@ -126,6 +126,9 @@ pub fn apply_for_run(
     new_content: &str,
     approval_id: Option<&str>,
 ) -> Result<MemoryWrite, String> {
+    if crate::policy::carve_out::is_private_run_id(run_id) {
+        return Err("a private run cannot write memory; nothing was saved".to_string());
+    }
     let detail = store
         .run(run_id)
         .map_err(|error| error.to_string())?

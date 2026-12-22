@@ -13,6 +13,10 @@ impl Supervisor {
         Arc::clone(&self.shared.store)
     }
 
+    pub fn scrubber(&self) -> Arc<crate::scrub::SecretScrubber> {
+        self.shared.policy.scrubber()
+    }
+
     pub fn app_data(&self) -> std::path::PathBuf {
         self.shared.config.app_data.clone()
     }

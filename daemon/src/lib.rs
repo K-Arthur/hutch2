@@ -10,6 +10,7 @@ pub mod proposals;
 pub mod provider;
 pub mod push;
 pub mod scheduler;
+pub mod scrub;
 pub mod setup;
 pub mod sha256;
 pub mod skills;
