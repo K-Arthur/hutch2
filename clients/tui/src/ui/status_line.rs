@@ -39,7 +39,7 @@ pub fn push_center_status(center: &mut Line, app: &App, run_id: Option<&str>) {
         );
         return;
     }
-    let pending_qs = crate::work::question::pending_questions(&app.records);
+    let pending_qs = app.pending_questions();
     if let Some(first_q) = pending_qs.first() {
         push_span(
             center,

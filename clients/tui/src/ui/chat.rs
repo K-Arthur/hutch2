@@ -11,7 +11,7 @@ use crate::ui::handoff;
 use crate::ui::mention;
 use crate::ui::session_tabs;
 use crate::ui::sidebar::render_sidebar;
-use crate::ui::transcript::render_transcript;
+use crate::ui::transcript::render_transcript_with_meta;
 
 pub struct ChatGeometry {
     pub compact: bool,
@@ -159,18 +159,21 @@ fn render_main(buffer: &mut CellBuffer, app: &App, geometry: &ChatGeometry, heig
     }
     let transcript_h = geometry.indicator_y.saturating_sub(y);
     if geometry.content_w > 0 && transcript_h > 0 {
-        let items = app.timeline();
         let compact_density = app.compact_density();
-        render_transcript(
-            buffer,
-            app,
-            &items,
-            compact_density,
-            geometry.content_x,
-            y,
-            geometry.content_w,
-            transcript_h,
-        );
+        app.with_timeline_meta(|items, last_tool, transcribed_cost| {
+            render_transcript_with_meta(
+                buffer,
+                app,
+                items,
+                compact_density,
+                geometry.content_x,
+                y,
+                geometry.content_w,
+                transcript_h,
+                last_tool,
+                transcribed_cost,
+            );
+        });
     }
     render_bottom_panels(buffer, app, geometry, height);
 }

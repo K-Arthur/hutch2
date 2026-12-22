@@ -87,8 +87,7 @@ impl App {
             self.notice = Some(format!("Performance mode: {}", on_off(on)));
         }
         if on {
-            self.deferred_stream.clear();
-            self.deferred_stream_since = None;
+            self.flush_deferred_stream();
         }
         self.dirty = true;
     }
@@ -161,8 +160,7 @@ impl App {
     pub fn next_redraw_deadline_ms(&self) -> Option<u64> {
         let now = self.motion_time_ms;
         let mut deadlines: Vec<u64> = Vec::new();
-        if self.performance_mode
-            && !self.deferred_stream.is_empty()
+        if !self.deferred_stream.is_empty()
             && let Some(since) = self.deferred_stream_since
         {
             deadlines.push(since.saturating_add(PERF_STREAM_CHUNK_MS).max(now));

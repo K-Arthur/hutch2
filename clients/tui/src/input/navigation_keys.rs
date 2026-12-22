@@ -175,8 +175,7 @@ impl App {
     }
 
     pub(super) fn key_history(&mut self, key: KeyEvent) {
-        let chats = self.history_chats();
-        let count = chats.len();
+        let count = crate::ui::history::history_chat_count(self);
         let current = self.work.history_selected.min(count.saturating_sub(1));
         if let Some(next) = nav_filter_index(
             key.code,
@@ -197,9 +196,8 @@ impl App {
                 }
             }
             KeyCode::Enter => {
-                if let Some(chat) = chats.get(current) {
-                    let chat_id = chat.id.clone();
-                    self.open_chat(&chat_id);
+                if let Some(chat) = crate::ui::history::history_chat_at(self, current) {
+                    self.open_chat(&chat.id);
                 }
             }
             KeyCode::Backspace => {

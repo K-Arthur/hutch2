@@ -15,8 +15,13 @@ impl App {
         self.dispatch(event);
         if self.screen == Screen::Chat {
             self.mark_active_tab_seen();
-            let items = self.timeline();
-            crate::input::stream_nav::update_new_below(self, &items);
+            if self.stream_focus.is_some() {
+                let count = self
+                    .with_timeline(|items| crate::input::stream_nav::new_below_count(self, items));
+                self.work.t6.stream_new_below = count;
+            } else {
+                self.work.t6.stream_new_below = 0;
+            }
         }
         self.maybe_send_queued();
         self.dirty = true;
@@ -177,6 +182,7 @@ impl App {
     fn apply_detail(&mut self, detail: RunDetail) {
         let run_id = detail.run.id.clone();
         self.work.details.insert(run_id.clone(), detail.clone());
+        self.details_rev = self.details_rev.wrapping_add(1);
         self.work.detail_errors.remove(&run_id);
         if let Some(current) = &self.current_run
             && current.id != detail.run.id
@@ -203,22 +209,16 @@ impl App {
         {
             return;
         }
-        let Some(seq) = value.get("run_seq").and_then(Value::as_u64) else {
-            return;
-        };
-        if self
-            .records
-            .iter()
-            .any(|record| record_seq(record) == Some(seq))
-        {
+        if value.get("run_seq").and_then(Value::as_u64).is_none() {
             return;
         }
         let record_type = value
             .get("type")
             .and_then(Value::as_str)
             .map(str::to_string);
-        self.records.push(value.clone());
-        sort_records(&mut self.records);
+        if !crate::record_order::insert_unique_record(&mut self.records, value.clone()) {
+            return;
+        }
         if record_type.as_deref() == Some("run.ended") {
             let state = ended_state(value);
             if let Some(run) = &mut self.current_run {
@@ -300,14 +300,6 @@ impl App {
         }
     }
 }
-fn record_seq(record: &Value) -> Option<u64> {
-    record.get("run_seq").and_then(Value::as_u64)
-}
-
-fn sort_records(records: &mut [Value]) {
-    records.sort_by_key(|record| record_seq(record).unwrap_or(0));
-}
-
 fn ended_state(record: &Value) -> &'static str {
     let payload = record.get("payload");
     let stop_reason = payload

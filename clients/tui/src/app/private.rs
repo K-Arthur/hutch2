@@ -1,7 +1,7 @@
 use crate::app::{App, Focus, Overlay, Screen};
 use crate::events::WorkerCommand;
 use crate::model::{Problem, RunDetail, RunSummary};
-use crate::transcript::{Item, ItemKind, build_timeline};
+use crate::transcript::{Item, ItemKind};
 use crate::work::approval::ApprovalView;
 use crate::work::private::{PRIVATE_FRAME_LABEL, PrivateModelView};
 
@@ -67,6 +67,7 @@ impl App {
             .retain(|approval| !run_ids.iter().any(|run_id| run_id == &approval.run_id));
         for run_id in &run_ids {
             self.work.details.remove(run_id);
+            self.details_rev = self.details_rev.wrapping_add(1);
             self.work.detail_errors.remove(run_id);
         }
         for id in ids {
@@ -194,6 +195,7 @@ impl App {
             Ok(detail) => {
                 self.private.apply_detail(detail.clone());
                 self.work.details.insert(run_id.clone(), detail);
+                self.details_rev = self.details_rev.wrapping_add(1);
                 self.work.detail_errors.remove(&run_id);
                 self.refresh_spend_store_records();
             }
@@ -228,23 +230,25 @@ impl App {
         if self.focus != Focus::Stream {
             return None;
         }
-        let items = self.private_timeline();
-        let index = self
-            .private
-            .stream_focus
-            .unwrap_or(items.len().saturating_sub(1));
-        match &items.get(index)?.kind {
-            ItemKind::Approval(id) => Some(id.clone()),
-            _ => None,
-        }
+        self.with_private_timeline(|items| {
+            let index = self
+                .private
+                .stream_focus
+                .unwrap_or(items.len().saturating_sub(1));
+            match items.get(index).map(|item| &item.kind) {
+                Some(ItemKind::Approval(id)) => Some(id.clone()),
+                _ => None,
+            }
+        })
     }
 
     fn refocus_private_approval(&mut self, id: &str) {
-        let items = self.private_timeline();
-        if let Some(index) = items
-            .iter()
-            .position(|item| matches!(&item.kind, ItemKind::Approval(found) if found == id))
-        {
+        let index = self.with_private_timeline(|items| {
+            items
+                .iter()
+                .position(|item| matches!(&item.kind, ItemKind::Approval(found) if found == id))
+        });
+        if let Some(index) = index {
             self.focus = Focus::Stream;
             self.private.stream_focus = Some(index);
         }
@@ -319,29 +323,10 @@ impl App {
     }
 
     pub fn private_timeline(&self) -> Vec<Item> {
-        if self.private.run.is_none() && self.private.prompt.is_empty() {
-            return Vec::new();
-        }
-        let state = self.private.state();
-        let pending = self
-            .private
-            .run
-            .as_ref()
-            .and_then(|run| run.pending_approval_id.as_deref());
-        let created_at = self
-            .private
-            .run
-            .as_ref()
-            .map(|run| run.created_at.as_str())
-            .unwrap_or("");
-        let mut items = build_timeline(
-            &self.private.prompt,
-            &self.private.records,
-            &[],
-            state,
-            pending,
-            created_at,
-        );
+        self.with_private_timeline(|items| items.to_vec())
+    }
+
+    pub(crate) fn augment_private_timeline(&self, items: &mut Vec<Item>) {
         let mut existing: std::collections::HashSet<String> = items
             .iter()
             .filter_map(|item| match &item.kind {
@@ -358,14 +343,14 @@ impl App {
                 time: Some(approval.requested_short()),
             });
         }
-        items
     }
 
     pub fn focus_private_approval(&mut self, approval_id: &str) -> bool {
-        let items = self.private_timeline();
-        let found = items.iter().position(|item| match &item.kind {
-            ItemKind::Approval(id) => id == approval_id,
-            _ => false,
+        let found = self.with_private_timeline(|items| {
+            items.iter().position(|item| match &item.kind {
+                ItemKind::Approval(id) => id == approval_id,
+                _ => false,
+            })
         });
         if let Some(index) = found {
             self.focus = Focus::Stream;

@@ -238,6 +238,7 @@ impl App {
             Err(problem) => {
                 let text = problem.text();
                 self.work.details.remove(&run_id);
+                self.details_rev = self.details_rev.wrapping_add(1);
                 self.work.detail_errors.insert(run_id.clone(), text.clone());
                 self.refresh_spend_snapshot();
                 if self.screen == Screen::RunDetail
@@ -260,6 +261,7 @@ impl App {
                 Ok(detail) => self.store_detail_snapshot(detail),
                 Err(problem) => {
                     self.work.details.remove(&run_id);
+                    self.details_rev = self.details_rev.wrapping_add(1);
                     self.work.detail_errors.insert(run_id, problem.text());
                 }
             }
@@ -282,6 +284,7 @@ impl App {
             return;
         }
         self.work.details.insert(run_id.clone(), detail.clone());
+        self.details_rev = self.details_rev.wrapping_add(1);
         self.work.detail_errors.remove(&run_id);
         if self
             .current_run
@@ -330,29 +333,14 @@ impl App {
     }
 
     pub fn merge_current_detail(&mut self, detail: RunDetail) {
-        let mut merged = self.records.clone();
+        let mut records = std::mem::take(&mut self.records);
         for record in detail.events.iter().chain(detail.unmapped.iter()) {
-            let Some(seq) = record.get("run_seq").and_then(|value| value.as_u64()) else {
-                continue;
-            };
-            if let Some(existing) = merged
-                .iter_mut()
-                .find(|item| item.get("run_seq").and_then(|value| value.as_u64()) == Some(seq))
-            {
-                *existing = record.clone();
-            } else {
-                merged.push(record.clone());
-            }
+            crate::record_order::upsert_record(&mut records, record.clone());
         }
-        merged.sort_by_key(|record| {
-            record
-                .get("run_seq")
-                .and_then(|value| value.as_u64())
-                .unwrap_or(0)
-        });
         self.current_run = Some(detail.run.clone());
         self.chat_prompt = detail.run.prompt.clone();
-        self.records = merged;
+        self.records = records;
+        self.records_rev = self.records_rev.wrapping_add(1);
         self.tool_calls = detail.tool_calls.clone();
         self.detail = Some(detail);
     }

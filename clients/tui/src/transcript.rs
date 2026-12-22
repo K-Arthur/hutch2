@@ -4,6 +4,10 @@ use crate::model::ToolCallJoin;
 use crate::work::question::{AnsweredQuestion, QuestionCard};
 
 mod build;
+mod cost;
+
+pub(crate) use build::Builder as TimelineBuilder;
+pub(crate) use cost::CostSummary;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToolState {

@@ -1,5 +1,3 @@
-use serde_json::Value;
-
 use crate::app::App;
 use crate::cell::{Line, Style, push_span};
 use crate::glyphs::{action_for, run_glyph};
@@ -117,7 +115,7 @@ fn build_group_line(
     push_classes(&mut line, app, view, members, with_words);
     push_span(
         &mut line,
-        format!(" · {}", run_cost_label(view.run, view.records)),
+        format!(" · {}", run_cost_label(view.run, view.transcribed_cost)),
         Style::new().fg(Role::Secondary),
     );
     push_span(
@@ -184,43 +182,19 @@ fn push_classes(
     }
 }
 
-pub(super) fn run_cost_label(run: Option<&crate::model::RunSummary>, records: &[Value]) -> String {
+pub(super) fn run_cost_label(
+    run: Option<&crate::model::RunSummary>,
+    transcribed_cost: Option<f64>,
+) -> String {
     if let Some(run) = run
         && run.cost.known
         && let Some(amount) = run.cost.amount_usd
     {
         return format!("run ${amount:.4}");
     }
-    let mut total = 0.0;
-    let mut saw = false;
-    for record in records {
-        if record.get("type").and_then(Value::as_str) != Some("budget.tick") {
-            continue;
-        }
-        let Some(cost) = record.pointer("/payload/cost") else {
-            continue;
-        };
-        saw = true;
-        let priced = cost
-            .get("pricing_available")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        let unpriced = cost
-            .get("unpriced_tokens")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
-        if !priced || unpriced > 0 {
-            return "run cost unknown".to_string();
-        }
-        let Some(amount) = cost.get("computed_usd").and_then(Value::as_f64) else {
-            return "run cost unknown".to_string();
-        };
-        total += amount;
-    }
-    if saw {
-        format!("run ${total:.4}")
-    } else {
-        "run cost unknown".to_string()
+    match transcribed_cost {
+        Some(total) => format!("run ${total:.4}"),
+        None => "run cost unknown".to_string(),
     }
 }
 

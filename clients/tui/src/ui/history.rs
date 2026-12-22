@@ -1,4 +1,3 @@
-use crate::api;
 use crate::app::App;
 use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span};
 use crate::theme::Role;
@@ -6,14 +5,14 @@ use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::status::{chat_presence, presence_glyph_for};
 use crate::work::chats::Chat;
-use crate::work::time::{format_rfc3339, now_secs, parse_rfc3339_secs, short_date, short_time};
+use crate::work::time::{parse_rfc3339_secs, short_date, short_time};
+
+mod cache;
+
+use cache::{ChatMeta, Row, build_rows_from, today_start_secs};
+pub(crate) use cache::{HistoryCache, cached_history_chats, history_chat_at, history_chat_count};
 
 const HINTS: [(&str, &str); 3] = [("j/k", "move"), ("enter", "resume"), ("esc", "back")];
-
-enum Row {
-    Heading(String),
-    Chat(usize),
-}
 
 pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     let frame = screen_frame(buffer, app, width, height);
@@ -23,20 +22,29 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     let content_bottom = reserve_footer(buffer, app, &frame, &HINTS, false);
     let inner_x = frame.x + 2;
     let inner_w = frame.width.saturating_sub(4);
-    let chats = app.history_chats();
+    cache::ensure(app);
+    let cache = app.history_cache.borrow();
+    let chats = &cache.chats;
     let total = chats.len();
-    let (start, end, selected, page) = if app.performance_mode && total > 0 {
-        const PAGE: usize = 10;
-        let selected = app.work.history_selected.min(total - 1);
-        let page = selected / PAGE;
-        let start = page * PAGE;
-        let end = (start + PAGE).min(total);
-        let pages = total.div_ceil(PAGE);
-        (start, end, selected - start, Some((page + 1, pages)))
-    } else {
-        (0, total, app.work.history_selected, None)
-    };
+    let (start, end, selected, page) = page_bounds(app, total);
     let page_chats = &chats[start..end];
+    let page_metas = &cache.metas[start..end];
+    let page_rows;
+    let (rows, metas, selected_row): (&[Row], &[ChatMeta], usize) = if page.is_some() {
+        page_rows = build_rows_from(page_metas, today_start_secs());
+        let row = page_rows
+            .iter()
+            .position(|row| matches!(row, Row::Chat(index) if *index == selected))
+            .unwrap_or(0);
+        (&page_rows, page_metas, row)
+    } else {
+        let row = if total == 0 {
+            0
+        } else {
+            cache.chat_row[selected.min(total - 1)]
+        };
+        (&cache.rows, &cache.metas, row)
+    };
     let header_h = draw_header(buffer, app, total, page, inner_x, frame.y, inner_w);
     let mut y = frame.y + header_h + 1;
     if y >= content_bottom || inner_w < 20 {
@@ -51,12 +59,32 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         buffer,
         app,
         page_chats,
+        rows,
+        metas,
         selected,
+        selected_row,
         inner_x,
         y,
         inner_w,
         content_bottom - y,
     );
+}
+
+fn page_bounds(app: &App, total: usize) -> (usize, usize, usize, Option<(usize, usize)>) {
+    if !app.performance_mode || total == 0 {
+        return (0, total, app.work.history_selected, None);
+    }
+    const PAGE: usize = 10;
+    let selected = app.work.history_selected.min(total - 1);
+    let page = selected / PAGE;
+    let start = page * PAGE;
+    let end = (start + PAGE).min(total);
+    (
+        start,
+        end,
+        selected - start,
+        Some((page + 1, total.div_ceil(PAGE))),
+    )
 }
 
 fn draw_header(
@@ -154,7 +182,10 @@ fn draw_list(
     buffer: &mut CellBuffer,
     app: &App,
     chats: &[Chat],
+    rows: &[Row],
+    metas: &[ChatMeta],
     selected: usize,
+    selected_row: usize,
     x: usize,
     y: usize,
     width: usize,
@@ -185,13 +216,14 @@ fn draw_list(
         draw_line(buffer, inner_x, y + 1, &fit_line(&line, inner_w), inner_w);
         return;
     }
-    let rows = build_rows(app, chats, today_start_secs());
     let selected = selected.min(chats.len().saturating_sub(1));
     draw_history_rows(
         buffer,
         app,
         chats,
-        &rows,
+        rows,
+        metas,
+        selected_row,
         inner_x,
         y + 1,
         inner_w,
@@ -206,16 +238,14 @@ fn draw_history_rows(
     app: &App,
     chats: &[Chat],
     rows: &[Row],
+    metas: &[ChatMeta],
+    selected_row: usize,
     x: usize,
     y: usize,
     width: usize,
     height: usize,
     selected: usize,
 ) {
-    let selected_row = rows
-        .iter()
-        .position(|row| matches!(row, Row::Chat(index) if *index == selected))
-        .unwrap_or(0);
     let start = if selected_row >= height {
         selected_row + 1 - height
     } else {
@@ -226,8 +256,8 @@ fn draw_history_rows(
         let line = match row {
             Row::Heading(label) => heading_line(label, width),
             Row::Chat(index) => {
-                if let Some(chat) = chats.get(*index) {
-                    chat_line(app, chat, *index == selected, width)
+                if let (Some(chat), Some(meta)) = (chats.get(*index), metas.get(*index)) {
+                    chat_line(app, chat, meta, *index == selected, width)
                 } else {
                     Line::new()
                 }
@@ -235,21 +265,6 @@ fn draw_history_rows(
         };
         draw_line(buffer, x, y + offset, &fit_line(&line, width), width);
     }
-}
-
-fn build_rows(app: &App, chats: &[Chat], today_start: i64) -> Vec<Row> {
-    let mut rows = Vec::new();
-    let mut last_label = String::new();
-    for (index, chat) in chats.iter().enumerate() {
-        let created = latest_time(app, chat);
-        let label = day_label(&created, today_start);
-        if label != last_label {
-            rows.push(Row::Heading(label.clone()));
-            last_label = label;
-        }
-        rows.push(Row::Chat(index));
-    }
-    rows
 }
 
 fn heading_line(label: &str, width: usize) -> Line {
@@ -262,7 +277,7 @@ fn heading_line(label: &str, width: usize) -> Line {
     fit_line(&line, width)
 }
 
-fn chat_line(app: &App, chat: &Chat, selected: bool, width: usize) -> Line {
+fn chat_line(app: &App, chat: &Chat, meta: &ChatMeta, selected: bool, width: usize) -> Line {
     let presence = chat_presence(app, chat);
     let glyph = presence_glyph_for(app, presence);
     let base = if selected {
@@ -270,7 +285,7 @@ fn chat_line(app: &App, chat: &Chat, selected: bool, width: usize) -> Line {
     } else {
         Style::new().fg(Role::Secondary).bg(Role::Panel)
     };
-    let created = latest_time(app, chat);
+    let created = meta.created_at.clone();
     let today_start = today_start_secs();
     let stamp = if parse_rfc3339_secs(&created).is_some_and(|secs| today_start - secs < 2 * 86_400)
     {
@@ -316,70 +331,9 @@ fn chat_line(app: &App, chat: &Chat, selected: bool, width: usize) -> Line {
             " · {} run{} · {}",
             chat.run_ids.len(),
             if chat.run_ids.len() == 1 { "" } else { "s" },
-            chat_cost_label(app, chat)
+            meta.cost_label
         ),
         base,
     );
     fit_line(&line, width)
-}
-
-fn chat_cost_label(app: &App, chat: &Chat) -> String {
-    if chat.run_ids.is_empty() {
-        return "cost unknown".to_string();
-    }
-    let mut total = 0.0;
-    for run_id in &chat.run_ids {
-        let Some(run) = app.runs.iter().find(|run| &run.id == run_id) else {
-            return "cost unknown".to_string();
-        };
-        if !run.cost.known {
-            return "cost unknown".to_string();
-        }
-        let Some(amount) = run.cost.amount_usd else {
-            return "cost unknown".to_string();
-        };
-        total += amount;
-    }
-    format_money(total)
-}
-
-fn format_money(amount: f64) -> String {
-    if amount == 0.0 {
-        "$0.000".to_string()
-    } else if amount < 1.0 {
-        format!("${amount:.3}")
-    } else {
-        format!("${amount:.2}")
-    }
-}
-
-fn latest_time(app: &App, chat: &Chat) -> String {
-    chat.run_ids
-        .iter()
-        .filter_map(|run_id| app.runs.iter().find(|run| &run.id == run_id))
-        .map(|run| run.created_at.clone())
-        .max()
-        .unwrap_or_default()
-}
-
-fn day_label(created_at: &str, today_start: i64) -> String {
-    let Some(secs) = parse_rfc3339_secs(created_at) else {
-        return "OLDER".to_string();
-    };
-    let today_index = today_start.div_euclid(86_400);
-    let created_index = secs.div_euclid(86_400);
-    let diff = today_index - created_index;
-    match diff {
-        d if d <= 0 => "TODAY".to_string(),
-        1 => "YESTERDAY".to_string(),
-        2..=7 => "LAST 7 DAYS".to_string(),
-        _ => "OLDER".to_string(),
-    }
-}
-
-fn today_start_secs() -> i64 {
-    let today = api::today_utc();
-    parse_rfc3339_secs(&format!("{today}T00:00:00Z"))
-        .or_else(|| parse_rfc3339_secs(&format_rfc3339(now_secs())))
-        .unwrap_or(0)
 }

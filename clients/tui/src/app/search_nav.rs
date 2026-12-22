@@ -23,28 +23,7 @@ impl App {
     }
 
     pub fn history_chats(&self) -> Vec<crate::work::chats::Chat> {
-        let needle = self.work.history_filter.trim().to_lowercase();
-        self.public_chats()
-            .into_iter()
-            .filter(|chat| {
-                if needle.is_empty() {
-                    return true;
-                }
-                let bot_name = self
-                    .bot_by_id(&chat.bot_id)
-                    .map(|bot| bot.name.clone())
-                    .unwrap_or_default();
-                let haystack = format!(
-                    "{} {} {} {}",
-                    bot_name,
-                    chat.title,
-                    crate::work::search::origin_label(&chat.origin),
-                    self.chat_state_text(chat)
-                )
-                .to_lowercase();
-                haystack.contains(&needle)
-            })
-            .collect()
+        crate::ui::history::cached_history_chats(self)
     }
 
     pub fn open_search(&mut self) {

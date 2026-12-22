@@ -140,17 +140,6 @@ impl PrivateSession {
     }
 
     pub fn push_stream_record(&mut self, record: Value) {
-        let seq = record.get("run_seq").and_then(Value::as_u64);
-        if let Some(seq) = seq
-            && self
-                .records
-                .iter()
-                .any(|item| item.get("run_seq").and_then(Value::as_u64) == Some(seq))
-        {
-            return;
-        }
-        self.records.push(record);
-        self.records
-            .sort_by_key(|item| item.get("run_seq").and_then(Value::as_u64).unwrap_or(0));
+        crate::record_order::insert_unique_record(&mut self.records, record);
     }
 }
