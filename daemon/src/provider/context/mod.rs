@@ -4,6 +4,7 @@
 mod input;
 mod layer_one;
 mod layer_two;
+mod prefix;
 mod prompt;
 
 use std::collections::BTreeMap;
@@ -12,7 +13,19 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::json::{self, Json};
 
+pub use prefix::PrefixDelta;
 pub use prompt::{CONDENSER_SYSTEM, build_condense_prompt};
+/// One raw input message's SHA-256 paired with the exact processed form sent
+/// to the provider. Once recorded for a run, later steps reuse the processed
+/// form when the raw message hash still matches, so earlier messages in the
+/// outbound request never change. Hashing keeps the remembered raw history to
+/// one digest per message instead of retaining whole tool outputs.
+#[derive(Clone, Debug)]
+pub struct FrozenEntry {
+    pub raw_sha256: String,
+    pub processed: Json,
+}
+pub type FrozenPrefix = Vec<FrozenEntry>;
 
 pub const DEFAULT_CONDENSE_THRESHOLD_FRACTION: f64 = 0.70;
 pub const MAX_TOOL_OUTPUT_BYTES: usize = 4096;
@@ -98,6 +111,8 @@ pub enum CondenseReply {
 struct RunContext {
     blocks: Vec<SummaryBlock>,
     blocked: Option<CondenseBlock>,
+    frozen: FrozenPrefix,
+    prefix: Option<prefix::PrefixSnapshot>,
 }
 
 #[derive(Default)]
@@ -119,12 +134,52 @@ impl ContextMemory {
 
     pub fn replace_blocks(&self, run_id: &str, blocks: Vec<SummaryBlock>) {
         let mut map = lock(&self.inner);
-        if blocks.is_empty() && map.get(run_id).is_none_or(|state| state.blocked.is_none()) {
+        if blocks.is_empty()
+            && map.get(run_id).is_none_or(|state| {
+                state.blocked.is_none() && state.frozen.is_empty() && state.prefix.is_none()
+            })
+        {
             map.remove(run_id);
             return;
         }
         let state = entry(&mut map, run_id);
         state.blocks = blocks;
+    }
+
+    pub fn frozen(&self, run_id: &str) -> FrozenPrefix {
+        lock(&self.inner)
+            .get(run_id)
+            .map(|state| state.frozen.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn replace_frozen(&self, run_id: &str, frozen: FrozenPrefix) {
+        let mut map = lock(&self.inner);
+        let state = entry(&mut map, run_id);
+        state.frozen = frozen;
+    }
+
+    pub fn check_prefix(
+        &self,
+        run_id: &str,
+        route: &str,
+        tools: Option<&Json>,
+        messages: &[Json],
+        condensed: bool,
+        context_limit_shrink: bool,
+    ) -> Option<PrefixDelta> {
+        let mut map = lock(&self.inner);
+        let state = entry(&mut map, run_id);
+        let (delta, snapshot) = prefix::compare(
+            state.prefix.as_ref(),
+            route,
+            tools,
+            messages,
+            condensed,
+            context_limit_shrink,
+        );
+        state.prefix = Some(snapshot);
+        delta
     }
 
     pub fn blocked(&self, run_id: &str) -> Option<CondenseBlock> {
@@ -180,6 +235,8 @@ pub struct HistoryOutcome {
     pub blocks: Vec<SummaryBlock>,
     pub fired: Option<FiredCondense>,
     pub blocked: Option<CondenseBlock>,
+    pub frozen: FrozenPrefix,
+    pub context_limit_shrink: bool,
     pub context_length: u32,
     pub fraction: f64,
     pub threshold_tokens: u64,
@@ -190,7 +247,8 @@ pub struct HistoryOutcome {
 #[allow(clippy::too_many_arguments)]
 pub fn process_history<F>(
     messages: &[Json],
-    blocks: &[SummaryBlock],
+    previous_blocks: &[SummaryBlock],
+    frozen: &[FrozenEntry],
     context_length: u32,
     fraction: f64,
     allow_condense: bool,
@@ -199,19 +257,42 @@ pub fn process_history<F>(
 where
     F: FnMut(&CondenseInput) -> CondenseReply,
 {
-    let layer = layer_one::process(messages);
     let original_tokens = estimate_tokens(messages);
+    let (layer, context_limit_shrink) = layer_one_for_run(messages, frozen, context_length);
     let layer_one_tokens = estimate_tokens(&layer.messages);
-    layer_two::condense(
+    let mut outcome = layer_two::condense(
         layer,
-        blocks,
+        previous_blocks,
         context_length,
         fraction,
         original_tokens,
         layer_one_tokens,
         allow_condense,
         summarize,
-    )
+    )?;
+    outcome.context_limit_shrink = context_limit_shrink;
+    Ok(outcome)
+}
+
+/// Layer one normally freezes messages once sent so the provider prefix stays
+/// stable. If the frozen history would already reach the model's hard context
+/// length, prefix stability is sacrificed to keep the run alive; the caller
+/// records this as `context_limit_shrink` with its re-read cost.
+fn layer_one_for_run(
+    messages: &[Json],
+    frozen: &[FrozenEntry],
+    context_length: u32,
+) -> (layer_one::Processed, bool) {
+    let layer = layer_one::process(messages, frozen);
+    if frozen.is_empty() || estimate_tokens(&layer.messages) < u64::from(context_length) {
+        return (layer, false);
+    }
+    let fresh = layer_one::process(messages, &[]);
+    if estimate_tokens(&fresh.messages) < estimate_tokens(&layer.messages) {
+        (fresh, true)
+    } else {
+        (layer, false)
+    }
 }
 
 pub fn estimate_tokens(messages: &[Json]) -> u64 {

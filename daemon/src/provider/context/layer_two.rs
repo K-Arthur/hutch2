@@ -5,8 +5,8 @@ use crate::json::Json;
 use super::input::make_input;
 use super::layer_one::{Layout, Processed};
 use super::{
-    CondenseBlock, CondenseInput, CondenseReply, FiredCondense, HistoryOutcome, SummaryBlock,
-    estimate_tokens, source_hash, summary_message, threshold_tokens,
+    CondenseBlock, CondenseInput, CondenseReply, FiredCondense, FrozenPrefix, HistoryOutcome,
+    SummaryBlock, estimate_tokens, source_hash, summary_message, threshold_tokens,
 };
 
 const CHUNK_SPAN_TARGET_TOKENS: u64 = 3072;
@@ -19,6 +19,7 @@ struct Existing {
     before_messages: Vec<Json>,
     before_tokens: u64,
     before_bytes: usize,
+    frozen: FrozenPrefix,
 }
 
 struct CondenseMeta {
@@ -56,6 +57,7 @@ where
         return Ok(history_outcome(
             existing.before_messages,
             existing.matched,
+            existing.frozen,
             None,
             None,
             meta,
@@ -160,6 +162,7 @@ fn existing(processed: &Processed, blocks: &[SummaryBlock]) -> Existing {
         before_messages,
         before_tokens,
         before_bytes,
+        frozen: processed.frozen.clone(),
     }
 }
 
@@ -198,13 +201,21 @@ fn finish(
         after_bytes,
         chunks,
     };
-    history_outcome(messages, blocks, Some(fired), None, meta)
+    history_outcome(
+        messages,
+        blocks,
+        processed.frozen.clone(),
+        Some(fired),
+        None,
+        meta,
+    )
 }
 
 fn blocked_outcome(existing: Existing, block: CondenseBlock, meta: CondenseMeta) -> HistoryOutcome {
     history_outcome(
         existing.before_messages,
         existing.matched,
+        existing.frozen,
         None,
         Some(block),
         meta,
@@ -226,6 +237,7 @@ fn appended_summaries(matched: &[SummaryBlock], summary: &str) -> Vec<String> {
 fn history_outcome(
     messages: Vec<Json>,
     blocks: Vec<SummaryBlock>,
+    frozen: FrozenPrefix,
     fired: Option<FiredCondense>,
     blocked: Option<CondenseBlock>,
     meta: CondenseMeta,
@@ -235,6 +247,8 @@ fn history_outcome(
         blocks,
         fired,
         blocked,
+        frozen,
+        context_limit_shrink: false,
         context_length: meta.context_length,
         fraction: meta.fraction,
         threshold_tokens: meta.threshold,
