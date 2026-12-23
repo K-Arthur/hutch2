@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -5,7 +6,13 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, State};
 
 use crate::AppState;
+use crate::channel::DaemonClient;
 use crate::{local_models, platform, practice, provider_catalog, provider_setup, service, setup};
+
+fn connected_client(app: &AppHandle, state: &AppState) -> Result<DaemonClient, String> {
+    service::ensure_service(app, &state.app_data)?;
+    crate::commands_run::client_wait(state, Duration::from_secs(5))
+}
 
 #[tauri::command(async)]
 pub fn onboarding_status(state: State<'_, AppState>) -> Value {
@@ -13,19 +20,29 @@ pub fn onboarding_status(state: State<'_, AppState>) -> Value {
 }
 
 #[tauri::command(async)]
-pub fn onboarding_options(state: State<'_, AppState>) -> Value {
-    let (providers, subscriptions, catalog_error) = match provider_catalog::catalog(&state.app_data)
-    {
-        Ok(catalog) => (
-            provider_catalog::hosted_options(&catalog),
-            catalog.get("subscriptions").cloned().unwrap_or(json!([])),
-            Value::Null,
+pub fn onboarding_options(app: AppHandle, state: State<'_, AppState>) -> Value {
+    let client = connected_client(&app, &state);
+    let (mut catalog, catalog_error) = match &client {
+        Ok(client) => match provider_catalog::catalog(client) {
+            Ok(value) => (value, Value::Null),
+            Err(error) => (
+                json!({ "hosted": [], "local": [], "subscriptions": [] }),
+                json!(error),
+            ),
+        },
+        Err(error) => (
+            json!({ "hosted": [], "local": [], "subscriptions": [] }),
+            json!(error),
         ),
-        Err(error) => (json!([]), json!([]), json!(error)),
     };
+    if let Ok(client) = &client
+        && let Ok(live) = client.get("/v1/setup/subscriptions", Duration::from_secs(5))
+    {
+        merge_subscription_status(&mut catalog, &live);
+    }
     json!({
-        "providers": providers,
-        "subscriptions": subscriptions,
+        "providers": provider_catalog::hosted_options(&catalog),
+        "subscriptions": catalog.get("subscriptions").cloned().unwrap_or(json!([])),
         "catalog_error": catalog_error,
         "default_workspace": setup::default_workspace().to_string_lossy(),
         "permissions": platform::permissions(&state.app_data),
@@ -37,25 +54,73 @@ pub fn onboarding_options(state: State<'_, AppState>) -> Value {
     })
 }
 
+fn merge_subscription_status(catalog: &mut Value, live: &Value) {
+    let statuses: BTreeMap<String, Value> = live
+        .get("subscriptions")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    let id = item.get("id").and_then(Value::as_str)?.to_string();
+                    Some((id, item.get("status").cloned().unwrap_or(Value::Null)))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let Some(plans) = catalog
+        .get_mut("subscriptions")
+        .and_then(Value::as_array_mut)
+    else {
+        return;
+    };
+    for plan in plans {
+        let Some(id) = plan.get("id").and_then(Value::as_str).map(str::to_string) else {
+            continue;
+        };
+        if let Some(status) = statuses.get(&id) {
+            plan["status"] = status.clone();
+        }
+    }
+}
+
 #[tauri::command(async)]
 pub fn onboarding_connect_own_key(
+    app: AppHandle,
     provider_id: String,
     key: String,
     model: String,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
-    let result = provider_setup::connect_own_key(&state.app_data, &provider_id, &key, &model)?;
+    let client = connected_client(&app, &state)?;
+    let result =
+        provider_setup::connect_own_key(&client, &state.app_data, &provider_id, &key, &model)?;
+    Ok(json!({ "result": result, "status": setup::status(&state.app_data) }))
+}
+
+#[tauri::command(async)]
+pub fn onboarding_connect_plan_key(
+    app: AppHandle,
+    plan_id: String,
+    key: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let client = connected_client(&app, &state)?;
+    let result = provider_setup::connect_plan_key(&client, &state.app_data, &plan_id, &key)?;
     Ok(json!({ "result": result, "status": setup::status(&state.app_data) }))
 }
 
 #[tauri::command(async)]
 pub fn onboarding_connect_local(
+    app: AppHandle,
     provider_id: String,
     api_base: String,
     model: String,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
-    let result = provider_setup::connect_local(&state.app_data, &provider_id, &api_base, &model)?;
+    let client = connected_client(&app, &state)?;
+    let result =
+        provider_setup::connect_local(&client, &state.app_data, &provider_id, &api_base, &model)?;
     Ok(json!({ "result": result, "status": setup::status(&state.app_data) }))
 }
 
@@ -95,12 +160,13 @@ pub fn onboarding_choose_workspace() -> Result<Value, String> {
 }
 
 #[tauri::command(async)]
-pub fn onboarding_set_workspace(path: String, state: State<'_, AppState>) -> Result<Value, String> {
-    let policy = setup::write_workspace_policy(&state.app_data, std::path::Path::new(&path))?;
-    setup::update_marker(
-        &state.app_data,
-        json!({ "workspace": policy.get("workspace").cloned() }),
-    )?;
+pub fn onboarding_set_workspace(
+    app: AppHandle,
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let client = connected_client(&app, &state)?;
+    let policy = provider_setup::set_workspace(&client, &path)?;
     Ok(json!({ "policy": policy, "status": setup::status(&state.app_data) }))
 }
 
@@ -186,11 +252,13 @@ pub fn onboarding_first_run(
     if !practice_done {
         return Err("Decide the practice approval before the first real task.".to_string());
     }
+    let client = connected_client(&app, &state)?;
+    provider_setup::ensure_main_bot(&client)?;
     let _ = service::start_engine(&app, &state.app_data)?;
     let client = crate::commands_run::client_wait(&state, Duration::from_secs(5))?;
     let run = client.post(
         "/v1/runs",
-        Some(&json!({ "prompt": prompt, "bot_id": "hutch" })),
+        Some(&json!({ "prompt": prompt, "bot_id": "default" })),
         Duration::from_secs(20),
     )?;
     let run_id = run
@@ -220,17 +288,19 @@ pub fn onboarding_first_run(
 }
 
 #[tauri::command(async)]
-pub fn onboarding_complete(state: State<'_, AppState>) -> Result<Value, String> {
+pub fn onboarding_complete(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     stop_practice(&state);
+    if setup::provider_configured(&state.app_data)
+        && setup::read_workspace(&state.app_data).is_some()
+    {
+        let client = connected_client(&app, &state)?;
+        provider_setup::ensure_main_bot(&client)?;
+    }
     let marker = setup::mark_completed(&state.app_data)?;
     Ok(json!({ "marker": marker, "status": setup::status(&state.app_data) }))
 }
 
-fn wait_terminal(
-    client: &crate::channel::DaemonClient,
-    run_id: &str,
-    timeout: Duration,
-) -> Result<Value, String> {
+fn wait_terminal(client: &DaemonClient, run_id: &str, timeout: Duration) -> Result<Value, String> {
     let deadline = Instant::now() + timeout;
     loop {
         let detail = client.get(

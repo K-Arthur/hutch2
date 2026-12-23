@@ -10,6 +10,22 @@ edit them here. Dated performance baselines live in
 [`performance/`](performance/), produced by the harness in
 [`scripts/perf/`](../scripts/perf/README.md).
 
+## Runbooks and setup
+
+- [README.md](../README.md) — prerequisites, pinned engine install, daemon/TUI/GUI
+  run commands, credential setup, ports, environment variables and troubleshooting.
+- [daemon/README.md](../daemon/README.md) — daemon build/run/config and the C1
+  plus extension route inventory.
+- [clients/desktop/README.md](../clients/desktop/README.md) — desktop build/run,
+  live daemon connection, settings and checks.
+- [clients/tui/README.md](../clients/tui/README.md) — TUI build/run, screens,
+  shipped stubs and checks.
+- [providers/README.md](providers/README.md) and
+  [subscriptions/README.md](subscriptions/README.md) — API keys, plan keys,
+  ChatGPT sign-in and credential storage.
+- [tui/TUI-KEYBOARD-AND-INTERACTION.md](tui/TUI-KEYBOARD-AND-INTERACTION.md) —
+  shipped keyboard map.
+
 The push-only relay forwarder (S4.1) lives in [`../relay/`](../relay/) with its
 protocol and runbook in [relay/README.md](../relay/README.md) and the build
 record in [relay/S4.1-STATE-BACK.md](../relay/S4.1-STATE-BACK.md).

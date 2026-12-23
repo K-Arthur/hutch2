@@ -6,9 +6,9 @@
 use std::io::Read;
 use std::sync::Arc;
 
-use hutch_daemon::provider::{SystemCredentials, SystemHttp};
 use hutch_daemon::setup::{self, SetupError, catalog, options};
 use hutch_daemon::store::Store;
+use hutch_daemon::subscription::config::Deps;
 use hutch_daemon::supervisor::paths;
 
 use super::options::Options;
@@ -23,8 +23,14 @@ Commands:
       Print the setup state, the same view as GET /v1/setup without the engine.
   connect-key --provider ID [--model ID] [--app-data PATH]
       Read the API key from standard input (never from an argument), store it in
-      the OS keychain, read live metadata and prices, and run one real test
-      request through the router. Prints the outcome as JSON.";
+      the OS keychain or secret file, validate plan keys against the plan, read
+      live metadata and prices, and run one real test request through the router.
+      Prints the outcome as JSON.
+  check-key --provider ID [--model ID] [--test] [--app-data PATH]
+      Validate the stored provider key against the live provider, optionally
+      running one real test request. Prints the result as JSON.
+  remove-key --provider ID [--app-data PATH]
+      Remove a provider key or plan login and clear the connected marker.";
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let command = args.first().map(String::as_str).unwrap_or("help");
@@ -37,6 +43,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
         "state" => state(rest),
         "connect-key" => connect_key(rest, &mut std::io::stdin()),
+        "check-key" => check_key(rest),
+        "remove-key" => remove_key(rest),
         "help" | "--help" | "-h" => {
             println!("{HELP}");
             Ok(())
@@ -70,17 +78,47 @@ fn connect_key(args: &[String], input: &mut dyn Read) -> Result<(), String> {
     let store = Arc::new(
         Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())?,
     );
-    let outcome = setup::provider::connect_hosted(
+    let deps = Deps::system_for(&app_data);
+    let outcome =
+        setup::provider::connect_setup_provider(&app_data, &deps, profile, &key, model, store)
+            .map_err(|error| setup::redact(&describe(error), &key))?;
+    println!("{}", outcome.to_json());
+    Ok(())
+}
+
+fn check_key(args: &[String]) -> Result<(), String> {
+    let options = Options::parse(args)?;
+    let provider = options
+        .value("provider")
+        .ok_or("--provider is required for setup check-key")?;
+    let app_data = options.app_data()?;
+    let store = Arc::new(
+        Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())?,
+    );
+    let deps = Deps::system_for(&app_data);
+    let view = setup::provider::check_provider(
         &app_data,
         store,
-        profile,
-        &key,
-        model,
-        Arc::new(SystemHttp),
-        Arc::new(SystemCredentials),
+        provider,
+        options.value("model"),
+        options.flag("test"),
+        &deps,
     )
-    .map_err(|error| setup::redact(&describe(error), &key))?;
-    println!("{}", outcome.to_json());
+    .map_err(describe)?;
+    println!("{view}");
+    Ok(())
+}
+
+fn remove_key(args: &[String]) -> Result<(), String> {
+    let options = Options::parse(args)?;
+    let provider = options
+        .value("provider")
+        .ok_or("--provider is required for setup remove-key")?;
+    let app_data = options.app_data()?;
+    let deps = Deps::system_for(&app_data);
+    let view =
+        setup::provider::disconnect_provider(&app_data, provider, &deps).map_err(describe)?;
+    println!("{view}");
     Ok(())
 }
 

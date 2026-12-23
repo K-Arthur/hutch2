@@ -54,11 +54,11 @@ pub fn save_bot_meta(app_data: &Path, bot_id: &str, meta: BotMeta) -> Result<(),
 }
 
 pub fn raw_bots(client: Option<&DaemonClient>, app_data: &Path) -> Vec<Value> {
-    if let Some(client) = client
-        && let Ok(Value::Array(items)) = client.get_cached("/v1/bots", TIMEOUT)
-        && !items.is_empty()
-    {
-        return sort_bots(items);
+    if let Some(client) = client {
+        return match client.get_cached("/v1/bots", TIMEOUT) {
+            Ok(Value::Array(items)) => sort_bots(items),
+            _ => Vec::new(),
+        };
     }
     disk_bots(app_data)
 }
@@ -83,12 +83,6 @@ fn disk_bots(app_data: &Path) -> Vec<Value> {
                 items.push(value);
             }
         }
-    }
-    if !items
-        .iter()
-        .any(|bot| bot.get("id").and_then(Value::as_str) == Some("default"))
-    {
-        items.push(implicit_main(app_data));
     }
     sort_bots(items)
 }
@@ -321,9 +315,17 @@ mod tests {
     }
 
     #[test]
-    fn disk_bots_always_includes_default_main() {
+    fn disk_bots_never_invents_an_unconfigured_main() {
         let dir = std::env::temp_dir().join(format!("hutch-bots-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
+        let bots = list_assistant_summaries(None, &dir);
+        assert!(bots.is_empty());
+        fs::create_dir_all(dir.join("bots")).expect("bots dir");
+        fs::write(
+            dir.join("bots/default.json"),
+            r#"{"id":"default","name":"Hutch","face":"hutch"}"#,
+        )
+        .expect("bot file");
         let bots = list_assistant_summaries(None, &dir);
         assert_eq!(bots.len(), 1);
         assert_eq!(bots[0]["id"], "default");

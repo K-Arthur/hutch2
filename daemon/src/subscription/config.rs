@@ -81,10 +81,17 @@ impl Deps {
         Self {
             endpoints: Endpoints::chatgpt(),
             transport: Arc::new(SystemHttp),
-            credentials: Arc::new(SystemCredentials),
+            credentials: Arc::new(SystemCredentials::new()),
             entropy: Arc::new(OsEntropy),
             preferred_port: PREFERRED_PORT,
             plan_bases: Vec::new(),
+        }
+    }
+
+    pub fn system_for(app_data: &std::path::Path) -> Self {
+        Self {
+            credentials: Arc::new(SystemCredentials::for_app_data(app_data)),
+            ..Self::system()
         }
     }
 

@@ -52,12 +52,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let store = Arc::new(
         Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())?,
     );
-    let router = Router::new(
-        app_data,
-        store,
-        Arc::new(SystemHttp),
-        Arc::new(SystemCredentials),
-    );
+    let credentials = Arc::new(SystemCredentials::for_app_data(&app_data));
+    let router = Router::new(app_data, store, Arc::new(SystemHttp), credentials);
     let outcome = router.run_task(request).map_err(|error| error.message)?;
     let result = Json::object(vec![
         ("handoff", handoff.to_json()),

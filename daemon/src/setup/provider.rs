@@ -12,6 +12,10 @@ use crate::store::Store;
 use super::router::{connection_test, upsert_router, write_connected_marker};
 use super::{SetupError, catalog};
 
+pub use super::provider_keys::{
+    check_provider, clear_connected_marker, connect_setup_provider, disconnect_provider,
+};
+
 pub struct ConnectOutcome {
     pub provider: String,
     pub model: Option<String>,
@@ -72,7 +76,7 @@ pub fn connect_hosted(
         .filter(|value| !value.is_empty());
     credentials
         .provider_key_store(&key_ref, &key)
-        .map_err(|error| SetupError::unavailable("keychain_unavailable", error))?;
+        .map_err(super::storage_error)?;
     let test_run = match connect_hosted_run(
         app_data,
         store,
@@ -346,7 +350,7 @@ fn restore_key(credentials: &dyn CredentialStore, key_ref: &str, previous: Optio
     }
 }
 
-fn provider_failure(error: String, key: &str) -> SetupError {
+pub(super) fn provider_failure(error: String, key: &str) -> SetupError {
     let message = super::redact(&error, key);
     if message.starts_with("provider returned HTTP") {
         SetupError::unavailable("provider_rejected", message)

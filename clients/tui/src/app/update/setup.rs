@@ -1,4 +1,6 @@
 use crate::app::{App, Focus, Screen, SetupMode};
+use serde_json::Value;
+
 use crate::model::{BotView, ConnectResult, Problem, SetupView, WorkspaceResult};
 
 impl App {
@@ -32,6 +34,47 @@ impl App {
             }
             Ok(value) => self.set_notice(format!("{} did not report a connection", value.provider)),
             Err(problem) => self.set_notice(format!("connect failed: {}", problem.text())),
+        }
+    }
+
+    pub(super) fn key_checked(&mut self, provider: String, result: Result<Value, Problem>) {
+        match result {
+            Ok(view) => {
+                let model = view
+                    .get("model")
+                    .and_then(Value::as_str)
+                    .unwrap_or("the configured model");
+                self.set_notice(format!(
+                    "key check passed for {provider}: {model} is served and readable"
+                ));
+            }
+            Err(problem) => self.set_notice(format!(
+                "key check failed for {provider}: {}",
+                problem.text()
+            )),
+        }
+    }
+
+    pub(super) fn key_removed(&mut self, provider: String, result: Result<Value, Problem>) {
+        match result {
+            Ok(view) => {
+                let removed = view
+                    .get("removed")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                self.refresh_providers_view();
+                if let Some(tx) = &self.worker_tx {
+                    let _ = tx.send(crate::events::WorkerCommand::RefreshProviders);
+                }
+                self.set_notice(if removed {
+                    format!("removed the stored key for {provider}")
+                } else {
+                    format!("no stored key was found for {provider}")
+                });
+            }
+            Err(problem) => {
+                self.set_notice(format!("remove failed for {provider}: {}", problem.text()))
+            }
         }
     }
 

@@ -242,11 +242,10 @@ impl App {
                 }
             }
             KeyCode::Char('n') => self.set_notice(
-                "desktop action: adding or connecting a provider key runs in the desktop (Tauri + OS keychain)",
+                "adding or replacing a provider key runs in Setup (restart) or the desktop Settings",
             ),
-            KeyCode::Char('t') => self.set_notice(
-                "desktop action: testing a provider key runs in the desktop (OS keychain); no channel route",
-            ),
+            KeyCode::Char('t') => self.dispatch_check_provider(),
+            KeyCode::Char('x') => self.dispatch_remove_provider(),
             KeyCode::Char('z') => self.set_notice(
                 "desktop action: ZDR is recorded per provider and changed in the desktop; the terminal is read-only",
             ),

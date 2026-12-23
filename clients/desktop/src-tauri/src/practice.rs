@@ -60,7 +60,7 @@ pub fn start(app_data: &Path) -> Result<PracticeSession, String> {
     )?;
     let source = practice_source()?;
     let size = std::fs::metadata(&source)
-        .map_err(|error| format!("cannot read the desktop binary: {error}"))?
+        .map_err(|error| format!("cannot read the practice binary: {error}"))?
         .len();
     let digest = sha256_file(&source)?;
     let options = LaunchOptions {
@@ -227,20 +227,16 @@ pub fn status(session: &PracticeSession) -> Value {
 }
 
 fn practice_source() -> Result<PathBuf, String> {
-    let executable = std::env::current_exe()
-        .map_err(|error| format!("cannot find the desktop binary: {error}"))?;
     let name = if cfg!(windows) {
         "hutch-practice-acp.exe"
     } else {
         "hutch-practice-acp"
     };
-    if let Some(parent) = executable.parent() {
-        let sibling = parent.join(name);
-        if sibling.exists() {
-            return Ok(sibling);
-        }
-    }
-    Ok(executable)
+    crate::daemon_service::find_binary_named(name).ok_or_else(|| {
+        format!(
+            "The practice engine binary {name} was not found beside the desktop executable or in the workspace target directory. Rebuild it with `cargo build -p hutch-desktop --bin hutch-practice-acp`."
+        )
+    })
 }
 
 pub fn sha256_file(path: &Path) -> Result<String, String> {

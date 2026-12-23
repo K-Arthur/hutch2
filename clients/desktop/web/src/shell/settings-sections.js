@@ -162,12 +162,13 @@ export function renderProviders(settings, ui, catalog = null) {
         ? `<div class="settings-notice" role="status" data-settings-providers-notice>${escapeHtml(notice)}</div>`
         : ""
     }
+    ${settings?.catalog_error ? `<p class="settings-status error" role="alert" data-settings-catalog-error>${escapeHtml(settings.catalog_error)}</p>` : ""}
     ${
       settings?.error
         ? `<p class="settings-status error" role="alert">${escapeHtml(settings.error)}</p>`
         : `<div class="settings-provider-list">${rows || `<p class="settings-hint">No providers are configured yet.</p>`}</div>`
     }
-    ${renderSubscriptions(catalog, providers)}
+    ${renderSubscriptions(catalog, providers, ui)}
   </hutch-panel>`;
 }
 

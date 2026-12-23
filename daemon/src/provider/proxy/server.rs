@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crate::json::Json;
 use crate::provider::Router;
 
 use super::ProxyAttribution;
@@ -76,13 +75,10 @@ fn handle(state: Arc<ServerState>, mut stream: TcpStream) {
 
 fn dispatch(state: &ServerState, request: &Request) -> Response {
     if request.method == "GET" && request.path.ends_with("/models") {
-        return Response::json(
-            200,
-            &Json::object(vec![
-                ("object", Json::string("list")),
-                ("data", Json::Array(vec![])),
-            ]),
-        );
+        return match state.router.models_json() {
+            Ok(list) => Response::json(200, &list),
+            Err(error) => Response::error(502, error.message),
+        };
     }
     if request.method != "POST" || !request.path.ends_with("/chat/completions") {
         return Response::error(

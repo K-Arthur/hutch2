@@ -145,6 +145,33 @@ pub fn open_path(path: &Path) -> Result<(), String> {
     launch_opener(path)
 }
 
+/// Open an https sign-in URL in the user's browser. Only http(s) URLs are
+/// accepted so a daemon response can never hand the OS a local file or scheme.
+pub fn open_url(url: &str) -> Result<(), String> {
+    let url = url.trim();
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("only http(s) sign-in URLs can be opened".to_string());
+    }
+    if std::env::var("HUTCH_NO_BROWSER").is_ok_and(|value| value == "1") {
+        return Err("browser launch disabled by HUTCH_NO_BROWSER".to_string());
+    }
+    let (program, args): (&str, Vec<&str>) = if cfg!(target_os = "macos") {
+        ("open", vec![url])
+    } else if cfg!(target_os = "windows") {
+        ("cmd", vec!["/C", "start", "", url])
+    } else {
+        ("xdg-open", vec![url])
+    };
+    std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("cannot open the sign-in page: {error}"))
+}
+
 fn launch_opener(path: &Path) -> Result<(), String> {
     let (program, arg) = if cfg!(target_os = "macos") {
         ("open", path.as_os_str())

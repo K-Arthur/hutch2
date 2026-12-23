@@ -12,7 +12,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIP_DIRS = {".git", "target", "node_modules", "vendor"}
+SKIP_DIRS = {".git", "target", "node_modules", "vendor", ".worktrees"}
 DEPENDENCY_TABLES = (
     "dependencies",
     "dev-dependencies",

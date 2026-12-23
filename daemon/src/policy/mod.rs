@@ -113,7 +113,7 @@ impl PolicyGate {
             store,
             private,
             Arc::new(SystemHttp),
-            Arc::new(SystemCredentials),
+            Arc::new(SystemCredentials::for_app_data(app_data)),
         )
     }
 

@@ -58,6 +58,7 @@ export const api = {
   firstFrame: (at) => invoke("shell_first_frame", { at }),
   daemonStart: () => invoke("daemon_start"),
   daemonStop: () => invoke("daemon_stop"),
+  daemonRetry: () => invoke("daemon_retry"),
   createRun: (assistantId, prompt, modelOverride = null, provider = null, chatId = null, chatTitle = null) =>
     invoke("create_run", { assistantId, prompt, modelOverride, provider, chatId, chatTitle }),
   privateModelPreview: ({ botId = "default", provider = null, model = null } = {}) =>
@@ -90,6 +91,10 @@ export const api = {
     invoke("settings_save_key", { providerId, key, model }),
   settingsRemoveKey: (providerId) => invoke("settings_remove_key", { providerId }),
   settingsTestKey: (providerId) => invoke("settings_test_key", { providerId }),
+  subscriptionStatus: (planId) => invoke("subscription_status", { planId }),
+  subscriptionSignIn: (planId) => invoke("subscription_sign_in", { planId }),
+  subscriptionCancelSignIn: (planId) => invoke("subscription_cancel_sign_in", { planId }),
+  subscriptionSignOut: (planId) => invoke("subscription_sign_out", { planId }),
   pairingList: () => invoke("pairing_list"),
   pairingStart: () => invoke("pairing_start"),
   pairingRemove: (deviceId) => invoke("pairing_remove", { deviceId }),
@@ -117,6 +122,7 @@ export const api = {
   onboardingOptions: () => invoke("onboarding_options"),
   connectOwnKey: (providerId, key, model) =>
     invoke("onboarding_connect_own_key", { providerId, key, model }),
+  connectPlanKey: (planId, key) => invoke("onboarding_connect_plan_key", { planId, key }),
   connectLocal: (providerId, apiBase, model) =>
     invoke("onboarding_connect_local", { providerId, apiBase, model }),
   detectLocal: () => invoke("onboarding_local_detect"),

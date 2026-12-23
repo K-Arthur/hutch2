@@ -292,10 +292,11 @@ fn open_store_and_policy(config: &SupervisorConfig) -> Result<Core, SupervisorEr
             .map_err(|error| SupervisorError::Store(error.to_string()))?,
     );
     let private = Arc::new(crate::private::PrivateRuns::new());
-    let credentials = config
-        .credential_store
-        .clone()
-        .unwrap_or_else(|| Arc::new(crate::provider::SystemCredentials));
+    let credentials = config.credential_store.clone().unwrap_or_else(|| {
+        Arc::new(crate::provider::SystemCredentials::for_app_data(
+            &config.app_data,
+        ))
+    });
     let transport = config
         .http_transport
         .clone()

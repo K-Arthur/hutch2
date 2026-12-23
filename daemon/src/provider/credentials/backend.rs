@@ -1,14 +1,20 @@
-//! The process-backed secret store: environment variables and the OS keychain
-//! through `secret-tool`. Only validated `SecretRequest` values reach this
-//! module; the reference has already passed the operation allowlist.
+//! The process-backed secret store: environment variables, the OS keychain
+//! through `secret-tool`, and the permissioned file fallback. Only validated
+//! `SecretRequest` values reach this module; the reference has already passed
+//! the operation allowlist.
 
-use std::io::Write;
-use std::process::{Command, Stdio};
+use std::path::Path;
 
 use super::allowlist::{SecretAction, SecretReply, SecretRequest};
 use super::allowlist::{SecretSlot::Env, SecretSlot::Keychain};
+use super::file_store;
+use super::keychain_tool::{self as keychain, Slot};
 
-pub(super) fn execute(request: &SecretRequest) -> Result<SecretReply, String> {
+pub(super) fn execute(
+    request: &SecretRequest,
+    app_data: Option<&Path>,
+    force_file: bool,
+) -> Result<SecretReply, String> {
     match request.slot() {
         Env { name } => execute_env(request.action(), name, request.reference()),
         Keychain {
@@ -17,11 +23,15 @@ pub(super) fn execute(request: &SecretRequest) -> Result<SecretReply, String> {
             bot,
         } => execute_keychain(
             request.action(),
-            service,
-            provider,
-            bot.as_deref(),
+            &Slot {
+                service,
+                provider,
+                bot: bot.as_deref(),
+            },
             request.reference(),
             request.secret(),
+            app_data,
+            force_file,
         ),
     }
 }
@@ -50,140 +60,84 @@ fn execute_env(action: SecretAction, name: &str, reference: &str) -> Result<Secr
 
 fn execute_keychain(
     action: SecretAction,
-    service: &str,
-    provider: &str,
-    bot: Option<&str>,
+    slot: &Slot<'_>,
     reference: &str,
     secret: Option<&str>,
+    app_data: Option<&Path>,
+    force_file: bool,
 ) -> Result<SecretReply, String> {
+    if force_file {
+        return execute_file(action, slot, reference, secret, app_data);
+    }
     match action {
-        SecretAction::Resolve => {
-            keychain_lookup(service, provider, bot, reference).map(SecretReply::Value)
-        }
+        SecretAction::Resolve => match keychain::lookup(slot, reference) {
+            Ok(value) => Ok(SecretReply::Value(value)),
+            Err(keychain_error) => match file_store::lookup(app_data, &slot.file_key()) {
+                Ok(Some(value)) => Ok(SecretReply::Value(value)),
+                Ok(None) => Err(keychain_error),
+                Err(file_error) => Err(format!("{keychain_error}; {file_error}")),
+            },
+        },
         SecretAction::Store => {
-            let secret = secret
-                .filter(|value| !value.is_empty())
-                .ok_or_else(|| "refusing to store an empty credential".to_string())?;
-            keychain_store(service, provider, bot, reference, secret).map(|_| SecretReply::Stored)
+            let secret = non_empty_secret(secret)?;
+            match keychain::store(slot, reference, secret) {
+                Ok(()) => {
+                    if let Err(error) = file_store::remove(app_data, &slot.file_key()) {
+                        eprintln!("hutch credentials: cannot clear a stale file secret: {error}");
+                    }
+                    Ok(SecretReply::Stored)
+                }
+                Err(keychain_error) => {
+                    match file_store::store(app_data, &slot.file_key(), secret) {
+                        Ok(()) => Ok(SecretReply::Stored),
+                        Err(file_error) => Err(format!("{keychain_error}; {file_error}")),
+                    }
+                }
+            }
         }
         SecretAction::Remove => {
-            keychain_clear(service, provider, bot, reference).map(SecretReply::Removed)
+            let keychain = keychain::clear(slot, reference);
+            let file = file_store::remove(app_data, &slot.file_key());
+            match (keychain, file) {
+                (Ok(keychain), Ok(file)) => Ok(SecretReply::Removed(keychain || file)),
+                (Ok(_), Err(error)) | (Err(error), Ok(_)) => Err(error),
+                (Err(keychain), Err(file)) => Err(format!("{keychain}; {file}")),
+            }
         }
-        SecretAction::Present => Ok(SecretReply::Present(keychain_present(
-            service, provider, bot,
-        ))),
+        SecretAction::Present => {
+            if keychain::present(slot) {
+                return Ok(SecretReply::Present(true));
+            }
+            file_store::present(app_data, &slot.file_key()).map(SecretReply::Present)
+        }
     }
 }
 
-fn lookup_command(service: &str, provider: &str, bot: Option<&str>) -> Command {
-    let mut command = Command::new("secret-tool");
-    command.args(["lookup", "service", service, "provider", provider]);
-    if let Some(bot) = bot {
-        command.args(["bot", bot]);
-    }
-    command
-}
-
-fn keychain_lookup(
-    service: &str,
-    provider: &str,
-    bot: Option<&str>,
+fn execute_file(
+    action: SecretAction,
+    slot: &Slot<'_>,
     reference: &str,
-) -> Result<String, String> {
-    let output = lookup_command(service, provider, bot)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("secret-tool lookup failed for {reference}: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "credential {reference} is not available in the OS keychain"
-        ));
+    secret: Option<&str>,
+    app_data: Option<&Path>,
+) -> Result<SecretReply, String> {
+    let key = slot.file_key();
+    match action {
+        SecretAction::Resolve => file_store::lookup(app_data, &key)?
+            .map(SecretReply::Value)
+            .ok_or_else(|| {
+                format!("credential {reference} is not available in the Hutch secret file")
+            }),
+        SecretAction::Store => {
+            let secret = non_empty_secret(secret)?;
+            file_store::store(app_data, &key, secret).map(|_| SecretReply::Stored)
+        }
+        SecretAction::Remove => file_store::remove(app_data, &key).map(SecretReply::Removed),
+        SecretAction::Present => file_store::present(app_data, &key).map(SecretReply::Present),
     }
-    let secret = String::from_utf8(output.stdout)
-        .map_err(|_| format!("credential {reference} is not valid UTF-8"))?;
-    let secret = secret.trim_end_matches(['\r', '\n']).to_string();
-    if secret.is_empty() {
-        return Err(format!("credential {reference} is empty"));
-    }
-    Ok(secret)
 }
 
-fn keychain_store(
-    service: &str,
-    provider: &str,
-    bot: Option<&str>,
-    reference: &str,
-    secret: &str,
-) -> Result<(), String> {
-    let label = match bot {
-        Some(bot) => format!("Hutch {provider} {bot} provisioning key"),
-        None => format!("Hutch {provider} credential"),
-    };
-    let mut command = Command::new("secret-tool");
-    command.args([
-        "store", "--label", &label, "service", service, "provider", provider,
-    ]);
-    if let Some(bot) = bot {
-        command.args(["bot", bot]);
-    }
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| format!("secret-tool store failed for {reference}: {error}"))?;
-    write_secret(&mut child, reference, secret)?;
-    let status = child
-        .wait()
-        .map_err(|error| format!("cannot finish storing {reference}: {error}"))?;
-    if !status.success() {
-        return Err(format!(
-            "credential {reference} could not be stored in the OS keychain"
-        ));
-    }
-    Ok(())
-}
-
-fn write_secret(
-    child: &mut std::process::Child,
-    reference: &str,
-    secret: &str,
-) -> Result<(), String> {
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(secret.as_bytes())
-            .and_then(|_| stdin.write_all(b"\n"))
-            .map_err(|error| format!("cannot write credential {reference}: {error}"))?;
-    }
-    Ok(())
-}
-
-fn keychain_clear(
-    service: &str,
-    provider: &str,
-    bot: Option<&str>,
-    reference: &str,
-) -> Result<bool, String> {
-    let mut command = Command::new("secret-tool");
-    command.args(["clear", "service", service, "provider", provider]);
-    if let Some(bot) = bot {
-        command.args(["bot", bot]);
-    }
-    let status = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|error| format!("secret-tool clear failed for {reference}: {error}"))?;
-    Ok(status.success())
-}
-
-fn keychain_present(service: &str, provider: &str, bot: Option<&str>) -> bool {
-    lookup_command(service, provider, bot)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|status| status.success())
-        .unwrap_or(false)
+fn non_empty_secret(secret: Option<&str>) -> Result<&str, String> {
+    secret
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "refusing to store an empty credential".to_string())
 }

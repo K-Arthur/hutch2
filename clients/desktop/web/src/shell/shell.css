@@ -381,11 +381,15 @@ body {
   border-right-color: transparent;
 }
 
-.engine-badge[data-daemon-state="stopped"] .engine-shape {
-  background: var(--color-warning);
+.engine-badge[data-daemon-state="stopped"] .engine-shape,
+.engine-badge[data-daemon-state="disconnected"] .engine-shape { background: var(--color-warning); }
+
+.engine-badge[data-daemon-state="connecting"] .engine-shape {
+  background: transparent; border: var(--signal-ring-border) solid var(--color-text-tertiary); border-right-color: transparent;
 }
 
 .engine-badge[data-daemon-state="crashed"] .engine-shape,
+.engine-badge[data-daemon-state="error"] .engine-shape,
 .engine-badge[data-daemon-state="unreachable"] .engine-shape {
   width: var(--signal-diamond-size);
   height: var(--signal-diamond-size);

@@ -116,11 +116,20 @@ pub fn local_summary(
 
 pub fn list_chats(client: Option<&DaemonClient>, app_data: &Path) -> Vec<ChatSummary> {
     let bots = real_bots::raw_bots(client, app_data);
-    let main_bot = find_bot(&bots, "default").unwrap_or(&bots[0]);
-    let main_id = bot_str(main_bot, "id", "default");
-    let main_name = bot_str(main_bot, "name", "Hutch");
-    let main_res = real_bots::resident_for_face(bot_str_ref(main_bot, "face", "capsule"));
-    let mut out = vec![main_summary(&main_id, &main_name, main_res)];
+    let main_bot = find_bot(&bots, "default").or_else(|| bots.first());
+    let (main_id, main_name, main_res) = match main_bot {
+        Some(bot) => (
+            bot_str(bot, "id", "default"),
+            bot_str(bot, "name", "Hutch"),
+            real_bots::resident_for_face(bot_str_ref(bot, "face", "capsule")).to_string(),
+        ),
+        None => (
+            "default".to_string(),
+            "Hutch".to_string(),
+            "capsule".to_string(),
+        ),
+    };
+    let mut out = vec![main_summary(&main_id, &main_name, &main_res)];
     let mut linked: Vec<String> = load_local_chats(app_data)
         .into_iter()
         .flat_map(|chat| chat.linked_run_ids)

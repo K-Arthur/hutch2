@@ -2,11 +2,14 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use crate::channel::DaemonClient;
 use crate::{keychain, settings_export, settings_memory, settings_providers, setup};
 
-pub fn view(app_data: &Path) -> Result<Value, String> {
+pub fn view(app_data: &Path, client: Option<&DaemonClient>) -> Result<Value, String> {
+    let (providers, catalog_error) = settings_providers::list(client, app_data);
     Ok(json!({
-        "providers": settings_providers::list(app_data)?,
+        "providers": providers,
+        "catalog_error": catalog_error,
         "memory": settings_memory::view(app_data)?,
         "data_location": data_location(app_data),
         "keychain_service": keychain::service(),

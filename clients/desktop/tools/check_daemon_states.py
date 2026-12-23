@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Prove the shell's daemon indicator against the real pinned ZeroClaw binary.
+"""Prove the daemon state adapter and the shell's Phase 3 no-fallback rule.
 
-Four cases: running, crashed (unexpected exit), stopped (intended stop), and
-unreachable (stale state file). Each case is checked twice: the shell's
---status-json adapter and the real webview selftest, which asserts the sidebar
-badge (and the engine panel where the engine is down).
+Four supervisor state cases: running, crashed (unexpected exit), stopped
+(intended stop), and unreachable (stale state file). The --status-json adapter
+still maps the recorded supervisor state, while the webview with no live
+channel must show the explicit disconnected status file-free. Live connected
+states are proven with the real channel by check_gui_integration.py.
 """
 
 from __future__ import annotations
@@ -62,8 +63,8 @@ def running_case(binary: Path) -> dict:
         mapped = status(app_data)
         check(mapped["state"] == "running", "status maps ready+live pid to running")
         check(mapped["pid"] == state["pid"], "status reports the supervised daemon pid")
-        ui = ui_selftest(app_data, "daemon", "running")
-        check(ui.get("passed") is True, "UI shows running with the composer enabled")
+        ui = ui_selftest(app_data, "daemon", "disconnected")
+        check(ui.get("passed") is True, "UI shows disconnected without a live channel")
         return {
             "app_data": str(app_data),
             "ready": ready,
@@ -112,8 +113,8 @@ def crash_case(binary: Path) -> dict:
         mapped = status(app_data)
         check(mapped["state"] == "crashed", "status maps failed to crashed, never stopped")
         check(mapped["failure"]["kind"] == "unexpected_exit", "status keeps the failure kind")
-        ui = ui_selftest(app_data, "daemon", "crashed")
-        check(ui.get("passed") is True, "UI shows crashed with the engine panel")
+        ui = ui_selftest(app_data, "daemon", "disconnected")
+        check(ui.get("passed") is True, "UI stays disconnected without a live channel")
         return {
             "app_data": str(app_data),
             "killed_pids": killed,
@@ -138,8 +139,8 @@ def stopped_case(binary: Path) -> dict:
         mapped = status(app_data)
         check(mapped["state"] == "stopped", "status maps stopped to stopped")
         check(mapped["failure"] is None, "status keeps no failure for an intended stop")
-        ui = ui_selftest(app_data, "daemon", "stopped")
-        check(ui.get("passed") is True, "UI shows stopped with the engine panel")
+        ui = ui_selftest(app_data, "daemon", "disconnected")
+        check(ui.get("passed") is True, "UI stays disconnected without a live channel")
         return {
             "app_data": str(app_data),
             "state": state,
@@ -160,8 +161,8 @@ def unreachable_case() -> dict:
     )
     mapped = status(app_data)
     check(mapped["state"] == "unreachable", "a dead recorded pid maps to unreachable")
-    ui = ui_selftest(app_data, "daemon", "unreachable")
-    check(ui.get("passed") is True, "UI shows unreachable")
+    ui = ui_selftest(app_data, "daemon", "disconnected")
+    check(ui.get("passed") is True, "UI does not present a stale file as a live state")
     malformed = fresh_dir("hutch-s22-malformed")
     path = malformed / "state" / "supervisor.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -193,13 +194,13 @@ def main() -> int:
     }
     try:
         evidence["cases"]["running"] = running_case(binary)
-        print("running: mapped running, UI pass")
+        print("running: mapped running, UI disconnected (no channel)")
         evidence["cases"]["crashed"] = crash_case(binary)
-        print("crashed: mapped crashed, UI pass")
+        print("crashed: mapped crashed, UI disconnected (no channel)")
         evidence["cases"]["stopped"] = stopped_case(binary)
-        print("stopped: mapped stopped, UI pass")
+        print("stopped: mapped stopped, UI disconnected (no channel)")
         evidence["cases"]["unreachable"] = unreachable_case()
-        print("unreachable: mapped unreachable, UI pass")
+        print("unreachable: mapped unreachable, UI disconnected (no channel)")
     finally:
         check(not SURVIVORS, "no probe or daemon process is left running")
         evidence["assertions"] = ASSERTIONS

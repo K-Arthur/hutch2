@@ -16,12 +16,14 @@ use crate::work::approval::ApprovalView;
 
 mod poll;
 mod private;
+mod setup;
 
 use poll::{
-    WorkerState, poll_tick, refresh_all, refresh_approvals, refresh_rules, refresh_setup_state,
-    refresh_spend, refresh_work,
+    WorkerState, poll_tick, refresh_all, refresh_approvals, refresh_rules, refresh_spend,
+    refresh_work,
 };
 use private::handle_private_command;
+use setup::handle_setup_command;
 
 pub fn spawn_worker(client: DaemonClient, tx: Sender<AppEvent>) -> Sender<WorkerCommand> {
     let (command_tx, command_rx) = mpsc::channel();
@@ -172,69 +174,6 @@ fn handle_simple_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: 
             let _ = tx.send(AppEvent::CapsUpdated(result));
         }
         _ => {}
-    }
-}
-
-fn handle_setup_command(
-    client: &DaemonClient,
-    tx: &Sender<AppEvent>,
-    work: &mut WorkerState,
-    command: &WorkerCommand,
-) -> bool {
-    if handle_provider_command(client, tx, work, command) {
-        return true;
-    }
-    handle_workspace_command(client, tx, work, command)
-}
-
-fn handle_provider_command(
-    client: &DaemonClient,
-    tx: &Sender<AppEvent>,
-    work: &mut WorkerState,
-    command: &WorkerCommand,
-) -> bool {
-    match command {
-        WorkerCommand::ConnectProviderKey { provider, key } => {
-            let result = api::connect_provider_key(client, provider, key);
-            let _ = tx.send(AppEvent::ProviderConnected(result));
-            refresh_setup_state(client, tx, work);
-            true
-        }
-        WorkerCommand::ProbeLocalModel { provider } => {
-            let result = api::probe_local_model(client, provider);
-            let _ = tx.send(AppEvent::LocalProbed(result));
-            true
-        }
-        WorkerCommand::ConnectLocalModel { provider, model } => {
-            let result = api::connect_local_model(client, provider, model);
-            let _ = tx.send(AppEvent::LocalConnected(result));
-            refresh_setup_state(client, tx, work);
-            true
-        }
-        _ => false,
-    }
-}
-
-fn handle_workspace_command(
-    client: &DaemonClient,
-    tx: &Sender<AppEvent>,
-    work: &mut WorkerState,
-    command: &WorkerCommand,
-) -> bool {
-    match command {
-        WorkerCommand::SetWorkspace { path } => {
-            let result = api::set_workspace(client, path);
-            let _ = tx.send(AppEvent::WorkspaceSet(result));
-            refresh_setup_state(client, tx, work);
-            true
-        }
-        WorkerCommand::CreateMainBot { name } => {
-            let result = api::create_main_bot(client, name);
-            let _ = tx.send(AppEvent::MainBotCreated(result));
-            refresh_setup_state(client, tx, work);
-            true
-        }
-        _ => false,
     }
 }
 

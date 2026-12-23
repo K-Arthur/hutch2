@@ -192,7 +192,7 @@ export async function briefNotReadyTest(api, steps) {
 }
 
 export async function briefDaemonDownTest(api, mode, steps) {
-  const expected = mode.expect_daemon_state || "stopped";
+  const expected = mode.expect_daemon_state || "disconnected";
   await waitFor(() => document.querySelector("[data-engine-badge]"), 12000);
   await waitFor(
     () => document.querySelector(`[data-engine-badge][data-daemon-state="${expected}"]`),
@@ -202,10 +202,12 @@ export async function briefDaemonDownTest(api, mode, steps) {
   const view = await api.briefView();
   assert(view.status === "unavailable", `brief_view returned ${view.status} with the daemon ${expected}`);
   const panel = await waitFor(() => document.querySelector("[data-engine-panel]"), 12000);
-  assert(textOf(panel).length > 0, "engine panel has no daemon state copy");
+  assert(textOf(panel).length > 0, "daemon panel has no connection state copy");
   assert(!document.querySelector("[data-morning-brief]"), "a brief rendered while the daemon is down");
   assert(!document.querySelector('[data-brief-state="not-ready"]'), "no-brief-yet shown while the daemon is down");
   assert(!textOf(document.querySelector(".chat-view")).includes("Good morning"), "fixture brief content leaked");
-  steps.push(`daemon ${expected}: engine panel shown, no brief and no fixture content`);
+  const retry = document.querySelector('[data-action="daemon-retry"]');
+  assert(retry, "no Retry connection control while the daemon is down");
+  steps.push(`daemon ${expected}: connection panel shown with Retry, no brief and no fixture content`);
   return { expected, brief_view: view, engine_text: textOf(panel) };
 }

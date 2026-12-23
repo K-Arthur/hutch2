@@ -83,7 +83,10 @@ Claude answers `403 route_prohibited` with the reason on every action.
 - Hutch cannot revoke these keys. Disconnecting forgets the key here; the
   person deletes it in the provider's console to revoke it.
 - Both plan-key providers are reachable in the TUI first-run `b` shortcut and
-  in desktop Settings (Provider keys and the Subscriptions status panel).
+  in desktop onboarding and Settings > Connections (Provider keys and the
+  Subscriptions panel). Those client paths post to
+  `/v1/setup/subscriptions/{id}/key`; the daemon's `setup connect-key` CLI
+  routes plan ids through the same check and subscription record.
 
 ## Before this ships to anyone
 
@@ -97,16 +100,22 @@ Claude answers `403 route_prohibited` with the reason on every action.
   "Sign in with ChatGPT"), and the app has to say which plans support ChatGPT
   plan usage.
 
-## Not in this slice
+## Clients and current limits
 
-- Running Hutch's router and agent runs on ChatGPT. The router needs to speak
-  the Responses API, and ChatGPT plan usage has no per-token price, so it also
-  needs a plan-cost rule under policy. OpenCode Go and Command Code keys run
-  work through both setup key routes; see `docs/providers/README.md`.
-- A ChatGPT sign-in screen in either client. The desktop's subscription tab
-  lists every plan from `hutch-daemon setup options`, says which can run tasks,
-  and sends OpenCode Go and Command Code to the key path with that provider
-  chosen; ChatGPT is shown as not able to run tasks yet and Claude as not
-  allowed. The TUI reaches the two plan-key providers through `b` or its key
-  picker; the desktop Settings Subscriptions panel reads `/v1/setup/subscriptions`.
+- Running Hutch's router and agent runs on ChatGPT is still not built. The
+  router needs to speak the Responses API, and ChatGPT plan usage has no
+  per-token price, so it also needs a plan-cost rule under policy. OpenCode Go
+  and Command Code keys run work through both setup key routes; see
+  `docs/providers/README.md`.
+- The desktop lists every plan from the live `GET /v1/setup/subscriptions`
+  catalog in onboarding and in Settings > Connections. Onboarding shows ChatGPT
+  as not able to run tasks yet and Claude as not allowed; OpenCode Go and
+  Command Code connect with their plan key through
+  `/v1/setup/subscriptions/{id}/key`. Settings starts and cancels the real
+  ChatGPT PKCE attempt (`POST/DELETE /v1/setup/subscriptions/chatgpt/sign-in`),
+  polls status, and signs out (`DELETE /v1/setup/subscriptions/{id}`); the
+  browser callback listens on `127.0.0.1:1455` or a free loopback port and
+  `HUTCH_NO_BROWSER=1` suppresses the launch for tests.
+- The TUI reaches the two plan-key providers through `b` or its key picker; it
+  has no ChatGPT sign-in screen.
 - C1 contract ratification of the new routes.

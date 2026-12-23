@@ -8,10 +8,12 @@ use crate::ui::text::chips_line;
 use crate::work::models::ModelChoice;
 use crate::work::providers::{ConfiguredProvider, ProviderKeyRow};
 
-const HINTS: [(&str, &str); 6] = [
+const HINTS: [(&str, &str); 8] = [
     ("j/k", "move"),
     ("enter", "details"),
     ("r", "reload"),
+    ("t", "test key"),
+    ("x", "remove key"),
     ("1-4", "tabs"),
     ("pgup/pgdn", "scroll"),
     ("esc", "back"),
@@ -339,18 +341,19 @@ fn push_actions(built: &mut Built, width: usize) {
     section(built, "CREDENTIAL ACTIONS · desktop-only", width);
     push_wrapped(
         built,
-        "Add, replace, remove and test provider keys, and change ZDR, in the desktop Settings (Tauri + OS keychain). No channel route exists; the terminal shows recorded references and limits only.",
+        "Test or remove the selected provider key through the daemon. Add or replace keys in Setup (press a or b) or the desktop Settings; ZDR stays desktop-only.",
         Role::Secondary,
         width,
     );
     let chips = chips_line(
         width,
         &[
-            ("n", "new provider (desktop)"),
-            ("t", "test key (desktop)"),
+            ("t", "test key"),
+            ("x", "remove key"),
+            ("n", "add/replace in Setup"),
             ("z", "ZDR (desktop)"),
         ],
-        &[false, false, false],
+        &[false, false, false, false],
     );
     built.lines.push(fit_line(&chips, width));
 }

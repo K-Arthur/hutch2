@@ -248,8 +248,7 @@ fn persist(
         scopes: scopes.clone(),
         saved_at: now,
     };
-    store::save_tokens(deps.credentials.as_ref(), &tokens)
-        .map_err(|error| SetupError::unavailable("keychain_unavailable", error))?;
+    store::save_tokens(deps.credentials.as_ref(), &tokens).map_err(crate::setup::storage_error)?;
     let record = Record {
         client_id: Some(client_id.to_string()),
         host_id: Some(pending.host_id.clone()),

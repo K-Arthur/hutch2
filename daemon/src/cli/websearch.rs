@@ -40,7 +40,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         store,
         gate,
         Arc::new(SystemHttp),
-        Arc::new(SystemCredentials),
+        Arc::new(SystemCredentials::for_app_data(&app_data)),
     );
     let result = host.invoke(
         run_id,

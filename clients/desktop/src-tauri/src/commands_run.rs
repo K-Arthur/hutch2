@@ -9,7 +9,6 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::AppState;
 use crate::channel::DaemonClient;
-use crate::status;
 
 pub struct RunStream {
     run_id: String,
@@ -18,25 +17,79 @@ pub struct RunStream {
     handle: Option<JoinHandle<()>>,
 }
 
+/// The live daemon view, with an explicit connection phase:
+/// `connecting`, `connected`, `disconnected` or `error`. It never falls back
+/// to an on-disk status file, so an unreachable daemon is never shown as a
+/// normal engine state.
 pub fn daemon_view(state: &AppState) -> Value {
+    let service_error = state
+        .service_error
+        .lock()
+        .ok()
+        .and_then(|slot| slot.clone());
     let client = state
         .channel
         .lock()
         .ok()
         .and_then(|channel| channel.clone());
     if let Some(client) = client {
-        match client.status() {
+        return match client.status() {
             Ok(mut view) => {
                 if let Some(map) = view.as_object_mut() {
+                    map.insert("connection".to_string(), json!("connected"));
                     map.insert("source".to_string(), json!("channel"));
                     map.insert("channel".to_string(), json!(true));
                 }
-                return view;
+                view
             }
-            Err(_) => return fallback(state, true),
-        }
+            Err(error) => connection_error_view(format!(
+                "The live daemon service stopped answering: {error}. Choose Retry to reconnect."
+            )),
+        };
     }
-    fallback(state, false)
+    if let Some(error) = service_error {
+        return connection_error_view(error);
+    }
+    if state.connecting.load(Ordering::SeqCst) {
+        return connection_view(
+            "connecting",
+            "Connecting to daemon",
+            "Starting the local Hutch daemon service…",
+        );
+    }
+    connection_view(
+        "disconnected",
+        "Daemon disconnected",
+        "The local Hutch daemon service is not connected. Choose Retry to start it.",
+    )
+}
+
+fn connection_error_view(error: String) -> Value {
+    let mut view = connection_view(
+        "error",
+        "Daemon connection failed",
+        &format!("{error} Choose Retry to try again."),
+    );
+    if let Some(map) = view.as_object_mut() {
+        map.insert("service_error".to_string(), json!(error));
+    }
+    view
+}
+
+fn connection_view(connection: &str, word: &str, detail: &str) -> Value {
+    json!({
+        "connection": connection,
+        "state": connection,
+        "word": word,
+        "detail": detail,
+        "channel": false,
+        "source": "none",
+        "intended": Value::Null,
+        "pid": Value::Null,
+        "failure": Value::Null,
+        "log_path": Value::Null,
+        "restart_count": 0,
+    })
 }
 
 pub fn shutdown(state: &AppState) {
@@ -54,12 +107,29 @@ pub fn shutdown(state: &AppState) {
 
 #[tauri::command(async)]
 pub fn daemon_start(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
-    let client = client(&state)?;
+    if !crate::service::channel_answers(&app) {
+        crate::service::retry_connection(&app, &state.app_data)?;
+    }
+    let client = client_wait(&state, Duration::from_secs(5))?;
     let view = client.post(
         "/v1/daemon/start",
         Some(&json!({})),
         Duration::from_secs(30),
     )?;
+    let mut view = view;
+    if let Some(map) = view.as_object_mut() {
+        map.insert("connection".to_string(), json!("connected"));
+        map.insert("source".to_string(), json!("channel"));
+        map.insert("channel".to_string(), json!(true));
+    }
+    let _ = app.emit("daemon-status", &view);
+    Ok(view)
+}
+
+#[tauri::command(async)]
+pub fn daemon_retry(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+    crate::service::retry_connection(&app, &state.app_data)?;
+    let view = daemon_view(&state);
     let _ = app.emit("daemon-status", &view);
     Ok(view)
 }
@@ -209,7 +279,9 @@ pub(crate) fn client(state: &AppState) -> Result<DaemonClient, String> {
         .lock()
         .map_err(|error| format!("the channel is unavailable: {error}"))?
         .clone()
-        .ok_or_else(|| "the Hutch engine service is not connected.".to_string())
+        .ok_or_else(|| {
+            "The Hutch daemon service is not connected. Choose Retry to start it.".to_string()
+        })
 }
 
 pub(crate) fn client_wait(state: &AppState, timeout: Duration) -> Result<DaemonClient, String> {
@@ -225,35 +297,6 @@ pub(crate) fn client_wait(state: &AppState, timeout: Duration) -> Result<DaemonC
             }
         }
     }
-}
-
-fn fallback(state: &AppState, connected: bool) -> Value {
-    let mut view =
-        serde_json::to_value(status::read_status(&state.app_data)).unwrap_or_else(|_| {
-            json!({
-                "state": "unreachable",
-                "word": "Engine unreachable",
-                "detail": "The engine state could not be read.",
-            })
-        });
-    if let Some(map) = view.as_object_mut() {
-        map.insert("source".to_string(), json!("file"));
-        map.insert("channel".to_string(), json!(false));
-        if connected
-            && let Some(detail) = map
-                .get("detail")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        {
-            map.insert(
-                "detail".to_string(),
-                json!(format!(
-                    "{detail} Last recorded on disk; the live engine service is unreachable."
-                )),
-            );
-        }
-    }
-    view
 }
 
 fn stop_stream(state: &AppState) -> Result<(), String> {

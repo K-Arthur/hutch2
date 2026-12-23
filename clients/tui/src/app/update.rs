@@ -34,10 +34,7 @@ impl App {
             AppEvent::DefaultBot(result) => self.apply_default_bot(result),
             AppEvent::Bots(result) => self.apply_bots(result),
             AppEvent::Providers(result) => self.apply_providers(result),
-            AppEvent::Caps(result) => match result {
-                Ok(caps) => self.caps = Some(caps),
-                Err(problem) => self.set_notice(format!("caps unavailable: {}", problem.text())),
-            },
+            AppEvent::Caps(result) => self.apply_caps(result),
             AppEvent::Runs(result) => match result {
                 Ok(runs) => {
                     self.runs = runs;
@@ -77,6 +74,8 @@ impl App {
             AppEvent::BotCreated(result) => self.apply_bot_created(result),
             AppEvent::Setup(result) => self.apply_setup(result),
             AppEvent::ProviderConnected(result) => self.apply_provider_connected(result),
+            AppEvent::ProviderKeyChecked { provider, result } => self.key_checked(provider, result),
+            AppEvent::ProviderKeyRemoved { provider, result } => self.key_removed(provider, result),
             AppEvent::LocalProbed(result) => self.apply_local_probed(result),
             AppEvent::LocalConnected(result) => self.apply_local_connected(result),
             AppEvent::WorkspaceSet(result) => self.apply_workspace_set(result),
@@ -84,6 +83,13 @@ impl App {
             AppEvent::SseRecord(value) => self.route_sse_record(&value),
             AppEvent::SseState(value) => self.route_sse_state(&value),
             AppEvent::SseError { run_id, message } => self.apply_sse_error(run_id, message),
+        }
+    }
+
+    fn apply_caps(&mut self, result: Result<crate::model::CapsView, crate::model::Problem>) {
+        match result {
+            Ok(caps) => self.caps = Some(caps),
+            Err(problem) => self.set_notice(format!("caps unavailable: {}", problem.text())),
         }
     }
 

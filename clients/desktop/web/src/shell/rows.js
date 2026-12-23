@@ -93,9 +93,14 @@ export function jobLinkCard(chat, daemon) {
 }
 
 export function engineBadge(daemon) {
-  return `<span class="engine-badge" data-daemon-state="${escapeHtml(daemon?.state || "stopped")}" data-engine-badge>
+  const connection =
+    daemon?.connection || (daemon?.channel === false ? "disconnected" : daemon?.channel === true ? "connected" : "connecting");
+  const state = daemon?.state || connection;
+  return `<span class="engine-badge" data-daemon-state="${escapeHtml(state)}" data-engine-connection="${escapeHtml(
+    connection,
+  )}" data-engine-badge>
     <span class="engine-shape" aria-hidden="true"></span>
-    <span data-engine-word>${escapeHtml(daemon?.word || "Engine stopped")}</span>
+    <span data-engine-word>${escapeHtml(daemon?.word || "Connecting to daemon")}</span>
   </span>`;
 }
 

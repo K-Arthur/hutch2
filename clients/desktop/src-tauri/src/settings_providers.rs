@@ -3,30 +3,67 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use crate::channel::DaemonClient;
 use crate::settings_providers_store as store;
-use crate::{keychain, provider_setup, setup};
+use crate::{keychain, provider_catalog, provider_setup, setup};
 
-pub fn list(app_data: &Path) -> Result<Value, String> {
+/// List provider options from the live catalog plus any configured local
+/// records. When the daemon is unreachable the local records are still real
+/// state, and the connection error is returned beside them so the UI can show
+/// it instead of inventing a catalog.
+pub fn list(client: Option<&DaemonClient>, app_data: &Path) -> (Value, Option<String>) {
     let marker = setup::load_marker(app_data);
     let selected = setup::selected_engine(app_data);
     let mut entries = Vec::new();
     let mut seen = BTreeSet::new();
-    if let Some(items) = provider_setup::options(app_data)?.as_array() {
-        for option in items {
+    let mut errors = Vec::new();
+    let catalog = match client {
+        Some(client) => provider_catalog::options(client),
+        None => {
+            Err("The Hutch daemon service is not connected. Choose Retry to start it.".to_string())
+        }
+    };
+    let catalog = match catalog {
+        Ok(value) => Some(value),
+        Err(error) => {
+            errors.push(error);
+            None
+        }
+    };
+    if let Some(Value::Array(items)) = catalog {
+        for option in &items {
             let id = option.get("id").and_then(Value::as_str).unwrap_or("");
             if id.is_empty() {
                 continue;
             }
-            let record = store::load_record(app_data, id)?;
-            entries.push(store::entry_json(
-                option,
-                record.as_ref(),
-                &selected,
-                &marker,
-            ));
-            seen.insert(id.to_string());
+            match store::load_record(app_data, id) {
+                Ok(record) => {
+                    entries.push(store::entry_json(
+                        option,
+                        record.as_ref(),
+                        &selected,
+                        &marker,
+                    ));
+                    seen.insert(id.to_string());
+                }
+                Err(error) => errors.push(error),
+            }
         }
     }
+    if let Err(error) = append_configured(app_data, &selected, &marker, &mut seen, &mut entries) {
+        errors.push(error);
+    }
+    let error = (!errors.is_empty()).then(|| errors.join(" "));
+    (Value::Array(entries), error)
+}
+
+fn append_configured(
+    app_data: &Path,
+    selected: &Option<Value>,
+    marker: &Value,
+    seen: &mut BTreeSet<String>,
+    entries: &mut Vec<Value>,
+) -> Result<(), String> {
     for record in store::configured_records(app_data)? {
         let id = record
             .pointer("/provider/id")
@@ -44,33 +81,28 @@ pub fn list(app_data: &Path) -> Result<Value, String> {
             "default_model": store::first_model(&record).unwrap_or_default(),
             "note": "Configured provider.",
         });
-        entries.push(store::entry_json(
-            &option,
-            Some(&record),
-            &selected,
-            &marker,
-        ));
+        entries.push(store::entry_json(&option, Some(&record), selected, marker));
     }
-    Ok(Value::Array(entries))
+    Ok(())
 }
 
 pub fn save_key(
+    client: &DaemonClient,
     app_data: &Path,
     provider_id: &str,
     secret: &str,
     model: &str,
 ) -> Result<Value, String> {
     validate_id(provider_id)?;
-    let profile = provider_setup::hosted(app_data, provider_id)?;
+    let profile = provider_catalog::hosted(client, provider_id)?;
     let kind = profile.get("kind").and_then(Value::as_str).unwrap_or("");
     if matches!(kind, "ollama" | "lmstudio" | "local") {
         return Err(format!(
             "{provider_id} is a local provider; it has no key to store. Configure it in Setup."
         ));
     }
-    match provider_setup::connect_key(app_data, provider_id, secret, model) {
+    match provider_setup::connect_own_key(client, app_data, provider_id, secret, model) {
         Ok(outcome) => {
-            provider_setup::ensure_policy(app_data)?;
             let model = outcome
                 .get("model")
                 .and_then(Value::as_str)
@@ -82,7 +114,7 @@ pub fn save_key(
                 .map(str::to_string)
                 .unwrap_or_else(|| keychain::reference(provider_id));
             let test = outcome.get("test_run").cloned().unwrap_or(Value::Null);
-            record_success(app_data, provider_id, &model, &reference, test)
+            record_success(client, app_data, provider_id, &model, &reference, test)
         }
         Err(error) => {
             invalidate_marker(app_data, provider_id, model.trim());
@@ -91,15 +123,25 @@ pub fn save_key(
     }
 }
 
-pub fn remove_key(app_data: &Path, provider_id: &str) -> Result<Value, String> {
+pub fn remove_key(
+    client: &DaemonClient,
+    app_data: &Path,
+    provider_id: &str,
+) -> Result<Value, String> {
     validate_id(provider_id)?;
     let record = store::load_record(app_data, provider_id)?;
     let mut refs = BTreeSet::new();
     refs.insert(keychain::reference(provider_id));
     store::collect_record_refs(record.as_ref(), &mut refs);
+    let daemon_result = provider_setup::remove_provider(client, provider_id)?;
     let mut removed = Vec::new();
+    if let Some(reference) = daemon_result.get("key_ref").and_then(Value::as_str)
+        && daemon_result.get("removed").and_then(Value::as_bool) == Some(true)
+    {
+        removed.push(reference.to_string());
+    }
     for reference in refs {
-        if keychain::remove(&reference)? {
+        if keychain::remove(&reference)? && !removed.contains(&reference) {
             removed.push(reference);
         }
     }
@@ -119,62 +161,31 @@ pub fn remove_key(app_data: &Path, provider_id: &str) -> Result<Value, String> {
     Ok(json!({
         "removed_keys": removed,
         "provider": provider_id,
-        "providers": list(app_data)?,
+        "providers": list(Some(client), app_data).0,
     }))
 }
 
-pub fn test_key(app_data: &Path, provider_id: &str) -> Result<Value, String> {
-    validate_id(provider_id)?;
-    let record = store::load_record(app_data, provider_id)?
-        .ok_or_else(|| format!("Provider {provider_id} is not configured yet."))?;
-    let (reference, method) = credential_ref(&record);
-    if method != "none" {
-        if !reference.starts_with("keychain:") {
-            return Err(format!(
-                "Provider {provider_id} does not reference an OS keychain key."
-            ));
-        }
-        if !keychain::exists(&reference) {
-            return Err(format!(
-                "No key is stored for {provider_id} at {reference}."
-            ));
-        }
-    }
-    let model = store::first_model(&record)
-        .ok_or_else(|| format!("Provider {provider_id} has no configured model."))?;
-    let router_path = setup::router_path(app_data);
-    let previous = store::read_optional_text(&router_path)?;
-    provider_setup::write_router(app_data, &record)?;
-    let outcome = provider_setup::test_call(app_data, provider_id, &model, "");
-    let restored = store::restore_text(&router_path, previous.as_deref());
-    finish_test(outcome, restored, provider_id, &model, &reference, method)
-}
-
-fn finish_test(
-    outcome: Result<Value, String>,
-    restored: Result<(), String>,
+pub fn test_key(
+    client: &DaemonClient,
+    app_data: &Path,
     provider_id: &str,
-    model: &str,
-    reference: &str,
-    method: &str,
 ) -> Result<Value, String> {
-    match (outcome, restored) {
-        (Ok(test), Ok(())) => Ok(json!({
-            "provider": provider_id,
-            "model": model,
-            "key_ref": if method == "none" { Value::Null } else { json!(reference) },
-            "test_run": test,
-            "router_restored": true,
-        })),
-        (Err(error), Ok(())) => Err(error),
-        (Ok(_), Err(error)) => Err(error),
-        (Err(error), Err(restore)) => Err(format!(
-            "{error}; the router could not be restored: {restore}"
-        )),
+    validate_id(provider_id)?;
+    if store::load_record(app_data, provider_id)?.is_none() {
+        return Err(format!("Provider {provider_id} is not configured yet."));
     }
+    let outcome = provider_setup::check_provider(client, provider_id, None, true)?;
+    let mut view = outcome;
+    if let Some(map) = view.as_object_mut() {
+        let test = map.remove("test").unwrap_or(Value::Null);
+        map.insert("test_run".to_string(), test);
+        map.insert("router_restored".to_string(), json!(true));
+    }
+    Ok(view)
 }
 
 fn record_success(
+    client: &DaemonClient,
     app_data: &Path,
     provider_id: &str,
     model: &str,
@@ -198,7 +209,7 @@ fn record_success(
         "key_ref": reference,
         "test_run": test,
         "marker": marker,
-        "providers": list(app_data)?,
+        "providers": list(Some(client), app_data).0,
     }))
 }
 
@@ -214,19 +225,6 @@ fn invalidate_marker(app_data: &Path, provider_id: &str, model: &str) {
             "skipped_at": Value::Null,
         }),
     );
-}
-
-fn credential_ref(record: &Value) -> (String, &str) {
-    let reference = record
-        .pointer("/provider/auth/credential_ref")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    let method = record
-        .pointer("/provider/auth/method")
-        .and_then(Value::as_str)
-        .unwrap_or("api_key");
-    (reference, method)
 }
 
 fn validate_id(id: &str) -> Result<(), String> {

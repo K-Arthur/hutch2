@@ -9,7 +9,19 @@ import { renderCodeDiffCard } from "./code-diff.js";
 import { isProposalCard, renderProposalCard } from "./proposal-card.js";
 import { renderPasteChips, renderQueuedBanner } from "../composer-flows.js";
 
-const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
+const ENGINE_DOWN = new Set([
+  "connecting",
+  "disconnected",
+  "error",
+  "stopped",
+  "crashed",
+  "unreachable",
+]);
+
+function daemonDown(daemon) {
+  if (daemon?.connection && daemon.connection !== "connected") return true;
+  return ENGINE_DOWN.has(daemon?.state);
+}
 
 function avatarAttrs(assistant) {
   const value = presenceFor(assistant.id);
@@ -40,7 +52,41 @@ function renderMessage(message, chat, chats, daemon) {
   </hutch-bubble>`;
 }
 
+function connectionPanel(daemon, connection) {
+  const copy =
+    connection === "connecting"
+      ? "Hutch is starting the local daemon service. This screen updates as soon as it answers."
+      : connection === "disconnected"
+        ? "The Hutch daemon service is not connected, so chats cannot send work to the engine. Your chats and files on this computer are safe."
+        : "Hutch could not connect to the local daemon service. Fix the problem below, then retry.";
+  const title =
+    connection === "connecting"
+      ? "Connecting to the daemon"
+      : connection === "error"
+        ? "Daemon connection failed"
+        : "Daemon disconnected";
+  const action =
+    connection === "connecting"
+      ? `<button class="row-action" type="button" disabled>Connecting…</button>`
+      : `<button class="row-action" type="button" data-action="daemon-retry">Retry connection</button>`;
+  return `<section class="engine-panel" data-engine-panel data-connection-panel="${escapeHtml(
+    connection,
+  )}" aria-label="Daemon connection">
+    <div class="engine-head">${stateMark("needs-you", title)}<strong>${escapeHtml(title)}</strong></div>
+    <p class="engine-copy">${escapeHtml(copy)}</p>
+    <div class="engine-row">
+      ${action}
+      <div class="engine-row-main">
+        <span class="engine-title">Local daemon service</span>
+        <span class="engine-subtitle">${escapeHtml(daemon.detail || "Waiting for the daemon to answer.")}</span>
+      </div>
+    </div>
+  </section>`;
+}
+
 function enginePanel(daemon) {
+  const connection = daemon.connection || (daemon.channel === false ? "disconnected" : "connected");
+  if (connection !== "connected") return connectionPanel(daemon, connection);
   const failure = daemon.failure;
   const logTail = failure?.log_tail?.length
     ? `<pre class="engine-log">${escapeHtml(failure.log_tail.join("\n"))}</pre>`
@@ -60,9 +106,7 @@ function enginePanel(daemon) {
     <div class="engine-head">${stateMark("needs-you", "Needs you")}<strong>Needs you</strong></div>
     <p class="engine-copy">${escapeHtml(copy)}</p>
     <div class="engine-row">
-      <button class="row-action" type="button" data-action="engine-restart"${
-        daemon.channel === false ? " disabled" : ""
-      }>Restart</button>
+      <button class="row-action" type="button" data-action="engine-restart">Restart</button>
       <div class="engine-row-main">
         <span class="engine-title">Restart the engine</span>
         <span class="engine-subtitle">${escapeHtml(daemon.detail)}</span>
@@ -109,7 +153,9 @@ function composerHtml(chat, daemon, down, busy, uiState) {
     ? (capValue === null || capValue === undefined ? "No cap" : `$${Number(capValue).toFixed(2)} cap`)
     : "Cap unavailable";
   const placeholder = down
-    ? "The engine is stopped. Restart it to keep going."
+    ? daemon?.connection && daemon.connection !== "connected"
+      ? "The daemon is not connected. Retry the connection to keep going."
+      : "The engine is stopped. Restart it to keep going."
     : chat.summary.kind === "main"
       ? "Ask Hutch anything, or hand it a job"
       : `Ask ${assistant.name} for something, or reply…`;
@@ -128,13 +174,15 @@ function composerHtml(chat, daemon, down, busy, uiState) {
 function updateChatComposer(root, data, daemon) {
   const composer = root.querySelector("hutch-composer");
   if (!composer) return;
-  const down = ENGINE_DOWN.has(daemon.state);
+  const down = daemonDown(daemon);
   const needsSetup = Boolean(data?.needsSetup);
   const mainChat = data?.chat?.summary?.kind === "main";
   const assistantName =
     composer.getAttribute("assistant") || data?.chat?.assistant?.name || "Hutch";
   const placeholder = down
-    ? "The engine is stopped. Restart it to keep going."
+    ? daemon?.connection && daemon.connection !== "connected"
+      ? "The daemon is not connected. Retry the connection to keep going."
+      : "The engine is stopped. Restart it to keep going."
     : needsSetup
       ? "Finish setup to connect a provider"
       : mainChat
@@ -159,7 +207,7 @@ export function syncChatDaemon(root, state, daemon) {
   }
   const engineSlot = root.querySelector("[data-engine-slot]");
   if (engineSlot) {
-    const next = ENGINE_DOWN.has(daemon.state) ? enginePanel(daemon) : "";
+    const next = daemonDown(daemon) ? enginePanel(daemon) : "";
     if (engineSlot.innerHTML !== next) engineSlot.innerHTML = next;
   }
   updateChatComposer(
@@ -180,7 +228,7 @@ export function renderChat(data) {
   const messages = chat.messages
     .map((message) => renderMessage(message, chat, chats, daemon))
     .join("");
-  const down = ENGINE_DOWN.has(daemon.state);
+  const down = daemonDown(daemon);
   const main = chat.summary.kind === "main";
   const busy = runView.isActive() && runView.chatId === chat.summary.id;
   const pending = pendingCardsForTask(approvals, chat.task);

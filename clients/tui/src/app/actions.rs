@@ -97,6 +97,46 @@ impl App {
         self.dirty = true;
     }
 
+    pub fn selected_provider_id(&self) -> Option<String> {
+        self.work
+            .providers_view
+            .as_ref()
+            .and_then(|view| view.providers.get(self.work.providers_selected))
+            .map(|provider| provider.id.clone())
+    }
+
+    pub fn dispatch_check_provider(&mut self) {
+        let Some(provider) = self.selected_provider_id() else {
+            self.set_notice("no configured provider selected");
+            return;
+        };
+        let Some(tx) = &self.worker_tx else {
+            self.set_notice("Channel is not connected");
+            return;
+        };
+        let _ = tx.send(WorkerCommand::CheckProviderKey {
+            provider: provider.clone(),
+        });
+        self.set_notice(format!("checking the stored key for {provider}"));
+        self.dirty = true;
+    }
+
+    pub fn dispatch_remove_provider(&mut self) {
+        let Some(provider) = self.selected_provider_id() else {
+            self.set_notice("no configured provider selected");
+            return;
+        };
+        let Some(tx) = &self.worker_tx else {
+            self.set_notice("Channel is not connected");
+            return;
+        };
+        let _ = tx.send(WorkerCommand::RemoveProviderKey {
+            provider: provider.clone(),
+        });
+        self.set_notice(format!("removing the stored key for {provider}"));
+        self.dirty = true;
+    }
+
     pub fn dispatch_probe_local(&mut self) {
         let Some(tx) = &self.worker_tx else {
             self.set_notice("Channel is not connected");

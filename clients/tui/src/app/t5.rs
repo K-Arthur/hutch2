@@ -315,7 +315,7 @@ impl App {
             ));
         }
         lines.push(
-            "credential state: verified and tested in the desktop keychain layer, never here"
+            "credential actions: press t to test the stored key, x to remove it through the daemon"
                 .to_string(),
         );
         self.overlay = Overlay::Source {

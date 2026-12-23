@@ -1,12 +1,17 @@
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
-pub(crate) use crate::provider_catalog::{hosted, options};
+use crate::channel::DaemonClient;
+use crate::provider_catalog;
 use crate::{keychain, setup};
 
+const TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Local view of the configured provider, used by onboarding status. It reads
+/// the files the daemon writes; connection and failure states come from the
+/// live daemon view.
 pub fn summary(app_data: &Path) -> Value {
     let engine = setup::selected_engine(app_data);
     let marker = setup::load_marker(app_data);
@@ -35,174 +40,112 @@ pub fn summary(app_data: &Path) -> Value {
     })
 }
 
+/// Connect a hosted provider key through the live daemon setup route. The key
+/// goes only in the token-gated loopback request body; the daemon stores it,
+/// fetches live metadata, writes the router and records its real test run.
 pub fn connect_own_key(
+    client: &DaemonClient,
     app_data: &Path,
     provider_id: &str,
     secret: &str,
     model: &str,
 ) -> Result<Value, String> {
-    hosted(app_data, provider_id)?;
-    let outcome = connect_key(app_data, provider_id, secret, model)?;
-    ensure_policy(app_data)?;
-    Ok(json!({
-        "connected": outcome.get("connected").and_then(Value::as_bool).unwrap_or(false),
-        "provider": provider_id,
-        "model": outcome.get("model").cloned().unwrap_or(Value::Null),
-        "key_ref": outcome.get("key_ref").cloned().unwrap_or(Value::Null),
-        "test_run": outcome.get("test_run").cloned().unwrap_or(Value::Null),
-        "marker": setup::load_marker(app_data),
-    }))
-}
-
-/// Connects a hosted provider through the daemon's own setup code. The key goes
-/// to the daemon on standard input, never as an argument, and the daemon stores
-/// it in the keychain, reads live metadata, writes the router and records the
-/// real test run in the shared setup marker. An empty model lets the daemon
-/// choose its suggested model.
-pub(crate) fn connect_key(
-    app_data: &Path,
-    provider_id: &str,
-    secret: &str,
-    model: &str,
-) -> Result<Value, String> {
-    let mut args = vec![
-        "setup".to_string(),
-        "connect-key".to_string(),
-        "--app-data".to_string(),
-        app_data.to_string_lossy().to_string(),
-        "--provider".to_string(),
-        provider_id.to_string(),
-    ];
+    provider_catalog::hosted(client, provider_id)?;
+    let mut body = json!({ "provider": provider_id, "key": secret });
     let model = model.trim();
     if !model.is_empty() {
-        args.push("--model".to_string());
-        args.push(model.to_string());
+        body["model"] = json!(model);
     }
-    let (stdout, _) =
-        run_cli_with_input(&args, Some(secret)).map_err(|error| redact(&error, secret))?;
-    serde_json::from_str(&stdout)
-        .map_err(|error| format!("the connect call returned no usable result: {error}"))
+    let outcome = client
+        .post("/v1/setup/provider/key", Some(&body), TIMEOUT)
+        .map_err(|error| redact(&error, secret))?;
+    ensure_policy(app_data)?;
+    Ok(with_marker(app_data, outcome))
 }
 
+/// Connect a plan key through the Phase 2 subscription route so plan
+/// verification, usage record and test call all run in the daemon.
+pub fn connect_plan_key(
+    client: &DaemonClient,
+    app_data: &Path,
+    plan_id: &str,
+    secret: &str,
+) -> Result<Value, String> {
+    let path = format!("/v1/setup/subscriptions/{plan_id}/key");
+    let outcome = client
+        .post(&path, Some(&json!({ "key": secret })), TIMEOUT)
+        .map_err(|error| redact(&error, secret))?;
+    ensure_policy(app_data)?;
+    Ok(with_marker(app_data, outcome))
+}
+
+/// Connect a local model through the daemon, probe or connect as requested.
 pub fn connect_local(
+    client: &DaemonClient,
     app_data: &Path,
     provider_id: &str,
     api_base: &str,
     model: &str,
 ) -> Result<Value, String> {
-    let kind = match provider_id {
-        "ollama" | "lmstudio" => provider_id,
-        other => return Err(format!("unknown local provider {other}")),
-    };
+    if !matches!(provider_id, "ollama" | "lmstudio") {
+        return Err(format!("unknown local provider {provider_id}"));
+    }
     let model = model.trim();
     if model.is_empty() {
         return Err("Choose a local model.".to_string());
     }
-    let record = fetch_local(app_data, kind, api_base, model)?;
-    write_router(app_data, &record)?;
+    let body = json!({ "provider": provider_id, "api_base": api_base, "model": model });
+    let outcome = client.post("/v1/setup/provider/local", Some(&body), TIMEOUT)?;
     ensure_policy(app_data)?;
-    let test = test_call(app_data, provider_id, model, "")?;
-    let marker = setup::update_marker(
-        app_data,
-        json!({
-            "provider": provider_id,
-            "model": model,
-            "test_run_id": test.get("run_id").cloned().unwrap_or(Value::Null),
-            "connected_at": setup::now_unix(),
-            "skipped_at": Value::Null,
-        }),
-    )?;
-    Ok(json!({
-        "connected": true,
-        "provider": provider_id,
-        "model": model,
-        "test_run": test,
-        "marker": marker,
-    }))
+    Ok(with_marker(app_data, outcome))
 }
 
-fn fetch_local(app_data: &Path, kind: &str, api_base: &str, model: &str) -> Result<Value, String> {
-    let args = vec![
-        "provider".to_string(),
-        "fetch".to_string(),
-        "--app-data".to_string(),
-        app_data.to_string_lossy().to_string(),
-        "--provider".to_string(),
-        kind.to_string(),
-        "--kind".to_string(),
-        kind.to_string(),
-        "--display-name".to_string(),
-        local_name(kind).to_string(),
-        "--api-base".to_string(),
-        api_base.to_string(),
-        "--auth-method".to_string(),
-        "none".to_string(),
-        "--model".to_string(),
-        model.to_string(),
-        "--json".to_string(),
-    ];
-    let (stdout, stderr) = run_cli(&args)?;
-    serde_json::from_str(&stdout).map_err(|error| {
-        format!(
-            "the local model call returned no usable record: {error}; {}",
-            short(&stderr)
-        )
-    })
-}
-
-fn local_name(kind: &str) -> &'static str {
-    if kind == "ollama" {
-        "Ollama"
-    } else {
-        "LM Studio"
+/// Validate a stored provider key through the daemon. With `test` true the
+/// daemon also runs one live chat call through the router.
+pub fn check_provider(
+    client: &DaemonClient,
+    provider_id: &str,
+    model: Option<&str>,
+    test: bool,
+) -> Result<Value, String> {
+    let mut body = json!({ "provider": provider_id, "test": test });
+    if let Some(model) = model.map(str::trim).filter(|value| !value.is_empty()) {
+        body["model"] = json!(model);
     }
+    client.post("/v1/setup/provider/check", Some(&body), TIMEOUT)
 }
 
-pub(crate) fn write_router(app_data: &Path, record: &Value) -> Result<(), String> {
-    let provider = record
-        .get("provider")
-        .and_then(|value| value.get("id"))
-        .and_then(Value::as_str)
-        .ok_or("the provider record has no id")?;
-    let model = record
-        .get("models")
-        .and_then(Value::as_array)
-        .and_then(|models| models.first())
-        .ok_or("the provider record has no model")?;
-    let model_id = model
-        .get("id")
-        .and_then(Value::as_str)
-        .ok_or("the provider model has no id")?;
-    let tier = model
-        .get("tier")
-        .and_then(Value::as_str)
-        .unwrap_or("balanced");
-    let document = json!({
-        "contract_version": "1.0.0",
-        "provider_order": [provider],
-        "difficulty_rules": [{
-            "id": "standard-onboarding",
-            "difficulty": "standard",
-            "tier": tier,
-            "provider": provider,
-            "model": model_id,
-            "reason": "First-run default; routing can be edited later."
-        }],
-        "bots": {
-            "default": {
-                "sticky": true,
-                "provider": provider,
-                "model": model_id,
-                "variant": Value::Null,
-                "zdr": Value::Null,
-            }
-        },
-        "pinned_notes": {}
-    });
-    setup::write_atomic(
-        &setup::router_path(app_data),
-        &(document.to_string() + "\n"),
+/// Remove a provider key or plan login through the daemon's setup route.
+pub fn remove_provider(client: &DaemonClient, provider_id: &str) -> Result<Value, String> {
+    client.request(
+        "DELETE",
+        "/v1/setup/provider/key",
+        Some(&json!({ "provider": provider_id })),
+        TIMEOUT,
     )
+}
+
+/// Create the daemon's configured main bot if it is not on disk yet.
+pub fn ensure_main_bot(client: &DaemonClient) -> Result<Value, String> {
+    client.post("/v1/setup/bot", Some(&json!({})), Duration::from_secs(10))
+}
+
+/// Persist the onboarding workspace through the daemon so policy and marker are
+/// written by the same code path Settings and the daemon read.
+pub fn set_workspace(client: &DaemonClient, path: &str) -> Result<Value, String> {
+    client.post(
+        "/v1/setup/workspace",
+        Some(&json!({ "path": path })),
+        Duration::from_secs(10),
+    )
+}
+
+fn with_marker(app_data: &Path, outcome: Value) -> Value {
+    let mut view = outcome;
+    if let Some(map) = view.as_object_mut() {
+        map.insert("marker".to_string(), setup::load_marker(app_data));
+    }
+    view
 }
 
 pub(crate) fn ensure_policy(app_data: &Path) -> Result<(), String> {
@@ -210,84 +153,6 @@ pub(crate) fn ensure_policy(app_data: &Path) -> Result<(), String> {
         return Ok(());
     }
     setup::write_workspace_policy(app_data, &setup::default_workspace()).map(|_| ())
-}
-
-pub(crate) fn test_call(
-    app_data: &Path,
-    provider_id: &str,
-    model: &str,
-    secret: &str,
-) -> Result<Value, String> {
-    let args = vec![
-        "provider".to_string(),
-        "run".to_string(),
-        "--app-data".to_string(),
-        app_data.to_string_lossy().to_string(),
-        "--provider".to_string(),
-        provider_id.to_string(),
-        "--model".to_string(),
-        model.to_string(),
-        "--prompt".to_string(),
-        "Connection test only. Reply with the single word OK.".to_string(),
-        "--max-tokens".to_string(),
-        "32".to_string(),
-        "--json".to_string(),
-    ];
-    match run_cli(&args) {
-        Ok((stdout, _)) => serde_json::from_str(&stdout)
-            .map_err(|error| format!("the test call returned no usable result: {error}")),
-        Err(error) => Err(redact(&error, secret)),
-    }
-}
-
-pub fn run_cli(args: &[String]) -> Result<(String, String), String> {
-    run_cli_with_input(args, None)
-}
-
-pub fn run_cli_with_input(
-    args: &[String],
-    input: Option<&str>,
-) -> Result<(String, String), String> {
-    let binary = crate::daemon_service::find_binary();
-    let mut child = Command::new(&binary)
-        .args(args)
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("cannot run {}: {error}", binary.display()))?;
-    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
-        stdin
-            .write_all(text.as_bytes())
-            .map_err(|error| format!("cannot pass input to {}: {error}", binary.display()))?;
-    }
-    let output = child
-        .wait_with_output()
-        .map_err(|error| format!("cannot run {}: {error}", binary.display()))?;
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    if output.status.success() {
-        return Ok((stdout, stderr));
-    }
-    let detail = if stderr.is_empty() { stdout } else { stderr };
-    Err(format!(
-        "the provider call failed (exit {}): {}",
-        output.status.code().unwrap_or(-1),
-        short(&detail)
-    ))
-}
-
-pub(crate) fn short(text: &str) -> String {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        "no detail".to_string()
-    } else {
-        trimmed.chars().take(600).collect()
-    }
 }
 
 pub(crate) fn redact(text: &str, secret: &str) -> String {

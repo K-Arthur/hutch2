@@ -1,7 +1,19 @@
 import { escapeHtml } from "./util.js";
 import { emptyState } from "./rows.js";
 
-const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
+const ENGINE_DOWN = new Set([
+  "connecting",
+  "disconnected",
+  "error",
+  "stopped",
+  "crashed",
+  "unreachable",
+]);
+
+function daemonDown(daemon) {
+  if (daemon?.connection && daemon.connection !== "connected") return true;
+  return ENGINE_DOWN.has(daemon?.state);
+}
 
 function sourceHref(source, fallback) {
   const href = source?.href;
@@ -89,7 +101,7 @@ export function renderMorningBrief(brief) {
 }
 
 export function renderBriefSlot(brief, daemon) {
-  if (ENGINE_DOWN.has(daemon?.state)) return "";
+  if (daemonDown(daemon)) return "";
   if (brief?.status === "unavailable") {
     return `<section class="brief-slot" data-brief-state="unavailable">${emptyState(
       "The morning brief could not be read",

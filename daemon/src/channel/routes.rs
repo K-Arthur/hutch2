@@ -212,11 +212,17 @@ fn daemon_stop(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), 
 }
 
 fn daemon_shutdown(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), String> {
-    {
+    let outcome = {
         let mut supervisor = supervisor(state)?;
-        if let Err(error) = supervisor.stop() {
-            eprintln!("hutch channel: shutdown stop failed: {error}");
-        }
+        supervisor.stop()
+    };
+    if let Err(error) = outcome {
+        respond_problem(
+            stream,
+            502,
+            Problem::new("stop_failed", error.to_string()).retryable(true),
+        );
+        return Ok(());
     }
     respond(
         stream,
@@ -328,11 +334,13 @@ pub(super) fn store(state: &Arc<ChannelState>) -> Result<Arc<crate::store::Store
 }
 
 pub(super) fn respond(stream: &mut TcpStream, status: u16, value: &Json) {
-    let _ = http::respond_json(stream, status, value);
+    if let Err(error) = http::respond_json(stream, status, value) {
+        eprintln!("hutch channel: cannot write the response: {error}");
+    }
 }
 
 pub(super) fn respond_problem(stream: &mut TcpStream, status: u16, problem: Problem) {
-    let _ = http::respond_json(stream, status, &problem.to_json());
+    respond(stream, status, &problem.to_json());
 }
 
 pub(super) fn fail(stream: &mut TcpStream, message: String) -> Result<(), String> {

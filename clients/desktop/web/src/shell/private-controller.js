@@ -4,7 +4,14 @@ import { SessionActions } from "./private-controller-actions.js";
 import { fetchOptions, fetchPreview } from "./private-preview-flow.js";
 import { problemText } from "./private-view.js";
 
-const DOWN_STATES = new Set(["stopped", "crashed", "unreachable"]);
+const DOWN_STATES = new Set([
+  "connecting",
+  "disconnected",
+  "error",
+  "stopped",
+  "crashed",
+  "unreachable",
+]);
 const CLOSED_NOTICE =
   "Private chat closed. The conversation was discarded and nothing was saved. Only its cost record remains as budget ticks with no content; the spend totals include it and no private run is listed.";
 
@@ -158,6 +165,7 @@ export class PrivateController extends SessionActions {
   }
 
   daemonDown() {
+    if (this.daemon?.connection && this.daemon.connection !== "connected") return true;
     return DOWN_STATES.has(this.daemon?.state || "") || this.daemon?.channel === false;
   }
 
