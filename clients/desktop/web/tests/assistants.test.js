@@ -116,3 +116,28 @@ test("a rule list that could not be read shows the error, not an empty list", ()
   assert.match(html, /role="alert"[^>]*>[^<]*rule store is locked/);
   assert.ok(!html.includes("No standing rules yet"));
 });
+
+function memoryPage(memory) {
+  return renderAssistant({
+    assistant: { ...mail, caps: caps(), capabilities: [], standing_rules: [], memory },
+    recent_chats: [],
+  });
+}
+
+test("the memory card counts lines, not notes", () => {
+  assert.match(memoryPage({ preview: "# Mail", line_count: 3 }), />3 lines</);
+  assert.match(memoryPage({ preview: "# Mail", line_count: 1 }), />1 line</);
+  assert.ok(!memoryPage({ preview: "# Mail", line_count: 3 }).includes("3 notes"));
+});
+
+test("an empty memory still says so", () => {
+  const html = memoryPage({ preview: "", line_count: 0 });
+  assert.match(html, /No personal notes recorded yet/);
+  assert.match(html, />0 lines</);
+});
+
+test("a memory file that could not be read shows the error, not an empty memory", () => {
+  const html = memoryPage({ preview: "", line_count: 0, error: "cannot read /x/mail.md: invalid UTF-8" });
+  assert.match(html, /role="alert"[^>]*>[^<]*cannot read \/x\/mail\.md/);
+  assert.ok(!html.includes("No personal notes recorded yet"));
+});

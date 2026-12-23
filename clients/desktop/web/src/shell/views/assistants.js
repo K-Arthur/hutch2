@@ -122,12 +122,15 @@ function modelAndLimitsCard(bot) {
 }
 
 function memoryCard(bot) {
-  const preview = bot.memory?.preview || "No personal notes recorded yet.";
-  const count = bot.memory?.entry_count ?? 0;
+  const memory = bot.memory || {};
+  const lines = memory.line_count ?? 0;
+  const body = memory.error
+    ? `<p class="form-error" role="alert">${esc(memory.error)}</p>`
+    : `<p class="assistant-memory-text">${esc(memory.preview || "No personal notes recorded yet.")}</p>`;
   return `<div class="assistant-memory-preview">
-    <p class="assistant-memory-text">${esc(preview)}</p>
+    ${body}
     <div class="assistant-memory-actions">
-      <span class="settings-hint">${count} notes</span>
+      <span class="settings-hint">${lines} ${lines === 1 ? "line" : "lines"}</span>
       <a class="assistant-inline-link" href="#/memory/bot-${esc(bot.id)}">Edit memory</a>
       <button type="button" class="assistant-inline-btn" data-open-bot-memory="${esc(bot.id)}">Open file</button>
     </div>
