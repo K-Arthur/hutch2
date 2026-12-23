@@ -106,7 +106,7 @@ pub fn list_activity(state: State<'_, AppState>) -> Result<Value, String> {
     let client = daemon_client(&state).ok_or_else(|| {
         "The Hutch daemon service is not connected. Choose Retry to start it.".to_string()
     })?;
-    Ok(real_activity::list_activity(Some(&client), &state.app_data))
+    real_activity::list_activity(Some(&client), &state.app_data)
 }
 
 #[tauri::command(async)]

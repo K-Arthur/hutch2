@@ -8,9 +8,9 @@ use crate::{preferences, real_bots, real_chats};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
 
-pub fn list_activity(client: Option<&DaemonClient>, app_data: &Path) -> Value {
+pub fn list_activity(client: Option<&DaemonClient>, app_data: &Path) -> Result<Value, String> {
+    let runs = real_chats::try_fetch_runs(client)?;
     let bots = real_bots::raw_bots(client, app_data);
-    let runs = real_chats::fetch_runs(client);
     let prefs = preferences::load_preferences(app_data).unwrap_or_default();
     let mut needs_you = Vec::new();
     let mut running = Vec::new();
@@ -43,14 +43,14 @@ pub fn list_activity(client: Option<&DaemonClient>, app_data: &Path) -> Value {
         .unwrap_or_else(|| "earlier".to_string());
     let days = now_secs() / 86400;
     let date_label = real_chats::format_utc_date(days);
-    json!({
+    Ok(json!({
         "date_label": date_label,
         "headline": headline(&groups),
         "summary": updates_summary(&groups),
         "since": since,
         "groups": groups,
         "updates": updates,
-    })
+    }))
 }
 
 fn push_group(groups: &mut Vec<Value>, state: &str, label: &str, chats: Vec<Value>) {
@@ -203,3 +203,7 @@ fn now_secs() -> u64 {
         .map(|d| d.as_secs())
         .unwrap_or(0)
 }
+
+#[cfg(test)]
+#[path = "real_activity_tests.rs"]
+mod tests;
