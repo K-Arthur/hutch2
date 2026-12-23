@@ -25,7 +25,7 @@ pub(super) fn snapshot_rules(records: &[Json]) -> Result<BTreeMap<String, RuleVi
         rules: BTreeMap::new(),
         counter: 1,
     };
-    replay(records, &mut inner)?;
+    replay(records.iter(), &mut inner)?;
     Ok(inner.rules)
 }
 
@@ -40,8 +40,8 @@ impl RuleStore {
             rules: BTreeMap::new(),
             counter: 1,
         };
-        let records = store.records().map_err(|error| error.to_string())?;
-        replay(&records, &mut inner)?;
+        let records = store.records_shared().map_err(|error| error.to_string())?;
+        replay(records.iter().map(|record| record.as_ref()), &mut inner)?;
         inner.counter = inner.rules.len() as u64 + 1;
         Ok(Self {
             store,

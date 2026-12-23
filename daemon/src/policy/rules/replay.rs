@@ -5,7 +5,10 @@ use crate::json::Json;
 use super::Inner;
 use super::spec::parse_scope_kind;
 
-pub(super) fn replay(records: &[Json], inner: &mut Inner) -> Result<(), String> {
+pub(super) fn replay<'a>(
+    records: impl IntoIterator<Item = &'a Json>,
+    inner: &mut Inner,
+) -> Result<(), String> {
     for record in records {
         if record.get("type").and_then(Json::as_str) != Some("standing_rule") {
             continue;

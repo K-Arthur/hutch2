@@ -20,6 +20,7 @@ use super::triggers;
 use super::watch_runner;
 
 const MAX_MISSED: usize = 10_000;
+const TICK_INTERVAL: Duration = Duration::from_secs(1);
 
 pub(super) struct Due {
     pub(super) latest: i64,
@@ -33,18 +34,9 @@ pub(crate) fn spawn(state: Arc<ChannelState>) -> JoinHandle<()> {
             if let Err(error) = tick(&state, &now) {
                 eprintln!("hutch scheduler: {error}");
             }
-            pause(&state);
+            state.wait_stop(TICK_INTERVAL);
         }
     })
-}
-
-fn pause(state: &ChannelState) {
-    for _ in 0..5 {
-        if state.stop.load(Ordering::SeqCst) {
-            break;
-        }
-        thread::sleep(Duration::from_millis(50));
-    }
 }
 
 pub(crate) fn tick(state: &Arc<ChannelState>, now: &str) -> Result<Json, String> {

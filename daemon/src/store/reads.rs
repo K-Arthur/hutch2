@@ -3,6 +3,7 @@
 //! materializes its snapshot outside the append lock.
 
 use std::io::{self, Read, Seek, SeekFrom};
+use std::sync::Arc;
 
 use crate::json::Json;
 
@@ -67,6 +68,17 @@ impl Store {
             inner.records.snapshot()
         };
         Ok(log::materialize(chunks))
+    }
+
+    /// Shared handles to every stored record in append order. Useful for
+    /// read-only boot replays that can inspect records without cloning them.
+    pub(crate) fn records_shared(&self) -> Result<Vec<Arc<Json>>, StoreError> {
+        let chunks = {
+            let mut inner = self.lock();
+            self.sync_tail(&mut inner)?;
+            inner.records.snapshot()
+        };
+        Ok(log::flatten(chunks))
     }
 
     /// Records belonging to one run in store order, cloned outside the lock.
