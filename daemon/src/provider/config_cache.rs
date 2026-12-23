@@ -21,6 +21,10 @@ pub(crate) fn invalidate_config() {
     CONFIG_GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
+pub(crate) fn generation() -> u64 {
+    CONFIG_GENERATION.load(Ordering::SeqCst)
+}
+
 fn cached<T: Clone>(lock: &Cached<T>, stamp: &Stamp) -> Option<T> {
     let guard = match lock.read() {
         Ok(guard) => guard,

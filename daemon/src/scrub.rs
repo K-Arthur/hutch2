@@ -11,6 +11,7 @@ use std::fmt;
 
 use crate::json::Json;
 
+mod cache;
 mod saved;
 
 pub use saved::SecretScrubber;

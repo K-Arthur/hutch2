@@ -31,6 +31,19 @@ pub struct BinaryHttpRequest {
 pub trait HttpTransport: Send + Sync {
     fn send(&self, request: &HttpRequest) -> Result<HttpResponse, String>;
 
+    /// Send a request and report its status and body chunks as they arrive.
+    /// Transports without native streaming fall back to one buffered send.
+    fn send_stream(
+        &self,
+        request: &HttpRequest,
+        on_event: &mut dyn FnMut(Option<u16>, &[u8]),
+    ) -> Result<HttpResponse, String> {
+        let response = self.send(request)?;
+        on_event(Some(response.status), &[]);
+        on_event(None, response.body.as_bytes());
+        Ok(response)
+    }
+
     /// Send a binary body. Implementations that only support text reject
     /// non-UTF-8 bodies instead of corrupting them.
     fn send_bytes(&self, request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
@@ -55,6 +68,19 @@ impl HttpTransport for SystemHttp {
             super::http_curl::curl_send(request)
         } else {
             stdio_send(request, &url)
+        }
+    }
+
+    fn send_stream(
+        &self,
+        request: &HttpRequest,
+        on_event: &mut dyn FnMut(Option<u16>, &[u8]),
+    ) -> Result<HttpResponse, String> {
+        let url = Url::parse(&request.url)?;
+        if url.scheme == "https" {
+            super::http_curl::curl_send_stream(request, on_event)
+        } else {
+            super::http_stream::stdio_stream(request, &url, on_event)
         }
     }
 
@@ -89,7 +115,7 @@ fn stdio_send(request: &HttpRequest, url: &Url) -> Result<HttpResponse, String> 
     parse_stdio_response(&bytes)
 }
 
-fn build_stdio_request(request: &HttpRequest, url: &Url) -> String {
+pub(super) fn build_stdio_request(request: &HttpRequest, url: &Url) -> String {
     let mut text = format!("{} {} HTTP/1.1\r\n", request.method, url.path);
     let mut has_host = false;
     let mut has_length = false;
