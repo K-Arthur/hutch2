@@ -95,3 +95,68 @@ fn a_per_assistant_cap_is_refused_instead_of_stored_where_nothing_reads_it() {
     }
     assert!(!dir.join("desktop/bot-meta.json").exists());
 }
+
+const RULE: &str = r#"{"id":"rule-1","action_class":"write","scope":{"kind":"app","value":"notes"},"state":"active","expires_at":"2027-01-01T00:00:00Z","max_uses":3,"uses_used":1,"send_exception":null,"created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z","revoked_at":null}"#;
+
+fn view_with_rules(rules: (u16, String)) -> Value {
+    let dir = mock::scratch("view-rules");
+    let (client, _server) = mock::serve_by_path(
+        vec![
+            ("/v1/bots", 200, BOTS.to_string()),
+            ("/v1/standing-rules", rules.0, rules.1),
+            ("/v1/policy/caps", 200, caps_reply(json!(1.0), json!(4.0))),
+        ],
+        3,
+    );
+    get_assistant_view(Some(&client), &dir, "mail", Vec::new()).expect("view")
+}
+
+#[test]
+fn standing_rules_come_through_with_no_error() {
+    let view = view_with_rules((200, format!("[{RULE}]")));
+    let rules = view["assistant"]["standing_rules"]
+        .as_array()
+        .expect("rules");
+    assert_eq!(rules.len(), 1);
+    assert_eq!(rules[0]["id"], "rule-1");
+    assert!(view["assistant"]["standing_rules_error"].is_null());
+}
+
+#[test]
+fn an_unreadable_rule_list_is_an_error_not_an_empty_list() {
+    let problem = json!({"code": "internal_error", "message": "rule store is locked"});
+    let view = view_with_rules((500, problem.to_string()));
+    let assistant = &view["assistant"];
+    assert_eq!(assistant["standing_rules"], json!([]));
+    let error = assistant["standing_rules_error"].as_str().unwrap_or("");
+    assert!(error.contains("rule store is locked"), "{error}");
+    assert_eq!(
+        assistant["name"], "Mail",
+        "the rest of the page still loads"
+    );
+}
+
+#[test]
+fn a_rule_list_in_the_wrong_shape_is_an_error_too() {
+    let view = view_with_rules((200, r#"{"rules": []}"#.to_string()));
+    let error = view["assistant"]["standing_rules_error"]
+        .as_str()
+        .unwrap_or("");
+    assert!(error.contains("not understand"), "{error}");
+}
+
+#[test]
+fn with_the_engine_stopped_the_rules_say_so() {
+    let dir = mock::scratch("view-rules-offline");
+    std::fs::create_dir_all(dir.join("bots")).expect("bots dir");
+    std::fs::write(
+        dir.join("bots/mail.json"),
+        BOTS.trim_start_matches('[').trim_end_matches(']'),
+    )
+    .expect("bot file");
+    let view = get_assistant_view(None, &dir, "mail", Vec::new()).expect("view");
+    let error = view["assistant"]["standing_rules_error"]
+        .as_str()
+        .unwrap_or("");
+    assert!(error.contains("engine is stopped"), "{error}");
+}

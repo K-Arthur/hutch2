@@ -23,7 +23,7 @@ pub fn get_assistant_view(
         .ok_or_else(|| format!("Assistant {bot_id} was not found."))?;
     let prefs = crate::preferences::load_preferences(app_data).unwrap_or_default();
     let summary = summary_json(&bot);
-    let rules = standing_rules_for(client, bot_id);
+    let rules = standing_rules(client);
     let memory = memory_summary(crate::real_memory::bot_memory_preview(app_data, &bot));
     let fallback = prefs
         .models
@@ -52,6 +52,7 @@ pub fn get_assistant_view(
         "paused_since": assistant["paused_since"],
         "memory": assistant["memory"],
         "standing_rules": assistant["standing_rules"],
+        "standing_rules_error": assistant["standing_rules_error"],
         "chats": chats,
         "recent_chats": recent_chats,
     }))
@@ -66,13 +67,17 @@ fn assistant_json(
     fallback: &str,
     app_data: &Path,
     memory: &Value,
-    rules: Vec<Value>,
+    rules: Result<Vec<Value>, String>,
 ) -> Value {
     let tools = bot.get("tools").cloned().unwrap_or_else(|| json!([]));
     let description = bot
         .get("job_description")
         .and_then(Value::as_str)
         .unwrap_or("");
+    let (rules, rules_error) = match rules {
+        Ok(rules) => (rules, Value::Null),
+        Err(error) => (Vec::new(), json!(error)),
+    };
     let provider = bot
         .pointer("/model/provider")
         .and_then(Value::as_str)
@@ -102,6 +107,7 @@ fn assistant_json(
         "caps": caps,
         "memory": memory,
         "standing_rules": rules,
+        "standing_rules_error": rules_error,
     })
 }
 
@@ -190,15 +196,21 @@ fn global_caps(client: Option<&DaemonClient>) -> Value {
     })
 }
 
-fn standing_rules_for(client: Option<&DaemonClient>, bot_id: &str) -> Vec<Value> {
-    let Some(client) = client else {
-        return Vec::new();
-    };
-    let Ok(Value::Array(rules)) = client.get_cached("/v1/standing-rules", TIMEOUT) else {
-        return Vec::new();
-    };
-    let _ = bot_id;
-    rules.into_iter().map(real_rules::enrich_rule).collect()
+/// Standing rules are not tied to one assistant (a rule is scoped by app, path,
+/// domain, sender or action class), so every assistant page lists the same
+/// workspace rules. If they cannot be read the page is told why rather than
+/// being shown an empty list that would read as "no rules".
+fn standing_rules(client: Option<&DaemonClient>) -> Result<Vec<Value>, String> {
+    let client = client.ok_or_else(|| {
+        "The Hutch engine is stopped, so standing rules cannot be read.".to_string()
+    })?;
+    match client.get_cached("/v1/standing-rules", TIMEOUT) {
+        Ok(Value::Array(rules)) => Ok(rules.into_iter().map(real_rules::enrich_rule).collect()),
+        Ok(_) => Err(
+            "The daemon sent standing rules in a shape this app does not understand.".to_string(),
+        ),
+        Err(error) => Err(format!("Standing rules could not be read: {error}")),
+    }
 }
 
 #[cfg(test)]
