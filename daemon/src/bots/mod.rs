@@ -88,6 +88,7 @@ struct Fields {
     triggers: Option<Vec<EventTrigger>>,
     memory: Option<MemoryConfig>,
     model: Option<ModelEdit>,
+    paused: Option<bool>,
 }
 
 pub fn create_from_json(app_data: &Path, body: &Json) -> Result<Json, BotError> {
@@ -159,6 +160,10 @@ pub fn patch_from_json(app_data: &Path, id: &str, body: &Json) -> Result<Json, B
     validate_config(&config).map_err(BotError::invalid)?;
     config::save(app_data, &config).map_err(BotError::invalid)?;
     finish_router(app_data, router)?;
+    if let Some(paused) = fields.paused {
+        pause::set(app_data, id, paused, &crate::time::now_rfc3339())
+            .map_err(|error| BotError::new("internal_error", error))?;
+    }
     view_json(app_data, &config).map_err(BotError::invalid)
 }
 
@@ -180,6 +185,8 @@ fn reject_body(body: &Json, create: bool) -> Result<(), BotError> {
     ];
     if create {
         allowed.push("id");
+    } else {
+        allowed.push("paused");
     }
     reject_unknown(value, &allowed).map_err(BotError::invalid)?;
     if !create && value.is_empty() {
@@ -217,6 +224,11 @@ fn parse_fields(body: &Json) -> Result<Fields, BotError> {
         Some(Json::Null) => Some(ModelEdit::Remove),
         Some(value) => Some(ModelEdit::Set(value.clone())),
     };
+    let paused = match body.get("paused") {
+        None => None,
+        Some(Json::Bool(flag)) => Some(*flag),
+        Some(_) => return Err(BotError::invalid("paused must be a boolean")),
+    };
     Ok(Fields {
         name: string_field("name")?,
         face: string_field("face")?,
@@ -228,6 +240,7 @@ fn parse_fields(body: &Json) -> Result<Fields, BotError> {
         triggers,
         memory,
         model,
+        paused,
     })
 }
 
