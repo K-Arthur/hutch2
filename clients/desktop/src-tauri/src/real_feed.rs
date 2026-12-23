@@ -137,7 +137,7 @@ fn collect_brief_cards(client: Option<&DaemonClient>, state: &FeedState, cards: 
 
 fn collect_run_cards(runs: &[Value], bots: &[Value], state: &FeedState, cards: &mut Vec<Value>) {
     for run in runs.iter().take(12) {
-        if real_chats::is_private_run(&run) {
+        if real_chats::is_private_run(run) {
             continue;
         }
         let run_state = run.get("state").and_then(Value::as_str).unwrap_or("");
