@@ -54,7 +54,11 @@ pub(crate) fn spawn_child_locked(
 
 fn prepare_binary(shared: &Arc<Shared>) -> Result<(PathBuf, Pin), SupervisorError> {
     let (binary, pin) = resolve_binary(shared)?;
-    if let Err(error) = pin.verify(&binary) {
+    let cache = crate::supervisor::pin_cache::cache_path(
+        &crate::supervisor::paths::binaries_dir(&shared.config.app_data),
+        &binary,
+    );
+    if let Err(error) = pin.verify_cached(&binary, &cache) {
         record_failure(shared, failure_kind(&error), error.to_string());
         return Err(error.into());
     }

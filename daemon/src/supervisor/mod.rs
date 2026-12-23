@@ -13,6 +13,7 @@ mod install;
 mod lifecycle;
 mod logs;
 mod pin;
+mod pin_cache;
 mod runtime;
 mod settings;
 mod state;

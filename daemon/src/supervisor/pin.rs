@@ -101,13 +101,40 @@ impl Pin {
     }
 
     pub fn verify(&self, path: &Path) -> Result<(), PinError> {
-        let metadata = std::fs::metadata(path).map_err(|error| {
-            if error.kind() == std::io::ErrorKind::NotFound {
-                PinError::Missing(path.to_path_buf())
-            } else {
-                PinError::Io(path.to_path_buf(), error.to_string())
-            }
-        })?;
+        let metadata = file_metadata(path)?;
+        self.verify_metadata(path, &metadata)
+    }
+
+    /// Verify an installed binary using the size+mtime digest cache written
+    /// after a full verification, so repeated starts stat the file instead of
+    /// hashing 49 MB. A stale or missing cache falls back to the full digest.
+    pub(crate) fn verify_cached(&self, path: &Path, cache: &Path) -> Result<(), PinError> {
+        let metadata = file_metadata(path)?;
+        if metadata.len() != self.size {
+            return Err(PinError::SizeMismatch {
+                path: path.to_path_buf(),
+                expected: self.size,
+                actual: metadata.len(),
+            });
+        }
+        let stamp = super::pin_cache::stamp(&metadata);
+        if super::pin_cache::matches(path, cache, &stamp, &self.sha256) {
+            return Ok(());
+        }
+        self.verify_metadata(path, &metadata)?;
+        super::pin_cache::write(path, cache, &stamp, &self.sha256);
+        Ok(())
+    }
+
+    /// Record a just-installed verified binary in the start cache.
+    pub(crate) fn remember(&self, path: &Path, cache: &Path) {
+        if let Ok(metadata) = std::fs::metadata(path) {
+            let stamp = super::pin_cache::stamp(&metadata);
+            super::pin_cache::write(path, cache, &stamp, &self.sha256);
+        }
+    }
+
+    fn verify_metadata(&self, path: &Path, metadata: &std::fs::Metadata) -> Result<(), PinError> {
         if metadata.len() != self.size {
             return Err(PinError::SizeMismatch {
                 path: path.to_path_buf(),
@@ -126,6 +153,16 @@ impl Pin {
         }
         Ok(())
     }
+}
+
+fn file_metadata(path: &Path) -> Result<std::fs::Metadata, PinError> {
+    std::fs::metadata(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            PinError::Missing(path.to_path_buf())
+        } else {
+            PinError::Io(path.to_path_buf(), error.to_string())
+        }
+    })
 }
 
 #[derive(Debug)]
