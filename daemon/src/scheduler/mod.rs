@@ -4,6 +4,7 @@ pub mod cron;
 mod digest;
 mod digest_run;
 mod digest_runner;
+mod pause_gate;
 mod posix;
 mod records;
 mod report;

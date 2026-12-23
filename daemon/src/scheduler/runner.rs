@@ -12,6 +12,7 @@ use super::brief_runner;
 use super::clock::{format_utc, parse_utc};
 use super::cron::Cron;
 use super::digest_runner;
+use super::pause_gate;
 use super::records::{self, SCHEDULER_SESSION, SCHEDULER_SOURCE};
 use super::report::{event as report_event, event_with_seq as report_event_with_seq};
 use super::run_bridge;
@@ -222,6 +223,9 @@ fn run_due(
     records: &mut Vec<Json>,
     context: &ScheduleContext<'_>,
 ) -> Result<Option<Json>, String> {
+    if let Some(reason) = pause_gate::skip_reason(&state.app_data, &context.bot.id) {
+        return record_schedule_skip(store, records, context, reason, Json::Null, Json::Null);
+    }
     if let Some(run) = run_bridge::busy_run(store, &context.bot.id)? {
         return record_schedule_skip(
             store,
