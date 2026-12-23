@@ -187,8 +187,9 @@ export async function loadScreen(route, state, api) {
     }
     case "addons": {
       const { renderAddons } = await import("./views/addons.js");
-      const catalog = await api.skillsList().catch(() => ({ skills: [], mcp_servers: [] }));
-      return { data: { catalog }, html: renderAddons(catalog, state.selectedSkill || null) };
+      const load = await attempt(api.skillsList(), { skills: [], mcp_servers: [] });
+      const catalog = load.value;
+      return { data: { catalog, error: load.error }, html: renderAddons(catalog, state.selectedSkill || null, load.error) };
     }
     case "routines": {
       const { renderRoutines } = await import("./views/routines.js");
