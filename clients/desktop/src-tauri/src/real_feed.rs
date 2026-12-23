@@ -15,7 +15,7 @@ mod instructions;
 pub use instructions::{get_instructions, restore_version, save_instructions};
 
 #[cfg(test)]
-#[path = "real_feed_mock.rs"]
+#[path = "daemon_mock.rs"]
 mod mock;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

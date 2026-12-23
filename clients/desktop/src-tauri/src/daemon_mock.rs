@@ -1,5 +1,6 @@
-//! A one-shot fake daemon: answers each request with the next canned reply and
-//! returns what it was asked, so tests can check the exact request sent.
+//! A one-shot fake daemon for tests: answers each request with the next canned
+//! reply and returns what it was asked, so a test can check the exact request.
+//! Included by path from each module that needs it (`#[path = "daemon_mock.rs"]`).
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
