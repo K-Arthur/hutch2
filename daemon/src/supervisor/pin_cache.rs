@@ -4,11 +4,12 @@ use std::time::UNIX_EPOCH;
 
 use crate::json::{self, Json};
 
-/// Size and modification-time stamp for a verified binary.
+/// Size, modification-time and change stamp for a verified binary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct FileStamp {
     pub len: u64,
     pub modified: String,
+    pub changed: String,
 }
 
 pub(super) fn cache_path(binaries_dir: &Path, binary: &Path) -> PathBuf {
@@ -29,7 +30,25 @@ pub(super) fn stamp(metadata: &fs::Metadata) -> FileStamp {
     FileStamp {
         len: metadata.len(),
         modified,
+        changed: change_stamp(metadata),
     }
+}
+
+#[cfg(unix)]
+fn change_stamp(metadata: &fs::Metadata) -> String {
+    use std::os::unix::fs::MetadataExt;
+    format!(
+        "{}:{}:{}:{}",
+        metadata.dev(),
+        metadata.ino(),
+        metadata.ctime(),
+        metadata.ctime_nsec()
+    )
+}
+
+#[cfg(not(unix))]
+fn change_stamp(_metadata: &fs::Metadata) -> String {
+    String::new()
 }
 
 pub(super) fn matches(
@@ -47,6 +66,7 @@ pub(super) fn matches(
     value.get("path").and_then(Json::as_str) == Some(&binary.to_string_lossy())
         && value.get("size").and_then(Json::as_u64) == Some(stamp.len)
         && value.get("modified").and_then(Json::as_str) == Some(stamp.modified.as_str())
+        && value.get("changed").and_then(Json::as_str) == Some(stamp.changed.as_str())
         && value.get("sha256").and_then(Json::as_str) == Some(expected_sha256)
 }
 
@@ -55,6 +75,7 @@ pub(super) fn write(binary: &Path, cache: &Path, stamp: &FileStamp, expected_sha
         ("path", Json::string(binary.to_string_lossy())),
         ("size", Json::from(stamp.len)),
         ("modified", Json::string(&stamp.modified)),
+        ("changed", Json::string(&stamp.changed)),
         ("sha256", Json::string(expected_sha256)),
     ]);
     let _ = super::paths::write_atomic(cache, &value.to_string());
@@ -92,6 +113,39 @@ mod tests {
         let error = pin
             .verify_cached(&binary, &cache)
             .expect_err("tampered binary must be rejected");
+        assert!(matches!(
+            error,
+            crate::supervisor::pin::PinError::HashMismatch { .. }
+        ));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cache_rejects_same_size_rewrite_when_mtime_is_restored() {
+        use std::io::Write;
+        let dir = temp_dir("restored-mtime");
+        let binary = dir.join("zeroclaw-test");
+        fs::write(&binary, b"abc").expect("write binary");
+        let digest = sha256::sha256_file(&binary).expect("hash");
+        let pin = Pin::new("1", "abc", 3, &digest).expect("pin");
+        let cache = cache_path(&dir, &binary);
+        let original = fs::metadata(&binary)
+            .expect("metadata")
+            .modified()
+            .expect("modified");
+        pin.verify_cached(&binary, &cache).expect("first verify");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .open(&binary)
+            .expect("open");
+        file.write_all(b"xyz").expect("tamper binary");
+        file.set_times(fs::FileTimes::new().set_modified(original))
+            .expect("restore mtime");
+        drop(file);
+        let error = pin
+            .verify_cached(&binary, &cache)
+            .expect_err("restored-mtime tamper must be rejected");
         assert!(matches!(
             error,
             crate::supervisor::pin::PinError::HashMismatch { .. }

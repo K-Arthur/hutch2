@@ -36,21 +36,45 @@ pub(super) fn curl_send_stream(
         }
         bytes
     });
-    let head = super::http_stream::read_head(&mut stdout)?;
-    on_event(Some(head.status), &[]);
-    let body = super::http_stream::stream_body(&mut stdout, head.leftover, false, on_event)?;
+    let streamed = stream_curl_body(&mut stdout, on_event);
     drop(stdout);
-    let status = child
+    match streamed {
+        Ok((status, body)) => finish_curl(child, stderr_thread, status, body),
+        Err(error) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = stderr_thread.join();
+            Err(error)
+        }
+    }
+}
+
+fn stream_curl_body(
+    stdout: &mut std::process::ChildStdout,
+    on_event: &mut dyn FnMut(Option<u16>, &[u8]),
+) -> Result<(u16, String), String> {
+    // curl decodes chunked transfer encoding itself; the header may still say
+    // chunked, so stream the decoded body without a second decoder.
+    let head = super::http_stream::read_head(stdout)?;
+    on_event(Some(head.status), &[]);
+    let body = super::http_stream::stream_body(stdout, head.leftover, false, on_event)?;
+    Ok((head.status, body))
+}
+
+fn finish_curl(
+    mut child: std::process::Child,
+    stderr_thread: thread::JoinHandle<Vec<u8>>,
+    status: u16,
+    body: String,
+) -> Result<HttpResponse, String> {
+    let exit = child
         .wait()
         .map_err(|error| format!("curl did not finish: {error}"))?;
     let stderr = stderr_thread.join().unwrap_or_default();
-    if !status.success() {
+    if !exit.success() {
         return Err(curl_error(&stderr));
     }
-    Ok(HttpResponse {
-        status: head.status,
-        body,
-    })
+    Ok(HttpResponse { status, body })
 }
 
 fn spawn_curl(config: &str, extra_args: &[&str]) -> Result<std::process::Child, String> {

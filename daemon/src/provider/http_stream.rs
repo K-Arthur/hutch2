@@ -50,6 +50,9 @@ pub(super) fn read_head(reader: &mut impl Read) -> Result<Head, String> {
     let mut chunk = [0u8; 1024];
     loop {
         if let Some(position) = buffer.windows(4).position(|window| window == b"\r\n\r\n") {
+            if position > MAX_HEADER_BYTES {
+                return Err("response headers are too large".to_string());
+            }
             let head = String::from_utf8_lossy(&buffer[..position]);
             let leftover = buffer[position + 4..].to_vec();
             let (status, chunked) = parse_head(&head)?;
@@ -119,6 +122,9 @@ pub(super) fn stream_body(
         }
         emit_body(&chunk[..read], decoder.as_mut(), &mut out, on_event)?;
     }
+    if decoder.as_ref().is_some_and(|decoder| !decoder.finished) {
+        return Err("chunked response ended before its terminal chunk".to_string());
+    }
     Ok(String::from_utf8_lossy(&out).to_string())
 }
 
@@ -148,6 +154,7 @@ struct ChunkedDecoder {
     state: State,
     pending: Vec<u8>,
     remaining: usize,
+    finished: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -164,6 +171,7 @@ impl ChunkedDecoder {
             state: State::Size,
             pending: Vec::new(),
             remaining: 0,
+            finished: false,
         }
     }
 
@@ -215,6 +223,7 @@ impl ChunkedDecoder {
                     let empty = end == 0;
                     self.pending.drain(..end + 2);
                     if empty {
+                        self.finished = true;
                         return Ok(());
                     }
                 }
@@ -226,3 +235,6 @@ impl ChunkedDecoder {
 fn find_crlf(buffer: &[u8]) -> Option<usize> {
     buffer.windows(2).position(|window| window == b"\r\n")
 }
+
+#[cfg(test)]
+mod tests;

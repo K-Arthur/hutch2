@@ -8,10 +8,13 @@ export function flushPendingHydration(state, root) {
   const pending = state.pendingHydration;
   state.pendingHydration = null;
   if (!pending) return;
+  const chatId = state.data?.chat?.summary?.id || null;
+  const sameChat = () =>
+    state.route.name === "chat" && (state.data?.chat?.summary?.id || null) === chatId;
   if (pending.brief) {
     pending.brief
       .then((brief) => {
-        if (state.route.name !== "chat") return;
+        if (!sameChat()) return;
         if (state.data) state.data.brief = brief;
         hydrateChatBrief(root, brief, state.daemon);
       })
@@ -20,7 +23,7 @@ export function flushPendingHydration(state, root) {
   if (pending.capsView) {
     pending.capsView
       .then((capsView) => {
-        if (state.route.name !== "chat") return;
+        if (!sameChat()) return;
         if (state.composerUi) state.composerUi.capsView = capsView;
         updateChatCaps(root, capsView);
       })
@@ -29,7 +32,7 @@ export function flushPendingHydration(state, root) {
   if (pending.approvals) {
     pending.approvals
       .then((approvals) => {
-        if (state.route.name !== "chat") return;
+        if (!sameChat()) return;
         if (state.data) state.data.approvals = approvals;
       })
       .catch(() => {});
