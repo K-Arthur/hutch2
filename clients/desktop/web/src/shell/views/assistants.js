@@ -51,16 +51,42 @@ function capabilityPills(caps) {
     .join("")}</div>`;
 }
 
-function ruleRows(rules) {
-  if (!Array.isArray(rules) || !rules.length) {
-    return '<p class="empty">No standing rules for this assistant yet. <a href="#/settings/rules">Manage rules</a></p>';
+const RULE_STATE = Object.freeze({
+  active: "Always allow",
+  revoked: "Revoked",
+  expired: "Expired",
+  exhausted: "Used up",
+});
+
+function madeOn(createdAt) {
+  const date = new Date(createdAt);
+  if (!createdAt || Number.isNaN(date.getTime())) return "";
+  return `Made ${date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+}
+
+function ruleRow(rule) {
+  const state = RULE_STATE[rule.state || "active"] || String(rule.state);
+  const tone = !rule.state || rule.state === "active" ? "success" : "warning";
+  const made = madeOn(rule.created_at);
+  return `<div class="assistant-rule-row">
+    <span class="assistant-rule-text">
+      <span class="assistant-rule-label">${esc(rule.label || rule.action_class || rule.id)}</span>
+      ${made ? `<span class="assistant-rule-detail">${esc(made)}</span>` : ""}
+    </span>
+    <hutch-badge tone="${tone}">${esc(state)}</hutch-badge>
+  </div>`;
+}
+
+// Rules are scoped by app, path, domain, sender or action class, never by
+// assistant, so the same list is on every assistant's page and the page says so.
+function ruleSection(bot) {
+  const scope = `<p class="rail-copy">These rules apply to every assistant, not only ${esc(bot.name)}. <a class="text-link" href="#/settings/rules">Manage rules</a></p>`;
+  if (bot.standing_rules_error) {
+    return `${scope}<p class="form-error" role="alert">${esc(bot.standing_rules_error)}</p>`;
   }
-  return `<div class="assistant-rule-list">${rules
-    .map((r) => `<div class="assistant-rule-row">
-      <hutch-badge tone="${r.state && r.state !== "active" ? "warning" : "success"}">${esc(r.state === "active" || !r.state ? "Always allow" : r.state)}</hutch-badge>
-      <span class="assistant-rule-label">${esc(r.label || r.action_class || r.action || r.id)}</span>
-    </div>`)
-    .join("")}</div>`;
+  const rules = Array.isArray(bot.standing_rules) ? bot.standing_rules : [];
+  if (!rules.length) return `${scope}<p class="empty">No standing rules yet.</p>`;
+  return `${scope}<div class="assistant-rule-list">${rules.map(ruleRow).join("")}</div>`;
 }
 
 function capAmount(amount, unit) {
@@ -162,7 +188,7 @@ export function assistantDetail(view) {
         ${sectionTitle(`What ${bot.name} can use`)}
         <hutch-panel>${capabilityPills(bot.capabilities)}</hutch-panel>
         ${sectionTitle("Standing rules")}
-        <hutch-panel>${ruleRows(bot.standing_rules)}</hutch-panel>
+        <hutch-panel>${ruleSection(bot)}</hutch-panel>
       </div>
       <aside class="assistant-page-rail">
         ${sectionTitle("Model and limits")}

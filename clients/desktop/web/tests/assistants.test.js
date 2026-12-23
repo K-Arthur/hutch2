@@ -72,3 +72,47 @@ test("a view with no caps at all is shown as unavailable, never as a default", (
   assert.equal(limitRow(html, "Daily cap"), "Unavailable");
   assert.match(html, /were not loaded/);
 });
+
+function rulesPage(extra) {
+  return renderAssistant({
+    assistant: { ...mail, caps: caps(), capabilities: [], standing_rules: [], memory: {}, ...extra },
+    recent_chats: [],
+  });
+}
+
+const rule = (over = {}) => ({
+  id: "rule-1",
+  label: "write · app: notes",
+  state: "active",
+  created_at: "2026-12-01T12:00:00Z",
+  ...over,
+});
+
+test("standing rules are labelled as applying to every assistant", () => {
+  const html = rulesPage({ standing_rules: [rule()] });
+  assert.match(html, /These rules apply to every assistant, not only Mail/);
+  assert.match(html, /write · app: notes/);
+  assert.ok(!html.includes("for this assistant yet"));
+});
+
+test("a rule shows when it was made and what it does now", () => {
+  const html = rulesPage({
+    standing_rules: [rule(), rule({ id: "rule-2", state: "revoked" }), rule({ id: "rule-3", state: "exhausted" })],
+  });
+  assert.match(html, /Made Dec 1/);
+  assert.match(html, />Always allow</);
+  assert.match(html, />Revoked</);
+  assert.match(html, />Used up</);
+});
+
+test("no rules says so plainly, and does not claim they belong to this assistant", () => {
+  const html = rulesPage({ standing_rules: [] });
+  assert.match(html, /No standing rules yet/);
+  assert.ok(!html.includes("for this assistant"));
+});
+
+test("a rule list that could not be read shows the error, not an empty list", () => {
+  const html = rulesPage({ standing_rules: [], standing_rules_error: "Standing rules could not be read: rule store is locked" });
+  assert.match(html, /role="alert"[^>]*>[^<]*rule store is locked/);
+  assert.ok(!html.includes("No standing rules yet"));
+});
