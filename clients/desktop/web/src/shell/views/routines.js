@@ -8,20 +8,25 @@ function routineRow(item, byId) {
     resident: item.resident || "capsule",
   };
   const checked = item.enabled !== false;
-  const toggleDisabled = item.source === "routine" ? "" : " disabled";
-  const toggleTitle = item.source === "routine"
-    ? (checked ? "Pause routine" : "Resume routine")
-    : "Bot schedule is configured on the assistant";
+  const shared = item.toggle_scope === "assistant";
+  const who = bot.name || item.assistant_name || "this assistant";
+  const toggleTitle = shared
+    ? `${checked ? "Pause" : "Resume"} ${who}: its schedule and triggers ${checked ? "stop" : "start"} together`
+    : (checked ? "Pause routine" : "Resume routine");
+  const scopeNote = shared
+    ? `<span class="routine-scope">Pauses everything ${esc(who)} does on its own</span>`
+    : "";
   return `<div class="routine-row" data-routine-id="${esc(item.id)}">
     ${assistantFace(bot, "sm")}
     <span class="routine-main">
       <span class="routine-name">${esc(item.name || item.title)}</span>
       <span class="routine-schedule">${esc(item.schedule || item.cron || "")}</span>
+      ${scopeNote}
     </span>
     <span class="routine-status">${esc(item.status || (checked ? "Active" : "Paused"))}</span>
     <button type="button" class="toggle" role="switch" aria-checked="${checked ? "true" : "false"}"
       title="${esc(toggleTitle)}" data-toggle-routine="${esc(item.id)}"
-      data-enabled="${checked ? "true" : "false"}"${toggleDisabled}></button>
+      data-enabled="${checked ? "true" : "false"}"></button>
   </div>`;
 }
 

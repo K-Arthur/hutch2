@@ -165,6 +165,7 @@
 }
 
 .routine-schedule,
+.routine-scope,
 .routine-status {
   color: var(--color-text-tertiary);
   font: var(--font-meta);
@@ -176,9 +177,13 @@
   height: var(--space-16);
   border-radius: var(--radius-full);
   background: var(--color-primary);
-  opacity: 0.45;
-  cursor: default;
+  cursor: pointer;
   position: relative;
+}
+
+.toggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .toggle[aria-checked="true"]::after {
