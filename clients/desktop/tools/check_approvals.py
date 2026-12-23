@@ -304,10 +304,10 @@ def main() -> int:
         )
         check(report.get("passed") is True, f"the approvals inbox selftest passed: {report.get('details')} steps: {report.get('steps')}")
         details = report.get("details") or {}
-        check(details.get("delete_run", {}).get("refusal", "").find("denied_barred_class") >= 0,
-              "barred approve-class refusal surfaced in the UI")
-        check("denied_send_not_reply" in details.get("send_run", {}).get("refusal", ""),
-              "out-of-scope send approve-class refusal surfaced in the UI")
+        check(details.get("delete_run", {}).get("approve_class_offered") is False,
+              "barred delete card does not offer Approve class")
+        check(details.get("send_run", {}).get("approve_class_offered") is False,
+              "out-of-scope send card does not offer Approve class")
         assert_cards(details)
         assert_store(app_data, details)
         approvals = service.request("GET", "/v1/approvals")[1]

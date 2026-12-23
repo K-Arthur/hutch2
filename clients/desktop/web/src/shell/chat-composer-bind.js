@@ -9,6 +9,7 @@ import {
   renderSteerChoicePopover,
 } from "./composer-popovers.js";
 import { openTalkModal, renderPasteChips, renderQueuedBanner, showToast } from "./composer-flows.js";
+import { startEditLastMessage } from "./edit-message.js";
 import { parseCapInput } from "./spend-model.js";
 const ROW_SELECTORS = {
   mention: "[data-pick-mention]",
@@ -205,32 +206,8 @@ export function bindComposerInteractions({
     onStop();
   });
   composer?.addEventListener("hutch-composer-edit-last", () => {
-    const bubbles = [...main.querySelectorAll("[data-user-message]")];
-    const last = bubbles[bubbles.length - 1];
-    if (!last || isPrivate) return;
-    const oldText = last.textContent.trim();
-    const box = document.createElement("div");
-    box.className = "edit-bubble-box";
-    box.innerHTML = `<textarea rows="3">${oldText}</textarea>
-      <div class="edit-bubble-foot">
-        <span>${getTargetBot().name} starts again from here · Esc cancels</span>
-        <span class="spacer"></span>
-        <button class="row-action" type="button" data-edit-cancel>Cancel</button>
-        <hutch-button kind="primary" size="sm" data-edit-save>Save and run again</hutch-button>
-      </div>`;
-    last.replaceWith(box);
-    const area = box.querySelector("textarea");
-    area?.focus();
-    const restore = () => box.replaceWith(last);
-    box.querySelector("[data-edit-cancel]")?.addEventListener("click", restore);
-    area?.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") restore();
-    });
-    box.querySelector("[data-edit-save]")?.addEventListener("click", async () => {
-      const nextText = area.value.trim();
-      restore();
-      if (nextText) await onSend(nextText);
-    });
+    if (isPrivate) return;
+    startEditLastMessage({ main, assistantName: getTargetBot().name, onSend });
   });
   main.addEventListener("input", (event) => {
     if (event.target?.dataset?.modelSearch !== undefined) {

@@ -1,4 +1,5 @@
 import { escapeHtml, stateBadge } from "./util.js";
+import { approveClassOffered } from "./approval-options.js";
 
 export const STATE_WORDS = {
   pending: "Waiting on you",
@@ -78,7 +79,7 @@ export function approvalCardHtml(card, notice = "", focused = false, practice = 
       recommendation="${escapeHtml(recommendationValue)}"
       reason="${escapeHtml(recommendation.reason || "")}"
       state="${escapeHtml(state)}"
-      details="expanded"${practice ? " practice" : ""}${privateRun || card.private ? " private-chat" : ""}${flagged ? ` flagged flagged-reason="${escapeHtml(flaggedReason)}"` : ""}${notice ? ` notice="${escapeHtml(notice)}"` : ""}
+      details="expanded"${approveClassOffered(card) ? " class-offered" : ""}${practice ? " practice" : ""}${privateRun || card.private ? " private-chat" : ""}${flagged ? ` flagged flagged-reason="${escapeHtml(flaggedReason)}"` : ""}${notice ? ` notice="${escapeHtml(notice)}"` : ""}
     ></hutch-approval-card>
   </div>`;
 }
