@@ -23,14 +23,30 @@ pub fn resident_for_face(face: &str) -> &'static str {
     }
 }
 
-pub fn raw_bots(client: Option<&DaemonClient>, app_data: &Path) -> Vec<Value> {
-    if let Some(client) = client {
-        return match client.get_cached("/v1/bots", TIMEOUT) {
-            Ok(Value::Array(items)) => sort_bots(items),
-            _ => Vec::new(),
-        };
+/// The assistants, or why they could not be read. Use this wherever a wrong
+/// answer would matter: an empty list from a failed read looks exactly like
+/// "no assistants".
+pub fn try_raw_bots(client: Option<&DaemonClient>, app_data: &Path) -> Result<Vec<Value>, String> {
+    let Some(client) = client else {
+        return Ok(disk_bots(app_data));
+    };
+    match client.get_cached("/v1/bots", TIMEOUT) {
+        Ok(Value::Array(items)) => Ok(sort_bots(items)),
+        Ok(_) => Err(
+            "The daemon sent the assistant list in a shape this app does not understand."
+                .to_string(),
+        ),
+        Err(error) => Err(format!("The assistant list could not be read: {error}")),
     }
-    disk_bots(app_data)
+}
+
+/// Best effort for screens that only use the assistants to label other rows
+/// (activity, chats, feed, search, the routines list): a failed read gives an
+/// empty list. Those screens read the daemon again for their own data; this
+/// does not make a failure visible, so do not use it for anything that acts on
+/// an assistant or says one is missing.
+pub fn raw_bots(client: Option<&DaemonClient>, app_data: &Path) -> Vec<Value> {
+    try_raw_bots(client, app_data).unwrap_or_default()
 }
 
 fn disk_bots(app_data: &Path) -> Vec<Value> {

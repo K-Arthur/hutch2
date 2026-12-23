@@ -201,3 +201,33 @@ fn an_unreadable_memory_file_is_an_error_not_an_empty_memory() {
     assert_eq!(memory["exists"], true);
     assert_eq!(memory["line_count"], 0);
 }
+
+fn view_with_bot_route(status: u16, body: &str) -> Result<Value, String> {
+    let dir = mock::scratch("view-bots-route");
+    let (client, _server) = mock::serve_by_path(vec![("/v1/bots", status, body.to_string())], 1);
+    get_assistant_view(Some(&client), &dir, "mail", Vec::new())
+}
+
+#[test]
+fn a_failed_assistant_list_is_not_reported_as_a_missing_assistant() {
+    let problem = json!({"code": "internal_error", "message": "daemon is restarting"});
+    let error = view_with_bot_route(503, &problem.to_string()).expect_err("read failed");
+    assert!(
+        error.contains("assistant list could not be read"),
+        "{error}"
+    );
+    assert!(error.contains("daemon is restarting"), "{error}");
+    assert!(!error.contains("not found"), "{error}");
+}
+
+#[test]
+fn an_assistant_the_daemon_does_not_list_is_still_not_found() {
+    let error = view_with_bot_route(200, "[]").expect_err("no such assistant");
+    assert_eq!(error, "Assistant mail was not found.");
+}
+
+#[test]
+fn an_assistant_list_in_the_wrong_shape_is_an_error() {
+    let error = view_with_bot_route(200, r#"{"bots": []}"#).expect_err("wrong shape");
+    assert!(error.contains("not understand"), "{error}");
+}

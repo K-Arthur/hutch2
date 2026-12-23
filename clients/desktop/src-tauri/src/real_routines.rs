@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
-use crate::real_bots::{raw_bots, resident_for_face};
+use crate::real_bots::{raw_bots, resident_for_face, try_raw_bots};
 use crate::setup;
 
 static ROUTINE_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -277,7 +277,7 @@ pub fn create_routine(
         "The Hutch engine is stopped. Start the engine to create a routine.".to_string()
     })?;
     let fields = parse_routine_fields(payload)?;
-    let bots = raw_bots(Some(client), app_data);
+    let bots = try_raw_bots(Some(client), app_data)?;
     let assistant = bots
         .iter()
         .find(|bot| bot_id(bot, "") == fields.assistant_id);
@@ -330,7 +330,7 @@ fn restored_schedule(
     app_data: &Path,
     routine_id: &str,
 ) -> Result<Option<Value>, String> {
-    let bots = raw_bots(Some(client), app_data);
+    let bots = try_raw_bots(Some(client), app_data)?;
     let bot = bots
         .iter()
         .find(|item| bot_id(item, "") == routine_id)

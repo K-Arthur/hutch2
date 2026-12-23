@@ -4,7 +4,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
-use crate::real_bots::{bot_model_label, raw_bots, summary_json};
+use crate::real_bots::{bot_model_label, summary_json, try_raw_bots};
 use crate::real_rules;
 
 const TIMEOUT: Duration = Duration::from_secs(3);
@@ -15,7 +15,7 @@ pub fn get_assistant_view(
     bot_id: &str,
     chats: Vec<Value>,
 ) -> Result<Value, String> {
-    let bots = raw_bots(client, app_data);
+    let bots = try_raw_bots(client, app_data)?;
     let bot = bots
         .iter()
         .find(|item| item.get("id").and_then(Value::as_str) == Some(bot_id))
