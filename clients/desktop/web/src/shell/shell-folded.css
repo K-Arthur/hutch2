@@ -97,6 +97,7 @@
   background: var(--color-error-wash);
   color: var(--color-error);
   font: var(--font-body-small);
+  overflow-wrap: anywhere;
 }
 
 .row-action {
