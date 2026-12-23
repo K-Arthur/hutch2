@@ -33,6 +33,47 @@ pub fn serve(replies: Vec<(u16, String)>) -> (DaemonClient, JoinHandle<Seen>) {
     (client, handle)
 }
 
+/// Like `serve`, but answers by request path instead of by order, for code
+/// that makes several reads whose order is not part of what is being tested.
+/// Serves exactly `requests` requests; an unknown path gets a 404 problem.
+pub fn serve_by_path(
+    routes: Vec<(&'static str, u16, String)>,
+    requests: usize,
+) -> (DaemonClient, JoinHandle<Seen>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
+    let port = listener.local_addr().expect("addr").port();
+    let handle = std::thread::spawn(move || {
+        let mut seen = Vec::new();
+        for _ in 0..requests {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let request = read_request(&mut stream);
+            let path = request
+                .0
+                .split_whitespace()
+                .nth(1)
+                .unwrap_or("")
+                .to_string();
+            let (status, body) = routes
+                .iter()
+                .find(|(route, _, _)| *route == path)
+                .map(|(_, status, body)| (*status, body.clone()))
+                .unwrap_or((
+                    404,
+                    r#"{"code":"not_found","message":"no such route"}"#.to_string(),
+                ));
+            seen.push(request);
+            let reply = format!(
+                "HTTP/1.1 {status} Reply\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+        seen
+    });
+    let client = DaemonClient::new(format!("http://127.0.0.1:{port}"), "token");
+    (client, handle)
+}
+
 fn read_request(stream: &mut TcpStream) -> (String, String) {
     stream
         .set_read_timeout(Some(Duration::from_secs(3)))
