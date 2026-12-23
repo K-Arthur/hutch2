@@ -52,7 +52,7 @@ pub fn feed_view(client: Option<&DaemonClient>, app_data: &Path) -> Value {
     let mut cards = Vec::new();
     collect_brief_cards(client, &state, &mut cards);
     collect_run_cards(client, &bots, &state, &mut cards);
-    let interests = extract_bullets(&instructions_raw);
+    let interests = extract_interests(&instructions_raw);
     let summary_line = interests
         .first()
         .cloned()
@@ -285,34 +285,43 @@ fn list_versions(app_data: &Path) -> Vec<Value> {
         .collect()
 }
 
-fn extract_bullets(markdown: &str) -> Vec<String> {
+/// One interest per instruction line: bullets lose their marker, plain lines
+/// count as written, blank lines and `#` headings are structure, not interests.
+fn extract_interests(markdown: &str) -> Vec<String> {
     markdown
         .lines()
         .map(str::trim)
-        .filter_map(|line| {
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| {
             line.strip_prefix("- ")
                 .or_else(|| line.strip_prefix("* "))
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
+                .unwrap_or(line)
+                .trim()
         })
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
         .collect()
 }
 
+/// A look time, or `Not run yet` when no brief was ever prepared. Never a
+/// status word: "Looked at Ready" is not a time.
+fn look_label(prepared_at: Option<&str>) -> String {
+    prepared_at
+        .map(real_chats::short_time)
+        .filter(|label| !label.is_empty())
+        .unwrap_or_else(|| "Not run yet".to_string())
+}
+
 fn last_look_label(client: Option<&DaemonClient>) -> String {
-    let Some(client) = client else {
-        return "Not run yet".to_string();
-    };
-    client
-        .get_cached("/v1/brief", TIMEOUT)
-        .ok()
-        .and_then(|b| {
-            b.get("prepared_at")
+    let prepared = client
+        .and_then(|client| client.get_cached("/v1/brief", TIMEOUT).ok())
+        .and_then(|brief| {
+            brief
+                .get("prepared_at")
                 .and_then(Value::as_str)
-                .map(real_chats::short_time)
-        })
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "Ready".to_string())
+                .map(str::to_string)
+        });
+    look_label(prepared.as_deref())
 }
 
 fn today_cost_label(client: Option<&DaemonClient>) -> String {
@@ -347,20 +356,5 @@ fn today_cost_label(client: Option<&DaemonClient>) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn instructions_save_versions_and_restore() {
-        let dir = std::env::temp_dir().join(format!("hutch-feed-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        assert_eq!(feed_view(None, &dir)["first_run"], true);
-        save_instructions(&dir, "## What to find\n- Rust jobs\n", "First").expect("save 1");
-        std::thread::sleep(Duration::from_millis(20));
-        let second = save_instructions(&dir, "## What to find\n- Local-first jobs\n", "Second")
-            .expect("save 2");
-        assert!(!second["versions"].as_array().unwrap().is_empty());
-        assert_eq!(feed_view(None, &dir)["first_run"], false);
-        let _ = fs::remove_dir_all(&dir);
-    }
-}
+#[path = "real_feed_tests.rs"]
+mod tests;

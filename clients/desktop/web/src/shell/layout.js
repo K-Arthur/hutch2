@@ -157,7 +157,8 @@ function topbarContextActions(route, data) {
     return `<button class="row-action" type="button" data-action="end-private-chat">End private chat</button>`;
   }
   if (route.name === "feed") {
-    return `<a class="row-action" href="#/feed/instructions">Edit instructions</a>`;
+    // First run already has its own "Write my instructions" action (Figma 18f).
+    return data?.feed?.first_run ? "" : `<a class="row-action" href="#/feed/instructions">Edit instructions</a>`;
   }
   if (route.name === "feed-instructions") {
     return `<a class="row-action" href="#/feed">Cancel</a>
