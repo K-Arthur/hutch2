@@ -143,7 +143,8 @@ fn memory_summary(memory: Value) -> Value {
         .unwrap_or_else(|| json!(0));
     json!({
         "preview": preview,
-        "entry_count": count,
+        "line_count": count,
+        "error": memory.get("error").cloned().unwrap_or(Value::Null),
         "exists": memory.get("exists").cloned().unwrap_or(json!(false)),
         "edited": memory.get("edited").cloned().unwrap_or(Value::Null),
         "shared_with": memory.get("shared_with").cloned().unwrap_or_else(|| json!([])),

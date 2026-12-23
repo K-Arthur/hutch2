@@ -160,3 +160,44 @@ fn with_the_engine_stopped_the_rules_say_so() {
         .unwrap_or("");
     assert!(error.contains("engine is stopped"), "{error}");
 }
+
+fn view_with_memory_file(name: &str, bytes: &[u8]) -> Value {
+    let dir = mock::scratch(name);
+    std::fs::create_dir_all(dir.join("memory/bots")).expect("memory dir");
+    std::fs::write(dir.join("memory/bots/mail.md"), bytes).expect("memory file");
+    let (client, _server) = mock::serve_by_path(
+        vec![
+            ("/v1/bots", 200, BOTS.to_string()),
+            ("/v1/standing-rules", 200, "[]".to_string()),
+            ("/v1/policy/caps", 200, caps_reply(json!(1.0), json!(4.0))),
+        ],
+        3,
+    );
+    get_assistant_view(Some(&client), &dir, "mail", Vec::new()).expect("view")
+}
+
+#[test]
+fn the_memory_card_counts_lines_and_calls_them_lines() {
+    let view = view_with_memory_file(
+        "view-memory",
+        b"# Mail\n- prefers short replies\n- signs off with Thanks\n",
+    );
+    let memory = &view["assistant"]["memory"];
+    assert_eq!(memory["line_count"], 3);
+    assert!(memory.get("entry_count").is_none(), "lines are not notes");
+    assert!(memory["error"].is_null());
+    assert_eq!(memory["exists"], true);
+}
+
+#[test]
+fn an_unreadable_memory_file_is_an_error_not_an_empty_memory() {
+    let view = view_with_memory_file("view-memory-bad", &[0xff, 0xfe, 0xfd]);
+    let memory = &view["assistant"]["memory"];
+    let error = memory["error"].as_str().unwrap_or("");
+    assert!(
+        error.contains("cannot read") && error.contains("mail.md"),
+        "{error}"
+    );
+    assert_eq!(memory["exists"], true);
+    assert_eq!(memory["line_count"], 0);
+}
