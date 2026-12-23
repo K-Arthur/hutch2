@@ -576,3 +576,78 @@ Verification commands run after the change (all exit 0):
 `guard-lines` over every changed source/test file (new files and functions pass; only pre-existing
 >250-line files and pre-existing Python docstring/marker warnings remain). Raw benchmark outputs:
 `.agent/phase2-baseline.json`, `.agent/phase2-after.json` (local, gitignored).
+
+---
+
+## Part 5 — Phase 3 TUI & Desktop Responsiveness (2026-12-22)
+
+Scope: client startup, idle traffic and build hygiene. Daemon request floor and persistence were
+already fixed in Phase 1/2. Measurements used fresh deterministic 1,000-record fixtures per run and
+the existing harness methods:
+`python3 clients/tui/tools/measure_footprint.py ... --runs 3 --settle 5 --window 10` (start times
+from each client's first-frame mark relative to spawn; idle tree RSS over 10 s), and a counting
+loopback proxy in `.agent/phase3_tui_idle.py` (10 s window after 1.5 s startup settle). The host
+was shared and loaded during Phase 3 (load average 4.8–8.1 on 8 CPUs), so desktop first-frame
+samples carry ±200 ms noise; both columns used the same fixture and harness. `.agent/` artifacts are
+local and gitignored.
+
+| Measurement | Before Phase 3 | After Phase 3 | Change |
+|---|---:|---:|---:|
+| TUI first frame, attach, median (3 runs) | 57 ms (50/57/76) | **30 ms** (24/30/58) | **-47%** (synchronous prefetch removed; baseline audit 589 ms was pre-Phase-1 IPC floor) |
+| TUI idle requests (10 s window) | 110 requests, **11.0 req/s** | **0 requests, 0.0 req/s** | **-100%** |
+| TUI idle daemon CPU | 0.7% | 0.0% | polling loop removed |
+| TUI idle RSS | 13.14 MiB | 11.64 MiB | smaller idle process tree |
+| Desktop warm first frame (`#/chat/main`), median (3 runs) | 1428 ms (1324/1428/1524) | **1302 ms** (1144/1302/1704) | **-9%** (~-126 ms) in noisy shared-host samples; navigation→boot stage reduced by ~100–130 ms |
+| Desktop idle RSS (WebKitGTK tree) | 534.3 MiB | 553.0 MiB | unchanged within host/WebKit noise (532–555 MiB range); baseline-bound, no app retained buffers found |
+| Desktop idle request polling | 60 s status heartbeat only | 60 s status heartbeat only | deferred boot presence/shortcuts reads; no new idle polling |
+
+What changed:
+
+- **TUI instant first frame:** `clients/tui/src/main.rs` no longer calls the synchronous
+  `prefetch` routine (17 sequential HTTP reads) before rendering. It queues one asynchronous
+  `WorkerCommand::RefreshAll` to the worker thread after spawning it; the initial shell paints as
+  soon as channel connect finishes and state arrives as `AppEvent`s. First-run screen selection is
+  applied on the first async `Setup` hydration when setup is incomplete.
+- **TUI idle polling eliminated:** `clients/tui/src/worker.rs` now blocks on the worker command
+  channel instead of waking every 1–2 s; `clients/tui/src/worker/poll.rs` removed `poll_tick` and
+  its timers. Refresh happens on startup, user/screen actions, run completion and terminal
+  `FocusGained` events (focus-change reporting enabled in `main.rs`, dispatched as
+  `AppEvent::FocusGained` in `app/update.rs`). Idle request rate is 0 req/s.
+- **Desktop warm startup:** `clients/desktop/web/src/shell/screens.js` lazily imports secondary
+  route views (feed, activity, approvals, settings, spend, onboarding, files, receipts, gallery,
+  private chat, etc.), and `bindings.js` lazily imports secondary screen binders. `main.js` keeps
+  only critical boot data on the first-frame path (`appInfo`, `listChats`, `listAssistants`,
+  `daemonStatus`, preferences) and defers presence snapshot, shortcuts, chat brief, caps and
+  main-chat approvals into `shell/hydration.js` after `shell_first_frame`. The main chat route no
+  longer renders its approval cards before first paint (main chat has no task dock; pending
+  approvals come from `chat.needs_you`).
+- **Desktop duplicate reads removed:** `real_chats::list_chats` now caches its computed list for
+  up to the existing 2 s read-cache TTL keyed by app-data path, client base URL and
+  `DaemonClient::cache_generation()` (bumped by cache invalidation); local chat writes clear the
+  cache in `real_chats_cache.rs`. Boot `listChats` and the main-chat `getChat` / activity reads now
+  share one computation instead of rebuilding every task/run summary twice.
+- **Build hygiene:** audited workspace Cargo manifests and `cargo tree -d`. Duplicate transitive
+  versions (`base64` 0.22/0.23 via Tauri/plist, `syn` 2/3, `digest` 0.10/0.11, `block-buffer`
+  0.10/0.12, `cpufeatures` 0.2/0.3) come from Tauri/crypto transitive trees and cannot be aligned
+  without changing release dependencies. Tauri `compression` (brotli) is the only removable
+  feature found; removing it saved ~0.64 MiB of build-time brotli compilation but grew the desktop
+  binary by ~638 KiB and showed no measurable startup gain, so it was left enabled for release
+  quality. Removed the redundant `ed25519-dalek` duplicate dev-dependency from `daemon/Cargo.toml`
+  (already a normal dependency). No new dependencies.
+
+Live smoke (`.agent/phase3_smoke.py`): daemon auth returns 401 without/wrong bearer token and
+200 with the token; `GET /healthz` stays open; authorized run SSE delivered 14 `record` events plus
+`state` and terminal `run.ended`; wrong-token SSE returned 401; TUI attached with the token,
+logged `first_frame` and rendered with no auth error; Desktop attached with the token, logged
+`first_frame` and followed a slow scripted run's presence update over the live SSE path.
+
+Verification commands run after the change (all exit 0): `cargo test -p hutch-tui`,
+`cargo test -p hutch-desktop`, `cargo clippy -p hutch-tui --all-targets -- -D warnings`,
+`cargo clippy -p hutch-desktop --all-targets -- -D warnings`,
+`node --test clients/desktop/web/tests/`, `cargo fmt --all -- --check`,
+`cargo build --release -p hutch-daemon -p hutch-tui --bins`,
+`cargo build --release -p hutch-desktop --bin hutch-desktop`, `./scripts/check.sh` (workspace
+format, clippy, typecheck, tests, size limits, dependency manifest, performance harness), and
+`guard-lines` over changed files (new files/functions pass; only pre-existing >250-line files
+remain, all under the repository's 400-line gate). Raw outputs: `.agent/phase3-before/`,
+`.agent/phase3-after/`, `.agent/phase3_final/` (local, gitignored).
