@@ -3,6 +3,7 @@
 pub mod config;
 pub mod handoff;
 pub mod memory;
+pub mod pause;
 pub mod triggers;
 mod view;
 
