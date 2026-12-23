@@ -32,7 +32,7 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -85,6 +85,8 @@ pub(crate) struct ChannelState {
     pub cap_writes: Mutex<HashMap<String, crate::json::Json>>,
     pub subscriptions: crate::subscription::flow::SignInFlow,
     pub stop: AtomicBool,
+    stop_lock: Mutex<()>,
+    stop_signal: Condvar,
 }
 
 impl Channel {
@@ -130,6 +132,8 @@ impl Channel {
             cap_writes: Mutex::new(HashMap::new()),
             subscriptions: crate::subscription::flow::SignInFlow::new(),
             stop: AtomicBool::new(false),
+            stop_lock: Mutex::new(()),
+            stop_signal: Condvar::new(),
         });
         spawn_account_refresh(&state);
         let workers = crate::channels::spawn(Arc::clone(&state), &app_data)?;
@@ -176,8 +180,7 @@ impl Channel {
     }
 
     pub fn shutdown(&self) {
-        self.state.stop.store(true, Ordering::SeqCst);
-        self.state.hub.stop();
+        self.state.request_stop();
     }
 
     pub fn wait(mut self) {
@@ -193,6 +196,9 @@ impl Channel {
         }
         if let Some(handle) = self.scheduler.take() {
             let _ = handle.join();
+        }
+        if let Err(error) = self.state.store.sync() {
+            eprintln!("hutch channel: cannot sync the transcript store on shutdown: {error}");
         }
     }
 }
@@ -235,6 +241,37 @@ impl ChannelState {
 
     pub(crate) fn scheduler_guard(&self) -> std::sync::MutexGuard<'_, ()> {
         lock(&self.scheduler_lock)
+    }
+
+    /// Signal every daemon loop and wake the blocking accept thread so the
+    /// channel shuts down promptly without a poll interval.
+    pub fn request_stop(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        self.hub.stop();
+        self.private.wake();
+        {
+            let _guard = lock(&self.stop_lock);
+            self.stop_signal.notify_all();
+        }
+        self.wake_accept();
+    }
+
+    /// Wait for shutdown or the timeout, whichever comes first. Returns true
+    /// when the daemon has been asked to stop.
+    pub fn wait_stop(&self, timeout: Duration) -> bool {
+        if self.stop.load(Ordering::SeqCst) {
+            return true;
+        }
+        let guard = lock(&self.stop_lock);
+        if self.stop.load(Ordering::SeqCst) {
+            return true;
+        }
+        let _ = self.stop_signal.wait_timeout(guard, timeout);
+        self.stop.load(Ordering::SeqCst)
+    }
+
+    fn wake_accept(&self) {
+        let _ = std::net::TcpStream::connect(("127.0.0.1", self.port));
     }
 }
 

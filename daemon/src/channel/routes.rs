@@ -1,6 +1,5 @@
 use std::net::TcpStream;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use crate::json::Json;
 use crate::supervisor::{Supervisor, SupervisorError};
@@ -229,8 +228,7 @@ fn daemon_shutdown(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<
         200,
         &Json::object(vec![("stopped", Json::from(true))]),
     );
-    state.stop.store(true, Ordering::SeqCst);
-    state.hub.stop();
+    state.request_stop();
     Ok(())
 }
 

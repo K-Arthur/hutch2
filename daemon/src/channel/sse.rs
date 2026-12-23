@@ -12,12 +12,14 @@ pub(crate) fn write_headers(stream: &mut TcpStream) -> io::Result<()> {
 }
 
 pub(crate) fn record(stream: &mut TcpStream, store_seq: u64, value: &Json) -> io::Result<()> {
-    write!(stream, "id: {store_seq}\nevent: record\ndata: {value}\n\n")?;
+    let event = format!("id: {store_seq}\nevent: record\ndata: {value}\n\n");
+    stream.write_all(event.as_bytes())?;
     stream.flush()
 }
 
 pub(crate) fn state(stream: &mut TcpStream, value: &Json) -> io::Result<()> {
-    write!(stream, "event: state\ndata: {value}\n\n")?;
+    let event = format!("event: state\ndata: {value}\n\n");
+    stream.write_all(event.as_bytes())?;
     stream.flush()
 }
 

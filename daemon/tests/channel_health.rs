@@ -3,7 +3,7 @@ mod support;
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use hutch_daemon::channel::{Channel, ChannelConfig};
 use hutch_daemon::json::{self, Json};
@@ -67,6 +67,19 @@ fn health_endpoint_is_public_and_reports_liveness() {
     assert_eq!(
         view.get("version").and_then(Json::as_str),
         Some(env!("CARGO_PKG_VERSION"))
+    );
+    let mut health_latencies = Vec::new();
+    for _ in 0..5 {
+        let started = Instant::now();
+        let (status, _) = call(port, "/healthz");
+        health_latencies.push(started.elapsed());
+        assert_eq!(status, 200);
+    }
+    health_latencies.sort();
+    assert!(
+        health_latencies[2] < Duration::from_millis(15),
+        "healthz median {:?} should not sit on an accept-poll interval",
+        health_latencies[2]
     );
     let (status, _) = call(port, "/v1/daemon/status");
     assert_eq!(status, 401);

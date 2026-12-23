@@ -10,8 +10,6 @@ use crate::provider::Router;
 use super::ProxyAttribution;
 use super::http::{self, Request, Response};
 
-const ACCEPT_POLL: Duration = Duration::from_millis(20);
-
 struct ServerState {
     router: Arc<Router>,
     attribution: Arc<ProxyAttribution>,
@@ -31,19 +29,17 @@ pub(super) fn spawn(
 }
 
 fn serve(listener: TcpListener, state: Arc<ServerState>, stop: Arc<AtomicBool>) {
-    if let Err(error) = listener.set_nonblocking(true) {
-        eprintln!("hutch proxy: cannot make listener non-blocking: {error}");
-        return;
-    }
     while !stop.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((stream, _)) => {
+                if stop.load(Ordering::SeqCst) {
+                    break;
+                }
+                let _ = stream.set_nodelay(true);
                 let state = Arc::clone(&state);
                 thread::spawn(move || handle(state, stream));
             }
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                thread::sleep(ACCEPT_POLL);
-            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(error) => {
                 eprintln!("hutch proxy: accept failed: {error}");
                 break;

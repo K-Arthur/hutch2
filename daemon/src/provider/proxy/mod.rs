@@ -1,4 +1,4 @@
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -73,6 +73,7 @@ impl ProxyAttribution {
 
 pub struct ProxyServer {
     base_url: String,
+    addr: SocketAddr,
     stop: Arc<AtomicBool>,
     handle: Mutex<Option<JoinHandle<()>>>,
 }
@@ -129,6 +130,7 @@ impl ProxyServer {
         let handle = server::spawn(listener, router, attribution, Arc::clone(&stop));
         Ok(Self {
             base_url: format!("http://127.0.0.1:{}/v1", addr.port()),
+            addr,
             stop,
             handle: Mutex::new(Some(handle)),
         })
@@ -140,6 +142,7 @@ impl ProxyServer {
 
     pub fn shutdown(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        let _ = std::net::TcpStream::connect(self.addr);
         if let Some(handle) = lock(&self.handle).take() {
             let _ = handle.join();
         }
