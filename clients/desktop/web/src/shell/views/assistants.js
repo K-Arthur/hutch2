@@ -63,17 +63,35 @@ function ruleRows(rules) {
     .join("")}</div>`;
 }
 
+function capAmount(amount, unit) {
+  return amount == null ? "No cap set" : `$${Number(amount).toFixed(2)} / ${unit}`;
+}
+
+// Spending caps are enforced for the whole workspace, never per assistant, so
+// the card shows those and says so. An unreadable cap is reported, not defaulted.
+function capsView(caps) {
+  if (!caps || caps.available === false) {
+    const why = caps?.unavailable_reason || "The spending caps were not loaded.";
+    return { daily: "Unavailable", run: "Unavailable", note: esc(why) };
+  }
+  return {
+    daily: capAmount(caps.per_day_usd, "day"),
+    run: capAmount(caps.per_run_usd, "run"),
+    note: 'Spending caps apply to every assistant together. <a class="text-link" href="#/spend">Change caps in Spend</a>',
+  };
+}
+
 function modelAndLimitsCard(bot) {
   const model = bot.model || "Workspace default";
   const provider = bot.provider || "Auto-routed";
-  const dailyCap = bot.daily_cap_usd != null ? `$${Number(bot.daily_cap_usd).toFixed(2)} / day` : "Global cap";
-  const runCap = bot.per_run_cap_usd != null ? `$${Number(bot.per_run_cap_usd).toFixed(2)} / run` : "Default limit";
+  const limits = capsView(bot.caps);
   return `<div class="limit-grid">
     <div class="limit-row"><span>Model</span><strong>${esc(model)}</strong></div>
     <div class="limit-row"><span>Provider</span><strong>${esc(provider)}</strong></div>
     <div class="limit-row"><span>Falls back to</span><strong>${esc(bot.fallback || "None configured")}</strong></div>
-    <div class="limit-row"><span>Daily cap</span><strong>${esc(dailyCap)}</strong></div>
-    <div class="limit-row"><span>Per-run cap</span><strong>${esc(runCap)}</strong></div>
+    <div class="limit-row"><span>Daily cap</span><strong>${esc(limits.daily)}</strong></div>
+    <div class="limit-row"><span>Per-run cap</span><strong>${esc(limits.run)}</strong></div>
+    <p class="rail-copy">${limits.note}</p>
   </div>`;
 }
 
