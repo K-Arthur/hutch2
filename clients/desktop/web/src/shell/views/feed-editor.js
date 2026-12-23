@@ -24,7 +24,7 @@ export function renderFeedEditor(data) {
         <textarea class="feed-editor-area" data-feed-editor-text wrap="off" spellcheck="false" aria-label="Feed instructions">${escapeHtml(content)}</textarea>
       </div>
       <p class="feed-editor-foot" data-feed-diff aria-live="polite">${escapeHtml(lineDiffSummary(content, content).text)}</p>
-      <p class="feed-editor-note">Saved on this computer. The daemon's watchers and morning brief do not read this file yet.</p>
+      <p class="feed-editor-note">Saved by Hutch's engine, with every version kept. Nothing reads it on a schedule yet, so the feed does not act on it.</p>
     </div>
     <aside class="feed-rail" aria-label="Earlier versions">
       <hutch-panel>

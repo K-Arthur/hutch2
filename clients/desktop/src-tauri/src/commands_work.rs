@@ -125,8 +125,9 @@ pub fn coding_diff_action(
 }
 
 #[tauri::command(async)]
-pub fn feed_instructions_get(state: State<'_, AppState>) -> Value {
-    real_feed::get_instructions(&state.app_data)
+pub fn feed_instructions_get(state: State<'_, AppState>) -> Result<Value, String> {
+    let client = client_opt(&state);
+    real_feed::get_instructions(client.as_ref(), &state.app_data)
 }
 
 #[tauri::command(async)]
@@ -135,7 +136,8 @@ pub fn feed_instructions_save(
     note: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
-    real_feed::save_instructions(&state.app_data, &content, note.as_deref().unwrap_or(""))
+    let client = client_opt(&state);
+    real_feed::save_instructions(client.as_ref(), &content, note.as_deref().unwrap_or(""))
 }
 
 #[tauri::command(async)]
@@ -143,7 +145,8 @@ pub fn feed_version_restore(
     version_id: String,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
-    real_feed::restore_version(&state.app_data, &version_id)
+    let client = client_opt(&state);
+    real_feed::restore_version(client.as_ref(), &version_id)
 }
 
 #[tauri::command(async)]

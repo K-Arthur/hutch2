@@ -1,0 +1,87 @@
+//! A one-shot fake daemon: answers each request with the next canned reply and
+//! returns what it was asked, so tests can check the exact request sent.
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+use crate::channel::DaemonClient;
+
+/// (request line, body) for each request served, in order.
+pub type Seen = Vec<(String, String)>;
+
+pub fn serve(replies: Vec<(u16, String)>) -> (DaemonClient, JoinHandle<Seen>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
+    let port = listener.local_addr().expect("addr").port();
+    let handle = std::thread::spawn(move || {
+        let mut seen = Vec::new();
+        for (status, body) in replies {
+            let (mut stream, _) = listener.accept().expect("accept");
+            seen.push(read_request(&mut stream));
+            let reply = format!(
+                "HTTP/1.1 {status} Reply\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+        seen
+    });
+    let client = DaemonClient::new(format!("http://127.0.0.1:{port}"), "token");
+    (client, handle)
+}
+
+fn read_request(stream: &mut TcpStream) -> (String, String) {
+    stream
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .expect("timeout");
+    let mut raw = Vec::new();
+    let mut chunk = [0u8; 2048];
+    loop {
+        let read = stream.read(&mut chunk).unwrap_or(0);
+        raw.extend_from_slice(&chunk[..read]);
+        let text = String::from_utf8_lossy(&raw).to_string();
+        if let Some((head, body)) = text.split_once("\r\n\r\n") {
+            let wanted = head
+                .lines()
+                .find_map(|l| {
+                    l.to_ascii_lowercase()
+                        .strip_prefix("content-length:")
+                        .map(str::to_string)
+                })
+                .and_then(|n| n.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            if body.len() >= wanted || read == 0 {
+                let line = head.lines().next().unwrap_or("").to_string();
+                return (line, body.to_string());
+            }
+        } else if read == 0 {
+            return (String::new(), text);
+        }
+    }
+}
+
+/// A daemon `FeedInstructions` body; `versions` newest first.
+pub fn snapshot(content: &str, versions: &[&str]) -> String {
+    let listed: Vec<serde_json::Value> = versions
+        .iter()
+        .map(|id| serde_json::json!({"id": id, "label": "Saved", "saved_at": "2026-12-23T07:00:00Z"}))
+        .collect();
+    serde_json::json!({
+        "exists": true, "content": content,
+        "updated_at": "2026-12-23T07:00:00Z", "versions": listed,
+    })
+    .to_string()
+}
+
+pub fn empty() -> String {
+    r#"{"exists":false,"content":"","updated_at":null,"versions":[]}"#.to_string()
+}
+
+pub fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("hutch-feed-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("scratch dir");
+    dir
+}
