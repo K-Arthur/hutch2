@@ -8,16 +8,14 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crossterm::cursor::{Hide, Show};
 use crossterm::event::{
-    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
-    Event, KeyEventKind,
+    self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
+    EnableFocusChange, EnableMouseCapture, Event, KeyEventKind,
 };
 use crossterm::execute;
 use crossterm::terminal::{
     self, DisableLineWrap, EnableLineWrap, EnterAlternateScreen, LeaveAlternateScreen,
     disable_raw_mode, enable_raw_mode,
 };
-use hutch_tui::api;
-use hutch_tui::api_work;
 use hutch_tui::app::{App, Focus, Screen};
 use hutch_tui::channel::DaemonClient;
 use hutch_tui::events::{AppEvent, InputEvent, WorkerCommand};
@@ -99,27 +97,13 @@ fn prepare(
         }
     }
     log.mark("channel_connect");
-    if let Some(connected) = &client {
-        prefetch(connected, &mut app);
-    }
     app.load_theme_preference();
     app.load_tabs_preference();
     app.choose_initial_screen();
     if let Some(connected) = &client {
         let worker_tx = worker::spawn_worker(connected.clone(), input_tx);
-        if let Some(run) = app.current_run.as_ref().filter(|run| !run.terminal) {
-            let after = app
-                .records
-                .iter()
-                .filter_map(|record| record.get("run_seq").and_then(|value| value.as_u64()))
-                .max()
-                .unwrap_or(0) as u32;
-            let _ = worker_tx.send(WorkerCommand::Subscribe {
-                run_id: run.id.clone(),
-                after,
-            });
-        }
-        app.worker_tx = Some(worker_tx);
+        app.worker_tx = Some(worker_tx.clone());
+        let _ = worker_tx.send(WorkerCommand::RefreshAll);
     }
     if let Some(screen) = screen_override {
         apply_screen_override(&mut app, screen);
@@ -141,66 +125,6 @@ fn apply_screen_override(app: &mut App, screen: Screen) {
             app.focus = Focus::Composer;
         }
     }
-}
-
-fn prefetch(client: &DaemonClient, app: &mut App) {
-    match api::fetch_status(client) {
-        Ok(status) => app.update(AppEvent::Status(Ok(status))),
-        Err(problem) => app.update(AppEvent::Status(Err(problem))),
-    }
-    if !app.channel_connected {
-        return;
-    }
-    app.update(AppEvent::DefaultBot(api::fetch_default_bot(client)));
-    app.update(AppEvent::Bots(api::fetch_bots(client)));
-    app.update(AppEvent::Providers(api::fetch_providers(client)));
-    let caps = api::fetch_caps(client);
-    let caps_snapshot = caps.as_ref().ok().cloned();
-    app.update(AppEvent::Caps(caps));
-    let approvals = api_work::fetch_approvals(client);
-    let approval_runs: Vec<String> = approvals
-        .as_ref()
-        .ok()
-        .map(|list| {
-            list.iter()
-                .map(|approval| approval.run_id.clone())
-                .collect()
-        })
-        .unwrap_or_default();
-    app.update(AppEvent::Approvals(approvals));
-    app.update(AppEvent::Rules(api_work::fetch_rules(client)));
-    let runs = api::fetch_runs(client, 200);
-    let runs_snapshot = runs.as_ref().ok().cloned();
-    app.update(AppEvent::Runs(runs));
-    if let Some(runs) = runs_snapshot {
-        if let Some(run) = worker::latest_main_run(&runs) {
-            app.update(AppEvent::Detail(api::fetch_detail(client, &run.id)));
-        }
-        let mut ids: Vec<String> = approval_runs;
-        let today = api::today_utc();
-        for run in runs.iter().filter(|run| api::is_today(run, &today)) {
-            ids.push(run.id.clone());
-        }
-        for run in runs.iter().take(8) {
-            ids.push(run.id.clone());
-        }
-        ids.sort();
-        ids.dedup();
-        let details = ids
-            .into_iter()
-            .map(|run_id| {
-                let result = api::fetch_detail(client, &run_id);
-                (run_id, result)
-            })
-            .collect();
-        app.update(AppEvent::Details(details));
-        app.update(AppEvent::Spend(api::fetch_spend(
-            client,
-            &runs,
-            caps_snapshot.as_ref(),
-        )));
-    }
-    app.notice = None;
 }
 
 fn print_info_flag(args: &[String]) -> bool {
@@ -314,6 +238,11 @@ fn spawn_input_thread(tx: Sender<AppEvent>) {
                         break;
                     }
                 }
+                Ok(Event::FocusGained) => {
+                    if tx.send(AppEvent::FocusGained).is_err() {
+                        break;
+                    }
+                }
                 Ok(_) => {}
                 Err(_) => break,
             }
@@ -331,6 +260,7 @@ impl TerminalGuard {
             out,
             EnterAlternateScreen,
             EnableBracketedPaste,
+            EnableFocusChange,
             Hide,
             DisableLineWrap
         )
@@ -351,6 +281,7 @@ impl Drop for TerminalGuard {
         let _ = execute!(
             out,
             Show,
+            DisableFocusChange,
             DisableBracketedPaste,
             EnableLineWrap,
             LeaveAlternateScreen

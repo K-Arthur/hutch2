@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -19,8 +19,7 @@ mod private;
 mod setup;
 
 use poll::{
-    WorkerState, poll_tick, refresh_all, refresh_approvals, refresh_rules, refresh_spend,
-    refresh_work,
+    WorkerState, refresh_all, refresh_approvals, refresh_rules, refresh_spend, refresh_work,
 };
 use private::handle_private_command;
 use setup::handle_setup_command;
@@ -33,17 +32,10 @@ pub fn spawn_worker(client: DaemonClient, tx: Sender<AppEvent>) -> Sender<Worker
 
 fn run_worker(client: DaemonClient, rx: Receiver<WorkerCommand>, tx: Sender<AppEvent>) {
     let mut work = WorkerState::new();
-    loop {
-        let timeout = work.next_poll().saturating_duration_since(Instant::now());
-        match rx.recv_timeout(timeout) {
-            Ok(WorkerCommand::Stop) => break,
-            Ok(command) => handle_command(&client, &tx, &mut work, command),
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break,
-        }
-        if work.poll_due() {
-            poll_tick(&client, &tx, &mut work);
-            work.schedule_next();
+    while let Ok(command) = rx.recv() {
+        match command {
+            WorkerCommand::Stop => break,
+            command => handle_command(&client, &tx, &mut work, command),
         }
     }
     for stop in work.stops {

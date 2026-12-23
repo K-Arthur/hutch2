@@ -11,12 +11,20 @@ impl App {
                     self.main_bot = Some(bot.clone());
                 }
                 let complete = setup.setup_complete;
+                let first_hydration = self.setup.is_none();
                 self.setup = Some(setup);
                 self.setup_error = None;
                 if complete && self.screen == Screen::FirstRun {
                     self.screen = Screen::Start;
                     self.focus = Focus::Composer;
                     self.set_notice("setup complete");
+                } else if !complete
+                    && first_hydration
+                    && self.channel_connected
+                    && self.screen == Screen::Start
+                {
+                    self.screen = Screen::FirstRun;
+                    self.focus = Focus::Composer;
                 }
             }
             Err(problem) => self.setup_error = Some(problem.text()),
