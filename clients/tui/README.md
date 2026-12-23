@@ -4,24 +4,69 @@ The terminal client on the same daemon loopback channel as the desktop app.
 
 ## Run
 
+Prerequisites: Rust 1.96 (`rust-toolchain.toml`), a UTF-8 terminal of at least
+80x24 cells, and on Linux `secret-tool` plus an unlocked Secret Service (or
+`HUTCH_CREDENTIAL_STORE=file`). Install the pinned ZeroClaw engine once with
+`cargo run -p hutch-daemon -- install --source "$(command -v zeroclaw)"`.
+Then build the daemon in the same profile and start the TUI:
+
 ```sh
+cargo build -p hutch-daemon
 cargo run -p hutch-tui
 ```
 
-Attach to an already running channel with `HUTCH_DAEMON_URL` and
-`HUTCH_CHANNEL_TOKEN`, or let the TUI launch `hutch-daemon serve` as its child
-using the same handshake and app-data selection as the desktop. `HUTCH_APP_DATA`
-selects the same app-data folder the daemon and desktop use.
+The TUI looks for `hutch-daemon` via `HUTCH_DAEMON_BIN`, beside its own
+executable, or on `PATH`, then launches `hutch-daemon serve --port 0` as its
+child using the same listening-line handshake and app-data selection as the
+desktop. Attach to an already running channel with both `HUTCH_DAEMON_URL` and
+`HUTCH_CHANNEL_TOKEN` (the TUI does not read the token file itself):
+
+```sh
+HUTCH_DAEMON_URL=http://127.0.0.1:8787 \
+HUTCH_CHANNEL_TOKEN="$(cat ~/.local/share/hutch/state/channel-token)" \
+cargo run -p hutch-tui
+```
+
+Flags: `--app-data PATH` and
+`--screen start|first-run|chat|activity|feed|routines|files|settings|providers|themes`;
+`cargo run -p hutch-tui -- --help` prints them. `HUTCH_APP_DATA` selects the
+same app-data folder the daemon and desktop use. Provider keys use the OS
+keychain by default; on headless Linux set `HUTCH_CREDENTIAL_STORE=file` to use
+the 0600 file under `<app-data>/secrets/credentials.json`. Connect a key with
+`a` (API key) or `b` (plan key for OpenCode Go / Command Code; posted to
+`/v1/setup/subscriptions/{id}/key`); the daemon validates it with a real test
+call. The Providers screen tests (`t`) and removes (`x`) the selected provider
+key through the daemon; adding/replacing a key runs in first-run setup (restart
+the TUI) or desktop Settings.
+
+### Environment and troubleshooting
+
+Environment: `HUTCH_APP_DATA`, `HUTCH_DAEMON_URL`, `HUTCH_CHANNEL_TOKEN`,
+`HUTCH_DAEMON_BIN`, `HUTCH_ZEROCLAW_BIN` (passed to the daemon as `--source`
+when no engine is installed), `HUTCH_CREDENTIAL_STORE=file`,
+`HUTCH_KEYCHAIN_SERVICE`, `HUTCH_TUI_ASCII=1` (ASCII glyph fallback),
+`HUTCH_TUI_NO_MOUSE=1`, `HUTCH_TUI_REDUCED_MOTION` and
+`HUTCH_TUI_TIMING_LOG=FILE`.
+
+- **Channel not connected / spawn failed:** set `HUTCH_DAEMON_BIN` or build
+  `hutch-daemon` in the same Cargo profile; for attach set both
+  `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN`.
+- **`keychain_unavailable`:** install `secret-tool` and unlock the Secret
+  Service, or set `HUTCH_CREDENTIAL_STORE=file`.
+- **Terminal size or glyph issues:** below 80x24 the TUI shows a minimum-size
+  notice; set `HUTCH_TUI_ASCII=1` when the terminal lacks the glyph set and
+  `HUTCH_TUI_NO_MOUSE=1` to turn off mouse capture.
 
 ## Screens in T1
 
 - Screen 14 Start: CellLogo, tagline, daemon/workspace/model/spend lines, focused
   composer and key hints; stopped or crashed channels show their own words and a
   focused Start action.
-- Screen 15 First run and connect: the four steps against real channel state.
-  Provider and workspace writes have no channel route yet, so steps 2 and 3 say
-  so; naming the main assistant uses `PATCH /v1/bots/default` only when a
-  configured bot exists.
+- Screen 15 First run and connect: the four steps against real channel state:
+  `POST /v1/setup/provider/key` (or `/v1/setup/subscriptions/{id}/key` for plan
+  keys), `POST /v1/setup/provider/local`, `POST /v1/setup/workspace`, and
+  `POST /v1/setup/bot`; naming the main assistant uses `PATCH /v1/bots/default`
+  when a configured bot exists.
 - Screen 01 Main chat: transcript log, streamed text from stored chunk records,
   tool cards in state-glyph / action-icon / word order, the three composer
   states, full and compact status bars, and the T1 keyboard map.
@@ -49,8 +94,9 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
   tool steps, approvals and decisions, and receipts, each traced to its record;
   interrupted and cancelled stay interrupted and cancelled.
 - Screen 06 Coding run with diff (`d` from the chat stream): tool cards in state
-  order and the record-derived diff block. S1.11's diff artifact is not on this
-  build, so the block names that gap and renders only what the run records carry.
+  order and the record-derived diff block. The daemon serves the S1.11 diff
+  artifact at `GET /v1/coding/runs/{id}/diff`, but this TUI build still renders
+  only what the run records carry and names that gap.
 
 ## T6 follow-up: tabs, composer and scrolling
 
@@ -77,6 +123,13 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
 - Runtime screens draw only live daemon and store records; no fixture or demo
   data remains in `clients/tui/src`. Proof harnesses under `clients/tui/tools/`
   and unit/integration test support alone build temporary app-data fixtures.
+  Known shipped stubs are explicit notices, not silent fallbacks:
+  Feed `e`/`l`/`r`/`m` report no instructions/plan/reminder/stopped-showing
+  route or store in this build; routine create/pause is read-only; Settings
+  rows for notifications, sync and desktop-shared export/delete/motion report
+  unavailable or desktop-only; provider add/replace (`n`) runs in first-run
+  setup or desktop Settings. The coding diff panel renders recorded tool data
+  and names the gap when no diff artifact is present.
 - Bot and setup payloads with `"zdr": null` (the daemon's unset value) parse as
   ZDR off, so `/v1/setup` and `/v1/bots/default` no longer fail with an
   invalid-payload error on first paint.

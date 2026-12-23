@@ -5,7 +5,28 @@ first-run route, `POST /v1/setup/provider/key` with `{"provider": "<id>",
 "key": "...", "model": "..."}` (`model` optional). The key goes to the OS
 keychain at `keychain:<service>/<id>` (`hutch` by default; `HUTCH_KEYCHAIN_SERVICE`
 isolates it); the provider file keeps only that reference.
-Connecting runs one real test request through the router, as before.
+Connecting runs one real test request through the router, as before. On a
+host without a Secret Service (or with `HUTCH_CREDENTIAL_STORE=file`), the key
+is stored in `<app-data>/secrets/credentials.json` with a 0700 folder and 0600
+file instead; the provider file still keeps only the reference. Stored keys can
+be revalidated with `POST /v1/setup/provider/check` (optional `{"test": true}`
+runs a chat probe) and removed with `DELETE /v1/setup/provider/key` or
+`hutch-daemon setup {check-key,remove-key}`.
+
+Prerequisites: build `hutch-daemon` (`cargo build -p hutch-daemon`) or run the
+CLI with `cargo run -p hutch-daemon -- ...`; the desktop onboarding and
+Settings use the live daemon `GET /v1/setup/options` catalog (the CLI
+`setup options` prints the same catalog for scripts). On Linux, keys need
+`secret-tool` and a running, unlocked Secret Service, or set
+`HUTCH_CREDENTIAL_STORE=file`. `curl` and `openssl` must be on `PATH` for live
+provider calls. Connect a key from the CLI by piping it on standard input
+(never `--key`):
+
+```sh
+printf '%s\n' "$OPENROUTER_API_KEY" | cargo run -p hutch-daemon -- setup connect-key --provider openrouter
+cargo run -p hutch-daemon -- setup check-key --provider openrouter --test
+cargo run -p hutch-daemon -- setup remove-key --provider openrouter
+```
 
 | Id | Provider | Requests | Prices and limits from |
 | --- | --- | --- | --- |
@@ -69,7 +90,18 @@ choose another.
 OpenCode Go and Command Code have no OAuth flow for third-party apps; their
 plan keys are the documented route. `POST /v1/setup/subscriptions/{id}/key`
 verifies the key against the plan, then runs the same provider connect (live
-metadata, router choice, real test call) as the provider key route.
+metadata, router choice, real test call) as the provider key route. The TUI
+plan-key shortcut and the `hutch-daemon setup connect-key` CLI used by the
+desktop route plan ids through the same check and subscription record.
+
+## Headless / environment credentials
+
+On a headless Linux host without an unlocked Secret Service, set
+`HUTCH_CREDENTIAL_STORE=file` and connect normally; keys are stored in
+`<app-data>/secrets/credentials.json` (0600 in a 0700 folder) and the daemon and
+desktop share the same fallback. Provider records may also reference an existing
+process environment variable directly with `credential_ref: "env:NAME"` when a
+key is supplied by the launcher instead of stored.
 
 ## Not covered
 
@@ -78,6 +110,9 @@ metadata, router choice, real test call) as the provider key route.
   the Anthropic route fail closed as before (direct router runs work).
 - None of these are hidden from a client: the TUI first-run picker lists all
   fourteen, and the desktop onboarding and Settings lists read the same list
-  from `hutch-daemon setup options`.
-- None of these were connected live from the build machine; the first live
-  connect of each happens on Kevin's machine.
+  live from `GET /v1/setup/options` (the CLI `setup options` prints it for
+  scripts).
+- Local `providers/*.json` records and the shared onboarding marker show
+  openrouter/opencode-go/commandcode connects on 2026-12-17; a full live
+  connect of every provider has not been re-run since. Phase 3's GUI proof
+  exercised a local provider connect against a scripted local server.

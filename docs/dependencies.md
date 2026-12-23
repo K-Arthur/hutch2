@@ -2,7 +2,8 @@
 
 Every third-party dependency must be named here with what it replaces before a
 pull request can land. `scripts/check_deps.py` fails when a Cargo dependency is
-missing from this file.
+missing from this file. It scans the tracked workspace and ignores `.git/`,
+`target/`, `node_modules/`, `vendor/` and `.worktrees/`.
 
 ## Workspace
 

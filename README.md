@@ -35,10 +35,18 @@ Both are working documents, kept in the open on purpose.
 
 ## Layout
 
-- `daemon/` is the local daemon core and the C1 client API.
+- `daemon/` is the local daemon core and the C1 client API plus the named
+  extension routes listed in [daemon/README.md](daemon/README.md).
 - `policy/` is the policy layer: allow, deny, or park, with reason codes.
-- `clients/` holds the desktop, terminal and mobile clients. They speak
-  only the C1 client API.
+- `clients/` holds the desktop, terminal and mobile clients. They speak the C1
+  client API plus named extension routes (`/v1/setup/*`, `/v1/spend`,
+  `/v1/policy/caps`, `/v1/providers/keys`, `/v1/private/model`, `/v1/coding/*`,
+  `/v1/pairing/*`, `/v1/push/*`, `/v1/account/*`, `/v1/skills*`, `/v1/brief`,
+  `/v1/digest`, `/v1/proposals`, `/v1/housekeeping/routes`) and never call a
+  provider, a tool, or daemon internals directly. See
+  [clients/desktop/README.md](clients/desktop/README.md),
+  [clients/tui/README.md](clients/tui/README.md) and
+  [clients/mobile/README.md](clients/mobile/README.md).
 - `contracts/` holds the C1 to C5 contracts between the parts.
 - `relay/` is the push-only relay forwarder (stateless endpoint sealing, FCM/APNs forwarding) and `push-crypto/` holds the shared RFC 8291 payload code.
 - `accounts/` is the web-side account, Stripe test-mode checkout, entitlement webhook and opaque encrypted-sync service (S4.2).
@@ -46,23 +54,202 @@ Both are working documents, kept in the open on purpose.
 - `scripts/perf/` holds the deterministic fixture generator and load-gated
   performance measurement harness; see its [README](scripts/perf/README.md).
 
-## Building from source
+## Prerequisites
 
 There are no installers yet, so building from source is the only way to run
-Hutch today. You need a Rust toolchain.
+Hutch today.
 
-Desktop client:
+- Rust toolchain pinned by `rust-toolchain.toml` (1.96.0 with `rustfmt` and
+  `clippy`).
+- Linux credential storage: `secret-tool` plus a running, unlocked Secret
+  Service for the default keychain. On headless Linux, or anywhere no Secret
+  Service is available, set `HUTCH_CREDENTIAL_STORE=file` to keep credentials in
+  `<app-data>/secrets/credentials.json` (0700 folder, 0600 file). On macOS and
+  Windows the same permissioned file is used.
+- `curl` and `openssl` for provider HTTP and push signing.
+- A pinned ZeroClaw 0.9.0 binary (commit `6c78ba5…`, 49,444,960 bytes, SHA-256
+  `665ea13…`) for agent runs. `hutch-daemon install` verifies its size and hash.
+- A display for the desktop GUI (Tauri webview). The TUI needs a UTF-8 terminal
+  of at least 80x24 cells.
+
+## Build and install the pinned engine
+
+Build the binaries and install the pinned engine into app-data once:
+
+```sh
+cargo build --release -p hutch-daemon -p hutch-desktop --bins
+cargo run -p hutch-daemon --release -- install --source "$(command -v zeroclaw)"
+```
+
+The build produces `hutch-daemon`, `hutch-desktop` and `hutch-practice-acp`
+under `target/release/`. `--source` must point at the pinned ZeroClaw binary;
+the command above uses the one on `PATH`.
+
+## Run the daemon
+
+```sh
+cargo run -p hutch-daemon --release -- serve
+```
+
+`serve` binds loopback HTTP at `127.0.0.1:8787` by default and prints
+`{"event":"listening","port":8787}` on stdout. Use `--port 0` for an ephemeral
+port (the desktop and TUI do this and parse the same line), `--app-data PATH`
+to isolate state, `--source PATH` to install/use a pinned engine, and
+`--provider` / `--model` to set the default route. The channel is loopback only:
+plain HTTP/1.1 with bearer-token auth, no TLS, no WebSocket; live runs use SSE
+at `/v1/runs/{id}/events`. Liveness and status:
+
+```sh
+curl http://127.0.0.1:8787/healthz
+curl -H "Authorization: Bearer $(cat ~/.local/share/hutch/state/channel-token)" \
+  http://127.0.0.1:8787/v1/daemon/status
+```
+
+`HUTCH_APP_DATA` overrides the app-data folder; `XDG_DATA_HOME` changes the
+Linux `~/.local/share` prefix (macOS: `~/Library/Application Support/hutch`;
+Windows: `%LOCALAPPDATA%\hutch`). Stop a manual daemon with
+`POST /v1/daemon/shutdown` using the same bearer token, or Ctrl-C.
+`hutch-daemon help` lists every subcommand; `hutch-daemon logs` tails the engine
+log.
+
+## Run the desktop GUI
 
 ```sh
 cargo run -p hutch-desktop --bin hutch-desktop --release
 ```
 
-Terminal client (build the daemon first; the TUI starts it):
+The desktop shell spawns `hutch-daemon serve --port 0` and attaches over the
+loopback channel. It looks for `hutch-daemon` beside the executable, in the
+workspace `target/{release,debug}` folders, on `PATH`, or at
+`HUTCH_DAEMON_BIN`. `hutch-practice-acp` is found beside the executable or in
+the workspace target folders; rebuild it with
+`cargo build -p hutch-desktop --bin hutch-practice-acp` if it is missing. To
+attach to an already running daemon instead:
+
+```sh
+HUTCH_DAEMON_URL=http://127.0.0.1:8787 \
+HUTCH_CHANNEL_TOKEN="$(cat ~/.local/share/hutch/state/channel-token)" \
+cargo run -p hutch-desktop --bin hutch-desktop --release
+```
+
+`--app-data PATH` (or `HUTCH_APP_DATA`) isolates the desktop state, for example
+`HUTCH_APP_DATA=/tmp/hutch-dev cargo run -p hutch-desktop --bin hutch-desktop --release`.
+See [clients/desktop/README.md](clients/desktop/README.md) for the connection
+states, setup routes, gallery and checks.
+
+## Run the TUI
 
 ```sh
 cargo build -p hutch-daemon
 cargo run -p hutch-tui
 ```
+
+Build the daemon in the same profile first: the TUI looks for `hutch-daemon`
+via `HUTCH_DAEMON_BIN`, beside its own executable, or on `PATH`, then spawns
+`hutch-daemon serve --port 0` and parses the listening line. To attach to an
+already running daemon, set both `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN`
+(the TUI does not read the token file itself). Useful flags and environment
+variables: `--app-data PATH`, `--screen start|first-run|chat|activity|feed|routines|files|settings|providers|themes`,
+`HUTCH_APP_DATA`, `HUTCH_ZEROCLAW_BIN`, `HUTCH_CREDENTIAL_STORE=file`,
+`HUTCH_TUI_ASCII=1` (ASCII glyph fallback), `HUTCH_TUI_NO_MOUSE=1` and
+`HUTCH_TUI_TIMING_LOG=FILE`. See [clients/tui/README.md](clients/tui/README.md)
+for screens and the shipped stubs; `cargo run -p hutch-tui -- --help` prints the
+options.
+
+## Configure API keys and provider logins
+
+The desktop onboarding, desktop **Settings > Connections** and the TUI first-run
+screens send keys and plan logins to the daemon's live `/v1/setup/*` routes.
+The daemon CLI works before any client is running; it reads API keys from
+standard input only (never `--key`):
+
+```sh
+cargo run -p hutch-daemon --release -- setup options
+cargo run -p hutch-daemon --release -- setup state
+printf '%s\n' "$OPENROUTER_API_KEY" | cargo run -p hutch-daemon --release -- setup connect-key --provider openrouter
+cargo run -p hutch-daemon --release -- setup check-key --provider openrouter --test
+cargo run -p hutch-daemon --release -- setup remove-key --provider openrouter
+```
+
+- **Hosted API keys** (OpenRouter, Anthropic, OpenAI, Google, xAI, Mistral,
+  DeepSeek, Groq, Together, Fireworks, Cerebras, Moonshot) are stored by
+  reference under `keychain:<service>/<provider>` (`hutch` by default;
+  `HUTCH_KEYCHAIN_SERVICE` changes the service) and validated with a real test
+  call through the router. On Linux that is `secret-tool`; if the keychain is
+  unavailable or `HUTCH_CREDENTIAL_STORE=file` is set, the daemon and desktop
+  share `<app-data>/secrets/credentials.json` (0700 folder, 0600 file). A
+  provider record can also reference a process env var directly as
+  `credential_ref: "env:NAME"`.
+- **Plan keys** (OpenCode Go, Command Code) connect through
+  `POST /v1/setup/subscriptions/{id}/key` or
+  `hutch-daemon setup connect-key --provider <id>`; the daemon verifies the
+  key against the plan and records the plan. The TUI uses `a` for API keys and
+  `b` for plan keys; the desktop uses onboarding or Settings > Connections.
+- **ChatGPT** sign-in starts a PKCE OAuth attempt from desktop onboarding or
+  Settings > Connections; the browser callback listens on `127.0.0.1:1455` (or
+  a free port) and tokens live at `keychain:<service>/chatgpt`. ChatGPT plan
+  usage cannot run Hutch tasks yet; use an API key or a local model. Claude plan
+  sign-in is prohibited; use an Anthropic Console API key.
+- **Local models** are Ollama on `http://127.0.0.1:11434/v1` and LM Studio on
+  `http://127.0.0.1:1234/v1` (loopback HTTP only), connected through
+  `POST /v1/setup/provider/local`. The desktop onboarding can detect/download
+  Ollama models; the TUI uses `c` to probe a local server.
+
+Full provider and subscription details live in
+[docs/providers/README.md](docs/providers/README.md) and
+[docs/subscriptions/README.md](docs/subscriptions/README.md).
+
+## Ports, sockets and environment variables
+
+- App-data defaults: `HUTCH_APP_DATA`; otherwise Linux
+  `$XDG_DATA_HOME/hutch` (absolute) or `~/.local/share/hutch`, macOS
+  `~/Library/Application Support/hutch`, Windows `%LOCALAPPDATA%\hutch`.
+- Daemon channel: TCP `127.0.0.1:<port>`, default `8787`; `--port 0` is
+  ephemeral. The bearer token resolves in order `--token`,
+  `HUTCH_CHANNEL_TOKEN`, then `<app-data>/state/channel-token` (minted 0600 if
+  missing). There is no Unix socket and no TLS. The internal provider proxy is a
+  separate ephemeral loopback listener managed by the daemon.
+- ChatGPT OAuth callback: `127.0.0.1:1455` or a free loopback port. Local model
+  servers: Ollama `127.0.0.1:11434`, LM Studio `127.0.0.1:1234`. Relay example
+  listen: `127.0.0.1:8788` (`HUTCH_RELAY_CONFIG`); accounts config
+  `HUTCH_ACCOUNTS_CONFIG`.
+- Env vars: `HUTCH_APP_DATA`, `HUTCH_CHANNEL_TOKEN`, `HUTCH_DAEMON_URL`,
+  `HUTCH_DAEMON_BIN`, `HUTCH_ZEROCLAW_BIN`, `HUTCH_CREDENTIAL_STORE`,
+  `HUTCH_KEYCHAIN_SERVICE`, `HUTCH_DEFAULT_WORKSPACE`, `HUTCH_PROVIDER`,
+  `HUTCH_MODEL`, `HUTCH_INITIAL_ROUTE`, `HUTCH_NO_DAEMON_SPAWN`,
+  `HUTCH_NO_BROWSER`, `HUTCH_FCM_CREDENTIAL`, `HUTCH_FCM_SERVICE_ACCOUNT`,
+  `HUTCH_RELAY_URL`/`_TOKEN`/`_APP`/`_ENVIRONMENT`, `HUTCH_RELAY_CONFIG`,
+  `HUTCH_ACCOUNTS_CONFIG`, `HUTCH_TUI_ASCII`, `HUTCH_TUI_NO_MOUSE`,
+  `HUTCH_TUI_REDUCED_MOTION`, `HUTCH_TUI_TIMING_LOG`. The daemon README has the
+  daemon table, and the desktop/TUI READMEs list their diagnostic variables.
+
+## Troubleshooting
+
+- **Desktop shows disconnected or error.** Check that `hutch-daemon` is built
+  and findable (or set `HUTCH_DAEMON_BIN`), read the banner detail, or run the
+  daemon manually and attach with `HUTCH_DAEMON_URL` plus
+  `HUTCH_CHANNEL_TOKEN`. A 401 means the token does not match
+  `<app-data>/state/channel-token`.
+- **`keychain_unavailable` or keychain errors.** Install `secret-tool` and
+  unlock the Secret Service on Linux, or set `HUTCH_CREDENTIAL_STORE=file` for
+  both the daemon and the client.
+- **`provider_auth_missing`.** Connect or check the key with the setup commands
+  above; the error names the provider and action. `setup check-key --test`
+  proves the stored key with a live call.
+- **Engine failed to start.** Install the pinned engine with
+  `install --source PATH`, run `hutch-daemon probe`, and read
+  `hutch-daemon logs` (`<app-data>/logs/zeroclaw.log`). The supervisor state is
+  in `<app-data>/state/supervisor.json` and `hutch-daemon status`.
+- **Port 8787 is busy.** Start with `--port 0` (or another port) and use the
+  printed `listening` port; clients that spawn the daemon already use `--port 0`.
+- **TUI spawn or display issues.** Set `HUTCH_DAEMON_BIN`; for a remote attach
+  set both `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN`. Use a UTF-8 terminal of
+  at least 80x24; `HUTCH_TUI_ASCII=1` swaps the glyph set, and
+  `HUTCH_TUI_NO_MOUSE=1` disables mouse capture. `HUTCH_TUI_TIMING_LOG` records
+  frame marks.
+- **Desktop practice onboarding cannot find the engine.** Rebuild the practice
+  binary with `cargo build -p hutch-desktop --bin hutch-practice-acp` (or build
+  `--bins` as shown above).
 
 ## Checks
 

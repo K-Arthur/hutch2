@@ -103,12 +103,26 @@ surface in S3.4 (S3.5 owns that).
    `apply(plugin = "com.google.gms.google-services")`).
 4. A Firebase service-account JSON key with FCM HTTP v1 send permission held
    outside the repo, supplied to the daemon as a keychain or env reference (see
-   `daemon/README.md`).
+   `daemon/README.md`). The default is `HUTCH_FCM_CREDENTIAL=env:HUTCH_FCM_SERVICE_ACCOUNT`,
+   so exporting the service-account JSON in `HUTCH_FCM_SERVICE_ACCOUNT` is enough.
 
 ## Runbook
 
-1. Start the daemon on the host with its engine running and the FCM credential
-   reference set (`hutch-daemon serve --port 8787`, `HUTCH_FCM_CREDENTIAL`).
+1. Build the daemon, install the pinned ZeroClaw engine once, and start the
+   daemon on the host with its engine running and the FCM credential reference
+   set:
+
+   ```sh
+   cargo build --release -p hutch-daemon
+   cargo run -p hutch-daemon --release -- install --source "$(command -v zeroclaw)"
+   cargo run -p hutch-daemon --release -- serve --port 8787
+   ```
+
+   The default channel port is `8787`; the bearer token is
+   `HUTCH_CHANNEL_TOKEN` or the minted 0600 file
+   `<app-data>/state/channel-token` (`HUTCH_APP_DATA` overrides the default
+   `~/.local/share/hutch` or `$XDG_DATA_HOME/hutch`). Set `HUTCH_FCM_CREDENTIAL`
+   only if you are not using the default `env:HUTCH_FCM_SERVICE_ACCOUNT`.
 2. `adb reverse tcp:8787 tcp:8787`. The daemon channel stays `127.0.0.1` only;
    no bind widening and no new auth exist in this slice.
 3. Generate and build the Android project:
@@ -122,8 +136,9 @@ surface in S3.4 (S3.5 owns that).
    pairing payload (code, session id and loopback URL; single use, 120
    seconds; the bearer token stays in the phone transport field). On the
    phone open Hutch, tap "Pair with your computer", paste the payload and
-   enter the loopback URL, channel token and device name, then tap "Pair this
-   phone". The shell registers the FCM token through the existing bridge and
+   enter the loopback URL (`http://127.0.0.1:8787`), channel token (read from
+   `HUTCH_CHANNEL_TOKEN` or `<app-data>/state/channel-token`) and device name,
+   then tap "Pair this phone". The shell registers the FCM token through the existing bridge and
    uses the shipped S3.2 pairing route unchanged. The daemon stores the
    phone's public key in the existing device registry and records the
    paired_at moment.
@@ -160,8 +175,10 @@ is load-bearing, not cosmetic.
 
 ## iOS / APNs attach point (deferred)
 
-No APNs sending, iOS registration or Apple credential handling is built in this
-pass. It waits for a Mac. The bridge shape is ready for a counterpart:
+Daemon-direct APNs sending, iOS registration and Apple credential handling are
+not built. The push-only relay forwarder already contains an APNs provider
+(`relay/src/provider/apns.rs`, `relay/README.md`); the direct path waits for a
+Mac. The bridge shape is ready for a counterpart:
 `src-tauri/plugins/hutch-push/ios/README.md` records where the Swift plugin,
 notification delegate and token forwarding go, and the daemon attach point is
 the `"ios"` arm in `daemon/src/push/service.rs` (`send_to_device`).

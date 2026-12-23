@@ -7,20 +7,71 @@ versioned C1 client API. Product code lands here from S1.3 onward.
 Not here: policy decisions (`policy/`), contract definitions (`contracts/`), or
 any client UI (`clients/`).
 
+## Build, run and configuration
+
+Prerequisites: Rust 1.96 (pinned by `rust-toolchain.toml`), `curl`, `openssl`,
+a pinned ZeroClaw 0.9.0 binary for agent runs, and on Linux `secret-tool` plus
+a running unlocked Secret Service (or `HUTCH_CREDENTIAL_STORE=file`). Build,
+install the pinned engine once, then serve:
+
+```sh
+cargo build --release -p hutch-daemon
+cargo run -p hutch-daemon --release -- install --source "$(command -v zeroclaw)"
+cargo run -p hutch-daemon --release -- serve
+```
+
+`serve` binds `127.0.0.1:8787` by default, or an ephemeral port with
+`--port 0`, and prints `{"event":"listening","port":N}` on stdout. Other flags:
+`--app-data PATH`, `--source PATH` (install/use the pinned engine),
+`--config-dir PATH`, `--token TOKEN`, `--provider P`, `--model M`,
+`--no-health`. Run `hutch-daemon help` (or `cargo run -p hutch-daemon --
+help`) for every subcommand; `setup` manages keys before a channel is up.
+
+- **App-data:** `HUTCH_APP_DATA` overrides everything. Otherwise Linux uses
+  `$XDG_DATA_HOME/hutch` (absolute) or `~/.local/share/hutch`, macOS
+  `~/Library/Application Support/hutch`, Windows `%LOCALAPPDATA%\hutch`.
+  Transcripts are `<app-data>/transcript/events.jsonl`, engine log
+  `<app-data>/logs/zeroclaw.log`, supervisor state
+  `<app-data>/state/supervisor.json`, installed pin `<app-data>/installed.json`.
+- **Channel and token:** loopback HTTP only at `127.0.0.1:<port>` (no Unix
+  socket, no TLS, no WebSocket; live runs use SSE at `/v1/runs/{id}/events`).
+  Every `/v1/*` route requires `Authorization: Bearer <token>`; `GET /healthz`
+  is unauthenticated. Token resolution order: `--token`, `HUTCH_CHANNEL_TOKEN`,
+  then `<app-data>/state/channel-token` (minted 0600 if missing).
+- **Credential storage:** `keychain:<service>/<provider>` through `secret-tool`
+  on Linux, or `<app-data>/secrets/credentials.json` (0700 folder, 0600 file)
+  when the keychain is unavailable or `HUTCH_CREDENTIAL_STORE=file`.
+  `HUTCH_KEYCHAIN_SERVICE` defaults to `hutch`. Provider records may reference
+  `env:<NAME>` directly.
+- **Setup and provider env:** `HUTCH_DEFAULT_WORKSPACE` sets the default
+  workspace folder. FCM credentials use `HUTCH_FCM_CREDENTIAL` (default
+  `env:HUTCH_FCM_SERVICE_ACCOUNT`). Relay registration uses
+  `<app-data>/relay.json` or `HUTCH_RELAY_URL`, `HUTCH_RELAY_TOKEN`,
+  `HUTCH_RELAY_APP`, `HUTCH_RELAY_ENVIRONMENT`.
+- **Troubleshooting:** `GET /healthz` checks liveness; use the bearer token for
+  `GET /v1/daemon/status`. `hutch-daemon status` prints the supervisor state
+  file and `hutch-daemon logs` tails the engine log. Port 8787 in use: start
+  with `--port 0` and use the printed port. `keychain_unavailable`: install
+  `secret-tool`/unlock the Secret Service or set `HUTCH_CREDENTIAL_STORE=file`.
+  Missing engine: rerun `install --source PATH` and `probe`; the supervisor
+  reports readiness from the ACP `initialize` handshake.
+
 ## Supervisor (S1.3)
 
 - `src/supervisor/` — install, start, stop, health check, update, log capture,
   and the intended-state machine. Readiness is always the ACP `initialize`
   result, never process existence. An exit is a failure only when the intended
   state was running; a requested stop is always clean.
-- `src/main.rs` — the `hutch-daemon` probe CLI: `install`, `probe`, `update`,
-  `status`, `logs`, `version`.
+- `src/main.rs` — the `hutch-daemon` CLI: `install`, `probe`, `update`,
+  `serve`, `runs`, `run`, `rollups`, `replay`, `policy`, `proposals`,
+  `provider`, `bot`, `setup`, `memory`, `handoff`, `channel`, `skills`, `mcp`,
+  `websearch`, `status`, `logs`, `version` (see `hutch-daemon help`).
 - Pin: `src/supervisor/pin.rs` (ZeroClaw 0.9.0, commit `6c78ba5…`, 49,444,960
   bytes, SHA-256 `665ea13…`). The active and previous pins are recorded in
   `<app-data>/installed.json`; binaries live in `<app-data>/bin/`.
 - Logs: `<app-data>/logs/zeroclaw.log`, exposed through the supervisor and the
-  `logs` command. App-data defaults to `~/.local/share/hutch` on Linux and can
-  be overridden with `HUTCH_APP_DATA`.
+  `logs` command. See "Build, run and configuration" above for app-data
+  defaults and overrides.
 - Scripted evidence against the real pinned binary:
   `scripts/check_supervisor.py crash` and
   `scripts/check_supervisor.py metrics`.
@@ -203,16 +254,19 @@ any client UI (`clients/`).
   (`run_id: "push-proof"`, `action.tool: "push.proof"`, same lifecycle and TTL,
   outliving a run only by its TTL). A proof approval never appears as a
   phantom run in `/v1/runs`.
-- Phone origin: `POST /v1/approvals/{id}/decision` maps the optional
-  `X-Hutch-Client: android` header to `decided_by: "phone"` in the existing
-  `approval.decided` lifecycle; absent stays `client`, any other value is
-  refused `invalid_client`. `PolicyQueue::decide_with_rule` is reused
-  unchanged, so a decision on an expired or already-decided approval changes
-  nothing and returns `409 approval_decision_failed` (the C1 Approval JSON
-  still omits `decided_by`; recorded as contract friction).
-- APNs attach point: the `"ios"` arm in `src/push/service.rs::send_to_device`
-  and the platform check in `DeviceRegistry`. APNs sending, iOS registration
-  and Apple credentials are deferred until a Mac is available.
+- Phone origin: `POST /v1/approvals/{id}/decision` records
+  `decided_by: "phone"` only from an Ed25519 signature whose device id is in
+  the live registry (pairing and signed approvals below). The
+  `X-Hutch-Client: android` header alone is refused `403
+  phone_signature_required`; a bad signature is `403
+  phone_signature_invalid`, an unpaired device is `403 phone_device_not_paired`
+  and a replay is `409 decision_replayed`. `PolicyQueue::decide_with_rule` is
+  reused unchanged, so a decision on an expired or already-decided approval
+  changes nothing and returns `409 approval_decision_failed` (the C1 Approval
+  JSON still omits `decided_by`; recorded as contract friction).
+- APNs: the push-only relay forwarder sends APNs (`relay/src/provider/apns.rs`,
+  `relay/README.md`). Daemon-direct iOS registration and APNs delivery remain
+  deferred (`src/push/registry_file.rs`, `src/push/delivery.rs`).
 - Auth and dev transport: no channel bind or auth change in this slice. The
   proof app reaches the daemon only through the loopback channel (adb reverse
   on Android) with the existing bearer token.
@@ -588,7 +642,7 @@ any client UI (`clients/`).
   encrypted content-free payload through the endpoint and resolves no FCM/APNs
   credential; devices without one keep the direct FCM path. Private runs never
   push on either path.
-- `src/channel/routes/relay.rs` — `POST /v1/push/relay/subscriptions` (paired
+- `src/channel/routes/push/relay.rs` — `POST /v1/push/relay/subscriptions` (paired
   device only; registration rides S3.2) and
   `POST /v1/push/relay/subscriptions/{id}/verified` (last enrolment step after
   a test push decrypts on device). Both are extension routes outside C1 and
@@ -615,3 +669,27 @@ any client UI (`clients/`).
   forwarder itself stays stateless and per-push check free.
 - Verification: `cargo test -p hutch-daemon --test push_proof` and
   `python3 clients/desktop/tools/check_relay_subscription.py`.
+
+## Channel health, shutdown and credential storage
+
+- `GET /healthz` is the unauthenticated liveness probe: `{"status":"ok",
+  "service":"hutch-daemon","version":"..."}`. `GET /v1/daemon/status` remains
+  bearer-token gated and reports the supervisor state. `POST
+  /v1/daemon/shutdown` returns `502 stop_failed` if the engine refuses to stop
+  instead of silently reporting success.
+- The provider proxy's `GET /v1/models` returns the configured provider records
+  and router order from `router.json` (id, object, owned_by), never an empty
+  placeholder list.
+- Provider keys, plan keys and ChatGPT tokens live in the OS keychain by
+  default (`secret-tool` on Linux) or in the permissioned fallback
+  `<app-data>/secrets/credentials.json` (0700 folder, 0600 file) when the
+  keychain is unavailable or `HUTCH_CREDENTIAL_STORE=file` is set. Secrets are
+  never written to provider records, transcripts or logs.
+- Key management routes: `POST /v1/setup/provider/key` (plan ids run the plan
+  check and record), `POST /v1/setup/provider/check` (live validation, optional
+  `test: true` chat probe), `DELETE /v1/setup/provider/key` (remove key/login and
+  clear the connected marker), plus the `/v1/setup/subscriptions/*` routes.
+  CLI equivalents: `hutch-daemon setup {connect-key,check-key,remove-key}`.
+- Missing credentials fail agent runs with `provider_auth_missing` and a
+  terminal failed run record; the error names the provider and the setup
+  command to run. There is no silent fallback to another provider.

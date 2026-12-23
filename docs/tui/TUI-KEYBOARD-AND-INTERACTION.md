@@ -94,13 +94,13 @@ The composer is fixed to the bottom of the chat and private panes and remains vi
 | Key | Action |
 |---|---|
 | j / k or arrows | Move between cards |
-| e | Edit instructions (the instructions editor; the TUI surface lands with T5) |
+| e | Unavailable in this build: reports that no feed instructions store or channel route exists (nothing is edited) |
 | d | Discuss the focused card (opens its chat) |
-| l | Let's do it on the focused card (opens the plan and estimate step; nothing spends until Start there) |
+| l | Unavailable in this build: reports that no plan-and-estimate route exists (nothing is started) |
 | i | Why this: opens the reason panel in place of the rail (you asked for, where found, why it matched, what it cost) |
 | x | Close the reason panel; the rail comes back |
-| r | Remind me later, on a needs-you card |
-| m | Manage the stopped-showing list |
+| r | Unavailable in this build: reports that no feed reminder store or channel route exists |
+| m | Unavailable in this build: reports that no stopped-showing store or channel route exists |
 | enter or o | Open the focused card (a working card opens its job chat) |
 
 ## Approvals (the centrepiece)
@@ -145,9 +145,10 @@ exists. Each key works only while its step is still open.
 | enter | Save the assistant's name once the model and workspace are set |
 | esc | Leave the current field, then back to the start screen |
 
-A key is read from the field into the OS keychain and is never shown again.
-Connecting a hosted provider sends one test request to that provider; a local
-model stays on this machine.
+A key is read from the field into the OS keychain (or the permissioned
+`<app-data>/secrets/credentials.json` when `HUTCH_CREDENTIAL_STORE=file` or no
+keychain is available) and is never shown again. Connecting a hosted provider
+sends one test request to that provider; a local model stays on this machine.
 
 ## Posture and models
 

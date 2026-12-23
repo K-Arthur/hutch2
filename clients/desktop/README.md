@@ -7,10 +7,86 @@ and the live daemon status indicator.
 
 ## Run the shell
 
+Prerequisites: Rust 1.96 (pinned by `rust-toolchain.toml`), a display for the
+Tauri webview, `curl`, `openssl`, a pinned ZeroClaw engine, and on Linux
+`secret-tool` plus an unlocked Secret Service (or `HUTCH_CREDENTIAL_STORE=file`).
+Build the daemon and practice engine alongside the desktop shell so the app can
+spawn them, install the pinned ZeroClaw engine once, then run:
+
 ```sh
-cargo run -p hutch-desktop --release
-# or: HUTCH_APP_DATA=/tmp/hutch-demo cargo run -p hutch-desktop
+cargo build --release -p hutch-daemon -p hutch-desktop --bins
+cargo run -p hutch-daemon --release -- install --source "$(command -v zeroclaw)"
+cargo run -p hutch-desktop --bin hutch-desktop --release
+# or with isolated state:
+HUTCH_APP_DATA=/tmp/hutch-dev cargo run -p hutch-desktop --bin hutch-desktop --release
 ```
+
+The `--bins` build produces `hutch-daemon`, `hutch-desktop` and
+`hutch-practice-acp` under `target/release/`. `hutch-desktop` searches beside
+its own executable, the workspace `target/release` and `target/debug` folders,
+`PATH`, and `HUTCH_DAEMON_BIN` for `hutch-daemon`; `hutch-practice-acp` is found
+beside the executable or in the workspace target folders (rebuild it with
+`cargo build -p hutch-desktop --bin hutch-practice-acp` if it is missing). On
+headless Linux without a Secret Service, set `HUTCH_CREDENTIAL_STORE=file` so
+the desktop and daemon share the 0600 secret file under
+`<app-data>/secrets/credentials.json`.
+
+The shell starts `hutch-daemon serve --port 0` and attaches over loopback HTTP
+with the bearer token; setting `HUTCH_DAEMON_URL` attaches to an already running
+service, using `HUTCH_CHANNEL_TOKEN` or `<app-data>/state/channel-token` when no
+token env var is set:
+
+```sh
+HUTCH_DAEMON_URL=http://127.0.0.1:8787 \
+HUTCH_CHANNEL_TOKEN="$(cat ~/.local/share/hutch/state/channel-token)" \
+cargo run -p hutch-desktop --bin hutch-desktop --release
+```
+
+Connection state is explicit: `daemon_status` reports `connection` as
+`connecting`, `connected`, `disconnected` or `error`. The UI shows a global
+banner with a Retry control for the non-connected states and never reads the
+on-disk supervisor state file as a fallback (`--status-json` remains the
+diagnostic adapter). Setup, provider keys, provider login and workspace calls
+use the live daemon's `/v1/setup/*` routes (including
+`GET /v1/setup/options`), and ChatGPT sign-in starts/cancels the daemon's real
+PKCE attempt (callback on `127.0.0.1:1455` or a free loopback port). Set
+`HUTCH_NO_BROWSER=1` in tests to keep the browser launch closed while still
+exposing the authorize URL. Desktop Settings > Connections manages hosted keys
+(test/remove/replace), plan keys (OpenCode Go, Command Code) and the ChatGPT
+sign-in/sign-out surface.
+
+### Flags, environment and troubleshooting
+
+Flags: `--app-data PATH`, `--status-json [--app-data PATH]`,
+`--search-json QUERY`, `--selftest NAME [--expect-daemon-state STATE]`,
+`--version`, `--help`. `--help` prints the same flag and environment summary.
+
+Environment: `HUTCH_APP_DATA` (app-data folder; default follows
+`$XDG_DATA_HOME/hutch` or `~/.local/share/hutch` on Linux),
+`HUTCH_DAEMON_URL`, `HUTCH_CHANNEL_TOKEN`, `HUTCH_NO_DAEMON_SPAWN=1` (skip the
+startup spawn until Retry/settings need the service), `HUTCH_DAEMON_BIN`,
+`HUTCH_ZEROCLAW_BIN` (passed to the daemon as `--source` when no engine is
+installed), `HUTCH_CREDENTIAL_STORE=file`, `HUTCH_KEYCHAIN_SERVICE`,
+`HUTCH_DEFAULT_WORKSPACE`, `HUTCH_PROVIDER`, `HUTCH_MODEL`,
+`HUTCH_INITIAL_ROUTE`, `HUTCH_NO_BROWSER=1`. Harness variables:
+`HUTCH_SHELL_LOG`, `HUTCH_SHELL_EXIT_AFTER_FRAME_MS`,
+`HUTCH_SHELL_SELFTEST_VISIBLE`, `HUTCH_SELFTEST_SHOT_DIR`, `HUTCH_EXPORT_ROOT`.
+
+- **Disconnected or error banner:** build `hutch-daemon` or set
+  `HUTCH_DAEMON_BIN`; for attach check `HUTCH_DAEMON_URL` and the token (a 401
+  means it does not match `<app-data>/state/channel-token`). Retry re-runs the
+  connection attempt.
+- **`keychain_unavailable` or a missing key:** install `secret-tool` and unlock
+  the Secret Service on Linux, or set `HUTCH_CREDENTIAL_STORE=file` for both
+  desktop and daemon. Settings shows the key reference and whether it is
+  present.
+- **Practice onboarding cannot find its engine:** rebuild
+  `hutch-practice-acp` with `cargo build -p hutch-desktop --bin hutch-practice-acp`
+  (or `--bins` as above). The source falls back to an error rather than the
+  desktop executable.
+- **Engine will not start:** install the pinned engine with
+  `cargo run -p hutch-daemon --release -- install --source PATH` and read
+  `<app-data>/logs/zeroclaw.log` (or `hutch-daemon logs`).
 
 The shell loads `web/shell.html`. All views (chats, Activity, Feed, Files,
 Assistants, Routines, Memory, Spend, standing rules and Settings) read from the
@@ -144,11 +220,10 @@ All Tauri commands run with `#[tauri::command(async)]` on the Tauri async
 runtime instead of blocking the IPC/main-thread path, so a cheap invoke returns
 while a delayed heavy command is in flight.
 
-The provider/setup catalog is cached in memory and in
-`desktop/provider-catalog.json` keyed by the daemon binary path, size and mtime,
-so warm onboarding opens no longer spawn `hutch-daemon setup options`. Presence
-and daemon-status events update only the affected DOM nodes and nav badge; they
-never replace the sidebar, topbar or route screen.
+The provider/setup catalog is read live from `GET /v1/setup/options`; there is
+no subprocess spawn or on-disk catalog copy. Presence and daemon-status events
+update only the affected DOM nodes, nav badge and connection banner; they never
+replace the sidebar, topbar or route screen.
 
 Measurements, edge cases, and test names are in
 [PERF-SHELL-STATE-BACK.md](PERF-SHELL-STATE-BACK.md); stage clocks for the
@@ -167,6 +242,8 @@ python3 clients/desktop/tools/measure_shell_assets.py
 
 ```sh
 ./clients/desktop/check.sh
+node --test clients/desktop/web/tests/*.test.js
+python3 clients/desktop/tools/check_gui_integration.py  # Phase 3 live-daemon GUI proof
 python3 clients/desktop/tools/check_relay_subscription.py  # S4.2 end-to-end proof
 ```
 
