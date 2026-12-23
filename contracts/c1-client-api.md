@@ -412,6 +412,24 @@ transcript/detail unmapped entries when `source` is `hutch:channel` and `reason`
 is `channel message`. Existing clients that ignore the new fields remain
 correct; writer projections for the new fields are follow-ups.
 
+## v1.5 amendment (December 23, 2026)
+
+C1 moves to `1.5.0` additively with the Feed instructions surface. `GET
+/v1/feed/instructions` returns `FeedInstructions` (`exists`, `content`,
+`updated_at`, and `versions` newest first as `FeedVersion` `id`, `label`,
+`saved_at`); before the first save `exists` is false, `content` is empty and
+`updated_at` is null. `PUT /v1/feed/instructions` (`content`, optional `label`)
+saves the text and `POST /v1/feed/instructions/restore` (`version_id`) saves an
+earlier version's text as a new version labelled `Restored: <label>`; both
+return `FeedInstructions` plus `changed`. Identical text adds no version and
+returns `changed: false`, so these writes are state-idempotent and take no
+Idempotency-Key. `content` is at most 16384 UTF-8 bytes with no NUL and may be
+empty; `label` is one line of at most 80 characters and defaults to `Saved`.
+Problems: `invalid_instructions` and `unknown_field` (400), `version_not_found`
+(404), `feed_store_error` (500). The daemon only stores and serves the text:
+nothing reads it on a schedule yet, so clients must not describe it as acted on.
+Existing clients that ignore the new routes remain correct.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -427,7 +445,7 @@ correct; writer projections for the new fields are follow-ups.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.4.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.5.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -441,7 +459,7 @@ After Phase 1 starts, a change needs a note in the PR, a version bump where the
 version is visible to clients, and the board told so every client and relay lane knows.
 The v1.4 amendment added the run-start cap snapshot reference, client origin
 shape, cache-write budget/measurement fields, coding check/self-review fields
-and nullable blocked-only context accounting. Additive fields may land in `/v1`
+and nullable blocked-only context accounting. The v1.5 amendment added the Feed instructions routes. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

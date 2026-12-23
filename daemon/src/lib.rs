@@ -3,6 +3,7 @@ pub mod bots;
 pub mod brief;
 pub mod channel;
 pub mod channels;
+pub mod feed;
 pub mod json;
 pub mod mcp;
 pub mod policy;
