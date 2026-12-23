@@ -135,6 +135,15 @@
   text-align: right;
 }
 
+.limit-grid {
+  min-width: 0;
+}
+
+.limit-grid .rail-copy {
+  margin-top: var(--space-8);
+  overflow-wrap: anywhere;
+}
+
 .routine-list {
   display: flex;
   flex-direction: column;
