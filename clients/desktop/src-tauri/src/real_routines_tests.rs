@@ -25,7 +25,7 @@ fn row<'a>(rows: &'a Value, id: &str) -> &'a Value {
 
 fn list_with(bots: Value, name: &str) -> Value {
     let (client, _server) = mock::serve(vec![(200, bots.to_string())]);
-    list_routines(Some(&client), &mock::scratch(name))
+    list_routines(Some(&client), &mock::scratch(name)).expect("routines")
 }
 
 fn body_of(seen: &(String, String)) -> Value {
@@ -202,4 +202,13 @@ fn a_routine_is_not_created_from_defaults_when_its_assistant_cannot_be_read() {
         "nothing is created with the wrong tools and workspace"
     );
     assert!(seen[0].0.starts_with("GET /v1/bots"), "{:?}", seen[0]);
+}
+
+#[test]
+fn the_routines_list_says_so_when_the_assistants_cannot_be_read() {
+    let problem = json!({"code": "internal_error", "message": "daemon is restarting"});
+    let (client, _server) = mock::serve(vec![(503, problem.to_string())]);
+    let error = list_routines(Some(&client), &mock::scratch("r-list-fails"))
+        .expect_err("an unreadable list is an error, not no routines");
+    assert!(error.contains("daemon is restarting"), "{error}");
 }
