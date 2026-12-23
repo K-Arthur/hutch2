@@ -35,6 +35,10 @@ fn is_routine_bot(bot: &Value) -> bool {
         .is_some_and(|id| id.starts_with("routine-"))
 }
 
+fn is_paused(bot: &Value) -> bool {
+    bot.get("paused").and_then(Value::as_bool).unwrap_or(false)
+}
+
 fn bot_name<'a>(bot: &'a Value, fallback: &'a str) -> &'a str {
     bot.get("name").and_then(Value::as_str).unwrap_or(fallback)
 }
@@ -73,7 +77,7 @@ fn routine_row(bot: &Value, meta: &BTreeMap<String, Value>, bots: &[Value], rows
         .map(resident_for_face)
         .unwrap_or("capsule");
     let schedule = bot.get("schedule").cloned().unwrap_or_else(|| json!({}));
-    let enabled = schedule.get("kind").and_then(Value::as_str) == Some("cron");
+    let enabled = schedule.get("kind").and_then(Value::as_str) == Some("cron") && !is_paused(bot);
     let expression = schedule
         .get("expression")
         .and_then(Value::as_str)
@@ -102,6 +106,7 @@ fn routine_row(bot: &Value, meta: &BTreeMap<String, Value>, bots: &[Value], rows
         "prompt": bot.get("job_description").and_then(Value::as_str).unwrap_or(""),
         "status": if enabled { "Active" } else { "Paused" },
         "enabled": enabled,
+        "toggle_scope": "routine",
     }));
 }
 
@@ -109,6 +114,12 @@ fn bot_routine_rows(bot: &Value, rows: &mut Vec<Value>) {
     let id = bot_id(bot, "default");
     let name = bot_name(bot, id);
     let resident = resident_for_face(bot.get("face").and_then(Value::as_str).unwrap_or("capsule"));
+    let paused = is_paused(bot);
+    let (status, enabled) = if paused {
+        ("Paused", false)
+    } else {
+        ("Active", true)
+    };
     if let Some(schedule) = bot.get("schedule")
         && schedule.get("kind").and_then(Value::as_str) == Some("cron")
     {
@@ -128,8 +139,9 @@ fn bot_routine_rows(bot: &Value, rows: &mut Vec<Value>) {
             "assistant_name": name,
             "resident": resident,
             "schedule": format!("{expr} ({tz})"),
-            "status": "Active",
-            "enabled": true,
+            "status": status,
+            "enabled": enabled,
+            "toggle_scope": "assistant",
         }));
     }
     for (idx, trigger) in bot
@@ -151,8 +163,9 @@ fn bot_routine_rows(bot: &Value, rows: &mut Vec<Value>) {
             "assistant_name": name,
             "resident": resident,
             "schedule": format!("When {kind} fires"),
-            "status": "Active",
-            "enabled": true,
+            "status": status,
+            "enabled": enabled,
+            "toggle_scope": "assistant",
         }));
     }
 }
@@ -295,6 +308,51 @@ pub fn create_routine(
     Ok(list_routines(Some(client), app_data))
 }
 
+/// The assistant a routines row belongs to. A routine is its own assistant;
+/// the schedule and trigger rows of an ordinary assistant belong to it, so
+/// pausing any of them pauses that assistant's automatic work as a whole.
+fn pause_target(row_id: &str) -> Option<&str> {
+    if row_id.starts_with("routine-") {
+        return Some(row_id);
+    }
+    if let Some(bot) = row_id.strip_prefix("bot-cron-") {
+        return Some(bot).filter(|bot| !bot.is_empty());
+    }
+    let (bot, index) = row_id.strip_prefix("bot-trigger-")?.rsplit_once('-')?;
+    let numbered = !index.is_empty() && index.chars().all(|ch| ch.is_ascii_digit());
+    Some(bot).filter(|bot| numbered && !bot.is_empty())
+}
+
+/// Routines paused by an older build had their schedule replaced with `manual`
+/// and the cron kept in `routine-meta.json`. Resuming one must put it back.
+fn restored_schedule(
+    client: &DaemonClient,
+    app_data: &Path,
+    routine_id: &str,
+) -> Result<Option<Value>, String> {
+    let bots = raw_bots(Some(client), app_data);
+    let bot = bots
+        .iter()
+        .find(|item| bot_id(item, "") == routine_id)
+        .ok_or_else(|| "Routine not found.".to_string())?;
+    if bot.pointer("/schedule/kind").and_then(Value::as_str) == Some("cron") {
+        return Ok(None);
+    }
+    let meta = load_meta(app_data);
+    let entry = meta.get(routine_id).cloned().unwrap_or_else(|| json!({}));
+    let cron = entry
+        .get("cron")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "Routine has no cron expression to resume.".to_string())?;
+    let timezone = entry
+        .get("timezone")
+        .and_then(Value::as_str)
+        .unwrap_or("UTC");
+    Ok(Some(
+        json!({ "kind": "cron", "expression": cron, "timezone": timezone }),
+    ))
+}
+
 pub fn toggle_routine(
     client: Option<&DaemonClient>,
     app_data: &Path,
@@ -304,36 +362,24 @@ pub fn toggle_routine(
     let client = client.ok_or_else(|| {
         "The Hutch engine is stopped. Start the engine to change a routine.".to_string()
     })?;
-    if !routine_id.starts_with("routine-") {
-        return Err("Only routines created here can be paused from this screen.".to_string());
+    let target = pause_target(routine_id)
+        .ok_or_else(|| format!("{routine_id} is not something that can be paused."))?;
+    let mut body = json!({ "paused": !enabled });
+    if enabled
+        && routine_id.starts_with("routine-")
+        && let Some(schedule) = restored_schedule(client, app_data, routine_id)?
+    {
+        body["schedule"] = schedule;
     }
-    let meta = load_meta(app_data);
-    let entry = meta.get(routine_id).cloned().unwrap_or_else(|| json!({}));
-    let bots = raw_bots(Some(client), app_data);
-    let bot = bots
-        .iter()
-        .find(|item| bot_id(item, "") == routine_id)
-        .ok_or_else(|| "Routine not found.".to_string())?;
-    let schedule = if enabled {
-        let cron = entry
-            .get("cron")
-            .and_then(Value::as_str)
-            .or_else(|| bot.pointer("/schedule/expression").and_then(Value::as_str))
-            .ok_or_else(|| "Routine has no cron expression to resume.".to_string())?;
-        let timezone = entry
-            .get("timezone")
-            .and_then(Value::as_str)
-            .or_else(|| bot.pointer("/schedule/timezone").and_then(Value::as_str))
-            .unwrap_or("UTC");
-        json!({ "kind": "cron", "expression": cron, "timezone": timezone })
-    } else {
-        json!({ "kind": "manual" })
-    };
     client.request(
         "PATCH",
-        &format!("/v1/bots/{routine_id}"),
-        Some(&json!({ "schedule": schedule })),
+        &format!("/v1/bots/{target}"),
+        Some(&body),
         std::time::Duration::from_secs(5),
     )?;
     Ok(list_routines(Some(client), app_data))
 }
+
+#[cfg(test)]
+#[path = "real_routines_tests.rs"]
+mod tests;
