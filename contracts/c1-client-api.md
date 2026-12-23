@@ -257,7 +257,8 @@ can ignore them.
 `POST /v1/bots` creates a bot (201, or 200 on a replayed Idempotency-Key);
 `GET /v1/bots/{bot_id}` and `PATCH /v1/bots/{bot_id}` read and edit one. Every
 bot view carries `id`, `configured`, `name`, `face`, `job_description`,
-`persona`, `tools`, `workspace`, `schedule`, `triggers`, `memory` and `model`.
+`persona`, `tools`, `workspace`, `schedule`, `triggers`, `memory`, `model`,
+`paused` and `paused_since`.
 The implicit main bot has `configured: false` and null fields for unset config.
 Bot config carries no identity colour field today (T3 recorded the absence); C5
 remains the source of avatar identity colours. Requests reject unknown fields;
@@ -430,6 +431,28 @@ Problems: `invalid_instructions` and `unknown_field` (400), `version_not_found`
 nothing reads it on a schedule yet, so clients must not describe it as acted on.
 Existing clients that ignore the new routes remain correct.
 
+## v1.6 amendment (December 23, 2026)
+
+C1 moves to `1.6.0` additively with assistant pause. Every bot view carries
+`paused` (boolean) and `paused_since` (RFC 3339 time, null while running). A
+1.6 daemon always sends both; a view without them comes from an older daemon,
+which has no pause, so the assistant is running. `PATCH /v1/bots/{bot_id}`
+accepts `paused: true|false`, alone or with other edits; it is refused on `POST /v1/bots`, a non-boolean is `400 invalid_bot`,
+and the implicit main bot (no config file) cannot be paused (`404
+unknown_bot`). Pause is runtime state kept beside the bot config, not part of
+it, and the config file is not rewritten by a pause.
+
+A paused assistant starts nothing on its own: scheduled runs and event
+triggers (file, URL, email, webhook, watcher) record a skipped firing with
+reason `paused` instead of a run. Skipped firings advance the schedule and the
+trigger baseline, so resuming never replays what was skipped. Runs the user
+starts themselves are not blocked. If an assistant's pause state cannot be read
+the firing is skipped with reason `pause_state_unreadable`, and the bot routes
+answer `500 internal_error` rather than reporting it running. Clients must not
+show an assistant as paused from anything other than this field. Existing
+clients that ignore the new fields remain correct, except that a client which
+validates bot views strictly against 1.5 must accept the two new properties.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -445,7 +468,7 @@ Existing clients that ignore the new routes remain correct.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.5.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.6.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -459,7 +482,8 @@ After Phase 1 starts, a change needs a note in the PR, a version bump where the
 version is visible to clients, and the board told so every client and relay lane knows.
 The v1.4 amendment added the run-start cap snapshot reference, client origin
 shape, cache-write budget/measurement fields, coding check/self-review fields
-and nullable blocked-only context accounting. The v1.5 amendment added the Feed instructions routes. Additive fields may land in `/v1`
+and nullable blocked-only context accounting. The v1.5 amendment added the Feed instructions routes. The v1.6 amendment added
+assistant pause (`paused`, `paused_since` and the PATCH field). Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`
