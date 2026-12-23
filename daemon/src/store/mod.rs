@@ -11,7 +11,6 @@ mod projections;
 mod read;
 mod reads;
 mod record;
-mod replay;
 mod rollup;
 mod run_index;
 mod spend;
@@ -43,7 +42,6 @@ pub use payload::{CostSummary, Money, Receipt};
 pub use projections::{ContextAccounting, RunOrigin, context_accounting_json};
 pub use read::{RunDetail, RunView};
 pub use record::{Direction, EventType, RecordDraft, Source, SourceKind};
-pub use replay::{ReplayReport, replay_s0_4};
 pub use rollup::{Rollup, RollupSet, rollups, run_total};
 pub use spend::{
     PROVIDER_GROUPING, ProviderSpend, SpendAggregation, SpendGroup, aggregate_spend,

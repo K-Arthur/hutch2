@@ -22,8 +22,8 @@ pub fn render(app_data: &Path, proxy_base: &str) -> Result<Option<RenderedConfig
         return Ok(None);
     }
     let config = store_config::load_config(app_data)?;
-    let (_provider, model) = selected(&config)?;
-    Ok(Some(rendered_config(&config, model, proxy_base)))
+    let model = selected_model(&config)?;
+    Ok(Some(rendered_config(&model, proxy_base)))
 }
 
 pub fn render_seed(proxy_base: &str) -> RenderedConfig {
@@ -37,11 +37,7 @@ pub fn render_seed(proxy_base: &str) -> RenderedConfig {
     }
 }
 
-fn rendered_config(
-    _config: &LoadedConfig,
-    model: &ModelMetadata,
-    proxy_base: &str,
-) -> RenderedConfig {
+fn rendered_config(model: &ModelMetadata, proxy_base: &str) -> RenderedConfig {
     let text = render_text(proxy_base, &model.id, Some(model.context_length));
     RenderedConfig {
         text,
@@ -52,61 +48,35 @@ fn rendered_config(
     }
 }
 
-fn selected(config: &LoadedConfig) -> Result<(&ProviderRecord, &ModelMetadata), String> {
+/// Picks the ZeroClaw default model with the shared router selection seam,
+/// falling back to the first declared model when no rule matches.
+fn selected_model(config: &LoadedConfig) -> Result<ModelMetadata, String> {
     let choice = config
         .router
         .bots
         .get("default")
         .cloned()
         .unwrap_or_default();
-    let rule = config
+    let Some(rule) = config
         .router
         .difficulty_rules
         .iter()
         .find(|rule| rule.difficulty == Difficulty::Standard)
-        .or_else(|| config.router.difficulty_rules.first());
-    let mut order = Vec::new();
-    for provider in &config.router.provider_order {
-        if config.providers.contains_key(provider) && !order.contains(provider) {
-            order.push(provider.clone());
-        }
-    }
-    for provider in config.providers.keys() {
-        if !order.contains(provider) {
-            order.push(provider.clone());
-        }
-    }
-    for provider_id in order {
-        if choice.sticky
-            && let Some(pinned) = &choice.provider
-            && pinned != &provider_id
-        {
-            continue;
-        }
-        let record = &config.providers[&provider_id];
-        for model in &record.models {
-            if choice.sticky {
-                if let Some(pinned) = &choice.model
-                    && pinned != &model.id
-                {
-                    continue;
-                }
-                if choice.model.is_none() && rule.is_some_and(|rule| model.tier != rule.tier) {
-                    continue;
-                }
-            } else if rule.is_some_and(|rule| model.tier != rule.tier) {
-                continue;
-            }
-            return Ok((record, model));
-        }
-    }
-    fallback_first(config)
+        .or_else(|| config.router.difficulty_rules.first())
+    else {
+        return fallback_first(config);
+    };
+    let order = super::selection::provider_order(config);
+    let request = super::routing::RunRequest::new("zeroclaw-config");
+    super::selection::select_candidate(config, &order, rule, &choice, &request)
+        .map(|(_, model, _, _)| model)
+        .or_else(|_| fallback_first(config))
 }
 
-fn fallback_first(config: &LoadedConfig) -> Result<(&ProviderRecord, &ModelMetadata), String> {
+fn fallback_first(config: &LoadedConfig) -> Result<ModelMetadata, String> {
     for provider in config.providers.values() {
         if let Some(model) = provider.models.first() {
-            return Ok((provider, model));
+            return Ok(model.clone());
         }
     }
     Err("provider configuration has no models".to_string())
@@ -137,33 +107,4 @@ fn render_text(proxy_base: &str, model: &str, context_window: Option<u32>) -> St
 
 fn escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
-pub fn strip_hand_set_context_window(text: &str) -> (String, bool) {
-    let mut stripped = false;
-    let mut out = String::new();
-    for line in text.lines() {
-        if line.trim_start().starts_with("context_window") {
-            stripped = true;
-            continue;
-        }
-        out.push_str(line);
-        out.push('\n');
-    }
-    (out, stripped)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hand_set_context_window_lines_are_removed() {
-        let (text, stripped) = strip_hand_set_context_window(
-            "[providers.models.openrouter.default]\nmodel = \"x\"\ncontext_window = 1048576\n",
-        );
-        assert!(stripped);
-        assert!(!text.contains("context_window"));
-        assert!(!text.contains("1048576"));
-    }
 }

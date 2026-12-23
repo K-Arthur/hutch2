@@ -32,7 +32,7 @@ from shell_harness import (
 
 DAEMON = ROOT / "target" / "debug" / "hutch-daemon"
 BINARY = Path.home() / ".cargo" / "bin" / "zeroclaw"
-FIXTURE = ROOT / "daemon" / "tests" / "fixtures" / "s0.4"
+FIXTURE = ROOT / "clients" / "desktop" / "tools" / "fixtures" / "s04_store.jsonl"
 
 
 def build() -> None:
@@ -69,20 +69,9 @@ def fresh_dir(prefix: str) -> Path:
 
 
 def replay(app_data: Path) -> None:
-    subprocess.run(
-        [
-            str(DAEMON),
-            "replay",
-            "--fixture",
-            str(FIXTURE),
-            "--app-data",
-            str(app_data),
-            "--json",
-        ],
-        cwd=ROOT,
-        check=True,
-        stdout=subprocess.DEVNULL,
-    )
+    target = app_data / "transcript" / "events.jsonl"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(FIXTURE.read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def run_with_tools(app_data: Path) -> str:

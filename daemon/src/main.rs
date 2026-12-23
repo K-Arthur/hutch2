@@ -22,7 +22,6 @@ fn run(args: &[String]) -> Result<(), String> {
         "runs" => cli::store::runs(rest),
         "run" => cli::store::run(rest),
         "rollups" => cli::store::rollups(rest),
-        "replay" => cli::store::replay(rest),
         "policy" => cli::policy::run(rest),
         "proposals" => cli::proposals::run(rest),
         "provider" => cli::provider::run(rest),
@@ -77,9 +76,6 @@ Commands:
       Show a run with its events, unmapped records and joined tool calls.
   rollups [--run-id ID | --day YYYY-MM-DD | --bot ID] [--app-data PATH] [--json]
       Hutch-computed cost rollups by run, day and bot.
-  replay --fixture PATH [--app-data PATH] [--json]
-      Replay the S0.4 parsed transcript through a fresh store and report.
-      With --app-data the replayed store is kept there for runs/run/rollups.
   policy <check|decide|queue> [...]
       Evaluate ACP permission requests through the real C2 engine, apply a
       decision to a parked approval, or print the approval queue.

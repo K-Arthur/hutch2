@@ -69,4 +69,4 @@ pub use store_config::{
 pub use types::*;
 pub use validate::validate_provider_record;
 pub use validate_router::{key_limits_json, validate_router_config};
-pub use zeroclaw::{RenderedConfig, render, render_seed, strip_hand_set_context_window};
+pub use zeroclaw::{RenderedConfig, render, render_seed};
