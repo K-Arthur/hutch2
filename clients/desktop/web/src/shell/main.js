@@ -7,6 +7,7 @@ import { loadScreen } from "./screens.js";
 import { bindScreen } from "./bindings.js";
 import { emptyState } from "./rows.js";
 import { runView } from "./run-view.js";
+import { flushPendingHydration, hydrateDeferred } from "./hydration.js";
 import {
   applyPresenceDom,
   applySnapshot,
@@ -123,7 +124,7 @@ async function renderRoute() {
   const generation = ++routeGeneration;
   state.route = parseHash();
   try {
-    const { data, html } = await loadScreen(state.route, state, api);
+    const { data, html, pending } = await loadScreen(state.route, state, api);
     if (generation !== routeGeneration) return;
     state.data = data;
     if (state.route.name === "spend" && data.spend) {
@@ -146,7 +147,7 @@ async function renderRoute() {
     const thread = outlet.querySelector(".chat-thread");
     if (thread) thread.scrollTop = thread.scrollHeight;
     focusScreen();
-    bindScreen({
+    await bindScreen({
       route: state.route,
       state,
       data,
@@ -157,6 +158,10 @@ async function renderRoute() {
       navigate,
       showError,
     });
+    state.pendingHydration = pending || null;
+    if (firstFrameSent) {
+      window.setTimeout(() => flushPendingHydration(state, main()), 0);
+    }
   } catch (error) {
     if (generation !== routeGeneration) return;
     showRouteError(error);
@@ -242,6 +247,10 @@ function showRouteError(error) {
   outlet.innerHTML = `<div class="view-narrow">${emptyState("That screen could not load", message)}</div>`;
 }
 
+function hydrationHooks() {
+  return { updatePresenceView, refreshSidebar };
+}
+
 function sendFirstFrame() {
   if (firstFrameSent) return;
   firstFrameSent = true;
@@ -251,6 +260,8 @@ function sendFirstFrame() {
         .firstFrame(performance.timeOrigin + performance.now())
         .catch(() => {})
         .then(() => {
+          flushPendingHydration(state, main());
+          hydrateDeferred(state, hydrationHooks());
           if (!state.spend && state.route.name !== "spend") {
             window.setTimeout(() => loadSpendSummary(), 0);
           }
@@ -290,19 +301,12 @@ async function boot() {
   if (shell) shell.dataset.folded = String(state.folded);
   reportSkeletonStage();
   try {
-    const [info, chats, assistants, daemon, presence, preferences, shortcuts] = await Promise.all([
+    const [info, chats, assistants, daemon, preferences] = await Promise.all([
       api.appInfo(),
       api.listChats(),
       api.listAssistants(),
       api.daemonStatus(),
-      api.presenceSnapshot().catch((error) => ({
-        available: false,
-        reason: error?.message || String(error),
-        runs: [],
-        approvals: [],
-      })),
       api.preferencesGet().catch(() => null),
-      api.shortcutsGet().catch(() => ({ bindings: {} })),
     ]);
     Object.assign(state, {
       info,
@@ -310,7 +314,6 @@ async function boot() {
       assistants,
       daemon,
       preferences,
-      shortcutOverrides: shortcuts?.bindings || {},
     });
     if (preferences?.appearance) {
       applyAppearance(preferences.appearance);
@@ -319,8 +322,6 @@ async function boot() {
         state.theme = preferences.appearance.theme;
       }
     }
-    applySnapshot(presence);
-    state.presence = snapshotState();
   } catch (error) {
     renderFatal(error?.message || String(error));
     return;

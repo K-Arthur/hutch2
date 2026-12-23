@@ -1,18 +1,4 @@
-import { renderFileResults } from "./views/files.js";
-import { searchBody } from "./views/search.js";
-import { bindSpend } from "./spend-bindings.js";
-import { bindOnboarding } from "./onboarding-bindings.js";
-import { bindSettings } from "./settings-bindings.js";
 import { bindChat } from "./chat-bindings.js";
-import {
-  bindActivity,
-  bindAddons,
-  bindAssistants,
-  bindFeed,
-  bindFeedEditor,
-  bindMemory,
-  bindRoutines,
-} from "./work-bindings.js";
 
 function debounce(callback, wait) {
   let timer = 0;
@@ -30,7 +16,10 @@ function bindFiles(main, ctx) {
   let query = "";
   const refresh = async () => {
     try {
-      const files = await ctx.api.files(filter, query);
+      const [{ renderFileResults }, files] = await Promise.all([
+        import("./views/files.js"),
+        ctx.api.files(filter, query),
+      ]);
       results.innerHTML = renderFileResults(files, ctx.state.assistants);
     } catch (error) {
       ctx.showError(error);
@@ -97,7 +86,10 @@ function bindSearch(main, ctx) {
   const refresh = debounce(async () => {
     const query = input.value.trim();
     try {
-      const response = await ctx.api.search(query);
+      const [{ searchBody }, response] = await Promise.all([
+        import("./views/search.js"),
+        ctx.api.search(query),
+      ]);
       const heading = main.querySelector("[data-search-heading]");
       const emptyNote = main.querySelector("[data-search-empty-note]");
       const label = main.querySelector("[data-search-query]");
@@ -234,7 +226,7 @@ function bindApprovals(main, ctx) {
   if (focused) focused.scrollIntoView({ block: "center" });
 }
 
-export function bindScreen(ctx) {
+export async function bindScreen(ctx) {
   const main = document.getElementById("shell-main");
   if (!main) return;
   switch (ctx.route.name) {
@@ -244,26 +236,26 @@ export function bindScreen(ctx) {
     case "private":
       break;
     case "activity":
-      bindActivity(main, ctx);
+      (await import("./work-bindings.js")).bindActivity(main, ctx);
       break;
     case "feed":
-      bindFeed(main, ctx);
+      (await import("./work-bindings.js")).bindFeed(main, ctx);
       break;
     case "feed-instructions":
-      bindFeedEditor(main, ctx);
+      (await import("./work-bindings.js")).bindFeedEditor(main, ctx);
       break;
     case "assistants":
     case "assistant":
-      bindAssistants(main, ctx);
+      (await import("./work-bindings.js")).bindAssistants(main, ctx);
       break;
     case "addons":
-      bindAddons(main, ctx);
+      (await import("./work-bindings.js")).bindAddons(main, ctx);
       break;
     case "routines":
-      bindRoutines(main, ctx);
+      (await import("./work-bindings.js")).bindRoutines(main, ctx);
       break;
     case "memory":
-      bindMemory(main, ctx);
+      (await import("./work-bindings.js")).bindMemory(main, ctx);
       break;
     case "approvals":
       bindApprovals(main, ctx);
@@ -284,13 +276,13 @@ export function bindScreen(ctx) {
       bindSearch(main, ctx);
       break;
     case "spend":
-      bindSpend(main, ctx);
+      (await import("./spend-bindings.js")).bindSpend(main, ctx);
       break;
     case "settings":
-      bindSettings(main, ctx);
+      (await import("./settings-bindings.js")).bindSettings(main, ctx);
       break;
     case "onboarding":
-      bindOnboarding(main, ctx);
+      (await import("./onboarding-bindings.js")).bindOnboarding(main, ctx);
       break;
     default:
       break;

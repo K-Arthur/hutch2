@@ -34,6 +34,7 @@ mod real_bots_payload;
 mod real_bots_view;
 mod real_channels;
 mod real_chats;
+mod real_chats_cache;
 mod real_chats_user;
 mod real_chats_views;
 mod real_feed;
