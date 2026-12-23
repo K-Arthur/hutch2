@@ -1,22 +1,13 @@
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
 use crate::{real_bots_payload as payload, setup};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct BotMeta {
-    pub daily_cap_usd: Option<f64>,
-    pub per_run_cap_usd: Option<f64>,
-}
 
 pub fn resident_for_face(face: &str) -> &'static str {
     match face.trim().to_lowercase().as_str() {
@@ -30,26 +21,6 @@ pub fn resident_for_face(face: &str) -> &'static str {
         "triangle" => "triangle",
         _ => "capsule",
     }
-}
-
-pub fn bot_meta_path(app_data: &Path) -> PathBuf {
-    app_data.join("desktop").join("bot-meta.json")
-}
-
-pub fn load_all_meta(app_data: &Path) -> BTreeMap<String, BotMeta> {
-    let path = bot_meta_path(app_data);
-    fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
-}
-
-pub fn save_bot_meta(app_data: &Path, bot_id: &str, meta: BotMeta) -> Result<(), String> {
-    let mut all = load_all_meta(app_data);
-    all.insert(bot_id.to_string(), meta);
-    let text = serde_json::to_string_pretty(&all)
-        .map_err(|error| format!("cannot serialize bot metadata: {error}"))?;
-    setup::write_atomic(&bot_meta_path(app_data), &(text + "\n"))
 }
 
 pub fn raw_bots(client: Option<&DaemonClient>, app_data: &Path) -> Vec<Value> {
@@ -212,7 +183,7 @@ pub fn update_bot(
     bot_id: &str,
     payload: &Value,
 ) -> Result<Value, String> {
-    apply_meta_patch(app_data, bot_id, payload)?;
+    refuse_per_assistant_caps(payload)?;
     let daemon_patch = payload::to_daemon_body(payload, app_data, false);
     if daemon_patch.as_object().is_none_or(|map| map.is_empty()) {
         return get_assistant_view(client, app_data, bot_id, Vec::new());
@@ -282,22 +253,13 @@ fn create_default_from_patch(
     get_assistant_view(Some(client), app_data, bot_id, Vec::new())
 }
 
-fn apply_meta_patch(app_data: &Path, bot_id: &str, payload: &Value) -> Result<(), String> {
-    let mut meta = load_all_meta(app_data)
-        .get(bot_id)
-        .cloned()
-        .unwrap_or_default();
-    let mut changed = false;
-    if let Some(value) = payload.get("daily_cap_usd") {
-        meta.daily_cap_usd = value.as_f64();
-        changed = true;
-    }
-    if let Some(value) = payload.get("per_run_cap_usd") {
-        meta.per_run_cap_usd = value.as_f64();
-        changed = true;
-    }
-    if changed {
-        save_bot_meta(app_data, bot_id, meta)?;
+/// The daemon enforces spending caps for the whole workspace only. A cap kept
+/// per assistant would be a number nothing reads, so it is refused up front.
+fn refuse_per_assistant_caps(payload: &Value) -> Result<(), String> {
+    if payload.get("daily_cap_usd").is_some() || payload.get("per_run_cap_usd").is_some() {
+        return Err(
+            "Spending caps apply to every assistant together. Change them under Spend.".to_string(),
+        );
     }
     Ok(())
 }

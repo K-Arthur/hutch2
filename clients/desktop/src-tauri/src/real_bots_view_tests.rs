@@ -1,0 +1,97 @@
+use serde_json::{Value, json};
+
+use super::*;
+use crate::daemon_mock as mock;
+
+const BOTS: &str = r#"[{"id":"mail","name":"Mail","face":"mail","job_description":"Check mail","persona":"Careful","tools":[],"configured":true,"paused":false,"paused_since":null}]"#;
+
+fn caps_reply(per_run: Value, per_day: Value) -> String {
+    json!({"available": true, "unavailable_reason": null,
+           "caps": {"per_run_usd": per_run, "per_day_usd": per_day, "per_action_class_usd": {}}})
+    .to_string()
+}
+
+fn view_with(caps: (u16, String)) -> Value {
+    let dir = mock::scratch("view-caps");
+    let (client, _server) = mock::serve_by_path(
+        vec![
+            ("/v1/bots", 200, BOTS.to_string()),
+            ("/v1/standing-rules", 200, "[]".to_string()),
+            ("/v1/policy/caps", caps.0, caps.1),
+        ],
+        3,
+    );
+    get_assistant_view(Some(&client), &dir, "mail", Vec::new()).expect("view")
+}
+
+#[test]
+fn the_page_reports_the_caps_that_are_in_force_for_every_assistant() {
+    let view = view_with((200, caps_reply(json!(1.5), json!(5.0))));
+    let caps = &view["assistant"]["caps"];
+    assert_eq!(caps["available"], true);
+    assert_eq!(caps["per_run_usd"], 1.5);
+    assert_eq!(caps["per_day_usd"], 5.0);
+    assert_eq!(caps["scope"], "all_assistants");
+}
+
+#[test]
+fn a_cap_that_is_not_set_stays_unset() {
+    let view = view_with((200, caps_reply(Value::Null, Value::Null)));
+    let caps = &view["assistant"]["caps"];
+    assert_eq!(caps["available"], true);
+    assert!(caps["per_day_usd"].is_null() && caps["per_run_usd"].is_null());
+}
+
+#[test]
+fn an_unreadable_cap_route_is_reported_not_filled_in() {
+    let problem = json!({"code": "policy_unavailable", "message": "policy.json is missing"});
+    let view = view_with((503, problem.to_string()));
+    let caps = &view["assistant"]["caps"];
+    assert_eq!(caps["available"], false);
+    assert!(caps["per_day_usd"].is_null());
+    let reason = caps["unavailable_reason"].as_str().unwrap_or("");
+    assert!(reason.contains("policy.json is missing"), "{reason}");
+}
+
+#[test]
+fn the_page_no_longer_shows_per_assistant_caps_nothing_enforces() {
+    let dir = mock::scratch("view-legacy-meta");
+    std::fs::create_dir_all(dir.join("desktop")).expect("desktop dir");
+    std::fs::write(
+        dir.join("desktop/bot-meta.json"),
+        r#"{"mail":{"paused":true,"daily_cap_usd":2.0,"per_run_cap_usd":0.5}}"#,
+    )
+    .expect("old meta file");
+    let (client, _server) = mock::serve_by_path(
+        vec![
+            ("/v1/bots", 200, BOTS.to_string()),
+            ("/v1/standing-rules", 200, "[]".to_string()),
+            ("/v1/policy/caps", 200, caps_reply(json!(1.0), json!(4.0))),
+        ],
+        3,
+    );
+    let view = get_assistant_view(Some(&client), &dir, "mail", Vec::new()).expect("view");
+    assert_eq!(
+        view["paused"], false,
+        "an old local flag never paused anything"
+    );
+    for key in ["daily_cap_usd", "per_run_cap_usd"] {
+        assert!(view.get(key).is_none(), "{key} must not be on the view");
+        assert!(
+            view["assistant"].get(key).is_none(),
+            "{key} must not be on the assistant"
+        );
+    }
+    assert_eq!(view["assistant"]["caps"]["per_day_usd"], 4.0);
+}
+
+#[test]
+fn a_per_assistant_cap_is_refused_instead_of_stored_where_nothing_reads_it() {
+    let dir = mock::scratch("view-cap-refused");
+    for key in ["daily_cap_usd", "per_run_cap_usd"] {
+        let error = crate::real_bots::update_bot(None, &dir, "mail", &json!({ key: 2.0 }))
+            .expect_err("a cap nothing enforces must not be accepted");
+        assert!(error.contains("every assistant"), "{error}");
+    }
+    assert!(!dir.join("desktop/bot-meta.json").exists());
+}
