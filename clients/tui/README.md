@@ -136,6 +136,14 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
 
 ## Frame cost and streaming
 
+- The first frame paints immediately after the channel connects, without a
+  synchronous prefetch. One `RefreshAll` worker command loads state
+  asynchronously, and the first-run screen follows the first setup hydration.
+  The worker blocks on its command channel with no idle polling: refresh runs
+  on startup, user/screen actions, run completion and terminal `FocusGained`
+  events. Active run SSE streams reconnect with the last `run_seq` cursor while
+  the run is live, and focus/actions re-read daemon status so a restarted
+  channel is picked up without reverting to a poll loop.
 - The transcript timeline is built incrementally and cached; streamed text
   records coalesce in 120 ms chunks in the default mode (the same chunking
   performance mode uses), and bursts apply as one batch before the next frame.

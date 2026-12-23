@@ -69,9 +69,10 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
 - Pin: `src/supervisor/pin.rs` (ZeroClaw 0.9.0, commit `6c78ba5…`, 49,444,960
   bytes, SHA-256 `665ea13…`). The active and previous pins are recorded in
   `<app-data>/installed.json`; binaries live in `<app-data>/bin/`. The digest
-  is verified on install/update and cached by size+mtime; starts stat-check the
-  cache and re-hash only when it is stale. The rendered ZeroClaw config is
-  rewritten only when its content changes.
+  is verified on install/update and cached by size, mtime and change stamp
+  (device, inode, ctime on Unix); starts stat-check the cache and re-hash only
+  when it is stale or missing. The rendered ZeroClaw config is rewritten only
+  when its content changes.
 - Logs: `<app-data>/logs/zeroclaw.log`, exposed through the supervisor and the
   `logs` command. See "Build, run and configuration" above for app-data
   defaults and overrides.
@@ -532,9 +533,11 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   spend buckets used by `/v1/spend`. `src/store/reads.rs::sync_tail` folds only
   complete new lines appended by another store handle, so the transcript stays
   the source of truth without re-reading all history.
-- `Store::open` still validates every record in full, and `write_record` still
-  flushes and `sync_data`s every record; read state is observed only after a
-  successful durable write.
+- `Store::open` validates every record in full. Appends write the line
+  immediately and coalesce `sync_data` to at most one per 250 ms, forced before
+  terminal durability points (`run.ended` / `run.interrupted`), on `Store::sync`
+  and on clean shutdown or drop; read state is observed only after a successful
+  write and listeners fire after the lock is released.
 - `src/policy/snapshot.rs` shares the policy `PolicyFiles` snapshot across the
   gate, channel routes and provider router, keeping reload seams.
   `src/provider/config_cache.rs::ConfigCache` serves provider/router config
@@ -672,6 +675,31 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   forwarder itself stays stateless and per-push check free.
 - Verification: `cargo test -p hutch-daemon --test push_proof` and
   `python3 clients/desktop/tools/check_relay_subscription.py`.
+
+## Event-driven channel, streaming and startup
+
+- The loopback channel and provider proxy block in `accept` instead of polling;
+  shutdown sets the stop flag and wakes accept, hub, scheduler, private SSE and
+  supervisor waiters before `Channel::wait` joins workers and syncs the store.
+- The SSE hub broadcasts from the store append hook instead of tailing the
+  transcript file; SSE record/state frames are formatted once and written with
+  one call, and private SSE waits on the private-run condvar.
+- `Pin::verify_cached` avoids re-hashing the pinned engine on every start;
+  unchanged rendered `zeroclaw/config.toml` content is not rewritten.
+- The proxy streams upstream SSE bodies: chunks are held until the first
+  visible text/reasoning delta so errors and invalid tool calls can still retry
+  or fail before a 200 is committed, then raw chunks are forwarded and the
+  loopback 200 header is committed lazily on the first chunk. HTTPS streaming
+  uses curl (`--no-buffer --include`) and treats its decoded body as
+  unchunked; plain HTTP decodes chunked responses incrementally and rejects a
+  body that ends before its terminal chunk. Saved-secret scrub values are
+  cached by provider config generation plus source file stamps, while failures
+  are never cached.
+- ACP `agent_message_chunk` / `agent_thought_chunk` deltas coalesce into
+  bounded synthetic updates (50 ms / 8 KiB window) flushed before tool or
+  terminal records; non-terminal `tool_call_update` progress does not write a
+  record per update. The permission bridge prefers structured `rawInput`
+  fields and parses the human-readable summary once as fallback.
 
 ## Channel health, shutdown and credential storage
 

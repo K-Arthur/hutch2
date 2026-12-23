@@ -220,6 +220,16 @@ All Tauri commands run with `#[tauri::command(async)]` on the Tauri async
 runtime instead of blocking the IPC/main-thread path, so a cheap invoke returns
 while a delayed heavy command is in flight.
 
+Boot keeps only critical data before first paint (`appInfo`, chat list,
+assistants, daemon status and preferences); secondary route views and screen
+binders are dynamically imported on demand, and presence, shortcuts, chat brief,
+caps and main-chat approvals hydrate after `shell_first_frame`. Pending
+hydration is tied to the chat it was started for, so navigating to another chat
+discards stale reads. The derived chat list shares one computation for the 2 s
+read-cache TTL keyed by app-data, client base URL and cache generation; local
+chat writes and a fresh daemon attach clear it, and cache invalidation bumps the
+generation.
+
 The provider/setup catalog is read live from `GET /v1/setup/options`; there is
 no subprocess spawn or on-disk catalog copy. Presence and daemon-status events
 update only the affected DOM nodes, nav badge and connection banner; they never
