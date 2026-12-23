@@ -68,3 +68,35 @@ test("an unlinked computer shows the free home-network plan and gated relay rows
   assert.match(html, /Off/);
   assert.match(html, /Never/);
 });
+
+function stoppedAccount() {
+  const account = activeAccount();
+  account.entitlement.active = false;
+  account.entitlement.relay_enabled = false;
+  account.entitlement.status = "canceled";
+  account.entitlement.stopped_at = "2026-12-01T00:00:00Z";
+  account.entitlement.stop_reason = "canceled";
+  return account;
+}
+
+test("Relay offers no Invite control while no daemon route can send an invitation", () => {
+  const html = renderRelayTab(activeAccount());
+  assert.doesNotMatch(html, /data-relay-invite/);
+  assert.doesNotMatch(html, /Invite someone/);
+});
+
+test("See phones is the only relay control besides refresh, and it names a real target", () => {
+  const html = renderRelayTab(activeAccount());
+  const controls = new Set([...html.matchAll(/data-relay-(refresh|see-phones|dismiss|invite)\b/g)].map((m) => m[1]));
+  assert.deepEqual([...controls].sort(), ["refresh", "see-phones"]);
+});
+
+test("Not now hides the lapsed banner but keeps what stopped and what still works", () => {
+  const shown = renderRelayTab(stoppedAccount());
+  assert.match(shown, /data-relay-banner/);
+  const hidden = renderRelayTab(stoppedAccount(), { dismissed: true });
+  assert.doesNotMatch(hidden, /data-relay-banner/);
+  assert.match(hidden, /data-relay-stopped-card/);
+  assert.match(hidden, /data-relay-working-card/);
+  assert.match(hidden, /Nothing is deleted/);
+});
