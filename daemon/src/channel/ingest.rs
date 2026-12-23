@@ -7,6 +7,7 @@ use crate::store::payload::{CostSummary, Receipt};
 use crate::store::{Direction, EventType, RecordDraft, Source, SourceKind, Store, StoreError};
 use crate::time::now_rfc3339;
 
+mod stream;
 mod tools;
 
 pub(crate) struct Ingest {
@@ -26,6 +27,8 @@ pub(crate) struct RunBuffer {
     pub session_id: String,
     pub private: bool,
     pub chunks: Vec<String>,
+    pending_message: stream::PendingText,
+    pending_thought: stream::PendingText,
     pub proposals: HashMap<String, Proposal>,
     pub consumed_approvals: HashSet<String>,
     pub ended: bool,
@@ -66,6 +69,8 @@ impl Ingest {
                 session_id: session_id.to_string(),
                 private: self.private.is_private(run_id),
                 chunks: Vec::new(),
+                pending_message: stream::PendingText::new(),
+                pending_thought: stream::PendingText::new(),
                 proposals: HashMap::new(),
                 consumed_approvals: HashSet::new(),
                 ended: false,
@@ -74,10 +79,12 @@ impl Ingest {
     }
 
     pub fn observe_line(&self, line: &str) {
-        let Ok(message) = json::parse(line) else {
+        let Ok(mut message) = json::parse(line) else {
             return;
         };
-        let message = self.scrubber.scrub_message(&message);
+        if crate::scrub::message_needs_scrub(&message) {
+            message = self.scrubber.scrub_json(&message);
+        }
         self.observe(&message);
     }
 
@@ -114,25 +121,19 @@ impl Ingest {
             self.private.push_event(&run_id, message);
             return;
         }
+        if kind != "agent_message_chunk" {
+            stream::flush_messages(self, run);
+        }
+        if kind != "agent_thought_chunk" {
+            stream::flush_thoughts(self, run);
+        }
         match kind {
             "agent_message_chunk" => {
-                let text = update
-                    .get("content")
-                    .and_then(|content| content.get("text"))
-                    .and_then(Json::as_str)
-                    .unwrap_or("");
+                let text = content_text(update);
                 run.chunks.push(text.to_string());
-                self.unmapped(
-                    &run.run_id,
-                    "agent_message_chunk streaming delta: reassembled into run.ended.content; no standalone C3 event type",
-                    message,
-                );
+                stream::message_chunk(self, run, text);
             }
-            "agent_thought_chunk" => self.unmapped(
-                &run.run_id,
-                "agent_thought_chunk reasoning delta: no C3 thought event type",
-                message,
-            ),
+            "agent_thought_chunk" => stream::thought_chunk(self, run, content_text(update)),
             "tool_call" => tools::tool_call(self, run, update, message),
             "tool_call_update" => tools::tool_update(self, run, update, message),
             other => {
@@ -162,6 +163,7 @@ impl Ingest {
         if private_response(&self.private, run, result) {
             return;
         }
+        stream::flush_all(self, run);
         let joined = run.chunks.concat();
         let terminal = result.get("content").and_then(Json::as_str);
         let content = terminal.unwrap_or(joined.as_str()).to_string();
@@ -269,6 +271,14 @@ impl Ingest {
             Err(poisoned) => poisoned.into_inner(),
         }
     }
+}
+
+fn content_text(update: &Json) -> &str {
+    update
+        .get("content")
+        .and_then(|content| content.get("text"))
+        .and_then(Json::as_str)
+        .unwrap_or("")
 }
 
 fn private_response(

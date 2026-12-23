@@ -98,6 +98,67 @@ fn truncated_summaries_are_flagged() {
 }
 
 #[test]
+fn structured_raw_input_wins_over_the_summary() {
+    let params = json::parse(
+        r#"{
+          "options": [{"kind": "allow_once", "optionId": "allow-once"}, {"kind": "reject_once", "optionId": "reject-once"}],
+          "toolCall": {
+            "toolCallId": "approval-structured",
+            "rawInput": {"tool": "shell", "command": "echo structured"},
+            "content": [{"content": {"text": "command: rm -rf wrong"}}]
+          }
+        }"#,
+    )
+    .expect("json");
+    let parsed = parse_permission(&params).expect("permission");
+    let action = action_from_permission(&parsed, "run it");
+    assert_eq!(action.class, ActionClass::Execute);
+    assert_eq!(action.target.value, "echo structured");
+}
+
+#[test]
+fn summary_fields_keep_commas_that_are_not_known_keys() {
+    let params = json::parse(
+        r#"{
+          "options": [{"kind": "allow_once", "optionId": "allow-once"}, {"kind": "reject_once", "optionId": "reject-once"}],
+          "toolCall": {
+            "toolCallId": "approval-comma",
+            "rawInput": {"tool": "shell"},
+            "content": [{"content": {"text": "command: echo a, b"}}]
+          }
+        }"#,
+    )
+    .expect("json");
+    let parsed = parse_permission(&params).expect("permission");
+    let action = action_from_permission(&parsed, "run it");
+    assert_eq!(action.target.kind, TargetKind::Command);
+    assert_eq!(action.target.value, "echo a, b");
+}
+
+#[test]
+fn structured_recipients_flow_into_send_actions() {
+    let params = json::parse(
+        r#"{
+          "options": [{"kind": "allow_once", "optionId": "allow-once"}, {"kind": "reject_once", "optionId": "reject-once"}],
+          "toolCall": {
+            "toolCallId": "approval-send",
+            "rawInput": {"tool": "http_request", "method": "POST", "url": "https://example.test/send", "to": ["a@example.test", "b@example.test"]},
+            "content": [{"content": {"text": "method: POST, url: https://example.test/send"}}]
+          }
+        }"#,
+    )
+    .expect("json");
+    let parsed = parse_permission(&params).expect("permission");
+    let action = action_from_permission(&parsed, "send a note");
+    assert_eq!(action.class, ActionClass::Send);
+    assert_eq!(
+        action.recipients,
+        vec!["a@example.test".to_string(), "b@example.test".to_string()]
+    );
+    assert_eq!(action.target.value, "https://example.test/send");
+}
+
+#[test]
 fn a_shell_summary_is_a_command_target() {
     let parsed = parse_permission(&json::parse(
         r#"{

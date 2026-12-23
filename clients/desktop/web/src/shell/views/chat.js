@@ -142,16 +142,20 @@ function stoppedRetryBar(chat, run) {
   </div>`;
 }
 
+function capLabelFor(caps) {
+  const capValue = caps?.available === true ? caps.caps?.per_run_usd : null;
+  return caps?.available === true
+    ? (capValue === null || capValue === undefined ? "No cap" : `$${Number(capValue).toFixed(2)} cap`)
+    : "Cap unavailable";
+}
+
 function composerHtml(chat, daemon, down, busy, uiState) {
   const assistant = uiState?.targetAssistant || chat.assistant;
   const modeMap = { hybrid: "Hybrid", local_only: "Local only", strict_offline: "Strict offline" };
   const modeLabel = modeMap[uiState?.runMode || "hybrid"] || "Hybrid";
   const modelLabel = uiState?.modelOverride || assistant.model || "Default model";
   const caps = uiState?.capsView;
-  const capValue = caps?.available === true ? caps.caps?.per_run_usd : null;
-  const capLabel = caps?.available === true
-    ? (capValue === null || capValue === undefined ? "No cap" : `$${Number(capValue).toFixed(2)} cap`)
-    : "Cap unavailable";
+  const capLabel = capLabelFor(caps);
   const placeholder = down
     ? daemon?.connection && daemon.connection !== "connected"
       ? "The daemon is not connected. Retry the connection to keep going."
@@ -196,6 +200,18 @@ function updateChatComposer(root, data, daemon) {
   } else if (composer.hasAttribute("disabled")) {
     composer.removeAttribute("disabled");
   }
+}
+
+export function hydrateChatBrief(root, brief, daemon) {
+  const slot = root?.querySelector("[data-brief-slot]");
+  if (slot) slot.innerHTML = renderBriefSlot(brief, daemon);
+}
+
+export function updateChatCaps(root, capsView) {
+  const composer = root?.querySelector("hutch-composer");
+  if (!composer) return;
+  const label = capLabelFor(capsView);
+  if (composer.getAttribute("cap") !== label) composer.setAttribute("cap", label);
 }
 
 export function syncChatDaemon(root, state, daemon) {

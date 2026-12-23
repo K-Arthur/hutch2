@@ -11,7 +11,7 @@ use crate::models::{Assistant, ChatSummary, ChatView};
 use crate::{real_bots, real_chats_views, setup, tasks};
 
 pub use real_chats_views::{
-    format_utc_date, group_for_epoch, group_for_iso, now_secs, short_time, truncate,
+    format_utc_date, group_for_epoch, group_for_iso, main_summary, now_secs, short_time, truncate,
 };
 
 const TIMEOUT: Duration = Duration::from_secs(3);
@@ -43,7 +43,11 @@ pub fn load_local_chats(app_data: &Path) -> Vec<LocalChat> {
 pub fn save_local_chats(app_data: &Path, chats: &[LocalChat]) -> Result<(), String> {
     let text = serde_json::to_string_pretty(chats)
         .map_err(|error| format!("cannot serialize chats: {error}"))?;
-    setup::write_atomic(&chats_path(app_data), &(text + "\n"))
+    let result = setup::write_atomic(&chats_path(app_data), &(text + "\n"));
+    if result.is_ok() {
+        crate::real_chats_cache::invalidate();
+    }
+    result
 }
 
 pub fn create_chat(
@@ -114,7 +118,13 @@ pub fn local_summary(
     }
 }
 
+/// Returns the sidebar chat list, sharing one computation for up to the read
+/// cache TTL between the boot read and the main-chat route.
 pub fn list_chats(client: Option<&DaemonClient>, app_data: &Path) -> Vec<ChatSummary> {
+    crate::real_chats_cache::cached(client, app_data, || list_chats_uncached(client, app_data))
+}
+
+fn list_chats_uncached(client: Option<&DaemonClient>, app_data: &Path) -> Vec<ChatSummary> {
     let bots = real_bots::raw_bots(client, app_data);
     let main_bot = find_bot(&bots, "default").or_else(|| bots.first());
     let (main_id, main_name, main_res) = match main_bot {
@@ -165,26 +175,6 @@ pub fn list_chats(client: Option<&DaemonClient>, app_data: &Path) -> Vec<ChatSum
         ));
     }
     out
-}
-
-pub fn main_summary(id: &str, name: &str, resident: &str) -> ChatSummary {
-    ChatSummary {
-        id: "main".to_string(),
-        title: name.to_string(),
-        kind: "main".to_string(),
-        assistant_id: id.to_string(),
-        assistant_name: name.to_string(),
-        resident: resident.to_string(),
-        state: "ready".to_string(),
-        group: "pinned".to_string(),
-        updated: String::new(),
-        summary: "Main chat".to_string(),
-        detail: String::new(),
-        cost: String::new(),
-        elapsed: String::new(),
-        href: "#/chat/main".to_string(),
-        origin_channel: String::new(),
-    }
 }
 
 pub fn get_chat(

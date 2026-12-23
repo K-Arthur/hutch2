@@ -137,14 +137,34 @@ impl<'a> Parser<'a> {
 
     fn parse_string(&mut self) -> Result<String, JsonError> {
         self.expect(b'"')?;
-        let mut bytes = Vec::new();
+        let start = self.position;
+        while let Some(byte) = self.peek() {
+            match byte {
+                b'"' => {
+                    let end = self.position;
+                    self.position += 1;
+                    return String::from_utf8(self.bytes[start..end].to_vec())
+                        .map_err(|_| self.error("invalid utf-8 in string"));
+                }
+                b'\\' => {
+                    let mut bytes = self.bytes[start..self.position].to_vec();
+                    self.position += 1;
+                    self.parse_escape(&mut bytes)?;
+                    return self.parse_string_rest(bytes);
+                }
+                byte if byte < 0x20 => return Err(self.error("control character in string")),
+                _ => self.position += 1,
+            }
+        }
+        Err(self.error("unterminated string"))
+    }
+
+    fn parse_string_rest(&mut self, mut bytes: Vec<u8>) -> Result<String, JsonError> {
         loop {
             match self.next() {
                 Some(b'"') => break,
                 Some(b'\\') => self.parse_escape(&mut bytes)?,
-                Some(byte) if byte < 0x20 => {
-                    return Err(self.error("control character in string"));
-                }
+                Some(byte) if byte < 0x20 => return Err(self.error("control character in string")),
                 Some(byte) => bytes.push(byte),
                 None => return Err(self.error("unterminated string")),
             }

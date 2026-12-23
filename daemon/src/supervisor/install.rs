@@ -50,6 +50,8 @@ pub fn install_binary(
         context: format!("install {}", destination.display()),
         source: error,
     })?;
+    let cache = super::pin_cache::cache_path(&paths::binaries_dir(app_data), &destination);
+    pin.remember(&destination, &cache);
 
     let existing = read_installed(app_data)?;
     let (previous, previous_path) = match existing {

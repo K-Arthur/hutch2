@@ -220,6 +220,7 @@ fn private_events(
     let mut sent_state = false;
     let mut idle = Instant::now();
     loop {
+        let generation = state.private.approval_generation();
         let snapshot = state.private.state_json(run_id);
         if !sent_state {
             let _ = sse::state(stream, &snapshot);
@@ -242,13 +243,17 @@ fn private_events(
         if state.stop.load(Ordering::SeqCst) {
             break;
         }
-        if idle.elapsed() >= KEEP_ALIVE {
+        let elapsed = idle.elapsed();
+        if elapsed >= KEEP_ALIVE {
             if sse::keep_alive(stream).is_err() {
                 break;
             }
             idle = Instant::now();
+            continue;
         }
-        std::thread::sleep(Duration::from_millis(25));
+        state
+            .private
+            .wait_for_approval_change(generation, KEEP_ALIVE - elapsed);
     }
     Ok(())
 }

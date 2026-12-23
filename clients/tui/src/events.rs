@@ -124,6 +124,7 @@ pub enum WorkerCommand {
 #[allow(clippy::large_enum_variant)]
 pub enum AppEvent {
     Input(InputEvent),
+    FocusGained,
     Status(Result<DaemonStatus, Problem>),
     DefaultBot(Result<BotView, Problem>),
     Bots(Result<Vec<BotView>, Problem>),

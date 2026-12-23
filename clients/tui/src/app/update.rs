@@ -30,6 +30,7 @@ impl App {
     fn dispatch(&mut self, event: AppEvent) {
         match event {
             AppEvent::Input(_) => {}
+            AppEvent::FocusGained => self.dispatch_refresh_all(),
             AppEvent::Status(result) => self.apply_status(result),
             AppEvent::DefaultBot(result) => self.apply_default_bot(result),
             AppEvent::Bots(result) => self.apply_bots(result),

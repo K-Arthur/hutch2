@@ -17,18 +17,21 @@ use crate::time::unix_millis;
 
 pub(crate) fn spawn_health_thread(shared: Arc<Shared>) {
     thread::spawn(move || {
-        let step = Duration::from_millis(50);
-        let mut elapsed = Duration::ZERO;
+        let mut next = Instant::now() + shared.config.health_interval;
         loop {
             if shared.shutdown.load(Ordering::SeqCst) {
                 break;
             }
-            if elapsed >= shared.config.health_interval {
+            let now = Instant::now();
+            if now >= next {
                 health_pulse(&shared);
-                elapsed = Duration::ZERO;
+                next = Instant::now() + shared.config.health_interval;
+                continue;
             }
-            thread::sleep(step);
-            elapsed += step;
+            let state = lock(&shared.inner);
+            if shared.changed.wait_timeout(state, next - now).is_err() {
+                break;
+            }
         }
     });
 }

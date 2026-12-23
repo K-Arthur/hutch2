@@ -25,6 +25,10 @@ fn direct_write_decision(
         summary_truncated: false,
         option_ids: vec!["allow-once".to_string(), "reject-once".to_string()],
         option_kinds: vec!["allow_once".to_string(), "reject_once".to_string()],
+        raw_input: hutch_daemon::json::Json::object(vec![(
+            "tool",
+            hutch_daemon::json::Json::string("write_file"),
+        )]),
     };
     match gate
         .evaluate(

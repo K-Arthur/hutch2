@@ -11,7 +11,6 @@ mod projections;
 mod read;
 mod reads;
 mod record;
-mod replay;
 mod rollup;
 mod run_index;
 mod spend;
@@ -23,6 +22,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Instant;
 
 use crate::json::{Json, JsonError};
 use crate::policy::projection::ApprovalIndex;
@@ -42,7 +42,6 @@ pub use payload::{CostSummary, Money, Receipt};
 pub use projections::{ContextAccounting, RunOrigin, context_accounting_json};
 pub use read::{RunDetail, RunView};
 pub use record::{Direction, EventType, RecordDraft, Source, SourceKind};
-pub use replay::{ReplayReport, replay_s0_4};
 pub use rollup::{Rollup, RollupSet, rollups, run_total};
 pub use spend::{
     PROVIDER_GROUPING, ProviderSpend, SpendAggregation, SpendGroup, aggregate_spend,
@@ -163,6 +162,7 @@ struct Inner {
     run_index: RunIndex,
     spend: SpendIndex,
     read_offset: u64,
+    last_sync: Instant,
 }
 
 impl Store {
@@ -204,6 +204,7 @@ impl Store {
             run_index: RunIndex::default(),
             spend: SpendIndex::new(),
             read_offset: text.len() as u64,
+            last_sync: Instant::now(),
         };
         index::index_text(&mut inner, &text)?;
         Ok(Self {
@@ -215,6 +216,16 @@ impl Store {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Force all appended records to stable storage. Called at run boundaries
+    /// and on clean shutdown; ordinary appends coalesce syncs by interval.
+    pub fn sync(&self) -> Result<(), StoreError> {
+        let mut inner = self.lock();
+        index::sync_locked(&mut inner).map_err(|source| StoreError::Io {
+            context: "sync transcript store".to_string(),
+            source,
+        })
     }
 
     pub fn append(&self, draft: RecordDraft) -> Result<Json, StoreError> {
@@ -366,5 +377,12 @@ impl Store {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         }
+    }
+}
+
+impl Drop for Store {
+    fn drop(&mut self) {
+        let mut inner = self.lock();
+        let _ = index::sync_locked(&mut inner);
     }
 }

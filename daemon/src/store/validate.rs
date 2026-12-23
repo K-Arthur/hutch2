@@ -135,7 +135,7 @@ fn validate_source(source: &Json) -> Result<(), String> {
     require_enum(
         source,
         "kind",
-        &["acp", "zeroclaw_ledger", "hutch", "client", "provider"],
+        &["acp", "hutch", "client", "provider"],
         "source",
     )?;
     require_nonempty(source, "ref", "source")?;

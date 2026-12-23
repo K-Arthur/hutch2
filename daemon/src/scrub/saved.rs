@@ -21,6 +21,7 @@ use super::{SecretScrub, WITHHELD, withheld_json};
 pub struct SecretScrubber {
     app_data: PathBuf,
     credentials: Arc<dyn CredentialStore>,
+    cache: super::cache::ScrubCache,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,12 +44,19 @@ impl SecretScrubber {
         Self {
             app_data: app_data.into(),
             credentials,
+            cache: super::cache::ScrubCache::new(),
         }
     }
 
-    /// Resolve every configured saved secret. Any failure means the check did
-    /// not run and the caller must withhold the result.
+    /// Resolve every configured saved secret, reusing the values while the
+    /// configuration stamp is unchanged. Any failure means the check did not
+    /// run and the caller must withhold the result.
     pub fn collect(&self) -> Result<SecretScrub, String> {
+        self.cache
+            .collect(&self.app_data, || self.collect_configured())
+    }
+
+    fn collect_configured(&self) -> Result<SecretScrub, String> {
         let refs = configured_refs(&self.app_data)?;
         let mut values = Vec::new();
         for item in refs {

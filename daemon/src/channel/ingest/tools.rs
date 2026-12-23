@@ -35,7 +35,7 @@ pub(super) fn tool_call(ingest: &Ingest, run: &mut RunBuffer, update: &Json, mes
     );
 }
 
-pub(super) fn tool_update(ingest: &Ingest, run: &mut RunBuffer, update: &Json, message: &Json) {
+pub(super) fn tool_update(ingest: &Ingest, run: &mut RunBuffer, update: &Json, _message: &Json) {
     let Some(id) = update.get("toolCallId").and_then(Json::as_str) else {
         return;
     };
@@ -70,27 +70,17 @@ pub(super) fn tool_update(ingest: &Ingest, run: &mut RunBuffer, update: &Json, m
     if proposal.approval_id.is_none() {
         proposal.approval_id = take_approval(ingest, run, &proposal.tool_name);
     }
-    let proposed_seq = if proposal.merged {
-        None
-    } else {
+    if !proposal.merged {
         proposal.merged = true;
-        append_proposal(ingest, run, &proposal)
-    };
+        append_proposal(ingest, run, &proposal);
+    }
     if terminal(&status) {
         append_terminal(ingest, run, &proposal, update, &status);
-    } else {
-        let reason = match proposed_seq {
-            Some(seq) => format!(
-                "tool_call_update status={status}: progress/args update; merged into tool.proposed at run_seq {seq}"
-            ),
-            None => format!("tool_call_update status={status}: progress update; no C3 event type"),
-        };
-        ingest.unmapped(&run.run_id, &reason, message);
     }
     run.proposals.insert(id.to_string(), proposal);
 }
 
-fn append_proposal(ingest: &Ingest, run: &RunBuffer, proposal: &Proposal) -> Option<u32> {
+fn append_proposal(ingest: &Ingest, run: &RunBuffer, proposal: &Proposal) {
     let payload = payload::tool_proposed(&ToolProposed {
         tool_call_id: &proposal.tool_call_id,
         tool_name: &proposal.tool_name,
@@ -107,12 +97,8 @@ fn append_proposal(ingest: &Ingest, run: &RunBuffer, proposal: &Proposal) -> Opt
         payload,
     )
     .with_session(&run.session_id);
-    match ingest.append(draft) {
-        Ok(event) => event.get("run_seq").and_then(Json::as_u32),
-        Err(error) => {
-            eprintln!("hutch channel ingest: cannot store tool.proposed: {error}");
-            None
-        }
+    if let Err(error) = ingest.append(draft) {
+        eprintln!("hutch channel ingest: cannot store tool.proposed: {error}");
     }
 }
 

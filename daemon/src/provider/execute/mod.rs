@@ -64,6 +64,7 @@ pub struct Router {
     store: Arc<Store>,
     transport: Arc<dyn HttpTransport>,
     credentials: Arc<dyn CredentialStore>,
+    scrubber: crate::scrub::SecretScrubber,
     context: ContextMemory,
     policy: Arc<PolicySnapshot>,
     config_cache: ConfigCache,

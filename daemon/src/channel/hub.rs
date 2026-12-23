@@ -1,16 +1,10 @@
-use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
-use std::time::Duration;
 
-use crate::json::{self, Json};
+use crate::json::Json;
 use crate::store::Store;
-
-const POLL: Duration = Duration::from_millis(25);
 
 pub(crate) enum HubEvent {
     Record { store_seq: u64, value: Json },
@@ -29,6 +23,8 @@ pub(crate) struct Hub {
     subscribers: Mutex<Vec<Subscriber>>,
     next_id: AtomicU64,
     stop: AtomicBool,
+    stop_signal: Mutex<()>,
+    stop_changed: Condvar,
 }
 
 impl Hub {
@@ -38,6 +34,8 @@ impl Hub {
             subscribers: Mutex::new(Vec::new()),
             next_id: AtomicU64::new(1),
             stop: AtomicBool::new(false),
+            stop_signal: Mutex::new(()),
+            stop_changed: Condvar::new(),
         }
     }
 
@@ -92,46 +90,45 @@ impl Hub {
     }
 
     pub fn start(self: &Arc<Self>) -> thread::JoinHandle<()> {
+        let weak = Arc::downgrade(self);
+        self.store.on_append(Arc::new(move |record| {
+            if let Some(hub) = weak.upgrade() {
+                hub.broadcast(record);
+            }
+        }));
         let hub = Arc::clone(self);
-        thread::spawn(move || hub.tail())
+        thread::spawn(move || hub.wait_stop())
     }
 
     pub fn stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        {
+            let _guard = self.lock_stop();
+            self.stop_changed.notify_all();
+        }
     }
 
-    fn tail(self: Arc<Self>) {
-        let path = self.store.path().to_path_buf();
-        let mut offset = File::open(&path)
-            .and_then(|file| file.metadata())
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
-        let mut carry = String::new();
+    fn wait_stop(&self) {
+        let mut guard = self.lock_stop();
         while !self.stop.load(Ordering::SeqCst) {
-            match read_from(&path, offset) {
-                Ok(Some((text, next))) => {
-                    offset = next;
-                    carry.push_str(&text);
-                    while let Some(position) = carry.find('\n') {
-                        let line: String = carry.drain(..=position).collect();
-                        let line = line.trim();
-                        if !line.is_empty()
-                            && let Ok(record) = json::parse(line)
-                        {
-                            self.broadcast(&record);
-                        }
-                    }
-                }
-                Ok(None) => {}
-                Err(error) => {
-                    eprintln!("hutch channel hub: cannot read transcript: {error}");
-                }
-            }
-            thread::sleep(POLL);
+            guard = match self.stop_changed.wait(guard) {
+                Ok(guard) => guard,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+        }
+    }
+
+    fn lock_stop(&self) -> std::sync::MutexGuard<'_, ()> {
+        match self.stop_signal.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
         }
     }
 
     fn broadcast(&self, record: &Json) {
+        if self.stop.load(Ordering::SeqCst) {
+            return;
+        }
         let Some(run_id) = record.get("run_id").and_then(Json::as_str) else {
             return;
         };
@@ -200,20 +197,4 @@ fn is_approval(record: &Json) -> bool {
             | Some("approval.expired")
             | Some("approval.withdrawn")
     )
-}
-
-fn read_from(path: &PathBuf, offset: u64) -> std::io::Result<Option<(String, u64)>> {
-    let mut file = File::open(path)?;
-    let length = file.metadata()?.len();
-    if length < offset {
-        return Ok(Some((String::new(), 0)));
-    }
-    if length == offset {
-        return Ok(None);
-    }
-    file.seek(SeekFrom::Start(offset))?;
-    let mut buffer = Vec::new();
-    file.read_to_end(&mut buffer)?;
-    let text = String::from_utf8_lossy(&buffer).to_string();
-    Ok(Some((text, length)))
 }

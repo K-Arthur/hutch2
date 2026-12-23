@@ -1,6 +1,6 @@
 //! Provider routing: C4 provider configuration, live model metadata, per-request
 //! routing, request-time cost records, OpenRouter variants/ZDR/keys and the
-//! ZeroClaw config renderer.
+//! ZeroClaw proxy config renderer.
 
 mod cache;
 pub(crate) mod config_cache;
@@ -17,6 +17,7 @@ pub mod housekeeping;
 pub mod http;
 mod http_binary;
 mod http_curl;
+mod http_stream;
 mod http_url;
 pub mod metadata;
 mod parse;
@@ -69,4 +70,4 @@ pub use store_config::{
 pub use types::*;
 pub use validate::validate_provider_record;
 pub use validate_router::{key_limits_json, validate_router_config};
-pub use zeroclaw::{RenderedConfig, render, render_seed, strip_hand_set_context_window};
+pub use zeroclaw::{RenderedConfig, render, render_seed};

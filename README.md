@@ -156,6 +156,25 @@ variables: `--app-data PATH`, `--screen start|first-run|chat|activity|feed|routi
 for screens and the shipped stubs; `cargo run -p hutch-tui -- --help` prints the
 options.
 
+## Runtime and performance behavior
+
+- The daemon channel uses blocking accept and condvar/event waits rather than
+  fixed poll loops; clean shutdown wakes accept, SSE, scheduler and supervisor
+  waiters, then joins workers and syncs the transcript store.
+- Transcript appends coalesce `sync_data` to at most one per 250 ms, force a
+  sync at `run.ended` / `run.interrupted`, on clean shutdown and on store drop,
+  and coalesce ACP token deltas into bounded synthetic updates instead of one
+  record per token.
+- The provider proxy streams upstream SSE chunks on first visible content and
+  commits its loopback 200 header lazily; verified ZeroClaw binaries are cached
+  by size, mtime and change stamp, unchanged engine config is not rewritten, and
+  resolved secret-scrub values are cached per provider config generation with
+  failures never cached.
+- The TUI paints its first frame once the channel connects and loads state
+  asynchronously with no idle polling; the desktop lazily imports secondary
+  views and defers secondary boot reads until after the first frame. The
+  deterministic fixture and baseline harness lives under `scripts/perf/`.
+
 ## Configure API keys and provider logins
 
 The desktop onboarding, desktop **Settings > Connections** and the TUI first-run

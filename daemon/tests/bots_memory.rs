@@ -129,6 +129,7 @@ fn evaluate(gate: &PolicyGate, run_id: &str, tool: &str) -> PolicyDecision {
         summary_truncated: false,
         option_ids: vec!["allow-once".to_string()],
         option_kinds: vec!["allow_once".to_string()],
+        raw_input: Json::object(vec![("tool", Json::string(tool))]),
     };
     match gate
         .evaluate(&permission, run_id, &now_rfc3339())

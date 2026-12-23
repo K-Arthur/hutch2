@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIP_DIRS = {".git", "target", "node_modules", "vendor", ".venv", "__pycache__", ".worktrees"}
+SKIP_DIRS = {".git", "target", "node_modules", "vendor", ".venv", "__pycache__", ".worktrees", ".agent"}
 SCAN_SUFFIXES = {
     ".rs",
     ".ts",

@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Sender;
-use std::time::{Duration, Instant};
 
 use crate::api;
 use crate::api_work;
@@ -14,14 +13,8 @@ use crate::work::rules::StandingRule;
 
 use super::latest_main_run;
 
-const POLL_INTERVAL: Duration = Duration::from_secs(1);
-const RUNS_INTERVAL: Duration = Duration::from_secs(2);
-const DETAIL_INTERVAL: Duration = Duration::from_secs(2);
-
 pub(super) struct WorkerState {
     pub(super) stops: Vec<Arc<AtomicBool>>,
-    last_status: Option<crate::model::DaemonStatus>,
-    last_status_error: Option<String>,
     last_setup: Option<SetupView>,
     last_setup_error: Option<String>,
     last_approvals: Option<Vec<ApprovalView>>,
@@ -32,18 +25,12 @@ pub(super) struct WorkerState {
     last_runs_error: Option<String>,
     pub(super) tracked_private: Option<String>,
     detail_markers: BTreeMap<String, (u32, String, bool, Option<String>)>,
-    next_poll: Instant,
-    next_runs: Instant,
-    next_details: Instant,
 }
 
 impl WorkerState {
     pub(super) fn new() -> Self {
-        let now = Instant::now();
         Self {
             stops: Vec::new(),
-            last_status: None,
-            last_status_error: None,
             last_setup: None,
             last_setup_error: None,
             last_approvals: None,
@@ -54,55 +41,6 @@ impl WorkerState {
             last_runs_error: None,
             tracked_private: None,
             detail_markers: BTreeMap::new(),
-            next_poll: now + POLL_INTERVAL,
-            next_runs: now,
-            next_details: now,
-        }
-    }
-
-    pub(super) fn poll_due(&self) -> bool {
-        Instant::now() >= self.next_poll
-    }
-
-    pub(super) fn schedule_next(&mut self) {
-        self.next_poll = Instant::now() + POLL_INTERVAL;
-    }
-
-    pub(super) fn next_poll(&self) -> Instant {
-        self.next_poll
-    }
-}
-
-pub(super) fn poll_tick(client: &DaemonClient, tx: &Sender<AppEvent>, work: &mut WorkerState) {
-    poll_status(client, tx, work);
-    poll_setup(client, tx, work);
-    let approvals_changed = refresh_approvals(client, tx, work);
-    refresh_rules(client, tx, work);
-    if Instant::now() >= work.next_runs {
-        refresh_runs(client, tx, work);
-        work.next_runs = Instant::now() + RUNS_INTERVAL;
-    }
-    if approvals_changed || Instant::now() >= work.next_details {
-        refresh_details(client, tx, work, detail_ids(work));
-        work.next_details = Instant::now() + DETAIL_INTERVAL;
-    }
-}
-
-fn poll_status(client: &DaemonClient, tx: &Sender<AppEvent>, work: &mut WorkerState) {
-    match api::fetch_status(client) {
-        Ok(status) => {
-            work.last_status_error = None;
-            if work.last_status.as_ref() != Some(&status) {
-                work.last_status = Some(status.clone());
-                let _ = tx.send(AppEvent::Status(Ok(status)));
-            }
-        }
-        Err(problem) => {
-            let text = problem.text();
-            if work.last_status_error.as_deref() != Some(text.as_str()) {
-                work.last_status_error = Some(text);
-                let _ = tx.send(AppEvent::Status(Err(problem)));
-            }
         }
     }
 }

@@ -161,6 +161,40 @@ fn read_chunked(reader: &mut BufReader<TcpStream>) -> io::Result<Vec<u8>> {
     }
 }
 
+/// Lazily commits a 200 response header on the first streamed body chunk.
+pub(super) struct StreamResponder<'a> {
+    stream: &'a mut TcpStream,
+    started: bool,
+}
+
+impl<'a> StreamResponder<'a> {
+    pub(super) fn new(stream: &'a mut TcpStream) -> Self {
+        Self {
+            stream,
+            started: false,
+        }
+    }
+
+    pub(super) fn started(&self) -> bool {
+        self.started
+    }
+
+    pub(super) fn chunk(&mut self, bytes: &[u8], content_type: &'static str) -> io::Result<()> {
+        if !self.started {
+            write!(
+                self.stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n"
+            )?;
+            self.started = true;
+        }
+        if !bytes.is_empty() {
+            self.stream.write_all(bytes)?;
+            self.stream.flush()?;
+        }
+        Ok(())
+    }
+}
+
 pub(super) fn respond(stream: &mut TcpStream, response: &Response) -> io::Result<()> {
     write!(
         stream,

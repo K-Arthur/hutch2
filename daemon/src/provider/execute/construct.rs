@@ -39,11 +39,14 @@ impl Router {
         credentials: Arc<dyn CredentialStore>,
         policy: Arc<PolicySnapshot>,
     ) -> Self {
+        let scrubber =
+            crate::scrub::SecretScrubber::new(app_data.clone(), Arc::clone(&credentials));
         Self {
             app_data,
             store,
             transport,
             credentials,
+            scrubber,
             context: ContextMemory::new(),
             policy,
             config_cache: ConfigCache::default(),

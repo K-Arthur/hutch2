@@ -10,28 +10,25 @@ use crate::json::Json;
 use super::problem::Problem;
 use super::{ChannelState, http, routes, token};
 
-const ACCEPT_POLL: Duration = Duration::from_millis(25);
-
 pub(crate) fn spawn(state: Arc<ChannelState>, listener: TcpListener) -> thread::JoinHandle<()> {
     thread::spawn(move || serve(state, listener))
 }
 
 fn serve(state: Arc<ChannelState>, listener: TcpListener) {
-    if let Err(error) = listener.set_nonblocking(true) {
-        eprintln!("hutch channel: cannot make the listener non-blocking: {error}");
-        return;
-    }
     while !state.stop.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((stream, _)) => {
+                if state.stop.load(Ordering::SeqCst) {
+                    break;
+                }
+                let _ = stream.set_nodelay(true);
                 let state = Arc::clone(&state);
                 thread::spawn(move || handle(state, stream));
             }
-            Err(error) if error.kind() == ErrorKind::WouldBlock => thread::sleep(ACCEPT_POLL),
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
             Err(error) => {
                 eprintln!("hutch channel: accept failed: {error}");
-                state.stop.store(true, Ordering::SeqCst);
-                state.hub.stop();
+                state.request_stop();
                 break;
             }
         }

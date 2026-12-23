@@ -58,7 +58,6 @@ impl EventType {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SourceKind {
     Acp,
-    ZeroclawLedger,
     Hutch,
     Client,
     Provider,
@@ -68,7 +67,6 @@ impl SourceKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Acp => "acp",
-            Self::ZeroclawLedger => "zeroclaw_ledger",
             Self::Hutch => "hutch",
             Self::Client => "client",
             Self::Provider => "provider",

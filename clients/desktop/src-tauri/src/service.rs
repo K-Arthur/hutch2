@@ -214,6 +214,7 @@ fn attach_client(app: &AppHandle, client: DaemonClient) -> Result<(), String> {
                     *slot = None;
                 }
                 state.connecting.store(false, Ordering::SeqCst);
+                crate::real_chats_cache::invalidate();
                 state.presence_wake.notify();
                 emit_view(app);
                 return Ok(());

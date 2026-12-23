@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
-use crate::models::{ChatView, Message};
+use crate::models::{ChatSummary, ChatView, Message};
 use crate::real_chats::LocalChat;
 use crate::{real_chats, tasks};
 
@@ -292,4 +292,24 @@ pub fn format_utc_date(days_since_epoch: u64) -> String {
     let m = mp + if mp < 10 { 3 } else { -9 };
     let year = y + i64::from(m <= 2);
     format!("{year:04}-{m:02}-{d:02}")
+}
+
+pub fn main_summary(id: &str, name: &str, resident: &str) -> ChatSummary {
+    ChatSummary {
+        id: "main".to_string(),
+        title: name.to_string(),
+        kind: "main".to_string(),
+        assistant_id: id.to_string(),
+        assistant_name: name.to_string(),
+        resident: resident.to_string(),
+        state: "ready".to_string(),
+        group: "pinned".to_string(),
+        updated: String::new(),
+        summary: "Main chat".to_string(),
+        detail: String::new(),
+        cost: String::new(),
+        elapsed: String::new(),
+        href: "#/chat/main".to_string(),
+        origin_channel: String::new(),
+    }
 }

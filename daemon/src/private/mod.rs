@@ -161,7 +161,13 @@ impl PrivateRuns {
         run.next_event += 1;
         run.events
             .push((seq, run::event_record(run_id, seq, message)));
+        state.generation = state.generation.wrapping_add(1);
         drop(state);
+        self.changed.notify_all();
+    }
+
+    /// Wake waiters without a state change, for example on daemon shutdown.
+    pub fn wake(&self) {
         self.changed.notify_all();
     }
 

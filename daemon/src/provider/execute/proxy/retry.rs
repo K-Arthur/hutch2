@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use crate::json::Json;
 use crate::provider::deepseek;
 use crate::provider::request::AttemptError;
@@ -20,6 +22,8 @@ impl Router {
         body: &Json,
         secret: Option<&str>,
         requested_max_tokens: u32,
+        emitted: &Cell<bool>,
+        emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<UpstreamSuccess, AttemptError> {
         let mut retries = 0u32;
         loop {
@@ -31,6 +35,8 @@ impl Router {
                 body,
                 secret,
                 requested_max_tokens,
+                emitted,
+                emit,
             ) {
                 Ok(upstream) => return Ok(upstream),
                 Err(error) => {

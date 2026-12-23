@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::cell::Cell;
 
 use crate::json::Json;
 use crate::provider::deepseek;
@@ -16,6 +16,7 @@ mod prefix;
 mod private;
 mod records;
 mod retry;
+mod stream;
 
 use answer::ParsedProxyRequest;
 use context::ContextBody;
@@ -39,6 +40,7 @@ impl Router {
         bot_id: &str,
         pinned: Option<&PinnedRoute>,
         body: &Json,
+        emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<ProxyResponse, RouterError> {
         let (mut parsed, decision, private) = self.resolve_proxy(run_id, pinned, body, bot_id)?;
         self.context.set_conversation(run_id, conversation_id);
@@ -50,15 +52,14 @@ impl Router {
         let body = &repaired;
         let context =
             self.context_body(run_id, &bot, body, &decision, secret.as_deref(), private)?;
-        let processed =
-            crate::scrub::SecretScrubber::new(&self.app_data, Arc::clone(&self.credentials))
-                .scrub_json(&context.body);
+        let processed = self.scrubber.scrub_json(&context.body);
         self.record_prefix_mutation(run_id, &processed, &decision, &context, private)?;
         parsed = answer::parse_request(&processed, &bot).map_err(RouterError::new)?;
         if private {
             parsed.request.private = true;
         }
         let assembly = prompt::assemble(&parsed.request);
+        let emitted = Cell::new(false);
         self.proxy_attempts(
             run_id,
             bot_id,
@@ -69,6 +70,8 @@ impl Router {
             &assembly,
             secret.as_deref(),
             private,
+            &emitted,
+            emit,
         )
     }
 
@@ -162,6 +165,8 @@ impl Router {
         assembly: &PromptAssembly,
         secret: Option<&str>,
         private: bool,
+        emitted: &Cell<bool>,
+        emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<ProxyResponse, RouterError> {
         for (index, model) in models.iter().enumerate() {
             match self.proxy_attempt_model(
@@ -172,6 +177,8 @@ impl Router {
                 body,
                 secret,
                 parsed.request.max_tokens,
+                emitted,
+                emit,
             ) {
                 Ok(upstream) => {
                     return self.proxy_success(
@@ -180,22 +187,9 @@ impl Router {
                     );
                 }
                 Err(error) => {
-                    let error = redact_error(error, secret);
-                    if self.should_fallback(decision, &error, index, models.len()) {
-                        self.record_fallback(
-                            run_id,
-                            decision,
-                            model,
-                            &models[index + 1].id,
-                            index as u32 + 1,
-                            &error,
-                        )?;
-                        continue;
-                    }
-                    if !private {
-                        self.record_proxy_error(run_id, &error.message)?;
-                    }
-                    return Err(RouterError::new(error.message));
+                    self.handle_attempt_error(
+                        run_id, decision, model, models, index, secret, private, emitted, error,
+                    )?;
                 }
             }
         }
@@ -204,6 +198,44 @@ impl Router {
             self.record_proxy_error(run_id, &message)?;
         }
         Err(RouterError::new(message))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn handle_attempt_error(
+        &self,
+        run_id: &str,
+        decision: &RouteDecision,
+        model: &ModelMetadata,
+        models: &[ModelMetadata],
+        index: usize,
+        secret: Option<&str>,
+        private: bool,
+        emitted: &Cell<bool>,
+        error: crate::provider::request::AttemptError,
+    ) -> Result<(), RouterError> {
+        let error = redact_error(error, secret);
+        if emitted.get() {
+            if !private {
+                let _ = self.record_proxy_error(run_id, &error.message);
+            }
+            return Err(RouterError::new(error.message));
+        }
+        if self.should_fallback(decision, &error, index, models.len()) {
+            return self
+                .record_fallback(
+                    run_id,
+                    decision,
+                    model,
+                    &models[index + 1].id,
+                    index as u32 + 1,
+                    &error,
+                )
+                .map(|_| ());
+        }
+        if !private {
+            self.record_proxy_error(run_id, &error.message)?;
+        }
+        Err(RouterError::new(error.message))
     }
 
     #[allow(clippy::too_many_arguments)]

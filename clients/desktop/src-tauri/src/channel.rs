@@ -56,6 +56,9 @@ pub struct DaemonClient {
     base: String,
     token: String,
     cache: Arc<Mutex<HashMap<String, CachedRead>>>,
+    /// Bumped whenever the shared read cache is invalidated, so derived
+    /// (computed) caches can follow the same freshness rule as raw reads.
+    generation: Arc<AtomicU64>,
 }
 
 impl DaemonClient {
@@ -70,7 +73,16 @@ impl DaemonClient {
             base,
             token: token.into(),
             cache: Arc::new(Mutex::new(HashMap::new())),
+            generation: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    pub fn cache_generation(&self) -> u64 {
+        self.generation.load(Ordering::Relaxed)
+    }
+
+    pub fn base_url(&self) -> &str {
+        &self.base
     }
 
     pub fn status(&self) -> Result<Value, String> {
@@ -111,6 +123,7 @@ impl DaemonClient {
     /// Clears all cached GET responses so the next read sees daemon state
     /// after a write, presence event or idle wakeup.
     pub fn invalidate_cache(&self) {
+        self.generation.fetch_add(1, Ordering::Relaxed);
         if let Ok(mut cache) = self.cache.lock() {
             cache.clear();
         }

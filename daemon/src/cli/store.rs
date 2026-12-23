@@ -1,7 +1,5 @@
-use std::path::{Path, PathBuf};
-
 use hutch_daemon::json::Json;
-use hutch_daemon::store::{Rollup, RunDetail, RunView, Store, replay_s0_4};
+use hutch_daemon::store::{Rollup, RunDetail, RunView, Store};
 use hutch_daemon::supervisor::paths;
 
 use super::options::Options;
@@ -94,77 +92,6 @@ fn print_rollup(rollup: &Rollup) {
     );
 }
 
-pub fn replay(args: &[String]) -> Result<(), String> {
-    let options = Options::parse(args)?;
-    let fixture = options
-        .value("fixture")
-        .ok_or("--fixture is required for replay")?;
-    let temporary = options.value("app-data").is_none();
-    let root = match options.value("app-data") {
-        Some(path) => PathBuf::from(path),
-        None => std::env::temp_dir().join(format!(
-            "hutch-s1-4-replay-{}-{}",
-            std::process::id(),
-            hutch_daemon::time::unix_millis()
-        )),
-    };
-    std::fs::create_dir_all(&root).map_err(|error| format!("create replay directory: {error}"))?;
-    let outcome = replay_into(Path::new(fixture), &paths::transcript_path(&root), &options);
-    if temporary {
-        let _ = std::fs::remove_dir_all(&root);
-    }
-    outcome
-}
-
-fn replay_into(fixture: &Path, store_path: &Path, options: &Options) -> Result<(), String> {
-    let store = Store::open(store_path).map_err(|error| error.to_string())?;
-    let report = replay_s0_4(&store, fixture).map_err(|error| error.to_string())?;
-    if options.flag("json") {
-        println!("{}", report.to_json());
-    } else {
-        println!(
-            "input={} stored={} events={} unmapped={} flagged={}",
-            report.input_records,
-            report.stored_records,
-            report.events,
-            report.unmapped,
-            report.flagged_unmapped
-        );
-        println!(
-            "computed_usd={} expected={} rollup_match={}",
-            pretty(report.computed_usd),
-            pretty(Some(report.expected_computed_usd)),
-            report.rollup_matches
-        );
-        println!(
-            "model_level_usd={} provider_usd={}",
-            pretty(Some(report.model_level_usd)),
-            pretty(Some(report.provider_usd))
-        );
-        for (run_id, total) in &report.run_totals {
-            println!("run {} computed_usd={}", run_id, pretty(*total));
-        }
-        for (scope, values) in [("day", &report.rollup_days), ("bot", &report.rollup_bots)] {
-            for (scope_id, total) in values {
-                println!("{scope} {} spent_usd={}", scope_id, pretty(*total));
-            }
-        }
-        println!(
-            "joins: run_ends={} tool_calls={} approvals={} receipts={}",
-            report.run_ends,
-            report.tool_calls_joined,
-            report.approvals_joined,
-            report.receipts_joined
-        );
-        println!("passed={}", report.passed());
-    }
-    if report.passed() {
-        Ok(())
-    } else {
-        Err("S0.4 replay checks failed".to_string())
-    }
-}
-
 fn open_store(options: &Options) -> Result<Store, String> {
     let app_data = options.app_data()?;
     Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())
@@ -254,13 +181,6 @@ fn print_run_detail(detail: &RunDetail) {
 fn usd(value: Option<f64>) -> String {
     match value {
         Some(value) => format!("${value:.8}"),
-        None => "unknown".to_string(),
-    }
-}
-
-fn pretty(value: Option<f64>) -> String {
-    match value {
-        Some(value) => format!("{value:.12}"),
         None => "unknown".to_string(),
     }
 }

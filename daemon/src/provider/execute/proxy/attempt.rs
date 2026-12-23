@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use crate::json::Json;
 use crate::provider::deepseek::{self, CompletionContext};
 use crate::provider::http::HttpRequest;
@@ -7,6 +9,7 @@ use crate::provider::routing::{RouteDecision, output_ceiling};
 use crate::provider::types::{ModelMetadata, ProviderInfo};
 
 use super::answer;
+use super::stream::StreamForwarder;
 use super::{Router, UpstreamSuccess};
 
 impl Router {
@@ -20,6 +23,8 @@ impl Router {
         body: &Json,
         secret: Option<&str>,
         requested_max_tokens: u32,
+        emitted: &Cell<bool>,
+        emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<UpstreamSuccess, AttemptError> {
         let provider = &decision.provider.provider;
         let model_id = pricing::request_model(&model.id, decision.variant.as_deref());
@@ -41,14 +46,7 @@ impl Router {
             ),
             body: Some(upstream.to_string()),
         };
-        let response = self
-            .transport
-            .send(&request)
-            .map_err(|message| AttemptError {
-                trigger: Some(FallbackTrigger::Outage),
-                billing: false,
-                message,
-            })?;
+        let response = send_upstream(self.transport.as_ref(), &request, stream, emitted, emit)?;
         if !(200..300).contains(&response.status) {
             return Err(request::http_error(response.status, &response.body));
         }
@@ -68,6 +66,34 @@ impl Router {
             body: response.body,
         })
     }
+}
+
+fn send_upstream(
+    transport: &dyn crate::provider::HttpTransport,
+    request: &HttpRequest,
+    stream: bool,
+    emitted: &Cell<bool>,
+    emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
+) -> Result<crate::provider::HttpResponse, AttemptError> {
+    let outage = |message: String| AttemptError {
+        trigger: Some(FallbackTrigger::Outage),
+        billing: false,
+        message,
+    };
+    if !stream {
+        return transport.send(request).map_err(outage);
+    }
+    let mut forwarder = StreamForwarder::new(emit, emitted);
+    let outcome = {
+        let mut on_event = |status: Option<u16>, bytes: &[u8]| {
+            forwarder.on_event(status, bytes);
+        };
+        transport.send_stream(request, &mut on_event)
+    };
+    if let Some(error) = forwarder.take_error() {
+        return Err(AttemptError::other(error));
+    }
+    outcome.map_err(outage)
 }
 
 fn upstream_headers(
