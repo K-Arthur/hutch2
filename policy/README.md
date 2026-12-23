@@ -45,9 +45,10 @@ A missing or malformed policy file fails closed. So does a bot whose
 ## Daemon boundary
 
 `daemon/src/policy/` is the boundary. It loads the files, turns an ACP
-`session/request_permission` payload into a C2 request, records every decision
-as an explicit `unmapped` C3 record from source `hutch:policy`, and parks a
-non-allowed action as an `approval.requested` event. The store assigns the run
+`session/request_permission` payload into a C2 request (structured `rawInput`
+fields first, with the ACP content summary parsed once as a fallback), records
+every decision as an explicit `unmapped` C3 record from source `hutch:policy`,
+and parks a non-allowed action as an `approval.requested` event. The store assigns the run
 sequence; the queue joins decisions by that sequence, never by id. A park waits
 for `Supervisor::decide_approval` or the bounded park TTL, then answers ACP
 allow or reject. The approval queue is projected from the append-only store, so
@@ -68,8 +69,9 @@ hutch-daemon policy queue [--state pending|approved|denied|expired|withdrawn]
   checks.
 - `cargo test -p hutch-daemon --test policy_gate` — park, decision, restart,
   expiry and fail-closed profile behaviour against the real store.
-- `cargo test -p hutch-daemon --test policy_caps` — the S0.4 replay figures as
-  cap inputs, plus unknown-cost parking from a stored unpriced tick.
+- `cargo test -p hutch-daemon --test policy_caps` — per-run, per-day and
+  per-class cap inputs from the store, plus unknown-cost parking from a stored
+  unpriced tick.
 - `python3 policy/evidence/s0_3_policy.py` — the S0.3 scenario with the real
   pinned ZeroClaw binary and the real engine/queue via the CLI. Artifacts land
   under `~/.cache/hutch-spike/s1.5/`.

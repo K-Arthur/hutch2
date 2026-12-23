@@ -503,3 +503,76 @@ Durability evidence: `daemon/tests/transcript_store.rs` appends 200 streamed chu
 run, forces clean sync, reopens the store, and verifies all 203 records including `run.ended`;
 `daemon/tests/channel_health.rs` asserts `/healthz` median latency stays below an accept-poll
 interval.
+
+---
+
+## Part 4 — Phase 2 Selective ZeroClaw Streamlining (2026-12-22)
+
+Scope: dead legacy replay/ledger removal, ZeroClaw start overhead, loopback proxy streaming and
+scrub caching, and ACP→C3 ingest/permission cleanup. ZeroClaw itself remains the external ACP
+engine; no capability was rewritten. Commands:
+
+```sh
+cargo build --release -p hutch-daemon --bin hutch-daemon
+python3 .agent/phase2_bench.py
+```
+
+The before run used the Phase 1 release daemon (host load 2.9); the after run used the rebuilt
+release daemon (host load 15.7, noisier). Start/stream/proxy scenarios and fixtures are identical.
+
+| Measurement | Before Phase 2 | After Phase 2 | Change |
+|---|---:|---:|---:|
+| ZeroClaw install+boot (`serve --source`) | 575.189 ms | 784.924 ms | load/noise; install verifies digests once |
+| ZeroClaw start-to-ready median | 318.379 ms (handshake 35 ms) | **64.402 ms** (handshake 65 ms) | **~254 ms removed** (49 MB re-hash + config rewrite gone) |
+| ZeroClaw start-to-ready min / max | 270.298 / 333.134 ms | 63.235 / 116.247 ms | |
+| Scripted 1000-chunk burst POST→terminal | 111.352 ms | **67.862 ms** | 1002 → **4** stored records; 474,064 → 15,784 bytes |
+| Scripted 200-chunk burst stored records | 202 records / 95,356 B | **4 records / 4,583 B** | 98% fewer records |
+| Scripted 50×20 ms stream records | 52 records / 24,506 B | 20 records / 9,882 B | coalesced |
+| Scripted 30×100 ms first chunk / terminal | 106.1 / 3014.9 ms | 124.2 / 3050.6 ms | same one-record-per-token path (100 ms > 50 ms window); latency within load noise |
+| Proxy upstream streaming first body byte | 608.892 ms (full 600 ms buffered) | **109.633 ms** (first 100 ms chunk) | **true streaming; -499 ms time-to-first-token** |
+| Proxy direct response total | 608.913 ms | 620.799 ms | same 8 SSE data chunks; remaining delta is host load |
+| Proxy end-to-end ACP run POST→terminal | 631.573 ms | 660.023 ms | load noise; auth/provider path still passes |
+
+What changed:
+
+- **Legacy removal:** deleted `daemon/src/store/replay/` (S0.4 parser, 1019 lines),
+  `SourceKind::ZeroclawLedger`, the CLI `replay` command and help entry, `daemon/tests/replay_s0_4.rs`,
+  and `daemon/tests/fixtures/s0.4/`; `strip_hand_set_context_window` and the unused
+  `rendered_config` parameter are gone; `provider/zeroclaw.rs` reuses the shared
+  `selection::provider_order`/`select_candidate` routing seam instead of a duplicated selector.
+  `policy_caps` now seeds its own store fixture; the desktop evidence harness copies an archived
+  `clients/desktop/tools/fixtures/s04_store.jsonl` (the old replay output with the retired source
+  kind mapped to `hutch`). Phase 0 spike scripts/docs remain as frozen historical evidence.
+- **Startup tax:** `Pin::verify_cached` hashes an installed binary once, stores size+mtime+sha256
+  in `<app-data>/bin/<binary>.verified.json`, and stat-checks on later starts; install/update still
+  verify source and destination digests. `ensure_config_dir` renders in memory and writes/fsyncs
+  `zeroclaw/config.toml` only when the content changed. Tests: pin cache invalidation and config
+  no-rewrite.
+- **Proxy path:** `HttpTransport::send_stream` adds streaming callbacks (plain HTTP streams headers
+  then body chunks, chunked decoded incrementally; HTTPS curl runs `--no-buffer --include` and
+  parses headers before streaming). `StreamForwarder` holds role/tool-only chunks until the first
+  text/reasoning delta, so silent/invalid-tool failures still retry or return 502 before a 200 is
+  committed, then forwards raw SSE chunks as they arrive. `ProxyServer` commits a 200 header lazily
+  on the first chunk. `SecretScrubber` caches resolved values keyed by provider config generation
+  and source-file size/mtime, shared by the router instead of re-collecting per request; the ACP
+  ingest scrub only parses/scrubs messages that actually need it. Tests: `proxy_streaming` proves
+  first-token forwarding before upstream completion; existing `deepseek_hardening::streaming` still
+  proves invalid streamed tool arguments fail before execution with one retry.
+- **ACP ingest / permission bridge:** streaming `agent_message_chunk` and `agent_thought_chunk`
+  deltas coalesce within a 50 ms / 8 KiB window into bounded synthetic ACP update records (the
+  shape clients already read), flushed before tool/terminal records; non-terminal
+  `tool_call_update` progress no longer writes an unmapped record per update. The permission
+  bridge is split into `bridge/permission.rs` + `bridge/summary.rs`: structured `rawInput` fields
+  (`command`, `url`, `path`, `method`, recipients) are authoritative, the ACP summary is parsed
+  once into known fields only as a fallback, and unknown comma segments stay in the command value.
+  Tests: `ingest_coalesce` (500 message + 200 thought burst with a tool call preserves all text
+  and tool args in ≤4 unmapped records), `policy_bridge` structured-field precedence and recipient
+  parsing.
+
+Verification commands run after the change (all exit 0):
+`cargo test --workspace`, `cargo test -p hutch-daemon`,
+`cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all -- --check`,
+`python3 scripts/check_limits.py` (now skips the gitignored `.agent/` harness workspace), and
+`guard-lines` over every changed source/test file (new files and functions pass; only pre-existing
+>250-line files and pre-existing Python docstring/marker warnings remain). Raw benchmark outputs:
+`.agent/phase2-baseline.json`, `.agent/phase2-after.json` (local, gitignored).

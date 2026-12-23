@@ -63,12 +63,15 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   result, never process existence. An exit is a failure only when the intended
   state was running; a requested stop is always clean.
 - `src/main.rs` — the `hutch-daemon` CLI: `install`, `probe`, `update`,
-  `serve`, `runs`, `run`, `rollups`, `replay`, `policy`, `proposals`,
+  `serve`, `runs`, `run`, `rollups`, `policy`, `proposals`,
   `provider`, `bot`, `setup`, `memory`, `handoff`, `channel`, `skills`, `mcp`,
   `websearch`, `status`, `logs`, `version` (see `hutch-daemon help`).
 - Pin: `src/supervisor/pin.rs` (ZeroClaw 0.9.0, commit `6c78ba5…`, 49,444,960
   bytes, SHA-256 `665ea13…`). The active and previous pins are recorded in
-  `<app-data>/installed.json`; binaries live in `<app-data>/bin/`.
+  `<app-data>/installed.json`; binaries live in `<app-data>/bin/`. The digest
+  is verified on install/update and cached by size+mtime; starts stat-check the
+  cache and re-hash only when it is stale. The rendered ZeroClaw config is
+  rewritten only when its content changes.
 - Logs: `<app-data>/logs/zeroclaw.log`, exposed through the supervisor and the
   `logs` command. See "Build, run and configuration" above for app-data
   defaults and overrides.
@@ -80,10 +83,11 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
 
 - `src/store/` — the append-only C3 store. One JSON record per line at
   `<app-data>/transcript/events.jsonl`; `store_seq` is assigned by the store and
-  fsynced with each append, and the file is never rewritten. Every C3 event type
-  is validated against the frozen schema; a record that cannot be mapped is
-  stored as an explicit `unmapped` record with its full source entry, never
-  dropped.
+  fsynced on run boundaries/coalesced intervals, and the file is never
+  rewritten. Every C3 event type is validated against the frozen schema; a
+  record that cannot be mapped is stored as an explicit `unmapped` record with
+  its full source entry, never dropped. ACP streaming deltas are coalesced into
+  bounded synthetic updates instead of one record per token.
 - `src/store/read.rs` and `src/store/join.rs` — the read projections: run list,
   run detail with events and explicit unmapped entries, the sequence join from
   approvals to tool calls (never by id), and one receipt shape for both a
@@ -98,10 +102,9 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   `source.ref: supervisor:interrupted`, plus an explicit unmapped transition
   record carrying the supervisor's detail, so the read API reports
   `interrupted` from the store.
-- Read surface: `hutch-daemon runs`, `run --run-id`, `rollups` and `replay
-  --fixture daemon/tests/fixtures/s0.4`. The replay copies the S0.4 parsed
-  transcript verbatim (35 records: 16 events, 19 unmapped) and checks the
-  rollup at the serving endpoint: `$0.00015904`.
+- Read surface: `hutch-daemon runs`, `run --run-id` and `rollups`. The legacy
+  S0.4 replay parser and `zeroclaw_ledger` source kind were removed in Phase 2
+  (the desktop evidence harness now seeds its own archived store fixture).
 - No third-party dependency. The store uses the existing `src/json` parser and
   writer.
 
