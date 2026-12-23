@@ -20,8 +20,7 @@ impl RecordLog {
         Self::default()
     }
 
-    pub(super) fn push(&mut self, record: &Json) {
-        let record = Arc::new(record.clone());
+    pub(super) fn push_shared(&mut self, record: Arc<Json>) {
         if let Some(run_id) = record.get("run_id").and_then(Json::as_str) {
             self.by_run
                 .entry(run_id.to_string())
@@ -32,14 +31,9 @@ impl RecordLog {
     }
 
     fn push_chunk(&mut self, record: Arc<Json>) {
-        match self.chunks.last() {
+        match self.chunks.last_mut() {
             Some(last) if last.len() < CHUNK_RECORDS => {
-                let mut next = Vec::with_capacity(last.len() + 1);
-                next.extend(last.iter().cloned());
-                next.push(record);
-                if let Some(slot) = self.chunks.last_mut() {
-                    *slot = Arc::new(next);
-                }
+                Arc::make_mut(last).push(record);
             }
             _ => self.chunks.push(Arc::new(vec![record])),
         }
@@ -52,6 +46,14 @@ impl RecordLog {
     pub(super) fn run_snapshot(&self, run_id: &str) -> Vec<Arc<Json>> {
         self.by_run.get(run_id).cloned().unwrap_or_default()
     }
+}
+
+pub(super) fn flatten(chunks: Vec<Arc<Vec<Arc<Json>>>>) -> Vec<Arc<Json>> {
+    let mut records = Vec::new();
+    for chunk in chunks {
+        records.extend(chunk.iter().cloned());
+    }
+    records
 }
 
 pub(super) fn materialize(chunks: Vec<Arc<Vec<Arc<Json>>>>) -> Vec<Json> {
