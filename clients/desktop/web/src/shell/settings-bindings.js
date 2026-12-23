@@ -1,6 +1,7 @@
 import { setTheme } from "./theme.js";
 import { applyAppearance } from "./appearance.js";
 import { openChannelModal, openRuleEditModal } from "./settings-modals.js";
+import { bindSubscriptionEvents } from "./settings-subscriptions-bind.js";
 
 function settingsUi(ctx) {
   const ui = (ctx.state.settingsUi ||= {});
@@ -370,6 +371,7 @@ function bindPhoneEvents(main, ctx) {
 export function bindSettings(main, ctx) {
   if (!main.querySelector("[data-settings-view]")) return;
   bindProviderEvents(main, ctx);
+  bindSubscriptionEvents(main, ctx);
   bindExportEvents(main, ctx);
   bindDeleteEvents(main, ctx);
   bindThemeEvents(main, ctx);

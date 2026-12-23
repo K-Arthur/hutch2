@@ -16,6 +16,7 @@ mod deliverables;
 mod files_view;
 mod frame;
 mod keychain;
+mod keychain_file;
 mod local_models;
 mod models;
 mod onboarding;
@@ -56,8 +57,8 @@ mod status;
 mod tasks;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub struct AppState {
@@ -66,6 +67,9 @@ pub struct AppState {
     pub expect_daemon_state: Option<String>,
     pub channel: Mutex<Option<channel::DaemonClient>>,
     pub service: Mutex<Option<daemon_service::DaemonService>>,
+    pub service_error: Mutex<Option<String>>,
+    pub connect_lock: Mutex<()>,
+    pub connecting: AtomicBool,
     pub run_stream: Mutex<Option<commands_run::RunStream>>,
     pub presence_wake: presence::Wake,
     pub presence_lock: Mutex<()>,
@@ -77,6 +81,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("acp") {
         practice_acp::run();
+    }
+    if args.iter().any(|arg| arg == "--version" || arg == "-V") {
+        println!("hutch-desktop {}", env!("CARGO_PKG_VERSION"));
+        return;
     }
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         print_help();
@@ -113,6 +121,7 @@ fn handle_headless(args: &[String], app_data: &Path) -> bool {
 }
 
 fn build_state(args: &[String], app_data: &Path) -> AppState {
+    keychain::configure(app_data);
     let selftest = arg_value(args, "--selftest");
     AppState {
         app_data: app_data.to_path_buf(),
@@ -120,6 +129,9 @@ fn build_state(args: &[String], app_data: &Path) -> AppState {
         expect_daemon_state: arg_value(args, "--expect-daemon-state"),
         channel: Mutex::new(None),
         service: Mutex::new(None),
+        service_error: Mutex::new(None),
+        connect_lock: Mutex::new(()),
+        connecting: AtomicBool::new(true),
         run_stream: Mutex::new(None),
         presence_wake: presence::Wake::new(),
         presence_lock: Mutex::new(()),
@@ -164,6 +176,7 @@ macro_rules! build_hutch_app {
                 brief::open_brief_source,
                 commands_run::daemon_start,
                 commands_run::daemon_stop,
+                commands_run::daemon_retry,
                 commands_run::create_run,
                 commands_run::cancel_run,
                 commands_run::decide_approval,
@@ -187,6 +200,10 @@ macro_rules! build_hutch_app {
                 commands_settings::settings_save_key,
                 commands_settings::settings_remove_key,
                 commands_settings::settings_test_key,
+                commands_settings::subscription_status,
+                commands_settings::subscription_sign_in,
+                commands_settings::subscription_cancel_sign_in,
+                commands_settings::subscription_sign_out,
                 commands_settings::export_everything,
                 commands_settings::delete_everything,
                 commands_pairing::pairing_list,
@@ -198,6 +215,7 @@ macro_rules! build_hutch_app {
                 onboarding::onboarding_status,
                 onboarding::onboarding_options,
                 onboarding::onboarding_connect_own_key,
+                onboarding::onboarding_connect_plan_key,
                 onboarding::onboarding_connect_local,
                 onboarding::onboarding_local_detect,
                 onboarding::onboarding_local_size,
@@ -274,7 +292,7 @@ fn setup_app(
         let _ = window.hide();
     }
     spawn_status_poll(app.handle().clone());
-    start_channel(app.handle().clone(), app_data.to_path_buf());
+    service::start_channel(app.handle().clone(), app_data.to_path_buf());
     presence::start_monitor(app.handle().clone());
     Ok(())
 }
@@ -287,77 +305,20 @@ fn spawn_status_poll(handle: AppHandle) {
                 let state = handle.state::<AppState>();
                 commands_run::daemon_view(&state)
             };
+            let delay =
+                if view.get("connection").and_then(|value| value.as_str()) == Some("connected") {
+                    std::time::Duration::from_secs(60)
+                } else {
+                    std::time::Duration::from_secs(2)
+                };
             let encoded = serde_json::to_string(&view).unwrap_or_default();
             if last.as_deref() != Some(encoded.as_str()) {
                 let _ = handle.emit("daemon-status", &view);
                 last = Some(encoded);
             }
-            std::thread::sleep(Duration::from_secs(60));
+            std::thread::sleep(delay);
         }
     });
-}
-
-fn start_channel(app: AppHandle, app_data: PathBuf) {
-    std::thread::spawn(move || {
-        if let Ok(url) = std::env::var("HUTCH_DAEMON_URL") {
-            let token = std::env::var("HUTCH_CHANNEL_TOKEN").unwrap_or_default();
-            attach_client(&app, channel::DaemonClient::new(url, token));
-            return;
-        }
-        if std::env::var("HUTCH_NO_DAEMON_SPAWN").is_ok() {
-            return;
-        }
-        if !setup::provider_configured(&app_data) {
-            return;
-        }
-        let options = match service::launch_options(&app_data) {
-            Ok(options) => options,
-            Err(error) => {
-                eprintln!("hutch desktop: {error}");
-                return;
-            }
-        };
-        match daemon_service::DaemonService::start_with(&app_data, options) {
-            Ok(service) => {
-                let client = service.client();
-                {
-                    let state = app.state::<AppState>();
-                    if let Ok(mut slot) = state.service.lock() {
-                        *slot = Some(service);
-                    }
-                }
-                attach_client(&app, client);
-            }
-            Err(error) => eprintln!("hutch desktop: {error}"),
-        }
-    });
-}
-
-fn attach_client(app: &AppHandle, client: channel::DaemonClient) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        match client.status() {
-            Ok(_) => {
-                let view = {
-                    let state = app.state::<AppState>();
-                    if let Ok(mut slot) = state.channel.lock() {
-                        *slot = Some(client);
-                    }
-                    commands_run::daemon_view(&state)
-                };
-                app.state::<AppState>().presence_wake.notify();
-                let _ = app.emit("daemon-status", &view);
-                return;
-            }
-            Err(error) => {
-                if Instant::now() >= deadline {
-                    eprintln!("hutch desktop: the engine service did not answer: {error}");
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        }
-    }
 }
 
 fn arg_value(args: &[String], flag: &str) -> Option<String> {
@@ -370,9 +331,26 @@ fn print_help() {
     println!();
     println!("  hutch-desktop [--app-data PATH]");
     println!("  hutch-desktop --status-json [--app-data PATH]");
-    println!("  hutch-desktop --search-json QUERY");
+    println!("  hutch-desktop --search-json QUERY [--app-data PATH]");
     println!("  hutch-desktop --selftest NAME [--expect-daemon-state STATE] [--app-data PATH]");
+    println!("  hutch-desktop --version | --help");
     println!();
-    println!("Channel: HUTCH_DAEMON_URL + HUTCH_CHANNEL_TOKEN attach to a running service;");
-    println!("         HUTCH_NO_DAEMON_SPAWN=1 keeps the status-file fallback.");
+    println!("Channel: the desktop starts hutch-daemon and attaches on loopback HTTP;");
+    println!("         HUTCH_DAEMON_URL + HUTCH_CHANNEL_TOKEN (or app-data/state/channel-token)");
+    println!("         attach to an already running service instead.");
+    println!();
+    println!("Environment:");
+    println!("  HUTCH_APP_DATA             app-data folder (default XDG_DATA_HOME/hutch)");
+    println!("  HUTCH_DAEMON_URL           attach to an already running daemon URL");
+    println!("  HUTCH_CHANNEL_TOKEN        bearer token for HUTCH_DAEMON_URL");
+    println!("  HUTCH_DAEMON_BIN           path to hutch-daemon");
+    println!("  HUTCH_ZEROCLAW_BIN         path to the pinned ZeroClaw binary");
+    println!("  HUTCH_NO_DAEMON_SPAWN=1    skip spawning the daemon at startup");
+    println!("  HUTCH_CREDENTIAL_STORE=file  store secrets in app-data/secrets/credentials.json");
+    println!("  HUTCH_KEYCHAIN_SERVICE     keychain service name (default hutch)");
+    println!("  HUTCH_DEFAULT_WORKSPACE    default workspace folder");
+    println!("  HUTCH_PROVIDER             provider passed to the spawned daemon");
+    println!("  HUTCH_MODEL                model passed to the spawned daemon");
+    println!("  HUTCH_INITIAL_ROUTE        initial shell route hash");
+    println!("  HUTCH_NO_BROWSER=1         do not open the browser for sign-in");
 }

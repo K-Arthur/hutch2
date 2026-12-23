@@ -2,7 +2,19 @@ import { runView } from "./run-view.js";
 import { setupAttachments } from "./attachment-view.js";
 import { bindComposerInteractions } from "./chat-composer-bind.js";
 
-const ENGINE_DOWN = new Set(["stopped", "crashed", "unreachable"]);
+const ENGINE_DOWN = new Set([
+  "connecting",
+  "disconnected",
+  "error",
+  "stopped",
+  "crashed",
+  "unreachable",
+]);
+
+function daemonDown(daemon) {
+  if (daemon?.connection && daemon.connection !== "connected") return true;
+  return ENGINE_DOWN.has(daemon?.state);
+}
 
 export function bindChat(main, ctx) {
   const composer = main.querySelector("hutch-composer");
@@ -58,7 +70,7 @@ export function bindChat(main, ctx) {
       const slot = main.querySelector("[data-run-slot]");
       if (slot) slot.innerHTML = html;
       if (composer) {
-        const down = ENGINE_DOWN.has(ctx.data.daemon.state);
+        const down = daemonDown(ctx.data.daemon);
         if (down || needsSetup) composer.setAttribute("disabled", "");
         else composer.removeAttribute("disabled");
         if (active) composer.setAttribute("running", "");

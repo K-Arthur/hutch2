@@ -154,12 +154,13 @@ pub fn coding_diff_action(
 }
 
 pub fn models_catalog(client: Option<&DaemonClient>, app_data: &Path) -> Result<Value, String> {
-    let providers = settings_providers::list(app_data)?;
+    let (providers, catalog_error) = settings_providers::list(client, app_data);
     let local = local_models::detect();
     let setup_state = client.and_then(|c| c.get("/v1/setup", TIMEOUT).ok());
     let subscriptions = client.and_then(|c| c.get("/v1/setup/subscriptions", TIMEOUT).ok());
     Ok(json!({
         "providers": providers,
+        "catalog_error": catalog_error,
         "local": local,
         "setup": setup_state,
         "subscriptions": subscriptions,

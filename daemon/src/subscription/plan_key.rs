@@ -130,7 +130,7 @@ pub fn keep(
 ) -> Result<(), SetupError> {
     deps.credentials
         .plan_key_store(&credential_ref(provider), key)
-        .map_err(|error| SetupError::unavailable("keychain_unavailable", error))?;
+        .map_err(crate::setup::storage_error)?;
     let record = Json::object(vec![
         ("provider", Json::string(provider.id)),
         ("method", Json::string("plan_key")),
@@ -161,7 +161,7 @@ pub fn disconnect(
     let removed = deps
         .credentials
         .plan_key_remove(&credential_ref(provider))
-        .map_err(|error| SetupError::unavailable("keychain_unavailable", error))?;
+        .map_err(crate::setup::storage_error)?;
     let record = Json::object(vec![
         ("provider", Json::string(provider.id)),
         ("method", Json::string("plan_key")),

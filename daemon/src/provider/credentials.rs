@@ -8,6 +8,10 @@
 
 mod allowlist;
 mod backend;
+mod file_store;
+mod keychain_tool;
+
+use std::path::{Path, PathBuf};
 
 pub use allowlist::{SecretAction, SecretReply, SecretRequest, allowlist_operations};
 
@@ -184,20 +188,49 @@ fn present_reply(reply: SecretReply, operation: &str) -> Result<bool, String> {
     }
 }
 
-/// The production credential store: the OS keychain and process environment.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct SystemCredentials;
+/// The production credential store: the OS keychain, the permissioned secret
+/// file fallback, and process environment references.
+#[derive(Clone, Debug, Default)]
+pub struct SystemCredentials {
+    app_data: Option<PathBuf>,
+    file_only: bool,
+}
+
+impl SystemCredentials {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Scope the secret-file fallback to a specific app-data directory.
+    pub fn for_app_data(app_data: &Path) -> Self {
+        Self {
+            app_data: Some(app_data.to_path_buf()),
+            file_only: false,
+        }
+    }
+
+    /// Use only the permissioned secret file (no OS keychain).
+    pub fn file_store(app_data: &Path) -> Self {
+        Self {
+            app_data: Some(app_data.to_path_buf()),
+            file_only: true,
+        }
+    }
+}
 
 impl CredentialStore for SystemCredentials {
     fn execute(&self, request: SecretRequest) -> Result<SecretReply, String> {
-        backend::execute(&request)
+        let force_file = self.file_only
+            || std::env::var("HUTCH_CREDENTIAL_STORE")
+                .is_ok_and(|value| value.trim().eq_ignore_ascii_case("file"));
+        backend::execute(&request, self.app_data.as_deref(), force_file)
     }
 }
 
 /// Compatibility wrapper used by setup status; routed through the allowlisted
 /// `provider_key.present` operation, never a direct keychain lookup.
 pub fn keychain_present(reference: &str) -> bool {
-    SystemCredentials
+    SystemCredentials::new()
         .provider_key_present(reference)
         .unwrap_or(false)
 }
@@ -256,5 +289,71 @@ mod tests {
     fn keychain_present_reads_env_without_touching_the_keychain() {
         assert!(keychain_present("env:HOME"));
         assert!(!keychain_present("env:HUTCH_MISSING_SETUP_CREDENTIAL"));
+    }
+
+    #[test]
+    fn file_store_round_trips_through_the_allowlisted_seam() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "hutch-system-credentials-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("scratch");
+        let credentials = SystemCredentials::file_store(&dir);
+        let reference = format!("keychain:{}/file-test", allowlist_service());
+        assert!(
+            !credentials
+                .provider_key_present(&reference)
+                .expect("present")
+        );
+        credentials
+            .provider_key_store(&reference, "file-secret")
+            .expect("store");
+        assert!(
+            credentials
+                .provider_key_present(&reference)
+                .expect("present")
+        );
+        assert_eq!(
+            credentials
+                .provider_key_resolve(&reference)
+                .expect("resolve"),
+            "file-secret"
+        );
+        assert!(credentials.provider_key_remove(&reference).expect("remove"));
+        assert!(
+            !credentials
+                .provider_key_present(&reference)
+                .expect("present")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn file_store_present_surfaces_corruption_instead_of_absent() {
+        let nanosecond_dir = std::env::temp_dir().join(format!(
+            "hutch-system-credentials-corrupt-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(nanosecond_dir.join("secrets")).expect("dir");
+        std::fs::write(
+            nanosecond_dir.join("secrets/credentials.json"),
+            "{not-json secret-value",
+        )
+        .expect("write");
+        let credentials = SystemCredentials::file_store(&nanosecond_dir);
+        let reference = format!("keychain:{}/file-present", allowlist_service());
+        let error = credentials
+            .provider_key_present(&reference)
+            .expect_err("corrupt file must not look absent");
+        assert!(!error.contains("secret-value"), "{error}");
+        let _ = std::fs::remove_dir_all(&nanosecond_dir);
+    }
+
+    fn allowlist_service() -> String {
+        "hutch".to_string()
     }
 }

@@ -19,6 +19,7 @@ mod routes;
 mod run;
 mod server;
 mod setup;
+mod setup_keys;
 mod skills;
 mod spend;
 mod sse;

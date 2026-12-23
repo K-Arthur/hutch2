@@ -103,17 +103,18 @@ pub fn get_assistant(assistant_id: String, state: State<'_, AppState>) -> Result
 
 #[tauri::command(async)]
 pub fn list_activity(state: State<'_, AppState>) -> Result<Value, String> {
-    let client = daemon_client(&state);
-    Ok(real_activity::list_activity(
-        client.as_ref(),
-        &state.app_data,
-    ))
+    let client = daemon_client(&state).ok_or_else(|| {
+        "The Hutch daemon service is not connected. Choose Retry to start it.".to_string()
+    })?;
+    Ok(real_activity::list_activity(Some(&client), &state.app_data))
 }
 
 #[tauri::command(async)]
 pub fn list_feed(state: State<'_, AppState>) -> Result<Value, String> {
-    let client = daemon_client(&state);
-    Ok(real_feed::feed_view(client.as_ref(), &state.app_data))
+    let client = daemon_client(&state).ok_or_else(|| {
+        "The Hutch daemon service is not connected. Choose Retry to start it.".to_string()
+    })?;
+    Ok(real_feed::feed_view(Some(&client), &state.app_data))
 }
 
 #[tauri::command(async)]
@@ -197,11 +198,10 @@ pub fn get_memory(memory_id: String, state: State<'_, AppState>) -> Result<Value
 
 #[tauri::command(async)]
 pub fn list_routines(state: State<'_, AppState>) -> Result<Value, String> {
-    let client = daemon_client(&state);
-    Ok(real_routines::list_routines(
-        client.as_ref(),
-        &state.app_data,
-    ))
+    let client = daemon_client(&state).ok_or_else(|| {
+        "The Hutch daemon service is not connected. Choose Retry to start it.".to_string()
+    })?;
+    Ok(real_routines::list_routines(Some(&client), &state.app_data))
 }
 
 #[tauri::command(async)]

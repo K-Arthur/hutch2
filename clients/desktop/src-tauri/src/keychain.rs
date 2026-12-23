@@ -1,4 +1,26 @@
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+
+use crate::keychain_file;
+
+static ROOT: OnceLock<PathBuf> = OnceLock::new();
+
+/// Scope the permissioned secret-file fallback to the app-data the shell uses.
+pub fn configure(app_data: &Path) {
+    let _ = ROOT.set(app_data.to_path_buf());
+}
+
+fn root() -> PathBuf {
+    ROOT.get()
+        .cloned()
+        .unwrap_or_else(crate::paths::app_data_dir)
+}
+
+fn force_file() -> bool {
+    std::env::var("HUTCH_CREDENTIAL_STORE")
+        .is_ok_and(|value| value.trim().eq_ignore_ascii_case("file"))
+}
 
 pub fn service() -> String {
     std::env::var("HUTCH_KEYCHAIN_SERVICE")
@@ -16,9 +38,73 @@ pub fn exists(reference: &str) -> bool {
         Ok(parsed) => parsed,
         Err(_) => return false,
     };
-    if !cfg!(target_os = "linux") {
-        return false;
+    if !force_file() && cfg!(target_os = "linux") && secret_tool_exists(&parsed) {
+        return true;
     }
+    keychain_file::exists(&root(), &parsed.slot()).unwrap_or(false)
+}
+
+pub fn remove(reference: &str) -> Result<bool, String> {
+    let parsed = parse(reference)?;
+    let mut removed = false;
+    let mut errors = Vec::new();
+    if !force_file() && cfg!(target_os = "linux") {
+        match secret_tool_clear(&parsed) {
+            Ok(result) => removed |= result,
+            Err(error) => errors.push(error),
+        }
+    }
+    match keychain_file::remove(&root(), &parsed.slot()) {
+        Ok(result) => removed |= result,
+        Err(error) => errors.push(error),
+    }
+    if errors.is_empty() {
+        Ok(removed)
+    } else {
+        Err(errors.join("; "))
+    }
+}
+
+pub fn store_secret(reference: &str, label: &str, secret: &str) -> Result<(), String> {
+    let parsed = parse(reference)?;
+    let secret = secret.trim();
+    if secret.is_empty() {
+        return Err("The credential must not be empty.".to_string());
+    }
+    if force_file() {
+        return keychain_file::store(&root(), &parsed.slot(), secret);
+    }
+    if cfg!(target_os = "linux") {
+        match secret_tool_store(&parsed, label, secret) {
+            Ok(()) => {
+                if let Err(error) = keychain_file::remove(&root(), &parsed.slot()) {
+                    crate::frame::log(&format!(
+                        "keychain_file stale_secret_cleanup_error={}",
+                        error.replace('\n', " ")
+                    ));
+                }
+                return Ok(());
+            }
+            Err(keychain_error) => {
+                return keychain_file::store(&root(), &parsed.slot(), secret)
+                    .map_err(|file_error| format!("{keychain_error}; {file_error}"));
+            }
+        }
+    }
+    keychain_file::store(&root(), &parsed.slot(), secret)
+}
+
+fn secret_tool_exists(parsed: &Reference) -> bool {
+    lookup_command(parsed)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
+fn lookup_command(parsed: &Reference) -> Command {
     let mut command = Command::new("secret-tool");
     command.args([
         "lookup",
@@ -31,25 +117,9 @@ pub fn exists(reference: &str) -> bool {
         command.args(["bot", bot]);
     }
     command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|status| status.success())
-        .unwrap_or(false)
 }
 
-pub fn remove(reference: &str) -> Result<bool, String> {
-    let parsed = parse(reference)?;
-    if !cfg!(target_os = "linux") {
-        return Err(
-            "S1.7 reads provider keys from the Linux Secret Service; the macOS and Windows credential managers are not wired yet."
-                .to_string(),
-        );
-    }
-    if !exists(reference) {
-        return Ok(false);
-    }
+fn secret_tool_clear(parsed: &Reference) -> Result<bool, String> {
     let mut command = Command::new("secret-tool");
     command.args([
         "clear",
@@ -69,23 +139,13 @@ pub fn remove(reference: &str) -> Result<bool, String> {
     }
     let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
     Err(if detail.is_empty() {
-        format!("the OS keychain could not remove {reference}")
+        "the OS keychain could not remove the credential".to_string()
     } else {
-        format!("the OS keychain could not remove {reference}: {detail}")
+        format!("the OS keychain could not remove the credential: {detail}")
     })
 }
 
-pub fn store_secret(reference: &str, label: &str, secret: &str) -> Result<(), String> {
-    let parsed = parse(reference)?;
-    let secret = secret.trim();
-    if secret.is_empty() {
-        return Err("The credential must not be empty.".to_string());
-    }
-    if !cfg!(target_os = "linux") {
-        return Err(
-            "Storing channel credentials uses the Linux Secret Service in this build.".to_string(),
-        );
-    }
+fn secret_tool_store(parsed: &Reference, label: &str, secret: &str) -> Result<(), String> {
     let mut command = Command::new("secret-tool");
     command.args([
         "store",
@@ -119,9 +179,9 @@ pub fn store_secret(reference: &str, label: &str, secret: &str) -> Result<(), St
     }
     let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
     Err(if detail.is_empty() {
-        format!("the OS keychain could not store {reference}")
+        "the OS keychain could not store the credential".to_string()
     } else {
-        format!("the OS keychain could not store {reference}: {detail}")
+        format!("the OS keychain could not store the credential: {detail}")
     })
 }
 
@@ -130,6 +190,15 @@ struct Reference {
     service: String,
     provider: String,
     bot: Option<String>,
+}
+
+impl Reference {
+    fn slot(&self) -> String {
+        match self.bot.as_deref() {
+            Some(bot) => format!("{}/{}/{}", self.service, self.provider, bot),
+            None => format!("{}/{}", self.service, self.provider),
+        }
+    }
 }
 
 fn parse(reference: &str) -> Result<Reference, String> {

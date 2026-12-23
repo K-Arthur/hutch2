@@ -1,6 +1,6 @@
 use hutch_daemon::json::Json;
 
-use crate::harness::Harness;
+use crate::harness::{Harness, TOKEN};
 
 #[test]
 fn fresh_app_data_reports_an_honest_empty_setup() {
@@ -33,4 +33,31 @@ fn fresh_app_data_reports_an_honest_empty_setup() {
     assert_eq!(bot.get("configured").and_then(Json::as_bool), Some(false));
     let engine = view.get("engine").expect("engine");
     assert_eq!(engine.get("state").and_then(Json::as_str), Some("running"));
+}
+
+#[test]
+fn setup_options_are_served_over_the_live_channel() {
+    let harness = Harness::new("setup-options-route");
+    let (status, _) = harness.call("GET", "/v1/setup/options", None, "");
+    assert_eq!(status, 401);
+    let view = harness.get("/v1/setup/options");
+    let hosted = view
+        .get("hosted")
+        .and_then(Json::as_array)
+        .expect("hosted list");
+    assert!(
+        hosted
+            .iter()
+            .any(|item| { item.get("id").and_then(Json::as_str) == Some("openrouter") })
+    );
+    let plans = view
+        .get("subscriptions")
+        .and_then(Json::as_array)
+        .expect("subscriptions");
+    assert!(plans.iter().any(|item| {
+        item.get("id").and_then(Json::as_str) == Some("chatgpt")
+            && item.get("method").and_then(Json::as_str) == Some("oauth")
+    }));
+    let (status, _) = harness.call("POST", "/v1/setup/options", Some(TOKEN), "{}");
+    assert_eq!(status, 405);
 }

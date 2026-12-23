@@ -5,6 +5,8 @@ use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Duration;
 
+use crate::json::Json;
+
 use super::problem::Problem;
 use super::{ChannelState, http, routes, token};
 
@@ -28,6 +30,8 @@ fn serve(state: Arc<ChannelState>, listener: TcpListener) {
             Err(error) if error.kind() == ErrorKind::WouldBlock => thread::sleep(ACCEPT_POLL),
             Err(error) => {
                 eprintln!("hutch channel: accept failed: {error}");
+                state.stop.store(true, Ordering::SeqCst);
+                state.hub.stop();
                 break;
             }
         }
@@ -56,6 +60,18 @@ fn handle(state: Arc<ChannelState>, mut stream: std::net::TcpStream) {
             return;
         }
     };
+    if request.method == "GET" && request.path == "/healthz" {
+        respond_json(
+            &mut stream,
+            200,
+            &Json::object(vec![
+                ("status", Json::string("ok")),
+                ("service", Json::string("hutch-daemon")),
+                ("version", Json::string(env!("CARGO_PKG_VERSION"))),
+            ]),
+        );
+        return;
+    }
     if !authorized(&state, &request) {
         respond(
             &mut stream,
@@ -84,5 +100,11 @@ fn authorized(state: &ChannelState, request: &http::Request) -> bool {
 }
 
 fn respond(stream: &mut std::net::TcpStream, status: u16, problem: Problem) {
-    let _ = http::respond_json(stream, status, &problem.to_json());
+    respond_json(stream, status, &problem.to_json());
+}
+
+fn respond_json(stream: &mut std::net::TcpStream, status: u16, value: &Json) {
+    if let Err(error) = http::respond_json(stream, status, value) {
+        eprintln!("hutch channel: cannot write the response: {error}");
+    }
 }

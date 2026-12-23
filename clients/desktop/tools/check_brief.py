@@ -306,14 +306,14 @@ def empty_case(source: Path) -> dict:
 def down_cases() -> dict:
     output = {}
     stopped_dir = fresh_dir("hutch-brief-stopped")
-    stopped = ui_selftest(stopped_dir, "brief-daemon-down", expect="stopped", timeout=90)
-    check(stopped.get("passed") is True, f"the stopped-daemon selftest passed: {stopped}")
-    output["stopped"] = {"steps": stopped.get("steps"), "details": stopped.get("details")}
-    unreachable_dir = fresh_dir("hutch-brief-unreachable")
-    write_state(unreachable_dir, {"intended": "running", "daemon": "ready", "pid": 999999, "failure": None})
-    unreachable = ui_selftest(unreachable_dir, "brief-daemon-down", expect="unreachable", timeout=90)
-    check(unreachable.get("passed") is True, f"the unreachable-daemon selftest passed: {unreachable}")
-    output["unreachable"] = {"steps": unreachable.get("steps"), "details": unreachable.get("details")}
+    stopped = ui_selftest(stopped_dir, "brief-daemon-down", expect="disconnected", timeout=90)
+    check(stopped.get("passed") is True, f"the disconnected-daemon selftest passed: {stopped}")
+    output["disconnected"] = {"steps": stopped.get("steps"), "details": stopped.get("details")}
+    stale_dir = fresh_dir("hutch-brief-stale")
+    write_state(stale_dir, {"intended": "running", "daemon": "ready", "pid": 999999, "failure": None})
+    stale = ui_selftest(stale_dir, "brief-daemon-down", expect="disconnected", timeout=90)
+    check(stale.get("passed") is True, f"the stale-status selftest passed: {stale}")
+    output["stale_status_file"] = {"steps": stale.get("steps"), "details": stale.get("details")}
     return output
 
 

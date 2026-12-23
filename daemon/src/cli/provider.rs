@@ -59,7 +59,12 @@ fn fetch(args: &[String]) -> Result<(), String> {
         models,
         sort: options.value("sort").map(str::to_string),
     };
-    let record = fetch_provider(&app_data, fetch, &SystemHttp, &SystemCredentials)?;
+    let record = fetch_provider(
+        &app_data,
+        fetch,
+        &SystemHttp,
+        &SystemCredentials::for_app_data(&app_data),
+    )?;
     if options.flag("json") {
         println!("{}", provider_record_to_json(&record));
     } else {
@@ -337,11 +342,12 @@ fn build_router(options: &Options) -> Result<Router, String> {
     let store = Arc::new(
         Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())?,
     );
+    let credentials = Arc::new(SystemCredentials::for_app_data(&app_data));
     Ok(Router::new(
         app_data,
         store,
         Arc::new(SystemHttp),
-        Arc::new(SystemCredentials),
+        credentials,
     ))
 }
 
@@ -378,7 +384,7 @@ fn provision(args: &[String]) -> Result<(), String> {
         management_ref,
         hutch_cap,
         &SystemHttp,
-        &SystemCredentials,
+        &SystemCredentials::for_app_data(&app_data),
     )?;
     println!("{}", provider::bot_key_json(&key));
     Ok(())

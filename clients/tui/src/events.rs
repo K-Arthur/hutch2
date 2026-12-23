@@ -65,6 +65,12 @@ pub enum WorkerCommand {
         provider: String,
         key: String,
     },
+    CheckProviderKey {
+        provider: String,
+    },
+    RemoveProviderKey {
+        provider: String,
+    },
     ProbeLocalModel {
         provider: String,
     },
@@ -157,6 +163,14 @@ pub enum AppEvent {
     BotCreated(Result<BotView, Problem>),
     Setup(Result<SetupView, Problem>),
     ProviderConnected(Result<ConnectResult, Problem>),
+    ProviderKeyChecked {
+        provider: String,
+        result: Result<Value, Problem>,
+    },
+    ProviderKeyRemoved {
+        provider: String,
+        result: Result<Value, Problem>,
+    },
     LocalProbed(Result<ConnectResult, Problem>),
     LocalConnected(Result<ConnectResult, Problem>),
     WorkspaceSet(Result<WorkspaceResult, Problem>),

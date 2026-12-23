@@ -7,8 +7,13 @@ import { todaySummary } from "./spend-model.js";
 import { detectMac, effectiveBindings, formatCombo } from "./shortcuts.js";
 
 function engineControl(daemon) {
-  if (daemon?.channel === false) {
-    return `<button class="menu-item" type="button" disabled>Engine service unreachable</button>`;
+  const connection =
+    daemon?.connection || (daemon?.channel === false ? "disconnected" : "connected");
+  if (connection === "connecting") {
+    return `<button class="menu-item" type="button" disabled>Connecting to daemon…</button>`;
+  }
+  if (connection !== "connected") {
+    return `<button class="menu-item" type="button" data-action="daemon-retry">Retry daemon connection</button>`;
   }
   const state = daemon?.state || "stopped";
   if (["running", "starting", "restarting", "stopping"].includes(state)) {

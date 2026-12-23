@@ -157,7 +157,7 @@ pub fn system_http() -> Arc<dyn HttpTransport> {
 }
 
 pub fn system_credentials() -> Arc<dyn CredentialStore> {
-    Arc::new(SystemCredentials)
+    Arc::new(SystemCredentials::new())
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

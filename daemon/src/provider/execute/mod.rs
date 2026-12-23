@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::json::Json;
 use crate::policy::config::PolicyFiles;
 use crate::policy::snapshot::PolicySnapshot;
 use crate::store::{EventType, RecordDraft, Source, Store};
@@ -25,6 +26,7 @@ mod checker;
 mod checker_support;
 mod construct;
 mod direct;
+mod models;
 mod proxy;
 mod record;
 pub use checker::{IntentCheckCall, IntentCheckOutcome, IntentCheckVote, IntentVote};
@@ -68,6 +70,12 @@ pub struct Router {
 }
 
 impl Router {
+    /// The OpenAI-compatible model list for the proxy's `/v1/models` route.
+    pub fn models_json(&self) -> Result<Json, RouterError> {
+        let config = self.load()?;
+        Ok(models::list(&config))
+    }
+
     pub fn route(&self, request: &RunRequest) -> Result<RouteDecision, RouterError> {
         let config = self.load()?;
         let policy = self.policy.files();
@@ -103,28 +111,44 @@ impl Router {
         let run_id = self.mint_run_id();
         let occurred_at = now_rfc3339();
         self.start_run(&run_id, &decision, &request, &occurred_at)?;
-        let secret = self.secret_for(&decision.provider, &request.bot_id)?;
-        let models = attempt_models(&decision);
+        let secret = match self.secret_for(&decision.provider, &request.bot_id) {
+            Ok(secret) => secret,
+            Err(error) => {
+                self.fail_run(&run_id, &error.message)?;
+                return Err(error);
+            }
+        };
+        self.run_provider_attempts(&run_id, &decision, &request, secret.as_deref())
+    }
+
+    fn run_provider_attempts(
+        &self,
+        run_id: &str,
+        decision: &RouteDecision,
+        request: &RunRequest,
+        secret: Option<&str>,
+    ) -> Result<RunOutcome, RouterError> {
+        let models = attempt_models(decision);
         let mut last_error = None;
         for (index, model) in models.iter().enumerate() {
             let outcome = self.attempt_with_silent_retries(
-                &run_id,
-                &decision,
+                run_id,
+                decision,
                 model,
-                &request,
-                secret.as_deref(),
+                request,
+                secret,
                 index as u32,
             );
             match outcome {
                 Ok(outcome) => return Ok(outcome),
                 Err(error) => {
                     last_error = Some((error.clone(), model.id.clone(), index));
-                    if !self.should_fallback(&decision, &error, index, models.len()) {
+                    if !self.should_fallback(decision, &error, index, models.len()) {
                         break;
                     }
                     self.record_fallback(
-                        &run_id,
-                        &decision,
+                        run_id,
+                        decision,
                         model,
                         &models[index + 1].id,
                         index as u32 + 1,
@@ -136,7 +160,7 @@ impl Router {
         let message = last_error
             .map(|(error, _, _)| error.message)
             .unwrap_or_else(|| "provider router produced no attempts".to_string());
-        self.fail_run(&run_id, &message)?;
+        self.fail_run(run_id, &message)?;
         Err(RouterError::new(message))
     }
 
@@ -236,15 +260,23 @@ impl Router {
         provider: &ProviderRecord,
         bot_id: &str,
     ) -> Result<Option<String>, RouterError> {
-        if let Some(key) = provider.bot_key(bot_id) {
-            return self
+        let key_ref = provider.bot_key(bot_id).map(|key| key.key_ref.as_str());
+        let result = match provider.bot_key(bot_id) {
+            Some(key) => self
                 .credentials
                 .provider_key_resolve(&key.key_ref)
-                .map(Some)
-                .map_err(RouterError::new);
+                .map(Some),
+            None => metadata::resolve_secret(&provider.provider, self.credentials.as_ref()),
+        };
+        match result {
+            Ok(secret) => Ok(secret),
+            Err(error) => Err(RouterError::new(auth_error(
+                &provider.provider.id,
+                bot_id,
+                key_ref,
+                &error,
+            ))),
         }
-        metadata::resolve_secret(&provider.provider, self.credentials.as_ref())
-            .map_err(RouterError::new)
     }
 
     fn resolve_pricing(
@@ -296,6 +328,15 @@ impl Router {
         .flatten();
         pricing.with_cache_write(writes, rate)
     }
+}
+
+fn auth_error(provider_id: &str, bot_id: &str, key_ref: Option<&str>, error: &str) -> String {
+    let slot = key_ref
+        .map(|reference| format!(" (slot {reference})"))
+        .unwrap_or_default();
+    format!(
+        "provider_auth_missing: no usable API key for provider {provider_id} (bot {bot_id}){slot}. Store one with `hutch-daemon setup connect-key --provider {provider_id}` or POST /v1/setup/provider/key; detail: {error}"
+    )
 }
 
 pub(super) fn attempt_models(decision: &RouteDecision) -> Vec<ModelMetadata> {

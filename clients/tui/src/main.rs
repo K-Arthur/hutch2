@@ -40,6 +40,9 @@ fn main() {
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = env::args().skip(1).collect();
+    if print_info_flag(&args) {
+        return Ok(());
+    }
     let log = TimingLog::new();
     log.mark("start");
     let (input_tx, rx) = mpsc::channel::<AppEvent>();
@@ -198,6 +201,45 @@ fn prefetch(client: &DaemonClient, app: &mut App) {
         )));
     }
     app.notice = None;
+}
+
+fn print_info_flag(args: &[String]) -> bool {
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        print_help();
+        return true;
+    }
+    if args.iter().any(|arg| arg == "--version" || arg == "-V") {
+        println!("hutch-tui {}", env!("CARGO_PKG_VERSION"));
+        return true;
+    }
+    false
+}
+
+fn print_help() {
+    println!("Hutch terminal client");
+    println!();
+    println!("  hutch-tui [--app-data PATH] [--screen SCREEN]");
+    println!("  hutch-tui --version | --help");
+    println!();
+    println!("Screens: start, first-run, chat, activity, feed, routines, files,");
+    println!("         settings, providers, themes");
+    println!();
+    println!("Channel: the TUI starts hutch-daemon serve --port 0 and attaches on");
+    println!("         loopback HTTP; HUTCH_DAEMON_URL + HUTCH_CHANNEL_TOKEN attach");
+    println!("         to an already running service instead.");
+    println!();
+    println!("Environment:");
+    println!("  HUTCH_APP_DATA             app-data folder (default XDG_DATA_HOME/hutch)");
+    println!("  HUTCH_DAEMON_URL           attach to an already running daemon URL");
+    println!("  HUTCH_CHANNEL_TOKEN        bearer token for HUTCH_DAEMON_URL");
+    println!("  HUTCH_DAEMON_BIN           path to hutch-daemon");
+    println!("  HUTCH_ZEROCLAW_BIN         path to the pinned ZeroClaw binary");
+    println!("  HUTCH_CREDENTIAL_STORE=file  store secrets in app-data/secrets/credentials.json");
+    println!("  HUTCH_KEYCHAIN_SERVICE     keychain service name (default hutch)");
+    println!("  HUTCH_TUI_ASCII=1          use the ASCII glyph fallback");
+    println!("  HUTCH_TUI_NO_MOUSE=1       disable mouse capture");
+    println!("  HUTCH_TUI_REDUCED_MOTION   force reduced motion (1/0)");
+    println!("  HUTCH_TUI_TIMING_LOG=FILE  append frame timing marks");
 }
 
 fn parse_args(args: &[String]) -> (PathBuf, Option<Screen>) {

@@ -5,6 +5,8 @@ node_modules/
 .DS_Store
 *.log
 google-services.json
+__pycache__/
+.agent/
 
 # Native push bridge Gradle output (generated inside the plugin module)
 clients/mobile/src-tauri/plugins/hutch-push/android/build/

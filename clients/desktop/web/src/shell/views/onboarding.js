@@ -181,36 +181,61 @@ function localPath(options, ui) {
   </div>`;
 }
 
-function subscriptionRow(plan) {
-  const runs = plan.can_run_tasks && plan.setup_provider;
-  const prohibited = plan.method === "prohibited";
-  const badge = runs
-    ? `<hutch-badge state="ready" label="Connects with a plan key"></hutch-badge>`
-    : prohibited
-      ? `<hutch-badge state="idle" label="Not allowed"></hutch-badge>`
+function subscriptionBadge(plan) {
+  if (plan.method === "oauth") {
+    return plan.status?.signed_in
+      ? `<hutch-badge state="ready" label="Signed in"></hutch-badge>`
       : `<hutch-badge state="idle" label="Cannot run tasks yet"></hutch-badge>`;
-  const action = runs
-    ? `<hutch-button kind="secondary" data-onboarding-plan="${escapeHtml(plan.setup_provider)}">Use ${escapeHtml(
-        plan.name,
-      )} plan key</hutch-button>`
-    : "";
+  }
+  if (plan.method === "prohibited") {
+    return `<hutch-badge state="idle" label="Not allowed"></hutch-badge>`;
+  }
+  if (plan.status?.signed_in) {
+    return `<hutch-badge state="ready" label="Plan key connected"></hutch-badge>`;
+  }
+  return plan.can_run_tasks && plan.setup_provider
+    ? `<hutch-badge state="ready" label="Connects with a plan key"></hutch-badge>`
+    : `<hutch-badge state="idle" label="Cannot run tasks yet"></hutch-badge>`;
+}
+
+function subscriptionAction(plan, ui) {
+  if (plan.method === "oauth") {
+    if (plan.status?.signed_in) return "";
+    const waiting = ui.pendingSignIn === plan.id;
+    return `<hutch-button kind="secondary" data-onboarding-signin="${escapeHtml(plan.id)}" ${
+      waiting ? "loading disabled" : ""
+    }>${waiting ? "Waiting for sign-in…" : "Sign in with ChatGPT"}</hutch-button>`;
+  }
+  if (!(plan.can_run_tasks && plan.setup_provider)) return "";
+  return `<hutch-button kind="secondary" data-onboarding-plan="${escapeHtml(plan.setup_provider)}">Use ${escapeHtml(
+    plan.name,
+  )} plan key</hutch-button>`;
+}
+
+function subscriptionRow(plan, ui) {
   return `<div class="onboarding-subscription" data-subscription="${escapeHtml(plan.id)}" data-subscription-method="${escapeHtml(
     plan.method,
   )}">
     <div><strong>${escapeHtml(plan.name)}</strong><span class="onboarding-hint">${escapeHtml(plan.plans)}</span><span class="onboarding-hint">${escapeHtml(
       plan.note,
     )}</span></div>
-    ${badge}
-    ${action}
+    ${subscriptionBadge(plan)}
+    ${subscriptionAction(plan, ui)}
   </div>`;
 }
 
-function subscriptionPath(options) {
+function subscriptionPath(options, ui) {
   const plans = options.subscriptions || [];
+  const notice = ui.subscriptionNotice
+    ? `<div class="onboarding-notice" data-onboarding-subscription-notice role="status">${escapeHtml(
+        ui.subscriptionNotice,
+      )}</div>`
+    : "";
   return `<div class="onboarding-path-panel" data-path-panel="subscription">
     <p class="onboarding-copy">Some AI plans can pay for Hutch's work instead of a metered API key. Each plan below says how it connects today. A plan is called connected only after a real test request on it succeeds.</p>
     ${catalogError(options)}
-    ${plans.map(subscriptionRow).join("")}
+    ${notice}
+    ${plans.map((plan) => subscriptionRow(plan, ui)).join("")}
     <div class="onboarding-actions">
       <hutch-button kind="primary" data-onboarding-path="key">Use an API key</hutch-button>
       <hutch-button kind="secondary" data-onboarding-path="local">Use a local model</hutch-button>
@@ -238,7 +263,7 @@ function providerStep(status, options, ui) {
     ${connectedSummary(status)}
     <div class="onboarding-paths" role="tablist" aria-label="Connect paths">${tabs}</div>
     ${path === "key" ? keyPath(options, status, ui) : ""}
-    ${path === "subscription" ? subscriptionPath(options) : ""}
+    ${path === "subscription" ? subscriptionPath(options, ui) : ""}
     ${path === "local" ? localPath(options, ui) : ""}
     ${
       status.connected

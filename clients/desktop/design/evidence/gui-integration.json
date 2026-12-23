@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-22 20:14:59 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401584 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "scope": {
+    "daemon": "real hutch-daemon serve on loopback with bearer token",
+    "engine": "scripted ACP source for the live task; real supervisor, channel and transcript store",
+    "provider_connect": "local Ollama-compatible fixture server; no external network",
+    "sign_in": "real daemon ChatGPT PKCE attempt; browser launch disabled by HUTCH_NO_BROWSER=1",
+    "network_note": "outbound network is unavailable in this environment; a hosted key live-validation was proven by daemon tests and the GUI error path"
+  },
+  "offline": {
+    "disconnected": {
+      "details": {
+        "connection": "disconnected",
+        "state": "disconnected",
+        "word": "Daemon disconnected"
+      },
+      "passed": true,
+      "selftest": "daemon",
+      "steps": [
+        "engine badge shows disconnected (Daemon disconnected)",
+        "daemon state panel rendered and the composer is disabled",
+        "connection banner shows disconnected with Retry"
+      ],
+      "exit_code": 0
+    },
+    "error": {
+      "details": {
+        "connection": "error",
+        "state": "error",
+        "word": "Daemon connection failed"
+      },
+      "passed": true,
+      "selftest": "daemon",
+      "steps": [
+        "engine badge shows error (Daemon connection failed)",
+        "daemon state panel rendered and the composer is disabled",
+        "connection banner shows error with Retry"
+      ],
+      "exit_code": 0
+    },
+    "retry": {
+      "details": {
+        "connection": "connected",
+        "state": "stopped"
+      },
+      "passed": true,
+      "selftest": "retry-connect",
+      "steps": [
+        "disconnected banner shown with Retry",
+        "Retry started the local daemon and transitioned to connected (stopped)"
+      ],
+      "exit_code": 0
+    }
+  },
+  "connected": {
+    "connected": {
+      "connection": "running",
+      "state": "running",
+      "word": "Hutch is running"
+    },
+    "run_id": "run-1797995729117-1",
+    "run_content": "Finished the task.",
+    "subscriptions": {
+      "authorize_host": "auth.openai.com",
+      "cancelled": "cancelled",
+      "pending_seen": true,
+      "signed_in": false
+    },
+    "invalid_key": {
+      "configured": false,
+      "key_present": false,
+      "notice": "Key save failed for openrouter: 400: the provider key contains whitespace or control characters"
+    },
+    "provider_connect": {
+      "local_model": "mock-local:latest",
+      "model": "mock-local:latest",
+      "provider": "ollama",
+      "test_run_id": "run-router-1797995738172-1"
+    },
+    "provider_file": "/tmp/hutch-p3-live-2145033-1797995726959/providers/ollama.json"
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "GUI disconnected state renders offline"
+    },
+    {
+      "passed": true,
+      "message": "disconnected banner and Retry are shown"
+    },
+    {
+      "passed": true,
+      "message": "GUI error state renders for an unreachable daemon URL"
+    },
+    {
+      "passed": true,
+      "message": "error state reports connection=error"
+    },
+    {
+      "passed": true,
+      "message": "Retry connection through the GUI passed: ['disconnected banner shown with Retry', 'Retry started the local daemon and transitioned to connected (stopped)']"
+    },
+    {
+      "passed": true,
+      "message": "Retry reached connected"
+    },
+    {
+      "passed": true,
+      "message": "Retry-spawned daemon was stopped when the shell exited"
+    },
+    {
+      "passed": true,
+      "message": "GUI connected state renders with the live daemon"
+    },
+    {
+      "passed": true,
+      "message": "connected state hides the connection banner"
+    },
+    {
+      "passed": true,
+      "message": "agent task through the GUI passed: ['main chat rendered', 'sent a real run run-1797995729117-1 from the main chat', 'chat list row and linking card created once', 'the run reached completed in the store', 'Activity updates lists the finished run', 'assistant page lists the run', 'all four routes landed: card, chat list, Activity updates, assistant page']"
+    },
+    {
+      "passed": true,
+      "message": "job-chat returned a run id"
+    },
+    {
+      "passed": true,
+      "message": "the GUI run completed in the daemon store"
+    },
+    {
+      "passed": true,
+      "message": "the GUI run returned real output from the daemon"
+    },
+    {
+      "passed": true,
+      "message": "provider login flow through Settings passed: ['ChatGPT sign-in opened a real daemon PKCE attempt and exposed the authorize URL', 'cancelling the sign-in stopped the daemon attempt and showed the result']"
+    },
+    {
+      "passed": true,
+      "message": "the daemon sign-in attempt cancelled"
+    },
+    {
+      "passed": true,
+      "message": "invalid API key surfaced a real error: ['an invalid provider key was rejected by the live daemon through Settings and not persisted']"
+    },
+    {
+      "passed": true,
+      "message": "local provider connect through onboarding passed: ['local model connected through the live daemon and validated: mock-local:latest']"
+    },
+    {
+      "passed": true,
+      "message": "local provider record stores no key"
+    },
+    {
+      "passed": true,
+      "message": "onboarding marker persisted the validated provider"
+    },
+    {
+      "passed": true,
+      "message": "router persisted the connected provider"
+    },
+    {
+      "passed": true,
+      "message": "no daemon or engine process was left running"
+    }
+  ]
+}

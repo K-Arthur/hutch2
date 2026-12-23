@@ -6,6 +6,7 @@ pub mod bot;
 pub mod catalog;
 pub mod options;
 pub mod provider;
+mod provider_keys;
 mod router;
 pub mod state;
 pub mod workspace;
@@ -39,6 +40,17 @@ impl SetupError {
     pub fn unavailable(code: &'static str, message: impl Into<String>) -> Self {
         Self::new(code, 502, message)
     }
+}
+
+/// Explain a credential-storage failure with the headless file-store option.
+pub fn storage_error(error: impl Into<String>) -> SetupError {
+    SetupError::unavailable(
+        "keychain_unavailable",
+        format!(
+            "{}. On a headless Linux host set HUTCH_CREDENTIAL_STORE=file to store keys in a 0600 file under app-data/secrets.",
+            error.into()
+        ),
+    )
 }
 
 pub fn redact(text: &str, secret: &str) -> String {

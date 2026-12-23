@@ -209,7 +209,8 @@ def unavailable_scenario(check) -> dict:
     text = details.get("unavailable_text") or ""
     check("Spend could not be read" in text, f"unavailable heading shown: {text}")
     check(
-        details.get("daemon_state") in ("stopped", "crashed", "unreachable"),
+        details.get("daemon_state")
+        in ("connecting", "disconnected", "error", "stopped", "crashed", "unreachable"),
         f"daemon state shown as down: {details.get('daemon_state')}",
     )
     return {"steps": report.get("steps"), "details": details}

@@ -131,7 +131,7 @@ fn provider_view(app_data: &Path, marker: &Json) -> Result<Json, SetupError> {
         if record.provider.auth.method == AuthMethod::None || local {
             true
         } else {
-            SystemCredentials
+            SystemCredentials::for_app_data(app_data)
                 .provider_key_present(&record.provider.auth.credential_ref)
                 .unwrap_or(false)
         }

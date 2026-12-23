@@ -267,10 +267,13 @@ export async function spendUnavailableTest(api, ctx, steps) {
   assert(!screen.querySelector("[data-spend-group]"), "unavailable spend rendered grouping figures");
   const badge = document.querySelector("[data-engine-badge]");
   assert(
-    badge && ["stopped", "crashed", "unreachable"].includes(badge.dataset.daemonState),
+    badge &&
+      ["connecting", "disconnected", "error", "stopped", "crashed", "unreachable"].includes(
+        badge.dataset.daemonState,
+      ),
     `daemon badge state ${badge?.dataset.daemonState}`,
   );
-  steps.push("daemon stopped showed spend unavailable with no fixture spend figures");
+  steps.push("daemon disconnected showed spend unavailable with no fixture spend figures");
   return { unavailable_text: text, daemon_state: badge.dataset.daemonState, hash: window.location.hash };
 }
 

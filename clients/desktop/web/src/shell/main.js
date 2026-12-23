@@ -15,18 +15,18 @@ import {
   snapshotState,
 } from "./presence.js";
 import { escapeHtml } from "./util.js";
-import { setupBanner } from "./setup-banner.js";
+import { connectionBanner, setupBanner } from "./setup-banner.js";
 import { applyAppearance } from "./appearance.js";
 import { bindGlobalClicks, bindKeyboard } from "./keybindings.js";
 import { chatWith, newChat } from "./new-chat-action.js";
 import { reportSkeletonStage, stageNow } from "./frame-stages.js";
-import { applyDaemonUpdate, applyPresenceUpdate } from "./daemon-dom.js";
+import { applyDaemonUpdate, applyPresenceUpdate, handleDaemonEvent } from "./daemon-dom.js";
 
 const state = {
   info: null,
   chats: [],
   assistants: [],
-  daemon: { state: "stopped", word: "Engine stopped", detail: "" },
+  daemon: { connection: "connecting", state: "connecting", word: "Connecting to daemon", detail: "Starting the local Hutch daemon service…" },
   route: parseHash(),
   priorNav: "",
   folded: false,
@@ -132,7 +132,7 @@ async function renderRoute() {
     }
     const outlet = freshMain();
     if (!outlet) return;
-    outlet.innerHTML = setupBanner(state) + html;
+    outlet.innerHTML = `<div data-connection-slot>${connectionBanner(state.daemon)}</div>${setupBanner(state)}${html}`;
     const isSplit = Boolean(
       outlet.querySelector(".chat-shell-split, .assistants-layout, .settings-layout, .feed-layout, .file-layout, hutch-private-chat"),
     );
@@ -361,7 +361,7 @@ async function boot() {
   watchSystem(() => {
     if (state.route.name === "gallery") renderRoute();
   });
-  api.onDaemon((view) => applyDaemon(view)).catch((error) => showError(error));
+  api.onDaemon((view) => handleDaemonEvent(state, view, renderStats, refreshAll)).catch((error) => showError(error));
   api.onRunRecord((record) => runView.onRecord(record)).catch((error) => showError(error));
   api.onRunState((state) => runView.onState(state)).catch((error) => showError(error));
   api

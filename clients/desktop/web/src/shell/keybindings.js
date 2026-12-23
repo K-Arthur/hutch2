@@ -160,6 +160,14 @@ function handleGlobalAction(action, node, deps) {
     api.daemonStart().then((view) => applyDaemon(view)).catch(showError);
   } else if (action === "engine-stop") {
     api.daemonStop().then((view) => applyDaemon(view)).catch(showError);
+  } else if (action === "daemon-retry") {
+    api
+      .daemonRetry()
+      .then(async (view) => {
+        applyDaemon(view);
+        await refreshAll();
+      })
+      .catch(showError);
   }
 }
 

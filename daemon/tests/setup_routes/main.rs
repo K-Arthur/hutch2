@@ -5,6 +5,7 @@ mod auth;
 mod bot;
 mod harness;
 mod local;
+mod provider_keys;
 mod state_view;
 mod subscriptions;
 mod workspace;

@@ -282,14 +282,14 @@ fn u16_field(value: &Json, key: &str, default: u16) -> Result<u16, String> {
 }
 
 pub fn resolve_credential(reference: &str) -> Result<String, String> {
-    SystemCredentials.channel_credential_resolve(reference)
+    SystemCredentials::new().channel_credential_resolve(reference)
 }
 
 pub fn clear_credential(reference: &str) -> Result<(), String> {
     if reference.starts_with("env:") {
         return Ok(());
     }
-    SystemCredentials
+    SystemCredentials::new()
         .channel_credential_remove(reference)
         .map(|_| ())
 }

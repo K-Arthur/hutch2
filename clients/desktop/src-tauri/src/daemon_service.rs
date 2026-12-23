@@ -92,6 +92,7 @@ fn spawn(
         .arg("--port")
         .arg("0")
         .env("HUTCH_CHANNEL_TOKEN", token)
+        .env("HUTCH_APP_DATA", app_data)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
     if let Some(source) = options.source.as_deref() {
@@ -154,23 +155,44 @@ impl Drop for DaemonService {
 }
 
 pub(crate) fn find_binary() -> PathBuf {
-    if let Some(path) = env::var_os("HUTCH_DAEMON_BIN") {
+    if let Some(path) = env::var_os("HUTCH_DAEMON_BIN")
+        && !path.is_empty()
+    {
         return PathBuf::from(path);
     }
-    if let Ok(executable) = env::current_exe()
-        && let Some(parent) = executable.parent()
-    {
-        let name = if cfg!(windows) {
-            "hutch-daemon.exe"
-        } else {
-            "hutch-daemon"
-        };
-        let sibling = parent.join(name);
-        if sibling.exists() {
-            return sibling;
+    let name = if cfg!(windows) {
+        "hutch-daemon.exe"
+    } else {
+        "hutch-daemon"
+    };
+    find_binary_named(name).unwrap_or_else(|| PathBuf::from(name))
+}
+
+pub(crate) fn find_binary_named(name: &str) -> Option<PathBuf> {
+    let executable = env::current_exe().ok()?;
+    let parent = executable.parent()?;
+    let sibling = parent.join(name);
+    if sibling.is_file() {
+        return Some(sibling);
+    }
+    if let Some(target) = parent.parent() {
+        for profile in ["release", "debug"] {
+            let candidate = target.join(profile).join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
         }
     }
-    PathBuf::from("hutch-daemon")
+    for ancestor in parent.ancestors().take(4) {
+        for profile in ["release", "debug"] {
+            let candidate = ancestor.join("target").join(profile).join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    let local = PathBuf::from(name);
+    local.is_file().then_some(local)
 }
 
 fn local_token() -> String {

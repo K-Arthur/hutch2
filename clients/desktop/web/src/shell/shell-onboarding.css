@@ -17,6 +17,48 @@
   font: var(--font-label-small);
 }
 
+.connection-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin: var(--space-12) var(--shell-pad) 0;
+  padding: var(--space-12) var(--space-14);
+  border: var(--border-width) solid var(--color-warning-line);
+  border-radius: var(--radius-10);
+  background: var(--color-warning-wash);
+  color: var(--color-text-primary);
+  font: var(--font-body-small);
+}
+
+.connection-banner[data-connection="error"] {
+  border-color: var(--color-error);
+  background: var(--color-error-wash);
+}
+
+.connection-banner[data-connection="connecting"] {
+  border-color: var(--color-line);
+  background: var(--color-surface-raised);
+}
+
+.connection-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.connection-main strong {
+  font: var(--font-label-small);
+}
+
+.connection-main p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+  overflow-wrap: anywhere;
+}
+
 .onboarding-view {
   width: min(100%, var(--shell-content-max));
   margin: 0 auto;

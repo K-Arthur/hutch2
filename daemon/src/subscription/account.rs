@@ -222,5 +222,5 @@ fn record_error(error: String) -> SetupError {
 }
 
 fn keychain_error(error: String) -> SetupError {
-    SetupError::unavailable("keychain_unavailable", error)
+    crate::setup::storage_error(error)
 }

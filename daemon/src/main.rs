@@ -90,9 +90,10 @@ Commands:
       run a routed task with request-time cost records, or manage per-bot keys.
   bot <list|show|set> [...]
       Create, edit and list named bots (persona, tools, workspace, schedule).
-  setup <options|state|connect-key> [...]
+  setup <options|state|connect-key|check-key|remove-key> [...]
       First-run setup for a client that runs before the channel: the providers
-      and plans on offer, the setup state, and an API-key connect (key on stdin).
+      and plans on offer, the setup state, an API-key connect (key on stdin),
+      stored-key validation, and key/login removal.
   memory <show|write> [...]
       Show a bot's memory files or record a run's memory write as transcript events.
   handoff --chat FILE --bot ID --task TEXT --item ID [...]

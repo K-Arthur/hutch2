@@ -4,6 +4,7 @@ use std::sync::Arc;
 use crate::json::Json;
 use crate::provider::{SystemCredentials, SystemHttp};
 use crate::setup::{self, catalog};
+use crate::subscription::config::Deps;
 
 use super::problem::Problem;
 use super::routes::{self, respond, respond_problem};
@@ -24,9 +25,19 @@ pub(super) fn route(
             _ => not_allowed(stream),
         });
     }
+    if parts.len() == 3 && parts[2] == "options" {
+        return Some(options_route(request, stream));
+    }
     if parts.len() == 4 && parts[2] == "provider" && parts[3] == "key" {
         return Some(match request.method.as_str() {
             "POST" => connect_key(state, request, stream),
+            "DELETE" => super::setup_keys::disconnect(state, request, stream),
+            _ => not_allowed(stream),
+        });
+    }
+    if parts.len() == 4 && parts[2] == "provider" && parts[3] == "check" {
+        return Some(match request.method.as_str() {
+            "POST" => super::setup_keys::check(state, request, stream),
             _ => not_allowed(stream),
         });
     }
@@ -57,6 +68,16 @@ pub(super) fn route(
         ));
     }
     Some(not_found(stream))
+}
+
+fn options_route(request: &http::Request, stream: &mut TcpStream) -> Result<(), String> {
+    match request.method.as_str() {
+        "GET" => {
+            respond(stream, 200, &setup::options::setup_options());
+            Ok(())
+        }
+        _ => not_allowed(stream),
+    }
 }
 
 fn get_state(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), String> {
@@ -116,14 +137,14 @@ fn connect_key(
             );
         }
     };
-    match setup::provider::connect_hosted(
+    let deps = Deps::system_for(&state.app_data);
+    match setup::provider::connect_setup_provider(
         &state.app_data,
-        store,
+        &deps,
         profile,
         key,
         model,
-        Arc::new(SystemHttp),
-        Arc::new(SystemCredentials),
+        store,
     ) {
         Ok(outcome) => {
             respond(stream, 200, &outcome.to_json());
@@ -177,7 +198,7 @@ fn connect_local(
         api_base,
         model,
         Arc::new(SystemHttp),
-        Arc::new(SystemCredentials),
+        Arc::new(SystemCredentials::for_app_data(&state.app_data)),
     ) {
         Ok(outcome) => {
             respond(stream, 200, &outcome.to_json());

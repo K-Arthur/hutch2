@@ -9,8 +9,38 @@ use support::t3::*;
 use support::t5::*;
 use support::*;
 
+fn assert_provider_key_actions(
+    app: &mut hutch_tui::app::App,
+    rx: &std::sync::mpsc::Receiver<WorkerCommand>,
+) {
+    for (key, needle) in [
+        ('n', "adding or replacing a provider key runs in Setup"),
+        ('t', "checking the stored key for"),
+        ('x', "removing the stored key for"),
+        ('z', "desktop action: ZDR"),
+    ] {
+        press(app, KeyCode::Char(key));
+        assert!(
+            app.notice.as_deref().unwrap_or("").contains(needle),
+            "key {key} notice {:?}",
+            app.notice
+        );
+    }
+    let key_commands = drain(rx);
+    assert!(
+        key_commands
+            .iter()
+            .any(|command| matches!(command, WorkerCommand::CheckProviderKey { .. }))
+    );
+    assert!(
+        key_commands
+            .iter()
+            .any(|command| matches!(command, WorkerCommand::RemoveProviderKey { .. }))
+    );
+}
+
 #[test]
-fn providers_screen_agrees_with_models_loader_and_is_read_only() {
+fn providers_screen_agrees_with_models_loader_and_exposes_key_actions() {
     let (mut app, rx) = wired(t5_app("providers-input"));
     write_provider_fixture(&app.app_data);
     app.providers = Some(provider_keys_fixture());
@@ -43,18 +73,7 @@ fn providers_screen_agrees_with_models_loader_and_is_read_only() {
     }
     press(&mut app, KeyCode::Esc);
     assert_eq!(app.overlay, Overlay::None);
-    for (key, needle) in [
-        ('n', "desktop action: adding"),
-        ('t', "desktop action: testing"),
-        ('z', "desktop action: ZDR"),
-    ] {
-        press(&mut app, KeyCode::Char(key));
-        assert!(
-            app.notice.as_deref().unwrap_or("").contains(needle),
-            "key {key} notice {:?}",
-            app.notice
-        );
-    }
+    assert_provider_key_actions(&mut app, &rx);
     press(&mut app, KeyCode::Char('r'));
     assert!(
         drain(&rx)

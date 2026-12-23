@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::bots::config::MAIN_BOT_ID;
 use crate::channel::{ChannelState, StartRequest, start_run};
 use crate::json::Json;
 use crate::store::Store;
@@ -129,7 +130,7 @@ fn start_or_steer(
         state,
         StartRequest {
             prompt: &prompt,
-            bot_id: "hutch",
+            bot_id: MAIN_BOT_ID,
             origin_channel: Some(&incoming.channel),
             origin_ref: None,
             channel_record: Some(raw),

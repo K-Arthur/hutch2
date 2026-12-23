@@ -34,7 +34,7 @@ pub(super) fn route(
     if entry.method == Method::Prohibited && !(rest.len() == 1 && method == "GET") {
         return fail(stream, prohibited(&entry));
     }
-    let deps = Deps::system();
+    let deps = Deps::system_for(&state.app_data);
     match (rest.get(1).copied(), rest.len(), method) {
         (None, 1, "GET") => answer(stream, describe(state, &deps, &entry)),
         (None, 1, "DELETE") => answer(stream, sign_out(state, &deps, &entry)),
@@ -89,7 +89,7 @@ fn body_of(request: &http::Request) -> Result<Json, SetupError> {
 }
 
 fn list(state: &ChannelState) -> Result<Json, SetupError> {
-    let deps = Deps::system();
+    let deps = Deps::system_for(&state.app_data);
     let items = catalog::entries()
         .iter()
         .map(|entry| {
@@ -177,6 +177,7 @@ fn sign_out(state: &ChannelState, deps: &Deps, entry: &Entry) -> Result<Json, Se
     if entry.method == Method::PlanKey {
         let provider = plan_provider(entry)?;
         let removed = plan_key::disconnect(&state.app_data, deps, &provider)?;
+        setup::provider::clear_connected_marker(&state.app_data, provider.id)?;
         return Ok(Json::object(vec![
             ("signed_out", Json::Bool(removed)),
             ("revoked", Json::Bool(false)),

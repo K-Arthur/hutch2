@@ -75,11 +75,76 @@ async function connectKey(main, ctx, ui) {
   ui.busy = true;
   setBusy(main, true);
   try {
-    const result = await ctx.api.connectOwnKey(provider, key, model);
+    const result = ui.plan
+      ? await ctx.api.connectPlanKey(ui.plan, key)
+      : await ctx.api.connectOwnKey(provider, key, model);
+    ui.plan = null;
     ui.step = 2;
     ui.busy = false;
     ctx.state.info.onboarding = result.status;
     await ctx.refreshRoute();
+  } catch (error) {
+    ui.busy = false;
+    await ctx.refreshRoute();
+    ctx.showError(error);
+  }
+}
+
+function stopSignInPoll(ctx) {
+  const ui = ctx.state.onboardingUi;
+  if (ui?.signInTimer) {
+    window.clearInterval(ui.signInTimer);
+    ui.signInTimer = 0;
+  }
+}
+
+function pollSignIn(ctx, planId) {
+  stopSignInPoll(ctx);
+  const ui = ctx.state.onboardingUi;
+  ui.signInTimer = window.setInterval(async () => {
+    if (!window.location.hash.startsWith("#/onboarding")) {
+      stopSignInPoll(ctx);
+      return;
+    }
+    try {
+      const view = await ctx.api.subscriptionStatus(planId);
+      if (view.status?.signed_in) {
+        stopSignInPoll(ctx);
+        ui.pendingSignIn = null;
+        ui.subscriptionNotice = `Signed in to ${planId}${view.status.email ? ` as ${view.status.email}` : ""}. The daemon stored the login.`;
+        await ctx.refreshRoute();
+        return;
+      }
+      const attempt = view.sign_in;
+      if (attempt && ["failed", "expired", "cancelled"].includes(attempt.status)) {
+        stopSignInPoll(ctx);
+        ui.pendingSignIn = null;
+        ui.subscriptionNotice = `Sign-in ${attempt.status}${attempt.error ? `: ${attempt.error}` : "."}`;
+        await ctx.refreshRoute();
+      }
+    } catch (error) {
+      stopSignInPoll(ctx);
+      ui.pendingSignIn = null;
+      ui.subscriptionNotice = `Sign-in status failed: ${error?.message || String(error)}`;
+      await ctx.refreshRoute();
+    }
+  }, 1500);
+}
+
+async function startSignIn(ctx, ui, planId) {
+  ui.busy = true;
+  ui.subscriptionNotice = "";
+  ctx.state.onboardingUi = ui;
+  try {
+    const attempt = await ctx.api.subscriptionSignIn(planId);
+    ui.pendingSignIn = planId;
+    ui.subscriptionNotice =
+      attempt.browser_opened === false
+        ? `The sign-in page could not open (${attempt.open_error || "no browser"}). Open this page yourself: ${attempt.authorize_url || "no URL returned"}`
+        : `Opened the browser for ${planId} sign-in. Finish signing in there; Hutch is waiting for the loopback callback.`;
+    ui.busy = false;
+    await ctx.refreshRoute();
+    if (attempt.authorize_url && attempt.status === "pending") pollSignIn(ctx, planId);
   } catch (error) {
     ui.busy = false;
     await ctx.refreshRoute();
@@ -174,12 +239,14 @@ export function bindOnboarding(main, ctx) {
   main.querySelector("[data-provider-select]")?.addEventListener("change", async (event) => {
     ui.provider = event.target.value;
     ui.model = providerModel(ctx.data.options, ui.provider);
+    ui.plan = null;
     await ctx.refreshRoute();
   });
   view.addEventListener("click", async (event) => {
     if (ui.busy) return;
     const keys = [
       "onboardingPlan",
+      "onboardingSignin",
       "onboardingPath",
       "onboardingGo",
       "connectKey",
@@ -206,14 +273,20 @@ export function bindOnboarding(main, ctx) {
     if (data.onboardingPlan) {
       ui.path = "key";
       ui.step = 1;
+      ui.plan = data.onboardingPlan;
       ui.provider = data.onboardingPlan;
       ui.model = providerModel(ctx.data.options, ui.provider);
       await ctx.refreshRoute();
       return;
     }
+    if (data.onboardingSignin) {
+      await startSignIn(ctx, ui, data.onboardingSignin);
+      return;
+    }
     if (data.onboardingPath !== undefined) {
       ui.path = data.onboardingPath;
       ui.step = data.onboardingPath === "key" ? 1 : ui.step;
+      if (data.onboardingPath !== "key") ui.plan = null;
       await ctx.refreshRoute();
       return;
     }

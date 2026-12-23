@@ -14,6 +14,12 @@ import {
   settingsTest,
 } from "./selftest-settings.js";
 import { channelsTest } from "./selftest-channels.js";
+import {
+  invalidKeyTest,
+  onboardingLocalConnectTest,
+  retryConnectTest,
+  subscriptionsTest,
+} from "./selftest-connection.js";
 import { tasksTest, deliverableExportTest } from "./selftest-tasks.js";
 import { invokeConcurrencyTest, renderCountsTest, shellAssetsTest } from "./selftest-perf.js";
 import { briefDaemonDownTest, briefNotReadyTest, briefTest } from "./selftest-brief.js";
@@ -193,19 +199,29 @@ async function themeMode(steps) {
 }
 
 async function daemon(mode, steps) {
-  const expected = mode.expect_daemon_state || "stopped";
+  const expected = mode.expect_daemon_state || "disconnected";
   const badge = await waitFor(() => document.querySelector("[data-engine-badge]"));
   await waitFor(() => badge.dataset.daemonState === expected, 10000);
   const word = badge.querySelector("[data-engine-word]")?.textContent || "";
   assert(word.length > 0, "the engine word is empty");
   steps.push(`engine badge shows ${expected} (${word})`);
-  if (["stopped", "crashed", "unreachable"].includes(expected)) {
+  const down = ["connecting", "disconnected", "error", "stopped", "crashed", "unreachable"];
+  if (down.includes(expected)) {
     await waitFor(() => document.querySelector("[data-engine-panel]"), 6000);
     const composer = document.querySelector("hutch-composer");
-    assert(composer?.hasAttribute("disabled"), "the composer is not disabled while the engine is down");
-    steps.push("engine panel rendered and the composer is disabled");
+    assert(composer?.hasAttribute("disabled"), "the composer is not disabled while the daemon is down");
+    steps.push("daemon state panel rendered and the composer is disabled");
+    const connection = document.querySelector("[data-connection-banner]")?.dataset.connection || "";
+    if (expected === "disconnected" || expected === "error") {
+      assert(connection === expected, `connection banner shows ${connection || "nothing"}`);
+      assert(document.querySelector('[data-action="daemon-retry"]'), "no Retry connection control");
+      steps.push(`connection banner shows ${expected} with Retry`);
+    }
+  } else {
+    assert(!document.querySelector("[data-connection-banner]"), "connected state still rendered a connection banner");
+    steps.push("connected state hides the connection banner");
   }
-  return { state: expected, word };
+  return { state: expected, word, connection: expected };
 }
 
 export async function runSelftest(mode, ctx) {
@@ -237,6 +253,10 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "onboarding") details = await onboardingTest(ctx.api, ctx, steps);
     else if (mode.name === "onboarding-skip") details = await onboardingSkipTest(ctx.api, ctx, steps);
     else if (mode.name === "onboarding-local") details = await onboardingLocalTest(ctx.api, ctx, steps);
+    else if (mode.name === "onboarding-local-connect") details = await onboardingLocalConnectTest(ctx.api, ctx, steps);
+    else if (mode.name === "subscriptions") details = await subscriptionsTest(ctx.api, ctx, steps);
+    else if (mode.name === "retry-connect") details = await retryConnectTest(ctx.api, ctx, steps);
+    else if (mode.name === "invalid-key") details = await invalidKeyTest(ctx.api, ctx, steps);
     else if (mode.name === "settings") details = await settingsTest(ctx.api, ctx, steps);
     else if (mode.name === "settings-delete") details = await settingsDeleteTest(ctx.api, ctx, steps);
     else if (mode.name === "settings-clean") details = await settingsCleanTest(ctx.api, ctx, steps);

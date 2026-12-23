@@ -226,21 +226,6 @@ fn load_optional_json(path: &Path) -> Result<Option<Value>, String> {
     }
 }
 
-pub(crate) fn read_optional_text(path: &Path) -> Result<Option<String>, String> {
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(format!("cannot read {}: {error}", path.display())),
-    }
-}
-
-pub(crate) fn restore_text(path: &Path, previous: Option<&str>) -> Result<(), String> {
-    match previous {
-        Some(text) => setup::write_atomic(path, text),
-        None => remove_file_if_present(path),
-    }
-}
-
 pub(crate) fn remove_file_if_present(path: &Path) -> Result<(), String> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
