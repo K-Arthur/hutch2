@@ -56,7 +56,11 @@ pub fn feed_view(client: Option<&DaemonClient>, app_data: &Path) -> Value {
     let bots = real_bots::raw_bots(client, app_data);
     let mut cards = Vec::new();
     collect_brief_cards(client, &state, &mut cards);
-    collect_run_cards(client, &bots, &state, &mut cards);
+    let (runs, runs_error) = match real_chats::try_fetch_runs(client) {
+        Ok(runs) => (runs, Value::Null),
+        Err(error) => (Vec::new(), json!(error)),
+    };
+    collect_run_cards(&runs, &bots, &state, &mut cards);
     let interests = extract_interests(&instructions_raw);
     let summary_line = interests
         .first()
@@ -75,6 +79,7 @@ pub fn feed_view(client: Option<&DaemonClient>, app_data: &Path) -> Value {
         "muted_sources": state.muted_sources,
         "versions": versions,
         "instructions_error": instructions_error,
+        "runs_error": runs_error,
     })
 }
 
@@ -130,13 +135,8 @@ fn collect_brief_cards(client: Option<&DaemonClient>, state: &FeedState, cards: 
     }
 }
 
-fn collect_run_cards(
-    client: Option<&DaemonClient>,
-    bots: &[Value],
-    state: &FeedState,
-    cards: &mut Vec<Value>,
-) {
-    for run in real_chats::fetch_runs(client).into_iter().take(12) {
+fn collect_run_cards(runs: &[Value], bots: &[Value], state: &FeedState, cards: &mut Vec<Value>) {
+    for run in runs.iter().take(12) {
         if real_chats::is_private_run(&run) {
             continue;
         }
