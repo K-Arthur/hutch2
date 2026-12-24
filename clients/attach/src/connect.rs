@@ -3,7 +3,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::lease::Lease;
-use crate::record::{candidate, read_record};
+use crate::record::{Candidate, candidate, read_record};
+use crate::role::Role;
 use crate::spawn::{SpawnError, Spawned};
 
 const RETRY: Duration = Duration::from_millis(200);
@@ -20,6 +21,16 @@ pub enum Connection {
     },
     /// A daemon this client started.
     Started(Spawned),
+}
+
+impl Connection {
+    /// The daemon's port and token, and what this client may do to it on the way out.
+    pub fn into_parts(self) -> (u16, String, Role) {
+        match self {
+            Self::Attached { port, token, lease } => (port, token, Role::Leased(lease)),
+            Self::Started(spawned) => (spawned.port, spawned.token, Role::Owner(spawned.child)),
+        }
+    }
 }
 
 /// Get a daemon for `app_data`: attach to one that is serving, or start one.
@@ -48,9 +59,11 @@ pub fn connect(
                     app_data.display()
                 )
             })?;
-            // It may have stopped between the first question and the lease; the
-            // lease is what keeps it from now on.
-            if probe(found.port, &found.token) {
+            // It may have stopped between the first question and the lease, or be
+            // being stopped: its starter withdraws the record before it looks for
+            // leases, so a record that is gone, or is another daemon's now, means
+            // do not attach. The lease is what keeps it from here on.
+            if probe(found.port, &found.token) && still_published(app_data, &found) {
                 return Ok(Connection::Attached {
                     port: found.port,
                     token: found.token,
@@ -76,4 +89,8 @@ pub fn connect(
 fn on_a_private_token(app_data: &Path) -> bool {
     read_record(app_data)
         .is_some_and(|record| record.role == "serve" && record.port.is_some() && !record.shareable)
+}
+
+fn still_published(app_data: &Path, found: &Candidate) -> bool {
+    candidate(app_data).is_some_and(|now| now.pid == found.pid && now.port == found.port)
 }

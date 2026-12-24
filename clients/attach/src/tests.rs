@@ -225,4 +225,6 @@ fn a_lease_folder_that_cannot_be_read_counts_as_someone_there() {
 #[cfg(unix)]
 mod connecting;
 #[cfg(unix)]
+mod leaving;
+#[cfg(unix)]
 mod starting;

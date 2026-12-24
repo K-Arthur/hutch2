@@ -19,11 +19,13 @@
 mod connect;
 mod lease;
 mod record;
+mod role;
 mod spawn;
 
 pub use connect::{Connection, connect};
 pub use lease::{Lease, others_attached};
 pub use record::{Candidate, Record, candidate, read_record, read_token};
+pub use role::{Departure, Role, Withdrawn};
 pub use spawn::{SpawnError, Spawned, log_path, spawn};
 
 #[cfg(test)]

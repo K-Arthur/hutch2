@@ -17,7 +17,7 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use hutch_attach::{Connection, Spawned, connect, spawn};
+use hutch_attach::{Connection, Departure, Spawned, connect, spawn};
 use support::TestDir;
 
 /// A process this test started. It is killed when the guard drops.
@@ -231,4 +231,66 @@ fn a_folder_held_by_a_probe_is_waited_for_and_then_reported() {
     };
     assert!(message.contains("update"), "the holder is named: {message}");
     assert!(started.elapsed() >= Duration::from_millis(800), "it waited");
+}
+
+/// A client that started the real daemon, ready to leave.
+fn started(app_data: &Path) -> Connection {
+    connect(app_data, Duration::from_secs(30), answers, || {
+        spawn(serve(app_data), app_data, Duration::from_secs(30))
+    })
+    .expect("started")
+}
+
+#[test]
+fn the_starter_leaves_the_real_daemon_and_its_record_while_another_client_is_attached() {
+    let dir = TestDir::new("attach-leave-shared");
+    let app_data = dir.app_data();
+    let (port, token, role) = started(&app_data).into_parts();
+    // Another client: a process of its own, with a lease on this daemon.
+    let other = Proc(Command::new("sleep").arg("600").spawn().expect("sleep"));
+    let daemon = std::fs::read_to_string(app_data.join("state").join("daemon.json"))
+        .expect("record")
+        .split("\"pid\":")
+        .nth(1)
+        .and_then(|rest| rest.split(',').next().map(str::to_string))
+        .expect("pid");
+    let leases = app_data.join("state").join("leases");
+    std::fs::create_dir_all(&leases).expect("leases");
+    std::fs::write(leases.join(other.id().to_string()), format!("{daemon}\n")).expect("lease");
+
+    let departure = role.depart(&app_data);
+    assert!(matches!(departure, Departure::Left(None)), "{departure:?}");
+    assert!(
+        app_data.join("state").join("daemon.json").exists(),
+        "the record is back for the next client"
+    );
+    assert!(answers(port, &token), "and the daemon is still serving");
+    stop(port, &token);
+}
+
+#[test]
+fn the_starter_stops_the_real_daemon_when_nobody_else_is_attached() {
+    let dir = TestDir::new("attach-leave-alone");
+    let app_data = dir.app_data();
+    let (port, token, role) = started(&app_data).into_parts();
+    let Departure::Stop {
+        mut child,
+        withdrawn,
+    } = role.depart(&app_data)
+    else {
+        panic!("nobody else is attached, so the starter stops it");
+    };
+    assert!(
+        !app_data.join("state").join("daemon.json").exists(),
+        "withdrawn before the daemon is asked to stop, so nobody can attach to it now"
+    );
+    assert!(
+        answers(port, &token),
+        "it is still serving until it is asked"
+    );
+    stop(port, &token);
+    assert!(exits_within(&mut child, 20), "the daemon did not stop");
+    drop(withdrawn);
+    assert!(!app_data.join("state").join("daemon.json").exists());
+    assert!(!app_data.join("state").join("daemon.json.leaving").exists());
 }

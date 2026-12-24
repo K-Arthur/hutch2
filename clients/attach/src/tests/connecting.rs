@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::starting::{SERVES, command, kill};
 use super::*;
 
-fn started(dir: &Path) -> Spawned {
+pub(super) fn started(dir: &Path) -> Spawned {
     spawn(command(dir, SERVES), dir, Duration::from_secs(10)).expect("a stand-in daemon")
 }
 
@@ -70,6 +70,41 @@ fn a_daemon_that_vanishes_after_the_lease_is_not_attached_to() {
         !lease.exists(),
         "the lease for the daemon that went away was dropped"
     );
+    if let Connection::Started(mut spawned) = connection {
+        kill(&mut spawned);
+    }
+}
+
+#[test]
+fn a_daemon_whose_record_is_withdrawn_after_the_lease_is_not_attached_to() {
+    let dir = folder("withdrawn");
+    publish(&dir, &serving(77, 4321), Some("secret"));
+    let record = dir.join("state").join("daemon.json");
+    let mut asked = 0;
+    let connection = connect(
+        &dir,
+        Duration::from_secs(5),
+        |_, _| {
+            // Both questions get an answer, as a daemon that is stopping does.
+            asked += 1;
+            if asked == 2 {
+                // Its starter withdrew the record while this client took its lease.
+                fs::remove_file(&record).expect("withdraw");
+            }
+            true
+        },
+        || Ok(started(&dir)),
+    )
+    .expect("started its own");
+    assert!(
+        matches!(connection, Connection::Started(_)),
+        "a daemon that is being stopped is not one to attach to"
+    );
+    let lease = dir
+        .join("state")
+        .join("leases")
+        .join(std::process::id().to_string());
+    assert!(!lease.exists(), "the lease for it was dropped");
     if let Connection::Started(mut spawned) = connection {
         kill(&mut spawned);
     }
