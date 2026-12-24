@@ -28,7 +28,17 @@ impl ScrubCache {
         app_data: &Path,
         load: impl FnOnce() -> Result<SecretScrub, String>,
     ) -> Result<SecretScrub, String> {
-        let stamp = config_stamp(app_data);
+        self.collect_stamped(config_stamp(app_data), load)
+    }
+
+    /// `collect` for a stamp the caller worked out: the reuse rule on its own, apart
+    /// from what the stamp is made of (which includes a process-wide counter that
+    /// other threads, and other tests in one process, may bump at any time).
+    pub(super) fn collect_stamped(
+        &self,
+        stamp: String,
+        load: impl FnOnce() -> Result<SecretScrub, String>,
+    ) -> Result<SecretScrub, String> {
         {
             let mut guard = self.lock();
             if let Some((cached_stamp, cached)) = guard.as_ref()
@@ -94,10 +104,13 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    /// Other unit tests in the same process call `invalidate_config()`, which bumps
+    /// the generation this cache is keyed by. The cache must not depend on it
+    /// standing still between two reads of the test.
     #[test]
-    fn cached_scrub_reuses_values_until_config_changes() {
+    fn the_cache_logic_does_not_depend_on_the_process_wide_generation() {
         let root = std::env::temp_dir().join(format!(
-            "hutch-scrub-cache-{}-{}",
+            "hutch-scrub-cache-gen-{}-{}",
             std::process::id(),
             crate::time::unix_millis()
         ));
@@ -108,12 +121,25 @@ mod tests {
             calls.fetch_add(1, Ordering::SeqCst);
             Ok(SecretScrub::new(vec!["secret-a".to_string()]))
         };
-        cache.collect(&root, load).expect("first");
-        cache.collect(&root, load).expect("cached");
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        cache
+            .collect_stamped("same".to_string(), load)
+            .expect("first");
+        crate::provider::config_cache::invalidate_config();
+        cache
+            .collect_stamped("same".to_string(), load)
+            .expect("cached");
+        assert_eq!(calls.load(Ordering::SeqCst), 1, "the same stamp is reused");
+        cache
+            .collect_stamped("other".to_string(), load)
+            .expect("changed");
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "a different stamp reloads");
+        let first = config_stamp(&root);
         std::fs::write(root.join("providers/test.json"), "{}").expect("change");
-        cache.collect(&root, load).expect("after change");
-        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_ne!(
+            first,
+            config_stamp(&root),
+            "a provider file changes the stamp"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -150,6 +150,32 @@ fn assert_events(detail: &RunDetail, expected: &str) {
     );
 }
 
+/// The coalescer (`daemon/src/channel/ingest/stream.rs`) writes a kind of chunk at
+/// once for the first one, then at most once per window while they keep coming,
+/// and once more when the burst ends. Two kinds are in the burst (message and
+/// thought), so a burst that takes `elapsed` yields at most four records plus two
+/// for every window it spans. A fixed bound of four is only right for a burst that
+/// fits in one window; on a busy machine the burst takes longer and each window
+/// legitimately writes one more record per kind. The bound still sits far below
+/// the 700 chunks sent, which is what the test is for.
+fn allowed_chunk_records(elapsed: Duration) -> usize {
+    /// Must match `CHUNK_COALESCE_WINDOW` in the daemon.
+    const WINDOW_MS: u128 = 50;
+    4 + 2 * usize::try_from(elapsed.as_millis() / WINDOW_MS).unwrap_or(usize::MAX / 4)
+}
+
+#[test]
+fn the_allowance_is_four_for_a_burst_within_one_window_and_grows_with_the_time_it_takes() {
+    assert_eq!(allowed_chunk_records(Duration::from_millis(0)), 4);
+    assert_eq!(allowed_chunk_records(Duration::from_millis(49)), 4);
+    assert_eq!(allowed_chunk_records(Duration::from_millis(50)), 6);
+    assert_eq!(allowed_chunk_records(Duration::from_secs(2)), 84);
+    assert!(
+        allowed_chunk_records(Duration::from_secs(10)) < 700,
+        "even a very slow burst must not allow one record per chunk"
+    );
+}
+
 #[test]
 fn streaming_chunks_and_tool_progress_are_coalesced_without_loss() {
     let dir = TestDir::new("coalesce");
@@ -169,14 +195,17 @@ fn streaming_chunks_and_tool_progress_are_coalesced_without_loss() {
         },
     )
     .expect("channel");
+    let started = Instant::now();
     let run_id = post_run(channel.port(), "coalesce-run-1");
     let detail = wait_terminal(&channel, &run_id);
+    let elapsed = started.elapsed();
     channel.shutdown();
     channel.wait();
     assert_eq!(detail.run.state, "completed");
+    let allowed = allowed_chunk_records(elapsed);
     assert!(
-        detail.unmapped.len() <= 4,
-        "chunk spam survived coalescing: {}",
+        detail.unmapped.len() <= allowed,
+        "chunk spam survived coalescing: {} records in {elapsed:?} (at most {allowed} expected)",
         detail.unmapped.len()
     );
     let expected: String = (0..500).map(|index| format!("tok{index} ")).collect();
