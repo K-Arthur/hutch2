@@ -79,6 +79,7 @@ The composer is fixed to the bottom of the chat and private panes and remains vi
 | d | Open the diff, on a coding run |
 | s | Stop the focused run |
 | g / shift+g | Jump to the newest / oldest block |
+| enter, e, delete | On your message that has no run yet: send a refused one again, take it back to the composer, drop it (see "Your message on its way") |
 
 ## Scrolling
 
@@ -201,11 +202,33 @@ Both rails use theme roles, so every theme follows. Your rail measures at least
 3.20 : 1 on Panel (lowest: Rose Pine) across all 18 shipped themes; a test fails
 if a theme drops under the 3 : 1 a boundary needs.
 
-Not built, and why: the message states in the design (sending, queued, not
-sent with retry, long paste folded) and the `e` edit and `r` resend keys. The
-transcript is built from the stored run, so a message carries no send state,
-and a status shown here must be computed from the transcript, not kept as a
-local flag. The `e` and `r` keys were not checked against the transcript keymap.
+### Your message on its way
+
+Your message says where it is until a run exists for it:
+
+| State | Looks like | Keys on the message |
+|---|---|---|
+| Sending | `sending` after "You", from the send until the channel answers | none (it is a moment) |
+| Queued | `queued` after "You", at the end of the stream, while a run is going | `e` take it back to the composer, `delete` cancel it |
+| Send failed | `send failed` after "You", the reason on its own line, and the keys | `enter` send it again, `e` take it back to the composer, `delete` discard it |
+
+The word is always there, so the state never rests on colour alone; both use
+colours that clear 3 : 1 on the Raised fill in all 18 themes. A refused message
+is no longer shown as if it had been sent: it is not part of the run's
+transcript, because there is no run. After a refusal, `esc` from an empty
+composer focuses it and `enter` sends it again. Taking it back with `e` never
+overwrites what you have typed (it says so and leaves both where they are), and
+sending anything else replaces a refused message (it stays in the composer's
+up-arrow history). While a run is going, `esc` stops the run, so focus a queued
+message with a click, then `e` or `delete`. Only one message can be queued: a
+second replaces the first.
+
+The design used `esc` for discard and cancel. `esc` already stops a running run
+and leaves the stream, so `delete` is used instead. These states are small local
+facts about a message that has no run yet; the moment a run exists the
+transcript is the record and they are gone.
+
+Not built: the long paste folded into the message (`enter expand`, `e edit`).
 
 ## Engine controls and diagnostics (added Dec 23, 2026)
 
