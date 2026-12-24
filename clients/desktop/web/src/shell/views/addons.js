@@ -93,17 +93,25 @@ function renderInspectModal(skill) {
   </div>`;
 }
 
-export function renderAddons(catalog, selectedSkill = null) {
+export function renderAddons(catalog, selectedSkill = null, loadError = "") {
   const skills = Array.isArray(catalog?.skills) ? catalog.skills : [];
   const mcps = Array.isArray(catalog?.mcp_servers) ? catalog.mcp_servers : [];
   const installed = skills.length + mcps.length;
 
-  const skillsBody = skills.length
+  const failed = Boolean(loadError);
+  const skillsBody = failed
+    ? `<p class="form-error" role="alert" data-load-error="addons">Can't load add-ons. ${esc(loadError)}</p>`
+    : skills.length
     ? `<div class="addon-grid">${skills.map(skillCard).join("")}</div>`
     : `<p class="empty">No skills installed yet. Add a skill folder under <code>${esc(catalog?.skills_dir || "skills")}</code>; it will ask for review before it can run.</p>`;
-  const mcpBody = mcps.length
+  const mcpBody = failed
+    ? '<p class="empty">Unavailable until the add-on list loads.</p>'
+    : mcps.length
     ? `<div class="addon-grid">${mcps.map(mcpServerCard).join("")}</div>`
     : '<p class="empty">No specialist tool servers are configured yet.</p>';
+  const badge = failed
+    ? '<hutch-badge tone="warning">Unavailable</hutch-badge>'
+    : `<hutch-badge tone="neutral">${installed ? `${installed} installed` : "Nothing added yet"}</hutch-badge>`;
 
   return `<div class="addons-view">
     <div class="addons-head">
@@ -111,16 +119,16 @@ export function renderAddons(catalog, selectedSkill = null) {
         <a class="addons-back" href="#/assistants">← Back to Assistants</a>
         <div class="addons-title-row">
           <h1 class="screen-heading">Add-ons</h1>
-          <hutch-badge tone="neutral">${installed ? `${installed} installed` : "Nothing added yet"}</hutch-badge>
+          ${badge}
         </div>
         <p class="settings-section-copy">Skills and tool servers you have added to this computer. Nothing is on by default, and each add-on shows its permissions before use.</p>
       </div>
     </div>
     <div class="addons-layout">
       <div class="addons-main">
-        ${sectionTitle(`Installed skills (${skills.length})`)}
+        ${sectionTitle(failed ? "Installed skills" : `Installed skills (${skills.length})`)}
         <hutch-panel>${skillsBody}</hutch-panel>
-        ${sectionTitle(`Specialist servers (${mcps.length})`)}
+        ${sectionTitle(failed ? "Specialist servers" : `Specialist servers (${mcps.length})`)}
         <hutch-panel>${mcpBody}</hutch-panel>
         ${sectionTitle("Specialists")}
         <hutch-panel><div class="addon-list" data-specialists-empty>${specialistRows()}</div></hutch-panel>

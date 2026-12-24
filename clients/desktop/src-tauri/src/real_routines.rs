@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
-use crate::real_bots::{raw_bots, resident_for_face, try_raw_bots};
+use crate::real_bots::{resident_for_face, try_raw_bots};
 use crate::setup;
 
 static ROUTINE_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -47,8 +47,8 @@ fn bot_id<'a>(bot: &'a Value, fallback: &'a str) -> &'a str {
     bot.get("id").and_then(Value::as_str).unwrap_or(fallback)
 }
 
-pub fn list_routines(client: Option<&DaemonClient>, app_data: &Path) -> Value {
-    let bots = raw_bots(client, app_data);
+pub fn list_routines(client: Option<&DaemonClient>, app_data: &Path) -> Result<Value, String> {
+    let bots = try_raw_bots(client, app_data)?;
     let meta = load_meta(app_data);
     let mut rows = Vec::new();
     for bot in &bots {
@@ -58,7 +58,7 @@ pub fn list_routines(client: Option<&DaemonClient>, app_data: &Path) -> Value {
             bot_routine_rows(bot, &mut rows);
         }
     }
-    Value::Array(rows)
+    Ok(Value::Array(rows))
 }
 
 fn routine_row(bot: &Value, meta: &BTreeMap<String, Value>, bots: &[Value], rows: &mut Vec<Value>) {
@@ -305,7 +305,7 @@ pub fn create_routine(
         }),
     );
     save_meta(app_data, &meta)?;
-    Ok(list_routines(Some(client), app_data))
+    list_routines(Some(client), app_data)
 }
 
 /// The assistant a routines row belongs to. A routine is its own assistant;
@@ -377,7 +377,7 @@ pub fn toggle_routine(
         Some(&body),
         std::time::Duration::from_secs(5),
     )?;
-    Ok(list_routines(Some(client), app_data))
+    list_routines(Some(client), app_data)
 }
 
 #[cfg(test)]

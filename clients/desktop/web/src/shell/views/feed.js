@@ -82,9 +82,14 @@ function instructionsErrorNotice(message) {
   return `<p class="form-error feed-error" role="alert">Can't load your instructions. ${escapeHtml(message)}</p>`;
 }
 
+function runsErrorNotice(message) {
+  return `<p class="form-error feed-error" role="alert">Can't load live runs. ${escapeHtml(message)}</p>`;
+}
+
 export function renderFeed(feed, approvals = null, ui = {}) {
   if (feed?.first_run) return renderFeedFirstRun();
   const loadError = feed?.instructions_error || "";
+  const runsError = feed?.runs_error || "";
   const instruction = loadError ? "" : `<div class="instruction-bar">
     ${icon("sparkle", "sm")}
     <span class="instruction-text">${escapeHtml(feed?.instructions || "Feed instructions")}</span>
@@ -99,11 +104,11 @@ export function renderFeed(feed, approvals = null, ui = {}) {
   const whyCard = ui.whyCardId ? cards.find((c) => c.id === ui.whyCardId) : null;
   const mainBody = cards.length
     ? feedColumns(cards)
-    : loadError
+    : loadError || runsError
       ? ""
       : quietFeed(feed);
   return `<div class="feed-layout" data-feed-view>
-    <div class="feed-main">${loadError ? instructionsErrorNotice(loadError) : ""}${instruction}${subline}${mainBody}</div>
+    <div class="feed-main">${loadError ? instructionsErrorNotice(loadError) : ""}${runsError ? runsErrorNotice(runsError) : ""}${instruction}${subline}${mainBody}</div>
     <aside class="feed-rail" aria-label="Feed context">
       ${whyPanel(whyCard)}
       ${whatLooksForPanel(feed?.interests, Boolean(loadError))}

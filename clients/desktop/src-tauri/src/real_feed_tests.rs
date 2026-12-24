@@ -95,3 +95,35 @@ fn without_a_daemon_the_feed_says_so() {
             .contains("not connected")
     );
 }
+
+fn feed_with_runs(status: u16, body: &str) -> Value {
+    let dir = mock::scratch("feed-runs");
+    let (client, _server) =
+        mock::serve_by_path(vec![("/v1/runs?limit=100", status, body.to_string())], 20);
+    feed_view(Some(&client), &dir)
+}
+
+#[test]
+fn the_feed_says_so_when_live_runs_cannot_be_read() {
+    let problem = json!({"code": "internal_error", "message": "transcript store is locked"});
+    let view = feed_with_runs(503, &problem.to_string());
+    let error = view["runs_error"].as_str().unwrap_or("");
+    assert!(error.contains("run list could not be read"), "{error}");
+    assert!(error.contains("transcript store is locked"), "{error}");
+}
+
+#[test]
+fn the_feed_has_no_runs_error_when_runs_are_readable() {
+    let view = feed_with_runs(200, "[]");
+    assert!(view["runs_error"].is_null(), "{}", view["runs_error"]);
+}
+
+#[test]
+fn live_run_cards_still_appear_when_runs_are_readable() {
+    let run =
+        json!([{"id": "run-1", "state": "running", "bot_id": "mail", "prompt": "Check mail"}]);
+    let view = feed_with_runs(200, &run.to_string());
+    let cards = view["cards"].as_array().expect("cards");
+    assert_eq!(cards.len(), 1, "{cards:?}");
+    assert!(view["runs_error"].is_null());
+}

@@ -71,6 +71,21 @@ function botMemorySharingPanel(assistants, prefs) {
   </hutch-panel>`;
 }
 
+// Which failed load each tab depends on, and what to call it in the message.
+const LOAD_KEY = { rules: "rules", channels: "channels", phone: "phone", relay: "relay", models: "models", connections: "models" };
+const LOAD_WHAT = { rules: "standing rules", channels: "channels", phone: "paired phones", relay: "the Relay account", models: "the model list" };
+// These tabs are nothing but the data that failed, so the error replaces them;
+// the others also hold settings that still work, so the error sits above them.
+const DATA_ONLY = new Set(["rules", "channels", "phone", "relay"]);
+
+function withLoadError(id, body, loadErrors) {
+  const key = LOAD_KEY[id];
+  const message = loadErrors?.[key];
+  if (!message) return body;
+  const notice = `<p class="form-error" role="alert" data-load-error="${key}">Can't load ${LOAD_WHAT[key]}. ${escapeHtml(message)}</p>`;
+  return DATA_ONLY.has(id) ? notice : `${notice}${body}`;
+}
+
 function wrapTab(id, activeTab, body, tab) {
   return `<section class="settings-tab-panel" data-settings-tab="${id}"${activeTab === id ? "" : " hidden"}>
     ${body.startsWith("<header") ? "" : `<header class="settings-tab-head"><h1 class="view-title" tabindex="-1">${escapeHtml(tab.title)}</h1><p class="view-subtitle">${escapeHtml(tab.subtitle)}</p></header>`}
@@ -103,7 +118,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
     ${renderDelete(settings, ui)}`;
 
   const tabById = Object.fromEntries(SETTINGS_TABS.map((t) => [t.id, t]));
-  const wrap = (id, body) => wrapTab(id, activeTab, body, tabById[id]);
+  const wrap = (id, body) => wrapTab(id, activeTab, withLoadError(id, body, extras.loadErrors), tabById[id]);
   const content = error || !settings
     ? `<div class="empty" data-settings-error><h2>Settings could not be read</h2><p>${escapeHtml(
         error || "The settings store is unavailable.",

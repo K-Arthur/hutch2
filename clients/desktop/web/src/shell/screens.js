@@ -3,6 +3,7 @@ import { effectiveBindings } from "./shortcuts.js";
 import { runView } from "./run-view.js";
 import { renderChat } from "./views/chat.js";
 import { consumePrivateNotice } from "./private-notice.js";
+import { attempt, failures } from "./load-attempt.js";
 
 async function loadBrief(api) {
   try {
@@ -186,8 +187,9 @@ export async function loadScreen(route, state, api) {
     }
     case "addons": {
       const { renderAddons } = await import("./views/addons.js");
-      const catalog = await api.skillsList().catch(() => ({ skills: [], mcp_servers: [] }));
-      return { data: { catalog }, html: renderAddons(catalog, state.selectedSkill || null) };
+      const load = await attempt(api.skillsList(), { skills: [], mcp_servers: [] });
+      const catalog = load.value;
+      return { data: { catalog, error: load.error }, html: renderAddons(catalog, state.selectedSkill || null, load.error) };
     }
     case "routines": {
       const { renderRoutines } = await import("./views/routines.js");
@@ -235,14 +237,26 @@ export async function loadScreen(route, state, api) {
       const { renderSettings } = await import("./views/settings.js");
       const shortcutsCount = Object.keys(effectiveBindings(state.shortcutOverrides || {})).length;
       try {
-        const [settings, standingRules, channels, modelsCatalog, pairedPhones, account] = await Promise.all([
+        const [settings, rulesLoad, channelsLoad, modelsLoad, phonesLoad, accountLoad] = await Promise.all([
           api.settingsView(),
-          api.standingRulesList().catch(() => []),
-          api.channelsList().catch(() => ({})),
-          api.modelsCatalog().catch(() => ({})),
-          api.pairingList().catch(() => ({ phones: [] })),
-          api.accountView().catch(() => null),
+          attempt(api.standingRulesList(), []),
+          attempt(api.channelsList(), {}),
+          attempt(api.modelsCatalog(), {}),
+          attempt(api.pairingList(), { phones: [] }),
+          attempt(api.accountView(), null),
         ]);
+        const standingRules = rulesLoad.value;
+        const channels = channelsLoad.value;
+        const modelsCatalog = modelsLoad.value;
+        const pairedPhones = phonesLoad.value;
+        const account = accountLoad.value;
+        const loadErrors = failures({
+          rules: rulesLoad,
+          channels: channelsLoad,
+          models: modelsLoad,
+          phone: phonesLoad,
+          relay: accountLoad,
+        });
         const extras = {
           tab: route.tab || "general",
           preferences: state.preferences,
@@ -253,6 +267,7 @@ export async function loadScreen(route, state, api) {
           pairedPhones: Array.isArray(pairedPhones?.phones) ? pairedPhones.phones : [],
           assistants: state.assistants,
           account,
+          loadErrors,
         };
         return {
           data: { settings, standingRules: extras.standingRules, channels, modelsCatalog },

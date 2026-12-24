@@ -310,15 +310,26 @@ pub fn run_summary(run: &Value, bots: &[Value]) -> ChatSummary {
     }
 }
 
-pub fn fetch_runs(client: Option<&DaemonClient>) -> Vec<Value> {
+/// The recent runs, or why they could not be read. An empty list from a failed
+/// read looks like "nothing is happening", so screens that report on runs use
+/// this one.
+pub fn try_fetch_runs(client: Option<&DaemonClient>) -> Result<Vec<Value>, String> {
     let Some(client) = client else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    client
-        .get_cached("/v1/runs?limit=100", TIMEOUT)
-        .ok()
-        .and_then(|val| val.as_array().cloned())
-        .unwrap_or_default()
+    match client.get_cached("/v1/runs?limit=100", TIMEOUT) {
+        Ok(Value::Array(runs)) => Ok(runs),
+        Ok(_) => {
+            Err("The daemon sent the run list in a shape this app does not understand.".to_string())
+        }
+        Err(error) => Err(format!("The run list could not be read: {error}")),
+    }
+}
+
+/// Best effort: a failed read gives an empty list. Only for decoration (the
+/// sidebar chat list, a chat's own run lookup); reports use `try_fetch_runs`.
+pub fn fetch_runs(client: Option<&DaemonClient>) -> Vec<Value> {
+    try_fetch_runs(client).unwrap_or_default()
 }
 
 pub fn is_private_run(run: &Value) -> bool {
