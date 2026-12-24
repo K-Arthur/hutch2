@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -10,19 +10,19 @@ use crate::{real_bots, real_chats, setup};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
 
+#[path = "real_feed_instructions.rs"]
+mod instructions;
+pub use instructions::{get_instructions, restore_version, save_instructions};
+
+#[cfg(test)]
+#[path = "real_feed_mock.rs"]
+mod mock;
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FeedState {
     pub muted_sources: Vec<String>,
     pub dismissed_ids: Vec<String>,
-}
-
-pub fn instructions_path(app_data: &Path) -> PathBuf {
-    app_data.join("desktop").join("feed-instructions.md")
-}
-
-pub fn versions_dir(app_data: &Path) -> PathBuf {
-    app_data.join("desktop").join("feed-versions")
 }
 
 pub fn state_path(app_data: &Path) -> PathBuf {
@@ -43,10 +43,16 @@ pub fn save_state(app_data: &Path, state: &FeedState) -> Result<(), String> {
 }
 
 pub fn feed_view(client: Option<&DaemonClient>, app_data: &Path) -> Value {
-    let inst_path = instructions_path(app_data);
-    let instructions_text = fs::read_to_string(&inst_path).ok();
-    let first_run = instructions_text.is_none();
-    let instructions_raw = instructions_text.unwrap_or_default();
+    let doc = get_instructions(client, app_data);
+    let (first_run, instructions_raw, versions, instructions_error) = match &doc {
+        Ok(doc) => (
+            doc["exists"] != json!(true),
+            doc["content"].as_str().unwrap_or("").to_string(),
+            doc["versions"].clone(),
+            Value::Null,
+        ),
+        Err(message) => (false, String::new(), json!([]), json!(message)),
+    };
     let state = load_state(app_data);
     let bots = real_bots::raw_bots(client, app_data);
     let mut cards = Vec::new();
@@ -68,7 +74,8 @@ pub fn feed_view(client: Option<&DaemonClient>, app_data: &Path) -> Value {
         "cost_today": today_cost_label(client),
         "cards": cards,
         "muted_sources": state.muted_sources,
-        "versions": list_versions(app_data),
+        "versions": versions,
+        "instructions_error": instructions_error,
     })
 }
 
@@ -170,51 +177,6 @@ fn collect_run_cards(
     }
 }
 
-pub fn get_instructions(app_data: &Path) -> Value {
-    let content = fs::read_to_string(instructions_path(app_data)).unwrap_or_default();
-    json!({
-        "content": content,
-        "exists": instructions_path(app_data).exists(),
-        "versions": list_versions(app_data),
-    })
-}
-
-pub fn save_instructions(app_data: &Path, content: &str, note: &str) -> Result<Value, String> {
-    let normalized = if content.ends_with('\n') || content.is_empty() {
-        content.to_string()
-    } else {
-        format!("{content}\n")
-    };
-    if let Ok(prev) = fs::read_to_string(instructions_path(app_data))
-        && prev != normalized
-    {
-        write_version_snapshot(app_data, &prev, note)?;
-    } else if !instructions_path(app_data).exists() && !normalized.is_empty() {
-        write_version_snapshot(app_data, &normalized, "Initial instructions")?;
-    }
-    setup::write_atomic(&instructions_path(app_data), &normalized)?;
-    Ok(get_instructions(app_data))
-}
-
-pub fn restore_version(app_data: &Path, version_id: &str) -> Result<Value, String> {
-    if !version_id
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return Err("invalid version id".to_string());
-    }
-    let path = versions_dir(app_data).join(format!("{version_id}.json"));
-    let text = fs::read_to_string(&path)
-        .map_err(|error| format!("version {version_id} not found: {error}"))?;
-    let val: Value =
-        serde_json::from_str(&text).map_err(|error| format!("invalid version record: {error}"))?;
-    let content = val
-        .get("content")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "version has no content".to_string())?;
-    save_instructions(app_data, content, &format!("Restored {version_id}"))
-}
-
 pub fn mute_source(app_data: &Path, source: &str, muted: bool) -> Result<FeedState, String> {
     let mut state = load_state(app_data);
     state.muted_sources.retain(|s| s != source);
@@ -232,57 +194,6 @@ pub fn dismiss_card(app_data: &Path, card_id: &str) -> Result<FeedState, String>
     }
     save_state(app_data, &state)?;
     Ok(state)
-}
-
-fn write_version_snapshot(app_data: &Path, content: &str, note: &str) -> Result<(), String> {
-    let ts = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let id = format!("v-{ts}");
-    let label = if note.trim().is_empty() {
-        "Saved edit"
-    } else {
-        note.trim()
-    };
-    let doc = json!({
-        "id": id,
-        "label": label,
-        "saved_at": ts,
-        "content": content,
-    });
-    let encoded = serde_json::to_string_pretty(&doc)
-        .map_err(|error| format!("cannot encode version: {error}"))?;
-    setup::write_atomic(
-        &versions_dir(app_data).join(format!("{id}.json")),
-        &(encoded + "\n"),
-    )
-}
-
-fn list_versions(app_data: &Path) -> Vec<Value> {
-    let Ok(entries) = fs::read_dir(versions_dir(app_data)) else {
-        return Vec::new();
-    };
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
-        .collect();
-    paths.sort();
-    paths.reverse();
-    paths
-        .into_iter()
-        .take(10)
-        .filter_map(|p| {
-            let text = fs::read_to_string(&p).ok()?;
-            let val: Value = serde_json::from_str(&text).ok()?;
-            Some(json!({
-                "id": val.get("id").cloned().unwrap_or(Value::Null),
-                "label": val.get("label").cloned().unwrap_or(Value::Null),
-                "saved_at": val.get("saved_at").cloned().unwrap_or(Value::Null),
-            }))
-        })
-        .collect()
 }
 
 /// One interest per instruction line: bullets lose their marker, plain lines

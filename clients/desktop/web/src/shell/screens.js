@@ -112,7 +112,7 @@ export async function loadScreen(route, state, api) {
     }
     case "feed-instructions": {
       const { renderFeedEditor } = await import("./views/feed-editor.js");
-      const doc = await api.feedInstructionsGet().catch(() => ({ content: "", versions: [] }));
+      const doc = await api.feedInstructionsGet();
       return { data: { feedDoc: doc }, html: renderFeedEditor(doc) };
     }
     case "approvals": {

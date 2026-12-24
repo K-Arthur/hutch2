@@ -73,6 +73,7 @@ fn extension_route(
         .or_else(|| push::route(state, request, stream, parts))
         .or_else(|| pairing::route(state, request, stream, parts))
         .or_else(|| super::setup::route(state, request, stream, parts))
+        .or_else(|| super::feed::route(state, request, stream, parts))
         .or_else(|| super::provider::extension_route(state, request, stream, parts))
         .or_else(|| super::spend::route(state, request, stream, parts))
         .or_else(|| super::coding::route(state, request, stream, parts))

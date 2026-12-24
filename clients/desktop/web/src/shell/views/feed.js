@@ -3,10 +3,10 @@ import { emptyState, feedCard } from "../rows.js";
 import { batchedFeedCards } from "../approval-view.js";
 import { renderFeedFirstRun } from "./feed-first-run.js";
 
-function whatLooksForPanel(interests) {
+function whatLooksForPanel(interests, loadFailed) {
   const body = interests?.length
     ? interests.map((line) => `<p class="rail-copy">– ${escapeHtml(line)}</p>`).join("")
-    : `<p class="rail-copy">No feed instructions yet.</p>`;
+    : `<p class="rail-copy">${loadFailed ? "Can't load your instructions." : "No feed instructions yet."}</p>`;
   return `<hutch-panel>
     <span slot="header" class="rail-title">WHAT HUTCH LOOKS FOR</span>
     <a slot="header" class="text-link" href="#/feed/instructions">Edit</a>
@@ -70,14 +70,27 @@ export function feedColumns(cards) {
   return `<div class="feed-columns">${feedColumn("NEEDS YOU", "needs", needsYou)}${feedColumn("NEW FOR YOU", "new", fresh)}</div>`;
 }
 
+// Never claim "nothing new was found" before any look has run.
+function quietFeed(feed) {
+  const neverLooked = !feed?.looked_at || feed.looked_at === "Not run yet";
+  return neverLooked
+    ? emptyState("Nothing here yet", "Cards appear here after Hutch looks at your instructions. No look has run yet.")
+    : emptyState("The feed is quiet", "Nothing new was found for your instructions this look. The next look is on the schedule above.");
+}
+
+function instructionsErrorNotice(message) {
+  return `<p class="form-error feed-error" role="alert">Can't load your instructions. ${escapeHtml(message)}</p>`;
+}
+
 export function renderFeed(feed, approvals = null, ui = {}) {
   if (feed?.first_run) return renderFeedFirstRun();
-  const instruction = `<div class="instruction-bar">
+  const loadError = feed?.instructions_error || "";
+  const instruction = loadError ? "" : `<div class="instruction-bar">
     ${icon("sparkle", "sm")}
     <span class="instruction-text">${escapeHtml(feed?.instructions || "Feed instructions")}</span>
     <a class="icon-button" href="#/feed/instructions" aria-label="Edit instructions">${icon("pencil", "sm")}</a>
   </div>`;
-  const subline = `<div class="feed-subline">${lookedPhrase(
+  const subline = loadError ? "" : `<div class="feed-subline">${lookedPhrase(
     feed?.looked_at,
   )} <span class="dot-sep">·</span> Next look ${escapeHtml(feed?.next_look || "Not scheduled")} <span class="dot-sep">·</span> ${escapeHtml(
     feed?.cost_today || "Not recorded",
@@ -86,12 +99,14 @@ export function renderFeed(feed, approvals = null, ui = {}) {
   const whyCard = ui.whyCardId ? cards.find((c) => c.id === ui.whyCardId) : null;
   const mainBody = cards.length
     ? feedColumns(cards)
-    : emptyState("The feed is quiet", "Nothing new was found for your instructions this look. The next look is on the schedule above.");
+    : loadError
+      ? ""
+      : quietFeed(feed);
   return `<div class="feed-layout" data-feed-view>
-    <div class="feed-main">${instruction}${subline}${mainBody}</div>
+    <div class="feed-main">${loadError ? instructionsErrorNotice(loadError) : ""}${instruction}${subline}${mainBody}</div>
     <aside class="feed-rail" aria-label="Feed context">
       ${whyPanel(whyCard)}
-      ${whatLooksForPanel(feed?.interests)}
+      ${whatLooksForPanel(feed?.interests, Boolean(loadError))}
       ${schedulePanel(feed)}
       ${mutedPanel(feed?.muted_sources)}
     </aside>
