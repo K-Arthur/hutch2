@@ -269,3 +269,63 @@ fn closing_private_chat_leaves_nothing_and_spend_shows_cost_only() {
     close_and_check_clean(&mut app, &rx);
     write_tick_and_check_spend(&mut app, &app_data);
 }
+
+fn state_event(state: &str, pending_approval: Option<&str>) -> serde_json::Value {
+    let mut value = json!({"run_id": RUN_ID, "state": state, "terminal": false});
+    if let Some(id) = pending_approval {
+        value["pending_approval_id"] = json!(id);
+    }
+    value
+}
+
+/// What a state event costs: a full re-read of the run and a refresh of the work.
+fn refreshes(commands: &[WorkerCommand]) -> (usize, usize) {
+    let reads = commands
+        .iter()
+        .filter(|command| matches!(command, WorkerCommand::TrackPrivateRun { .. }))
+        .count();
+    let work = commands
+        .iter()
+        .filter(|command| matches!(command, WorkerCommand::RefreshWork))
+        .count();
+    (reads, work)
+}
+
+#[test]
+fn a_private_state_event_that_changes_nothing_asks_for_nothing() {
+    let (mut app, rx, _app_data) = started_private_app();
+    // The daemon sends the state when the stream opens and again when it changes;
+    // the run is already known to be running.
+    app.update(AppEvent::SseState(state_event("running", None)));
+    app.update(AppEvent::SseState(state_event("running", None)));
+    let commands = drain(&rx);
+    assert_eq!(refreshes(&commands), (0, 0), "{commands:?}");
+}
+
+#[test]
+fn a_private_state_that_changes_is_read_once_however_often_it_is_repeated() {
+    let (mut app, rx, _app_data) = started_private_app();
+    for _ in 0..3 {
+        app.update(AppEvent::SseState(state_event(
+            "waiting_approval",
+            Some("private-approval-1"),
+        )));
+    }
+    let commands = drain(&rx);
+    assert_eq!(refreshes(&commands), (1, 1), "{commands:?}");
+}
+
+#[test]
+fn a_new_approval_in_the_same_state_is_a_change() {
+    let (mut app, rx, _app_data) = started_private_app();
+    app.update(AppEvent::SseState(state_event(
+        "waiting_approval",
+        Some("a-1"),
+    )));
+    app.update(AppEvent::SseState(state_event(
+        "waiting_approval",
+        Some("a-2"),
+    )));
+    let commands = drain(&rx);
+    assert_eq!(refreshes(&commands), (2, 2), "{commands:?}");
+}
