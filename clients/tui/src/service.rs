@@ -1,6 +1,6 @@
 use std::env;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -13,7 +13,7 @@ use crate::channel::DaemonClient;
 use crate::model::Problem;
 
 mod launch;
-use launch::{read_listening_port, read_stderr};
+use launch::{drain, read_listening_port, read_stderr};
 
 fn configure_command(command: &mut Command, app_data: &Path) {
     if let Some(config) = launch_config(app_data) {
@@ -67,13 +67,7 @@ fn spawn_local(app_data: &Path) -> Result<(DaemonClient, ServiceHandle), Problem
         }
     };
     if let Some(stderr) = child.stderr.take() {
-        thread::spawn(move || {
-            let mut reader = BufReader::new(stderr);
-            let mut line = String::new();
-            while reader.read_line(&mut line).unwrap_or(0) > 0 {
-                line.clear();
-            }
-        });
+        drain(stderr);
     }
     let base_url = format!("http://127.0.0.1:{port}");
     let client = DaemonClient::new("127.0.0.1", port, token.clone());

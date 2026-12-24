@@ -1,7 +1,7 @@
-use std::io::{BufRead, BufReader, Read};
-use std::process::Child;
+use std::io::{self, BufRead, BufReader, Read};
+use std::process::{Child, ChildStderr};
 use std::sync::mpsc;
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -81,4 +81,38 @@ pub(super) fn read_stderr(child: &mut Child) -> String {
         .chars()
         .take(1000)
         .collect()
+}
+
+/// Keep reading the engine's stderr until it closes. If nobody reads, the pipe
+/// fills and the engine blocks; if the read end is dropped, the engine's next
+/// `eprintln!` fails and panics. Bytes, not lines: output that is not valid
+/// UTF-8 must not end the loop.
+pub(super) fn drain(stderr: ChildStderr) -> JoinHandle<()> {
+    thread::spawn(move || {
+        let mut stderr = stderr;
+        let _ = io::copy(&mut stderr, &mut io::sink());
+    })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::process::{Command, Stdio};
+
+    #[test]
+    fn invalid_utf8_on_stderr_does_not_close_the_pipe() {
+        let mut child = Command::new("sh")
+            .arg("-c")
+            .arg("printf 'bad\\377line\\n' >&2; head -c 300000 /dev/zero | tr '\\0' 'x' >&2; echo done >&2")
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("sh");
+        let reader = drain(child.stderr.take().expect("stderr"));
+        let status = child.wait().expect("wait");
+        reader.join().expect("drain thread");
+        assert!(
+            status.success(),
+            "the child was killed writing to stderr: {status:?}"
+        );
+    }
 }

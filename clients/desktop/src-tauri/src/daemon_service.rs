@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::channel::DaemonClient;
 
 mod stderr;
-use stderr::{read_stderr, with_stderr};
+use stderr::{drain, read_stderr, with_stderr};
 
 #[derive(Clone, Debug, Default)]
 pub struct LaunchOptions {
@@ -52,15 +52,8 @@ impl DaemonService {
                 return Err(with_stderr(error, &detail));
             }
         };
-        let stderr = child.stderr.take();
-        if let Some(stderr) = stderr {
-            thread::spawn(move || {
-                let mut reader = BufReader::new(stderr);
-                let mut line = String::new();
-                while reader.read_line(&mut line).unwrap_or(0) > 0 {
-                    line.clear();
-                }
-            });
+        if let Some(stderr) = child.stderr.take() {
+            drain(stderr);
         }
         Ok(Self { child, port, token })
     }
