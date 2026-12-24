@@ -178,8 +178,11 @@ fn draw_railed(
     draw_rail(buffer, app, panel.look, (x, y), rows, rail, rail_bg);
     let scroll = inner_scroll.min(panel.content.len().saturating_sub(rows));
     let text_width = width.saturating_sub(3);
+    // A focused one-line message has no outline to show it, so its text goes
+    // bold, as it did before the rails.
+    let bold = focused && panel.height == 1;
     for (offset, line) in panel.content[scroll..].iter().take(rows).enumerate() {
-        let on_fill = on_fill(line, fill);
+        let on_fill = on_fill(line, fill, bold);
         draw_line(
             buffer,
             x + 2,
@@ -213,14 +216,15 @@ fn draw_rail(
 
 /// Give spans that kept the default background the block's fill, so text sits
 /// on Raised or Panel and not on the page. Spans with their own background
-/// (the bot badge) keep it.
-fn on_fill(line: &Line, fill: Role) -> Line {
+/// (the bot badge) keep it. `bold` makes every span bold.
+fn on_fill(line: &Line, fill: Role, bold: bool) -> Line {
     line.iter()
         .map(|span| {
             let mut style = span.style;
             if style.bg == Role::Ground && style.bg_rgb.is_none() {
                 style.bg = fill;
             }
+            style.bold |= bold;
             Span::new(span.text.clone(), style)
         })
         .collect()

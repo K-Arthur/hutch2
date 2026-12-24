@@ -183,8 +183,11 @@ fn a_tool_call_keeps_its_card_but_sits_indented_behind_the_same_rail() {
 fn ascii_mode_uses_pipe_prompt_and_colon_rails() {
     let frame = Frame::of(&chat(false, true), 120, 40);
     let header = frame.row_with("You  12:00");
-    // The sidebar divider is also a '|', so find the rail from the prompt.
-    let rail = frame.col_of(header, '>') - 2;
+    // The sidebar divider is also a '|', so find the rail from "| > You".
+    let rail = frame.lines[header]
+        .find("| > You")
+        .map(|byte| frame.lines[header][..byte].chars().count())
+        .expect("a rail, a space-separated prompt and the label");
     assert_eq!(frame.ch(rail, header), '|', "ASCII user rail");
     assert_eq!(frame.ch(rail + 2, header), '>', "ASCII prompt");
     assert_eq!(frame.style(rail, header).fg, Role::Primary);
@@ -275,4 +278,24 @@ fn down_on_a_focused_message_always_does_something_at_any_length() {
             "Down did nothing with a {lines}-line message"
         );
     }
+}
+
+#[test]
+fn a_focused_one_line_message_turns_bold_as_it_did_before() {
+    let mut app = chat(true, false);
+    app.set_viewport(80, 24);
+    let unfocused = Frame::of(&app, 80, 24);
+    let row = unfocused.row_with("You  12:00");
+    let rail = unfocused.col_of(row, '┃');
+    let at = unfocused.lines[row].find("Clean").expect("text");
+    let col = unfocused.lines[row][..at].chars().count();
+    assert!(
+        !unfocused.style(col, row).bold,
+        "unfocused text is regular weight"
+    );
+    app.focus = hutch_tui::app::Focus::Stream;
+    app.stream_focus = Some(0);
+    let focused = Frame::of(&app, 80, 24);
+    assert!(focused.style(col, row).bold, "focused compact text is bold");
+    assert_eq!(focused.style(rail, row).fg, Role::Focus);
 }

@@ -192,6 +192,10 @@ focused block draws its rail in the Focus colour on a Panel cell beside the
 Selection fill. Focus on Selection is only 2.74 : 1 in Nord, but Focus on Panel
 is on the contrast bar for every theme.
 
+In ASCII mode your rail `|` looks like the side border of an approval card; the
+`>` prompt on the first row and the bold weight are what set it apart, so it
+is the weakest of the three cues there.
+
 Both rails use theme roles, so every theme follows. Your rail measures at least
 3.06 : 1 on the Raised fill (lowest: Solarized Dark) and the thin rail at least
 3.20 : 1 on Panel (lowest: Rose Pine) across all 18 shipped themes; a test fails
