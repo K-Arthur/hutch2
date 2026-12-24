@@ -192,33 +192,22 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
+    /// After the upgrade the file cannot be saved: a folder sits where the
+    /// atomic write wants its temporary file, so creating it fails for every
+    /// account, root included. (Permission bits would not stop root, and a test
+    /// that relied on them would have to skip itself.) The load must still work
+    /// from the upgraded copy in memory and leave the files as they were.
     #[test]
-    fn a_read_only_config_still_loads_from_the_upgraded_copy() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = temp_dir("read-only");
+    fn a_config_that_cannot_be_saved_still_loads_from_the_upgraded_copy() {
+        let dir = temp_dir("unwritable");
         let original_router = write_old_fixture(&dir);
         let original_provider =
             std::fs::read_to_string(provider_path(&dir, "openrouter")).expect("provider");
-        let lock = |mode: u32| {
-            for folder in [dir.clone(), dir.join("providers")] {
-                std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode))
-                    .expect("permissions");
-            }
-        };
-        lock(0o555);
-        // Permission bits do not stop root, and the test means nothing when the
-        // folder can be written, so say so instead of failing or passing.
-        let probe = dir.join("probe");
-        if std::fs::File::create(&probe).is_ok() {
-            let _ = std::fs::remove_file(&probe);
-            lock(0o755);
-            eprintln!("skipped: this account can write to a read-only folder (running as root)");
-            return;
+        for target in [router_path(&dir), provider_path(&dir, "openrouter")] {
+            let temporary = target.with_extension(format!("tmp-{}", std::process::id()));
+            std::fs::create_dir(&temporary).expect("a folder where the temporary file goes");
         }
-        let loaded = load_config(&dir);
-        lock(0o755);
-        let config = loaded.expect("a read-only legacy config must still load");
+        let config = load_config(&dir).expect("a config that cannot be saved must still load");
         assert_eq!(config.router.contract_version, CONTRACT_VERSION);
         assert_eq!(
             std::fs::read_to_string(router_path(&dir))
@@ -319,9 +308,10 @@ mod tests {
                 let _ = done.send(());
             })
         };
-        assert!(
-            finished.recv_timeout(Duration::from_millis(300)).is_err(),
-            "the save went ahead while a migration held the lock"
+        assert_eq!(
+            finished.recv_timeout(Duration::from_millis(300)),
+            Err(mpsc::RecvTimeoutError::Timeout),
+            "the save went ahead (or died) while a migration held the lock"
         );
         assert!(
             !provider_path(&dir, "openrouter").exists(),
