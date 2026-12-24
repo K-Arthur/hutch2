@@ -71,11 +71,14 @@ pub fn stop_daemon(client: &DaemonClient) -> Result<DaemonStatus, Problem> {
     decode(client.post("/v1/daemon/stop", Some(&json!({})), Duration::from_secs(30))?)
 }
 
+/// How long the shutdown request may take before it is given up on.
+pub const SHUTDOWN_REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
+
 pub fn shutdown_daemon(client: &DaemonClient) -> Result<(), Problem> {
     let _ = client.post(
         "/v1/daemon/shutdown",
         Some(&json!({})),
-        Duration::from_secs(8),
+        SHUTDOWN_REQUEST_TIMEOUT,
     )?;
     Ok(())
 }

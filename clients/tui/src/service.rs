@@ -14,9 +14,10 @@ use crate::model::Problem;
 /// How long quitting may wait for the daemon, request and exit together.
 const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
 /// The least the daemon gets to exit once it has answered the request. The
-/// request itself times out after 8 seconds (`api::shutdown_daemon`), so the
-/// longest a quit can take is 8 + 3 = 11 seconds.
+/// longest a quit can take is therefore the request timeout plus this, which
+/// the line below keeps at 11 seconds or less.
 const EXIT_FLOOR: Duration = Duration::from_secs(3);
+const _: () = assert!(api::SHUTDOWN_REQUEST_TIMEOUT.as_secs() + EXIT_FLOOR.as_secs() <= 11);
 
 mod launch;
 use launch::{drain, read_listening_port, read_stderr, wait_or_kill};

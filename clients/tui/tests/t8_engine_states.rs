@@ -87,3 +87,23 @@ fn a_start_the_daemon_refuses_because_the_engine_is_coming_back_says_so() {
         "the status is re-read so the overlay shows what is true now"
     );
 }
+
+#[test]
+fn the_refused_start_notice_claims_a_check_only_when_one_was_queued() {
+    let mut app = keyboard_app();
+    assert!(app.worker_tx.is_none(), "this app has no worker");
+    app.update(AppEvent::DaemonStarted(Err(Problem::new(
+        409,
+        "already_running",
+        "the engine is already running",
+    ))));
+    let notice = app.notice.clone().unwrap_or_default();
+    assert!(
+        notice.contains("already running or restarting"),
+        "{notice:?}"
+    );
+    assert!(
+        !notice.contains("checking"),
+        "nothing is being checked, so it must not say so: {notice:?}"
+    );
+}

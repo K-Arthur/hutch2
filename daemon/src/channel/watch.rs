@@ -138,15 +138,37 @@ fn linux_state(pid: u32, stat: std::io::Result<String>, own_parent: Option<u32>)
     }
 }
 
+/// Ask `ps`, which any process may run, not `kill -0`: that fails for a parent it
+/// may not signal as well as for one that is gone.
 #[cfg(any(target_os = "macos", target_os = "freebsd"))]
 fn parent_state(pid: u32) -> Parent {
-    match std::process::Command::new("kill")
-        .args(["-0", &pid.to_string()])
-        .status()
+    match std::process::Command::new("ps")
+        .args(["-p", &pid.to_string(), "-o", "stat="])
+        .output()
     {
-        Ok(status) if status.success() => Parent::Alive,
-        Ok(_) => Parent::Gone,
+        Ok(output) => classify_ps(
+            output.status.success(),
+            &String::from_utf8_lossy(&output.stdout),
+            &String::from_utf8_lossy(&output.stderr),
+        ),
         Err(_) => Parent::Unknown,
+    }
+}
+
+/// `ps -p <pid> -o stat=` prints the process state and exits 0 for a process
+/// that exists, and prints nothing and exits non-zero when there is none. Any
+/// message on stderr, or a failure that printed something, means `ps` itself
+/// could not look, which is not proof of anything.
+#[cfg(any(target_os = "macos", target_os = "freebsd", test))]
+fn classify_ps(success: bool, stdout: &str, stderr: &str) -> Parent {
+    if !stderr.trim().is_empty() {
+        return Parent::Unknown;
+    }
+    match (success, stdout.trim().chars().next()) {
+        (true, Some('Z' | 'X')) => Parent::Gone,
+        (true, Some(_)) => Parent::Alive,
+        (false, None) => Parent::Gone,
+        _ => Parent::Unknown,
     }
 }
 
@@ -173,6 +195,25 @@ mod tests {
             ParentWatch::Ignore,
             "the variable naming this very process is ignored"
         );
+    }
+
+    #[test]
+    fn what_ps_says_is_read_with_care() {
+        assert_eq!(classify_ps(true, "Ss\n", ""), Parent::Alive);
+        assert_eq!(classify_ps(true, "R+\n", ""), Parent::Alive);
+        assert_eq!(classify_ps(true, "Z\n", ""), Parent::Gone, "a zombie");
+        assert_eq!(
+            classify_ps(false, "", ""),
+            Parent::Gone,
+            "no output and a failure is how ps says there is no such process"
+        );
+        assert_eq!(
+            classify_ps(false, "", "ps: Operation not permitted\n"),
+            Parent::Unknown,
+            "ps that could not look is not proof the parent is gone"
+        );
+        assert_eq!(classify_ps(false, "Ss\n", ""), Parent::Unknown);
+        assert_eq!(classify_ps(true, "", ""), Parent::Unknown);
     }
 
     #[test]
@@ -240,11 +281,9 @@ mod tests {
         fn the_parent_pid_is_read_after_the_command_name() {
             let fields: Vec<&str> = stat_fields("12 (a) b) R 345 12 12").collect();
             assert_eq!(&fields[..2], ["R", "345"]);
-            assert!(
-                own_parent_pid().is_some_and(|pid| pid > 0),
-                "{:?}",
-                own_parent_pid()
-            );
+            // 0 is a valid answer (a test runner that is itself the namespace's
+            // init), so only that it can be read at all.
+            assert!(own_parent_pid().is_some());
         }
 
         fn state_of(pid: u32) -> Option<char> {

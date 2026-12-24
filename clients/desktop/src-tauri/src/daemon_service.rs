@@ -15,8 +15,10 @@ const SHUTDOWN_REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
 /// How long closing the window may wait for the daemon, request and exit together.
 const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
 /// The least the daemon gets to exit once it has answered the shutdown request.
-/// So the longest a close can take is the request timeout plus this: 11 seconds.
+/// So the longest a close can take is the request timeout plus this, which the
+/// line below keeps at 11 seconds or less.
 const EXIT_FLOOR: Duration = Duration::from_secs(3);
+const _: () = assert!(SHUTDOWN_REQUEST_TIMEOUT.as_secs() + EXIT_FLOOR.as_secs() <= 11);
 
 mod exit;
 mod stderr;
