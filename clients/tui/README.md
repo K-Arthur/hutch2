@@ -19,19 +19,22 @@ cargo build -p hutch-daemon
 cargo run -p hutch-tui
 ```
 
-The TUI looks for `hutch-daemon` via `HUTCH_DAEMON_BIN`, beside its own
-executable, or on `PATH`, then launches `hutch-daemon serve --port 0` as its
-child using the same listening-line handshake and app-data selection as the
-desktop. The spawned daemon starts the installed engine before reporting
-listening, and daemon startup errors are captured into the connection error
-instead of a generic spawn failure. Attach to an already running channel with
-both `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN` (the TUI does not read the
-token file itself):
+The TUI first looks for a daemon already serving the app-data folder (another
+terminal's, or one started with `hutch-daemon serve`) and attaches to it. If
+there is none it finds `hutch-daemon` via `HUTCH_DAEMON_BIN`, beside its own
+executable, or on `PATH`, and starts `hutch-daemon serve --port 0` with its
+output in `<app-data>/logs/daemon.log` and in a process group of its own, so that
+another terminal can attach to it and it survives this terminal. The token is the
+one in `<app-data>/state/channel-token`. A daemon this TUI started stops when it
+quits unless another terminal is using it; a daemon it attached to is never
+stopped. The client side is the `hutch-attach` crate (`clients/attach`), shared
+with the desktop app. Daemon startup errors are captured into the connection
+error instead of a generic spawn failure. To use a daemon you name, set
+`HUTCH_DAEMON_URL`; the token is `HUTCH_CHANNEL_TOKEN` if set, else the token file
+in `HUTCH_APP_DATA`:
 
 ```sh
-HUTCH_DAEMON_URL=http://127.0.0.1:8787 \
-HUTCH_CHANNEL_TOKEN="$(cat ~/.local/share/hutch/state/channel-token)" \
-cargo run -p hutch-tui
+HUTCH_DAEMON_URL=http://127.0.0.1:8787 cargo run -p hutch-tui
 ```
 
 Flags: `--app-data PATH` and
@@ -56,15 +59,18 @@ when no engine is installed), `HUTCH_CREDENTIAL_STORE=file`,
 `HUTCH_TUI_NO_MOUSE=1`, `HUTCH_TUI_REDUCED_MOTION` and
 `HUTCH_TUI_TIMING_LOG=FILE`.
 
-- **`unauthorized (401)` after attaching:** the TUI reads the token from
-  `HUTCH_CHANNEL_TOKEN` only; unlike the desktop it does not read
-  `<app-data>/state/channel-token`. Export it first (see
+- **`unauthorized (401)` after attaching:** `HUTCH_CHANNEL_TOKEN` is set to the
+  wrong token and wins over `<app-data>/state/channel-token`. Unset it, or export
+  the right one (see
   [docs/running-hutch.md](../../docs/running-hutch.md#5-both-apps-on-one-daemon)).
+- **`no_channel_token`:** `HUTCH_DAEMON_URL` is set but there is neither
+  `HUTCH_CHANNEL_TOKEN` nor a token file in the app-data folder the TUI is using.
 - **Files or other screens look empty while attached:** the TUI reads some of
   the data folder directly, so use the same `HUTCH_APP_DATA` as the daemon.
 - **Channel not connected / spawn failed:** set `HUTCH_DAEMON_BIN` or build
-  `hutch-daemon` in the same Cargo profile; for attach set both
-  `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN`.
+  `hutch-daemon` in the same Cargo profile; to use a daemon you name, set
+  `HUTCH_DAEMON_URL` (and `HUTCH_CHANNEL_TOKEN` unless the token file is in the
+  app-data folder). The daemon's own output is in `<app-data>/logs/daemon.log`.
 - **`keychain_unavailable`:** install `secret-tool` and unlock the Secret
   Service, or set `HUTCH_CREDENTIAL_STORE=file`.
 - **Terminal size or glyph issues:** below 80x24 the TUI shows a minimum-size

@@ -151,10 +151,13 @@ cargo run -p hutch-tui
 ```
 
 Build the daemon in the same profile first: the TUI looks for `hutch-daemon`
-via `HUTCH_DAEMON_BIN`, beside its own executable, or on `PATH`, then spawns
-`hutch-daemon serve --port 0` and parses the listening line. To attach to an
-already running daemon, set both `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN`
-(the TUI does not read the token file itself). Useful flags and environment
+via `HUTCH_DAEMON_BIN`, beside its own executable, or on `PATH`. It first
+attaches to a daemon already serving the data folder (another terminal's, or one
+you started); otherwise it starts `hutch-daemon serve --port 0` for others to
+attach to, using the token in `<data folder>/state/channel-token`. To use a daemon
+you name, set `HUTCH_DAEMON_URL` (the token is `HUTCH_CHANNEL_TOKEN` if set, else
+the token file). [docs/running-hutch.md](docs/running-hutch.md) has the full
+picture. Useful flags and environment
 variables: `--app-data PATH`, `--screen start|first-run|chat|activity|feed|routines|files|settings|providers|themes`,
 `HUTCH_APP_DATA`, `HUTCH_ZEROCLAW_BIN`, `HUTCH_CREDENTIAL_STORE=file`,
 `HUTCH_TUI_ASCII=1` (ASCII glyph fallback), `HUTCH_TUI_NO_MOUSE=1` and
