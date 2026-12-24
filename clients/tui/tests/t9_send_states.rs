@@ -282,3 +282,98 @@ fn the_states_read_in_ascii_without_colour() {
     assert!(keys.is_ascii(), "{keys:?}");
     assert!(reason.contains("not answering"), "{reason}");
 }
+
+#[test]
+fn a_message_queued_behind_a_refused_one_waits_instead_of_wiping_it() {
+    let (mut app, rx) = sending();
+    // While the first is in flight, a second is typed and queued.
+    app.dispatch_send("second thought".to_string());
+    drain(&rx);
+    app.update(AppEvent::RunCreated(Err(refused())));
+
+    assert!(
+        drain(&rx).is_empty(),
+        "the queued message is not sent on top of the refusal"
+    );
+    let items = outgoing(&app);
+    assert_eq!(items.len(), 2, "{items:?}");
+    assert!(matches!(items[0].1, SendState::Failed(_)), "{items:?}");
+    assert_eq!(items[1], ("second thought".to_string(), SendState::Queued));
+
+    // Dealing with the refused one lets the queued one go.
+    focus_last(&mut app);
+    app.stream_focus = Some(app.timeline().len() - 2);
+    press(&mut app, KeyCode::Delete);
+    let sent = drain(&rx);
+    assert!(
+        sent.iter().any(|c| matches!(
+            c,
+            WorkerCommand::SendPrompt { prompt, .. } if prompt == "second thought"
+        )),
+        "{sent:?}"
+    );
+}
+
+#[test]
+fn retrying_keeps_the_bot_the_message_was_addressed_to() {
+    let (mut app, rx) = wired(base_app());
+    app.set_viewport(110, 36);
+    let mut other = app.main_bot.clone().expect("main bot");
+    other.id = "researcher".into();
+    other.name = "researcher".into();
+    app.bots.push(other);
+    app.dispatch_send("@researcher summarise the invoices".to_string());
+    drain(&rx);
+    app.update(AppEvent::RunCreated(Err(refused())));
+
+    let shown = outgoing(&app);
+    assert_eq!(shown[0].0, "@researcher summarise the invoices");
+    focus_last(&mut app);
+    press(&mut app, KeyCode::Enter);
+    let sent = drain(&rx);
+    assert!(
+        sent.iter().any(|c| matches!(
+            c,
+            WorkerCommand::SendPrompt { prompt, bot_id }
+                if prompt == "summarise the invoices" && bot_id == "researcher"
+        )),
+        "{sent:?}"
+    );
+}
+
+#[test]
+fn a_refusal_that_arrives_after_leaving_the_chat_does_not_appear_in_another() {
+    let (mut app, _rx) = sending();
+    let other = main_run("run-b", "default", "elsewhere", "completed", true, None);
+    app.runs = vec![other];
+    app.open_run_chat("run-b");
+    app.update(AppEvent::RunCreated(Err(refused())));
+    assert!(outgoing(&app).is_empty(), "{:?}", outgoing(&app));
+    assert_eq!(app.chat_prompt, "elsewhere");
+}
+
+#[test]
+fn a_queued_message_does_not_follow_you_into_another_chat() {
+    let (mut app, rx) = wired(base_app());
+    app.set_viewport(110, 36);
+    let run = main_run("run-1", "default", "first", "running", false, None);
+    app.update(AppEvent::RunCreated(Ok(run)));
+    drain(&rx);
+    app.dispatch_send(TEXT.to_string());
+    let other = main_run("run-b", "default", "elsewhere", "completed", true, None);
+    app.runs = vec![other];
+    app.open_run_chat("run-b");
+    assert_eq!(app.queue, None);
+    assert!(outgoing(&app).is_empty());
+}
+
+#[test]
+fn a_refused_message_stays_whole_in_compact_density() {
+    let (mut app, _rx) = failed();
+    app.set_viewport(80, 24);
+    assert!(app.compact_density_for(80, 24), "80 by 24 is compact");
+    let shown = ui::render(&app, 80, 24).lines().join("\n");
+    assert!(shown.contains("send failed"), "{shown}");
+    assert!(shown.contains("not answering"), "the reason: {shown}");
+    assert!(shown.contains("enter retry"), "the keys: {shown}");
+}

@@ -162,10 +162,7 @@ impl App {
                 if !prompt.is_empty() {
                     self.fail_send(prompt, problem.text());
                 }
-                self.set_notice(format!(
-                    "send failed: {} (esc, then enter to retry)",
-                    problem.text()
-                ));
+                self.set_notice(format!("send failed: {}", problem.text()));
             }
         }
     }

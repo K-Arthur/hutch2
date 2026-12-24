@@ -216,7 +216,10 @@ The word is always there, so the state never rests on colour alone; both use
 colours that clear 3 : 1 on the Raised fill in all 18 themes. A refused message
 is no longer shown as if it had been sent: it is not part of the run's
 transcript, because there is no run. After a refusal, `esc` from an empty
-composer focuses it and `enter` sends it again. Taking it back with `e` never
+composer focuses it and `enter` sends it again (to the same bot, if it began with
+`@bot`). A message queued behind a refused one waits until the refused one is dealt
+with, and both are forgotten when you open another chat. They are never folded to
+one line, even in compact density. Taking it back with `e` never
 overwrites what you have typed (it says so and leaves both where they are), and
 sending anything else replaces a refused message (it stays in the composer's
 up-arrow history). While a run is going, `esc` stops the run, so focus a queued

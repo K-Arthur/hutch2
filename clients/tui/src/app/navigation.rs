@@ -130,8 +130,7 @@ impl App {
         self.collapsed.clear();
         self.stream_error = None;
         self.cancel_requested = false;
-        self.queue = None;
-        self.failed_send = None;
+        self.clear_outgoing();
         self.composer_clear();
         self.history_index = None;
         match run {
@@ -147,6 +146,7 @@ impl App {
     }
 
     fn load_chat_run(&mut self, run: RunSummary) {
+        self.clear_outgoing();
         let run_id = run.id.clone();
         self.chat_prompt = run.prompt.clone();
         self.current_run = Some(run.clone());

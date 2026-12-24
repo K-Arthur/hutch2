@@ -145,10 +145,7 @@ fn build_panel_inner(
     }
     let compact_message = view.compact
         && !compact_expanded
-        && matches!(
-            item.kind,
-            ItemKind::User(_) | ItemKind::Outgoing(_) | ItemKind::Assistant(_)
-        );
+        && matches!(item.kind, ItemKind::User(_) | ItemKind::Assistant(_));
     let height = if compact_message {
         content.truncate(1);
         usize::from(!content.is_empty())
@@ -186,7 +183,7 @@ fn item_panel(
             (lines, Role::Raised, Role::Tertiary, false)
         }
         ItemKind::Outgoing(out) => {
-            let lines = outgoing_lines(app, out, inner_width, compact, max_body_lines);
+            let lines = outgoing_lines(app, out, inner_width, max_body_lines);
             (lines, Role::Raised, Role::Tertiary, false)
         }
         ItemKind::Assistant(text) => {

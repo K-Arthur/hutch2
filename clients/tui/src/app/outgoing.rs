@@ -48,13 +48,22 @@ impl App {
         hasher.finish()
     }
 
-    /// The channel refused `text`. No run exists, so the text is not part of any
+    /// The channel refused `text`, as typed (with any `@bot` it began with, so a
+    /// retry goes to the same bot). No run exists, so the text is not part of any
     /// transcript: it moves out of the chat prompt and into the failed message.
     pub(super) fn fail_send(&mut self, text: String, reason: String) {
-        if self.chat_prompt == text {
+        if self.current_run.is_none() {
             self.chat_prompt.clear();
         }
         self.failed_send = Some(FailedSend { text, reason });
+    }
+
+    /// Forget a message that has not become a run, and the answer still awaited
+    /// for it: a queued or refused message belongs to the chat it was typed in.
+    pub(super) fn clear_outgoing(&mut self) {
+        self.queue = None;
+        self.failed_send = None;
+        self.awaiting_run = None;
     }
 
     /// Send the refused message again. It is dropped from view by the send itself,
@@ -77,6 +86,7 @@ impl App {
         };
         self.leave_stream();
         self.set_composer(text);
+        self.maybe_send_queued();
     }
 
     /// Drop the message: cancel a queued one, discard a refused one.
@@ -88,6 +98,7 @@ impl App {
             } else {
                 "message discarded"
             });
+            self.maybe_send_queued();
         }
     }
 

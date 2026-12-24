@@ -17,6 +17,11 @@ pub(super) fn user_lines(
     compact: bool,
     max_body_lines: Option<usize>,
 ) -> Vec<Line> {
+    if compact {
+        let mut line = compact_message_line("You", None, time, label, text, inner_width);
+        line.insert(0, prompt_span(app));
+        return vec![line];
+    }
     let mut header = name_line("You", None, time);
     header.insert(0, prompt_span(app));
     if let Some((word, role)) = label {
@@ -25,14 +30,6 @@ pub(super) fn user_lines(
             format!("  {word}"),
             Style::new().fg(role).bold(),
         );
-    }
-    if compact {
-        let flat = flatten_preview(text, inner_width.saturating_add(32));
-        if !flat.is_empty() {
-            push_span(&mut header, "  ", Style::new());
-            push_span(&mut header, flat, Style::new().fg(Role::Text));
-        }
-        return vec![header];
     }
     let mut lines = vec![header];
     lines.extend(wrap_body(
@@ -52,7 +49,6 @@ pub(super) fn outgoing_lines(
     app: &App,
     out: &Outgoing,
     inner_width: usize,
-    compact: bool,
     max_body_lines: Option<usize>,
 ) -> Vec<Line> {
     let label = match out.state {
@@ -65,12 +61,9 @@ pub(super) fn outgoing_lines(
         None,
         Some(label),
         inner_width,
-        compact,
+        false,
         max_body_lines,
     );
-    if compact {
-        return lines;
-    }
     if let SendState::Failed(reason) = &out.state {
         let mark = if app.unicode { "\u{2717}" } else { "!" };
         lines.extend(wrap_text(
@@ -132,6 +125,7 @@ pub(super) fn assistant_block(
             &app.bot_name(),
             Some((&glyph, role)),
             time,
+            None,
             text,
             inner_width,
         );
@@ -214,10 +208,14 @@ fn compact_message_line(
     name: &str,
     glyph: Option<(&str, Role)>,
     time: Option<&str>,
+    label: Option<(&str, Role)>,
     text: &str,
     inner_width: usize,
 ) -> Line {
     let mut line = name_line(name, glyph, time);
+    if let Some((word, role)) = label {
+        push_span(&mut line, format!("  {word}"), Style::new().fg(role).bold());
+    }
     let flat = flatten_preview(text, inner_width.saturating_add(32));
     if !flat.is_empty() {
         push_span(&mut line, "  ", Style::new());

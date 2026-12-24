@@ -31,7 +31,7 @@ impl App {
         self.work.t6.reset_question_ui();
         self.history.push(prompt.clone());
         self.chat_prompt = prompt.clone();
-        self.awaiting_run = Some(prompt.clone());
+        self.awaiting_run = Some(trimmed.clone());
         self.sending = true;
         self.screen = Screen::Chat;
         self.current_run = None;
@@ -218,7 +218,8 @@ impl App {
     }
 
     pub(super) fn maybe_send_queued(&mut self) {
-        if self.sending || self.active_run().is_some() {
+        // A refused message is dealt with first, so the queue never sends on top of it.
+        if self.sending || self.active_run().is_some() || self.failed_send.is_some() {
             return;
         }
         if let Some(prompt) = self.queue.take() {
