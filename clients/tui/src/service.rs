@@ -13,6 +13,8 @@ use crate::model::Problem;
 
 /// How long quitting may wait for the daemon, request and exit together.
 const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
+/// The least the daemon gets to exit once it has answered the request.
+const EXIT_FLOOR: Duration = Duration::from_secs(3);
 
 mod launch;
 use launch::{drain, read_listening_port, read_stderr, wait_or_kill};
@@ -139,7 +141,7 @@ impl ServiceHandle {
         // takes the sum of the two.
         let deadline = Instant::now() + SHUTDOWN_BUDGET;
         let _ = api::shutdown_daemon(client);
-        wait_or_kill(&mut child, deadline);
+        wait_or_kill(&mut child, deadline, EXIT_FLOOR);
     }
 }
 

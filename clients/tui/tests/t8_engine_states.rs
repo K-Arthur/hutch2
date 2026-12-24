@@ -77,7 +77,7 @@ fn a_start_the_daemon_refuses_because_the_engine_is_coming_back_says_so() {
     ))));
     let notice = app.notice.clone().unwrap_or_default();
     assert!(
-        notice.contains("restarting by itself"),
+        notice.contains("already running or restarting"),
         "a bare 409 tells the person nothing: {notice:?}"
     );
     assert!(

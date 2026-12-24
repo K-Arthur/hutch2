@@ -10,6 +10,9 @@ use serde_json::Value;
 
 use crate::channel::DaemonClient;
 
+/// The least the daemon gets to exit once it has answered the shutdown request.
+const EXIT_FLOOR: Duration = Duration::from_secs(3);
+
 mod exit;
 mod stderr;
 use exit::wait_or_kill;
@@ -78,7 +81,7 @@ impl DaemonService {
         let _ = self
             .client()
             .post("/v1/daemon/shutdown", None, Duration::from_secs(8));
-        wait_or_kill(&mut self.child, deadline);
+        wait_or_kill(&mut self.child, deadline, EXIT_FLOOR);
     }
 }
 
