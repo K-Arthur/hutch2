@@ -120,7 +120,7 @@ fn assistant_header(
     } else {
         app.presence_for_bot(bot_id)
     };
-    let stilled = app.reduced_motion || app.performance_mode;
+    let stilled = app.reduced_motion || app.performance_mode || app.screen_reader_mode;
     let mut header =
         crate::ui::botface::inline_badge_with_motion(face, presence, name, app.unicode, stilled);
     push_span(&mut header, "  bot", Style::new().fg(Role::Tertiary));

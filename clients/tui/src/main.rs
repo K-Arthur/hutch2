@@ -9,7 +9,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use crossterm::cursor::{Hide, Show};
 use crossterm::event::{
     self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
-    EnableFocusChange, EnableMouseCapture, Event, KeyEventKind,
+    EnableFocusChange, EnableMouseCapture, Event,
 };
 use crossterm::execute;
 use crossterm::terminal::{
@@ -163,6 +163,7 @@ fn print_help() {
     println!("  HUTCH_TUI_ASCII=1          use the ASCII glyph fallback");
     println!("  HUTCH_TUI_NO_MOUSE=1       disable mouse capture");
     println!("  HUTCH_TUI_REDUCED_MOTION   force reduced motion (1/0)");
+    println!("  HUTCH_SCREEN_READER=1|0    Auto screen-reader fallback for the TUI (1/0)");
     println!("  HUTCH_TUI_TIMING_LOG=FILE  append frame timing marks");
 }
 
@@ -217,9 +218,7 @@ fn spawn_input_thread(tx: Sender<AppEvent>) {
         loop {
             match event::read() {
                 Ok(Event::Key(key)) => {
-                    if key.kind != KeyEventKind::Release
-                        && tx.send(AppEvent::Input(InputEvent::Key(key))).is_err()
-                    {
+                    if tx.send(AppEvent::Input(InputEvent::Key(key))).is_err() {
                         break;
                     }
                 }

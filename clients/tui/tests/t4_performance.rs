@@ -170,6 +170,23 @@ fn reduced_motion_stills_all_three_interactions_and_is_respected_first() {
 }
 
 #[test]
+fn screen_reader_mode_stills_decorative_motion_and_keeps_state_words() {
+    let mut app = working_app();
+    app.screen_reader_mode = true;
+    app.set_motion_time(120);
+    assert!(!app.motion_active());
+    let frame = text(&ui::render(&app, 120, 40));
+    assert!(frame.contains("● working"), "{frame}");
+    assert!(!frame.contains("◐"), "{frame}");
+    assert!(app.next_redraw_deadline_ms().is_none());
+    app.set_motion_time(530);
+    assert!(
+        text(&ui::render(&app, 120, 40)).contains('▌'),
+        "cursor stays steady"
+    );
+}
+
+#[test]
 fn performance_mode_palette_settings_and_persistence() {
     let mut app = t3_app();
     app.screen = Screen::Chat;
