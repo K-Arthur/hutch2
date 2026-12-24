@@ -24,7 +24,6 @@ pub(super) fn lock() -> MutexGuard<'static, ()> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// All contract versions accepted on read, legacy first and current last.
 /// Say once per file that an upgraded config could not be saved.
 pub(super) fn warn_unwritten(path: &Path, error: &str) {
     static WARNED: std::sync::OnceLock<Mutex<std::collections::HashSet<PathBuf>>> =
@@ -42,6 +41,7 @@ pub(super) fn warn_unwritten(path: &Path, error: &str) {
     }
 }
 
+/// All contract versions accepted on read, legacy first and current last.
 pub(super) fn supported_contract_versions() -> Vec<&'static str> {
     let mut versions = C4_LEGACY_CONTRACT_VERSIONS.to_vec();
     versions.push(C4_CONTRACT_VERSION);
@@ -286,5 +286,43 @@ mod tests {
             "{written}"
         );
         load_provider_file(&provider_path(&dir, "openrouter")).expect("provider loads");
+    }
+
+    /// A migration reads a file, upgrades it and writes it back while holding
+    /// the lock. A save that did not take the same lock could land between the
+    /// read and the write-back and then be overwritten by the older, upgraded
+    /// copy. So a save must wait while a migration holds the lock.
+    #[test]
+    fn a_save_waits_for_a_migration_in_progress() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let dir = temp_dir("save-waits");
+        let old_provider = crate::json::parse(OLD_PROVIDER).expect("c4 json");
+        let record =
+            parse_provider_record(&old_provider.as_array().expect("array")[0]).expect("record");
+        let guard = lock();
+        let (done, finished) = mpsc::channel();
+        let saver = {
+            let dir = dir.clone();
+            std::thread::spawn(move || {
+                write_provider_record(&dir, &record).expect("save");
+                let _ = done.send(());
+            })
+        };
+        assert!(
+            finished.recv_timeout(Duration::from_millis(300)).is_err(),
+            "the save went ahead while a migration held the lock"
+        );
+        assert!(
+            !provider_path(&dir, "openrouter").exists(),
+            "the file was written under the migration's lock"
+        );
+        drop(guard);
+        finished
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the save finishes once the migration is done");
+        saver.join().expect("saver thread");
+        assert!(provider_path(&dir, "openrouter").exists());
     }
 }
