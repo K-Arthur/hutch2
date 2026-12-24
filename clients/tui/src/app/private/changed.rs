@@ -2,9 +2,10 @@ use crate::app::App;
 
 impl App {
     /// Whether a state event says something the run does not already show: a new
-    /// state, or a new pending approval. The daemon sends the state when the stream
-    /// opens, which repeats what the run was created with, and each refresh is a
-    /// full read of the run plus the work lists.
+    /// state, or a new pending approval, or the same one after a read of the run
+    /// failed (the timeline never learned it). The daemon sends the state when the
+    /// stream opens, which repeats what the run was created with, and each refresh
+    /// is a full read of the run plus the work lists.
     pub(super) fn private_state_changed(&self, value: &serde_json::Value) -> bool {
         let Some(run) = &self.private.run else {
             return false;
@@ -19,6 +20,6 @@ impl App {
             }
             _ => false,
         };
-        new_state || new_approval
+        new_state || new_approval || self.private.read_failed
     }
 }

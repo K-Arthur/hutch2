@@ -210,6 +210,7 @@ impl App {
                 self.refresh_spend_store_records();
             }
             Err(problem) => {
+                self.private.read_failed = true;
                 self.work.detail_errors.insert(run_id, problem.text());
             }
         }
