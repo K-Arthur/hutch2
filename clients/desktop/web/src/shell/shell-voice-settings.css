@@ -1,0 +1,125 @@
+.voice-settings .settings-notice,
+.voice-settings .settings-status {
+  margin-top: var(--space-12);
+}
+
+.voice-model-list {
+  display: grid;
+}
+
+.voice-model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: var(--space-12) 0;
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.voice-model-row:first-child {
+  border-top: 0;
+  padding-top: var(--space-8);
+}
+
+.voice-model-copy {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.voice-model-kind {
+  color: var(--color-text-primary);
+  font: var(--font-label);
+}
+
+.voice-model-id {
+  color: var(--color-text-secondary);
+  font: var(--font-mono-data);
+  overflow-wrap: anywhere;
+}
+
+.voice-model-meta {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.voice-model-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-6);
+  flex: none;
+}
+
+.voice-model-status {
+  color: var(--color-text-tertiary);
+  font: var(--font-mono-meta);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.voice-model-status[data-tone="primary"] {
+  color: var(--color-primary);
+}
+
+.voice-model-status[data-tone="error"] {
+  color: var(--color-error);
+}
+
+.voice-progress-label {
+  color: var(--color-text-tertiary);
+  font: var(--font-mono-meta);
+}
+
+.voice-progress {
+  height: 4px;
+  margin-top: var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-track);
+  overflow: hidden;
+}
+
+.voice-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  transition: width 120ms linear;
+}
+
+.voice-progress-fill.is-error {
+  background: var(--color-error);
+}
+
+.voice-first-run-list {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding-left: var(--space-20);
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.voice-first-run-list strong {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.setting-value {
+  color: var(--color-text-secondary);
+  font: var(--font-mono-meta);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+@media (max-width: 560px) {
+  .voice-model-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .voice-model-side {
+    align-items: flex-start;
+  }
+}
