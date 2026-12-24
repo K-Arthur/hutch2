@@ -234,6 +234,42 @@ fn closing_without_a_clean_quit_follows_the_same_rules() {
 }
 
 #[test]
+fn retrying_replaces_a_daemon_this_app_started_even_while_a_terminal_is_attached() {
+    let dir = folder("replace-owned");
+    let daemon = sleeper();
+    let pid = daemon.id();
+    let terminal = sleeper();
+    lease_for(&dir, terminal.id(), pid);
+    let server = channel(Some(pid));
+    let mut service = started(&dir, daemon, &server);
+    // It no longer answers, so it serves nobody, and a hung one would hold the
+    // folder for ever if only a polite quit were allowed.
+    service.replace();
+    assert_eq!(stops(&server), 1, "it is asked to stop");
+    assert!(!alive(pid), "and is gone, so a new one can start");
+    finish(terminal);
+}
+
+#[test]
+fn retrying_never_stops_a_daemon_this_app_only_attached_to() {
+    let dir = folder("replace-attached");
+    let daemon = sleeper();
+    let server = channel(None);
+    publish(&dir, daemon.id(), server.port);
+    let mut service = DaemonService::connect(&dir, &LaunchOptions::default()).expect("attached");
+    let lease = dir
+        .join("state")
+        .join("leases")
+        .join(std::process::id().to_string());
+    assert!(lease.exists());
+    service.replace();
+    assert!(!lease.exists(), "the lease is given back");
+    assert!(alive(daemon.id()), "and the daemon is not touched");
+    assert_eq!(stops(&server), 0);
+    finish(daemon);
+}
+
+#[test]
 fn the_daemon_is_started_for_the_folder_with_what_the_app_was_configured_with() {
     let dir = folder("command");
     let options = LaunchOptions {

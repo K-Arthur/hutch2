@@ -85,7 +85,7 @@ No new third-party dependency name was added. `hutch-attach` reuses the
 daemon's own record (`state/daemon.json`); everything else (the lease files, the
 process spawn, the wait for the record) is the standard library. It is first-party
 workspace code, used by the terminal client and the desktop shell, and the daemon
-depends on it only in its tests. Declared total is unchanged.
-The desktop shell declares it as a path dependency, replacing its own copy of the
-spawn, handshake and token code (`daemon_service/stderr.rs` and the random-token
-code are gone).
+depends on it only in its tests. The desktop shell declares it as a path
+dependency too, replacing its own copy of the spawn, handshake and token code
+(`daemon_service/stderr.rs` and the random-token code are gone). Declared total is
+unchanged.

@@ -113,6 +113,18 @@ impl DaemonService {
         }
     }
 
+    /// The daemon no longer answers and the person asked to try again. A daemon this
+    /// app started is stopped even while another client holds a lease on it: it
+    /// serves nobody now, and a hung one would hold the folder for ever if only a
+    /// polite quit were allowed. A daemon this app only attached to is never
+    /// stopped: its lease is given back.
+    pub fn replace(&mut self) {
+        match self.role.take() {
+            Some(Role::Owner(mut child)) => ask_to_stop(&self.client(), &mut child),
+            other => drop(other),
+        }
+    }
+
     fn depart(&mut self) -> Departure {
         let Some(role) = self.role.take() else {
             return Departure::Nothing;
@@ -127,7 +139,8 @@ impl DaemonService {
 
 impl Drop for DaemonService {
     /// Not a clean quit (a panic, say): the same rules, so that a daemon another
-    /// client is using is not taken down.
+    /// client is using is not taken down. It can wait as long as a quit does, at
+    /// most `SHUTDOWN_REQUEST_TIMEOUT` plus `EXIT_FLOOR` (11 seconds).
     fn drop(&mut self) {
         self.shutdown();
     }
@@ -136,10 +149,14 @@ impl Drop for DaemonService {
 /// Ask the daemon to stop and wait for it, with one budget for the request and the
 /// wait together (not the sum of two separate waits) and a floor so that a late
 /// answer still leaves time to exit.
-fn stop(client: &DaemonClient, mut child: Child, withdrawn: Withdrawn) {
+fn ask_to_stop(client: &DaemonClient, child: &mut Child) {
     let deadline = Instant::now() + SHUTDOWN_BUDGET;
     let _ = client.post("/v1/daemon/shutdown", None, SHUTDOWN_REQUEST_TIMEOUT);
-    wait_or_kill(&mut child, deadline, EXIT_FLOOR);
+    wait_or_kill(child, deadline, EXIT_FLOOR);
+}
+
+fn stop(client: &DaemonClient, mut child: Child, withdrawn: Withdrawn) {
+    ask_to_stop(client, &mut child);
     if let Some(problem) = withdrawn.finish(&mut child) {
         eprintln!("hutch-desktop: {problem}");
     }

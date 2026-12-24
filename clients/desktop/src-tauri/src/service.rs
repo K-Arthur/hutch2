@@ -83,7 +83,7 @@ pub fn ensure_service(app: &AppHandle, app_data: &Path) -> Result<(), String> {
     if channel_answers(app) {
         return Ok(());
     }
-    detach_stale(app);
+    detach_stale(app, false);
     {
         let state = app.state::<AppState>();
         state.connecting.store(true, Ordering::SeqCst);
@@ -116,7 +116,7 @@ pub fn retry_connection(app: &AppHandle, app_data: &Path) -> Result<(), String> 
     if channel_answers(app) {
         return Ok(());
     }
-    detach_stale(app);
+    detach_stale(app, true);
     ensure_service(app, app_data)
 }
 
@@ -131,16 +131,23 @@ pub(crate) fn channel_answers(app: &AppHandle) -> bool {
 }
 
 /// Let go of a channel that no longer answers. Only a daemon this app started is
-/// stopped, and not while a terminal is using it; one that was attached to only
-/// gets its lease back, and one at `HUTCH_DAEMON_URL` is never asked to stop.
-fn detach_stale(app: &AppHandle) {
+/// stopped; one that was attached to only gets its lease back, and one at
+/// `HUTCH_DAEMON_URL` is never asked to stop. `retry` is the person asking to try
+/// again: then a daemon this app started is replaced even while a terminal is
+/// attached to it, since it serves nobody. Otherwise (a stale channel found on the
+/// way to something else) a daemon a terminal is using is left alone.
+fn detach_stale(app: &AppHandle, retry: bool) {
     let state = app.state::<AppState>();
     if let Ok(mut slot) = state.channel.lock() {
         *slot = None;
     }
     let service = state.service.lock().ok().and_then(|mut slot| slot.take());
     if let Some(mut service) = service {
-        service.shutdown();
+        if retry {
+            service.replace();
+        } else {
+            service.shutdown();
+        }
     }
 }
 

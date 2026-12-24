@@ -167,6 +167,13 @@ started, unless a terminal is using it (then it keeps running and stops by itsel
 after the last one quits). A daemon the desktop attached to is never stopped by
 it, and neither is one at `HUTCH_DAEMON_URL`.
 
+A daemon the desktop attaches to keeps the provider, model and engine settings
+it was started with: the desktop's own choice applies only to a daemon the
+desktop starts. If the window's connection banner says it is disconnected,
+**Retry** replaces a daemon the desktop started even while a terminal is attached
+to it (it is not answering, so it serves nobody); a daemon the desktop only
+attached to is never stopped by it.
+
 ```sh
 ./target/release/hutch-desktop --app-data ~/hutch-x   # different data folder
 ./target/release/hutch-desktop --status-json          # print the on-disk engine state as JSON and exit (a diagnostic)
