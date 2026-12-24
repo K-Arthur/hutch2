@@ -26,6 +26,14 @@ pub(crate) fn resolve(explicit: Option<&str>, app_data: &Path) -> io::Result<Str
     write_new_token(&path, &token)
 }
 
+/// True when `resolve` would use the token file, so another client that can read
+/// that file can talk to this daemon. A token from `--token` or the environment
+/// belongs to whoever set it.
+pub(crate) fn is_shared(explicit: Option<&str>) -> bool {
+    let given = |value: Option<&str>| value.is_some_and(|text| !text.trim().is_empty());
+    !given(explicit) && !given(std::env::var("HUTCH_CHANNEL_TOKEN").ok().as_deref())
+}
+
 fn write_new_token(path: &Path, token: &str) -> io::Result<String> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
