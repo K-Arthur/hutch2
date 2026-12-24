@@ -1,6 +1,7 @@
 pub mod bot;
 pub mod channel;
 pub mod commands;
+pub mod failure;
 pub mod handoff;
 pub mod mcp;
 pub mod memory;

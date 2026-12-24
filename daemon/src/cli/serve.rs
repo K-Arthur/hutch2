@@ -3,16 +3,29 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use hutch_daemon::channel::{self, Channel, ChannelConfig};
-use hutch_daemon::instance::{self, Role};
+use hutch_daemon::instance::{self, Instance, Refusal, Role};
 use hutch_daemon::supervisor::{Pin, Supervisor, SupervisorConfig, installed_record};
 
+use super::failure::Failure;
 use super::options::Options;
 
-pub fn run(args: &[String]) -> Result<(), String> {
+/// Take the folder, or say who holds it. A held folder carries a status of its
+/// own, so that a client can tell "try again" from a failure.
+fn claim(app_data: &Path) -> Result<Instance, Failure> {
+    instance::acquire(app_data, Role::Serve).map_err(|refusal| Failure {
+        message: refusal.message(app_data, Role::Serve),
+        code: match refusal {
+            Refusal::Occupied(_) => instance::OCCUPIED_EXIT,
+            _ => 1,
+        },
+    })
+}
+
+pub fn run(args: &[String]) -> Result<(), Failure> {
     let options = Options::parse(args)?;
     let app_data = options.app_data()?;
     let pin = options.pin()?;
-    let instance = instance::claim(&app_data, Role::Serve)?;
+    let instance = claim(&app_data)?;
     let mut supervisor = Supervisor::new(supervisor_config(&options, &app_data, &pin))
         .map_err(|error| error.to_string())?;
     prepare_engine(&mut supervisor, &options, &app_data, &pin)?;
@@ -51,7 +64,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .map_err(|error| format!("cannot record the port in the state folder: {error}"))?;
     println!("{{\"event\":\"listening\",\"port\":{}}}", channel.port());
     let _ = std::io::stdout().flush();
-    channel.watch_parent();
+    channel.watch_clients();
     channel.wait();
     Ok(())
 }
@@ -92,3 +105,6 @@ fn prepare_engine(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

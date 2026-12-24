@@ -12,6 +12,7 @@ mod housekeeping;
 mod http;
 mod hub;
 mod ingest;
+mod leases;
 mod private_route;
 mod problem;
 mod proposals;
