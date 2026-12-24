@@ -13,8 +13,9 @@ use super::Channel;
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
 impl Channel {
-    /// Watch the spawning client when `HUTCH_PARENT_PID` names a live parent.
-    /// The daemon exits cleanly through the normal stop path when it vanishes.
+    /// Watch the spawning client when `HUTCH_PARENT_PID` names it. The daemon
+    /// exits cleanly through the normal stop path when it vanishes, including
+    /// when it was already gone before the watch began.
     pub fn watch_parent(&self) {
         let Some(parent) = std::env::var("HUTCH_PARENT_PID")
             .ok()
@@ -22,22 +23,45 @@ impl Channel {
         else {
             return;
         };
-        if parent == std::process::id() || !parent_alive(parent) {
-            return;
-        }
-        let state = std::sync::Arc::clone(&self.state);
-        thread::spawn(move || {
-            loop {
-                if state.stop.load(std::sync::atomic::Ordering::SeqCst) {
-                    return;
-                }
-                if !parent_alive(parent) {
-                    state.request_stop();
-                    return;
-                }
-                thread::sleep(CHECK_INTERVAL);
+        match parent_watch(parent, std::process::id(), parent_alive) {
+            ParentWatch::Ignore => {}
+            ParentWatch::StopNow => self.state.request_stop(),
+            ParentWatch::Watch => {
+                let state = std::sync::Arc::clone(&self.state);
+                thread::spawn(move || {
+                    loop {
+                        if state.stop.load(std::sync::atomic::Ordering::SeqCst) {
+                            return;
+                        }
+                        if !parent_alive(parent) {
+                            state.request_stop();
+                            return;
+                        }
+                        thread::sleep(CHECK_INTERVAL);
+                    }
+                });
             }
-        });
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ParentWatch {
+    /// The variable names this very process: nothing to watch.
+    Ignore,
+    /// The parent is already gone, so nothing will ever stop this daemon.
+    StopNow,
+    /// The parent is alive: poll until it is not.
+    Watch,
+}
+
+fn parent_watch(parent: u32, own: u32, alive: impl Fn(u32) -> bool) -> ParentWatch {
+    if parent == own {
+        ParentWatch::Ignore
+    } else if alive(parent) {
+        ParentWatch::Watch
+    } else {
+        ParentWatch::StopNow
     }
 }
 
@@ -74,6 +98,13 @@ fn parent_alive(_pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_parent_that_is_already_gone_stops_the_daemon_instead_of_being_ignored() {
+        assert_eq!(parent_watch(10, 20, |_| false), ParentWatch::StopNow);
+        assert_eq!(parent_watch(10, 20, |_| true), ParentWatch::Watch);
+        assert_eq!(parent_watch(20, 20, |_| false), ParentWatch::Ignore);
+    }
 
     #[test]
     fn current_process_is_alive() {
