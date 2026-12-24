@@ -2,6 +2,10 @@
 
 The terminal client on the same daemon loopback channel as the desktop app.
 
+Step by step, including running the TUI and the desktop app together on one
+daemon, stopping, data locations and troubleshooting:
+[docs/running-hutch.md](../../docs/running-hutch.md).
+
 ## Run
 
 Prerequisites: Rust 1.96 (`rust-toolchain.toml`), a UTF-8 terminal of at least
@@ -52,6 +56,12 @@ when no engine is installed), `HUTCH_CREDENTIAL_STORE=file`,
 `HUTCH_TUI_NO_MOUSE=1`, `HUTCH_TUI_REDUCED_MOTION` and
 `HUTCH_TUI_TIMING_LOG=FILE`.
 
+- **`unauthorized (401)` after attaching:** the TUI reads the token from
+  `HUTCH_CHANNEL_TOKEN` only; unlike the desktop it does not read
+  `<app-data>/state/channel-token`. Export it first (see
+  [docs/running-hutch.md](../../docs/running-hutch.md#5-both-apps-on-one-daemon)).
+- **Files or other screens look empty while attached:** the TUI reads some of
+  the data folder directly, so use the same `HUTCH_APP_DATA` as the daemon.
 - **Channel not connected / spawn failed:** set `HUTCH_DAEMON_BIN` or build
   `hutch-daemon` in the same Cargo profile; for attach set both
   `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN`.
@@ -158,7 +168,20 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
 - `ctrl+shift+e` (or the palette command "Engine controls and diagnostics")
   opens engine start, stop, restart, refresh and failed-engine diagnostics with
   the log path and tail.
-- Search includes Files beside chats, bots, runs and memory. Feed, Routines,
+- The Feed instructions editor draws its cursor and scrolls sideways with it.
+  `esc` with unsaved text asks first (`esc` again discards, any other key
+  withdraws the question), and restoring an earlier version over unsaved text
+  asks before replacing it (`r` again restores).
+- The provider key overlay sends one test per `enter`; a key the daemon
+  stores but cannot connect shows the reason in the overlay, and the overlay
+  never stays on "connecting".
+- The Engine overlay always offers a next step: Start when the engine is
+  stopped or crashed, Stop and Restart when it is running, starting,
+  unreachable or crashed. A dead engine process is normally restarted by the
+  daemon itself within about a second.
+- Search includes Files beside chats, bots, runs and memory; Enter on a file
+  hit opens that file even if the Files list changed since the search, and
+  says so when the file is gone. Feed, Routines,
   Assistants, Files, Activity, Settings, Providers, History and the private
   chat all render cleanly from 80x24 through ultrawide.
 

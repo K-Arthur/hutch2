@@ -85,6 +85,10 @@ The build produces `hutch-daemon`, `hutch-desktop` and `hutch-practice-acp`
 under `target/release/`. `--source` must point at the pinned ZeroClaw binary;
 the command above uses the one on `PATH`.
 
+> **New to running Hutch?** Follow [docs/running-hutch.md](docs/running-hutch.md):
+> one page for the terminal app, the desktop app, or both on one daemon, with
+> stopping and troubleshooting. The sections below are the reference.
+
 ## Run the daemon
 
 ```sh
@@ -108,7 +112,9 @@ curl -H "Authorization: Bearer $(cat ~/.local/share/hutch/state/channel-token)" 
 `HUTCH_APP_DATA` overrides the app-data folder; `XDG_DATA_HOME` changes the
 Linux `~/.local/share` prefix (macOS: `~/Library/Application Support/hutch`;
 Windows: `%LOCALAPPDATA%\hutch`). Stop a manual daemon with
-`POST /v1/daemon/shutdown` using the same bearer token, or Ctrl-C.
+`POST /v1/daemon/shutdown` using the same bearer token (a clean stop), or Ctrl-C
+(ends the daemon at once; `hutch-daemon status` may then print `stale state`,
+which the next `serve` replaces).
 `hutch-daemon help` lists every subcommand; `hutch-daemon logs` tails the engine
 log.
 
