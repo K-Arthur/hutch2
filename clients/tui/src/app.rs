@@ -144,6 +144,8 @@ pub struct App {
     pub active_chat_id: String,
     pub active_bot_id: String,
     pub performance_mode: bool,
+    /// A provider key is being tested by the daemon. Each test is a real call to the provider.
+    pub provider_key_pending: bool,
     pub reduced_motion: bool,
     pub motion_time_ms: u64,
     pub density: DensityPreference,
@@ -224,6 +226,7 @@ macro_rules! app_initial_state {
             active_chat_id: "main".to_string(),
             active_bot_id: "default".to_string(),
             performance_mode: false,
+            provider_key_pending: false,
             reduced_motion: false,
             motion_time_ms: 0,
             density: DensityPreference::Auto,

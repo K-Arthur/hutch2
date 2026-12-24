@@ -17,6 +17,9 @@ impl App {
             input: String::new(),
             error: None,
         };
+        // Opening the overlay is a deliberate act, so it never stays blocked by
+        // a reply that did not arrive.
+        self.provider_key_pending = false;
     }
 
     pub fn cycle_provider_key_overlay(&mut self, provider: &str) -> String {
@@ -45,6 +48,9 @@ impl App {
     }
 
     pub fn submit_provider_key(&mut self, provider: &str, input: &str) {
+        if self.provider_key_pending {
+            return;
+        }
         let key = input.trim();
         if key.is_empty() {
             if let Overlay::ProviderKey { error, .. } = &mut self.overlay {
@@ -62,6 +68,7 @@ impl App {
             provider: provider.to_string(),
             key: key.to_string(),
         });
+        self.provider_key_pending = true;
         if let Overlay::ProviderKey { error, .. } = &mut self.overlay {
             *error = Some("connecting and testing the key with the daemon...".to_string());
         }

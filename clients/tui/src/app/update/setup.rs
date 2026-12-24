@@ -32,6 +32,7 @@ impl App {
     }
 
     pub(super) fn apply_provider_connected(&mut self, result: Result<ConnectResult, Problem>) {
+        self.provider_key_pending = false;
         match result {
             Ok(value) if value.connected => {
                 self.setup_mode = SetupMode::Idle;
@@ -47,7 +48,13 @@ impl App {
                 }
                 self.set_notice(format!("connected: {} / {model}", value.provider));
             }
-            Ok(value) => self.set_notice(format!("{} did not report a connection", value.provider)),
+            Ok(value) => {
+                let message = format!("{} did not report a connection", value.provider);
+                if let Overlay::ProviderKey { error, .. } = &mut self.overlay {
+                    *error = Some(message.clone());
+                }
+                self.set_notice(message);
+            }
             Err(problem) => {
                 if let Overlay::ProviderKey { error, .. } = &mut self.overlay {
                     *error = Some(format!("connect failed: {}", problem.text()));
