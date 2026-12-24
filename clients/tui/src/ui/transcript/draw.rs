@@ -1,9 +1,10 @@
 use crate::app::App;
-use crate::cell::{CellBuffer, Line, Style, draw_line, push_span};
+use crate::cell::{CellBuffer, Line, Span, Style, draw_line, push_span};
+use crate::glyphs::{bot_rail, user_rail};
 use crate::theme::Role;
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 
-use super::parts::PanelBlock;
+use super::parts::{Look, PanelBlock};
 use super::render::BuiltBlock;
 
 pub(super) type HeaderLine = Line;
@@ -76,25 +77,58 @@ fn draw_panel_block(
     width: usize,
     max_height: usize,
 ) {
-    if panel.height == 1 {
-        let bg = if focused {
-            Role::Selection
-        } else {
-            Role::Panel
-        };
-        buffer.fill_rect(x, y, width, 1, ' ', Style::new().bg(bg));
-        if let Some(line) = panel.content.first() {
-            let styled = restyle_header(line, bg, focused);
-            draw_line(
+    match panel.look {
+        Look::Boxed => draw_boxed(
+            buffer,
+            app,
+            panel,
+            focused,
+            inner_scroll,
+            (x, y, width),
+            max_height,
+        ),
+        Look::BotCard => {
+            let rows = max_height.min(panel.height);
+            let fg = if focused {
+                app.theme().focus_rail_role()
+            } else {
+                Role::Tertiary
+            };
+            buffer.fill_rect(x, y, 2, rows, ' ', Style::new().bg(Role::Panel));
+            draw_rail(buffer, app, panel.look, (x, y), rows, fg, Role::Panel);
+            draw_boxed(
                 buffer,
-                x + 1,
-                y,
-                &fit_line(&styled, width.saturating_sub(2)),
-                width.saturating_sub(2),
+                app,
+                panel,
+                focused,
+                inner_scroll,
+                (x + 2, y, width.saturating_sub(2)),
+                max_height,
             );
         }
-        return;
+        Look::YourMessage | Look::BotWork => {
+            draw_railed(
+                buffer,
+                app,
+                panel,
+                focused,
+                inner_scroll,
+                (x, y, width),
+                max_height,
+            );
+        }
     }
+}
+
+fn draw_boxed(
+    buffer: &mut CellBuffer,
+    app: &App,
+    panel: &PanelBlock,
+    focused: bool,
+    inner_scroll: usize,
+    (x, y, width): (usize, usize, usize),
+    max_height: usize,
+) {
     draw_panel(
         buffer,
         x,
@@ -120,6 +154,79 @@ fn draw_panel_block(
     );
 }
 
+/// Your message and the bot's reply: a rail in the left column, the text two
+/// cells in, no outline.
+fn draw_railed(
+    buffer: &mut CellBuffer,
+    app: &App,
+    panel: &PanelBlock,
+    focused: bool,
+    inner_scroll: usize,
+    (x, y, width): (usize, usize, usize),
+    max_height: usize,
+) {
+    let rows = max_height.min(panel.height);
+    if rows == 0 {
+        return;
+    }
+    let fill = if focused { Role::Selection } else { panel.bg };
+    let rail = match (focused, panel.look) {
+        (true, _) => app.theme().focus_rail_role(),
+        (false, Look::YourMessage) => Role::Primary,
+        (false, _) => Role::Tertiary,
+    };
+    buffer.fill_rect(x, y, width, rows, ' ', Style::new().bg(fill));
+    draw_rail(buffer, app, panel.look, (x, y), rows, rail, fill);
+    let scroll = inner_scroll.min(panel.content.len().saturating_sub(rows));
+    let text_width = width.saturating_sub(3);
+    for (offset, line) in panel.content[scroll..].iter().take(rows).enumerate() {
+        let on_fill = on_fill(line, fill);
+        draw_line(
+            buffer,
+            x + 2,
+            y + offset,
+            &fit_line(&on_fill, text_width),
+            text_width,
+        );
+    }
+}
+
+/// One rail glyph per row. Your rail is heavy and bold so it reads without
+/// colour; the bot's is thin.
+fn draw_rail(
+    buffer: &mut CellBuffer,
+    app: &App,
+    look: Look,
+    (x, y): (usize, usize),
+    rows: usize,
+    fg: Role,
+    bg: Role,
+) {
+    let (glyph, bold) = match look {
+        Look::YourMessage => (user_rail(app.unicode), true),
+        _ => (bot_rail(app.unicode), false),
+    };
+    let style = Style::new().fg(fg).bg(bg).bold_if(bold);
+    for row in 0..rows {
+        buffer.set(x, y + row, glyph, style);
+    }
+}
+
+/// Give spans that kept the default background the block's fill, so text sits
+/// on Raised or Panel and not on the page. Spans with their own background
+/// (the bot badge) keep it.
+fn on_fill(line: &Line, fill: Role) -> Line {
+    line.iter()
+        .map(|span| {
+            let mut style = span.style;
+            if style.bg == Role::Ground && style.bg_rgb.is_none() {
+                style.bg = fill;
+            }
+            Span::new(span.text.clone(), style)
+        })
+        .collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_group_block(
     buffer: &mut CellBuffer,
@@ -137,15 +244,18 @@ fn draw_group_block(
     } else {
         Role::Panel
     };
+    let rail = if focused {
+        app.theme().focus_rail_role()
+    } else {
+        Role::Tertiary
+    };
     buffer.fill_rect(x, y, width, 1, ' ', Style::new().bg(bg));
+    draw_rail(buffer, app, Look::BotCard, (x, y), 1, rail, bg);
     let styled = restyle_header(header, bg, focused);
-    draw_line(
-        buffer,
-        x + 1,
-        y,
-        &fit_line(&styled, width.saturating_sub(2)),
-        width.saturating_sub(2),
-    );
+    // Same width the line was built for, so it keeps its words; the rail and
+    // its space take the place of the old one-cell margin on each side.
+    let text_width = width.saturating_sub(2);
+    draw_line(buffer, x + 2, y, &fit_line(&styled, text_width), text_width);
     if max_height <= 1 {
         return;
     }
@@ -156,22 +266,7 @@ fn draw_group_block(
             break;
         }
         let height = card.height.min(bottom - cursor);
-        draw_panel(
-            buffer,
-            x,
-            cursor,
-            width,
-            height,
-            PanelStyle::new(card.bg, card.border, app.unicode, card.pulse),
-        );
-        draw_panel_content(
-            buffer,
-            x + 2,
-            cursor + 1,
-            width.saturating_sub(4),
-            &card.content,
-            height.saturating_sub(2),
-        );
+        draw_panel_block(buffer, app, card, false, 0, x, cursor, width, height);
         cursor += height;
     }
 }

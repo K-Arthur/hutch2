@@ -5,6 +5,7 @@ use crate::transcript::Item;
 mod bounded;
 mod draw;
 mod folding;
+mod messages;
 mod parts;
 mod render;
 mod tool_lines;

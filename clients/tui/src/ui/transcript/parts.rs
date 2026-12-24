@@ -1,13 +1,53 @@
-use super::bounded::{flatten_preview, wrap_text_bounded};
 use super::tool_lines::tool_lines;
 use crate::app::App;
-use crate::cell::{Line, Style, push_span, wrap_text};
-use crate::glyphs::run_glyph;
+use crate::cell::{Line, Style, push_span};
 use crate::theme::Role;
 use crate::transcript::{Item, ItemKind};
 use crate::ui::approval::{approval_lines, batch_lines};
 
 use super::TranscriptView;
+use super::messages::{assistant_block, user_lines};
+
+/// How a block is drawn. Your message and the bot's work are told apart by
+/// shape (heavy rail against thin rail), label and position, not by the fill
+/// alone, which is only 1.05 to 1.40 : 1 between the two across the themes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Look {
+    /// An outlined card: approvals, questions, system notes.
+    Boxed,
+    /// Your message: heavy Primary rail, a prompt, Raised fill, no outline.
+    YourMessage,
+    /// The bot's reply: indented behind a thin Tertiary rail, no outline.
+    BotWork,
+    /// A tool call: keeps its card, indented behind the same thin rail.
+    BotCard,
+}
+
+impl Look {
+    fn of(kind: &ItemKind) -> Self {
+        match kind {
+            ItemKind::User(_) => Look::YourMessage,
+            ItemKind::Assistant(_) => Look::BotWork,
+            ItemKind::Tool(_) => Look::BotCard,
+            _ => Look::Boxed,
+        }
+    }
+
+    /// Columns the block takes beside its text: border and padding, or rail
+    /// and padding.
+    fn inner_trim(self) -> usize {
+        match self {
+            Look::Boxed => 4,
+            Look::YourMessage | Look::BotWork => 3,
+            Look::BotCard => 6,
+        }
+    }
+
+    /// Drawn without an outline, so it is as tall as its text.
+    pub(super) fn is_railed(self) -> bool {
+        matches!(self, Look::YourMessage | Look::BotWork)
+    }
+}
 
 pub(super) struct PanelBlock {
     pub content: Vec<Line>,
@@ -15,6 +55,7 @@ pub(super) struct PanelBlock {
     pub bg: Role,
     pub border: Role,
     pub pulse: bool,
+    pub look: Look,
 }
 
 pub(super) fn block_line_count(app: &App, items: &[Item], index: usize, width: usize) -> usize {
@@ -71,7 +112,8 @@ fn build_panel_inner(
     width: usize,
     max_body_lines: Option<usize>,
 ) -> PanelBlock {
-    let inner_width = width.saturating_sub(4).max(2);
+    let look = Look::of(&item.kind);
+    let inner_width = width.saturating_sub(look.inner_trim()).max(2);
     let compact_expanded = view.compact && view.expanded.contains(&index);
     let collapsed = !view.compact && view.collapsed.contains(&index);
     let (mut content, bg, border, pulse) = item_panel(
@@ -92,6 +134,8 @@ fn build_panel_inner(
     let height = if compact_message {
         content.truncate(1);
         usize::from(!content.is_empty())
+    } else if look.is_railed() {
+        content.len().max(1)
     } else {
         content.len() + 2
     };
@@ -101,6 +145,7 @@ fn build_panel_inner(
         bg,
         border,
         pulse,
+        look,
     }
 }
 
@@ -205,183 +250,6 @@ fn approval_panel(app: &App, id: &str, inner_width: usize) -> (Vec<Line>, Role, 
         .is_some_and(|approval| approval.state == "pending")
         && app.approval_pulse(id);
     (lines, Role::Panel, border, pulse)
-}
-
-fn user_lines(
-    app: &App,
-    text: &str,
-    time: Option<&str>,
-    inner_width: usize,
-    compact: bool,
-    max_body_lines: Option<usize>,
-) -> Vec<Line> {
-    if compact {
-        return vec![compact_message_line(
-            app,
-            "You",
-            None,
-            time,
-            text,
-            Role::Text,
-            0,
-        )];
-    }
-    let mut lines = header_line(app, "You", None, time, Role::Text);
-    lines.extend(wrap_body(
-        text,
-        inner_width,
-        Style::new().fg(Role::Text),
-        max_body_lines,
-    ));
-    lines
-}
-
-fn wrap_body(text: &str, width: usize, style: Style, max_lines: Option<usize>) -> Vec<Line> {
-    match max_lines {
-        Some(limit) => wrap_text_bounded(text, width, style, limit).0,
-        None => wrap_text(text, width, style),
-    }
-}
-
-fn assistant_block(
-    app: &App,
-    view: &TranscriptView<'_>,
-    text: &str,
-    time: Option<&str>,
-    inner_width: usize,
-    compact: bool,
-    max_body_lines: Option<usize>,
-) -> (Vec<Line>, Role, Role) {
-    let terminal = crate::transcript::is_terminal_state(view.run_state);
-    let glyph = if terminal {
-        run_glyph(view.run_state, app.unicode).to_string()
-    } else {
-        run_glyph("running", app.unicode).to_string()
-    };
-    let role = if terminal {
-        Role::Secondary
-    } else {
-        Role::Primary
-    };
-    if compact {
-        let mut line = compact_message_line(
-            app,
-            &app.bot_name(),
-            Some((&glyph, role)),
-            time,
-            text,
-            Role::Text,
-            inner_width,
-        );
-        if !terminal && crate::work::motion::cursor_visible(app.motion_active(), app.motion_time_ms)
-        {
-            push_span(&mut line, "\u{258c}", Style::new().fg(Role::Primary).bold());
-        }
-        return (vec![line], Role::Panel, Role::Tertiary);
-    }
-    let mut lines = vec![assistant_header(app, view, time, terminal)];
-    let mut body = wrap_body(
-        text,
-        inner_width,
-        Style::new().fg(Role::Text),
-        max_body_lines,
-    );
-    if !terminal
-        && crate::work::motion::cursor_visible(app.motion_active(), app.motion_time_ms)
-        && let Some(last) = body.last_mut()
-    {
-        push_span(last, "\u{258c}", Style::new().fg(Role::Primary).bold());
-    }
-    if body.is_empty() {
-        body.push(Line::new());
-    }
-    lines.extend(body);
-    (lines, Role::Panel, Role::Tertiary)
-}
-
-fn assistant_header(
-    app: &App,
-    view: &TranscriptView<'_>,
-    time: Option<&str>,
-    terminal: bool,
-) -> Line {
-    let bot_id = view
-        .run
-        .map(|run| run.bot_id.as_str())
-        .unwrap_or(&app.active_bot_id);
-    let bot = app.bot_by_id(bot_id);
-    let face = bot.map(|b| b.face.as_str()).unwrap_or("hutch");
-    let name = bot.map(|b| b.name.as_str()).unwrap_or("Hutch");
-    let presence = if !terminal {
-        crate::work::presence::Presence::Working
-    } else {
-        app.presence_for_bot(bot_id)
-    };
-    let stilled = app.reduced_motion || app.performance_mode;
-    let mut header =
-        crate::ui::botface::inline_badge_with_motion(face, presence, name, app.unicode, stilled);
-    push_span(&mut header, "  bot", Style::new().fg(Role::Tertiary));
-    if let Some(time) = time {
-        push_span(
-            &mut header,
-            format!(" · {time}"),
-            Style::new().fg(Role::Tertiary),
-        );
-    }
-    header
-}
-
-fn compact_message_line(
-    app: &App,
-    name: &str,
-    glyph: Option<(&str, Role)>,
-    time: Option<&str>,
-    text: &str,
-    _name_color: Role,
-    inner_width: usize,
-) -> Line {
-    let mut line = Line::new();
-    if let Some((glyph, role)) = glyph {
-        push_span(&mut line, format!("{glyph} "), Style::new().fg(role).bold());
-    }
-    push_span(&mut line, name, Style::new().fg(Role::Text).bold());
-    if let Some(time) = time {
-        push_span(
-            &mut line,
-            format!("  {time}"),
-            Style::new().fg(Role::Tertiary),
-        );
-    }
-    let flat = flatten_preview(text, inner_width.saturating_add(32));
-    if !flat.is_empty() {
-        push_span(&mut line, "  ", Style::new());
-        push_span(&mut line, flat, Style::new().fg(Role::Text));
-    }
-    let _ = app;
-    line
-}
-
-pub(super) fn header_line(
-    app: &App,
-    name: &str,
-    glyph: Option<(&str, Role)>,
-    time: Option<&str>,
-    _name_color: Role,
-) -> Vec<Line> {
-    let mut line = Line::new();
-    if let Some((glyph, role)) = glyph {
-        push_span(&mut line, format!("{glyph} "), Style::new().fg(role).bold());
-    }
-    push_span(&mut line, name, Style::new().fg(Role::Text).bold());
-    if let Some(time) = time {
-        push_span(
-            &mut line,
-            format!("  {time}"),
-            Style::new().fg(Role::Tertiary),
-        );
-    }
-    let _ = app;
-    vec![line]
 }
 
 pub(super) fn trim_block(content: &mut Vec<Line>) {

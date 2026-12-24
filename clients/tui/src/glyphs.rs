@@ -177,6 +177,22 @@ pub fn daemon_glyph(state: &str, unicode: bool) -> char {
     }
 }
 
+/// The heavy rail down the left of your own message. Bold and Primary where it
+/// is drawn, so it reads without colour as the thicker line.
+pub fn user_rail(unicode: bool) -> char {
+    if unicode { '\u{2503}' } else { '|' }
+}
+
+/// The thin rail down the left of the bot's work (tool calls and reply).
+pub fn bot_rail(unicode: bool) -> char {
+    if unicode { '\u{2502}' } else { ':' }
+}
+
+/// The prompt that starts your message, after the rail.
+pub fn prompt(unicode: bool) -> char {
+    if unicode { '\u{203a}' } else { '>' }
+}
+
 pub fn run_glyph(state: &str, unicode: bool) -> char {
     let mapped = match state {
         "completed" => "completed",
