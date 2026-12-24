@@ -149,7 +149,7 @@ class HutchApprovalCard extends HutchElement {
     "expires", "recommendation", "reason", "details", "approval-id",
     "variant", "why", "why-missing", "consequence", "consequence-missing",
     "cost-missing", "cost-unknown-label", "what-missing", "options",
-    "state", "notice", "practice", "flagged", "flagged-reason", "private-chat",
+    "state", "notice", "practice", "flagged", "flagged-reason", "private-chat", "class-offered",
   ];
 
   connectedCallback() {
@@ -198,6 +198,7 @@ class HutchApprovalCard extends HutchElement {
 
   inbox() { return this.getAttribute("variant") === "inbox"; }
   privateCard() { return this.hasAttribute("private-chat"); }
+  classOffered() { return this.hasAttribute("class-offered") && !this.privateCard(); }
   pending() {
     const state = this.getAttribute("state");
     return !state || state === "pending";
@@ -205,6 +206,7 @@ class HutchApprovalCard extends HutchElement {
 
   decide(decision) {
     if (!this.pending()) return;
+    if (this.inbox() && decision === "approve_class" && !this.classOffered()) return;
     if (this.privateCard() && decision === "approve_class") return;
     if (this.inbox() && !["approve_once", "approve_class", "deny"].includes(decision)) return;
     const message = MESSAGES[decision];
@@ -265,7 +267,7 @@ class HutchApprovalCard extends HutchElement {
         data-decision="deny">Keep parked</hutch-button><hutch-kbd>${denyKey}</hutch-kbd></span>`;
     }
     if (this.inbox()) {
-      const classButton = this.privateCard()
+      const classButton = !this.classOffered()
         ? ""
         : `<span class="decision"><hutch-button kind="secondary" size="md"
         aria-label="Approve class: ${escapeHtml(title)}"

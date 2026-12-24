@@ -65,24 +65,15 @@ export function renderGeneralTab(prefs, shortcutsCount, info, daemon) {
     : onboarding.skipped
       ? "Skipped — runs are not connected"
       : "Not finished";
-  const checkedAt = g.last_update_check ? `Last checked ${g.last_update_check}` : "Not checked in this build";
 
   const startup = `${toggleRow("general.open_at_login", "Open Hutch when you log in", "So routines and the morning brief run on time.", Boolean(g.open_at_login))}
     ${toggleRow("general.keep_running_on_close", "Keep running when the window is closed", "Hutch keeps routines and channel replies alive in the background. Quit to stop everything.", g.keep_running_on_close !== false)}`;
+  // No update channel exists yet, so there is nothing to toggle or check.
   const updates = `<div class="setting-row">
       <div class="setting-copy">
-        <span class="setting-name">Install updates by themselves</span>
-        <span class="setting-note">Update checks are not wired into this build. Updates are manual until the release channel lands.</span>
+        <span class="setting-name">Updates are manual</span>
+        <span class="setting-note">This build has no update channel. Install a new version yourself when one is released.</span>
       </div>
-      <button type="button" class="toggle" role="switch" aria-checked="${g.auto_updates !== false ? "true" : "false"}"
-        data-pref-toggle="general.auto_updates" disabled></button>
-    </div>
-    <div class="setting-row">
-      <div class="setting-copy">
-        <span class="setting-name">${escapeHtml(checkedAt)}</span>
-        <span class="setting-note">Strict offline mode skips update checks.</span>
-      </div>
-      <button type="button" class="row-action" disabled>Check now</button>
     </div>`;
   const shortcuts = `<div class="setting-row">
       <div class="setting-copy">

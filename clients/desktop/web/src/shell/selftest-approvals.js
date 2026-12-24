@@ -10,10 +10,16 @@ import {
   wait,
   waitCard,
   waitFor,
-  waitNotice,
   waitRunDone,
   waitSettled,
 } from "./approvals-selftest-support.js";
+
+// Barred classes (pay, sign, delete, new send) never get an Approve class
+// button: the daemon would refuse it, so the card must not offer it.
+function assertClassNotOffered(id, label) {
+  const button = cardHost(id)?.shadowRoot.querySelector('hutch-button[data-decision="approve_class"]');
+  assert(!button, `${label} card offers Approve class, which the daemon always refuses`);
+}
 
 async function deleteLoop(api, ctx, steps) {
   const parked = await park(api, ctx, "APPROVAL_DELETE loop one delete", steps);
@@ -25,12 +31,9 @@ async function deleteLoop(api, ctx, steps) {
   );
   assert(card.recommendation.supported === true, "delete card has no recommendation");
   steps.push(`delete card recommendation: ${card.recommendation.label}`);
-  clickDecision(card.id, "approve_class");
-  const refusal = await waitNotice(card.id, "denied_barred_class");
-  const pending = (await api.approvalsView()).cards.find((item) => item.id === card.id);
-  assert(pending?.state === "pending", `refused approve-class changed the approval to ${pending?.state}`);
-  assert(cardHost(card.id)?.shadowRoot.querySelector('hutch-button[data-decision="approve_once"]'), "approval lost its pending buttons after refusal");
-  steps.push(`barred approve-class refused in the UI: ${refusal}`);
+  assertClassNotOffered(card.id, "delete");
+  assert(cardHost(card.id)?.shadowRoot.querySelector('hutch-button[data-decision="approve_once"]'), "delete card has no Approve once button");
+  steps.push("barred delete card does not offer Approve class and still names the refusal");
   clickDecision(card.id, "approve_once");
   const settled = await waitSettled(api, ctx, run.id, card.id, "approved");
   const settledHost = settled.wrap.querySelector("hutch-approval-card");
@@ -41,7 +44,7 @@ async function deleteLoop(api, ctx, steps) {
     run_id: run.id,
     approval_id: card.id,
     card: cardEvidence(card),
-    refusal,
+    approve_class_offered: false,
     settled_state: settled.card.state,
     decision: settled.card.decision,
     standing_rule_id: settled.card.standing_rule_id,
@@ -56,11 +59,8 @@ async function sendLoop(api, ctx, steps) {
     card.consequence.text.includes("denied_send_not_reply"),
     "send consequence does not name the new-send refusal",
   );
-  clickDecision(card.id, "approve_class");
-  const refusal = await waitNotice(card.id, "denied_send_not_reply");
-  const pending = (await api.approvalsView()).cards.find((item) => item.id === card.id);
-  assert(pending?.state === "pending", `refused send approve-class changed state to ${pending?.state}`);
-  steps.push(`out-of-scope send approve-class refused in the UI: ${refusal}`);
+  assertClassNotOffered(card.id, "send");
+  steps.push("out-of-scope send card does not offer Approve class and still names the refusal");
   clickDecision(card.id, "deny");
   const settled = await waitSettled(api, ctx, run.id, card.id, "denied");
   const text = shadowText(settled.wrap.querySelector("hutch-approval-card"));
@@ -71,7 +71,7 @@ async function sendLoop(api, ctx, steps) {
     run_id: run.id,
     approval_id: card.id,
     card: cardEvidence(card),
-    refusal,
+    approve_class_offered: false,
     settled_state: settled.card.state,
   };
 }

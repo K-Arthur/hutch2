@@ -120,7 +120,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
           ${wrap("phone", renderPhoneTab(extras.pairedPhones, ui))}
           ${wrap("brief", renderBriefTab(prefs))}
           ${wrap("data", dataBody)}
-          ${wrap("relay", renderRelayTab(extras.account))}
+          ${wrap("relay", renderRelayTab(extras.account, { dismissed: Boolean(ui?.relayDismissed) }))}
         </div>
       </div>`;
 

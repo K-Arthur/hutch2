@@ -88,14 +88,6 @@ function householdRows(account, ent) {
       }),
     );
   }
-  rows.push(
-    relayRow({
-      icon: "plus",
-      title: "Invite someone to your household",
-      subtitle: "They get their own Hutch, chats and approvals. Nothing is shared unless they share it.",
-      trailing: '<hutch-button size="sm" kind="secondary" data-relay-invite>Invite</hutch-button>',
-    }),
-  );
   return rows.join("");
 }
 
@@ -162,13 +154,8 @@ function renderActiveView(account, ent) {
   </div>`;
 }
 
-function renderStoppedView(account, ent) {
-  const date = stoppedDate(ent.stopped_at);
-  const headline = date ? `Relay and Sync stopped on ${date}` : "Relay and Sync stopped";
-  return `<div class="relay-tab" data-relay-tab data-relay-state="stopped" data-relay-lapsed="true" data-relay-linked="${
-    account?.linked ? "true" : "false"
-  }" data-relay-plan="${escapeHtml(ent.plan || "")}">
-    <div class="relay-banner" role="status" data-relay-banner>
+function relayBanner(headline) {
+  return `<div class="relay-banner" role="status" data-relay-banner>
       <div class="relay-banner-head">
         <hutch-icon name="alert" size="sm"></hutch-icon>
         <strong>${escapeHtml(headline)}</strong>
@@ -178,7 +165,16 @@ function renderStoppedView(account, ent) {
         <hutch-button size="sm" kind="primary" data-relay-refresh>Renew for $9 a month</hutch-button>
         <hutch-button size="sm" kind="ghost" data-relay-dismiss>Not now</hutch-button>
       </div>
-    </div>
+    </div>`;
+}
+
+function renderStoppedView(account, ent, dismissed) {
+  const date = stoppedDate(ent.stopped_at);
+  const headline = date ? `Relay and Sync stopped on ${date}` : "Relay and Sync stopped";
+  return `<div class="relay-tab" data-relay-tab data-relay-state="stopped" data-relay-lapsed="true" data-relay-linked="${
+    account?.linked ? "true" : "false"
+  }" data-relay-plan="${escapeHtml(ent.plan || "")}">
+    ${dismissed ? "" : relayBanner(headline)}
     <hutch-panel flush>
       <div class="relay-card" data-relay-stopped-card>
         ${cardHead("Stopped until you renew")}
@@ -228,8 +224,8 @@ function renderStoppedView(account, ent) {
   </div>`;
 }
 
-export function renderRelayTab(account = null) {
+export function renderRelayTab(account = null, { dismissed = false } = {}) {
   const ent = entitlementOf(account);
-  if (isStopped(account, ent)) return renderStoppedView(account, ent);
+  if (isStopped(account, ent)) return renderStoppedView(account, ent, dismissed);
   return renderActiveView(account, ent);
 }

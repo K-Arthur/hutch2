@@ -1,53 +1,36 @@
 import { escapeHtml } from "../util.js";
+import { gutterText, lineDiffSummary, versionDate } from "../feed-editor-model.js";
 
-function previewLines(content) {
-  return String(content || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      if (line.startsWith("#")) return `<h4 class="feed-preview-heading">${escapeHtml(line.replace(/^#+\s*/, ""))}</h4>`;
-      if (/^[-*]\s+/.test(line)) return `<p class="feed-preview-item">• ${escapeHtml(line.replace(/^[-*]\s+/, ""))}</p>`;
-      return `<p class="feed-preview-item">${escapeHtml(line)}</p>`;
-    })
+function versionRows(versions) {
+  if (!versions.length) return `<p class="rail-copy">No earlier versions saved yet.</p>`;
+  return versions
+    .map(
+      (v) => `<div class="rail-row feed-version-row">
+        <span class="feed-version-label">${escapeHtml(v.label || v.id)}</span>
+        <span class="feed-version-date">${escapeHtml(versionDate(v.saved_at))}</span>
+        <button class="text-link" type="button" data-restore-version="${escapeHtml(v.id)}">Restore</button>
+      </div>`,
+    )
     .join("");
 }
 
 export function renderFeedEditor(data) {
   const content = data?.content || "";
   const versions = data?.versions || [];
-  const versionRows = versions.length
-    ? versions
-        .map(
-          (v) => `<div class="rail-row">
-            <span>${escapeHtml(v.label || v.id)}</span>
-            <button class="text-link" type="button" data-restore-version="${escapeHtml(v.id)}">Restore</button>
-          </div>`,
-        )
-        .join("")
-    : `<p class="rail-copy">No earlier versions saved yet.</p>`;
   return `<div class="feed-layout" data-feed-editor>
     <div class="feed-main">
-      <hutch-panel>
-        <span slot="header" class="panel-title">Feed instructions (Markdown)</span>
-        <textarea class="feed-editor-area" rows="16" data-feed-editor-text aria-label="Feed instructions">${escapeHtml(content)}</textarea>
-        <div class="feed-editor-foot">
-          <span class="muted">Saved on this computer. The daemon's watchers and morning brief do not read this file yet.</span>
-          <div class="actions">
-            <a class="row-action" href="#/feed">Cancel</a>
-            <hutch-button kind="primary" size="md" data-action="save-feed-instructions">Save</hutch-button>
-          </div>
-        </div>
-      </hutch-panel>
-      <hutch-panel>
-        <span slot="header" class="panel-title">Preview</span>
-        <div class="feed-preview" data-feed-preview>${previewLines(content)}</div>
-      </hutch-panel>
+      <div class="feed-editor-frame">
+        <pre class="feed-editor-gutter" aria-hidden="true" data-feed-gutter>${gutterText(content)}</pre>
+        <textarea class="feed-editor-area" data-feed-editor-text wrap="off" spellcheck="false" aria-label="Feed instructions">${escapeHtml(content)}</textarea>
+      </div>
+      <p class="feed-editor-foot" data-feed-diff aria-live="polite">${escapeHtml(lineDiffSummary(content, content).text)}</p>
+      <p class="feed-editor-note">Saved on this computer. The daemon's watchers and morning brief do not read this file yet.</p>
     </div>
     <aside class="feed-rail" aria-label="Earlier versions">
       <hutch-panel>
         <span slot="header" class="rail-title">EARLIER VERSIONS</span>
-        ${versionRows}
+        ${versionRows(versions)}
+        ${versions.length ? `<p class="rail-copy">Restoring a version keeps this one in the list.</p>` : ""}
       </hutch-panel>
     </aside>
   </div>`;

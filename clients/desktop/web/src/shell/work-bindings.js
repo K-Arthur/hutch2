@@ -1,5 +1,5 @@
-import { escapeHtml } from "./util.js";
 import { navigate } from "./router.js";
+import { bindFeedEditorText, bindFeedFirstRun } from "./feed-editor-bind.js";
 import { openPlanEstimateDialog } from "./views/feed-editor.js";
 import { openAddAssistantModal, openEditAssistantModal } from "./views/assistant-modals.js";
 import { openNewRoutineModal } from "./views/routines.js";
@@ -59,14 +59,7 @@ export function bindActivity(main, ctx) {
 export function bindFeed(main, ctx) {
   const first = main.querySelector("[data-feed-first-run]");
   if (first) {
-    first.querySelector('[data-action="save-first-feed"]')?.addEventListener("click", async () => {
-      const text = first.querySelector("[data-feed-first-text]")?.value?.trim() || "";
-      if (!text) return;
-      try {
-        await ctx.api.feedInstructionsSave(text, "Initial feed setup");
-        await ctx.refreshRoute();
-      } catch (err) { ctx.showError(err); }
-    });
+    bindFeedFirstRun(first, ctx);
     return;
   }
   const view = main.querySelector("[data-feed-view]");
@@ -109,38 +102,14 @@ export function bindFeed(main, ctx) {
 export function bindFeedEditor(main, ctx) {
   const editor = main.querySelector("[data-feed-editor]");
   if (!editor) return;
-  const textarea = editor.querySelector("[data-feed-editor-text]");
-  const preview = editor.querySelector("[data-feed-preview]");
-  textarea?.addEventListener("input", () => {
-    if (!preview) return;
-    preview.innerHTML = String(textarea.value || "")
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => {
-        if (line.startsWith("#")) return `<h4 class="feed-preview-heading">${escapeHtml(line.replace(/^#+\s*/, ""))}</h4>`;
-        if (/^[-*]\s+/.test(line)) return `<p class="feed-preview-item">• ${escapeHtml(line.replace(/^[-*]\s+/, ""))}</p>`;
-        return `<p class="feed-preview-item">${escapeHtml(line)}</p>`;
-      })
-      .join("");
-  });
+  bindFeedEditorText(editor, ctx.data?.feedDoc?.content || "");
   editor.addEventListener("click", async (event) => {
-    const saveBtn = event.composedPath().find((n) => n?.dataset?.action === "save-feed-instructions");
-    if (saveBtn) {
-      const text = editor.querySelector("[data-feed-editor-text]")?.value || "";
-      try {
-        await ctx.api.feedInstructionsSave(text, "Updated in desktop editor");
-        navigate("#/feed");
-      } catch (err) { ctx.showError(err); }
-      return;
-    }
     const restoreBtn = event.composedPath().find((n) => n?.dataset?.restoreVersion);
-    if (restoreBtn) {
-      try {
-        await ctx.api.feedVersionRestore(restoreBtn.dataset.restoreVersion);
-        await ctx.refreshRoute();
-      } catch (err) { ctx.showError(err); }
-    }
+    if (!restoreBtn) return;
+    try {
+      await ctx.api.feedVersionRestore(restoreBtn.dataset.restoreVersion);
+      await ctx.refreshRoute();
+    } catch (err) { ctx.showError(err); }
   });
 }
 

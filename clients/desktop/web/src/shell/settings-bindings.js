@@ -1,3 +1,4 @@
+import { navigate } from "./router.js";
 import { setTheme } from "./theme.js";
 import { applyAppearance } from "./appearance.js";
 import { openChannelModal, openRuleEditModal } from "./settings-modals.js";
@@ -308,9 +309,17 @@ function bindRelayEvents(main, ctx) {
   const view = main.querySelector("[data-settings-view]");
   if (!view) return;
   view.addEventListener("click", async (event) => {
-    const node = event.composedPath().find((item) => item?.dataset && (item.dataset.relayRefresh !== undefined || item.dataset.relayDismiss !== undefined));
+    const node = event.composedPath().find(
+      (item) =>
+        item?.dataset &&
+        (item.dataset.relayRefresh !== undefined ||
+          item.dataset.relayDismiss !== undefined ||
+          item.dataset.relaySeePhones !== undefined),
+    );
     if (!node) return;
-    if (node.dataset.relayRefresh !== undefined) {
+    if (node.dataset.relaySeePhones !== undefined) {
+      navigate("#/settings/phone");
+    } else if (node.dataset.relayRefresh !== undefined) {
       try {
         await ctx.api.accountRefresh();
         await ctx.refreshRoute();

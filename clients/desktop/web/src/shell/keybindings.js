@@ -148,6 +148,8 @@ function handleGlobalAction(action, node, deps) {
         navigate(`#/chat/${encodeURIComponent(run.id)}`);
       },
     });
+  } else if (action === "save-feed-instructions") {
+    import("./feed-editor-bind.js").then((m) => m.saveFeedInstructions({ api, main: main(), showError }));
   } else if (action === "open-new-routine") {
     openNewRoutineModal(state.assistants, { onCreated: () => renderRoute() });
   } else if (action === "settings") navigate("#/settings");

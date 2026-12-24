@@ -1,6 +1,7 @@
 import { escapeHtml, icon } from "../util.js";
 import { emptyState, feedCard } from "../rows.js";
 import { batchedFeedCards } from "../approval-view.js";
+import { renderFeedFirstRun } from "./feed-first-run.js";
 
 function whatLooksForPanel(interests) {
   const body = interests?.length
@@ -18,7 +19,7 @@ function schedulePanel(feed) {
     <span slot="header" class="rail-title">SCHEDULE AND SPEND</span>
     <div class="rail-row"><span>Looks</span><span>${escapeHtml(feed?.looked_at || "Not run yet")}</span></div>
     <div class="rail-row"><span>Next look</span><span>${escapeHtml(feed?.next_look || "Not scheduled")}</span></div>
-    <div class="rail-row"><span>Today</span><span>${escapeHtml(feed?.cost_today || "Not recorded")}</span></div>
+    <div class="rail-row"><span>Recorded today</span><span>${escapeHtml(feed?.cost_today || "Not recorded")}</span></div>
   </hutch-panel>`;
 }
 
@@ -49,36 +50,42 @@ function whyPanel(card) {
   </hutch-panel>`;
 }
 
-function firstRunFeed() {
-  return `<div class="view-narrow" data-feed-first-run>
-    <h1 class="view-title" tabindex="-1">Tell Hutch what to look for</h1>
-    <p class="view-subtitle">Your feed stays quiet until you say what matters — jobs, grants, releases, prices, or watched folders. You control every source.</p>
-    <hutch-panel>
-      <span slot="header" class="panel-title">Feed instructions</span>
-      <textarea class="feed-first-input" rows="6" data-feed-first-text placeholder="Example:&#10;- Rust or local-first engineering roles&#10;- New releases of packages I depend on"></textarea>
-      <div class="actions">
-        <hutch-button kind="primary" size="md" data-action="save-first-feed">Save instructions</hutch-button>
-      </div>
-    </hutch-panel>
-  </div>`;
+// "Looked at Not run yet" is not a sentence: say so plainly when no look happened.
+function lookedPhrase(lookedAt) {
+  const value = String(lookedAt || "").trim();
+  return !value || value === "Not run yet" ? "Not looked yet" : `Looked at ${escapeHtml(value)}`;
+}
+
+function feedColumn(label, tone, cards) {
+  if (!cards.length) return "";
+  return `<section class="feed-column" data-feed-column="${tone}">
+    <h2 class="feed-column-head is-${tone}">${label} · ${cards.length}</h2>
+    <div class="feed-cards">${cards.map(feedCard).join("")}</div>
+  </section>`;
+}
+
+export function feedColumns(cards) {
+  const needsYou = cards.filter((card) => card.type === "waiting");
+  const fresh = cards.filter((card) => card.type !== "waiting");
+  return `<div class="feed-columns">${feedColumn("NEEDS YOU", "needs", needsYou)}${feedColumn("NEW FOR YOU", "new", fresh)}</div>`;
 }
 
 export function renderFeed(feed, approvals = null, ui = {}) {
-  if (feed?.first_run) return firstRunFeed();
+  if (feed?.first_run) return renderFeedFirstRun();
   const instruction = `<div class="instruction-bar">
     ${icon("sparkle", "sm")}
     <span class="instruction-text">${escapeHtml(feed?.instructions || "Feed instructions")}</span>
     <a class="icon-button" href="#/feed/instructions" aria-label="Edit instructions">${icon("pencil", "sm")}</a>
   </div>`;
-  const subline = `<div class="feed-subline">Looked at ${escapeHtml(
-    feed?.looked_at || "Not run yet",
+  const subline = `<div class="feed-subline">${lookedPhrase(
+    feed?.looked_at,
   )} <span class="dot-sep">·</span> Next look ${escapeHtml(feed?.next_look || "Not scheduled")} <span class="dot-sep">·</span> ${escapeHtml(
     feed?.cost_today || "Not recorded",
   )}</div>`;
   const cards = [...batchedFeedCards(approvals), ...(feed?.cards || [])];
   const whyCard = ui.whyCardId ? cards.find((c) => c.id === ui.whyCardId) : null;
   const mainBody = cards.length
-    ? `<div class="feed-cards">${cards.map(feedCard).join("")}</div>`
+    ? feedColumns(cards)
     : emptyState("The feed is quiet", "Nothing new was found for your instructions this look. The next look is on the schedule above.");
   return `<div class="feed-layout" data-feed-view>
     <div class="feed-main">${instruction}${subline}${mainBody}</div>
