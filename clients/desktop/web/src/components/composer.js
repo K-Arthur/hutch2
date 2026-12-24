@@ -1,4 +1,5 @@
 import { HutchElement, define, escapeHtml, makeSheet } from "./base.js";
+import { attachVoicePointer, detachVoicePointer, syncComposerVoiceButton } from "./composer-voice.js";
 
 const styles = `
   :host { display: block; width: 100%; max-width: var(--chat-column); min-width: 0; }
@@ -51,6 +52,11 @@ const styles = `
   }
   .icon-btn { width: var(--control-height-sm); padding: 0; justify-content: center; }
   .icon-btn:hover, .menu-btn:hover, .cap-btn:hover { background: var(--color-surface-raised); color: var(--color-text-primary); }
+  .icon-btn.is-active { background: var(--color-primary); color: var(--color-primary-ink); }
+  .icon-btn.is-active:hover { background: var(--color-primary-deep); color: var(--color-primary-ink); }
+  .icon-btn.is-dictating { background: var(--color-surface-raised); color: var(--color-primary); box-shadow: inset 0 0 0 var(--border-width) var(--color-primary); }
+  .icon-btn.is-muted { background: var(--color-warning-wash); color: var(--color-warning); box-shadow: inset 0 0 0 var(--border-width) var(--color-warning); }
+  .icon-btn.is-holding { transform: scale(0.96); }
   .spacer { flex: 1 1 auto; }
   .cap-btn { font: var(--font-mono-meta); letter-spacing: var(--track-mono-meta); color: var(--color-text-tertiary); }
   .send {
@@ -136,6 +142,8 @@ class HutchComposer extends HutchElement {
         });
       }
     });
+    attachVoicePointer(this);
+    syncComposerVoiceButton(this);
   }
 
   disconnectedCallback() {
@@ -143,6 +151,18 @@ class HutchComposer extends HutchElement {
       window.removeEventListener("resize", this.onWindowResize);
       this.onWindowResize = null;
     }
+    detachVoicePointer(this);
+  }
+
+  setVoiceState(display, active, kind = "hands_free") {
+    this.voiceDisplay = display;
+    this.voiceActive = Boolean(active);
+    this.voiceKind = kind;
+    syncComposerVoiceButton(this);
+  }
+
+  syncVoiceButton() {
+    syncComposerVoiceButton(this);
   }
 
   handleClick(event) {
@@ -155,7 +175,15 @@ class HutchComposer extends HutchElement {
       else if (action === "model") this.emit("hutch-composer-open-model");
       else if (action === "mode") this.emit("hutch-composer-open-mode");
       else if (action === "cap") this.emit("hutch-composer-open-cap");
-      else if (action === "talk") this.emit("hutch-composer-talk");
+      else if (action === "talk") {
+        if (this.talkLongPress) {
+          this.talkLongPress = false;
+          return;
+        }
+        this.emit("hutch-composer-talk", {
+          mode: event.shiftKey ? "hands_free" : "dictation",
+        });
+      }
       return;
     }
     const attach = path.find((node) => node?.dataset?.attach !== undefined);
@@ -282,6 +310,7 @@ class HutchComposer extends HutchElement {
     const disabled = this.hasAttribute("disabled");
     const off = disabled ? "disabled" : "";
     const label = escapeHtml(`Message ${assistant}`);
+    const popoverKind = this.getAttribute("data-popover-kind") || "";
     const draft = this.shadowRoot.querySelector("textarea")?.value ?? this.draftValue ?? "";
     const hide = isPrivate ? " private-hide" : "";
     const localMode = mode.toLowerCase().includes("local") || mode.toLowerCase().includes("offline");
@@ -294,20 +323,20 @@ class HutchComposer extends HutchElement {
         <div class="controls">
           <button class="icon-btn${hide}" type="button" data-composer-action="attach" data-attach aria-label="Attach a file" ${off}><hutch-icon name="paperclip" size="sm"></hutch-icon></button>
           <span class="sep${hide}" aria-hidden="true"></span>
-          <button class="menu-btn${hide}" type="button" data-composer-action="assistant" aria-haspopup="menu" aria-expanded="false" aria-label="Assistant: ${escapeHtml(assistant)}" ${off}>
+          <button class="menu-btn${hide}" type="button" data-composer-action="assistant" aria-haspopup="menu" aria-expanded="${popoverKind === "assistant"}" aria-label="Assistant: ${escapeHtml(assistant)}" ${off}>
             <hutch-avatar resident="${escapeHtml(resident)}" state="${escapeHtml(state)}"${
               stateLabel ? ` state-label="${escapeHtml(stateLabel)}"` : ""
             } size="xs" compact label="${escapeHtml(assistant)}"></hutch-avatar>
             ${escapeHtml(assistant)}<hutch-icon name="chev" size="xs"></hutch-icon>
           </button>
-          <button class="menu-btn" type="button" data-composer-action="model" aria-haspopup="menu" aria-expanded="false" aria-label="${isPrivate ? "Private model" : "Model"}: ${escapeHtml(model)}" ${off}>
+          <button class="menu-btn" type="button" data-composer-action="model" aria-haspopup="menu" aria-expanded="${popoverKind === "model"}" aria-label="${isPrivate ? "Private model" : "Model"}: ${escapeHtml(model)}" ${off}>
             <hutch-icon name="${isPrivate ? "lock" : "cloud"}" size="xs"></hutch-icon>${escapeHtml(model)}${isPrivate ? "" : `<hutch-icon name="chev" size="xs"></hutch-icon>`}
           </button>
-          <button class="menu-btn${hide}" type="button" data-composer-action="mode" aria-haspopup="menu" aria-expanded="false" aria-label="Mode: ${escapeHtml(mode)}" ${off}>
+          <button class="menu-btn${hide}" type="button" data-composer-action="mode" aria-haspopup="menu" aria-expanded="${popoverKind === "mode"}" aria-label="Mode: ${escapeHtml(mode)}" ${off}>
             <span class="dot${localMode ? " is-local" : ""}" aria-hidden="true"></span>${escapeHtml(mode)}<hutch-icon name="chev" size="xs"></hutch-icon>
           </button>
           <span class="spacer"></span>
-          <button class="cap-btn" type="button" data-composer-action="cap" id="composer-cap" ${off}>${escapeHtml(cap)}</button>
+          <button class="cap-btn" type="button" data-composer-action="cap" id="composer-cap" aria-haspopup="menu" aria-expanded="${popoverKind === "cap"}" ${off}>${escapeHtml(cap)}</button>
           <button class="icon-btn${hide}" type="button" data-composer-action="talk" aria-label="Talk with Hutch" ${off}><hutch-icon name="mic" size="sm"></hutch-icon></button>
           <button class="send${isRunning ? " is-stop" : ""}" type="button" aria-label="${isRunning ? "Stop writing" : isPrivate ? "Send private message" : "Send message"}" aria-describedby="composer-cap composer-send-tip" ${off}>
             <hutch-icon name="${isRunning ? "pause" : "arrowUp"}" size="sm"></hutch-icon>
@@ -320,6 +349,7 @@ class HutchComposer extends HutchElement {
     if (area) area.value = draft;
     this.draftValue = draft;
     this.syncInputHeight();
+    this.syncVoiceButton();
   }
 }
 

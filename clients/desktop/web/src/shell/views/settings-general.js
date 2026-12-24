@@ -40,7 +40,7 @@ function toggleRow(path, label, note, checked, { disabled = false } = {}) {
   </div>`;
 }
 
-function segmentedAppearance(field, label, note, current, options) {
+function segmentedAppearance(field, label, note, current, options, extraNote = "") {
   const buttons = options
     .map(([value, title]) => `<button class="segment" type="button" data-appearance-field="${escapeHtml(field)}" data-appearance-value="${escapeHtml(value)}" aria-pressed="${current === value}">${escapeHtml(title)}</button>`)
     .join("");
@@ -48,6 +48,7 @@ function segmentedAppearance(field, label, note, current, options) {
     <div class="setting-copy">
       <span class="setting-name">${escapeHtml(label)}</span>
       <span class="setting-note">${escapeHtml(note)}</span>
+      ${extraNote}
     </div>
     <div class="segmented" role="group" aria-label="${escapeHtml(label)}">${buttons}</div>
   </div>`;
@@ -112,8 +113,16 @@ export function renderGeneralTab(prefs, shortcutsCount, info, daemon) {
       </div>`)}`;
 }
 
-export function renderAppearanceTab(choice, prefs) {
+export function renderAppearanceTab(choice, prefs, screenReader = {}) {
   const a = prefs?.appearance || {};
+  const detected = screenReader?.detected === true ||
+    (screenReader?.choice === "auto" && screenReader?.enabled === true) ||
+    ((a.screen_reader || "auto") === "auto" && screenReader?.enabled === true);
+  const choiceValue = a.screen_reader || "auto";
+  const resolved = choiceValue === "on" ? "on" : choiceValue === "off" ? "off" : detected ? "on" : "off";
+  const autoLabel = `Auto (${detected ? "Active" : "Off"})`;
+  const screenReaderNote = "Auto follows your computer's screen reader when it can tell. On adds cues and native browse mode; Off turns the extra cues off.";
+  const screenReaderExtra = `<span class="setting-resolved" data-screen-reader-resolved="${resolved}" data-screen-reader-source="${escapeHtml(screenReader?.source || "none")}">${resolved === "on" ? "Resolved: On" : "Resolved: Off"}</span>`;
   const themeBtns = THEMES
     .map(([value, label]) => `<button class="segment" type="button" data-theme-choice="${value}" aria-pressed="${choice === value}">${label}</button>`)
     .join("");
@@ -134,6 +143,18 @@ export function renderAppearanceTab(choice, prefs) {
     a.motion || "system",
     MOTIONS,
   );
+  const screenReaderRow = segmentedAppearance(
+    "screen_reader",
+    "Screen reader",
+    screenReaderNote,
+    choiceValue,
+    [
+      ["auto", autoLabel],
+      ["on", "On"],
+      ["off", "Off"],
+    ],
+    screenReaderExtra,
+  );
   return `<header class="settings-tab-head">
       <h1 class="view-title" tabindex="-1">Appearance</h1>
       <p class="view-subtitle">How Hutch looks on this computer. Your phone has its own Appearance setting.</p>
@@ -141,5 +162,6 @@ export function renderAppearanceTab(choice, prefs) {
     ${panel("Colour", colour)}
     ${panel("Text and layout", textLayout)}
     ${panel("Motion", motion)}
+    ${panel("Screen reader", screenReaderRow)}
     <p class="settings-tab-note">Cues that show an assistant is working or waiting on you never go away. Reduced motion only stops them moving. These choices stay on this computer.</p>`;
 }

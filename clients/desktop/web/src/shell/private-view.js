@@ -178,7 +178,9 @@ export function renderPrivateThread(state) {
     waiting: status.state === "waiting",
     rawOnly: true,
   });
-  const content = items.map((item) => timelineItem(item, assistant, active)).join("");
+  const content = items
+    .map((item) => `<article class="private-step">${timelineItem(item, assistant, active)}</article>`)
+    .join("");
   const notices = [
     streamNotice ? `<p class="private-notice" data-private-stream-notice role="status">${escapeHtml(streamNotice)}</p>` : "",
     runError ? `<p class="private-error" data-private-run-error role="alert">${escapeHtml(runError)}</p>` : "",
@@ -188,7 +190,7 @@ export function renderPrivateThread(state) {
   )}" data-private-run-state="${escapeHtml(status.state)}" data-private-terminal="${String(terminal)}">
     ${run ? runHead(run, status, active) : ""}
     ${notices}
-    <div class="private-thread-items" data-private-thread>${content}</div>
+    <div class="private-thread-items" data-private-thread role="log" aria-label="Private conversation" aria-live="off">${content}</div>
     ${terminal ? `<p class="private-run-end" data-private-run-end>${escapeHtml(endLine(status))}</p>` : ""}
   </section>`;
 }

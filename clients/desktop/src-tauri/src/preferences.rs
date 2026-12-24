@@ -35,6 +35,7 @@ pub struct AppearancePrefs {
     pub text_size: String,
     pub density: String,
     pub motion: String,
+    pub screen_reader: String,
 }
 
 impl Default for AppearancePrefs {
@@ -45,6 +46,7 @@ impl Default for AppearancePrefs {
             text_size: "default".to_string(),
             density: "comfortable".to_string(),
             motion: "system".to_string(),
+            screen_reader: "auto".to_string(),
         }
     }
 }
@@ -97,6 +99,30 @@ impl Default for BriefPrefs {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct VoicePrefs {
+    pub provider: String,
+    pub session_mode: String,
+    pub barge_in: bool,
+    pub voice: Option<String>,
+    pub asr_model: Option<String>,
+    pub tts_model: Option<String>,
+}
+
+impl Default for VoicePrefs {
+    fn default() -> Self {
+        Self {
+            provider: "local".to_string(),
+            session_mode: "hands_free".to_string(),
+            barge_in: true,
+            voice: None,
+            asr_model: None,
+            tts_model: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Preferences {
@@ -104,6 +130,7 @@ pub struct Preferences {
     pub appearance: AppearancePrefs,
     pub models: ModelPrefs,
     pub brief: BriefPrefs,
+    pub voice: VoicePrefs,
 }
 
 pub fn preferences_path(app_data: &Path) -> PathBuf {
@@ -159,31 +186,33 @@ fn merge_json(target: &mut Value, patch: &Value) {
     }
 }
 
+fn validate_appearance(appearance: &AppearancePrefs) -> Result<(), String> {
+    if !matches!(appearance.theme.as_str(), "system" | "light" | "dark") {
+        return Err(format!("invalid theme {}", appearance.theme));
+    }
+    if !matches!(appearance.contrast.as_str(), "system" | "standard" | "more") {
+        return Err(format!("invalid contrast {}", appearance.contrast));
+    }
+    if !matches!(appearance.text_size.as_str(), "small" | "default" | "large") {
+        return Err(format!("invalid text_size {}", appearance.text_size));
+    }
+    if !matches!(appearance.density.as_str(), "comfortable" | "compact") {
+        return Err(format!("invalid density {}", appearance.density));
+    }
+    if !matches!(appearance.motion.as_str(), "system" | "reduced" | "full") {
+        return Err(format!("invalid motion {}", appearance.motion));
+    }
+    if !matches!(appearance.screen_reader.as_str(), "auto" | "on" | "off") {
+        return Err(format!(
+            "invalid screen_reader {}",
+            appearance.screen_reader
+        ));
+    }
+    Ok(())
+}
+
 fn validate_preferences(prefs: &Preferences) -> Result<(), String> {
-    if !matches!(prefs.appearance.theme.as_str(), "system" | "light" | "dark") {
-        return Err(format!("invalid theme {}", prefs.appearance.theme));
-    }
-    if !matches!(
-        prefs.appearance.contrast.as_str(),
-        "system" | "standard" | "more"
-    ) {
-        return Err(format!("invalid contrast {}", prefs.appearance.contrast));
-    }
-    if !matches!(
-        prefs.appearance.text_size.as_str(),
-        "small" | "default" | "large"
-    ) {
-        return Err(format!("invalid text_size {}", prefs.appearance.text_size));
-    }
-    if !matches!(prefs.appearance.density.as_str(), "comfortable" | "compact") {
-        return Err(format!("invalid density {}", prefs.appearance.density));
-    }
-    if !matches!(
-        prefs.appearance.motion.as_str(),
-        "system" | "reduced" | "full"
-    ) {
-        return Err(format!("invalid motion {}", prefs.appearance.motion));
-    }
+    validate_appearance(&prefs.appearance)?;
     if !matches!(
         prefs.models.run_mode.as_str(),
         "hybrid" | "local_only" | "strict_offline"
@@ -197,6 +226,18 @@ fn validate_preferences(prefs: &Preferences) -> Result<(), String> {
         return Err(format!(
             "invalid chat_retention {}",
             prefs.brief.chat_retention
+        ));
+    }
+    if !matches!(prefs.voice.provider.as_str(), "local" | "cloud") {
+        return Err(format!("invalid voice provider {}", prefs.voice.provider));
+    }
+    if !matches!(
+        prefs.voice.session_mode.as_str(),
+        "hands_free" | "push_to_talk"
+    ) {
+        return Err(format!(
+            "invalid voice session_mode {}",
+            prefs.voice.session_mode
         ));
     }
     Ok(())
@@ -263,6 +304,7 @@ mod tests {
         let dir = temp_dir("rt");
         let defaults = load_preferences(&dir).expect("defaults");
         assert_eq!(defaults.appearance.theme, "system");
+        assert_eq!(defaults.appearance.screen_reader, "auto");
         assert!(defaults.general.keep_running_on_close);
         let patched = patch_preferences(
             &dir,
@@ -288,6 +330,26 @@ mod tests {
         let err = patch_preferences(&dir, &json!({ "appearance": { "theme": "neon" } }))
             .expect_err("must reject unknown theme");
         assert!(err.contains("invalid theme"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn screen_reader_accepts_only_auto_on_off_and_round_trips() {
+        let dir = temp_dir("screen-reader");
+        for value in ["auto", "on", "off"] {
+            let patched =
+                patch_preferences(&dir, &json!({ "appearance": { "screen_reader": value } }))
+                    .expect("accepted screen reader mode");
+            assert_eq!(patched.appearance.screen_reader, value);
+            let reloaded = load_preferences(&dir).expect("reload screen reader mode");
+            assert_eq!(reloaded.appearance.screen_reader, value);
+        }
+        let err = patch_preferences(
+            &dir,
+            &json!({ "appearance": { "screen_reader": "sometimes" } }),
+        )
+        .expect_err("must reject unknown screen reader mode");
+        assert!(err.contains("invalid screen_reader"), "{err}");
         let _ = fs::remove_dir_all(&dir);
     }
 

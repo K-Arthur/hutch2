@@ -307,6 +307,11 @@
   gap: var(--space-12);
 }
 
+.private-step {
+  display: block;
+  min-width: 0;
+}
+
 .private-run-end,
 .private-notice,
 .private-error {

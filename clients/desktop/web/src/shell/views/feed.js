@@ -114,6 +114,7 @@ export function renderFeed(feed, approvals = null, ui = {}) {
       ? ""
       : quietFeed(feed);
   return `<div class="feed-layout" data-feed-view>
+    <h1 class="sr-only" tabindex="-1">Feed</h1>
     <div class="feed-main">${loadError ? instructionsErrorNotice(loadError) : ""}${importError ? importErrorNotice(importError) : ""}${runsError ? runsErrorNotice(runsError) : ""}${instruction}${subline}${mainBody}</div>
     <aside class="feed-rail" aria-label="Feed context">
       ${whyPanel(whyCard)}

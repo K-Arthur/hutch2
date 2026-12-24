@@ -237,13 +237,16 @@ export async function loadScreen(route, state, api) {
       const { renderSettings } = await import("./views/settings.js");
       const shortcutsCount = Object.keys(effectiveBindings(state.shortcutOverrides || {})).length;
       try {
-        const [settings, rulesLoad, channelsLoad, modelsLoad, phonesLoad, accountLoad] = await Promise.all([
+        const [settings, rulesLoad, channelsLoad, modelsLoad, phonesLoad, accountLoad, voiceStatusLoad, voiceModelsLoad, voiceDevicesLoad] = await Promise.all([
           api.settingsView(),
           attempt(api.standingRulesList(), []),
           attempt(api.channelsList(), {}),
           attempt(api.modelsCatalog(), {}),
           attempt(api.pairingList(), { phones: [] }),
           attempt(api.accountView(), null),
+          attempt(api.voiceStatus(), {}),
+          attempt(api.voiceModels(), { models: [], jobs: [] }),
+          attempt(api.voiceDevices(), { input: [], output: [], selected: {} }),
         ]);
         const standingRules = rulesLoad.value;
         const channels = channelsLoad.value;
@@ -260,6 +263,7 @@ export async function loadScreen(route, state, api) {
         const extras = {
           tab: route.tab || "general",
           preferences: state.preferences,
+          screenReader: state.screenReader || {},
           shortcutsCount,
           standingRules: Array.isArray(standingRules) ? standingRules : [],
           channels,
@@ -267,6 +271,16 @@ export async function loadScreen(route, state, api) {
           pairedPhones: Array.isArray(pairedPhones?.phones) ? pairedPhones.phones : [],
           assistants: state.assistants,
           account,
+          voice: {
+            status: voiceStatusLoad.value,
+            models: voiceModelsLoad.value,
+            devices: voiceDevicesLoad.value,
+            errors: failures({
+              status: voiceStatusLoad,
+              models: voiceModelsLoad,
+              devices: voiceDevicesLoad,
+            }),
+          },
           loadErrors,
         };
         return {

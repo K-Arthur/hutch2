@@ -1,0 +1,541 @@
+{
+  "date": "2026-12-24 07:37:21 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401584 kB",
+    "session": "wayland"
+  },
+  "binary": "/home/karthur/.cargo/bin/zeroclaw",
+  "python": "3.14.10",
+  "cases": [
+    {
+      "name": "auto-env-on",
+      "preference": "auto",
+      "env": "1",
+      "expected": "on",
+      "resolved": "on",
+      "source": "env",
+      "routes": {
+        "Feed": "Tell Hutch what to look for",
+        "Files": "Everything your assistants made",
+        "Settings": "General",
+        "settings": null
+      },
+      "settings": {
+        "buttons": [
+          {
+            "pressed": "true",
+            "text": "Auto (Active)",
+            "value": "auto"
+          },
+          {
+            "pressed": "false",
+            "text": "On",
+            "value": "on"
+          },
+          {
+            "pressed": "false",
+            "text": "Off",
+            "value": "off"
+          }
+        ],
+        "resolved": "on"
+      },
+      "cues": [
+        "Hutch is working on your request.",
+        "Finished.",
+        "Mail is working on your request.",
+        "Stopping\u2026",
+        "Stopped.",
+        "Feed is working on your request.",
+        "The engine stopped unexpectedly. This run was interrupted.",
+        "Brief is working on your request.",
+        "The engine stopped unexpectedly. This run was interrupted.",
+        "Needs your yes: Mail wants to send an email",
+        "Ops is working on your request.",
+        "Needs your yes: Mail wants to send an email",
+        "Could not stop: refused"
+      ],
+      "steps": [
+        "browse mode: plain keys pass through, composer aria-expanded syncs",
+        "thinking -> completion: one start cue, queued tool cue cleared, Finished. announced",
+        "thinking -> stopped: Stopping\u2026 immediately, then Stopped.",
+        "thinking -> interrupted: assertive engine-stopped alert",
+        "approval arrival: assertive Needs your yes, focus unchanged",
+        "cancel failure: assertive Could not stop alert",
+        "Files: h1 and route cue present, landmarks named",
+        "Feed: h1 and route cue present, landmarks named",
+        "Settings: h1 and route cue present, landmarks named"
+      ]
+    },
+    {
+      "name": "auto-env-off",
+      "preference": "auto",
+      "env": "0",
+      "expected": "off",
+      "resolved": "off",
+      "source": "env",
+      "routes": {
+        "Feed": "Tell Hutch what to look for",
+        "Files": "Everything your assistants made",
+        "Settings": "General",
+        "settings": null
+      },
+      "settings": {
+        "buttons": [
+          {
+            "pressed": "true",
+            "text": "Auto (Off)",
+            "value": "auto"
+          },
+          {
+            "pressed": "false",
+            "text": "On",
+            "value": "on"
+          },
+          {
+            "pressed": "false",
+            "text": "Off",
+            "value": "off"
+          }
+        ],
+        "resolved": "off"
+      },
+      "cues": [],
+      "steps": [
+        "Off: simulated thinking/completion wrote no live-region cues",
+        "Files: h1 and route cue present, landmarks named",
+        "Feed: h1 and route cue present, landmarks named",
+        "Settings: h1 and route cue present, landmarks named"
+      ]
+    },
+    {
+      "name": "pref-on-env-off",
+      "preference": "on",
+      "env": "0",
+      "expected": "on",
+      "resolved": "on",
+      "source": "none",
+      "routes": {
+        "Feed": "Tell Hutch what to look for",
+        "Files": "Everything your assistants made",
+        "Settings": "General",
+        "settings": null
+      },
+      "settings": {
+        "buttons": [
+          {
+            "pressed": "false",
+            "text": "Auto (Off)",
+            "value": "auto"
+          },
+          {
+            "pressed": "true",
+            "text": "On",
+            "value": "on"
+          },
+          {
+            "pressed": "false",
+            "text": "Off",
+            "value": "off"
+          }
+        ],
+        "resolved": "on"
+      },
+      "cues": [
+        "Hutch is working on your request.",
+        "Finished.",
+        "Mail is working on your request.",
+        "Stopping\u2026",
+        "Stopped.",
+        "Feed is working on your request.",
+        "The engine stopped unexpectedly. This run was interrupted.",
+        "Brief is working on your request.",
+        "The engine stopped unexpectedly. This run was interrupted.",
+        "Needs your yes: Mail wants to send an email",
+        "Ops is working on your request.",
+        "Needs your yes: Mail wants to send an email",
+        "Could not stop: refused"
+      ],
+      "steps": [
+        "browse mode: plain keys pass through, composer aria-expanded syncs",
+        "thinking -> completion: one start cue, queued tool cue cleared, Finished. announced",
+        "thinking -> stopped: Stopping\u2026 immediately, then Stopped.",
+        "thinking -> interrupted: assertive engine-stopped alert",
+        "approval arrival: assertive Needs your yes, focus unchanged",
+        "cancel failure: assertive Could not stop alert",
+        "Files: h1 and route cue present, landmarks named",
+        "Feed: h1 and route cue present, landmarks named",
+        "Settings: h1 and route cue present, landmarks named"
+      ]
+    },
+    {
+      "name": "pref-off-env-on",
+      "preference": "off",
+      "env": "1",
+      "expected": "off",
+      "resolved": "off",
+      "source": "none",
+      "routes": {
+        "Feed": "Tell Hutch what to look for",
+        "Files": "Everything your assistants made",
+        "Settings": "General",
+        "settings": null
+      },
+      "settings": {
+        "buttons": [
+          {
+            "pressed": "false",
+            "text": "Auto (Off)",
+            "value": "auto"
+          },
+          {
+            "pressed": "false",
+            "text": "On",
+            "value": "on"
+          },
+          {
+            "pressed": "true",
+            "text": "Off",
+            "value": "off"
+          }
+        ],
+        "resolved": "off"
+      },
+      "cues": [],
+      "steps": [
+        "Off: simulated thinking/completion wrote no live-region cues",
+        "Files: h1 and route cue present, landmarks named",
+        "Feed: h1 and route cue present, landmarks named",
+        "Settings: h1 and route cue present, landmarks named"
+      ]
+    }
+  ],
+  "scope": {
+    "surface": "real hutch-desktop webview selftest (no mock DOM)",
+    "routes": [
+      "Chat",
+      "Files",
+      "Feed",
+      "Settings"
+    ],
+    "cues": "thinking -> completed, stopped, interrupted, approval, cancel failure",
+    "detection": "HUTCH_SCREEN_READER env override for Auto; explicit On/Off win"
+  },
+  "assertions": [
+    {
+      "passed": true,
+      "message": "auto-env-on: no daemon or shell process left running"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: selftest passed (['Files: h1 and route cue present, landmarks named', 'Feed: h1 and route cue present, landmarks named', 'Settings: h1 and route cue present, landmarks named'])"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: resolved on == on"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: choice auto == auto"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Auto used env override source"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: no role=application"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: named landmarks"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: labelled chat history nav"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Files rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Feed rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Settings rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Appearance row resolved on == on"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Appearance has Auto/On/Off segments"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: plain ArrowUp was not captured"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: composer aria-expanded synced"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: cue present: Hutch is working on your request."
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: cue present: Finished."
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: cue present: Stopping\u2026"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: cue present: Stopped."
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: cue present: The engine stopped unexpectedly. This run was interrupted."
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: cue present: Needs your yes: Mail wants to send an email"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: cancel failure assertive cue"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: queued tool milestones were cleared before completion"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Files route title announced politely"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Feed route title announced politely"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-on: Settings route title announced politely"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: no daemon or shell process left running"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: selftest passed (['Files: h1 and route cue present, landmarks named', 'Feed: h1 and route cue present, landmarks named', 'Settings: h1 and route cue present, landmarks named'])"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: resolved off == off"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: choice auto == auto"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: Auto used env override source"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: no role=application"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: named landmarks"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: labelled chat history nav"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: Files rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: Feed rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: Settings rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: Appearance row resolved off == off"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: Appearance has Auto/On/Off segments"
+    },
+    {
+      "passed": true,
+      "message": "auto-env-off: Off emitted no live cues ([])"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: no daemon or shell process left running"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: selftest passed (['Files: h1 and route cue present, landmarks named', 'Feed: h1 and route cue present, landmarks named', 'Settings: h1 and route cue present, landmarks named'])"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: resolved on == on"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: choice on == on"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: no role=application"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: named landmarks"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: labelled chat history nav"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: Files rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: Feed rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: Settings rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: Appearance row resolved on == on"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: Appearance has Auto/On/Off segments"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: plain ArrowUp was not captured"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: composer aria-expanded synced"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: cue present: Hutch is working on your request."
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: cue present: Finished."
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: cue present: Stopping\u2026"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: cue present: Stopped."
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: cue present: The engine stopped unexpectedly. This run was interrupted."
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: cue present: Needs your yes: Mail wants to send an email"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: cancel failure assertive cue"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: queued tool milestones were cleared before completion"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: Files route title announced politely"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: Feed route title announced politely"
+    },
+    {
+      "passed": true,
+      "message": "pref-on-env-off: Settings route title announced politely"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: no daemon or shell process left running"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: selftest passed (['Files: h1 and route cue present, landmarks named', 'Feed: h1 and route cue present, landmarks named', 'Settings: h1 and route cue present, landmarks named'])"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: resolved off == off"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: choice off == off"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: no role=application"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: named landmarks"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: labelled chat history nav"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: Files rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: Feed rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: Settings rendered an h1"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: Appearance row resolved off == off"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: Appearance has Auto/On/Off segments"
+    },
+    {
+      "passed": true,
+      "message": "pref-off-env-on: Off emitted no live cues ([])"
+    }
+  ]
+}

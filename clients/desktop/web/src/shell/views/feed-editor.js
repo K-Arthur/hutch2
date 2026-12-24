@@ -25,6 +25,7 @@ export function renderFeedEditor(data) {
   const shown = data?.draft ?? content;
   const versions = data?.versions || [];
   return `<div class="feed-layout" data-feed-editor>
+    <h1 class="sr-only" tabindex="-1">Feed instructions</h1>
     <div class="feed-main">
       ${importNotice(data)}
       <div class="feed-editor-frame">
