@@ -35,6 +35,7 @@ pub fn serve(replies: Vec<(u16, String)>) -> (DaemonClient, JoinHandle<Seen>) {
 
 /// Like `serve`, but answers by request path instead of by order, for code
 /// that makes several reads whose order is not part of what is being tested.
+/// A route is a path, or `"METHOD /path"` to answer only that method.
 /// Serves exactly `requests` requests; an unknown path gets a 404 problem.
 pub fn serve_by_path(
     routes: Vec<(&'static str, u16, String)>,
@@ -47,15 +48,13 @@ pub fn serve_by_path(
         for _ in 0..requests {
             let (mut stream, _) = listener.accept().expect("accept");
             let request = read_request(&mut stream);
-            let path = request
-                .0
-                .split_whitespace()
-                .nth(1)
-                .unwrap_or("")
-                .to_string();
+            let mut parts = request.0.split_whitespace();
+            let method = parts.next().unwrap_or("");
+            let path = parts.next().unwrap_or("").to_string();
+            let with_method = format!("{method} {path}");
             let (status, body) = routes
                 .iter()
-                .find(|(route, _, _)| *route == path)
+                .find(|(route, _, _)| *route == with_method || *route == path)
                 .map(|(_, status, body)| (*status, body.clone()))
                 .unwrap_or((
                     404,

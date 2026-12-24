@@ -70,12 +70,17 @@ export function feedColumns(cards) {
   return `<div class="feed-columns">${feedColumn("NEEDS YOU", "needs", needsYou)}${feedColumn("NEW FOR YOU", "new", fresh)}</div>`;
 }
 
-// Never claim "nothing new was found" before any look has run.
+// Never claim "nothing new was found" before any look has run, and never say
+// the instructions were used: nothing reads them on a schedule yet.
 function quietFeed(feed) {
   const neverLooked = !feed?.looked_at || feed.looked_at === "Not run yet";
   return neverLooked
-    ? emptyState("Nothing here yet", "Cards appear here after Hutch looks at your instructions. No look has run yet.")
-    : emptyState("The feed is quiet", "Nothing new was found for your instructions this look. The next look is on the schedule above.");
+    ? emptyState("Nothing here yet", "No look has run yet. Cards appear here after Hutch's first look.")
+    : emptyState("The feed is quiet", "Nothing new came from the last look. The next look is on the schedule above.");
+}
+
+function importErrorNotice(message) {
+  return `<p class="form-error feed-error" role="alert">${escapeHtml(message)} <a href="#/feed/instructions">Edit instructions</a> to review them.</p>`;
 }
 
 function instructionsErrorNotice(message) {
@@ -90,6 +95,7 @@ export function renderFeed(feed, approvals = null, ui = {}) {
   if (feed?.first_run) return renderFeedFirstRun();
   const loadError = feed?.instructions_error || "";
   const runsError = feed?.runs_error || "";
+  const importError = feed?.instructions_import_error || "";
   const instruction = loadError ? "" : `<div class="instruction-bar">
     ${icon("sparkle", "sm")}
     <span class="instruction-text">${escapeHtml(feed?.instructions || "Feed instructions")}</span>
@@ -108,7 +114,7 @@ export function renderFeed(feed, approvals = null, ui = {}) {
       ? ""
       : quietFeed(feed);
   return `<div class="feed-layout" data-feed-view>
-    <div class="feed-main">${loadError ? instructionsErrorNotice(loadError) : ""}${runsError ? runsErrorNotice(runsError) : ""}${instruction}${subline}${mainBody}</div>
+    <div class="feed-main">${loadError ? instructionsErrorNotice(loadError) : ""}${importError ? importErrorNotice(importError) : ""}${runsError ? runsErrorNotice(runsError) : ""}${instruction}${subline}${mainBody}</div>
     <aside class="feed-rail" aria-label="Feed context">
       ${whyPanel(whyCard)}
       ${whatLooksForPanel(feed?.interests, Boolean(loadError))}

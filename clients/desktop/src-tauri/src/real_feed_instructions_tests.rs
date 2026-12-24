@@ -150,3 +150,48 @@ fn a_blank_or_missing_earlier_file_is_not_imported() {
         assert_eq!(server.join().unwrap().len(), 1, "{name}: nothing to import");
     }
 }
+
+#[test]
+fn an_earlier_file_the_daemon_rejects_still_opens_with_the_text_as_a_draft() {
+    let dir = mock::scratch("too-long");
+    write_legacy(&dir, "Design jobs near me\n");
+    let problem = r#"{"code":"invalid_instructions","message":"instructions are too long","retryable":false}"#;
+    let (client, server) = mock::serve(vec![(200, mock::empty()), (400, problem.to_string())]);
+    let doc = get_instructions(Some(&client), &dir).expect("the editor must still open");
+    assert_eq!(doc["exists"], false, "nothing was saved");
+    assert_eq!(doc["content"], "", "the saved text is still empty");
+    assert_eq!(
+        doc["draft"], "Design jobs near me\n",
+        "the old text is offered unsaved so it can be shortened"
+    );
+    let reason = doc["import_error"]
+        .as_str()
+        .expect("the failure is reported");
+    assert!(reason.contains("not imported"), "{reason}");
+    assert!(reason.contains("too long"), "{reason}");
+    assert_eq!(server.join().unwrap().len(), 2);
+    assert!(legacy_path(&dir).exists(), "the earlier file is left alone");
+}
+
+#[test]
+fn an_earlier_file_that_cannot_be_read_is_reported_and_the_editor_still_opens() {
+    let dir = mock::scratch("unreadable");
+    // A directory where the file should be: reading it fails, but not as "missing".
+    std::fs::create_dir_all(legacy_path(&dir)).expect("blocking directory");
+    let (client, _server) = mock::serve(vec![(200, mock::empty())]);
+    let doc = get_instructions(Some(&client), &dir).expect("the editor must still open");
+    assert_eq!(doc["exists"], false);
+    assert_eq!(doc["draft"], Value::Null, "there is no text to offer");
+    let reason = doc["import_error"]
+        .as_str()
+        .expect("the failure is reported");
+    assert!(reason.contains("cannot read"), "{reason}");
+}
+
+#[test]
+fn a_clean_read_reports_no_import_problem() {
+    let (client, _server) = mock::serve(vec![(200, mock::snapshot("now", &["v-1"]))]);
+    let doc = get_instructions(Some(&client), &mock::scratch("clean")).expect("read");
+    assert_eq!(doc["import_error"], Value::Null);
+    assert_eq!(doc["draft"], Value::Null);
+}
