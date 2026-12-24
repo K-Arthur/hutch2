@@ -120,6 +120,9 @@ impl Theme {
             // The rails that tell your message from the bot's work: yours on
             // its Raised fill, the bot's thin one on Panel (already above).
             (Role::Primary, Role::Raised, 3.0),
+            // Your message before it has a run: "sending", "queued" and the keys
+            // in Secondary, "send failed" and its reason in Warning (above).
+            (Role::Secondary, Role::Raised, 3.0),
         ];
         bar.iter()
             .all(|(fg, bg, minimum)| self.contrast_ratio(*fg, *bg) >= *minimum)

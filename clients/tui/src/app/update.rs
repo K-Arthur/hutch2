@@ -159,8 +159,8 @@ impl App {
             }
             Err(problem) => {
                 let prompt = self.awaiting_run.take().unwrap_or_default();
-                if !prompt.is_empty() && self.composer.is_empty() {
-                    self.set_composer(prompt);
+                if !prompt.is_empty() {
+                    self.fail_send(prompt, problem.text());
                 }
                 self.set_notice(format!("send failed: {}", problem.text()));
             }

@@ -57,6 +57,11 @@ impl App {
             self.set_notice(crate::work::chats::PRIVATE_LABEL);
             return;
         }
+        // Queued and refused messages belong to the chat they were typed in; opening
+        // the chat you are already in keeps them.
+        if self.active_chat_id != chat.id {
+            self.clear_outgoing();
+        }
         self.active_chat_id = chat.id.clone();
         self.active_bot_id = chat.bot_id.clone();
         self.work.t6.reset_question_ui();
@@ -120,6 +125,7 @@ impl App {
             self.screen = Screen::Chat;
             self.overlay = Overlay::None;
             self.focus = Focus::Composer;
+            self.clear_outgoing();
             self.load_chat_run(run);
             self.dirty = true;
         }
@@ -130,7 +136,6 @@ impl App {
         self.collapsed.clear();
         self.stream_error = None;
         self.cancel_requested = false;
-        self.queue = None;
         self.composer_clear();
         self.history_index = None;
         match run {
@@ -204,6 +209,7 @@ impl App {
         self.overlay = Overlay::None;
         self.screen = Screen::Chat;
         self.focus = Focus::Composer;
+        self.clear_outgoing();
         self.apply_chat_latest(None);
         let label = self.bot_label(bot_id);
         self.set_notice(format!("new chat with {label}"));
