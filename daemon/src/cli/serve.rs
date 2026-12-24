@@ -3,16 +3,29 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use hutch_daemon::channel::{self, Channel, ChannelConfig};
-use hutch_daemon::instance::{self, Role};
+use hutch_daemon::instance::{self, Instance, Refusal, Role};
 use hutch_daemon::supervisor::{Pin, Supervisor, SupervisorConfig, installed_record};
 
 use super::options::Options;
+
+/// Take the folder, or say who holds it and exit with a status of its own. Nothing
+/// is owned yet, so there is nothing to clean up on the way out.
+fn claim(app_data: &Path) -> Result<Instance, String> {
+    match instance::acquire(app_data, Role::Serve) {
+        Ok(instance) => Ok(instance),
+        Err(refusal @ Refusal::Occupied(_)) => {
+            eprintln!("hutch-daemon: {}", refusal.message(app_data, Role::Serve));
+            std::process::exit(instance::OCCUPIED_EXIT)
+        }
+        Err(other) => Err(other.message(app_data, Role::Serve)),
+    }
+}
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let options = Options::parse(args)?;
     let app_data = options.app_data()?;
     let pin = options.pin()?;
-    let instance = instance::claim(&app_data, Role::Serve)?;
+    let instance = claim(&app_data)?;
     let mut supervisor = Supervisor::new(supervisor_config(&options, &app_data, &pin))
         .map_err(|error| error.to_string())?;
     prepare_engine(&mut supervisor, &options, &app_data, &pin)?;
@@ -51,7 +64,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .map_err(|error| format!("cannot record the port in the state folder: {error}"))?;
     println!("{{\"event\":\"listening\",\"port\":{}}}", channel.port());
     let _ = std::io::stdout().flush();
-    channel.watch_parent();
+    channel.watch_clients();
     channel.wait();
     Ok(())
 }

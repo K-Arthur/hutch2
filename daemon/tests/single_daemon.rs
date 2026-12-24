@@ -145,6 +145,12 @@ fn a_second_daemon_on_the_same_data_folder_is_refused_and_the_first_is_untouched
 
     let (status, message) = refused(&dir.app_data(), Some(TOKEN));
     assert!(!status.success(), "it exited cleanly: {message}");
+    assert_eq!(
+        status.code(),
+        Some(75),
+        "a refusal because the folder is held has its own status, so a client can tell it \
+         from a failure and attach instead: {message}"
+    );
     assert!(message.contains("already serving"), "{message}");
     assert!(
         message.contains(&port.to_string()),

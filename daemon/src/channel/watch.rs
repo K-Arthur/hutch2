@@ -1,9 +1,15 @@
-//! Parent-process watchdog for daemons spawned by a client.
+//! Watchdog for daemons spawned by a client.
 //!
 //! A client sets `HUTCH_PARENT_PID` when it spawns `hutch-daemon serve`.
 //! If the client exits without a clean shutdown request (crashed or killed),
 //! the daemon asks its channel to stop so the supervisor tears down the
 //! engine instead of leaving orphaned processes.
+//!
+//! Other clients may attach to that daemon and write a lease (see `leases`). The
+//! daemon then runs for as long as the client that started it or any lease holder
+//! is there, so the first client closing does not take the others' service away.
+//! A daemon started without `HUTCH_PARENT_PID` is run by a person and is never
+//! stopped by this.
 //!
 //! The daemon stops only when it can see that the parent is gone. A check that
 //! cannot tell (a process list it may not read, a parent in another PID
@@ -20,31 +26,36 @@ use std::thread;
 use std::time::Duration;
 
 use super::Channel;
+use super::leases;
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
 
 impl Channel {
-    /// Watch the spawning client when `HUTCH_PARENT_PID` names it. The daemon
-    /// exits cleanly through the normal stop path when it vanishes, including
-    /// when it was already gone before the watch began.
-    pub fn watch_parent(&self) {
+    /// Watch the spawning client when `HUTCH_PARENT_PID` names it, and any client
+    /// that attached with a lease. The daemon exits cleanly through the normal
+    /// stop path when the last of them vanishes, including when they were already
+    /// gone before the watch began.
+    pub fn watch_clients(&self) {
         let Some(parent) = std::env::var("HUTCH_PARENT_PID")
             .ok()
             .and_then(|value| value.trim().parse::<u32>().ok())
         else {
             return;
         };
-        match parent_watch(parent, std::process::id(), parent_state) {
+        let app_data = self.state.app_data.clone();
+        match parent_watch(parent, std::process::id(), presence_of) {
             ParentWatch::Ignore => {}
-            ParentWatch::StopNow => self.state.request_stop(),
-            ParentWatch::Watch => {
+            ParentWatch::StopNow if !leases::wanted(&app_data, Presence::Gone, presence_of) => {
+                self.state.request_stop();
+            }
+            ParentWatch::StopNow | ParentWatch::Watch => {
                 let state = std::sync::Arc::clone(&self.state);
                 thread::spawn(move || {
                     loop {
                         if state.stop.load(std::sync::atomic::Ordering::SeqCst) {
                             return;
                         }
-                        if parent_state(parent) == Parent::Gone {
+                        if !leases::wanted(&app_data, presence_of(parent), presence_of) {
                             state.request_stop();
                             return;
                         }
@@ -56,9 +67,9 @@ impl Channel {
     }
 }
 
-/// What a check could tell about the parent.
+/// What a check could tell about a process: the parent, or a client with a lease.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Parent {
+pub(super) enum Presence {
     Alive,
     /// Positively not there (no such process, or an unreaped zombie).
     Gone,
@@ -76,20 +87,20 @@ enum ParentWatch {
     Watch,
 }
 
-fn parent_watch(parent: u32, own: u32, state: impl Fn(u32) -> Parent) -> ParentWatch {
+fn parent_watch(parent: u32, own: u32, state: impl Fn(u32) -> Presence) -> ParentWatch {
     if parent == own {
         return ParentWatch::Ignore;
     }
     match state(parent) {
-        Parent::Gone => ParentWatch::StopNow,
-        Parent::Alive | Parent::Unknown => ParentWatch::Watch,
+        Presence::Gone => ParentWatch::StopNow,
+        Presence::Alive | Presence::Unknown => ParentWatch::Watch,
     }
 }
 
 /// A parent that was killed but not yet reaped stays in `/proc` as a zombie
 /// (state `Z`), so existing there is not the same as being alive.
 #[cfg(target_os = "linux")]
-fn parent_state(pid: u32) -> Parent {
+pub(super) fn presence_of(pid: u32) -> Presence {
     linux_state(
         pid,
         std::fs::read_to_string(format!("/proc/{pid}/stat")),
@@ -121,33 +132,33 @@ fn own_parent_pid() -> Option<u32> {
 /// `/proc` shows, and an own parent of 0 means the parent is outside this
 /// namespace and cannot be checked.
 #[cfg(target_os = "linux")]
-fn linux_state(pid: u32, stat: std::io::Result<String>, own_parent: Option<u32>) -> Parent {
+fn linux_state(pid: u32, stat: std::io::Result<String>, own_parent: Option<u32>) -> Presence {
     if own_parent == Some(pid) {
-        return Parent::Alive;
+        return Presence::Alive;
     }
     match stat {
         Ok(text) => match stat_fields(&text)
             .next()
             .and_then(|state| state.chars().next())
         {
-            Some('Z' | 'X') => Parent::Gone,
-            Some(_) => Parent::Alive,
-            None => Parent::Unknown,
+            Some('Z' | 'X') => Presence::Gone,
+            Some(_) => Presence::Alive,
+            None => Presence::Unknown,
         },
         Err(error)
             if error.kind() == std::io::ErrorKind::NotFound
                 && own_parent.is_some_and(|parent| parent > 0) =>
         {
-            Parent::Gone
+            Presence::Gone
         }
-        Err(_) => Parent::Unknown,
+        Err(_) => Presence::Unknown,
     }
 }
 
 /// Ask `ps`, which any process may run, not `kill -0`: that fails for a parent it
 /// may not signal as well as for one that is gone.
 #[cfg(any(target_os = "macos", target_os = "freebsd"))]
-fn parent_state(pid: u32) -> Parent {
+pub(super) fn presence_of(pid: u32) -> Presence {
     match std::process::Command::new("ps")
         .args(["-p", &pid.to_string(), "-o", "stat="])
         .output()
@@ -157,7 +168,7 @@ fn parent_state(pid: u32) -> Parent {
             &String::from_utf8_lossy(&output.stdout),
             &String::from_utf8_lossy(&output.stderr),
         ),
-        Err(_) => Parent::Unknown,
+        Err(_) => Presence::Unknown,
     }
 }
 
@@ -166,21 +177,21 @@ fn parent_state(pid: u32) -> Parent {
 /// message on stderr, or a failure that printed something, means `ps` itself
 /// could not look, which is not proof of anything.
 #[cfg(any(target_os = "macos", target_os = "freebsd", test))]
-fn classify_ps(success: bool, stdout: &str, stderr: &str) -> Parent {
+fn classify_ps(success: bool, stdout: &str, stderr: &str) -> Presence {
     if !stderr.trim().is_empty() {
-        return Parent::Unknown;
+        return Presence::Unknown;
     }
     match (success, stdout.trim().chars().next()) {
-        (true, Some('Z' | 'X')) => Parent::Gone,
-        (true, Some(_)) => Parent::Alive,
-        (false, None) => Parent::Gone,
-        _ => Parent::Unknown,
+        (true, Some('Z' | 'X')) => Presence::Gone,
+        (true, Some(_)) => Presence::Alive,
+        (false, None) => Presence::Gone,
+        _ => Presence::Unknown,
     }
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "freebsd")))]
-fn parent_state(_pid: u32) -> Parent {
-    Parent::Unknown
+pub(super) fn presence_of(_pid: u32) -> Presence {
+    Presence::Unknown
 }
 
 #[cfg(test)]
@@ -189,15 +200,21 @@ mod tests {
 
     #[test]
     fn only_a_parent_seen_gone_stops_the_daemon_at_start() {
-        assert_eq!(parent_watch(10, 20, |_| Parent::Gone), ParentWatch::StopNow);
-        assert_eq!(parent_watch(10, 20, |_| Parent::Alive), ParentWatch::Watch);
         assert_eq!(
-            parent_watch(10, 20, |_| Parent::Unknown),
+            parent_watch(10, 20, |_| Presence::Gone),
+            ParentWatch::StopNow
+        );
+        assert_eq!(
+            parent_watch(10, 20, |_| Presence::Alive),
+            ParentWatch::Watch
+        );
+        assert_eq!(
+            parent_watch(10, 20, |_| Presence::Unknown),
             ParentWatch::Watch,
             "a check that cannot tell must not end the daemon"
         );
         assert_eq!(
-            parent_watch(20, 20, |_| Parent::Gone),
+            parent_watch(20, 20, |_| Presence::Gone),
             ParentWatch::Ignore,
             "the variable naming this very process is ignored"
         );
@@ -205,31 +222,31 @@ mod tests {
 
     #[test]
     fn what_ps_says_is_read_with_care() {
-        assert_eq!(classify_ps(true, "Ss\n", ""), Parent::Alive);
-        assert_eq!(classify_ps(true, "R+\n", ""), Parent::Alive);
-        assert_eq!(classify_ps(true, "Z\n", ""), Parent::Gone, "a zombie");
+        assert_eq!(classify_ps(true, "Ss\n", ""), Presence::Alive);
+        assert_eq!(classify_ps(true, "R+\n", ""), Presence::Alive);
+        assert_eq!(classify_ps(true, "Z\n", ""), Presence::Gone, "a zombie");
         assert_eq!(
             classify_ps(false, "", ""),
-            Parent::Gone,
+            Presence::Gone,
             "no output and a failure is how ps says there is no such process"
         );
         assert_eq!(
             classify_ps(false, "", "ps: Operation not permitted\n"),
-            Parent::Unknown,
+            Presence::Unknown,
             "ps that could not look is not proof the parent is gone"
         );
-        assert_eq!(classify_ps(false, "Ss\n", ""), Parent::Unknown);
-        assert_eq!(classify_ps(true, "", ""), Parent::Unknown);
+        assert_eq!(classify_ps(false, "Ss\n", ""), Presence::Unknown);
+        assert_eq!(classify_ps(true, "", ""), Presence::Unknown);
     }
 
     #[test]
     fn current_process_is_alive() {
-        assert_eq!(parent_state(std::process::id()), Parent::Alive);
+        assert_eq!(presence_of(std::process::id()), Presence::Alive);
     }
 
     #[cfg(target_os = "linux")]
     mod linux {
-        use super::super::{Parent, linux_state, own_parent_pid, parent_state, stat_fields};
+        use super::super::{Presence, linux_state, own_parent_pid, presence_of, stat_fields};
         use std::io::{Error, ErrorKind};
         use std::process::Command;
         use std::time::{Duration, Instant};
@@ -246,19 +263,25 @@ mod tests {
         fn what_the_process_list_says_is_read_with_care() {
             assert_eq!(
                 linux_state(12, ok("12 (sh) S 1 12"), Some(1)),
-                Parent::Alive
+                Presence::Alive
             );
-            assert_eq!(linux_state(12, ok("12 (sh) Z 1 12"), Some(1)), Parent::Gone);
-            assert_eq!(linux_state(12, ok("12 (sh) X 1 12"), Some(1)), Parent::Gone);
+            assert_eq!(
+                linux_state(12, ok("12 (sh) Z 1 12"), Some(1)),
+                Presence::Gone
+            );
+            assert_eq!(
+                linux_state(12, ok("12 (sh) X 1 12"), Some(1)),
+                Presence::Gone
+            );
             assert_eq!(
                 linux_state(12, ok("12 (a) b) R 1 12"), Some(1)),
-                Parent::Alive,
+                Presence::Alive,
                 "a ')' inside the command name must not hide the state"
             );
-            assert_eq!(linux_state(12, ok(""), Some(1)), Parent::Unknown);
+            assert_eq!(linux_state(12, ok(""), Some(1)), Presence::Unknown);
             assert_eq!(
                 linux_state(12, Err(Error::from(ErrorKind::PermissionDenied)), Some(1)),
-                Parent::Unknown,
+                Presence::Unknown,
                 "a process list that cannot be read is not proof the parent is gone"
             );
         }
@@ -267,18 +290,18 @@ mod tests {
         fn a_missing_entry_means_gone_only_when_this_process_was_re_parented() {
             assert_eq!(
                 linux_state(12, missing(), Some(1)),
-                Parent::Gone,
+                Presence::Gone,
                 "re-parented to a real process, and the parent is not there"
             );
             assert_eq!(
                 linux_state(12, missing(), Some(0)),
-                Parent::Unknown,
+                Presence::Unknown,
                 "a parent pid of 0 means the parent is in another PID namespace"
             );
-            assert_eq!(linux_state(12, missing(), None), Parent::Unknown);
+            assert_eq!(linux_state(12, missing(), None), Presence::Unknown);
             assert_eq!(
                 linux_state(12, missing(), Some(12)),
-                Parent::Alive,
+                Presence::Alive,
                 "the parent is this process's own parent, so it has not exited"
             );
         }
@@ -299,7 +322,7 @@ mod tests {
 
         #[test]
         fn a_zombie_parent_is_gone_and_a_live_process_is_alive() {
-            assert_eq!(parent_state(std::process::id()), Parent::Alive);
+            assert_eq!(presence_of(std::process::id()), Presence::Alive);
             // A child that exited but was not waited for stays in /proc as a zombie.
             let mut child = Command::new("sh")
                 .args(["-c", "exit 0"])
@@ -311,9 +334,9 @@ mod tests {
                 assert!(Instant::now() < deadline, "the child never became a zombie");
                 std::thread::sleep(Duration::from_millis(10));
             }
-            assert_eq!(parent_state(pid), Parent::Gone, "a zombie parent");
+            assert_eq!(presence_of(pid), Presence::Gone, "a zombie parent");
             child.wait().expect("reap");
-            // Not parent_state: with a parent pid of 0 (a test runner that is a
+            // Not presence_of: with a parent pid of 0 (a test runner that is a
             // namespace's init) a missing entry is rightly "cannot tell".
             assert_eq!(
                 linux_state(
@@ -321,7 +344,7 @@ mod tests {
                     std::fs::read_to_string(format!("/proc/{pid}/stat")),
                     Some(1)
                 ),
-                Parent::Gone,
+                Presence::Gone,
                 "a reaped process"
             );
         }
