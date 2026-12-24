@@ -1,4 +1,13 @@
 import { bindChat } from "./chat-bindings.js";
+import { bindFilePreview } from "./file-preview-bind.js";
+
+let activeFilePreviewCleanup = null;
+
+function cleanupFilePreview() {
+  const cleanup = activeFilePreviewCleanup;
+  activeFilePreviewCleanup = null;
+  if (cleanup) cleanup();
+}
 
 function debounce(callback, wait) {
   let timer = 0;
@@ -51,6 +60,7 @@ function bindFiles(main, ctx) {
 }
 
 function bindFile(main, ctx) {
+  cleanupFilePreview();
   const topbar = document.getElementById("topbar-slot");
   const notice = main.querySelector("[data-file-notice]");
   const show = (text, data = {}) => {
@@ -78,6 +88,7 @@ function bindFile(main, ctx) {
       ctx.showError(error);
     }
   });
+  activeFilePreviewCleanup = bindFilePreview(main, ctx);
 }
 
 function bindSearch(main, ctx) {
@@ -227,6 +238,7 @@ function bindApprovals(main, ctx) {
 }
 
 export async function bindScreen(ctx) {
+  if (ctx.route.name !== "file") cleanupFilePreview();
   const main = document.getElementById("shell-main");
   if (!main) return;
   switch (ctx.route.name) {

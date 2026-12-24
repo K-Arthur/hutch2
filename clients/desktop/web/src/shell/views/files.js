@@ -1,6 +1,7 @@
 import { escapeHtml, icon, stateBadge } from "../util.js";
 import { presenceAvatar } from "../presence.js";
 import { emptyState, pageHeader } from "../rows.js";
+import { isPreviewableName, previewSectionHtml } from "../file-preview.js";
 
 const KIND_ICONS = { Draft: "pencil", Report: "file", Code: "terminal", Table: "list", PDF: "file" };
 const FILTERS = [
@@ -136,6 +137,7 @@ export function renderFile(view, assistants = []) {
   const runLink = view.run_href
     ? `<a class="text-link" href="${escapeHtml(view.run_href)}" data-file-run>Open the producing run</a>`
     : "";
+  const preview = isPreviewableName(file.name) ? previewSectionHtml(file) : "";
   return `<div class="file-layout" data-file-view data-file-id="${escapeHtml(file.id)}">
     <article class="file-article">
       <div class="file-made">${
@@ -145,7 +147,7 @@ export function renderFile(view, assistants = []) {
       }<span>Made by ${escapeHtml(file.made_by_name)}${file.from_chat_href ? ` in <a class="text-link" href="${escapeHtml(file.from_chat_href)}">${escapeHtml(file.from_chat_title)}</a>` : ""} · ${escapeHtml(file.when)}</span></div>
       <h1 class="file-title" tabindex="-1">${escapeHtml(file.name.split(".")[0])}</h1>
       <p class="file-summary">${escapeHtml(file.summary)}</p>
-      ${prompt}${table}${body}${sourceItems}
+      ${preview}${prompt}${table}${body}${sourceItems}
       <p class="view-note" data-file-notice role="status"></p>
     </article>
     <aside class="file-rail" aria-label="File details">

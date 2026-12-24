@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-24 07:37:13 -0700",
+  "hardware": {
+    "platform": "Linux-7.3.7-2-cachyos-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "cpu": "AMD Ryzen 7 3750H with Radeon Vega Mobile Gfx",
+    "memory": "24401584 kB",
+    "session": "wayland"
+  },
+  "fixture": {
+    "files": [
+      "index.html",
+      "second.html",
+      "style.css",
+      "app.js",
+      "data.json",
+      "desk.png"
+    ],
+    "workspace": "/tmp/hutch-preview-gui-2342605-1798123031088/workspace"
+  },
+  "report": {
+    "details": {
+      "entry_path": "index.html",
+      "file_id": "att-preview-fixture",
+      "messages": [
+        {
+          "type": "ready"
+        },
+        {
+          "type": "external-link"
+        },
+        {
+          "type": "ready"
+        },
+        {
+          "type": "ready"
+        },
+        {
+          "type": "ready"
+        }
+      ],
+      "preview_host": "127.0.0.1",
+      "reports": [
+        {
+          "app_text": "Updated by app.js",
+          "color": "rgb(15, 23, 42)",
+          "external_fetch": "blocked",
+          "heading": "Local fixture",
+          "image_width": 2,
+          "local_fetch": "ok",
+          "page": "index",
+          "parent_access": "blocked",
+          "parent_origin": "blocked",
+          "tauri": "undefined",
+          "tauri_internals": "undefined",
+          "tauri_invoke": "undefined"
+        },
+        {
+          "app_text": "Updated by edited app.js",
+          "color": "rgb(185, 28, 28)",
+          "external_fetch": "blocked",
+          "heading": "Edited fixture",
+          "image_width": 2,
+          "local_fetch": "ok",
+          "page": "index",
+          "parent_access": "blocked",
+          "parent_origin": "blocked",
+          "tauri": "undefined",
+          "tauri_internals": "undefined",
+          "tauri_invoke": "undefined"
+        },
+        {
+          "app_text": "Updated by edited app.js",
+          "color": "rgb(185, 28, 28)",
+          "external_fetch": "blocked",
+          "heading": "Second page",
+          "image_width": 2,
+          "local_fetch": "ok",
+          "page": "second",
+          "parent_access": "blocked",
+          "parent_origin": "blocked",
+          "tauri": "undefined",
+          "tauri_internals": "undefined",
+          "tauri_invoke": "undefined"
+        }
+      ]
+    },
+    "passed": true,
+    "selftest": "html-preview",
+    "steps": [
+      "sandboxed iframe loaded on a token-gated loopback origin",
+      "localhost CSS, JS DOM update, local image, relative fetch and sandbox isolation verified",
+      "external http(s) link was intercepted and routed to the guarded system opener",
+      "editing HTML, CSS and JS on disk live-reloaded the preview after debounce",
+      "relative link navigated inside the preview to second.html",
+      "Back and Forward moved through the validated preview history",
+      "Source view showed escaped HTML text with no live iframe",
+      "Preview returned to the last validated local page",
+      "leaving the file closed the preview and removed the inline frame"
+    ],
+    "exit_code": 0
+  }
+}
