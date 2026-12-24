@@ -190,7 +190,11 @@ fn performance_mode_palette_settings_and_persistence() {
 
     app.open_settings();
     app.work.settings_selected = 7;
-    let settings = text(&ui::render(&app, 120, 40));
+    // Settings scrolls to keep the selected row on screen. The data-location
+    // row wraps with the length of the temp path, so a 40-row frame fits the
+    // next row on one machine and not on another. Render tall enough that the
+    // assertion does not depend on where the test data lives.
+    let settings = text(&ui::render(&app, 120, 80));
     assert!(settings.contains("MOTION"), "{settings}");
     assert!(settings.contains("Performance mode"), "{settings}");
     assert!(settings.contains("Reduced motion (system)"), "{settings}");
