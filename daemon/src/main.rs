@@ -1,24 +1,32 @@
 mod cli;
 mod proc;
 
+use cli::failure::Failure;
 use hutch_daemon::supervisor::Pin;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let Err(message) = run(&args) {
-        eprintln!("hutch-daemon: {message}");
-        std::process::exit(1);
+    if let Err(failure) = run(&args) {
+        eprintln!("hutch-daemon: {}", failure.message);
+        std::process::exit(failure.code);
     }
 }
 
-fn run(args: &[String]) -> Result<(), String> {
+fn run(args: &[String]) -> Result<(), Failure> {
     let command = args.first().map(String::as_str).unwrap_or("help");
     let rest = if args.is_empty() { &[][..] } else { &args[1..] };
+    // The one command whose failure has a status a client acts on.
+    if command == "serve" {
+        return cli::serve::run(rest);
+    }
+    dispatch(command, rest).map_err(Failure::from)
+}
+
+fn dispatch(command: &str, rest: &[String]) -> Result<(), String> {
     match command {
         "install" => cli::commands::install(rest),
         "update" => cli::commands::update(rest),
         "probe" => cli::probe::run(rest),
-        "serve" => cli::serve::run(rest),
         "runs" => cli::store::runs(rest),
         "run" => cli::store::run(rest),
         "rollups" => cli::store::rollups(rest),

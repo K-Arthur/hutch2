@@ -6,22 +6,22 @@ use hutch_daemon::channel::{self, Channel, ChannelConfig};
 use hutch_daemon::instance::{self, Instance, Refusal, Role};
 use hutch_daemon::supervisor::{Pin, Supervisor, SupervisorConfig, installed_record};
 
+use super::failure::Failure;
 use super::options::Options;
 
-/// Take the folder, or say who holds it and exit with a status of its own. Nothing
-/// is owned yet, so there is nothing to clean up on the way out.
-fn claim(app_data: &Path) -> Result<Instance, String> {
-    match instance::acquire(app_data, Role::Serve) {
-        Ok(instance) => Ok(instance),
-        Err(refusal @ Refusal::Occupied(_)) => {
-            eprintln!("hutch-daemon: {}", refusal.message(app_data, Role::Serve));
-            std::process::exit(instance::OCCUPIED_EXIT)
-        }
-        Err(other) => Err(other.message(app_data, Role::Serve)),
-    }
+/// Take the folder, or say who holds it. A held folder carries a status of its
+/// own, so that a client can tell "try again" from a failure.
+fn claim(app_data: &Path) -> Result<Instance, Failure> {
+    instance::acquire(app_data, Role::Serve).map_err(|refusal| Failure {
+        message: refusal.message(app_data, Role::Serve),
+        code: match refusal {
+            Refusal::Occupied(_) => instance::OCCUPIED_EXIT,
+            _ => 1,
+        },
+    })
 }
 
-pub fn run(args: &[String]) -> Result<(), String> {
+pub fn run(args: &[String]) -> Result<(), Failure> {
     let options = Options::parse(args)?;
     let app_data = options.app_data()?;
     let pin = options.pin()?;
@@ -105,3 +105,6 @@ fn prepare_engine(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

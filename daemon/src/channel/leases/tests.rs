@@ -145,9 +145,11 @@ fn the_daemon_runs_while_its_starter_or_any_lease_holder_is_there() {
 }
 
 #[test]
-fn a_lease_written_for_another_daemon_is_not_counted_and_is_cleaned_up() {
+fn a_lease_written_for_another_daemon_is_not_counted() {
     // The client is still running, but the daemon it leased has stopped and this
-    // is a new one: the lease says nothing about this daemon.
+    // is a new one: the lease says nothing about this daemon. It is left where it
+    // is, because its writer is alive and may be replacing it this instant; the
+    // writer replaces it when it attaches here, and nobody reads it as ours.
     let dir = folder("other-daemon");
     let stale = lease_for(&dir, "500", 6999);
     let ours = lease(&dir, "501");
@@ -155,8 +157,46 @@ fn a_lease_written_for_another_daemon_is_not_counted_and_is_cleaned_up() {
         live(&dir, DAEMON, |_| Presence::Alive).expect("readable"),
         vec![501]
     );
-    assert!(!stale.exists());
-    assert!(ours.exists());
+    assert!(stale.exists() && ours.exists());
+}
+
+#[test]
+fn only_the_leases_of_dead_processes_are_removed() {
+    let dir = folder("dead-owner");
+    let stale = lease_for(&dir, "510", 6999);
+    let ours = lease(&dir, "511");
+    assert_eq!(
+        live(&dir, DAEMON, gone(&[510, 511])).expect("readable"),
+        Vec::<u32>::new()
+    );
+    assert!(
+        !stale.exists() && !ours.exists(),
+        "nobody can be writing these"
+    );
+}
+
+#[test]
+fn a_temporary_file_left_by_a_writer_that_died_is_swept() {
+    let dir = folder("leftover");
+    let left = lease(&dir, ".700.tmp");
+    let busy = lease(&dir, ".701.tmp");
+    let odd = lease(&dir, ".not-a-pid.tmp");
+    assert_eq!(
+        live(&dir, DAEMON, gone(&[700])).expect("readable"),
+        Vec::<u32>::new()
+    );
+    assert!(!left.exists(), "its writer is gone");
+    assert!(busy.exists(), "its writer may still be about to rename it");
+    assert!(odd.exists(), "not ours to remove");
+}
+
+#[test]
+fn leases_are_not_even_looked_at_while_the_starter_is_there() {
+    let dir = folder("starter-there");
+    lease(&dir, "520");
+    assert!(wanted(&dir, DAEMON, Presence::Alive, |_| {
+        panic!("a lease was checked while the starter is alive")
+    }));
 }
 
 #[test]
