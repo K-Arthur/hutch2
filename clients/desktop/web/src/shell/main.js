@@ -5,7 +5,6 @@ import { navigate, navForRoute, parseHash } from "./router.js";
 import { renderSidebar, renderTopbar, shellSkeleton } from "./layout.js";
 import { loadScreen } from "./screens.js";
 import { bindScreen } from "./bindings.js";
-import { emptyState } from "./rows.js";
 import { runView } from "./run-view.js";
 import { flushPendingHydration, hydrateDeferred } from "./hydration.js";
 import {
@@ -15,13 +14,16 @@ import {
   presenceFor,
   snapshotState,
 } from "./presence.js";
-import { escapeHtml } from "./util.js";
 import { connectionBanner, setupBanner } from "./setup-banner.js";
 import { applyAppearance } from "./appearance.js";
 import { bindGlobalClicks, bindKeyboard } from "./keybindings.js";
+import { createScreenReaderController, initialScreenReaderState } from "./screen-reader-controller.js";
+import { renderFatal, showError, showRouteError } from "./shell-feedback.js";
+import { bindModalFocus } from "./modal-focus.js";
 import { chatWith, newChat } from "./new-chat-action.js";
 import { reportSkeletonStage, stageNow } from "./frame-stages.js";
 import { applyDaemonUpdate, applyPresenceUpdate, handleDaemonEvent } from "./daemon-dom.js";
+import { bindVoiceRuntime, handleVoiceRouteChange } from "./voice-mode.js";
 
 const state = {
   info: null,
@@ -33,6 +35,7 @@ const state = {
   folded: false,
   theme: "system",
   preferences: null,
+  screenReader: null,
   shortcutOverrides: {},
   drawerOpen: false,
   composerUi: {},
@@ -59,7 +62,9 @@ const state = {
   },
 };
 let firstFrameSent = false, routeGeneration = 0;
+let lastAnnouncedRoute = "";
 const renderStats = { sidebar: 0, topbar: 0, route: 0, presence: 0, daemon: 0 };
+const screenReader = createScreenReaderController({ state, api, renderRoute });
 function foldSaved() {
   try {
     return localStorage.getItem("hutch.sidebar") === "folded";
@@ -92,10 +97,9 @@ function refreshSidebar() {
 
 function refreshTopbar() {
   renderStats.topbar += 1;
-  const old = document.getElementById("topbar-slot");
-  if (!old) return;
-  const slot = old.cloneNode(false);
-  old.replaceWith(slot);
+  const old = document.getElementById("topbar-slot"); if (!old) return;
+  if (state.route?.name !== "private") delete state.privateLiveRunId;
+  const slot = old.cloneNode(false); old.replaceWith(slot);
   slot.innerHTML = renderTopbar(state);
 }
 
@@ -155,9 +159,15 @@ async function renderRoute() {
       refreshAll,
       refreshSidebar,
       refreshRoute: renderRoute,
+      refreshScreenReader: () => screenReader.refresh(),
       navigate,
       showError,
     });
+    const routeKey = screenReader.routeKeyOf(state.route);
+    if (lastAnnouncedRoute && lastAnnouncedRoute !== routeKey) {
+      screenReader.announceRoute(state.route, state.data);
+    }
+    lastAnnouncedRoute = routeKey;
     state.pendingHydration = pending || null;
     if (firstFrameSent) {
       window.setTimeout(() => flushPendingHydration(state, main()), 0);
@@ -208,11 +218,14 @@ function updatePriorNav() {
 }
 
 async function onHashChange() {
+  const previous = state.route;
   state.route = parseHash();
-  updatePriorNav();
-  refreshSidebar();
-  refreshTopbar();
+  await handleVoiceRouteChange(previous, state.route);
+  updatePriorNav(); refreshSidebar(); refreshTopbar();
   await renderRoute();
+  if (state.route.name === "settings" && state.route.tab === "appearance") {
+    await screenReader.refresh();
+  }
 }
 
 function toggleFold() {
@@ -228,27 +241,8 @@ function applyDaemon(view) {
   applyDaemonUpdate(state, view, renderStats);
 }
 
-function showError(error) {
-  const outlet = main();
-  const message = error?.message || String(error);
-  if (!outlet) return;
-  const node = document.createElement("p");
-  node.className = "form-error";
-  node.setAttribute("role", "alert");
-  node.textContent = message;
-  outlet.prepend(node);
-  window.setTimeout(() => node.remove(), 7000);
-}
-
-function showRouteError(error) {
-  const outlet = main();
-  const message = error?.message || String(error);
-  if (!outlet) return;
-  outlet.innerHTML = `<div class="view-narrow">${emptyState("That screen could not load", message)}</div>`;
-}
-
 function hydrationHooks() {
-  return { updatePresenceView, refreshSidebar };
+  return { updatePresenceView, refreshSidebar, refreshScreenReader: () => screenReader.refresh() };
 }
 
 function sendFirstFrame() {
@@ -262,6 +256,7 @@ function sendFirstFrame() {
         .then(() => {
           flushPendingHydration(state, main());
           hydrateDeferred(state, hydrationHooks());
+          screenReader.refresh();
           if (!state.spend && state.route.name !== "spend") {
             window.setTimeout(() => loadSpendSummary(), 0);
           }
@@ -270,17 +265,10 @@ function sendFirstFrame() {
   );
 }
 
-function renderFatal(message) {
-  const outlet = root();
-  if (!outlet) return;
-  outlet.innerHTML = `<main class="fatal"><div class="fatal-card"><h1>Hutch could not open</h1><p>${escapeHtml(
-    message,
-  )}</p><p class="view-note">The design gallery is still available at <code>web/index.html</code>.</p></div></main>`;
-}
-
 function updatePresenceView() {
   state.presence = snapshotState();
   applyPresenceUpdate(state, root(), renderStats);
+  screenReader.announcePendingApprovals();
 }
 
 async function boot() {
@@ -316,6 +304,7 @@ async function boot() {
       preferences,
     });
     if (preferences?.appearance) {
+      state.screenReader = initialScreenReaderState(preferences);
       applyAppearance(preferences.appearance);
       if (preferences.appearance.theme) {
         setTheme(preferences.appearance.theme);
@@ -359,11 +348,21 @@ async function boot() {
   };
   bindGlobalClicks(keyDeps);
   bindKeyboard(keyDeps);
+  bindModalFocus();
+  let focusTimer = 0;
+  window.addEventListener("focus", () => {
+    window.clearTimeout(focusTimer);
+    focusTimer = window.setTimeout(() => {
+      if ((state.preferences?.appearance?.screen_reader || "auto") === "auto") {
+        screenReader.refresh();
+      }
+    }, 500);
+  });
   watchSystem(() => {
     if (state.route.name === "gallery") renderRoute();
   });
   api.onDaemon((view) => handleDaemonEvent(state, view, renderStats, refreshAll)).catch((error) => showError(error));
-  api.onRunRecord((record) => runView.onRecord(record)).catch((error) => showError(error));
+  bindVoiceRuntime({ state, api, navigate, showError, refreshAll, runView });
   api.onRunState((state) => runView.onState(state)).catch((error) => showError(error));
   api
     .onRunError((error) => {
@@ -392,9 +391,10 @@ async function boot() {
     runView,
     setTheme,
     navigate,
+    refreshTopbar,
+    refreshScreenReader: () => screenReader.refresh(),
     renders: renderStats,
     presence: { snapshot: snapshotState, forBot: presenceFor },
   };
 }
-
 boot();

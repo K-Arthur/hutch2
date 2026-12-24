@@ -5,6 +5,7 @@ import { chatRow, engineBadge } from "./rows.js";
 import { presenceAvatar } from "./presence.js";
 import { todaySummary } from "./spend-model.js";
 import { detectMac, effectiveBindings, formatCombo } from "./shortcuts.js";
+import { renderExportMenu } from "./export-menu.js";
 
 function engineControl(daemon) {
   const connection =
@@ -128,13 +129,15 @@ export function renderSidebar(state) {
       <span class="private-switch-hint">not saved</span>
     </div>
     <nav class="primary-nav" aria-label="Chats" data-nav>${rows}</nav>
-    <div class="chat-scroll" data-chat-list>${list}</div>
+    <nav class="chat-scroll" aria-label="Chat history" data-chat-list>${list}</nav>
     <div class="sidebar-foot">
       <a class="spend-block" href="#/spend" data-spend-link data-spend-kind="${escapeHtml(summary.kind)}" aria-label="Spend today ${escapeHtml(summary.text)}${capAmount ? ` of ${escapeHtml(capAmount)}` : ""}. Open the spend dashboard.">
         <div class="spend-row">${icon("coins", "sm")}<span class="spend-label">Spend today</span><span class="spend-value">${escapeHtml(
           summary.text,
         )}${summary.capText ? ` <span class="spend-cap">${escapeHtml(summary.capText)}</span>` : ""}</span></div>
-        <div class="spend-track" role="img" aria-label="Spend today ${escapeHtml(summary.text)}${
+        <div class="spend-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(
+          summary.ratio * 100,
+        )}" aria-label="Spend today ${escapeHtml(summary.text)}${
           capAmount ? ` of ${escapeHtml(capAmount)}` : " with no day cap"
         }"><div class="spend-fill" style="width: ${Math.round(summary.ratio * 100)}%"></div></div>
       </a>
@@ -222,6 +225,7 @@ export function renderTopbar(state) {
         <summary class="icon-button" aria-label="More">${icon("more", "sm")}</summary>
         <div class="menu-panel">
           ${engineControl(daemon)}
+          ${renderExportMenu(state, state.privateLiveRunId || "")}
           <a href="#/approvals">Approvals inbox</a>
           <button class="menu-item" type="button" data-action="open-shortcuts">Keyboard shortcuts</button>
           <a href="#/gallery">Design gallery</a>

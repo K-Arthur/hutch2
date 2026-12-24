@@ -74,6 +74,12 @@ class HutchPrivateChat extends HTMLElement {
   render() {
     if (!this.isConnected) return;
     const controller = this.controller;
+    const activePrivateId = controller.activeRun()?.id || "";
+    if (this.lastPrivateLiveId !== activePrivateId) {
+      this.lastPrivateLiveId = activePrivateId;
+      if (window.hutch?.state) window.hutch.state.privateLiveRunId = activePrivateId;
+      window.hutch?.refreshTopbar?.();
+    }
     const modelSlot = this.querySelector("[data-private-model-slot]");
     if (modelSlot) {
       modelSlot.innerHTML = renderPrivateModelPanel({

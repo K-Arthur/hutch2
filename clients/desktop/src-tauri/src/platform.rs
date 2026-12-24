@@ -132,6 +132,110 @@ pub fn choose_file() -> Result<String, String> {
     }
 }
 
+pub fn choose_save_path(default_name: &str, filter: &str) -> Result<Option<String>, String> {
+    let safe_name = sanitize_default_name(default_name);
+    if cfg!(target_os = "macos") {
+        let script = format!(
+            "POSIX path of (choose file name with prompt \"Export session\" default name \"{safe_name}\")"
+        );
+        return run_save_picker("osascript", &["-e", &script]);
+    }
+    if cfg!(target_os = "windows") {
+        let escaped_name = safe_name.replace('\'', "''");
+        let escaped_filter = filter.replace('\'', "''");
+        let script = format!(
+            "Add-Type -AssemblyName System.Windows.Forms; \
+             $d = New-Object System.Windows.Forms.SaveFileDialog; \
+             $d.Title = 'Export session'; \
+             $d.FileName = '{escaped_name}'; \
+             $d.Filter = '{escaped_filter}'; \
+             if ($d.ShowDialog() -eq 'OK') {{ $d.FileName }}"
+        );
+        return run_save_picker("powershell", &["-NoProfile", "-Command", &script]);
+    }
+    let filename_arg = format!("--filename={safe_name}");
+    let filter_arg = format!("--file-filter={filter}");
+    match run_save_picker(
+        "zenity",
+        &[
+            "--file-selection",
+            "--save",
+            "--confirm-overwrite",
+            "--title=Export session",
+            &filename_arg,
+            &filter_arg,
+        ],
+    ) {
+        Ok(result) => Ok(result),
+        Err(zenity) => run_save_picker(
+            "kdialog",
+            &[
+                "--getsavefilename",
+                &safe_name,
+                filter,
+                "--title",
+                "Export session",
+            ],
+        )
+        .map_err(|kdialog| format!("{zenity}; {kdialog}")),
+    }
+}
+
+fn run_save_picker(program: &str, args: &[&str]) -> Result<Option<String>, String> {
+    let output = std::process::Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|error| format!("{program} is not available: {error}"))?;
+    parse_save_picker(
+        program,
+        output.status.code(),
+        output.status.success(),
+        &String::from_utf8_lossy(&output.stdout),
+        &String::from_utf8_lossy(&output.stderr),
+    )
+}
+
+pub(crate) fn parse_save_picker(
+    program: &str,
+    code: Option<i32>,
+    success: bool,
+    stdout: &str,
+    stderr: &str,
+) -> Result<Option<String>, String> {
+    if success {
+        let path = stdout.trim().to_string();
+        return Ok((!path.is_empty()).then_some(path));
+    }
+    let lower = stderr.to_ascii_lowercase();
+    if code == Some(1)
+        && stdout.trim().is_empty()
+        && (lower.trim().is_empty() || lower.contains("cancel"))
+    {
+        return Ok(None);
+    }
+    Err(format!("{program} did not return a save path"))
+}
+
+pub(crate) fn sanitize_default_name(name: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let cleaned: String = base
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_') {
+                character
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches('-').trim_matches('.');
+    if trimmed.is_empty() || trimmed == ".." {
+        "export".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 pub fn open_folder(path: &Path) -> Result<(), String> {
     std::fs::create_dir_all(path)
         .map_err(|error| format!("cannot open {}: {error}", path.display()))?;
