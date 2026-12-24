@@ -59,6 +59,18 @@ pub const GLOBAL_QUESTION: &[KeyEntry] = &[
     entry("q", "quit, from the palette or help overlay"),
     entry("esc", "back out one level; stop a running run"),
 ];
+pub const VOICE: &[KeyEntry] = &[
+    entry("alt+v / /voice", "start or end real-time voice mode"),
+    entry(
+        "ctrl+space / /voice talk",
+        "push-to-talk: press to talk, press again to send",
+    ),
+    entry("alt+m / /voice mute", "mute or unmute the microphone"),
+    entry(
+        "alt+i / /voice interrupt",
+        "interrupt Hutch while it thinks or speaks",
+    ),
+];
 
 pub const COMPOSER: &[KeyEntry] = &[
     entry("enter", "send"),
@@ -274,10 +286,16 @@ pub const GLOBAL_TITLE: &str = "Keyboard";
 pub fn sections_for(screen: Screen, focus: Focus, has_handoff: bool) -> Vec<KeySection> {
     let composing = matches!(screen, Screen::Chat | Screen::Start) && focus == Focus::Composer;
     let global = if composing { GLOBAL } else { GLOBAL_QUESTION };
-    let mut sections = vec![KeySection {
-        title: GLOBAL_TITLE,
-        entries: global,
-    }];
+    let mut sections = vec![
+        KeySection {
+            title: GLOBAL_TITLE,
+            entries: global,
+        },
+        KeySection {
+            title: "Voice mode",
+            entries: VOICE,
+        },
+    ];
     push_screen_sections(&mut sections, screen, has_handoff, composing);
     sections.push(KeySection {
         title: "Chat tabs",

@@ -29,6 +29,7 @@ impl App {
         match event {
             InputEvent::Key(key) => {
                 if key.kind == KeyEventKind::Release {
+                    self.handle_voice_key_release(&key);
                     return;
                 }
                 self.dirty = true;
@@ -60,6 +61,9 @@ impl App {
         }
         if ctrl && shift && matches!(key.code, KeyCode::Char('t' | 'T')) {
             self.cycle_theme();
+            return;
+        }
+        if self.handle_voice_key(&key, ctrl, alt, shift) {
             return;
         }
         self.quit_armed = false;
@@ -276,6 +280,11 @@ impl App {
             self.set_notice("the run is still starting");
             self.quit_armed = false;
         } else if self.quit_armed {
+            if (self.work.voice.active || self.work.voice.starting)
+                && let Some(tx) = &self.worker_tx
+            {
+                let _ = tx.send(WorkerCommand::VoiceStop);
+            }
             self.quit_requested = true;
         } else {
             self.quit_armed = true;

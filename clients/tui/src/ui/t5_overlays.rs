@@ -209,6 +209,14 @@ fn deliverable_content_lines(
         Style::new().fg(Role::Tertiary).bold(),
         width,
     );
+    if item.is_html() {
+        push_wrapped(
+            lines,
+            "HTML preview is available in the Desktop Files panel; showing source.",
+            Style::new().fg(Role::Secondary),
+            width,
+        );
+    }
     if let Some(error) = &item.content_error {
         push_wrapped(
             lines,
@@ -219,7 +227,11 @@ fn deliverable_content_lines(
     } else if item.content.trim().is_empty() {
         push_wrapped(
             lines,
-            "the draft markdown file is empty",
+            if item.is_html() {
+                "the draft HTML file is empty"
+            } else {
+                "the draft markdown file is empty"
+            },
             Style::new().fg(Role::Secondary),
             width,
         );

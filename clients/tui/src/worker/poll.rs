@@ -24,6 +24,7 @@ pub(super) struct WorkerState {
     last_runs: Option<Vec<RunSummary>>,
     last_runs_error: Option<String>,
     pub(super) tracked_private: Option<String>,
+    pub(super) voice: super::voice::VoiceWorkerState,
     detail_markers: BTreeMap<String, (u32, String, bool, Option<String>)>,
 }
 
@@ -40,6 +41,7 @@ impl WorkerState {
             last_runs: None,
             last_runs_error: None,
             tracked_private: None,
+            voice: super::voice::VoiceWorkerState::default(),
             detail_markers: BTreeMap::new(),
         }
     }
