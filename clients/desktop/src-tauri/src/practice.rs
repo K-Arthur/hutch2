@@ -38,7 +38,7 @@ impl PracticeSession {
         &self.workspace
     }
 
-    pub fn pid(&self) -> u32 {
+    pub fn pid(&self) -> Option<u32> {
         self.service.pid()
     }
 

@@ -97,7 +97,7 @@ cargo run -p hutch-daemon --release -- serve
 
 `serve` binds loopback HTTP at `127.0.0.1:8787` by default and prints
 `{"event":"listening","port":8787}` on stdout. Use `--port 0` for an ephemeral
-port (the desktop and TUI do this and parse the same line), `--app-data PATH`
+port (the desktop and TUI do this and read it from `state/daemon.json`), `--app-data PATH`
 to isolate state, `--source PATH` to install/use a pinned engine, and
 `--provider` / `--model` to set the default route. The channel is loopback only:
 plain HTTP/1.1 with bearer-token auth, no TLS, no WebSocket; live runs use SSE
