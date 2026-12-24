@@ -39,7 +39,8 @@ the desktop and daemon share the 0600 secret file under
 The shell starts `hutch-daemon serve --port 0` and attaches over loopback HTTP
 with the bearer token; the spawned daemon starts the installed pinned engine
 before it reports listening, so a complete profile reaches a running engine on
-cold launch. The desktop bundle declares `icons/icon.png` and enables the GTK
+cold launch. The desktop bundle declares the icon set in `src-tauri/icons/` (see
+[Bundles and icons](#bundles-and-icons)) and enables the GTK
 app id (`com.hutch.desktop`) so Wayland compositors associate the window with
 Hutch's desktop entry and icon. Setting `HUTCH_DAEMON_URL` attaches to an
 already running service, using `HUTCH_CHANNEL_TOKEN` or
@@ -256,6 +257,29 @@ python3 clients/desktop/tools/check_invoke_concurrency.py
 python3 clients/desktop/tools/check_render_counts.py
 python3 clients/desktop/tools/measure_shell_assets.py
 ```
+
+## Bundles and icons
+
+`src-tauri/tauri.conf.json` lists the icons the Linux, macOS and Windows bundlers
+need: `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`, `icon.ico`, plus
+`icon.png`, which the window uses. They are made from one picture,
+`src-tauri/icons/icon-source.svg` (the visor mark on the primary-colour tile).
+`python3 clients/desktop/tools/check_icons.py` checks the list and the files
+(sizes, RGBA, an `.ico` with a 256 image), it runs in `check.sh` and in
+`cargo test --workspace`. To remake the set after changing the picture, from
+`clients/desktop/src-tauri`:
+
+```sh
+rsvg-convert -w 1024 -h 1024 icons/icon-source.svg -o /tmp/icon-source.png
+cargo tauri icon /tmp/icon-source.png -o /tmp/icons
+cp /tmp/icons/{32x32.png,128x128.png,128x128@2x.png,icon.icns,icon.ico,icon.png} icons/
+python3 ../tools/check_icons.py
+```
+
+`cargo tauri build --bundles deb` (Linux, with the Tauri CLI) makes a package and
+`cargo tauri build --debug --bundles deb` a debug one. **The bundle does not
+include `hutch-daemon`**: the installed app finds it beside its own executable,
+through `HUTCH_DAEMON_BIN` or on `PATH`, so install the daemon next to it.
 
 ## Checks
 
