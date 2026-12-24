@@ -77,3 +77,12 @@ already declared `serde`, `serde_json`, `hmac`, `sha2`, `base64` and
 storage; the daemon reuses the already declared `chacha20poly1305` for the
 end-to-end sync bundle. `hutch-accounts` is first-party workspace code and
 replaces no dependency.
+
+## Sharing one daemon (`hutch-attach`)
+
+No new third-party dependency name was added. `hutch-attach` reuses the
+`serde_json` declared for the desktop shell and the terminal client, to read the
+daemon's own record (`state/daemon.json`); everything else (the lease files, the
+process spawn, the wait for the record) is the standard library. It is first-party
+workspace code, used by the terminal client and the desktop shell, and the daemon
+depends on it only in its tests. Declared total is unchanged.

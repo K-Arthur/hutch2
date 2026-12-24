@@ -235,18 +235,18 @@ impl Scratch {
             .lines()
             .filter(|line| !line.trim().is_empty())
             .collect();
-        let joined: String = lines
+        let joined = lines
             .iter()
             .rev()
             .take(8)
             .rev()
             .copied()
             .collect::<Vec<_>>()
-            .join("; ")
-            .chars()
-            .take(1000)
-            .collect();
-        (!joined.is_empty()).then_some(joined)
+            .join("; ");
+        // The end of it: that is where the reason is.
+        let skip = joined.chars().count().saturating_sub(1000);
+        let tail: String = joined.chars().skip(skip).collect();
+        (!tail.is_empty()).then_some(tail)
     }
 }
 

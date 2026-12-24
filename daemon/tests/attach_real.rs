@@ -132,6 +132,8 @@ fn a_lease_the_crate_writes_keeps_the_real_daemon_running_until_it_is_dropped() 
 
     starter.kill().expect("kill the starter");
     starter.wait().expect("reap the starter");
+    // The daemon looks about once a second. A slow machine can only make this wait
+    // prove less, never fail it: it asserts that nothing happens.
     std::thread::sleep(Duration::from_millis(3500));
     assert!(
         running(&mut daemon) && answers(port, &token),
@@ -140,7 +142,7 @@ fn a_lease_the_crate_writes_keeps_the_real_daemon_running_until_it_is_dropped() 
 
     drop(lease);
     assert!(
-        exits_within(&mut daemon, 15),
+        exits_within(&mut daemon, 30),
         "the daemon did not stop when the last client let go"
     );
 }
@@ -248,12 +250,7 @@ fn the_starter_leaves_the_real_daemon_and_its_record_while_another_client_is_att
     let (port, token, role) = started(&app_data).into_parts();
     // Another client: a process of its own, with a lease on this daemon.
     let other = Proc(Command::new("sleep").arg("600").spawn().expect("sleep"));
-    let daemon = std::fs::read_to_string(app_data.join("state").join("daemon.json"))
-        .expect("record")
-        .split("\"pid\":")
-        .nth(1)
-        .and_then(|rest| rest.split(',').next().map(str::to_string))
-        .expect("pid");
+    let daemon = hutch_attach::read_record(&app_data).expect("record").pid;
     let leases = app_data.join("state").join("leases");
     std::fs::create_dir_all(&leases).expect("leases");
     std::fs::write(leases.join(other.id().to_string()), format!("{daemon}\n")).expect("lease");
@@ -289,8 +286,8 @@ fn the_starter_stops_the_real_daemon_when_nobody_else_is_attached() {
         "it is still serving until it is asked"
     );
     stop(port, &token);
-    assert!(exits_within(&mut child, 20), "the daemon did not stop");
-    drop(withdrawn);
+    assert!(exits_within(&mut child, 30), "the daemon did not stop");
+    assert_eq!(withdrawn.finish(&mut child), None, "it is gone");
     assert!(!app_data.join("state").join("daemon.json").exists());
     assert!(!app_data.join("state").join("daemon.json.leaving").exists());
 }

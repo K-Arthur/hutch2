@@ -88,13 +88,56 @@ fn the_starter_withdraws_the_record_before_it_asks_who_else_is_there() {
         withdrawn_file(&dir).exists(),
         "kept while the daemon is stopping"
     );
-    reap(child);
-    drop(withdrawn);
+    let mut child = child;
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(withdrawn.finish(&mut child), None);
     assert!(
         !withdrawn_file(&dir).exists(),
-        "and removed once it is dealt with"
+        "and removed once the daemon is gone"
     );
     assert!(!record_file(&dir).exists());
+}
+
+#[test]
+fn the_record_comes_back_if_the_daemon_did_not_stop() {
+    let dir = folder("did-not-stop");
+    publish(&dir, &serving(41, 4321), Some("tok"));
+    let before = fs::read_to_string(record_file(&dir)).expect("record");
+    let departure = Role::Owner(sleeper()).depart_with(&dir, |_| false);
+    let Departure::Stop {
+        mut child,
+        withdrawn,
+    } = departure
+    else {
+        panic!("nobody else is using it");
+    };
+    // The request failed or timed out and the daemon is still serving: without its
+    // record nobody could find it again.
+    let problem = withdrawn.finish(&mut child).expect("it says what happened");
+    assert!(problem.contains("did not stop"), "{problem}");
+    assert_eq!(
+        fs::read_to_string(record_file(&dir)).expect("record"),
+        before,
+        "the daemon is still reachable"
+    );
+    assert!(!withdrawn_file(&dir).exists());
+    reap(child);
+}
+
+#[test]
+fn a_withdrawn_record_nobody_settled_is_put_back() {
+    let dir = folder("unsettled");
+    publish(&dir, &serving(41, 4321), Some("tok"));
+    let Departure::Stop { child, withdrawn } = Role::Owner(sleeper()).depart_with(&dir, |_| false)
+    else {
+        panic!("nobody else is using it");
+    };
+    // A caller that panics or returns early has not said the daemon is gone.
+    drop(withdrawn);
+    assert!(record_file(&dir).exists());
+    assert!(!withdrawn_file(&dir).exists());
+    reap(child);
 }
 
 #[test]
@@ -120,10 +163,16 @@ fn the_record_comes_back_when_another_client_is_using_the_daemon() {
 fn with_no_record_to_withdraw_the_starter_still_asks() {
     let dir = folder("no-record");
     let departure = Role::Owner(sleeper()).depart_with(&dir, |_| false);
-    let Departure::Stop { child, .. } = departure else {
+    let Departure::Stop {
+        mut child,
+        withdrawn,
+    } = departure
+    else {
         panic!("nobody is using it");
     };
-    reap(child);
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(withdrawn.finish(&mut child), None, "nothing to put back");
     let daemon = sleeper();
     let pid = daemon.id();
     let departure = Role::Owner(daemon).depart_with(&dir, |_| true);
@@ -142,10 +191,12 @@ fn a_record_that_cannot_be_withdrawn_leaves_the_daemon_running() {
     let pid = daemon.id();
     let departure =
         Role::Owner(daemon).depart_with(&dir, |_| panic!("cannot tell, so it must not stop it"));
-    assert!(
-        matches!(departure, Departure::Left(None)),
-        "cannot tell whether anyone attaches"
-    );
+    match departure {
+        Departure::Left(Some(problem)) => {
+            assert!(problem.contains("set aside"), "{problem}");
+        }
+        other => panic!("cannot tell whether anyone attaches, and says so: {other:?}"),
+    }
     assert!(record_file(&dir).exists(), "and the record is where it was");
     assert!(alive(pid));
     kill_pid(pid);

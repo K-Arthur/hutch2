@@ -31,7 +31,8 @@ pub enum Departure {
     /// the caller can report it.
     Left(Option<String>),
     /// This client started the daemon and nobody else is using it: the caller asks
-    /// it to stop, and waits for `child`. Keep `withdrawn` until that is done.
+    /// it to stop, waits for `child`, and then calls `withdrawn.finish(&mut child)`,
+    /// which removes the record only if the daemon is really gone.
     Stop {
         child: Child,
         withdrawn: Withdrawn,
@@ -73,8 +74,13 @@ fn owner_departs(child: Child, app_data: &Path, others: impl FnOnce(u32) -> bool
     // Cannot set the record aside, so cannot be sure that nobody attaches while the
     // daemon stops: leave it. It stops itself once this client and every client with
     // a lease have gone.
-    let Ok(withdrawn) = Withdrawn::set_aside(app_data) else {
-        return Departure::Left(None);
+    let withdrawn = match Withdrawn::set_aside(app_data) {
+        Ok(withdrawn) => withdrawn,
+        Err(error) => {
+            return Departure::Left(Some(format!(
+                "the daemon's record could not be set aside, so it is left running: {error}"
+            )));
+        }
     };
     if others(child.id()) {
         return Departure::Left(withdrawn.put_back().err().map(|error| {
@@ -84,8 +90,10 @@ fn owner_departs(child: Child, app_data: &Path, others: impl FnOnce(u32) -> bool
     Departure::Stop { child, withdrawn }
 }
 
-/// The daemon's record, set aside while its starter decides whether to stop it, and
-/// removed when the daemon has been dealt with (the daemon removes its own).
+/// The daemon's record, set aside while its starter decides whether to stop it.
+/// `finish` removes it once the daemon is gone; in any other case, including a
+/// client that returns early or panics, it is put back, so that a daemon that is
+/// still serving can be found.
 #[derive(Debug)]
 pub struct Withdrawn {
     /// `(where it was, where it is)`; none when there was no record.
@@ -111,13 +119,40 @@ impl Withdrawn {
             None => Ok(()),
         }
     }
+
+    /// The caller has asked the daemon to stop and waited for `child`. If the daemon
+    /// is gone, the record goes with it. If it is still running (the request failed
+    /// or it did not exit in time), the record is put back so that it can be found,
+    /// and what happened is returned for the caller to report.
+    pub fn finish(mut self, child: &mut Child) -> Option<String> {
+        let stopped = matches!(child.try_wait(), Ok(Some(_)));
+        let moved = self.moved.take();
+        if stopped {
+            if let Some((_, away)) = moved {
+                // Nothing to report to: a leftover is a few bytes the next daemon ignores.
+                let _ = fs::remove_file(away);
+            }
+            return None;
+        }
+        let restored = match moved {
+            Some((record, away)) => fs::rename(away, record).err(),
+            None => None,
+        };
+        Some(match restored {
+            None => "the daemon did not stop when asked; it is still running".to_string(),
+            Some(error) => format!(
+                "the daemon did not stop when asked, and its record could not be put back, so other clients will not find it: {error}"
+            ),
+        })
+    }
 }
 
 impl Drop for Withdrawn {
     fn drop(&mut self) {
-        if let Some((_, away)) = &self.moved {
-            // Nothing to report to: a leftover is a few bytes the next daemon ignores.
-            let _ = fs::remove_file(away);
+        if let Some((record, away)) = self.moved.take() {
+            // Not settled: the daemon may still be serving. Nothing to report to if
+            // this fails; the daemon removes its own record when it exits.
+            let _ = fs::rename(away, record);
         }
     }
 }

@@ -92,6 +92,23 @@ fn any_other_exit_is_a_failure_with_what_the_daemon_said() {
 }
 
 #[test]
+fn the_end_of_what_the_daemon_said_is_kept_not_the_start() {
+    let dir = folder("long-output");
+    // Long start-up lines, then the line that says why it stopped.
+    let failed = command(
+        &dir,
+        "i=0; while [ $i -lt 6 ]; do printf 'startup %s %0200d\\n' $i 0 >&2; i=$((i+1)); done; \
+         echo 'Error: cannot bind port 80' >&2; exit 1",
+    );
+    match spawn(failed, &dir, Duration::from_secs(10)) {
+        Err(SpawnError::Failed(message)) => {
+            assert!(message.contains("cannot bind port 80"), "{message}");
+        }
+        other => panic!("expected Failed, got {other:?}"),
+    }
+}
+
+#[test]
 fn a_record_from_an_earlier_daemon_is_not_this_one() {
     let dir = folder("stale-record");
     publish(&dir, &serving(1, 9999), Some("old"));
