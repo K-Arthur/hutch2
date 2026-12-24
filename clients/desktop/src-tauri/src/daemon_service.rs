@@ -10,7 +10,9 @@ use serde_json::Value;
 
 use crate::channel::DaemonClient;
 
+mod exit;
 mod stderr;
+use exit::wait_or_kill;
 use stderr::{drain, read_stderr, with_stderr};
 
 #[derive(Clone, Debug, Default)]
@@ -70,19 +72,13 @@ impl DaemonService {
     }
 
     pub fn shutdown(&mut self) {
+        // One budget for the request and the wait together, so closing the
+        // window never takes the sum of the two.
+        let deadline = Instant::now() + Duration::from_secs(10);
         let _ = self
             .client()
             .post("/v1/daemon/shutdown", None, Duration::from_secs(8));
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < deadline {
-            match self.child.try_wait() {
-                Ok(Some(_)) => return,
-                Ok(None) => thread::sleep(Duration::from_millis(25)),
-                Err(_) => break,
-            }
-        }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        wait_or_kill(&mut self.child, deadline);
     }
 }
 
