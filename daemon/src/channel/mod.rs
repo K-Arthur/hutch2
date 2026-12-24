@@ -392,7 +392,6 @@ fn spawn_account_refresh(state: &Arc<ChannelState>) {
             }
         });
 }
-
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     match mutex.lock() {
         Ok(guard) => guard,

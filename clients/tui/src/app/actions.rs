@@ -31,13 +31,7 @@ impl App {
             return;
         };
         let (bot_id, prompt) = self.resolve_send_target(&trimmed);
-        let persistent = self
-            .bots
-            .iter()
-            .find(|bot| bot.id == bot_id)
-            .or_else(|| self.main_bot.as_ref().filter(|bot| bot.id == bot_id))
-            .and_then(|bot| bot.model.as_ref())
-            .is_some_and(|model| model.persistent);
+        let persistent = self.persistent_for_bot(&bot_id);
         self.failed_send = None;
         self.composer_clear();
         self.composer_expanded = false;
@@ -64,6 +58,15 @@ impl App {
             persistent,
         });
         self.dirty = true;
+    }
+
+    fn persistent_for_bot(&self, bot_id: &str) -> bool {
+        self.bots
+            .iter()
+            .find(|bot| bot.id == bot_id)
+            .or_else(|| self.main_bot.as_ref().filter(|bot| bot.id == bot_id))
+            .and_then(|bot| bot.model.as_ref())
+            .is_some_and(|model| model.persistent)
     }
 
     pub fn dispatch_cancel(&mut self) {
