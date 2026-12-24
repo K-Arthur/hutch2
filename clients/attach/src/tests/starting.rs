@@ -120,6 +120,89 @@ fn a_daemon_that_does_not_use_the_shared_token_is_refused() {
     );
 }
 
+/// Whether the process `pid` is still there.
+fn alive(pid: &str) -> bool {
+    Command::new("kill")
+        .args(["-0", pid])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+#[test]
+fn a_daemon_that_is_refused_is_not_left_running() {
+    let dir = folder("refused");
+    let private = command(
+        &dir,
+        r#"echo $$ > "$1/pid"
+           printf '{"pid":%s,"role":"serve","port":4321,"shareable":false}' $$ > "$1/state/daemon.json"
+           exec sleep 30"#,
+    );
+    assert!(spawn(private, &dir, Duration::from_secs(10)).is_err());
+    let pid = fs::read_to_string(dir.join("pid")).expect("its pid");
+    assert!(
+        !alive(pid.trim()),
+        "it would hold the folder and nobody could attach"
+    );
+}
+
+#[test]
+fn a_start_that_loses_the_folder_leaves_the_running_daemons_log_alone() {
+    let dir = folder("log-held");
+    let log = log_path(&dir);
+    fs::create_dir_all(log.parent().expect("a folder")).expect("logs");
+    fs::write(&log, "output of the daemon that is running\n").expect("its log");
+    let held = command(
+        &dir,
+        "echo 'another daemon is already serving' >&2; exit 75",
+    );
+    let Err(SpawnError::Held(message)) = spawn(held, &dir, Duration::from_secs(10)) else {
+        panic!("expected Held");
+    };
+    assert!(message.contains("already serving"), "{message}");
+    assert!(
+        !message.contains("running"),
+        "the message is about this start, not the other daemon: {message}"
+    );
+    assert_eq!(
+        fs::read_to_string(&log).expect("its log"),
+        "output of the daemon that is running\n",
+        "a daemon that is running still writes to this file"
+    );
+    let names: Vec<_> = fs::read_dir(log.parent().expect("a folder"))
+        .expect("logs")
+        .flatten()
+        .map(|entry| entry.file_name())
+        .collect();
+    assert_eq!(names.len(), 1, "nothing is left behind: {names:?}");
+}
+
+#[test]
+fn a_started_daemon_owns_the_log_from_its_first_line() {
+    let dir = folder("log-owned");
+    let log = log_path(&dir);
+    fs::create_dir_all(log.parent().expect("a folder")).expect("logs");
+    fs::write(&log, "output of an earlier run\n").expect("an earlier log");
+    let mut spawned = spawn(command(&dir, SERVES), &dir, Duration::from_secs(10)).expect("ready");
+    let text = fs::read_to_string(&log).expect("the log");
+    assert!(text.contains("parent="), "{text}");
+    assert!(!text.contains("earlier run"), "{text}");
+    let names = fs::read_dir(log.parent().expect("a folder"))
+        .expect("logs")
+        .count();
+    assert_eq!(names, 1, "only the log");
+    kill(&mut spawned);
+}
+
+#[test]
+fn a_failed_start_leaves_its_output_in_the_log_for_the_person_to_read() {
+    let dir = folder("log-failed");
+    let failed = command(&dir, "echo 'cannot read the config' >&2; exit 1");
+    assert!(spawn(failed, &dir, Duration::from_secs(10)).is_err());
+    let text = fs::read_to_string(log_path(&dir)).expect("the log");
+    assert!(text.contains("cannot read the config"), "{text}");
+}
+
 fn started(dir: &Path) -> Spawned {
     spawn(command(dir, SERVES), dir, Duration::from_secs(10)).expect("a stand-in daemon")
 }

@@ -1,6 +1,7 @@
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -36,17 +37,22 @@ pub fn log_path(app_data: &Path) -> PathBuf {
 /// Start the daemon `command` (a `hutch-daemon serve` the caller has set up) so
 /// that it can outlive this process, and wait until it is serving.
 ///
+/// `command` must be the daemon itself, not a wrapper around it: readiness is the
+/// record the daemon publishes under its own pid, which has to be the child's.
+///
 /// It runs for this process: `HUTCH_PARENT_PID` names it, so the daemon stops when
 /// this process and every client that attached to it have gone. It uses the token
 /// file, so that others can attach. Its output goes to the log, not to pipes this
 /// process would have to keep open, and it gets its own process group so that a
 /// closed terminal does not take it down with this process.
+///
+/// A daemon that is not serving when this returns an error has been stopped.
 pub fn spawn(mut command: Command, app_data: &Path, wait: Duration) -> Result<Spawned, SpawnError> {
-    let log = log_path(app_data);
-    let out = open_log(&log)?;
-    let err = out
-        .try_clone()
-        .map_err(|error| SpawnError::Failed(format!("cannot open {}: {error}", log.display())))?;
+    let (scratch, out) = Scratch::open(app_data)?;
+    let err = match out.try_clone() {
+        Ok(err) => err,
+        Err(error) => return Err(scratch.fail(format!("cannot share the daemon's log: {error}"))),
+    };
     command
         .stdin(Stdio::null())
         .stdout(out)
@@ -54,49 +60,65 @@ pub fn spawn(mut command: Command, app_data: &Path, wait: Duration) -> Result<Sp
         .env_remove("HUTCH_CHANNEL_TOKEN")
         .env("HUTCH_PARENT_PID", std::process::id().to_string());
     detach(&mut command);
-    let mut child = command
-        .spawn()
-        .map_err(|error| SpawnError::Failed(format!("cannot start the daemon: {error}")))?;
+    match command.spawn() {
+        Ok(child) => wait_ready(child, app_data, scratch, wait),
+        Err(error) => Err(scratch.fail(format!("cannot start the daemon: {error}"))),
+    }
+}
+
+fn wait_ready(
+    mut child: Child,
+    app_data: &Path,
+    scratch: Scratch,
+    wait: Duration,
+) -> Result<Spawned, SpawnError> {
     let deadline = Instant::now() + wait;
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => return Err(exited(status, &log)),
+            Ok(Some(status)) => return Err(scratch.exited(status)),
             Ok(None) => {}
             Err(error) => {
                 stop(&mut child);
-                return Err(SpawnError::Failed(format!(
-                    "cannot check the daemon: {error}"
-                )));
+                return Err(scratch.fail(format!("cannot check the daemon: {error}")));
             }
         }
-        if let Some(ready) = ready(app_data, &child) {
-            return ready.map(|(port, token)| Spawned { child, port, token });
+        match ready(app_data, &child) {
+            Some(Ok((port, token))) => return settle(child, scratch, port, token),
+            Some(Err(error)) => {
+                stop(&mut child);
+                return Err(scratch.fail(error));
+            }
+            None => {}
         }
         if Instant::now() >= deadline {
             stop(&mut child);
-            return Err(SpawnError::Failed(format!(
-                "the daemon did not start in time{}",
-                tail_suffix(&log)
-            )));
+            return Err(scratch.fail("the daemon did not start in time".to_string()));
         }
         thread::sleep(POLL);
     }
 }
 
-fn open_log(log: &Path) -> Result<File, SpawnError> {
-    let failed = |error: std::io::Error| {
-        SpawnError::Failed(format!("cannot open {}: {error}", log.display()))
-    };
-    if let Some(folder) = log.parent() {
-        fs::create_dir_all(folder).map_err(failed)?;
+/// The daemon is serving and owns the folder, so its output is the log now.
+fn settle(
+    mut child: Child,
+    scratch: Scratch,
+    port: u16,
+    token: String,
+) -> Result<Spawned, SpawnError> {
+    match scratch.keep() {
+        Ok(()) => Ok(Spawned { child, port, token }),
+        Err(error) => {
+            stop(&mut child);
+            Err(SpawnError::Failed(format!(
+                "cannot put the daemon's log in place: {error}"
+            )))
+        }
     }
-    // Truncated each time: what is in it is about this daemon.
-    File::create(log).map_err(failed)
 }
 
 /// `Some` once the child has published that it is serving, or published something
 /// that means it cannot be used.
-fn ready(app_data: &Path, child: &Child) -> Option<Result<(u16, String), SpawnError>> {
+fn ready(app_data: &Path, child: &Child) -> Option<Result<(u16, String), String>> {
     let record = read_record(app_data)?;
     // A record from an earlier daemon names another pid.
     if record.pid != child.id() || record.role != "serve" {
@@ -104,27 +126,16 @@ fn ready(app_data: &Path, child: &Child) -> Option<Result<(u16, String), SpawnEr
     }
     let port = record.port?;
     if !record.shareable {
-        return Some(Err(SpawnError::Failed(
+        return Some(Err(
             "the daemon is not using the shared token file, so nothing else could attach to it \
              (is --token set?)"
                 .to_string(),
-        )));
+        ));
     }
     Some(match read_token(app_data) {
         Some(token) => Ok((port, token)),
-        None => Err(SpawnError::Failed(
-            "the daemon is serving but its token file is empty".to_string(),
-        )),
+        None => Err("the daemon is serving but its token file is empty".to_string()),
     })
-}
-
-fn exited(status: ExitStatus, log: &Path) -> SpawnError {
-    let message = format!("the daemon exited ({status}){}", tail_suffix(log));
-    if status.code() == Some(HELD) {
-        SpawnError::Held(tail(log).unwrap_or(message))
-    } else {
-        SpawnError::Failed(message)
-    }
 }
 
 fn stop(child: &mut Child) {
@@ -132,34 +143,94 @@ fn stop(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// ": <the last lines>" when the log has any.
-fn tail_suffix(log: &Path) -> String {
-    tail(log)
-        .map(|text| format!(": {text}"))
-        .unwrap_or_default()
+/// Where a daemon being started writes until it is known to own the folder.
+///
+/// It is not the log itself. A start that loses the folder to a daemon that is
+/// already running must not truncate that daemon's log (its next write would land
+/// past the end and leave a hole) or put its own refusal in it, and a retry loop
+/// makes a start every 200 ms.
+struct Scratch {
+    path: PathBuf,
+    log: PathBuf,
 }
 
-/// The last few lines of the daemon's log, on one line.
-fn tail(log: &Path) -> Option<String> {
-    // Bytes, not text: one byte that is not UTF-8 must not discard the message.
-    let bytes = fs::read(log).ok()?;
-    let text = String::from_utf8_lossy(&bytes);
-    let lines: Vec<&str> = text
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .collect();
-    let joined: String = lines
-        .iter()
-        .rev()
-        .take(8)
-        .rev()
-        .copied()
-        .collect::<Vec<_>>()
-        .join("; ")
-        .chars()
-        .take(1000)
-        .collect();
-    (!joined.is_empty()).then_some(joined)
+impl Scratch {
+    fn open(app_data: &Path) -> Result<(Self, File), SpawnError> {
+        static STARTS: AtomicU32 = AtomicU32::new(0);
+        let log = log_path(app_data);
+        let name = format!(
+            "daemon.log.{}-{}.starting",
+            std::process::id(),
+            STARTS.fetch_add(1, Ordering::Relaxed)
+        );
+        let path = log.with_file_name(name);
+        let failed = |error: std::io::Error| {
+            SpawnError::Failed(format!("cannot open {}: {error}", path.display()))
+        };
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder).map_err(failed)?;
+        }
+        let file = File::create(&path).map_err(failed)?;
+        Ok((Self { path, log }, file))
+    }
+
+    /// The daemon owns the folder: what it wrote is the log, replacing the last run's.
+    /// A rename, so a daemon that is still writing keeps writing to the same file.
+    fn keep(self) -> std::io::Result<()> {
+        fs::rename(&self.path, &self.log)
+    }
+
+    /// The daemon did not start. What it wrote stays in the log for the person to
+    /// read, and the last lines are in the message.
+    fn fail(self, message: String) -> SpawnError {
+        let suffix = self
+            .tail()
+            .map(|text| format!(": {text}"))
+            .unwrap_or_default();
+        match fs::rename(&self.path, &self.log) {
+            Ok(()) => SpawnError::Failed(format!("{message}{suffix}")),
+            Err(error) => SpawnError::Failed(format!(
+                "{message}{suffix} (its output could not be kept in {}: {error})",
+                self.log.display()
+            )),
+        }
+    }
+
+    fn exited(self, status: ExitStatus) -> SpawnError {
+        let message = format!("the daemon exited ({status})");
+        if status.code() != Some(HELD) {
+            return self.fail(message);
+        }
+        // Another command holds the folder. This start was refused and says so; the
+        // log belongs to whoever holds it.
+        let held = self.tail().unwrap_or(message);
+        // Nothing to report to: a leftover scratch file is a few lines.
+        let _ = fs::remove_file(&self.path);
+        SpawnError::Held(held)
+    }
+
+    /// The last few lines of what the daemon wrote, on one line.
+    fn tail(&self) -> Option<String> {
+        // Bytes, not text: one byte that is not UTF-8 must not discard the message.
+        let bytes = fs::read(&self.path).ok()?;
+        let text = String::from_utf8_lossy(&bytes);
+        let lines: Vec<&str> = text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .collect();
+        let joined: String = lines
+            .iter()
+            .rev()
+            .take(8)
+            .rev()
+            .copied()
+            .collect::<Vec<_>>()
+            .join("; ")
+            .chars()
+            .take(1000)
+            .collect();
+        (!joined.is_empty()).then_some(joined)
+    }
 }
 
 #[cfg(unix)]

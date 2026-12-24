@@ -118,18 +118,56 @@ fn a_lease_names_the_daemon_is_written_whole_and_goes_when_dropped() {
 #[test]
 fn only_leases_of_other_processes_count_as_others() {
     let dir = folder("others");
-    assert!(!others_attached(&dir), "no folder");
+    assert!(!others_attached(&dir, 1), "no folder");
     let _mine = Lease::take(&dir, 1).expect("take");
-    assert!(!others_attached(&dir), "only this process");
+    assert!(!others_attached(&dir, 1), "only this process");
     let leases = dir.join("state").join("leases");
     fs::write(leases.join("notes"), "x").expect("a file that is not a lease");
     fs::write(leases.join(".9.tmp"), "1").expect("a temporary file");
     assert!(
-        !others_attached(&dir),
+        !others_attached(&dir, 1),
         "names that are not pids are not leases"
     );
     fs::write(leases.join((std::process::id() + 1).to_string()), "1").expect("another client");
-    assert!(others_attached(&dir));
+    assert!(others_attached(&dir, 1));
+}
+
+#[test]
+fn a_lease_that_names_another_daemon_or_none_is_not_another_client_of_this_one() {
+    let dir = folder("other-daemon");
+    let leases = dir.join("state").join("leases");
+    fs::create_dir_all(&leases).expect("leases");
+    let other = (std::process::id() + 1).to_string();
+    fs::write(leases.join(&other), "2\n").expect("a lease for a daemon that is gone");
+    assert!(!others_attached(&dir, 1), "it names daemon 2");
+    fs::write(leases.join(&other), "").expect("an empty lease");
+    assert!(!others_attached(&dir, 1), "it names none");
+    fs::write(leases.join(&other), "1\n").expect("a lease for this daemon");
+    assert!(others_attached(&dir, 1));
+}
+
+#[test]
+fn a_second_lease_in_one_process_is_refused_until_the_first_is_dropped() {
+    let dir = folder("two-leases");
+    let first = Lease::take(&dir, 1).expect("take");
+    let second = Lease::take(&dir, 2);
+    assert!(
+        second.is_err(),
+        "its file would be the first one's, and dropping either removes it"
+    );
+    let file = dir
+        .join("state")
+        .join("leases")
+        .join(std::process::id().to_string());
+    assert_eq!(
+        fs::read_to_string(&file).expect("lease").trim(),
+        "1",
+        "the first is untouched"
+    );
+    drop(first);
+    let again = Lease::take(&dir, 2).expect("free again once dropped");
+    assert_eq!(fs::read_to_string(&file).expect("lease").trim(), "2");
+    drop(again);
 }
 
 #[test]
@@ -138,7 +176,7 @@ fn a_lease_folder_that_cannot_be_read_counts_as_someone_there() {
     // A file where the folder should be.
     fs::write(dir.join("state").join("leases"), "x").expect("a file in its place");
     assert!(
-        others_attached(&dir),
+        others_attached(&dir, 1),
         "do not take a daemon down on a guess"
     );
 }
