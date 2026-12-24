@@ -90,7 +90,9 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   would be read in the wrong namespace. A daemon started with no
   `HUTCH_PARENT_PID` is run by a person and ignores leases. It is a folder and
   not a route so that the client API contract is unchanged and no token is
-  needed; the file holds nothing secret.
+  needed; the file holds nothing secret. The client side of this (find a daemon,
+  attach with a lease, or start one that can outlive the client) is the
+  `hutch-attach` crate in `clients/attach`, shared by the TUI and the desktop app.
 - **Exit status 75:** `serve` exits with 75 (`EX_TEMPFAIL`, "try again") when it
   was refused because another command holds the data folder. That is not always
   a daemon you can attach to: the holder may be `update` or `probe`, or a daemon

@@ -1,0 +1,65 @@
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use crate::record::state_dir;
+
+fn leases_dir(app_data: &Path) -> PathBuf {
+    state_dir(app_data).join("leases")
+}
+
+/// This process's claim on a daemon it did not start. While it exists the daemon
+/// keeps running, even after the client that started it has gone. Dropping it
+/// releases the claim.
+///
+/// One lease per process: take a new one only after dropping the old, or the old
+/// one's drop removes the new file.
+#[derive(Debug)]
+pub struct Lease {
+    path: PathBuf,
+}
+
+impl Lease {
+    /// Say that this process is using the daemon `daemon`. The file is written
+    /// whole and then renamed, because the daemon reads an empty file as no lease.
+    pub fn take(app_data: &Path, daemon: u32) -> io::Result<Self> {
+        let folder = leases_dir(app_data);
+        fs::create_dir_all(&folder)?;
+        let me = std::process::id();
+        let temporary = folder.join(format!(".{me}.tmp"));
+        fs::write(&temporary, format!("{daemon}\n"))?;
+        let path = folder.join(me.to_string());
+        fs::rename(&temporary, &path)?;
+        Ok(Self { path })
+    }
+}
+
+impl Drop for Lease {
+    fn drop(&mut self) {
+        // Nothing to report to: a file that stays behind is removed by the daemon
+        // once this process is gone.
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Whether any other process has a lease. A client that started the daemon asks
+/// this on its way out: with someone else using it, it leaves the daemon running
+/// and lets it stop itself when the last of them goes. A lease left by a client
+/// that crashed counts here too, and the daemon removes it and stops within a
+/// second or two, so the worst case is a short delay.
+pub fn others_attached(app_data: &Path) -> bool {
+    let me = std::process::id();
+    let entries = match fs::read_dir(leases_dir(app_data)) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return false,
+        // Cannot tell, so do not take a daemon down under someone who may be using it.
+        Err(_) => return true,
+    };
+    entries.flatten().any(|entry| {
+        entry
+            .file_name()
+            .to_str()
+            .and_then(|name| name.parse::<u32>().ok())
+            .is_some_and(|pid| pid != me)
+    })
+}
