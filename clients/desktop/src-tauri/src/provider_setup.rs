@@ -15,17 +15,34 @@ const TIMEOUT: Duration = Duration::from_secs(120);
 pub fn summary(app_data: &Path) -> Value {
     let engine = setup::selected_engine(app_data);
     let marker = setup::load_marker(app_data);
-    let reference = engine
+    let provider_id = engine
         .as_ref()
         .and_then(|engine| engine.get("provider"))
+        .and_then(Value::as_str);
+    let record = provider_id.and_then(|id| {
+        setup::read_json(&setup::providers_dir(app_data).join(format!("{id}.json")))
+    });
+    let auth_method = record
+        .as_ref()
+        .and_then(|record| record.pointer("/provider/auth/method"))
+        .and_then(Value::as_str);
+    let reference = record
+        .as_ref()
+        .and_then(|record| record.pointer("/provider/auth/credential_ref"))
         .and_then(Value::as_str)
-        .map(keychain::reference);
-    let key_present = reference.as_deref().map(keychain::exists).unwrap_or(false);
+        .map(str::to_string)
+        .or_else(|| provider_id.map(keychain::reference));
     let local = engine
         .as_ref()
         .and_then(|engine| engine.get("kind"))
         .and_then(Value::as_str)
-        .is_some_and(|kind| matches!(kind, "ollama" | "lmstudio" | "local"));
+        .is_some_and(|kind| matches!(kind, "ollama" | "lmstudio" | "local"))
+        || auth_method == Some("none");
+    let key_present = if local || auth_method == Some("none") {
+        false
+    } else {
+        reference.as_deref().is_some_and(credential_present)
+    };
     let test_run = setup::marker_string(&marker, "test_run_id");
     let connected = engine.is_some() && (key_present || local) && test_run.is_some();
     json!({
@@ -38,6 +55,13 @@ pub fn summary(app_data: &Path) -> Value {
         "key_present": key_present,
         "test_run_id": test_run,
     })
+}
+
+fn credential_present(reference: &str) -> bool {
+    if let Some(name) = reference.strip_prefix("env:") {
+        return std::env::var(name).is_ok_and(|value| !value.is_empty());
+    }
+    keychain::exists(reference)
 }
 
 /// Connect a hosted provider key through the live daemon setup route. The key
@@ -163,14 +187,5 @@ pub(crate) fn redact(text: &str, secret: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn redacts_a_secret_in_a_provider_error() {
-        assert_eq!(
-            redact("bad key sk-test-123", "sk-test-123"),
-            "bad key [redacted]"
-        );
-    }
-}
+#[path = "provider_setup_tests.rs"]
+mod tests;

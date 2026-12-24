@@ -4,6 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
+const POLICY_CONFIG_VERSION: &str = "1.1.0";
 const ONBOARDING_FILE: &str = "desktop/onboarding.json";
 const POLICY_FILE: &str = "policy/policy.json";
 const ROUTER_FILE: &str = "router.json";
@@ -152,7 +153,7 @@ pub fn write_workspace_policy(app_data: &Path, workspace: &Path) -> Result<Value
     let path = policy_path(app_data);
     let mut document = read_policy_document(&path);
     if let Some(map) = document.as_object_mut() {
-        map.insert("policy_version".to_string(), json!("1.1.0"));
+        map.insert("policy_version".to_string(), json!(POLICY_CONFIG_VERSION));
         map.insert("workspace".to_string(), json!(canonical.to_string_lossy()));
         map.entry("park_ttl_seconds").or_insert(json!(300));
         map.entry("barred_classes").or_insert(json!(["sign"]));
@@ -168,7 +169,7 @@ pub fn write_workspace_policy(app_data: &Path, workspace: &Path) -> Result<Value
         "workspace": canonical.to_string_lossy(),
         "policy_path": path.to_string_lossy(),
         "auto_allow": false,
-        "policy_version": "1.1.0",
+        "policy_version": POLICY_CONFIG_VERSION,
     }))
 }
 

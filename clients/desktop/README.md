@@ -32,9 +32,13 @@ the desktop and daemon share the 0600 secret file under
 `<app-data>/secrets/credentials.json`.
 
 The shell starts `hutch-daemon serve --port 0` and attaches over loopback HTTP
-with the bearer token; setting `HUTCH_DAEMON_URL` attaches to an already running
-service, using `HUTCH_CHANNEL_TOKEN` or `<app-data>/state/channel-token` when no
-token env var is set:
+with the bearer token; the spawned daemon starts the installed pinned engine
+before it reports listening, so a complete profile reaches a running engine on
+cold launch. The desktop bundle declares `icons/icon.png` and enables the GTK
+app id (`com.hutch.desktop`) so Wayland compositors associate the window with
+Hutch's desktop entry and icon. Setting `HUTCH_DAEMON_URL` attaches to an
+already running service, using `HUTCH_CHANNEL_TOKEN` or
+`<app-data>/state/channel-token` when no token env var is set:
 
 ```sh
 HUTCH_DAEMON_URL=http://127.0.0.1:8787 \

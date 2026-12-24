@@ -10,6 +10,9 @@ use serde_json::Value;
 
 use crate::channel::DaemonClient;
 
+mod stderr;
+use stderr::{read_stderr, with_stderr};
+
 #[derive(Clone, Debug, Default)]
 pub struct LaunchOptions {
     pub source: Option<PathBuf>,
@@ -44,9 +47,21 @@ impl DaemonService {
             Ok(port) => port,
             Err(error) => {
                 let _ = child.kill();
-                return Err(error);
+                let _ = child.wait();
+                let detail = read_stderr(&mut child);
+                return Err(with_stderr(error, &detail));
             }
         };
+        let stderr = child.stderr.take();
+        if let Some(stderr) = stderr {
+            thread::spawn(move || {
+                let mut reader = BufReader::new(stderr);
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap_or(0) > 0 {
+                    line.clear();
+                }
+            });
+        }
         Ok(Self { child, port, token })
     }
 
@@ -64,8 +79,8 @@ impl DaemonService {
     pub fn shutdown(&mut self) {
         let _ = self
             .client()
-            .post("/v1/daemon/shutdown", None, Duration::from_secs(3));
-        let deadline = Instant::now() + Duration::from_secs(2);
+            .post("/v1/daemon/shutdown", None, Duration::from_secs(8));
+        let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline {
             match self.child.try_wait() {
                 Ok(Some(_)) => return,
@@ -92,9 +107,10 @@ fn spawn(
         .arg("--port")
         .arg("0")
         .env("HUTCH_CHANNEL_TOKEN", token)
+        .env("HUTCH_PARENT_PID", std::process::id().to_string())
         .env("HUTCH_APP_DATA", app_data)
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
+        .stderr(Stdio::piped());
     if let Some(source) = options.source.as_deref() {
         command.arg("--source").arg(source);
     }
