@@ -54,10 +54,16 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   uses the token file, so another client that can read the file can attach.
   The lock needs a local file system: on one without file locking the daemon
   refuses to start rather than run unprotected. Only `serve`, `probe` and
-  `update` take it; the other subcommands (`install`, `memory`, `handoff`, and
-  so on) do not, so do not run `install` while a daemon is serving the folder.
-  A daemon killed with `kill -9` leaves no stale lock, but an engine process it
-  was supervising is not adopted or stopped by the next daemon.
+  `update` take it (`update` also refuses if `supervisor.json` names a live
+  process, which catches a daemon from a build that predates the lock). These do
+  not: `install`, and the subcommands that open the transcript (`handoff`,
+  `mcp`, `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`,
+  `websearch`, and the readers `runs`, `run`, `rollups`). The store re-reads the
+  end of the transcript before each append, but two processes writing at once
+  has not been tested, so do not run the writing ones while a daemon serves the
+  folder, and never run `install` then. A daemon killed with `kill -9` leaves no
+  stale lock, but an engine process it was supervising is not adopted or
+  stopped by the next daemon.
 - **Channel and token:** loopback HTTP only at `127.0.0.1:<port>` (no Unix
   socket, no TLS, no WebSocket; live runs use SSE at `/v1/runs/{id}/events`).
   Every `/v1/*` route requires `Authorization: Bearer <token>`; `GET /healthz`

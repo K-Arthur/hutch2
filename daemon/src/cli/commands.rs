@@ -30,6 +30,13 @@ pub fn update(args: &[String]) -> Result<(), String> {
     let pin = options.pin()?;
     let app_data = options.app_data()?;
     let _instance = hutch_daemon::instance::claim(&app_data, hutch_daemon::instance::Role::Update)?;
+    // A daemon from a build that predates the lock holds no lock but did record
+    // its pid, and its engine must not be replaced underneath it.
+    if let Some(pid) = live_daemon_pid(&app_data) {
+        return Err(format!(
+            "a supervised daemon is already running as pid {pid}; update through its supervisor"
+        ));
+    }
     let mut config = SupervisorConfig::new(app_data);
     config.pin = pin.clone();
     let mut supervisor = Supervisor::new(config).map_err(|error| error.to_string())?;
@@ -107,6 +114,13 @@ fn state_log_path(app_data: &Path) -> Option<PathBuf> {
     let value = json::parse(&text).ok()?;
     let path = value.get("log_path").and_then(Json::as_str)?;
     Some(PathBuf::from(path))
+}
+
+fn live_daemon_pid(app_data: &Path) -> Option<u32> {
+    let text = std::fs::read_to_string(paths::state_path(app_data)).ok()?;
+    let value = json::parse(&text).ok()?;
+    let pid = value.get("pid").and_then(Json::as_u32)?;
+    if pid_alive(pid) { Some(pid) } else { None }
 }
 
 #[cfg(target_os = "linux")]

@@ -297,8 +297,13 @@ Things worth knowing:
   it is only a hint and the lock decides.
 - `hutch-daemon probe` and `hutch-daemon update` take the same lock, so they
   refuse while a daemon holds the folder (and a daemon refuses while one of
-  them runs). The other subcommands, such as `install`, do not take it: do not
-  run `install` while a daemon is serving the folder.
+  them runs); `update` also refuses if `supervisor.json` names a live process,
+  which catches a daemon from before the lock existed. These commands do not
+  take it: `install`, and the ones that open the transcript (`handoff`, `mcp`,
+  `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`, `websearch`,
+  and the readers `runs`, `run`, `rollups`). Two processes writing at once has
+  not been tested, so do not run the writing ones, or ever `install`, while a
+  daemon is serving the folder.
 - If a daemon is killed with `kill -9`, the engine it was supervising can keep
   running; the next daemon does not adopt or stop it. Check for a stray engine
   process before starting again.

@@ -236,10 +236,17 @@ fn advice(app_data: &Path, info: Option<&Info>, wanted: Role) -> String {
             shareable: true,
             ..
         }) if wanted == Role::Serve => format!(
-            "Connect to it instead: HUTCH_DAEMON_URL=http://127.0.0.1:{port} with the token in {}. \
-             Or stop it first, or use another --app-data.",
+            "Connect to it instead: HUTCH_DAEMON_URL=http://127.0.0.1:{port} \
+             HUTCH_CHANNEL_TOKEN=\"$(cat {})\". Or stop it first, or use another --app-data.",
             paths::state_dir(app_data).join("channel-token").display()
         ),
+        Some(Info {
+            role: Role::Serve,
+            port: None,
+            ..
+        }) => "Try again in a few seconds: once it is listening this message says whether you \
+               can connect to it."
+            .to_string(),
         Some(Info {
             role: Role::Probe | Role::Update,
             ..

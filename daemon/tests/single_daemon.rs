@@ -212,3 +212,23 @@ fn a_stopped_daemon_releases_the_folder_and_other_folders_are_never_blocked() {
     stop(&mut again, again_port, TOKEN);
     stop(&mut b, b_port, TOKEN);
 }
+
+#[test]
+fn update_still_refuses_when_the_supervisor_state_names_a_live_process() {
+    // A daemon from a build that predates the lock holds no lock, but it did
+    // record its pid, and update must not replace its engine underneath it.
+    let dir = TestDir::new("single-daemon-update");
+    let state = dir.app_data().join("state");
+    std::fs::create_dir_all(&state).expect("state dir");
+    let record = format!("{{\"pid\":{}}}", std::process::id());
+    std::fs::write(state.join("supervisor.json"), record).expect("supervisor.json");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_hutch-daemon"))
+        .args(["update", "--source", "/nonexistent/engine", "--app-data"])
+        .arg(dir.app_data())
+        .output()
+        .expect("run update");
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "update ran: {message}");
+    assert!(message.contains("already running as pid"), "{message}");
+}

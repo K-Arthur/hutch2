@@ -157,7 +157,10 @@ fn the_refusal_offers_attaching_only_to_a_daemon_that_can_be_shared() {
         text.contains("HUTCH_DAEMON_URL=http://127.0.0.1:8787"),
         "{text}"
     );
-    assert!(text.contains("channel-token"), "{text}");
+    assert!(
+        text.contains("HUTCH_CHANNEL_TOKEN=\"$(cat ") && text.contains("channel-token"),
+        "the apps read the token from HUTCH_CHANNEL_TOKEN, so say so: {text}"
+    );
 
     let text = occupied_message(&dir, Some(&serving(8787, false)), Role::Serve);
     assert!(text.contains("cannot be shared"), "{text}");
@@ -199,4 +202,23 @@ fn a_holder_that_is_only_probing_is_not_described_as_starting() {
     assert!(text.contains("`hutch-daemon probe` (pid 11)"), "{text}");
     assert!(!text.contains("still starting"), "{text}");
     assert!(text.contains("Wait for it to finish"), "{text}");
+}
+
+#[test]
+fn a_daemon_that_is_still_starting_is_not_called_unshareable() {
+    let dir = folder("starting");
+    // Between taking the lock and listening, a daemon has no port and has not said
+    // whether its token is the shared one.
+    let starting = Info {
+        pid: 12,
+        role: Role::Serve,
+        port: None,
+        shareable: false,
+    };
+    for wanted in [Role::Serve, Role::Update] {
+        let text = occupied_message(&dir, Some(&starting), wanted);
+        assert!(text.contains("still starting"), "{text}");
+        assert!(text.contains("Try again in a few seconds"), "{text}");
+        assert!(!text.contains("cannot be shared"), "{text}");
+    }
 }
