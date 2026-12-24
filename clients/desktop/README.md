@@ -264,15 +264,20 @@ python3 clients/desktop/tools/measure_shell_assets.py
 need: `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`, `icon.ico`, plus
 `icon.png`, which the window uses. They are made from one picture,
 `src-tauri/icons/icon-source.svg` (the visor mark on the primary-colour tile).
-`python3 clients/desktop/tools/check_icons.py` checks the list and the files
-(sizes, RGBA, an `.ico` with a 256 image), it runs in `check.sh` and in
-`cargo test --workspace`. To remake the set after changing the picture, from
-`clients/desktop/src-tauri`:
+`icons/icon.png` comes first in the list on purpose: Tauri embeds the first `.png`
+as the window icon.
+`python3 clients/desktop/tools/check_icons.py` checks the list, its order and the
+files (sizes, RGBA, an `.ico` with a 256 image); it runs in `check.sh` and in
+`cargo test --workspace`. To remake the set after changing the picture you need an
+SVG-to-PNG tool (`rsvg-convert` here) and the Tauri CLI; neither is a project
+dependency. From `clients/desktop/src-tauri`:
 
-```sh
-rsvg-convert -w 1024 -h 1024 icons/icon-source.svg -o /tmp/icon-source.png
-cargo tauri icon /tmp/icon-source.png -o /tmp/icons
-cp /tmp/icons/{32x32.png,128x128.png,128x128@2x.png,icon.icns,icon.ico,icon.png} icons/
+```bash
+work="$(mktemp -d)"
+rsvg-convert -w 1024 -h 1024 icons/icon-source.svg -o "$work/icon-source.png"
+cargo tauri icon "$work/icon-source.png" -o "$work/icons"
+cp "$work"/icons/{32x32.png,128x128.png,128x128@2x.png,icon.icns,icon.ico,icon.png} icons/
+rm -rf "$work"
 python3 ../tools/check_icons.py
 ```
 

@@ -8,12 +8,14 @@ the list and the files, with the standard library only, and fails with every
 problem it finds:
 
 - the list names the five files the bundlers need (32x32, 128x128, 128x128@2x,
-  icon.icns, icon.ico), and `icons/icon.png`, which the window uses;
+  icon.icns, icon.ico), and `icons/icon.png`, which the window uses. Tauri embeds
+  the *first* `.png` in the list as the window icon, so `icons/icon.png` must come
+  before the small ones, or the window gets a 32 pixel icon;
 - each file exists, and is what its name says: PNGs are RGBA at the size in the
   name (256 for @2x, 512 for icon.png), the .ico holds a 256x256 image, the .icns
   starts with its magic and says how long it is;
-- the SVG the set was made from sits next to it, so it can be remade
-  (`cargo tauri icon icons/icon-source.png`, see the desktop README).
+- the SVG the set was made from sits next to it, so it can be remade (the
+  desktop README says how).
 """
 
 from __future__ import annotations
@@ -37,11 +39,13 @@ RGBA = 6
 
 def png_problems(path: Path, size: int) -> list[str]:
     data = path.read_bytes()
-    if data[:8] != PNG_MAGIC or data[12:16] != b"IHDR":
+    if len(data) < 26 or data[:8] != PNG_MAGIC or data[12:16] != b"IHDR":
         return [f"{path.name}: not a PNG"]
     width, height = struct.unpack(">II", data[16:24])
-    color = data[25]
+    depth, color = data[24], data[25]
     problems = []
+    if depth != 8:
+        problems.append(f"{path.name}: must be 8 bits per channel, is {depth}")
     if (width, height) != (size, size):
         problems.append(f"{path.name}: is {width}x{height}, must be {size}x{size}")
     if color != RGBA:
@@ -75,6 +79,12 @@ def main() -> int:
     config = json.loads((TAURI / "tauri.conf.json").read_text())
     listed = config.get("bundle", {}).get("icon", [])
     problems = [f"tauri.conf.json bundle.icon does not list {name}" for name in REQUIRED if name not in listed]
+    first_png = next((name for name in listed if name.endswith(".png")), None)
+    if first_png != "icons/icon.png":
+        problems.append(
+            f"the first .png in bundle.icon is {first_png}, and Tauri uses it as the window "
+            "icon: put icons/icon.png first"
+        )
     for name in listed:
         if not (TAURI / name).is_file():
             problems.append(f"bundle.icon names {name}, which does not exist")
