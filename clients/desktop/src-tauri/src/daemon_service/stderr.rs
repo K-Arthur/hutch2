@@ -6,9 +6,11 @@ pub(super) fn read_stderr(child: &mut Child) -> String {
     let Some(stderr) = child.stderr.take() else {
         return String::new();
     };
-    let mut text = String::new();
-    let mut reader = BufReader::new(stderr);
-    let _ = reader.read_to_string(&mut text);
+    // Bytes, not text: one byte that is not UTF-8 must not discard the whole
+    // message.
+    let mut bytes = Vec::new();
+    let _ = BufReader::new(stderr).read_to_end(&mut bytes);
+    let text = String::from_utf8_lossy(&bytes);
     let lines: Vec<&str> = text
         .lines()
         .filter(|line| !line.trim().is_empty())
@@ -124,6 +126,22 @@ mod tests {
         assert!(
             status.success(),
             "the child was killed writing to stderr: {status:?}"
+        );
+    }
+
+    #[test]
+    fn a_start_failure_message_survives_invalid_utf8_before_it() {
+        let mut child = Command::new("sh")
+            .arg("-c")
+            .arg("printf 'bad\\377byte\\nengine start failed: no such file\\n' >&2; exit 1")
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("sh");
+        let detail = read_stderr(&mut child);
+        child.wait().expect("wait");
+        assert!(
+            detail.contains("engine start failed: no such file"),
+            "{detail:?}"
         );
     }
 }

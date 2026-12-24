@@ -268,11 +268,14 @@ pub const FILES: &[KeyEntry] = &[
     entry("esc", "back"),
 ];
 
+/// The heading of the section of keys that work on every screen.
+pub const GLOBAL_TITLE: &str = "Keyboard";
+
 pub fn sections_for(screen: Screen, focus: Focus, has_handoff: bool) -> Vec<KeySection> {
     let composing = matches!(screen, Screen::Chat | Screen::Start) && focus == Focus::Composer;
     let global = if composing { GLOBAL } else { GLOBAL_QUESTION };
     let mut sections = vec![KeySection {
-        title: "Keyboard",
+        title: GLOBAL_TITLE,
         entries: global,
     }];
     push_screen_sections(&mut sections, screen, has_handoff, composing);

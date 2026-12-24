@@ -95,6 +95,20 @@ impl App {
                 }
                 self.notice = None;
             }
+            Err(problem) if problem.code == "already_running" => {
+                // The daemon refuses a start while its supervisor is ready,
+                // starting or restarting, and an engine that crashed is
+                // reported as `crashed` while it is being restarted. Which of
+                // those it is, only the refreshed status says.
+                if let Some(tx) = &self.worker_tx {
+                    let _ = tx.send(crate::events::WorkerCommand::RefreshStatus);
+                    self.set_notice(
+                        "the engine is already running or restarting; checking its state",
+                    );
+                } else {
+                    self.set_notice("the engine is already running or restarting");
+                }
+            }
             Err(problem) => self.set_notice(format!("start failed: {}", problem.text())),
         }
     }

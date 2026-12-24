@@ -3,7 +3,6 @@ use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
@@ -12,8 +11,16 @@ use crate::api;
 use crate::channel::DaemonClient;
 use crate::model::Problem;
 
+/// How long quitting may wait for the daemon, request and exit together.
+const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
+/// The least the daemon gets to exit once it has answered the request. The
+/// longest a quit can take is therefore the request timeout plus this, which
+/// the line below keeps at 11 seconds or less.
+const EXIT_FLOOR: Duration = Duration::from_secs(3);
+const _: () = assert!(api::SHUTDOWN_REQUEST_TIMEOUT.as_secs() + EXIT_FLOOR.as_secs() <= 11);
+
 mod launch;
-use launch::{drain, read_listening_port, read_stderr};
+use launch::{drain, read_listening_port, read_stderr, wait_or_kill};
 
 fn configure_command(command: &mut Command, app_data: &Path) {
     if let Some(config) = launch_config(app_data) {
@@ -133,17 +140,11 @@ impl ServiceHandle {
         let Some(mut child) = self.child.take() else {
             return;
         };
+        // One budget for the request and the wait together (not the sum of two
+        // separate waits), with a floor so a late answer still leaves time to exit.
+        let deadline = Instant::now() + SHUTDOWN_BUDGET;
         let _ = api::shutdown_daemon(client);
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < deadline {
-            match child.try_wait() {
-                Ok(Some(_)) => return,
-                Ok(None) => thread::sleep(Duration::from_millis(25)),
-                Err(_) => break,
-            }
-        }
-        let _ = child.kill();
-        let _ = child.wait();
+        wait_or_kill(&mut child, deadline, EXIT_FLOOR);
     }
 }
 

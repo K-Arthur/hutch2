@@ -1,6 +1,6 @@
 use crate::app::App;
 use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span};
-use crate::keys::{KeySection, sections_for};
+use crate::keys::{GLOBAL_TITLE, KeySection, sections_for};
 use crate::keys_extra::{HELP_LEFT_GRID, HELP_RIGHT_GRID};
 use crate::theme::Role;
 use crate::ui::components::{PanelStyle, centered_x, draw_panel, fit_line};
@@ -8,8 +8,18 @@ use crate::ui::components::{PanelStyle, centered_x, draw_panel, fit_line};
 pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     let box_w = width.saturating_sub(4).clamp(30, 86);
     let inner_w = box_w.saturating_sub(4);
-    let sections = sections_for(app.screen, app.focus, app.current_chat_handoff().is_some());
+    let mut sections = sections_for(app.screen, app.focus, app.current_chat_handoff().is_some());
     let show_grid = inner_w >= 64 && height >= 36;
+    if !show_grid {
+        // The compact page is already titled "Keyboard"; its section of keys
+        // that work on every screen must not repeat that as a heading.
+        if let Some(global) = sections
+            .iter_mut()
+            .find(|section| section.title == GLOBAL_TITLE)
+        {
+            global.title = "Anywhere";
+        }
+    }
     let mut lines = if show_grid {
         top_grid_lines(inner_w)
     } else {

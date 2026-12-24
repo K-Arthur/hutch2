@@ -43,7 +43,10 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   is unauthenticated. Token resolution order: `--token`, `HUTCH_CHANNEL_TOKEN`,
   then `<app-data>/state/channel-token` (minted 0600 if missing; concurrent
   first mints share the first token). Daemons spawned by a client watch
-  `HUTCH_PARENT_PID` and stop their supervisor if the client vanishes.
+  `HUTCH_PARENT_PID` and stop their supervisor if the client vanishes. The
+  variable must name the spawning process as seen in the daemon's own PID
+  namespace; a launcher that starts the daemon in a container or other
+  namespace should leave it unset.
 - **Config migration:** `router.json` and provider records written under any
   supported legacy C4 version (`1.0.0`) upgrade in place to `1.1.0` on first
   load, preserving user providers, keys, notes, context management and

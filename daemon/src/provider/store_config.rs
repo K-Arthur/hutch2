@@ -161,6 +161,9 @@ pub fn write_provider_record(app_data: &Path, record: &ProviderRecord) -> Result
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))?;
     let path = provider_path(app_data, &record.provider.id);
     let text = format!("{}\n", provider_record_to_json(&record));
+    // A migration reads, upgrades and writes a file back under this lock. A
+    // save made in between would be overwritten by the older upgraded copy.
+    let _guard = super::migrate::lock();
     paths::write_atomic(&path, &text)
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     invalidate_config();
@@ -174,6 +177,10 @@ pub fn write_router_config(app_data: &Path, router: &RouterConfig) -> Result<Pat
     let providers = load_providers(app_data)?;
     validate_router_config(&router, &providers)?;
     let path = router_path(app_data);
+    // Taken after `load_providers`, which takes it too. It covers the read of
+    // the old `context_management` as well as the write, so a migration cannot
+    // slip between them.
+    let _guard = super::migrate::lock();
     let value = with_context_management(&path, router_config_to_json(&router));
     let text = format!("{value}\n");
     paths::write_atomic(&path, &text)
