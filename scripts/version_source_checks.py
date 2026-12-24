@@ -146,6 +146,7 @@ def check_rust_constants(
         )
     return daemon_strings, daemon_arrays
 
+
 def skip_test_module(lines: list[str], index: int) -> int | None:
     """Return the line after an inline #[cfg(test)] module, or None."""
     cursor = index + 1

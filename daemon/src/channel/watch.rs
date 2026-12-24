@@ -5,7 +5,6 @@
 //! the daemon asks its channel to stop so the supervisor tears down the
 //! engine instead of leaving orphaned processes.
 
-use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
@@ -44,7 +43,7 @@ impl Channel {
 
 #[cfg(target_os = "linux")]
 fn parent_alive(pid: u32) -> bool {
-    Path::new("/proc").join(pid.to_string()).exists()
+    std::path::Path::new("/proc").join(pid.to_string()).exists()
 }
 
 #[cfg(any(target_os = "macos", target_os = "freebsd"))]
