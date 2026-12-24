@@ -1,38 +1,9 @@
 use std::fs;
-use std::ops::Deref;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::*;
-
-/// A scratch data folder that is removed when the test ends.
-struct Folder(PathBuf);
-
-impl Deref for Folder {
-    type Target = Path;
-    fn deref(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn folder(name: &str) -> Folder {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let path = std::env::temp_dir().join(format!(
-        "hutch-tui-service-{name}-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::create_dir_all(path.join("state")).expect("temp dir");
-    Folder(path)
-}
+use crate::service::scratch::folder;
 
 fn options(binary: &str) -> Options {
     Options {
@@ -50,14 +21,6 @@ fn explicit_options(url: &str, token: Option<&str>) -> Options {
         token: token.map(str::to_string),
         ..options("hutch-daemon-that-must-not-run")
     }
-}
-
-fn alive(pid: u32) -> bool {
-    Command::new("kill")
-        .args(["-0", &pid.to_string()])
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
 }
 
 #[test]
@@ -118,19 +81,6 @@ fn an_explicit_url_that_is_not_a_url_is_reported() {
         panic!("expected a problem");
     };
     assert_eq!(problem.code, "bad_daemon_url");
-}
-
-#[test]
-fn leaving_a_daemon_at_an_explicit_url_does_nothing_to_it() {
-    let dir = folder("explicit-leave");
-    let found = connect_with(
-        &dir,
-        &explicit_options("http://127.0.0.1:4321", Some("t")),
-        |_| {},
-    )
-    .expect("connected");
-    let departure = found.role.depart(|_| panic!("nobody else's business"));
-    assert!(matches!(departure, Departure::Nothing));
 }
 
 /// A stand-in `hutch-daemon serve --app-data <dir> ...`: publishes what the real one
@@ -214,64 +164,6 @@ fn a_daemon_that_is_not_answering_is_not_attached_to() {
 
 #[cfg(unix)]
 #[test]
-fn leaving_a_daemon_someone_else_started_gives_the_lease_back_and_leaves_it_running() {
-    let dir = folder("leased");
-    let mut daemon = Command::new("sleep")
-        .arg("30")
-        .spawn()
-        .expect("a stand-in daemon");
-    serving(&dir, daemon.id(), closed_port());
-    let lease = hutch_attach::Lease::take(&dir, daemon.id()).expect("lease");
-    let file = dir
-        .join("state")
-        .join("leases")
-        .join(std::process::id().to_string());
-    assert!(file.exists());
-    let departure = Role::Leased(lease).depart(|_| panic!("it did not start this one"));
-    assert!(matches!(departure, Departure::LetGo));
-    assert!(!file.exists(), "the lease is given back");
-    assert!(alive(daemon.id()), "and the daemon is not touched");
-    let _ = daemon.kill();
-    let _ = daemon.wait();
-}
-
-#[cfg(unix)]
-#[test]
-fn the_app_that_started_a_daemon_leaves_it_running_while_another_client_uses_it() {
-    let child = Command::new("sleep")
-        .arg("30")
-        .spawn()
-        .expect("a stand-in daemon");
-    let pid = child.id();
-    let mut asked = None;
-    let departure = Role::Owner(child).depart(|daemon| {
-        asked = Some(daemon);
-        true
-    });
-    assert!(matches!(departure, Departure::Left));
-    assert_eq!(asked, Some(pid), "it asks about its own daemon");
-    assert!(alive(pid), "the other client is still using it");
-    let _ = Command::new("kill").arg(pid.to_string()).status();
-}
-
-#[cfg(unix)]
-#[test]
-fn the_app_that_started_a_daemon_stops_it_when_nobody_else_uses_it() {
-    let child = Command::new("sleep")
-        .arg("30")
-        .spawn()
-        .expect("a stand-in daemon");
-    let pid = child.id();
-    let Departure::Stop(mut child) = Role::Owner(child).depart(|_| false) else {
-        panic!("nobody else is using it, so it is for this app to stop");
-    };
-    assert_eq!(child.id(), pid);
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
-#[cfg(unix)]
-#[test]
 fn a_daemon_that_fails_to_start_says_why_even_after_output_that_is_not_text() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("fails");
@@ -303,5 +195,16 @@ fn a_daemon_that_is_not_there_is_named_in_the_message() {
         problem.message.contains("/no/such/place/hutch-daemon"),
         "{}",
         problem.message
+    );
+}
+
+#[test]
+fn a_variable_that_is_set_to_nothing_is_not_set() {
+    assert_eq!(present(None), None);
+    assert_eq!(present(Some(String::new())), None, "HUTCH_DAEMON_URL=");
+    assert_eq!(present(Some("  \n".to_string())), None);
+    assert_eq!(
+        present(Some(" tok \n".to_string())),
+        Some("tok".to_string())
     );
 }

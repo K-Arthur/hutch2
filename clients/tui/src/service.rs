@@ -19,7 +19,8 @@ const _: () = assert!(api::SHUTDOWN_REQUEST_TIMEOUT.as_secs() + EXIT_FLOOR.as_se
 
 mod connect;
 mod launch;
-use connect::{Departure, Options, Role};
+use connect::Options;
+use hutch_attach::{Departure, Role};
 use launch::wait_or_kill;
 
 fn configure_command(command: &mut Command, app_data: &Path) {
@@ -44,6 +45,7 @@ fn configure_command(command: &mut Command, app_data: &Path) {
 /// while another client is using it.
 pub struct ServiceHandle {
     role: Option<Role>,
+    client: DaemonClient,
     base_url: String,
     token: String,
     app_data: PathBuf,
@@ -56,9 +58,10 @@ impl ServiceHandle {
             configure_command(command, app_data);
         })?;
         Ok((
-            found.client,
+            found.client.clone(),
             Self {
                 role: Some(found.role),
+                client: found.client,
                 base_url: found.base_url,
                 token: found.token,
                 app_data: app_data.to_path_buf(),
@@ -85,35 +88,43 @@ impl ServiceHandle {
     }
 
     pub fn shutdown(&mut self, client: &DaemonClient) {
-        let Departure::Stop(mut child) = self.depart() else {
-            return;
-        };
-        // One budget for the request and the wait together (not the sum of two
-        // separate waits), with a floor so a late answer still leaves time to exit.
-        let deadline = Instant::now() + SHUTDOWN_BUDGET;
-        let _ = api::shutdown_daemon(client);
-        wait_or_kill(&mut child, deadline, EXIT_FLOOR);
+        if let Departure::Stop { child, withdrawn } = self.depart() {
+            stop(client, child);
+            drop(withdrawn);
+        }
     }
 
     fn depart(&mut self) -> Departure {
-        match self.role.take() {
-            Some(role) => {
-                role.depart(|daemon| hutch_attach::others_attached(&self.app_data, daemon))
-            }
-            None => Departure::Nothing,
+        let Some(role) = self.role.take() else {
+            return Departure::Nothing;
+        };
+        let departure = role.depart(&self.app_data);
+        if let Departure::Left(Some(problem)) = &departure {
+            eprintln!("hutch-tui: {problem}");
         }
+        departure
     }
 }
 
 impl Drop for ServiceHandle {
-    /// Not a clean quit (a panic, say): the daemon this app started is stopped,
-    /// unless another client is using it.
+    /// Not a clean quit (a panic, say). The daemon this app started is stopped the
+    /// same way, so that its engine is not left without a supervisor, unless
+    /// another client is using it.
     fn drop(&mut self) {
-        if let Departure::Stop(mut child) = self.depart() {
-            let _ = child.kill();
-            let _ = child.wait();
+        if let Departure::Stop { child, withdrawn } = self.depart() {
+            stop(&self.client, child);
+            drop(withdrawn);
         }
     }
+}
+
+/// Ask the daemon to stop and wait for it, with one budget for the request and the
+/// wait together (not the sum of two separate waits) and a floor so that a late
+/// answer still leaves time to exit.
+fn stop(client: &DaemonClient, mut child: std::process::Child) {
+    let deadline = Instant::now() + SHUTDOWN_BUDGET;
+    let _ = api::shutdown_daemon(client);
+    wait_or_kill(&mut child, deadline, EXIT_FLOOR);
 }
 
 struct LaunchConfig {
@@ -276,6 +287,11 @@ pub fn default_app_data() -> PathBuf {
     };
     base.unwrap_or_else(|| PathBuf::from("."))
 }
+
+#[cfg(test)]
+mod handle_tests;
+#[cfg(test)]
+mod scratch;
 
 #[cfg(test)]
 mod tests {

@@ -4,19 +4,21 @@
 
 use std::env;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::Command;
 use std::time::Duration;
 
-use hutch_attach::{Connection, Lease};
+use hutch_attach::Role;
 
 use super::find_daemon_binary;
 use crate::channel::DaemonClient;
 use crate::model::Problem;
 
-/// How long a data folder that something else holds is waited for.
-const HELD_FOR: Duration = Duration::from_secs(10);
 /// How long a daemon this app starts gets to begin serving.
 const START_WITHIN: Duration = Duration::from_secs(30);
+/// How long a data folder that something else holds is waited for: as long as a
+/// daemon another client is still starting may take, so that a terminal opened
+/// during that start attaches to it instead of giving up first.
+const HELD_FOR: Duration = START_WITHIN;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// What `connect` is told about the world. Read once, in [`Options::from_env`], so
@@ -32,60 +34,21 @@ pub(super) struct Options {
     pub start_within: Duration,
 }
 
+/// A variable that is set to nothing (`HUTCH_DAEMON_URL=`) is not set.
+fn present(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
 impl Options {
     pub(super) fn from_env() -> Self {
         Self {
-            url: env::var("HUTCH_DAEMON_URL").ok(),
-            token: env::var("HUTCH_CHANNEL_TOKEN")
-                .ok()
-                .map(|token| token.trim().to_string())
-                .filter(|token| !token.is_empty()),
+            url: present(env::var("HUTCH_DAEMON_URL").ok()),
+            token: present(env::var("HUTCH_CHANNEL_TOKEN").ok()),
             binary: find_daemon_binary(),
             held_for: HELD_FOR,
             start_within: START_WITHIN,
-        }
-    }
-}
-
-/// How this app came to have its daemon, and so what it may do to it on the way out.
-pub(super) enum Role {
-    /// A daemon at `HUTCH_DAEMON_URL`. Someone else's: never stopped.
-    Explicit,
-    /// A daemon that was serving this folder, with a lease so that it stays for
-    /// this app. Someone else's: never stopped, the lease is given back.
-    Leased(Lease),
-    /// A daemon this app started.
-    Owner(Child),
-}
-
-/// What leaving did to the daemon.
-pub(super) enum Departure {
-    Nothing,
-    /// The lease was given back; the daemon stops itself when the last client goes.
-    LetGo,
-    /// This app started the daemon, and another client is using it. The daemon keeps
-    /// running and stops itself when the last of them goes.
-    Left,
-    /// This app started the daemon and nobody else is using it: the caller stops it.
-    Stop(Child),
-}
-
-impl Role {
-    /// `others(pid)` says whether another client has a lease on the daemon `pid`.
-    pub(super) fn depart(self, others: impl FnOnce(u32) -> bool) -> Departure {
-        match self {
-            Self::Explicit => Departure::Nothing,
-            Self::Leased(lease) => {
-                drop(lease);
-                Departure::LetGo
-            }
-            Self::Owner(child) => {
-                if others(child.id()) {
-                    Departure::Left
-                } else {
-                    Departure::Stop(child)
-                }
-            }
         }
     }
 }
@@ -124,12 +87,8 @@ pub(super) fn connect_with(
     };
     let connection = hutch_attach::connect(app_data, options.held_for, probe, start)
         .map_err(|message| Problem::new(0, "spawn_failed", message))?;
-    Ok(match connection {
-        Connection::Attached { port, token, lease } => found(port, token, Role::Leased(lease)),
-        Connection::Started(started) => {
-            found(started.port, started.token, Role::Owner(started.child))
-        }
-    })
+    let (port, token, role) = connection.into_parts();
+    Ok(found(port, token, role))
 }
 
 fn found(port: u16, token: String, role: Role) -> Found {

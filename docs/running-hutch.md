@@ -142,7 +142,8 @@ terminal of at least 80x24. `hutch-tui --help` prints every option.
   does one using `HUTCH_DAEMON_URL`.
 - **If a terminal waits at start.** Another command can hold the data folder for
   a moment (`hutch-daemon update`, or a daemon that is still starting). The app
-  waits up to 10 seconds for it, then shows the reason. A daemon that was started
+  waits up to 30 seconds for it (as long as a daemon may take to start), then
+  shows the reason. A daemon that was started
   with a token of its own (`--token`, or the desktop app today) cannot be
   attached to, and the app says so at once instead of waiting.
 - **Help.** `?` lists the keys for the current screen. The full map is in
@@ -337,7 +338,12 @@ terminal that attaches writes a note, `<data folder>/state/leases/<its pid>`,
 holding the daemon's pid. While the terminal that started the daemon, or any
 terminal with a note, is running, the daemon stays; when the last has gone it
 stops itself, within a second or two. A note left behind by a terminal that
-crashed is removed by the daemon. Because other terminals can attach, the token is
+crashed is removed by the daemon. When the terminal that started the daemon
+quits, it first sets the daemon's record (`state/daemon.json`) aside, then looks
+for notes: a terminal opened at that moment finds nothing to attach to and waits
+for the daemon to finish stopping, then starts a fresh one, instead of attaching
+to a daemon on its way out. If someone is using the daemon the record is put
+back and the daemon keeps running. Because other terminals can attach, the token is
 the one in `state/channel-token` (mode `0600`), not a private one held in memory;
 anyone who can read your data folder can read it, as with a daemon you start
 yourself.
