@@ -63,12 +63,21 @@ impl ScrubCache {
 }
 
 fn config_stamp(app_data: &Path) -> String {
-    let generation = crate::provider::config_cache::generation();
+    format!(
+        "{}|{}",
+        crate::provider::config_cache::generation(),
+        files_stamp(app_data)
+    )
+}
+
+/// What the files that supply secret references look like: the part of the stamp
+/// that does not depend on the process-wide generation.
+fn files_stamp(app_data: &Path) -> String {
     let providers = dir_stamp(&app_data.join("providers"));
     let channels = file_stamp(&crate::channels::config::config_path(app_data));
     let subscriptions = dir_stamp(&app_data.join("subscriptions"));
     let devices = file_stamp(&app_data.join("push").join("devices.json"));
-    format!("{generation}|{providers}|{channels}|{subscriptions}|{devices}")
+    format!("{providers}|{channels}|{subscriptions}|{devices}")
 }
 
 fn dir_stamp(directory: &Path) -> String {
@@ -133,13 +142,58 @@ mod tests {
             .collect_stamped("other".to_string(), load)
             .expect("changed");
         assert_eq!(calls.load(Ordering::SeqCst), 2, "a different stamp reloads");
-        let first = config_stamp(&root);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The part of the stamp that comes from the files, apart from the generation,
+    /// which other tests bump at any time.
+    #[test]
+    fn a_provider_file_changes_the_stamp_of_the_files() {
+        let root = std::env::temp_dir().join(format!(
+            "hutch-scrub-cache-files-{}-{}",
+            std::process::id(),
+            crate::time::unix_millis()
+        ));
+        std::fs::create_dir_all(root.join("providers")).expect("dir");
+        let first = files_stamp(&root);
+        assert_eq!(
+            first,
+            files_stamp(&root),
+            "nothing changed, nothing differs"
+        );
         std::fs::write(root.join("providers/test.json"), "{}").expect("change");
         assert_ne!(
             first,
-            config_stamp(&root),
+            files_stamp(&root),
             "a provider file changes the stamp"
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// `collect` itself reuses a value. Another test may bump the generation between
+    /// two reads, so it is tried until one read is served from the cache, which a
+    /// `collect` that always loads never does.
+    #[test]
+    fn collect_serves_a_read_from_the_cache() {
+        let root = std::env::temp_dir().join(format!(
+            "hutch-scrub-cache-collect-{}-{}",
+            std::process::id(),
+            crate::time::unix_millis()
+        ));
+        std::fs::create_dir_all(root.join("providers")).expect("dir");
+        let cache = ScrubCache::new();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let load = || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Ok(SecretScrub::new(vec!["secret-a".to_string()]))
+        };
+        cache.collect(&root, load).expect("first");
+        let served = (0..200).any(|_| {
+            let before = calls.load(Ordering::SeqCst);
+            cache.collect(&root, load).expect("read");
+            calls.load(Ordering::SeqCst) == before
+        });
+        assert!(served, "no read was served from the cache");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

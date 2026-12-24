@@ -161,7 +161,12 @@ fn assert_events(detail: &RunDetail, expected: &str) {
 fn allowed_chunk_records(elapsed: Duration) -> usize {
     /// Must match `CHUNK_COALESCE_WINDOW` in the daemon.
     const WINDOW_MS: u128 = 50;
-    4 + 2 * usize::try_from(elapsed.as_millis() / WINDOW_MS).unwrap_or(usize::MAX / 4)
+    /// Chunks the fake engine sends (500 message, 200 thought). Whatever the time, no
+    /// more than half as many records may come back, so a burst that takes very long
+    /// cannot loosen the bound until it allows one record per chunk.
+    const CHUNKS_SENT: usize = 700;
+    let windows = usize::try_from(elapsed.as_millis() / WINDOW_MS).unwrap_or(usize::MAX / 4);
+    (4 + 2 * windows).min(CHUNKS_SENT / 2)
 }
 
 #[test]
@@ -170,8 +175,9 @@ fn the_allowance_is_four_for_a_burst_within_one_window_and_grows_with_the_time_i
     assert_eq!(allowed_chunk_records(Duration::from_millis(49)), 4);
     assert_eq!(allowed_chunk_records(Duration::from_millis(50)), 6);
     assert_eq!(allowed_chunk_records(Duration::from_secs(2)), 84);
-    assert!(
-        allowed_chunk_records(Duration::from_secs(10)) < 700,
+    assert_eq!(
+        allowed_chunk_records(Duration::from_secs(600)),
+        350,
         "even a very slow burst must not allow one record per chunk"
     );
 }
