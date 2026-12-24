@@ -180,14 +180,21 @@ pub struct TestDir {
     path: PathBuf,
 }
 
+static NEXT_DIR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 impl TestDir {
     pub fn new(name: &str) -> Self {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .expect("clock before epoch")
             .as_nanos();
-        let path =
-            std::env::temp_dir().join(format!("hutch-s1-3-{name}-{}-{nanos}", std::process::id()));
+        // The clock alone is not unique: tests start on parallel threads, and two
+        // asking for the same name in the same instant would share one folder.
+        let sequence = NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "hutch-s1-3-{name}-{}-{nanos}-{sequence}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(&path).expect("create test dir");
         Self { path }
     }
