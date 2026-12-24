@@ -322,6 +322,55 @@ fn a_folder_that_stays_held_ends_with_the_holders_message() {
 }
 
 #[test]
+fn a_daemon_on_a_private_token_is_not_waited_for() {
+    let dir = folder("private-holder");
+    let started = Instant::now();
+    let result = connect(
+        &dir,
+        Duration::from_secs(5),
+        |_, _| true,
+        || {
+            publish(
+                &dir,
+                r#"{"pid":41,"role":"serve","port":4321,"shareable":false}"#,
+                None,
+            );
+            Err(SpawnError::Held(
+                "another daemon holds the folder on a token of its own".to_string(),
+            ))
+        },
+    );
+    let message = result.expect_err("nothing to attach to");
+    assert!(message.contains("token of its own"), "{message}");
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "it stays that way until that daemon stops, so waiting only delays the message"
+    );
+}
+
+#[test]
+fn a_daemon_that_is_still_starting_is_waited_for() {
+    let dir = folder("still-starting");
+    let mut calls = 0;
+    let result = connect(
+        &dir,
+        Duration::from_millis(600),
+        |_, _| true,
+        || {
+            calls += 1;
+            publish(
+                &dir,
+                r#"{"pid":41,"role":"serve","port":null,"shareable":true}"#,
+                None,
+            );
+            Err(SpawnError::Held("another daemon is starting".to_string()))
+        },
+    );
+    assert!(result.is_err());
+    assert!(calls > 1, "it looked again: {calls} start(s)");
+}
+
+#[test]
 fn a_real_failure_is_reported_at_once() {
     let dir = folder("failure");
     let mut calls = 0;

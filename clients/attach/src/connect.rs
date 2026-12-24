@@ -3,7 +3,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::lease::Lease;
-use crate::record::candidate;
+use crate::record::{candidate, read_record};
 use crate::spawn::{SpawnError, Spawned};
 
 const RETRY: Duration = Duration::from_millis(200);
@@ -63,9 +63,17 @@ pub fn connect(
             Err(SpawnError::Failed(message)) => return Err(message),
             Err(SpawnError::Held(message)) => message,
         };
-        if Instant::now() >= deadline {
+        if Instant::now() >= deadline || on_a_private_token(app_data) {
             return Err(held);
         }
         thread::sleep(RETRY);
     }
+}
+
+/// A daemon is serving on a token of its own (an older desktop build, or
+/// `--token`). It stays that way until it stops, so waiting for it to become
+/// attachable only delays the holder's message.
+fn on_a_private_token(app_data: &Path) -> bool {
+    read_record(app_data)
+        .is_some_and(|record| record.role == "serve" && record.port.is_some() && !record.shareable)
 }
