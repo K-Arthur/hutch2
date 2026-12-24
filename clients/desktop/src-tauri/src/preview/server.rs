@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -16,6 +16,7 @@ use super::watch::StopHandle;
 /// Preview tokens expire after 30 minutes without a successful request.
 pub(super) const IDLE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 const ACCEPT_PAUSE: Duration = Duration::from_millis(10);
+const MAX_CONCURRENT_STREAMS: usize = 16;
 
 pub(super) type Sessions = Arc<Mutex<HashMap<String, Arc<Session>>>>;
 
@@ -154,12 +155,23 @@ pub(super) fn start(sessions: Sessions) -> Result<ServerHandle, PreviewError> {
 }
 
 fn accept_loop(listener: TcpListener, sessions: Sessions, stop: Arc<AtomicBool>) {
+    let active = Arc::new(AtomicUsize::new(0));
     while !stop.load(Ordering::SeqCst) {
         match listener.accept() {
             Ok((mut stream, _)) => {
                 let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-                let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
-                serve_connection(&mut stream, &sessions);
+                let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
+                if active.load(Ordering::SeqCst) >= MAX_CONCURRENT_STREAMS {
+                    serve_connection(&mut stream, &sessions);
+                    continue;
+                }
+                let sessions_ref = Arc::clone(&sessions);
+                let active_ref = Arc::clone(&active);
+                active_ref.fetch_add(1, Ordering::SeqCst);
+                thread::spawn(move || {
+                    serve_connection(&mut stream, &sessions_ref);
+                    active_ref.fetch_sub(1, Ordering::SeqCst);
+                });
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 thread::sleep(ACCEPT_PAUSE);
@@ -216,28 +228,64 @@ fn serve_request(stream: &mut TcpStream, request: &Request, sessions: &Sessions)
             return;
         }
     };
-    let Ok(bytes) = fs::read(&resolved.absolute) else {
+    send_resolved(
+        stream,
+        method,
+        request.range.as_deref(),
+        &session,
+        &resolved,
+    );
+}
+
+fn send_resolved(
+    stream: &mut TcpStream,
+    method: &str,
+    range: Option<&str>,
+    session: &Session,
+    resolved: &paths::Resolved,
+) {
+    if mime::is_html(&resolved.absolute) {
+        let Ok(bytes) = fs::read(&resolved.absolute) else {
+            http::respond_error(stream, method, 404);
+            return;
+        };
+        if bytes.len() as u64 > MAX_FILE_BYTES {
+            http::respond_error(stream, method, 413);
+            return;
+        }
+        session.touch();
+        session.track_served(&resolved.relative);
+        let body = super::inject::inject_bridge(&bytes);
+        http::respond(
+            stream,
+            method,
+            200,
+            mime::content_type(&resolved.absolute),
+            &body,
+        );
+        return;
+    }
+    let Ok(file) = fs::File::open(&resolved.absolute) else {
         http::respond_error(stream, method, 404);
         return;
     };
-    if bytes.len() as u64 > MAX_FILE_BYTES {
+    let Ok(metadata) = file.metadata() else {
+        http::respond_error(stream, method, 404);
+        return;
+    };
+    if metadata.len() > paths::max_bytes_for(&resolved.absolute) {
         http::respond_error(stream, method, 413);
         return;
     }
     session.touch();
     session.track_served(&resolved.relative);
-    let is_html = mime::is_html(&resolved.absolute);
-    let body = if is_html {
-        super::inject::inject_bridge(&bytes)
-    } else {
-        bytes
-    };
-    http::respond(
+    http::respond_file_stream(
         stream,
         method,
-        200,
+        file,
+        metadata.len(),
         mime::content_type(&resolved.absolute),
-        &body,
+        range,
     );
 }
 

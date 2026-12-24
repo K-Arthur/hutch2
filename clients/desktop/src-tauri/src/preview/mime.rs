@@ -24,8 +24,41 @@ pub(super) fn content_type(path: &Path) -> &'static str {
         Some("ttf") => "font/ttf",
         Some("otf") => "font/otf",
         Some("txt" | "md") => "text/plain; charset=utf-8",
+        Some("mp4") => "video/mp4",
+        Some("mov") => "video/quicktime",
+        Some("webm") => "video/webm",
+        Some("mkv") => "video/x-matroska",
+        Some("m4a") => "audio/mp4",
+        Some("mp3") => "audio/mpeg",
+        Some("wav") => "audio/wav",
+        Some("vtt") => "text/vtt; charset=utf-8",
+        Some("srt") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }
+}
+
+pub(super) fn is_media(path: &Path) -> bool {
+    path.extension()
+        .and_then(|value| value.to_str())
+        .is_some_and(|ext| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "mp4" | "mov" | "webm" | "mkv" | "m4a" | "mp3" | "wav" | "vtt" | "srt"
+            )
+        })
+}
+
+pub(super) fn is_previewable_media(path: &Path) -> bool {
+    is_media(path)
+        || path
+            .extension()
+            .and_then(|value| value.to_str())
+            .is_some_and(|ext| {
+                matches!(
+                    ext.to_ascii_lowercase().as_str(),
+                    "png" | "jpg" | "jpeg" | "webp"
+                )
+            })
 }
 
 pub(super) fn is_html(path: &Path) -> bool {

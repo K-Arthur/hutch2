@@ -124,3 +124,51 @@ pub(super) fn map_path_error(error: PathError, entry: bool) -> PreviewError {
 pub(super) fn is_html_path(path: &Path) -> bool {
     mime::is_html(path)
 }
+
+/// Resolve either an attachment `file_id` or a workspace-relative media/image
+/// path strictly confined inside the canonical workspace root.
+pub(super) fn resolve_workspace_media(
+    app_data: &Path,
+    target: &str,
+) -> Result<Entry, PreviewError> {
+    let workspace_text = setup::read_workspace(app_data)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .ok_or_else(no_workspace_error)?;
+    let workspace = canonical_workspace(Path::new(&workspace_text))?;
+    let app_root = fs::canonicalize(app_data).ok();
+    let candidate = match attachments::path_for(app_data, target) {
+        Some(path) if !path.trim().is_empty() => {
+            fs::canonicalize(path).map_err(|_| missing_error())?
+        }
+        _ => {
+            let segments =
+                paths::decode_relative(target).map_err(|error| map_path_error(error, true))?;
+            let resolved = paths::resolve_path(&workspace, app_root.as_deref(), &segments)
+                .map_err(|error| map_path_error(error, false))?;
+            resolved.absolute
+        }
+    };
+    if !paths::path_inside(&candidate, &workspace) {
+        return Err(outside_error());
+    }
+    if let Some(app) = &app_root
+        && paths::app_data_excluded(&candidate, &workspace, Some(app))
+    {
+        return Err(outside_error());
+    }
+    if !mime::is_previewable_media(&candidate) {
+        return Err(PreviewError::new(
+            "not_media",
+            "Only video, audio, subtitle and image files can preview here.",
+        ));
+    }
+    let resolved = paths::resolve_entry(&workspace, app_root.as_deref(), &candidate)
+        .map_err(|error| map_path_error(error, false))?;
+    Ok(Entry {
+        workspace_root: workspace,
+        app_data_root: app_root,
+        absolute: resolved.absolute,
+        relative: resolved.relative,
+    })
+}

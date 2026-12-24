@@ -96,6 +96,48 @@ impl PreviewManager {
         })
     }
 
+    pub fn open_media(&self, app_data: &Path, target: &str) -> Result<Opened, PreviewError> {
+        let entry = entry::resolve_workspace_media(app_data, target)?;
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| server_error("The preview server is unavailable."))?;
+        prune_expired(&inner.sessions);
+        if inner.server.is_none() {
+            inner.server = Some(server::start(Arc::clone(&inner.sessions))?);
+        }
+        let port = inner
+            .server
+            .as_ref()
+            .map(ServerHandle::port)
+            .ok_or_else(|| server_error("The preview server is unavailable."))?;
+        let token = generate_token(&inner.sessions)?;
+        let session = Arc::new(Session::new(
+            token.clone(),
+            entry.workspace_root.clone(),
+            entry.app_data_root.clone(),
+            entry.relative.clone(),
+            entry.absolute.clone(),
+        ));
+        if let Ok(mut sessions) = inner.sessions.lock() {
+            sessions.insert(token.clone(), session);
+        }
+        let encoded = paths::encode_relative_path(&entry.relative);
+        let url = format!("http://127.0.0.1:{port}/p/{token}/{encoded}");
+        let filename = entry
+            .absolute
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("media")
+            .to_string();
+        Ok(Opened {
+            preview_id: token,
+            url,
+            filename,
+            relative_path: entry.relative,
+        })
+    }
+
     pub fn close(&self, preview_id: &str) -> bool {
         let removed = self
             .inner

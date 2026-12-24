@@ -1,8 +1,18 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-/// Hard read cap for entries and every served asset.
+/// Hard read cap for HTML entries and non-media assets.
 pub(super) const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
+/// Streaming cap for local video, audio and subtitle assets.
+pub(super) const MAX_MEDIA_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+pub(super) fn max_bytes_for(path: &Path) -> u64 {
+    if super::mime::is_media(path) {
+        MAX_MEDIA_BYTES
+    } else {
+        MAX_FILE_BYTES
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PathError {
@@ -132,7 +142,7 @@ pub(super) fn resolve_path(
         }
         (resolved, metadata)
     };
-    if metadata.len() > MAX_FILE_BYTES {
+    if metadata.len() > max_bytes_for(&path) {
         return Err(PathError::TooLarge);
     }
     let relative = relative_string(&root, &path)?;
@@ -164,7 +174,7 @@ pub(super) fn resolve_entry(
     if !metadata.is_file() {
         return Err(PathError::NotFound);
     }
-    if metadata.len() > MAX_FILE_BYTES {
+    if metadata.len() > max_bytes_for(&canonical) {
         return Err(PathError::TooLarge);
     }
     Ok(Resolved {

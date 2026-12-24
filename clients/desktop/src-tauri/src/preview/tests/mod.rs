@@ -14,6 +14,7 @@ use crate::preview::manager::Opened;
 use crate::preview::{ChangeSink, PreviewManager};
 
 mod manager;
+mod media_range;
 mod paths;
 mod protocol;
 mod server;
