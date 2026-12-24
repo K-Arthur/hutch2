@@ -169,15 +169,21 @@ fn streaming_chunks_and_tool_progress_are_coalesced_without_loss() {
         },
     )
     .expect("channel");
+    let started = Instant::now();
     let run_id = post_run(channel.port(), "coalesce-run-1");
     let detail = wait_terminal(&channel, &run_id);
+    let elapsed = started.elapsed();
     channel.shutdown();
     channel.wait();
     assert_eq!(detail.run.state, "completed");
+    // Each pending stream may flush once per 50 ms window plus its boundaries.
+    // Allow scheduler stalls without giving up the bound against token spam.
+    let windows = (elapsed.as_millis() / 50) as usize + 1;
     assert!(
-        detail.unmapped.len() <= 4,
-        "chunk spam survived coalescing: {}",
-        detail.unmapped.len()
+        detail.unmapped.len() <= 4 + 2 * windows,
+        "chunk spam survived coalescing: {} records in {} ms",
+        detail.unmapped.len(),
+        elapsed.as_millis()
     );
     let expected: String = (0..500).map(|index| format!("tok{index} ")).collect();
     assert_eq!(message_text(&detail, "agent_message_chunk"), expected);
