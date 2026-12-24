@@ -42,6 +42,7 @@ pub(super) fn parse_request(body: &Json, bot_id: &str) -> Result<ParsedProxyRequ
         min_context: None,
         modality: None,
         streaming: false,
+        persistent: false,
     };
     request.max_tokens = body
         .get("max_tokens")

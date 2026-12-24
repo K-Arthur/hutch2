@@ -1,4 +1,6 @@
 use std::cell::Cell;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use crate::json::Json;
 use crate::provider::deepseek;
@@ -15,6 +17,7 @@ mod context;
 mod prefix;
 mod private;
 mod records;
+mod responses;
 mod retry;
 mod stream;
 
@@ -33,6 +36,7 @@ struct UpstreamSuccess {
 }
 
 impl Router {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn run_proxied(
         &self,
         run_id: &str,
@@ -40,11 +44,14 @@ impl Router {
         bot_id: &str,
         pinned: Option<&PinnedRoute>,
         body: &Json,
+        persistent: bool,
+        cancel: Option<Arc<AtomicBool>>,
         emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<ProxyResponse, RouterError> {
-        let (mut parsed, decision, private) = self.resolve_proxy(run_id, pinned, body, bot_id)?;
+        let (mut parsed, decision, private) =
+            self.resolve_proxy(run_id, pinned, body, bot_id, persistent)?;
         self.context.set_conversation(run_id, conversation_id);
-        self.ensure_proxy_provider(run_id, &decision, private)?;
+        self.ensure_proxy_provider(run_id, &decision, private, persistent)?;
         let secret = self.proxy_secret(run_id, &decision, &parsed.request.bot_id, !private)?;
         let models = attempt_models(&decision);
         let bot = parsed.request.bot_id.clone();
@@ -70,6 +77,8 @@ impl Router {
             &assembly,
             secret.as_deref(),
             private,
+            persistent,
+            cancel,
             &emitted,
             emit,
         )
@@ -101,10 +110,17 @@ impl Router {
         pinned: Option<&PinnedRoute>,
         body: &Json,
         bot_id: &str,
+        persistent: bool,
     ) -> Result<(ParsedProxyRequest, RouteDecision, bool), RouterError> {
         let mut parsed = answer::parse_request(body, bot_id).map_err(RouterError::new)?;
+        parsed.request.needs.persistent = persistent;
         let private = pinned.is_some();
         if private {
+            if persistent {
+                return Err(RouterError::new(
+                    "private_persistent_not_supported: private runs cannot use Persistent mode",
+                ));
+            }
             parsed.request.private = true;
             if !parsed.request.memory.is_empty() {
                 return Err(RouterError::new(
@@ -124,7 +140,13 @@ impl Router {
             )
             .map_err(RouterError::new)?,
             None => routing::resolve_route(&config, &policy, &self.store, &parsed.request)
-                .map_err(RouterError::new)?,
+                .map_err(|message| {
+                    RouterError::new(if persistent {
+                        format!("persistent_not_supported: {message}")
+                    } else {
+                        message
+                    })
+                })?,
         };
         if deepseek::is_deepseek_route(&decision.provider.provider.id, &decision.model.id) {
             parsed.request.reasoning_effort =
@@ -142,7 +164,40 @@ impl Router {
         run_id: &str,
         decision: &RouteDecision,
         private: bool,
+        persistent: bool,
     ) -> Result<(), RouterError> {
+        if persistent {
+            if decision.provider.provider.kind != ProviderKind::OpenAi {
+                let message = format!(
+                    "persistent_not_supported: provider {} ({}) does not offer a Responses API route",
+                    decision.provider.provider.id,
+                    decision.provider.provider.kind.as_str()
+                );
+                if !private {
+                    self.record_proxy_error(run_id, &message)?;
+                }
+                return Err(RouterError::new(message));
+            }
+            if decision.zdr {
+                let message =
+                    "persistent_not_supported: Persistent mode cannot run with ZDR".to_string();
+                if !private {
+                    self.record_proxy_error(run_id, &message)?;
+                }
+                return Err(RouterError::new(message));
+            }
+            if let Err(reason) = decision.model.persistent_reason() {
+                let message = format!(
+                    "persistent_not_supported: model {} cannot run persistently: {reason}",
+                    decision.model.id
+                );
+                if !private {
+                    self.record_proxy_error(run_id, &message)?;
+                }
+                return Err(RouterError::new(message));
+            }
+            return Ok(());
+        }
         if decision.provider.provider.kind != ProviderKind::Anthropic {
             return Ok(());
         }
@@ -165,6 +220,8 @@ impl Router {
         assembly: &PromptAssembly,
         secret: Option<&str>,
         private: bool,
+        persistent: bool,
+        cancel: Option<Arc<AtomicBool>>,
         emitted: &Cell<bool>,
         emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<ProxyResponse, RouterError> {
@@ -177,6 +234,8 @@ impl Router {
                 body,
                 secret,
                 parsed.request.max_tokens,
+                persistent,
+                cancel.clone(),
                 emitted,
                 emit,
             ) {

@@ -68,6 +68,7 @@ fn extension_route(
     parts: &[&str],
 ) -> Option<Result<(), String>> {
     super::automation::route(state, request, stream, parts)
+        .or_else(|| super::export::route(state, request, stream, parts))
         .or_else(|| lifecycle_route(state, request, stream, parts))
         .or_else(|| account::route(state, request, stream, parts))
         .or_else(|| push::route(state, request, stream, parts))
@@ -77,6 +78,8 @@ fn extension_route(
         .or_else(|| super::provider::extension_route(state, request, stream, parts))
         .or_else(|| super::spend::route(state, request, stream, parts))
         .or_else(|| super::coding::route(state, request, stream, parts))
+        .or_else(|| super::voice::route(state, request, stream, parts))
+        .or_else(|| super::media::route(state, request, stream, parts))
 }
 
 fn runs_route(
@@ -117,6 +120,7 @@ fn run_item_route(
             ("GET", "events") => stream::runs_events(state, request, run_id, stream),
             ("GET", "detail") => stream::runs_detail(state, run_id, stream),
             ("GET", "transcript") => stream::runs_transcript(state, request, run_id, stream),
+            ("GET", "export") => super::export::run_export(state, request, run_id, stream),
             _ => not_found(stream, &request.path),
         };
     }

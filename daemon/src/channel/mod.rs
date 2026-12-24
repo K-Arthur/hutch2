@@ -7,11 +7,14 @@ mod bots;
 mod caps;
 mod coding;
 mod create;
+mod export;
 mod feed;
 mod housekeeping;
 mod http;
 mod hub;
 mod ingest;
+mod media;
+mod media_stream;
 mod private_route;
 mod problem;
 mod proposals;
@@ -27,6 +30,7 @@ mod sse;
 mod status;
 mod subscription;
 mod token;
+mod voice;
 mod watch;
 
 use std::collections::HashMap;
@@ -86,6 +90,8 @@ pub(crate) struct ChannelState {
     pub bot_keys: Mutex<HashMap<String, String>>,
     pub cap_writes: Mutex<HashMap<String, crate::json::Json>>,
     pub subscriptions: crate::subscription::flow::SignInFlow,
+    pub voice: Arc<crate::voice::VoiceService>,
+    pub media: Arc<crate::media::MediaService>,
     pub stop: AtomicBool,
     stop_lock: Mutex<()>,
     stop_signal: Condvar,
@@ -97,15 +103,13 @@ impl Channel {
         let store = supervisor.store();
         let policy = supervisor.policy().snapshot();
         let private = supervisor.private_runs();
-        let scrubber = supervisor.scrubber();
-        let hub = Arc::new(hub::Hub::new(Arc::clone(&store)));
-        let ingest = Arc::new(ingest::Ingest::new_with_private(
+        let (hub, ingest) = build_ingest(&supervisor, &store, &private);
+        let voice_service = Arc::new(crate::voice::VoiceService::new(app_data.to_path_buf()));
+        let media_service = Arc::new(crate::media::MediaService::new(
+            app_data.to_path_buf(),
+            Arc::clone(&policy),
             Arc::clone(&store),
-            Arc::clone(&private),
-            scrubber,
         ));
-        let ingress = Arc::clone(&ingest);
-        supervisor.set_inbound_observer(Some(Arc::new(move |line| ingress.observe_line(line))));
         let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
         let addr = listener.local_addr()?;
         let port = addr.port();
@@ -133,10 +137,13 @@ impl Channel {
             bot_keys: Mutex::new(HashMap::new()),
             cap_writes: Mutex::new(HashMap::new()),
             subscriptions: crate::subscription::flow::SignInFlow::new(),
+            voice: Arc::clone(&voice_service),
+            media: Arc::clone(&media_service),
             stop: AtomicBool::new(false),
             stop_lock: Mutex::new(()),
             stop_signal: Condvar::new(),
         });
+        attach_voice(&state);
         spawn_account_refresh(&state);
         let workers = crate::channels::spawn(Arc::clone(&state), &app_data)?;
         let hub_thread = hub.start();
@@ -183,12 +190,16 @@ impl Channel {
 
     pub fn shutdown(&self) {
         self.state.request_stop();
+        self.state.voice.shutdown();
+        self.state.media.shutdown();
     }
 
     pub fn wait(mut self) {
         if let Some(handle) = self.server.take() {
             let _ = handle.join();
         }
+        self.state.voice.shutdown();
+        self.state.media.shutdown();
         self.state.hub.stop();
         if let Some(handle) = self.hub.take() {
             let _ = handle.join();
@@ -245,6 +256,17 @@ impl ChannelState {
         lock(&self.scheduler_lock)
     }
 
+    pub fn run_terminal(&self, run_id: &str) -> bool {
+        if self.private.is_private(run_id) {
+            return self.private.is_terminal(run_id);
+        }
+        self.store
+            .run(run_id)
+            .ok()
+            .flatten()
+            .is_some_and(|detail| detail.run.terminal)
+    }
+
     /// Signal every daemon loop and wake the blocking accept thread so the
     /// channel shuts down promptly without a poll interval.
     pub fn request_stop(&self) {
@@ -275,6 +297,60 @@ impl ChannelState {
     fn wake_accept(&self) {
         let _ = std::net::TcpStream::connect(("127.0.0.1", self.port));
     }
+}
+
+fn build_ingest(
+    supervisor: &Supervisor,
+    store: &Arc<crate::store::Store>,
+    private: &Arc<crate::private::PrivateRuns>,
+) -> (Arc<hub::Hub>, Arc<ingest::Ingest>) {
+    let hub = Arc::new(hub::Hub::new(Arc::clone(store)));
+    let ingest = Arc::new(ingest::Ingest::new_with_private(
+        Arc::clone(store),
+        Arc::clone(private),
+        supervisor.persistent_registry(),
+        supervisor.scrubber(),
+    ));
+    let ingress = Arc::clone(&ingest);
+    supervisor.set_inbound_observer(Some(Arc::new(move |line| ingress.observe_line(line))));
+    (hub, ingest)
+}
+
+fn attach_voice(state: &Arc<ChannelState>) {
+    let store = &state.store;
+    let ingest = &state.ingest;
+    state.voice.attach_runs(Arc::new(voice::ChannelVoiceRuns {
+        state: Arc::downgrade(state),
+    }));
+    let weak_text = Arc::downgrade(&state.voice);
+    let weak_ended = weak_text.clone();
+    ingest.set_voice_observer(Some(ingest::IngestVoiceObserver {
+        text: Arc::new(move |run_id, text| {
+            if let Some(service) = weak_text.upgrade() {
+                service.on_assistant_text(run_id, text);
+            }
+        }),
+        ended: Arc::new(move |run_id| {
+            if let Some(service) = weak_ended.upgrade() {
+                service.on_run_ended(run_id);
+            }
+        }),
+    }));
+    let weak_store = Arc::downgrade(&state.voice);
+    store.on_append(Arc::new(move |record| {
+        if record.get("type").and_then(crate::json::Json::as_str) == Some("run.ended")
+            && let Some(run_id) = record.get("run_id").and_then(crate::json::Json::as_str)
+            && let Some(service) = weak_store.upgrade()
+        {
+            let failure = voice::extract_run_failure(record);
+            service.on_run_ended_with_error(
+                run_id,
+                failure
+                    .as_ref()
+                    .map(|(code, msg)| (code.as_str(), msg.as_str())),
+            );
+        }
+    }));
 }
 
 fn spawn_account_refresh(state: &Arc<ChannelState>) {

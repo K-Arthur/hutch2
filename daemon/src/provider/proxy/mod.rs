@@ -14,12 +14,14 @@ use crate::store::Store;
 mod http;
 mod server;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct ActiveRun {
     pub run_id: String,
     pub bot_id: String,
     pub conversation_id: String,
     pub pinned: Option<PinnedRoute>,
+    pub persistent: bool,
+    pub cancel: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Default)]
@@ -33,11 +35,17 @@ impl ProxyAttribution {
     }
 
     pub fn set(&self, run_id: &str, bot_id: &str) {
+        self.set_with_mode(run_id, bot_id, false);
+    }
+
+    pub fn set_with_mode(&self, run_id: &str, bot_id: &str, persistent: bool) {
         *lock(&self.active) = Some(ActiveRun {
             run_id: run_id.to_string(),
             bot_id: bot_id.to_string(),
             conversation_id: run_id.to_string(),
             pinned: None,
+            persistent,
+            cancel: Arc::new(AtomicBool::new(false)),
         });
     }
 
@@ -50,6 +58,8 @@ impl ProxyAttribution {
             bot_id: bot_id.to_string(),
             conversation_id: conversation_id.to_string(),
             pinned: None,
+            persistent: false,
+            cancel: Arc::new(AtomicBool::new(false)),
         });
     }
 
@@ -59,7 +69,17 @@ impl ProxyAttribution {
             bot_id: bot_id.to_string(),
             conversation_id: run_id.to_string(),
             pinned: Some(pinned),
+            persistent: false,
+            cancel: Arc::new(AtomicBool::new(false)),
         });
+    }
+
+    pub fn cancel(&self, run_id: &str) {
+        if let Some(active) = lock(&self.active).as_ref()
+            && active.run_id == run_id
+        {
+            active.cancel.store(true, Ordering::SeqCst);
+        }
     }
 
     pub fn clear(&self) {

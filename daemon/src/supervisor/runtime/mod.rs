@@ -48,6 +48,7 @@ pub(crate) struct Shared {
     pub proxy_base: String,
     pub attribution: Arc<ProxyAttribution>,
     pub proxy: ProxyServer,
+    pub persistent: Arc<crate::persistent::PersistentRegistry>,
 }
 
 impl Shared {
@@ -84,6 +85,7 @@ impl Shared {
             proxy_base,
             attribution,
             proxy,
+            persistent: Arc::new(crate::persistent::PersistentRegistry::new()),
         }
     }
 

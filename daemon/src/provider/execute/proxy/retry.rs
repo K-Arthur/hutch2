@@ -22,6 +22,8 @@ impl Router {
         body: &Json,
         secret: Option<&str>,
         requested_max_tokens: u32,
+        persistent: bool,
+        cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
         emitted: &Cell<bool>,
         emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<UpstreamSuccess, AttemptError> {
@@ -35,6 +37,8 @@ impl Router {
                 body,
                 secret,
                 requested_max_tokens,
+                persistent,
+                cancel.clone(),
                 emitted,
                 emit,
             ) {

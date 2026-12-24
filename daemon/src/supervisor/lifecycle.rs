@@ -1,7 +1,6 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use super::acp;
@@ -14,43 +13,6 @@ use super::state::{DaemonState, FailureKind, IntendedState, RunRecord};
 use super::turn::store_start;
 use super::{Pin, PromptTurn, StopReceipt, SupervisorError};
 use crate::time::unix_millis;
-
-pub(crate) fn spawn_health_thread(shared: Arc<Shared>) {
-    thread::spawn(move || {
-        let mut next = Instant::now() + shared.config.health_interval;
-        loop {
-            if shared.shutdown.load(Ordering::SeqCst) {
-                break;
-            }
-            let now = Instant::now();
-            if now >= next {
-                health_pulse(&shared);
-                next = Instant::now() + shared.config.health_interval;
-                continue;
-            }
-            let state = lock(&shared.inner);
-            if shared.changed.wait_timeout(state, next - now).is_err() {
-                break;
-            }
-        }
-    });
-}
-
-fn health_pulse(shared: &Arc<Shared>) {
-    let Ok(_guard) = shared.operation.try_lock() else {
-        return;
-    };
-    let ready = {
-        let state = lock(&shared.inner);
-        state.daemon == DaemonState::Ready && state.intended == IntendedState::Running
-    };
-    if !ready {
-        return;
-    }
-    if let Err(error) = health_check_locked(shared) {
-        shared.log.note(&format!("health check: {error}"));
-    }
-}
 
 pub(crate) fn health_check_locked(shared: &Arc<Shared>) -> Result<Duration, SupervisorError> {
     let ready = {
@@ -219,17 +181,26 @@ pub(crate) fn begin_run_locked(
     };
     shared.changed.notify_all();
     let record = record.ok_or_else(|| SupervisorError::State("run disappeared".to_string()))?;
+    bind_run(shared, &run_id, &turn, session);
+    Ok(record)
+}
+
+fn bind_run(shared: &Arc<Shared>, run_id: &str, turn: &PromptTurn, session: String) {
     if let Some(start) = &turn.private {
         shared
             .private
-            .begin(&run_id, Some(session), &turn.bot_id, &turn.prompt, start);
+            .begin(run_id, Some(session), &turn.bot_id, &turn.prompt, start);
         shared
             .attribution
-            .set_private(&run_id, &turn.bot_id, start.pinned.clone());
-    } else {
-        shared.attribution.set(&run_id, &turn.bot_id);
+            .set_private(run_id, &turn.bot_id, start.pinned.clone());
+        return;
     }
-    Ok(record)
+    if turn.persistent.is_some() {
+        shared.persistent.register(run_id, turn.persistent.clone());
+        shared.attribution.set_with_mode(run_id, &turn.bot_id, true);
+        return;
+    }
+    shared.attribution.set(run_id, &turn.bot_id);
 }
 
 fn open_acp_session(
