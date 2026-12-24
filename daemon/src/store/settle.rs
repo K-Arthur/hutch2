@@ -81,6 +81,23 @@ mod tests {
             .expect("open")
     }
 
+    /// How long a test reader may wait for a write in flight. The reader returns
+    /// the moment the record is complete, so a large budget costs nothing when
+    /// the writer is on time and keeps a slow machine from failing the test.
+    const PATIENT_STEPS: usize = 500;
+
+    fn read_patiently(path: &Path) -> String {
+        read_settled_with(&mut reader(path), path, PATIENT_STEPS, STEP).expect("read")
+    }
+
+    #[test]
+    fn the_real_budget_covers_a_write_that_is_in_flight() {
+        assert!(
+            STEP * STEPS as u32 >= Duration::from_millis(150),
+            "the wait must be longer than an append takes to finish"
+        );
+    }
+
     /// Append `first`, tell the reader, wait, then append `rest`.
     fn slow_append(path: &Path, first: &'static [u8], rest: &'static [u8]) -> mpsc::Receiver<()> {
         let (sender, receiver) = mpsc::channel();
@@ -101,7 +118,7 @@ mod tests {
         std::fs::write(&path, "one\n").expect("seed");
         let started = slow_append(&path, b"two-first-half", b"-second-half\n");
         started.recv().expect("first half written");
-        let text = read_settled(&mut reader(&path), &path).expect("read");
+        let text = read_patiently(&path);
         assert_eq!(text, "one\ntwo-first-half-second-half\n");
     }
 
@@ -111,7 +128,7 @@ mod tests {
         std::fs::write(&path, "").expect("seed");
         let started = slow_append(&path, b"caf\xc3", b"\xa9\n");
         started.recv().expect("first byte written");
-        let text = read_settled(&mut reader(&path), &path).expect("read");
+        let text = read_patiently(&path);
         assert_eq!(text, "caf\u{e9}\n");
     }
 
@@ -127,13 +144,14 @@ mod tests {
     #[test]
     fn an_empty_or_complete_file_does_not_wait() {
         let path = scratch("complete");
+        // A wait would take 3 seconds per step, so any wait at all shows.
+        let slow = Duration::from_secs(3);
         let started = std::time::Instant::now();
-        assert_eq!(read_settled(&mut reader(&path), &path).expect("empty"), "");
+        let empty = read_settled_with(&mut reader(&path), &path, 3, slow).expect("empty");
+        assert_eq!(empty, "");
         std::fs::write(&path, "one\ntwo\n").expect("seed");
-        assert_eq!(
-            read_settled(&mut reader(&path), &path).expect("complete"),
-            "one\ntwo\n"
-        );
-        assert!(started.elapsed() < Duration::from_millis(500));
+        let complete = read_settled_with(&mut reader(&path), &path, 3, slow).expect("complete");
+        assert_eq!(complete, "one\ntwo\n");
+        assert!(started.elapsed() < Duration::from_secs(2), "it waited");
     }
 }

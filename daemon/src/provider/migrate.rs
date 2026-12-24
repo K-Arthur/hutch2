@@ -207,6 +207,15 @@ mod tests {
             }
         };
         lock(0o555);
+        // Permission bits do not stop root, and the test means nothing when the
+        // folder can be written, so say so instead of failing or passing.
+        let probe = dir.join("probe");
+        if std::fs::File::create(&probe).is_ok() {
+            let _ = std::fs::remove_file(&probe);
+            lock(0o755);
+            eprintln!("skipped: this account can write to a read-only folder (running as root)");
+            return;
+        }
         let loaded = load_config(&dir);
         lock(0o755);
         let config = loaded.expect("a read-only legacy config must still load");
