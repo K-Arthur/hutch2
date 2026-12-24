@@ -11,11 +11,16 @@ impl App {
             return;
         }
         if self.active_run().is_some() || self.sending {
+            if self.queue.is_some() {
+                // One place in the queue: never replace a message that is waiting, and
+                // keep what was typed so nothing is lost.
+                self.set_notice("a message is already queued: send, edit or cancel it first");
+                return;
+            }
             self.queue = Some(trimmed);
-            self.failed_send = None;
             self.composer_clear();
             self.composer_expanded = false;
-            self.set_notice("message queued for when the run ends (click it to edit or cancel)");
+            self.set_notice("message queued for when the run ends (click it, then e to edit or delete to cancel)");
             return;
         }
         let Some(tx) = self.worker_tx.clone() else {
@@ -219,11 +224,20 @@ impl App {
 
     pub(super) fn maybe_send_queued(&mut self) {
         // A refused message is dealt with first, so the queue never sends on top of it.
-        if self.sending || self.active_run().is_some() || self.failed_send.is_some() {
+        if self.sending
+            || self.active_run().is_some()
+            || self.failed_send.is_some()
+            || self.worker_tx.is_none()
+        {
             return;
         }
         if let Some(prompt) = self.queue.take() {
+            // Sending clears the composer, which holds whatever is being typed ahead.
+            let draft = self.composer.clone();
             self.dispatch_send(prompt);
+            if !draft.is_empty() {
+                self.set_composer(draft);
+            }
         }
     }
 }

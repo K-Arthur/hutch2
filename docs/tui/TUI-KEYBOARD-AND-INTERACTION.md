@@ -224,7 +224,9 @@ overwrites what you have typed (it says so and leaves both where they are), and
 sending anything else replaces a refused message (it stays in the composer's
 up-arrow history). While a run is going, `esc` stops the run, so focus a queued
 message with a click, then `e` or `delete`. Only one message can be queued: a
-second replaces the first.
+second is refused with a notice (what you typed stays in the composer) until the
+first has gone out, been taken back or cancelled. A queued message that goes out
+when the run ends leaves what you are typing ahead alone.
 
 The design used `esc` for discard and cancel. `esc` already stops a running run
 and leaves the stream, so `delete` is used instead. These states are small local

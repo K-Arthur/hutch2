@@ -20,7 +20,10 @@ impl App {
         if key.code == KeyCode::Char('v')
             && !matches!(
                 class,
-                StreamClass::Approval(_) | StreamClass::Batch(_) | StreamClass::Question(_)
+                StreamClass::Approval(_)
+                    | StreamClass::Batch(_)
+                    | StreamClass::Question(_)
+                    | StreamClass::Outgoing(_)
             )
             && self.current_chat_handoff().is_some()
         {
