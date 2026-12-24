@@ -169,6 +169,10 @@ fn metadata(
         Vec::new()
     };
     let tool_formats = rich_tool_formats(provider, &supported_parameters);
+    let responses_api =
+        crate::provider::capability::live_capability(listed, provider.kind, card.tools, fetched_at);
+    let execution_modes =
+        crate::provider::capability::verified_execution_modes(responses_api.as_ref());
     Ok(ModelMetadata {
         id: spec.id.clone(),
         display_name: listed
@@ -200,5 +204,7 @@ fn metadata(
         modalities: card.modalities.clone(),
         caching: hosted_caching(provider.kind, card.cache_read_per_token.is_some()),
         tool_formats,
+        execution_modes,
+        responses_api,
     })
 }

@@ -108,11 +108,15 @@ fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
             "modalities",
             "caching",
             "tool_formats",
+            "execution_modes",
+            "responses_api",
         ],
         "model",
     )?;
     let (hard_limit_tokens, compaction_trigger_tokens, output_cap_tokens) =
         parse_optional_limits(value)?;
+    let execution_modes = super::capability::parse_execution_modes(value, "model")?;
+    let responses_api = super::capability::parse_responses_api(value, "model")?;
     Ok(ModelMetadata {
         id: required_str(value, "id", "model")?.to_string(),
         display_name: required_str(value, "display_name", "model")?.to_string(),
@@ -134,6 +138,8 @@ fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
         modalities: enum_array(value, "modalities", "model", MODALITIES)?,
         caching: parse_caching(required_object(value, "caching", "model")?)?,
         tool_formats: enum_array(value, "tool_formats", "model", TOOL_FORMATS)?,
+        execution_modes,
+        responses_api,
     })
 }
 

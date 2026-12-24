@@ -50,6 +50,7 @@ impl Router {
             context: ContextMemory::new(),
             policy,
             config_cache: ConfigCache::default(),
+            responses: crate::provider::responses::chain::ChainStore::new(),
         }
     }
 }

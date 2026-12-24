@@ -143,6 +143,8 @@ pub fn model(
             cache_read_priced: true,
         },
         tool_formats: tool_formats.iter().map(|value| value.to_string()).collect(),
+        execution_modes: hutch_daemon::provider::capability::default_execution_modes(),
+        responses_api: None,
     }
 }
 

@@ -284,6 +284,7 @@ fn write_provider_router(app_data: &Path, credential_ref: &str) {
             model: Some(MODEL.to_string()),
             variant: None,
             zdr: None,
+            persistent: false,
         },
     );
     let router = router_config(&["openrouter"], default_rules(), bots);

@@ -35,7 +35,13 @@ pub fn fetch_provider(
     };
     let provider = provider_info(&options, existing.as_ref())?;
     let models = model_specs(&options, existing.as_ref())?;
-    let fetched = metadata::fetch_models(&provider, &models, transport, credentials)?;
+    let mut fetched = metadata::fetch_models(&provider, &models, transport, credentials)?;
+    if provider.kind.supports_responses_api() {
+        let secret = metadata::resolve_secret(&provider, credentials)
+            .ok()
+            .flatten();
+        probe_responses(&provider, secret.as_deref(), &mut fetched, transport);
+    }
     let fetched_at = now_rfc3339();
     let mut record = match existing {
         Some(record) => ProviderRecord {
@@ -70,6 +76,27 @@ pub fn fetch_provider(
     validate_provider_record(&record)?;
     store_config::write_provider_record(app_data, &record)?;
     Ok(record)
+}
+
+fn probe_responses(
+    provider: &ProviderInfo,
+    secret: Option<&str>,
+    models: &mut [ModelMetadata],
+    transport: &dyn HttpTransport,
+) {
+    for model in models {
+        if model.responses_api.is_some() {
+            continue;
+        }
+        let Ok(api) =
+            super::responses::probe::probe_capability(provider, &model.id, secret, transport)
+        else {
+            continue;
+        };
+        model.responses_api = Some(api);
+        model.execution_modes =
+            crate::provider::capability::verified_execution_modes(model.responses_api.as_ref());
+    }
 }
 
 fn provider_info(

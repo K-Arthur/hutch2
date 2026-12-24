@@ -164,6 +164,7 @@ pub fn sticky(provider: &str, model: &str) -> RouterConfig {
             model: Some(model.to_string()),
             variant: None,
             zdr: None,
+            persistent: false,
         },
     );
     router_config(&[provider], default_rules(), bots)

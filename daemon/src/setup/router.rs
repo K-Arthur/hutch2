@@ -48,6 +48,7 @@ pub(super) fn upsert_router(
             model: Some(model.to_string()),
             variant: None,
             zdr: None,
+            persistent: false,
         },
     );
     write_router_config(app_data, &router)

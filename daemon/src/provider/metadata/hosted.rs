@@ -59,6 +59,11 @@ fn rich_model(
     let supported_parameters = rich_parameters(entry);
     let modalities = rich_modalities(entry);
     let tool_formats = rich_tool_formats(provider, &supported_parameters);
+    let tools = supported_parameters.iter().any(|value| value == "tools");
+    let responses_api =
+        crate::provider::capability::live_capability(entry, provider.kind, tools, fetched_at);
+    let execution_modes =
+        crate::provider::capability::verified_execution_modes(responses_api.as_ref());
     Ok(ModelMetadata {
         id: spec.id.clone(),
         display_name: entry
@@ -82,6 +87,8 @@ fn rich_model(
         modalities,
         caching: hosted_caching(provider.kind, cache_read_priced),
         tool_formats,
+        execution_modes,
+        responses_api,
     })
 }
 

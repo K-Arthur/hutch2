@@ -151,6 +151,24 @@ fn validate_bot_choice(
     {
         return Err(format!("bot {bot_id} names unknown variant {variant}"));
     }
+    if choice.persistent {
+        let model = choice
+            .provider
+            .as_deref()
+            .and_then(|provider| providers.get(provider))
+            .and_then(|record| choice.model.as_deref().and_then(|id| record.model(id)));
+        let Some(model) = model else {
+            return Err(format!(
+                "bot {bot_id} enables persistent mode without a pinned provider and model"
+            ));
+        };
+        if let Err(reason) = model.persistent_reason() {
+            return Err(format!(
+                "bot {bot_id} enables persistent mode but model {} is unsupported: {reason}",
+                model.id
+            ));
+        }
+    }
     Ok(())
 }
 

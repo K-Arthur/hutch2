@@ -234,6 +234,7 @@ fn difficulty_env(dir: &TestDir) -> (MockServer, Router) {
             model: Some("vendor/cheap".to_string()),
             variant: None,
             zdr: None,
+            persistent: false,
         },
     );
     setup(

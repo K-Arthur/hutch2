@@ -79,6 +79,18 @@ pub fn model_json(model: &ModelMetadata) -> Json {
             "tool_formats",
             Json::Array(model.tool_formats.iter().map(Json::string).collect()),
         ),
+        (
+            "execution_modes",
+            Json::Array(model.execution_modes.iter().map(Json::string).collect()),
+        ),
+        (
+            "responses_api",
+            model
+                .responses_api
+                .as_ref()
+                .map(|api| api.to_json())
+                .unwrap_or(Json::Null),
+        ),
     ])
 }
 

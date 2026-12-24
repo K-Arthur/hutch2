@@ -247,6 +247,7 @@ pub fn write_checker_config(app_data: &Path, server_url: &str) {
             model: Some(MODEL.to_string()),
             variant: None,
             zdr: None,
+            persistent: false,
         },
     );
     let mut router = router_config(&[ACTING_PROVIDER, CHECKER_PROVIDER], default_rules(), bots);

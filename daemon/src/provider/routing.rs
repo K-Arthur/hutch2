@@ -14,6 +14,7 @@ pub struct CapabilityNeeds {
     pub min_context: Option<u32>,
     pub modality: Option<String>,
     pub streaming: bool,
+    pub persistent: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
