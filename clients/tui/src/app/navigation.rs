@@ -131,6 +131,7 @@ impl App {
         self.stream_error = None;
         self.cancel_requested = false;
         self.queue = None;
+        self.failed_send = None;
         self.composer_clear();
         self.history_index = None;
         match run {

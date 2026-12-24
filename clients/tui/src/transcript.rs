@@ -66,9 +66,28 @@ impl SystemKind {
     }
 }
 
+/// Where a message of yours is on its way to the channel, before a run exists
+/// for it. Once a run does, the transcript is the record and this is gone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SendState {
+    /// Waiting for the run in progress to end.
+    Queued,
+    /// The channel refused it, for this reason.
+    Failed(String),
+}
+
+/// A message of yours that is not in a run yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Outgoing {
+    pub text: String,
+    pub state: SendState,
+}
+
 #[derive(Clone, Debug)]
 pub enum ItemKind {
     User(String),
+    /// Your message, queued or refused: shown at the end of the stream.
+    Outgoing(Outgoing),
     Assistant(String),
     Tool(ToolView),
     System(SystemKind),

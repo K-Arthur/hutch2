@@ -6,7 +6,7 @@ use crate::transcript::{Item, ItemKind};
 use crate::ui::approval::{approval_lines, batch_lines};
 
 use super::TranscriptView;
-use super::messages::{assistant_block, user_lines};
+use super::messages::{assistant_block, outgoing_lines, user_lines};
 
 /// How a block is drawn. Your message and the bot's work are told apart by
 /// shape (heavy rail against thin rail), label and position, not by the fill
@@ -26,7 +26,7 @@ pub(super) enum Look {
 impl Look {
     fn of(kind: &ItemKind) -> Self {
         match kind {
-            ItemKind::User(_) => Look::YourMessage,
+            ItemKind::User(_) | ItemKind::Outgoing(_) => Look::YourMessage,
             ItemKind::Assistant(_) => Look::BotWork,
             ItemKind::Tool(_) => Look::BotCard,
             _ => Look::Boxed,
@@ -145,7 +145,10 @@ fn build_panel_inner(
     }
     let compact_message = view.compact
         && !compact_expanded
-        && matches!(item.kind, ItemKind::User(_) | ItemKind::Assistant(_));
+        && matches!(
+            item.kind,
+            ItemKind::User(_) | ItemKind::Outgoing(_) | ItemKind::Assistant(_)
+        );
     let height = if compact_message {
         content.truncate(1);
         usize::from(!content.is_empty())
@@ -175,14 +178,15 @@ fn item_panel(
     let compact = view.compact && !compact_expanded;
     match &item.kind {
         ItemKind::User(text) => {
-            let lines = user_lines(
-                app,
-                text,
-                item.time.as_deref(),
-                inner_width,
-                compact,
-                max_body_lines,
-            );
+            // No run yet, and one is being asked for: the message is on its way.
+            let label = (view.run.is_none() && view.run_state == "starting")
+                .then_some(("sending", Role::Secondary));
+            let time = item.time.as_deref();
+            let lines = user_lines(app, text, time, label, inner_width, compact, max_body_lines);
+            (lines, Role::Raised, Role::Tertiary, false)
+        }
+        ItemKind::Outgoing(out) => {
+            let lines = outgoing_lines(app, out, inner_width, compact, max_body_lines);
             (lines, Role::Raised, Role::Tertiary, false)
         }
         ItemKind::Assistant(text) => {
@@ -234,7 +238,7 @@ fn other_panel(app: &App, item: &Item, inner_width: usize) -> (Vec<Line>, Role, 
             Role::Tertiary,
             false,
         ),
-        ItemKind::User(_) | ItemKind::Assistant(_) => {
+        ItemKind::User(_) | ItemKind::Outgoing(_) | ItemKind::Assistant(_) => {
             (Vec::new(), Role::Panel, Role::Tertiary, false)
         }
     }

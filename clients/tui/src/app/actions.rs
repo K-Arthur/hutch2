@@ -12,9 +12,10 @@ impl App {
         }
         if self.active_run().is_some() || self.sending {
             self.queue = Some(trimmed);
+            self.failed_send = None;
             self.composer_clear();
             self.composer_expanded = false;
-            self.set_notice("message queued for when the run ends");
+            self.set_notice("message queued for when the run ends (click it to edit or cancel)");
             return;
         }
         let Some(tx) = self.worker_tx.clone() else {
@@ -22,6 +23,7 @@ impl App {
             return;
         };
         let (bot_id, prompt) = self.resolve_send_target(&trimmed);
+        self.failed_send = None;
         self.composer_clear();
         self.composer_expanded = false;
         self.history_index = None;

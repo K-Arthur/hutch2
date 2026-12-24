@@ -2,7 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{App, Focus};
 use crate::input::stream_nav;
-use crate::transcript::ItemKind;
+use crate::transcript::{ItemKind, SendState};
 
 impl App {
     pub(super) fn key_stream(&mut self, key: KeyEvent) {
@@ -13,23 +13,7 @@ impl App {
             self.work.t6.stream_new_below = 0;
             return;
         }
-        let (len, current, class) = self.with_timeline(|items| {
-            if items.is_empty() {
-                return (0, 0, StreamClass::Other);
-            }
-            let current = self
-                .stream_focus
-                .unwrap_or(items.len() - 1)
-                .min(items.len() - 1);
-            let class = match &items[current].kind {
-                ItemKind::Approval(id) => StreamClass::Approval(id.clone()),
-                ItemKind::Batch(ids) => StreamClass::Batch(ids.clone()),
-                ItemKind::Question(q) => StreamClass::Question(q.clone()),
-                ItemKind::QuestionAnswered(ans) => StreamClass::Answered(ans.answer.clone()),
-                _ => StreamClass::Other,
-            };
-            (items.len(), current, class)
-        });
+        let (len, current, class) = self.focused_stream_class();
         if len == 0 {
             return;
         }
@@ -62,8 +46,44 @@ impl App {
                     self.key_block(key, current, len);
                 }
             }
+            StreamClass::Outgoing(state) => self.key_outgoing(key, &state, current, len),
             StreamClass::Other => self.key_block(key, current, len),
         }
+    }
+
+    /// A message of yours with no run: Enter sends a refused one again, e takes it
+    /// back to the composer, Delete drops it. Esc is not used here: it already
+    /// stops a running run, and leaves the stream.
+    fn key_outgoing(&mut self, key: KeyEvent, state: &SendState, current: usize, len: usize) {
+        let queued = matches!(state, SendState::Queued);
+        match key.code {
+            KeyCode::Char('e') => self.edit_outgoing(queued),
+            KeyCode::Delete => self.discard_outgoing(queued),
+            KeyCode::Enter if !queued => self.retry_failed_send(),
+            _ => self.key_block(key, current, len),
+        }
+    }
+
+    /// How many items there are, which one has the focus, and what kind it is.
+    fn focused_stream_class(&self) -> (usize, usize, StreamClass) {
+        self.with_timeline(|items| {
+            if items.is_empty() {
+                return (0, 0, StreamClass::Other);
+            }
+            let current = self
+                .stream_focus
+                .unwrap_or(items.len() - 1)
+                .min(items.len() - 1);
+            let class = match &items[current].kind {
+                ItemKind::Approval(id) => StreamClass::Approval(id.clone()),
+                ItemKind::Batch(ids) => StreamClass::Batch(ids.clone()),
+                ItemKind::Question(q) => StreamClass::Question(q.clone()),
+                ItemKind::QuestionAnswered(ans) => StreamClass::Answered(ans.answer.clone()),
+                ItemKind::Outgoing(out) => StreamClass::Outgoing(out.state.clone()),
+                _ => StreamClass::Other,
+            };
+            (items.len(), current, class)
+        })
     }
 
     fn key_block(&mut self, key: KeyEvent, current: usize, len: usize) {
@@ -318,6 +338,7 @@ enum StreamClass {
     Batch(Vec<String>),
     Question(crate::work::question::QuestionCard),
     Answered(String),
+    Outgoing(SendState),
     Other,
 }
 
