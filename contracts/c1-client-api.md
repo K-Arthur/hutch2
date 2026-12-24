@@ -440,15 +440,20 @@ which has no pause, so the assistant is running. `PATCH /v1/bots/{bot_id}`
 accepts `paused: true|false`, alone or with other edits; it is refused on `POST /v1/bots`, a non-boolean is `400 invalid_bot`,
 and the implicit main bot (no config file) cannot be paused (`404
 unknown_bot`). Pause is runtime state kept beside the bot config, not part of
-it, and the config file is not rewritten by a pause.
+it. A change that sets only `paused` does not validate or rewrite the config
+file; sent with other edits, the edits are saved first and a failure to write
+the pause answers `500 internal_error` saying the other changes were saved.
 
 A paused assistant starts nothing on its own: scheduled runs and event
 triggers (file, URL, email, webhook, watcher) record a skipped firing with
 reason `paused` instead of a run. Skipped firings advance the schedule and the
 trigger baseline, so resuming never replays what was skipped. Runs the user
 starts themselves are not blocked. If an assistant's pause state cannot be read
-the firing is skipped with reason `pause_state_unreadable`, and the bot routes
-answer `500 internal_error` rather than reporting it running. Clients must not
+the firing is skipped with reason `pause_state_unreadable`. `GET /v1/bots/{id}`
+answers `500 internal_error` naming the file, and `GET /v1/bots` lists that
+assistant as paused with `paused_since` null (it will not run on its own), so
+one bad file does not hide the other assistants; setting `paused` either way
+repairs the file. Files for assistants that do not exist are ignored. Clients must not
 show an assistant as paused from anything other than this field. Existing
 clients that ignore the new fields remain correct, except that a client which
 validates bot views strictly against 1.5 must accept the two new properties.

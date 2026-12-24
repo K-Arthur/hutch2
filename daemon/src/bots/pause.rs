@@ -34,6 +34,14 @@ impl Pause {
         }
     }
 
+    /// The state of an assistant whose file cannot be read: held, with no time.
+    pub fn unreadable() -> Self {
+        Self {
+            paused: true,
+            changed_at: None,
+        }
+    }
+
     /// When the assistant was paused; `None` while it is running.
     pub fn since(&self) -> Option<&str> {
         self.changed_at.as_deref().filter(|_| self.paused)
@@ -63,30 +71,18 @@ pub fn read(app_data: &Path, bot_id: &str) -> Result<Pause, String> {
     read_file(&path)
 }
 
-/// Every assistant that has a state file, for building the bot list in one pass.
-pub fn read_all(app_data: &Path) -> Result<BTreeMap<String, Pause>, String> {
-    let dir = state_dir(app_data);
-    let mut all = BTreeMap::new();
-    if !dir.exists() {
-        return Ok(all);
-    }
-    let entries =
-        fs::read_dir(&dir).map_err(|error| format!("cannot list the assistant state: {error}"))?;
-    for entry in entries {
-        let path = entry
-            .map_err(|error| format!("cannot list the assistant state: {error}"))?
-            .path();
-        if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
-            continue;
-        }
-        let id = path
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        validate_bot_id(&id).map_err(|error| format!("{}: {error}", file_label(&path)))?;
-        all.insert(id, read_file(&path)?);
-    }
-    Ok(all)
+/// The state of the named assistants, for building the bot list in one pass.
+/// One bad file never hides the others, and files for assistants that do not
+/// exist are not read. An assistant whose file cannot be read is reported
+/// paused: the scheduler skips it (`pause_state_unreadable`) until the file is
+/// repaired, so "running" would be wrong. Pausing or resuming it repairs it.
+pub fn read_for(app_data: &Path, ids: &[String]) -> BTreeMap<String, Pause> {
+    ids.iter()
+        .map(|id| {
+            let state = read(app_data, id).unwrap_or_else(|_| Pause::unreadable());
+            (id.clone(), state)
+        })
+        .collect()
 }
 
 /// Pauses or resumes. Pausing an assistant that is already paused keeps the

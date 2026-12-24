@@ -38,15 +38,21 @@ fn pausing_twice_keeps_the_original_time() {
 }
 
 #[test]
-fn read_all_lists_every_assistant_with_a_state_file() {
+fn read_for_reads_only_the_named_assistants() {
     let dir = scratch("all");
     set(&dir, "mail", true, "2026-12-23T10:00:00Z").expect("pause mail");
     set(&dir, "code", false, "2026-12-23T10:05:00Z").expect("resume code");
-    let all = read_all(&dir).expect("read all");
-    assert_eq!(all.len(), 2);
+    set(&dir, "gone", true, "2026-12-23T10:06:00Z").expect("pause gone");
+    let ids = ["mail".to_string(), "code".to_string(), "fresh".to_string()];
+    let all = read_for(&dir, &ids);
+    assert_eq!(all.len(), 3);
     assert!(all["mail"].paused);
     assert!(!all["code"].paused);
-    assert!(read_all(&scratch("empty")).expect("empty").is_empty());
+    assert!(!all["fresh"].paused, "no file means running");
+    assert!(
+        !all.contains_key("gone"),
+        "an assistant not asked for is not read"
+    );
 }
 
 #[test]
@@ -57,7 +63,10 @@ fn a_corrupt_state_file_is_an_error_that_names_only_the_file() {
     let error = read(&dir, "mail").expect_err("corrupt file must not read as active");
     assert!(error.contains("mail.json"), "{error}");
     assert!(!error.contains(dir.to_string_lossy().as_ref()), "{error}");
-    assert!(read_all(&dir).is_err());
+    let ids = ["mail".to_string()];
+    let unreadable = &read_for(&dir, &ids)["mail"];
+    assert!(unreadable.paused, "the scheduler skips it, so it is held");
+    assert_eq!(unreadable.since(), None);
 }
 
 #[test]
