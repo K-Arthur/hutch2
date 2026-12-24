@@ -6,6 +6,7 @@
 //! field, and is idempotent: a second load sees the current version and does
 //! not rewrite the file. Unknown or missing versions stay explicit errors.
 
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use crate::json::Json;
@@ -24,6 +25,23 @@ pub(super) fn lock() -> MutexGuard<'static, ()> {
 }
 
 /// All contract versions accepted on read, legacy first and current last.
+/// Say once per file that an upgraded config could not be saved.
+pub(super) fn warn_unwritten(path: &Path, error: &str) {
+    static WARNED: std::sync::OnceLock<Mutex<std::collections::HashSet<PathBuf>>> =
+        std::sync::OnceLock::new();
+    let seen = WARNED.get_or_init(|| Mutex::new(std::collections::HashSet::new()));
+    let first = seen
+        .lock()
+        .map(|mut seen| seen.insert(path.to_path_buf()))
+        .unwrap_or(true);
+    if first {
+        eprintln!(
+            "hutch-daemon: could not save the upgraded {} ({error}); using the upgraded copy in memory",
+            path.display()
+        );
+    }
+}
+
 pub(super) fn supported_contract_versions() -> Vec<&'static str> {
     let mut versions = C4_LEGACY_CONTRACT_VERSIONS.to_vec();
     versions.push(C4_CONTRACT_VERSION);
@@ -171,6 +189,38 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(router_path(&dir)).expect("router"),
             router_text
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_read_only_config_still_loads_from_the_upgraded_copy() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("read-only");
+        let original_router = write_old_fixture(&dir);
+        let original_provider =
+            std::fs::read_to_string(provider_path(&dir, "openrouter")).expect("provider");
+        let lock = |mode: u32| {
+            for folder in [dir.clone(), dir.join("providers")] {
+                std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode))
+                    .expect("permissions");
+            }
+        };
+        lock(0o555);
+        let loaded = load_config(&dir);
+        lock(0o755);
+        let config = loaded.expect("a read-only legacy config must still load");
+        assert_eq!(config.router.contract_version, CONTRACT_VERSION);
+        assert_eq!(
+            std::fs::read_to_string(router_path(&dir))
+                .expect("router")
+                .trim_end(),
+            original_router,
+            "nothing could be written, so the file is as it was"
+        );
+        assert_eq!(
+            std::fs::read_to_string(provider_path(&dir, "openrouter")).expect("provider"),
+            original_provider
         );
     }
 

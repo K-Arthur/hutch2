@@ -93,12 +93,19 @@ fn migrate_provider_file(path: &Path) -> Result<ProviderRecord, String> {
     let record = parse_provider_record(&value)?;
     validate_provider_record(&record)?;
     if upgraded {
-        let document = format!("{value}\n");
-        paths::write_atomic(path, &document)
-            .map_err(|error| format!("cannot migrate {}: {error}", path.display()))?;
-        invalidate_config();
+        write_back(path, &value);
     }
     Ok(record)
+}
+
+/// Save an upgraded config file. If it cannot be written (a read-only config
+/// folder), the upgraded copy in memory is still correct, so the load goes on
+/// with it, and the daemon says so once per file instead of refusing to start.
+fn write_back(path: &Path, value: &json::Json) {
+    match paths::write_atomic(path, &format!("{value}\n")) {
+        Ok(()) => invalidate_config(),
+        Err(error) => super::migrate::warn_unwritten(path, &error.to_string()),
+    }
 }
 
 pub fn load_router_config(app_data: &Path) -> Result<RouterConfig, String> {
@@ -122,10 +129,7 @@ fn migrate_router_config(path: &Path) -> Result<RouterConfig, String> {
     let upgraded = super::migrate::upgrade_contract_version(&mut value, "router config")?;
     let config = parse_router_config(&value)?;
     if upgraded {
-        let document = format!("{value}\n");
-        paths::write_atomic(path, &document)
-            .map_err(|error| format!("cannot migrate {}: {error}", path.display()))?;
-        invalidate_config();
+        write_back(path, &value);
     }
     Ok(config)
 }
