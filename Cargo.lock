@@ -1729,6 +1729,7 @@ name = "hutch-tui"
 version = "0.1.0"
 dependencies = [
  "crossterm",
+ "hutch-attach",
  "serde",
  "serde_json",
 ]
