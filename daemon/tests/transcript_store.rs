@@ -389,3 +389,27 @@ fn a_reopened_store_continues_the_sequence() {
     assert_eq!(detail.events.len(), 2);
     assert_eq!(detail.unmapped.len(), 0);
 }
+
+#[test]
+fn a_transcript_cut_off_mid_record_still_refuses_to_open() {
+    // The open waits briefly for an append in flight (see store/settle.rs). A
+    // tail that never completes is crash damage and must still be reported.
+    let dir = TestDir::new("cut-off-tail");
+    let path = paths::transcript_path(&dir.app_data());
+    {
+        let store = store(&dir);
+        start(&store, "run-1", "default");
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .expect("append");
+    std::io::Write::write_all(&mut file, b"{\"schema_version\":\"1.4.0\",\"seq\"").expect("cut");
+    match Store::open(&path) {
+        Err(StoreError::Invalid(message)) => {
+            assert!(message.contains("partial record"), "{message}");
+        }
+        Err(other) => panic!("wrong error for a cut-off tail: {other:?}"),
+        Ok(_) => panic!("a transcript with a cut-off tail must not open"),
+    }
+}

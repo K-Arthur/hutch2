@@ -1,0 +1,139 @@
+//! Reading a transcript that another handle may be appending to.
+//!
+//! The daemon keeps one `Store` handle and appends with a single `write_all`
+//! per record. A CLI command, a client tool or a test can open a second handle
+//! on the same file. On Linux a read that lands in the middle of an append can
+//! see the file size grow page by page, so it ends in a half-written record,
+//! sometimes in the middle of a UTF-8 character. That is a write in flight, not
+//! damage. A tail that is still incomplete after the wait is real damage (a
+//! crash mid-record) and is handed back as it is, so the caller reports it.
+
+use std::fs::File;
+use std::io::{self, Read, Seek, SeekFrom};
+use std::path::Path;
+use std::thread;
+use std::time::Duration;
+
+use super::StoreError;
+
+const STEP: Duration = Duration::from_millis(10);
+const STEPS: usize = 20;
+
+pub(super) fn read_settled(file: &mut File, path: &Path) -> Result<String, StoreError> {
+    read_settled_with(file, path, STEPS, STEP)
+}
+
+fn read_settled_with(
+    file: &mut File,
+    path: &Path,
+    steps: usize,
+    step: Duration,
+) -> Result<String, StoreError> {
+    let mut bytes = Vec::new();
+    for attempt in 0..=steps {
+        bytes.clear();
+        file.seek(SeekFrom::Start(0))
+            .and_then(|_| file.read_to_end(&mut bytes))
+            .map_err(|source| read_error(path, source))?;
+        if bytes.last().is_none_or(|last| *last == b'\n') || attempt == steps {
+            break;
+        }
+        thread::sleep(step);
+    }
+    String::from_utf8(bytes).map_err(|error| {
+        read_error(
+            path,
+            io::Error::new(io::ErrorKind::InvalidData, error.utf8_error()),
+        )
+    })
+}
+
+fn read_error(path: &Path, source: io::Error) -> StoreError {
+    StoreError::Io {
+        context: format!("read {}", path.display()),
+        source,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs::OpenOptions;
+    use std::io::Write;
+    use std::sync::mpsc;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "hutch-settle-{name}-{}-{}",
+            std::process::id(),
+            crate::time::unix_millis()
+        ));
+        std::fs::create_dir_all(&dir).expect("dir");
+        dir.join("transcript.jsonl")
+    }
+
+    fn reader(path: &Path) -> File {
+        OpenOptions::new()
+            .create(true)
+            .read(true)
+            .append(true)
+            .open(path)
+            .expect("open")
+    }
+
+    /// Append `first`, tell the reader, wait, then append `rest`.
+    fn slow_append(path: &Path, first: &'static [u8], rest: &'static [u8]) -> mpsc::Receiver<()> {
+        let (sender, receiver) = mpsc::channel();
+        let path = path.to_path_buf();
+        thread::spawn(move || {
+            let mut file = OpenOptions::new().append(true).open(&path).expect("append");
+            file.write_all(first).expect("first half");
+            sender.send(()).expect("signal");
+            thread::sleep(Duration::from_millis(60));
+            file.write_all(rest).expect("second half");
+        });
+        receiver
+    }
+
+    #[test]
+    fn waits_for_an_append_that_is_in_flight() {
+        let path = scratch("inflight");
+        std::fs::write(&path, "one\n").expect("seed");
+        let started = slow_append(&path, b"two-first-half", b"-second-half\n");
+        started.recv().expect("first half written");
+        let text = read_settled(&mut reader(&path), &path).expect("read");
+        assert_eq!(text, "one\ntwo-first-half-second-half\n");
+    }
+
+    #[test]
+    fn waits_when_the_write_stops_inside_a_character() {
+        let path = scratch("utf8");
+        std::fs::write(&path, "").expect("seed");
+        let started = slow_append(&path, b"caf\xc3", b"\xa9\n");
+        started.recv().expect("first byte written");
+        let text = read_settled(&mut reader(&path), &path).expect("read");
+        assert_eq!(text, "caf\u{e9}\n");
+    }
+
+    #[test]
+    fn a_tail_that_never_completes_is_returned_as_it_is() {
+        let path = scratch("damaged");
+        std::fs::write(&path, "one\n{\"broken").expect("seed");
+        let text = read_settled_with(&mut reader(&path), &path, 3, Duration::from_millis(1))
+            .expect("read");
+        assert_eq!(text, "one\n{\"broken");
+    }
+
+    #[test]
+    fn an_empty_or_complete_file_does_not_wait() {
+        let path = scratch("complete");
+        let started = std::time::Instant::now();
+        assert_eq!(read_settled(&mut reader(&path), &path).expect("empty"), "");
+        std::fs::write(&path, "one\ntwo\n").expect("seed");
+        assert_eq!(
+            read_settled(&mut reader(&path), &path).expect("complete"),
+            "one\ntwo\n"
+        );
+        assert!(started.elapsed() < Duration::from_millis(500));
+    }
+}

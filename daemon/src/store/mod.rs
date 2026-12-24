@@ -13,13 +13,14 @@ mod reads;
 mod record;
 mod rollup;
 mod run_index;
+mod settle;
 mod spend;
 mod validate;
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::fs::{self, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
@@ -186,13 +187,7 @@ impl Store {
                 context: format!("open {}", path.display()),
                 source,
             })?;
-        let mut text = String::new();
-        file.seek(SeekFrom::Start(0))
-            .and_then(|_| file.read_to_string(&mut text))
-            .map_err(|source| StoreError::Io {
-                context: format!("read {}", path.display()),
-                source,
-            })?;
+        let text = settle::read_settled(&mut file, &path)?;
         let mut inner = Inner {
             file,
             seq: 0,
