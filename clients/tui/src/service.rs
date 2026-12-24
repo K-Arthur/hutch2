@@ -20,7 +20,7 @@ const _: () = assert!(api::SHUTDOWN_REQUEST_TIMEOUT.as_secs() + EXIT_FLOOR.as_se
 mod connect;
 mod launch;
 use connect::Options;
-use hutch_attach::{Departure, Role};
+use hutch_attach::{Departure, Role, Withdrawn};
 use launch::wait_or_kill;
 
 fn configure_command(command: &mut Command, app_data: &Path) {
@@ -89,8 +89,7 @@ impl ServiceHandle {
 
     pub fn shutdown(&mut self, client: &DaemonClient) {
         if let Departure::Stop { child, withdrawn } = self.depart() {
-            stop(client, child);
-            drop(withdrawn);
+            stop(client, child, withdrawn);
         }
     }
 
@@ -112,8 +111,7 @@ impl Drop for ServiceHandle {
     /// another client is using it.
     fn drop(&mut self) {
         if let Departure::Stop { child, withdrawn } = self.depart() {
-            stop(&self.client, child);
-            drop(withdrawn);
+            stop(&self.client, child, withdrawn);
         }
     }
 }
@@ -121,10 +119,13 @@ impl Drop for ServiceHandle {
 /// Ask the daemon to stop and wait for it, with one budget for the request and the
 /// wait together (not the sum of two separate waits) and a floor so that a late
 /// answer still leaves time to exit.
-fn stop(client: &DaemonClient, mut child: std::process::Child) {
+fn stop(client: &DaemonClient, mut child: std::process::Child, withdrawn: Withdrawn) {
     let deadline = Instant::now() + SHUTDOWN_BUDGET;
     let _ = api::shutdown_daemon(client);
     wait_or_kill(&mut child, deadline, EXIT_FLOOR);
+    if let Some(problem) = withdrawn.finish(&mut child) {
+        eprintln!("hutch-tui: {problem}");
+    }
 }
 
 struct LaunchConfig {

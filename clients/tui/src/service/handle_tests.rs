@@ -71,6 +71,17 @@ fn lease_for(dir: &Path, client_pid: u32, daemon: u32) {
     fs::write(leases.join(client_pid.to_string()), format!("{daemon}\n")).expect("lease");
 }
 
+/// The record a serving daemon publishes, so that leaving has one to set aside.
+fn publish(dir: &Path, daemon: u32) {
+    let state = dir.join("state");
+    fs::create_dir_all(&state).expect("state");
+    fs::write(
+        state.join("daemon.json"),
+        format!(r#"{{"pid":{daemon},"role":"serve","port":4321,"shareable":true}}"#),
+    )
+    .expect("record");
+}
+
 fn alive(pid: u32) -> bool {
     Command::new("kill")
         .args(["-0", &pid.to_string()])
@@ -115,6 +126,7 @@ fn quitting_after_attaching_gives_the_lease_back_and_asks_nothing() {
 fn the_starter_asks_its_daemon_to_stop_when_nobody_else_is_attached() {
     let dir = folder("quit-alone");
     let daemon = sleeper();
+    publish(&dir, daemon.id());
     let server = channel(Some(daemon.id()));
     let (client, mut handle) = handle(Role::Owner(daemon), &dir, &server);
     assert!(!handle.attached());
@@ -122,6 +134,11 @@ fn the_starter_asks_its_daemon_to_stop_when_nobody_else_is_attached() {
     assert_eq!(
         requests(&server),
         vec!["POST /v1/daemon/shutdown HTTP/1.1".to_string()]
+    );
+    assert!(!dir.join("state").join("daemon.json").exists());
+    assert!(
+        !dir.join("state").join("daemon.json.leaving").exists(),
+        "nothing is left behind once the daemon is gone"
     );
 }
 
@@ -132,10 +149,15 @@ fn the_starter_leaves_a_daemon_that_another_client_is_using() {
     let pid = daemon.id();
     let other = sleeper();
     lease_for(&dir, other.id(), pid);
+    publish(&dir, pid);
     let server = channel(Some(pid));
     let (client, mut handle) = handle(Role::Owner(daemon), &dir, &server);
     handle.shutdown(&client);
     assert!(alive(pid), "another client is using it");
+    assert!(
+        dir.join("state").join("daemon.json").exists(),
+        "and it can still be found"
+    );
     assert_eq!(
         requests(&server),
         Vec::<String>::new(),
