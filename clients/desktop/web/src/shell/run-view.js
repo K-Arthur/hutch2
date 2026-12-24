@@ -1,5 +1,13 @@
-import { escapeHtml } from "./util.js";
+import { escapeHtml, toJson } from "./util.js";
 import { buildTimeline, costLabel, short, stateOf } from "./run-timeline.js";
+import { announcer } from "./announcer.js";
+import {
+  announceApprovalRecord,
+  announceRunStart,
+  announceRunTerminal,
+  announceRunTool,
+  seedRunCues,
+} from "./run-cues.js";
 
 class RunView {
   constructor() {
@@ -25,6 +33,7 @@ class RunView {
     this.queued = false;
     this.unsubscribed = false;
     this.chatId = null;
+    this.seenCues = new Set();
   }
 
   bind({ api, chat, assistant, onUpdate }) {
@@ -41,6 +50,7 @@ class RunView {
     this.run = run;
     this.prompt = run.prompt || prompt;
     this.chatId = this.chat?.summary?.id;
+    announceRunStart(this, run);
     this.renderNow();
     try {
       await this.api.subscribeRun(run.id, 0);
@@ -79,6 +89,14 @@ class RunView {
       store_seq: Number(record.store_seq || 0),
       kind: record.type || "unmapped",
     });
+    if (record.type === "tool.proposed" || record.type === "tool.executed" || record.type === "receipt.stored") {
+      announceRunTool(this, record);
+    }
+    if (record.type === "approval.requested") {
+      announceApprovalRecord(record);
+      this.noteApproval(record);
+      this.refresh();
+    }
     if (record.type === "run.ended") {
       this.sawEnded = true;
       this.cancelling = false;
@@ -92,11 +110,8 @@ class RunView {
         stop_reason: stop || this.run?.stop_reason,
         ended_at: record.payload?.ended_at || this.run?.ended_at,
       };
+      announceRunTerminal(this, record);
       this.finish();
-      this.refresh();
-    }
-    if (record.type === "approval.requested") {
-      this.noteApproval(record);
       this.refresh();
     }
     this.renderNow();
@@ -114,18 +129,25 @@ class RunView {
 
   onError(error) {
     this.error = error?.message || String(error);
+    announcer.assertive(`Run error: ${this.error}`, { key: `run:${this.run?.id || "none"}:error` });
     this.renderNow();
   }
 
   async cancel() {
     if (!this.run || this.isTerminal()) return;
     this.cancelling = true;
+    const stopKey = `run:${this.run.id}:stopping`;
+    this.seenCues.add(stopKey);
+    announcer.polite("Stopping…", { key: stopKey, immediate: true });
     this.renderNow();
     try {
       await this.api.cancelRun(this.run.id);
     } catch (error) {
       this.cancelling = false;
-      this.onError(error);
+      const message = error?.message || String(error);
+      this.error = message;
+      announcer.assertive(`Could not stop: ${message}`);
+      this.renderNow();
     }
   }
 
@@ -172,6 +194,7 @@ class RunView {
     );
     if (pending) this.noteApproval(pending);
     this.error = "";
+    seedRunCues(this);
     this.finish();
     this.renderNow();
   }
@@ -220,9 +243,37 @@ class RunView {
     if (this.onUpdate) this.onUpdate(this.render(), this.isActive());
   }
 
+  persistentInfo() {
+    const started = this.records.find((record) => record.type === "run.started")?.payload || {};
+    const ended = this.records.find((record) => record.type === "run.ended")?.payload || {};
+    const steps = this.records.filter((record) => record.type === "persistent.step");
+    const checks = this.records.filter((record) => record.type === "verification.check");
+    const lastCheck = checks[checks.length - 1]?.payload || null;
+    const verification = ended.verification || this.run?.verification || null;
+    const isPersistent =
+      started.execution_mode === "persistent" ||
+      this.run?.execution_mode === "persistent" ||
+      this.run?.persistent_state != null;
+    let statusText = "";
+    if (isPersistent) {
+      if (!this.isTerminal()) {
+        const stepWord = `Step ${steps.length}`;
+        statusText = lastCheck
+          ? `${stepWord} · ${lastCheck.passed ? "verification passed" : "verification failed"}`
+          : `${stepWord} · waiting for verification`;
+      } else if (verification) {
+        statusText = verification.verified ? "Verified" : "Finished, not verified";
+      } else if (this.status().state === "stopped") {
+        statusText = "Stopped by you";
+      }
+    }
+    return { isPersistent, statusText, verification, steps: steps.length, check: lastCheck };
+  }
+
   render() {
     if (!this.run) return "";
     const status = this.status();
+    const persistent = this.persistentInfo();
     const waiting =
       status.state === "waiting"
         ? this.waiting || { tool: "an action", summary: "the approvals inbox" }
@@ -231,9 +282,12 @@ class RunView {
     const items = this.timeline();
     const cost = costLabel(this.run.cost);
     const costClass = this.run.cost?.known === true ? "" : " unknown";
-    return `<section class="run-view" data-run-id="${escapeHtml(this.run.id)}" data-run-state="${status.state}">
+    return `<section class="run-view" aria-label="Run activity" data-run-id="${escapeHtml(this.run.id)}" data-run-state="${status.state}" data-execution-mode="${
+      persistent.isPersistent ? "persistent" : "standard"
+    }">
       <div class="run-head">
         <hutch-badge state="${status.badge}" label="${escapeHtml(status.label)}"></hutch-badge>
+        ${persistent.isPersistent ? `<span class="run-mode" data-run-mode="persistent">Persistent</span>` : ""}
         <span class="run-model">${escapeHtml(model)}</span>
         <span class="run-cost${costClass}" data-run-cost>${escapeHtml(cost)}</span>
         <span class="run-spacer"></span>
@@ -243,20 +297,38 @@ class RunView {
             : `<a class="row-action" href="#/runs/${encodeURIComponent(this.run.id)}" data-run-receipts>Receipts</a>`
         }
       </div>
+      ${
+        persistent.isPersistent
+          ? `<p class="run-persistent" data-persistent-status data-persistent-step="${persistent.steps}">${escapeHtml(
+              persistent.statusText,
+            )}</p>`
+          : ""
+      }
       ${this.error ? `<p class="run-error" role="status">${escapeHtml(this.error)}</p>` : ""}
       ${waiting ? `<p class="run-waiting" data-run-waiting>Waiting on you: ${escapeHtml(
         waiting.tool,
       )} ${escapeHtml(waiting.command || waiting.target || waiting.summary || "")}. Deciding arrives with the approvals inbox.</p>` : ""}
-      <div class="run-thread">${items.map((item) => this.item(item)).join("")}</div>
+      <ol class="run-thread" aria-label="Run steps" data-run-thread>${items
+        .map((item) => `<li class="run-step">${this.item(item)}</li>`)
+        .join("")}</ol>
       ${this.isTerminal() ? `<p class="run-end" data-run-end>${escapeHtml(this.endLine())}</p>` : ""}
     </section>`;
   }
 
   endLine() {
     const status = this.status();
+    const persistent = this.persistentInfo();
     if (status.state === "stopped") return "Stopped by you. The engine keeps the partial reply above.";
     if (status.state === "interrupted") return "The engine stopped unexpectedly. This run was interrupted and does not resume.";
-    if (status.state === "failed") return "The run failed.";
+    if (status.state === "failed") {
+      return persistent.isPersistent && persistent.verification && !persistent.verification.verified
+        ? "The run failed. Verification did not pass."
+        : "The run failed.";
+    }
+    if (persistent.isPersistent) {
+      if (persistent.verification?.verified === true) return "Finished and verified.";
+      if (persistent.verification?.verified === false) return "Finished, not verified.";
+    }
     return "Finished.";
   }
 
@@ -321,15 +393,6 @@ class RunView {
       waiting: this.waiting,
       cancelling: this.cancelling,
     };
-  }
-}
-
-function toJson(value) {
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value ?? {}, null, 2);
-  } catch {
-    return String(value ?? "");
   }
 }
 

@@ -153,7 +153,8 @@ function composerHtml(chat, daemon, down, busy, uiState) {
   const assistant = uiState?.targetAssistant || chat.assistant;
   const modeMap = { hybrid: "Hybrid", local_only: "Local only", strict_offline: "Strict offline" };
   const modeLabel = modeMap[uiState?.runMode || "hybrid"] || "Hybrid";
-  const modelLabel = uiState?.modelOverride || assistant.model || "Default model";
+  const baseModelLabel = uiState?.modelOverride || assistant.model || "Default model";
+  const modelLabel = uiState?.persistent === true ? `${baseModelLabel} · Persistent` : baseModelLabel;
   const caps = uiState?.capsView;
   const capLabel = capLabelFor(caps);
   const placeholder = down
@@ -242,7 +243,11 @@ export function renderChat(data) {
     codingDiff = null, runDetail = null, drawerOpen = false, composerUi = {},
   } = data;
   const messages = chat.messages
-    .map((message) => renderMessage(message, chat, chats, daemon))
+    .map((message) => {
+      const html = renderMessage(message, chat, chats, daemon);
+      return html ? `<li class="chat-message">${html}</li>` : "";
+    })
+    .filter(Boolean)
     .join("");
   const down = daemonDown(daemon);
   const main = chat.summary.kind === "main";
@@ -255,16 +260,18 @@ export function renderChat(data) {
   const statusSlot = main && chat.status_line ? statusLine(chat.status_line) : "";
   const showEngine = main && down;
   const activeDetail = runDetail || (runView.run ? { run: runView.run, events: runView.records, tool_calls: runView.toolCalls } : chat.task?.detail);
+  const heading = chat.summary.title || (main ? "Hutch" : "Chat");
   return `<div class="chat-shell-split">
     <section class="chat-view" data-chat-id="${escapeHtml(chat.summary.id)}">
-      <div class="chat-thread">
+      <h1 class="sr-only" tabindex="-1" data-chat-heading>${escapeHtml(heading)}</h1>
+      <div class="chat-thread" role="log" aria-label="Conversation" aria-live="off">
         <div class="chat-column">
           <div class="chat-date">Today</div>
           ${privateNotice ? `<p class="private-closed-notice" data-private-closed-notice role="status">${escapeHtml(privateNotice)}</p>` : ""}
           <div data-brief-slot>${briefSlot}</div>
           ${needsSlot}
           ${statusSlot}
-          ${messages || `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
+          ${messages ? `<ol class="chat-messages" aria-label="Messages">${messages}</ol>` : `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
           ${codingDiff ? renderCodeDiffCard(codingDiff) : ""}
           <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
           ${stoppedRetryBar(chat, runView.run)}

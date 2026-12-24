@@ -49,6 +49,10 @@ function eventKind(type) {
       return "approval-terminal";
     case "run.interrupted":
       return "run-interrupted";
+    case "persistent.step":
+      return "persistent-step";
+    case "verification.check":
+      return "verification-check";
     default:
       return "record";
   }
@@ -265,6 +269,14 @@ function eventItem(record, indexes) {
   }
   if (record.type === "run.interrupted") {
     return { ...base, status: "failed", title: "Run interrupted", text: payload.detail || "" };
+  }
+  if (record.type === "persistent.step") {
+    const text = [payload.state_chaining, payload.store ? "stored" : "stateless"].filter(Boolean).join(" · ");
+    return { ...base, status: payload.completed ? "done" : "failed", title: `Persistent step · turn ${payload.turn || 0}`, text };
+  }
+  if (record.type === "verification.check") {
+    const text = [payload.basis, payload.summary].filter(Boolean).join(" · ");
+    return { ...base, status: payload.passed ? "done" : "failed", title: `Verification ${payload.passed ? "passed" : "failed"} · attempt ${payload.attempt || 0}`, text };
   }
   return { ...base, title: `Record · ${record.type}`, text: record.reason || "" };
 }

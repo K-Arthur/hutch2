@@ -9,6 +9,8 @@ export const SLASH_COMMANDS = [
   { cmd: "/attach", desc: "Attach files from your computer", shortcut: "Mod+U" },
   { cmd: "/remember", desc: "Ask Hutch to remember something. It asks first", shortcut: "" },
   { cmd: "/summary", desc: "Sum up this chat so far", shortcut: "" },
+  { cmd: "/export markdown", desc: "Export this session as Markdown (.md)", shortcut: "Mod+Shift+E" },
+  { cmd: "/export json", desc: "Export this session as JSON (.json)", shortcut: "" },
 ];
 
 export function detectComposerTrigger(value, cursor) {
@@ -73,7 +75,42 @@ export function renderSlashPopover(query, activeIdx = 0) {
   </div>`;
 }
 
-export function renderModelPopover(catalog, { selectedModel = "", runMode = "hybrid", query = "" } = {}) {
+export function modelSupportsPersistent(catalog, providerId, modelId) {
+  if (!modelId) return false;
+  const providers = catalog?.providers || [];
+  for (const provider of providers) {
+    if (providerId && provider.id !== providerId) continue;
+    const details = provider.model_details || [];
+    const detail = details.find((item) => item.id === modelId);
+    if (detail) return detail.persistent === true;
+  }
+  return false;
+}
+
+function persistentToggleHtml(catalog, selectedModel, selectedProvider, persistent) {
+  if (!selectedModel) return "";
+  if (!modelSupportsPersistent(catalog, selectedProvider, selectedModel)) {
+    return `<div class="popover-mode-bar" data-persistent-unavailable>
+      <span class="popover-mode-label">Execution</span>
+      <span class="popover-sub">This model does not support Persistent mode</span>
+    </div>`;
+  }
+  const buttons = [
+    ["false", "Standard"],
+    ["true", "Persistent"],
+  ]
+    .map(
+      ([id, label]) =>
+        `<button class="segment" type="button" data-pick-persistent="${id}" aria-pressed="${String(persistent) === id}">${label}</button>`,
+    )
+    .join("");
+  return `<div class="popover-mode-bar" data-persistent-toggle>
+    <span class="popover-mode-label">Execution</span>
+    <div class="segmented" role="group" aria-label="Execution mode">${buttons}</div>
+  </div>`;
+}
+
+export function renderModelPopover(catalog, { selectedModel = "", selectedProvider = "", persistent = false, runMode = "hybrid", query = "" } = {}) {
   const q = query.trim().toLowerCase();
   const localGroups = [];
   const ollama = catalog?.local?.ollama?.models || [];
@@ -97,19 +134,24 @@ export function renderModelPopover(catalog, { selectedModel = "", runMode = "hyb
         .slice(0, 6);
       if (!models.length) return "";
       return `<div class="popover-group-head"><span>${escapeHtml(p.name)}</span><span>Leaves this computer</span></div>` +
-        models.map((m) => `<button class="popover-row${selectedModel === m ? " is-selected" : ""}" type="button" data-pick-model="${escapeHtml(m)}" data-pick-provider="${escapeHtml(p.id)}">
-          <span class="popover-main"><span class="popover-title">${escapeHtml(m)}</span><span class="popover-sub">${p.selected ? "Default" : "Ready"}</span></span>
+        models.map((m) => {
+          const capable = modelSupportsPersistent(catalog, p.id, m);
+          return `<button class="popover-row${selectedModel === m ? " is-selected" : ""}" type="button" data-pick-model="${escapeHtml(m)}" data-pick-provider="${escapeHtml(p.id)}" data-persistent-supported="${capable}">
+          <span class="popover-main"><span class="popover-title">${escapeHtml(m)}</span><span class="popover-sub">${p.selected ? "Default" : "Ready"}${capable ? " · Persistent available" : ""}</span></span>
+          ${capable ? `<span class="popover-badge" data-persistent-badge>Persistent</span>` : ""}
           ${selectedModel === m ? icon("check", "xs") : ""}
-        </button>`).join("");
+        </button>`;
+        }).join("");
     })
     .join("");
   const localHtml = filteredLocal.length
     ? `<div class="popover-group-head"><span>ON THIS COMPUTER</span><span>Stays on this computer</span></div>` +
-      filteredLocal.map((m) => `<button class="popover-row${selectedModel === m.model ? " is-selected" : ""}" type="button" data-pick-model="${escapeHtml(m.model)}" data-pick-provider="${escapeHtml(m.provider)}">
+      filteredLocal.map((m) => `<button class="popover-row${selectedModel === m.model ? " is-selected" : ""}" type="button" data-pick-model="${escapeHtml(m.model)}" data-pick-provider="${escapeHtml(m.provider)}" data-persistent-supported="false">
         <span class="popover-main"><span class="popover-title">${escapeHtml(m.model)}</span><span class="popover-sub">${escapeHtml(m.providerName)} · ${escapeHtml(m.meta)}</span></span>
         ${selectedModel === m.model ? icon("check", "xs") : ""}
       </button>`).join("")
     : "";
+  const persistentHtml = persistentToggleHtml(catalog, selectedModel, selectedProvider, persistent);
   const modeButtons = [
     ["hybrid", "Hybrid"],
     ["local_only", "Local only"],
@@ -118,6 +160,7 @@ export function renderModelPopover(catalog, { selectedModel = "", runMode = "hyb
   return `<div class="composer-popover composer-popover-wide" role="dialog" aria-label="Choose model" data-composer-popover="model">
     <label class="popover-search">${icon("search", "sm")}<input type="search" value="${escapeHtml(query)}" placeholder="Search models" data-model-search></label>
     <div class="popover-list">${localHtml}${cloudHtml || `<p class="popover-empty">No connected cloud providers yet.</p>`}</div>
+    ${persistentHtml}
     <div class="popover-mode-bar">
       <span class="popover-mode-label">Where assistants may run</span>
       <div class="segmented" role="group" aria-label="Run mode">${modeButtons}</div>

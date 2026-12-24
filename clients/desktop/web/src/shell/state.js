@@ -37,6 +37,21 @@ export const api = {
   files: (filter = "all", query = "") => invoke("list_files", { filter, query }),
   file: (fileId) => invoke("get_file", { fileId }),
   exportFile: (fileId, destination = null) => invoke("export_file", { fileId, destination }),
+  filePreviewOpen: (fileId) => invoke("file_preview_open", { fileId }),
+  filePreviewClose: (previewId) => invoke("file_preview_close", { previewId }),
+  filePreviewSource: (fileId) => invoke("file_preview_source", { fileId }),
+  previewOpenExternal: (url) => invoke("preview_open_external", { url }),
+  previewOpenInBrowser: (previewId) => invoke("preview_open_in_browser", { previewId }),
+  exportSession: (args = {}) =>
+    invoke("export_session", {
+      format: args.format,
+      chatId: args.chatId ?? null,
+      runId: args.runId ?? null,
+      title: args.title ?? null,
+      kind: args.kind ?? "chat",
+      allowLivePrivate: Boolean(args.allowLivePrivate),
+      destination: args.destination ?? null,
+    }),
   chooseAttachment: () => invoke("choose_attachment"),
   checkAttachment: (path) => invoke("check_attachment", { path }),
   allowAttachment: (path, chatId, chatTitle) =>
@@ -59,8 +74,8 @@ export const api = {
   daemonStart: () => invoke("daemon_start"),
   daemonStop: () => invoke("daemon_stop"),
   daemonRetry: () => invoke("daemon_retry"),
-  createRun: (assistantId, prompt, modelOverride = null, provider = null, chatId = null, chatTitle = null) =>
-    invoke("create_run", { assistantId, prompt, modelOverride, provider, chatId, chatTitle }),
+  createRun: (assistantId, prompt, modelOverride = null, provider = null, chatId = null, chatTitle = null, persistent = null) =>
+    invoke("create_run", { assistantId, prompt, modelOverride, provider, chatId, chatTitle, persistent }),
   privateModelPreview: ({ botId = "default", provider = null, model = null } = {}) =>
     invoke("private_model_preview", { botId, provider, model }),
   privateModelOptions: () => invoke("private_model_options"),
@@ -100,6 +115,7 @@ export const api = {
   pairingRemove: (deviceId) => invoke("pairing_remove", { deviceId }),
   preferencesGet: () => invoke("preferences_get"),
   preferencesPatch: (patch) => invoke("preferences_patch", { patch }),
+  screenReaderDetect: (choice = null) => invoke("screen_reader_detect", { choice }),
   shortcutsGet: () => invoke("shortcuts_get"),
   shortcutsSave: (bindings) => invoke("shortcuts_save", { bindings }),
   shortcutsReset: () => invoke("shortcuts_reset"),
@@ -142,6 +158,26 @@ export const api = {
   subscribeRun: (runId, after) => invoke("subscribe_run", { runId, after }),
   unsubscribeRun: () => invoke("unsubscribe_run"),
   dropRunStream: () => invoke("selftest_drop_run_stream"),
+  voiceStatus: () => invoke("voice_status"),
+  voiceModels: () => invoke("voice_models"),
+  voiceInstallModel: (modelId, source = null) => invoke("voice_install_model", { modelId, source }),
+  voiceDeleteModel: (modelId) => invoke("voice_delete_model", { modelId }),
+  voiceDevices: () => invoke("voice_devices"),
+  voiceSelectDevices: (input, output) => invoke("voice_select_devices", { input, output }),
+  voiceStartSession: (request) => invoke("voice_start_session", { request }),
+  voiceStopSession: (sessionId) => invoke("voice_stop_session", { sessionId }),
+  voiceMute: (sessionId, muted) => invoke("voice_mute", { sessionId, muted }),
+  voiceInterrupt: (sessionId) => invoke("voice_interrupt", { sessionId }),
+  voiceMode: (sessionId, mode) => invoke("voice_mode", { sessionId, mode }),
+  voiceTalk: (sessionId, held) => invoke("voice_talk", { sessionId, held }),
+  voiceSnapshot: (sessionId) => invoke("voice_snapshot", { sessionId }),
+  voiceSubscribeSession: (sessionId, after = 0) =>
+    invoke("voice_subscribe_session", { sessionId, after }),
+  voiceUnsubscribeSession: () => invoke("voice_unsubscribe_session"),
+  voiceSubscribeModels: (after = 0) => invoke("voice_subscribe_models", { after }),
+  voiceUnsubscribeModels: () => invoke("voice_unsubscribe_models"),
+  onVoiceEvent: (handler) =>
+    window.__TAURI__.event.listen("voice-event", (event) => handler(event.payload)),
   onDaemon: (handler) =>
     window.__TAURI__.event.listen("daemon-status", (event) => handler(event.payload)),
   onRunRecord: (handler) =>
@@ -152,4 +188,6 @@ export const api = {
     window.__TAURI__.event.listen("run-error", (event) => handler(event.payload)),
   onPresence: (handler) =>
     window.__TAURI__.event.listen("presence", (event) => handler(event.payload)),
+  onPreviewChanged: (handler) =>
+    window.__TAURI__.event.listen("preview-changed", (event) => handler(event.payload)),
 };
