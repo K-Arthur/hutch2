@@ -2,6 +2,7 @@ pub mod activity;
 pub mod approval;
 pub mod chats;
 pub mod diff;
+pub mod export;
 pub mod feed;
 pub mod files;
 pub mod handoff;
@@ -27,6 +28,8 @@ pub mod state;
 pub mod t6_state;
 pub mod tabs;
 pub mod time;
+pub mod voice;
+pub mod voice_text;
 
 pub use state::{ActivityPane, FeedEditorField, Overlay, RunPane, WorkState};
 pub use t6_state::{AllBotsFilter, BotFieldEdit, BotFieldKind, T6Work};

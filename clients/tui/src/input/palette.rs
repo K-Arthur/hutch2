@@ -41,6 +41,8 @@ pub enum PaletteAction {
     PreviousTab,
     CloseTab,
     ReopenTab,
+    ExportSessionMarkdown,
+    ExportSessionJson,
 }
 
 pub fn palette_kind(action: &PaletteAction) -> &'static str {
@@ -131,6 +133,14 @@ impl App {
                 PaletteAction::Theme(theme.name.to_string()),
             ));
         }
+        items.push((
+            "Export this chat as Markdown".into(),
+            PaletteAction::ExportSessionMarkdown,
+        ));
+        items.push((
+            "Export this chat as JSON".into(),
+            PaletteAction::ExportSessionJson,
+        ));
     }
 
     fn dynamic_entries(&self) -> Vec<(String, PaletteAction)> {
@@ -207,6 +217,8 @@ impl App {
             PaletteAction::PreviousTab => self.cycle_chat_tab(false),
             PaletteAction::CloseTab => self.close_active_tab(),
             PaletteAction::ReopenTab => self.reopen_last_closed_tab(),
+            PaletteAction::ExportSessionMarkdown => self.dispatch_export_session("markdown", None),
+            PaletteAction::ExportSessionJson => self.dispatch_export_session("json", None),
             PaletteAction::RunDetail => match self.selected_run_id() {
                 Some(run_id) => self.open_run_detail(&run_id),
                 None => self.set_notice("no run selected for receipts"),
