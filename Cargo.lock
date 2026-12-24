@@ -1657,6 +1657,7 @@ dependencies = [
 name = "hutch-desktop"
 version = "0.1.0"
 dependencies = [
+ "hutch-attach",
  "serde",
  "serde_json",
  "tauri",

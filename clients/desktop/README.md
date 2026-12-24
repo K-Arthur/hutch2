@@ -36,8 +36,14 @@ headless Linux without a Secret Service, set `HUTCH_CREDENTIAL_STORE=file` so
 the desktop and daemon share the 0600 secret file under
 `<app-data>/secrets/credentials.json`.
 
-The shell starts `hutch-daemon serve --port 0` and attaches over loopback HTTP
-with the bearer token; the spawned daemon starts the installed pinned engine
+The shell attaches over loopback HTTP, with the bearer token, to the daemon that
+is already serving the data folder (a terminal app's, say), or starts
+`hutch-daemon serve --port 0` for the folder when there is none. It uses the
+folder's shared token, `<app-data>/state/channel-token` (mode `0600`), so a
+terminal app can attach to the same daemon, and the daemon's output goes to
+`<app-data>/logs/daemon.log`. Closing the window stops a daemon the shell
+started, unless another client is using it; one it attached to, or one at
+`HUTCH_DAEMON_URL`, is never stopped by it. The daemon starts the installed pinned engine
 before it reports listening, so a complete profile reaches a running engine on
 cold launch. The desktop bundle declares `icons/icon.png` and enables the GTK
 app id (`com.hutch.desktop`) so Wayland compositors associate the window with

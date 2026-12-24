@@ -23,16 +23,13 @@ either app against it.
 | I want | Do this | Section |
 |---|---|---|
 | Just the terminal app, in one or several terminals | Start `hutch-tui`. It attaches to the daemon already serving the data folder, or starts one. | [3](#3-terminal-app-only) |
-| Just the desktop app | Start `hutch-desktop`. It starts and stops its own daemon. | [4](#4-desktop-app-only) |
-| Both, seeing the same chats and one engine | Start a daemon yourself, then attach both apps to it. | [5](#5-both-apps-on-one-daemon) |
+| Just the desktop app | Start `hutch-desktop`. It attaches to the daemon already serving the data folder, or starts one. | [4](#4-desktop-app-only) |
+| Both, seeing the same chats and one engine | Open `hutch-tui` and `hutch-desktop` on the same data folder, in either order. The second attaches to the first's daemon. | [5](#5-both-apps-on-one-daemon) |
 | To try something without touching my real data | Give every program its own `HUTCH_APP_DATA`. | [6](#6-a-separate-test-instance) |
 
-Several terminal apps on one data folder share one daemon. The desktop app
-still starts a daemon with a token of its own, which nothing else can attach
-to, so do not open it and a terminal app on the same data folder in their
-default mode: the second one is refused with a message. See
-[one daemon per data folder](#one-daemon-per-data-folder) and
-[several projects at once](#several-projects-at-once).
+Every terminal app and desktop window on one data folder shares one daemon,
+whichever opens first. See [one daemon per data folder](#one-daemon-per-data-folder)
+and [several projects at once](#several-projects-at-once).
 
 ## 2. One-time setup
 
@@ -144,8 +141,9 @@ terminal of at least 80x24. `hutch-tui --help` prints every option.
   a moment (`hutch-daemon update`, or a daemon that is still starting). The app
   waits up to 30 seconds for it (as long as a daemon may take to start), then
   shows the reason. A daemon that was started
-  with a token of its own (`--token`, or the desktop app today) cannot be
-  attached to, and the app says so at once instead of waiting.
+  with a token of its own (`--token`, or `HUTCH_CHANNEL_TOKEN` in its
+  environment) cannot be attached to, and the app says so at once instead of
+  waiting.
 - **Help.** `?` lists the keys for the current screen. The full map is in
   [tui/TUI-KEYBOARD-AND-INTERACTION.md](tui/TUI-KEYBOARD-AND-INTERACTION.md).
 
@@ -157,8 +155,24 @@ terminal of at least 80x24. `hutch-tui --help` prints every option.
 
 The app needs a display. It finds `hutch-daemon` through `HUTCH_DAEMON_BIN`,
 then beside its own executable, then `target/release` and `target/debug` of the
-workspace, then `PATH`. It starts the daemon with a private random token and
-stops it when you close the window.
+workspace, then `PATH`.
+
+Like the terminal app, it first looks for a daemon that is already serving the
+data folder (one a terminal started, or one you started with `hutch-daemon
+serve`) and attaches to it. If there is none it starts `hutch-daemon serve --port
+0` itself, and that daemon stays available to a terminal app you open next. The
+token comes from `<data folder>/state/channel-token`, and the daemon's output goes
+to `<data folder>/logs/daemon.log`. Closing the window stops a daemon the desktop
+started, unless a terminal is using it (then it keeps running and stops by itself
+after the last one quits). A daemon the desktop attached to is never stopped by
+it, and neither is one at `HUTCH_DAEMON_URL`.
+
+A daemon the desktop attaches to keeps the provider, model and engine settings
+it was started with: the desktop's own choice applies only to a daemon the
+desktop starts. If the window's connection banner says it is disconnected,
+**Retry** replaces a daemon the desktop started even while a terminal is attached
+to it (it is not answering, so it serves nobody); a daemon the desktop only
+attached to is never stopped by it.
 
 ```sh
 ./target/release/hutch-desktop --app-data ~/hutch-x   # different data folder
@@ -170,8 +184,13 @@ If the window shows a connection banner, read its detail line first and use
 
 ## 5. Both apps on one daemon
 
-Start a daemon yourself, then attach each app to it. Both apps then show the
-same chats, runs and spend, and there is one engine.
+The easy way: open `hutch-tui` and `hutch-desktop` on the same data folder, in
+either order. The second finds the first's daemon and attaches, so both show the
+same chats, runs and spend, with one engine. There is nothing to export.
+
+Use the steps below when you want to run the daemon yourself, for example to
+keep it running with both apps closed, or to choose its port. Start it, then
+attach each app to it.
 
 Use the same data folder for all three programs. Set it once per terminal:
 
@@ -254,7 +273,7 @@ HUTCH_APP_DATA=~/hutch-project-b ./target/release/hutch-tui    # project B
 ```
 
 They get one daemon each, independent of each other, and never block each
-other. Several terminals (and, once the desktop app can attach, a desktop window)
+other. Several terminals and a desktop window
 on the *same* folder share that folder's one daemon. A single daemon serving
 several workspaces is not built.
 
@@ -264,7 +283,8 @@ several workspaces is not built.
 |---|---|
 | `hutch-tui` that started the daemon | Quit (Ctrl+C, then Ctrl+C again). The daemon and engine stop with it, unless another terminal is using the daemon; then they stop after the last one quits. |
 | `hutch-tui` that attached to a daemon | Quit. It gives back its note in `state/leases/`; the daemon is not touched. |
-| `hutch-desktop` on its own | Close the window. Its daemon and engine stop with it. |
+| `hutch-desktop` that started the daemon | Close the window. The daemon and engine stop with it, unless a terminal is using the daemon; then they stop after the last one quits. |
+| `hutch-desktop` that attached to a daemon | Close the window. It gives back its note in `state/leases/`; the daemon is not touched. |
 | A daemon you started | Ctrl+C in its terminal, or the clean stop below. The engine stops with it. |
 
 An app that dies without closing (a crash, `kill -9`) leaves its daemon to
@@ -298,7 +318,7 @@ Each row was reproduced against a running daemon.
 | TUI shows `no_channel_token: HUTCH_DAEMON_URL is set but there is no token for it` | No `HUTCH_CHANNEL_TOKEN`, and no token file in the data folder it is using | Point `HUTCH_APP_DATA` at the daemon's data folder, or export `HUTCH_CHANNEL_TOKEN` |
 | Desktop banner: "HUTCH_DAEMON_URL is set but no channel token was provided" | No token in the environment and none at `<data folder>/state/channel-token` for the folder the desktop is using | Set `HUTCH_CHANNEL_TOKEN`, or set `HUTCH_APP_DATA` to the daemon's folder, then **Retry** |
 | Desktop connects but shows no providers or chats | The desktop is using a different data folder than the daemon | Set the same `HUTCH_APP_DATA` for both |
-| `hutch-daemon: another Hutch daemon is already serving this data folder (pid ..., port ...)` | A daemon (often the other app's) already holds this folder | Follow the message, or see [one daemon per data folder](#one-daemon-per-data-folder) |
+| `hutch-daemon: another Hutch daemon is already serving this data folder (pid ..., port ...)` | A daemon (one you started, or an app's) already holds this folder | Follow the message, or see [one daemon per data folder](#one-daemon-per-data-folder) |
 | `hutch-daemon: cannot start the channel: Address already in use (os error 98)` | Port 8787 is taken, often by a daemon you forgot | Stop that daemon, or start this one with `--port 0` and use the printed port |
 | Engine shows "stopped" on a new data folder | The engine was never installed there | Run `hutch-daemon install --source ...` ([section 2](#2-one-time-setup)) |
 | Engine "crashed" or will not start | The engine binary is missing, not executable, or failed its check | Read the failure and log tail: `curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/v1/daemon/status`, or `hutch-daemon logs`. The failure kind and message are in the reply. Reinstall with `install --source ...`, then Start from the engine control |
@@ -328,19 +348,19 @@ file (plain `hutch-daemon serve`, or a terminal app's daemon), it gives a line t
 paste, `HUTCH_DAEMON_URL=http://127.0.0.1:<port> HUTCH_CHANNEL_TOKEN="$(cat "<token file>")"`
 (the path is quoted because a macOS data folder contains a space), as in
 [section 5](#5-both-apps-on-one-daemon). If the holder has not finished starting
-it says to try again in a few seconds. If it was started by the desktop app (which
-still starts its daemon with a private token, which cannot be shared), close that
-app, give the new one its own `HUTCH_APP_DATA`, or start one daemon yourself and
-attach to it.
+it says to try again in a few seconds. If it was started with a token of its own
+(`--token`, or `HUTCH_CHANNEL_TOKEN` in its environment), which cannot be shared,
+stop it, give the new one its own `HUTCH_APP_DATA`, or start one daemon yourself
+and attach to it.
 
-How the sharing works: a daemon a terminal starts runs for that terminal. A
-terminal that attaches writes a note, `<data folder>/state/leases/<its pid>`,
-holding the daemon's pid. While the terminal that started the daemon, or any
-terminal with a note, is running, the daemon stays; when the last has gone it
-stops itself, within a second or two. A note left behind by a terminal that
-crashed is removed by the daemon. When the terminal that started the daemon
-quits, it first sets the daemon's record (`state/daemon.json`) aside, then looks
-for notes: a terminal opened at that moment finds nothing to attach to and waits
+How the sharing works: a daemon an app (terminal or desktop) starts runs for that
+app. An app that attaches writes a note, `<data folder>/state/leases/<its pid>`,
+holding the daemon's pid. While the app that started the daemon, or any app with
+a note, is running, the daemon stays; when the last has gone it stops itself,
+within a second or two. A note left behind by an app that crashed is removed by
+the daemon. When the app that started the daemon quits, it first sets the
+daemon's record (`state/daemon.json`) aside, then looks for notes: an app opened
+at that moment finds nothing to attach to and waits
 for the daemon to finish stopping, then starts a fresh one, instead of attaching
 to a daemon on its way out. If someone is using the daemon the record is put
 back and the daemon keeps running. Because other terminals can attach, the token is
@@ -355,9 +375,10 @@ Things worth knowing:
   second daemon would be told "still starting" for as long as the first runs.
   `probe` keeps the folder until its engine has stopped, not just until its own
   code finishes.
-- This is what you will see if you open `hutch-desktop` and then `hutch-tui` (or
-  the other way round) in their default mode on one folder. It is intended:
-  before the lock, both ran and wrote to the same transcript.
+- Opening `hutch-desktop` and `hutch-tui` on one folder, in either order, is
+  the supported way to use both: the second attaches to the first's daemon. What
+  is refused is a second *daemon* on the folder (two `hutch-daemon serve`, say),
+  because before the lock two daemons ran and wrote to the same transcript.
 - The lock is released the moment the holder exits for any reason, including
   `kill -9` and a crash, so there is no stale lock to clean up. `daemon.json`
   next to it (`pid`, `role`, `port`, `shareable`) can outlive a crashed daemon;
