@@ -1,8 +1,8 @@
 mod support;
 
 use hutch_tui::app::App;
-use hutch_tui::events::WorkerCommand;
-use hutch_tui::model::DaemonStatus;
+use hutch_tui::events::{AppEvent, WorkerCommand};
+use hutch_tui::model::{DaemonStatus, Problem};
 use support::t3::*;
 use support::t5::*;
 
@@ -63,5 +63,27 @@ fn restart_works_from_an_unreachable_engine() {
             .iter()
             .any(|command| matches!(command, WorkerCommand::RestartDaemon)),
         "Restart must reach the daemon"
+    );
+}
+
+#[test]
+fn a_start_the_daemon_refuses_because_the_engine_is_coming_back_says_so() {
+    let (mut app, rx) = wired(keyboard_app());
+    let _ = drain(&rx);
+    app.update(AppEvent::DaemonStarted(Err(Problem::new(
+        409,
+        "already_running",
+        "the engine is already running",
+    ))));
+    let notice = app.notice.clone().unwrap_or_default();
+    assert!(
+        notice.contains("restarting by itself"),
+        "a bare 409 tells the person nothing: {notice:?}"
+    );
+    assert!(
+        drain(&rx)
+            .iter()
+            .any(|c| matches!(c, WorkerCommand::RefreshStatus)),
+        "the status is re-read so the overlay shows what is true now"
     );
 }
