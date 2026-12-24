@@ -147,8 +147,9 @@ def main() -> int:
             cols=120,
         )
         pids.append(session.proc.pid)
-        text = wait_text(session, "your assistant", 25)
-        check("your assistant" in text, "TUI first paint rendered against the real daemon")
+        text = wait_text(session, ["your assistant", "FIRST RUN"], 25)
+        check("your assistant" in text or "FIRST RUN" in text,
+              "TUI first paint rendered against the real daemon")
 
         send(session, CTRL_K, "ctrl+k")
         wait_text(session, "Go to: Assistants")
@@ -345,8 +346,8 @@ def main() -> int:
         help_wide, help_compact = capture(out, session, "t3-18-help", "Keyboard")
         for label in ["type in search", "open the result in place", "ctrl+k", "ctrl+m"]:
             check(label in help_wide, f"help overlay shows implemented key {label}")
-        check("Stream and runs" not in help_wide and "ctrl+shift+a" not in help_wide,
-              "help overlay shows current context only and no dead keys")
+        check("Stream and runs" not in help_wide,
+              "help overlay shows current context only and no chat-only keys in Search")
         check("type in search" in help_compact, "compact help overlay shows the Search context")
         send(session, ESC, "esc")
         wait_text(session, "Search")

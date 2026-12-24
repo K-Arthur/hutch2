@@ -21,7 +21,11 @@ cargo run -p hutch-daemon --release -- serve
 ```
 
 `serve` binds `127.0.0.1:8787` by default, or an ephemeral port with
-`--port 0`, and prints `{"event":"listening","port":N}` on stdout. Other flags:
+`--port 0`, and prints `{"event":"listening","port":N}` on stdout. When a
+pinned engine is installed (or `--source PATH` installs one first), `serve`
+starts it before printing the listening line; a start failure is recorded in
+`state/supervisor.json` and reported by `/v1/daemon/status` instead of
+aborting the channel. Other flags:
 `--app-data PATH`, `--source PATH` (install/use the pinned engine),
 `--config-dir PATH`, `--token TOKEN`, `--provider P`, `--model M`,
 `--no-health`. Run `hutch-daemon help` (or `cargo run -p hutch-daemon --
@@ -37,7 +41,17 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   socket, no TLS, no WebSocket; live runs use SSE at `/v1/runs/{id}/events`).
   Every `/v1/*` route requires `Authorization: Bearer <token>`; `GET /healthz`
   is unauthenticated. Token resolution order: `--token`, `HUTCH_CHANNEL_TOKEN`,
-  then `<app-data>/state/channel-token` (minted 0600 if missing).
+  then `<app-data>/state/channel-token` (minted 0600 if missing; concurrent
+  first mints share the first token). Daemons spawned by a client watch
+  `HUTCH_PARENT_PID` and stop their supervisor if the client vanishes.
+- **Config migration:** `router.json` and provider records written under any
+  supported legacy C4 version (`1.0.0`) upgrade in place to `1.1.0` on first
+  load, preserving user providers, keys, notes, context management and
+  settings; the upgrade is idempotent and unknown versions are refused with a
+  clear error. All writers emit `1.1.0`. Current and legacy C4 versions plus
+  C3 transcript versions live in `daemon/src/versions.rs` (policy config
+  versions in `policy/src/lib.rs`) and are gated against the contracts,
+  generated tokens and conformance records by `scripts/check_versions.py`.
 - **Credential storage:** `keychain:<service>/<provider>` through `secret-tool`
   on Linux, or `<app-data>/secrets/credentials.json` (0700 folder, 0600 file)
   when the keychain is unavailable or `HUTCH_CREDENTIAL_STORE=file`.

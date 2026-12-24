@@ -162,7 +162,7 @@ fn hard_cap_refusal_degrades_plainly() {
 fn assert_blocked_shape(record: &Json, kind: &str) {
     assert_eq!(
         record.get("schema_version").and_then(Json::as_str),
-        Some("1.3.0")
+        Some(hutch_daemon::store::SCHEMA_VERSION)
     );
     assert_eq!(
         record.get("type").and_then(Json::as_str),

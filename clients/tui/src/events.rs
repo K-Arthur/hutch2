@@ -5,6 +5,7 @@ use crate::model::{
     SetupView, SpendSummary, WorkspaceResult,
 };
 use crate::work::approval::ApprovalView;
+use crate::work::feed::FeedInstructionsView;
 use crate::work::private::PrivateModelView;
 use crate::work::rules::StandingRule;
 
@@ -24,16 +25,29 @@ pub enum WorkerCommand {
     RefreshSpend,
     RefreshBrief,
     RefreshDigest,
+    RefreshStatus,
+    RefreshFeedInstructions,
+    SaveFeedInstructions {
+        content: String,
+        label: Option<String>,
+    },
+    RestoreFeedInstructions {
+        version_id: String,
+    },
     RefreshSettings,
     RefreshProviders,
     RefreshRoutines,
     StartDaemon,
+    StopDaemon,
+    RestartDaemon,
     SendPrompt {
         prompt: String,
         bot_id: String,
     },
     FetchPrivateModel {
         bot_id: String,
+        provider: Option<String>,
+        model: Option<String>,
     },
     StartPrivateRun {
         prompt: String,
@@ -153,7 +167,12 @@ pub enum AppEvent {
     Spend(Result<SpendSummary, Problem>),
     Brief(Result<Value, Problem>),
     Digest(Result<Value, Problem>),
+    FeedInstructions(Result<FeedInstructionsView, Problem>),
+    FeedInstructionsSaved(Result<FeedInstructionsView, Problem>),
+    FeedInstructionsRestored(Result<FeedInstructionsView, Problem>),
     DaemonStarted(Result<DaemonStatus, Problem>),
+    DaemonStopped(Result<DaemonStatus, Problem>),
+    DaemonRestarted(Result<DaemonStatus, Problem>),
     RunCreated(Result<RunSummary, Problem>),
     PrivateModel(Result<PrivateModelView, Problem>),
     PrivateRunCreated(Result<RunSummary, Problem>),

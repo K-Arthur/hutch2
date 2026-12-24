@@ -27,6 +27,7 @@ mod sse;
 mod status;
 mod subscription;
 mod token;
+mod watch;
 
 use std::collections::HashMap;
 use std::io;

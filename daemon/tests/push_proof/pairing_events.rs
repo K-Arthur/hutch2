@@ -74,7 +74,7 @@ fn assert_pairing_envelopes(events: &[Json]) {
     for record in events {
         assert_eq!(
             record.get("schema_version").and_then(Json::as_str),
-            Some("1.3.0")
+            Some(hutch_daemon::store::SCHEMA_VERSION)
         );
         assert!(record.get("run_id").is_none() && record.get("run_seq").is_none());
         let source = record.get("source").expect("source");

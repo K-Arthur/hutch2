@@ -35,6 +35,7 @@ impl App {
         self.work.search_query.clear();
         self.work.search_selected = 0;
         self.refresh_memory();
+        self.refresh_files();
         self.refresh_search();
         self.dispatch_refresh_work();
         self.refresh_chats();
@@ -61,6 +62,7 @@ impl App {
             &self.work.details,
             &self.bots,
             &self.main_bot_id(),
+            &self.work.deliverables,
             &self.work.memory_docs,
         );
         let count = result.flat().len();
@@ -77,6 +79,16 @@ impl App {
             SearchTarget::Chat(chat_id) => self.open_chat(&chat_id),
             SearchTarget::Bot(bot_id) => self.open_assistants(Some(&bot_id)),
             SearchTarget::Run(run_id) => self.open_run_detail(&run_id),
+            SearchTarget::File(id) => {
+                self.open_files();
+                match self.work.deliverables.iter().position(|file| file.id == id) {
+                    Some(index) => {
+                        self.work.files_selected = index;
+                        self.open_deliverable();
+                    }
+                    None => self.set_notice("that file is no longer in Files"),
+                }
+            }
             SearchTarget::Memory(index) => {
                 if index < self.work.memory_docs.len() {
                     self.overlay = Overlay::Memory { index, scroll: 0 };

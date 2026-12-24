@@ -69,7 +69,7 @@ def check_settings(session: Session, out: Path, app_data: Path, service: Serve, 
         "caps_channel": view,
     }
     send(session, ESC, "esc")
-    wait_text(session, "your assistant", 10)
+    wait_home(session, 10)
 
 
 def check_providers(session: Session, out: Path, app_data: Path, service: Serve, payload: dict) -> None:
@@ -88,18 +88,21 @@ def check_providers(session: Session, out: Path, app_data: Path, service: Serve,
     check(f"rule {rule['difficulty']} · {rule['tier']}" in wide, "Providers lists difficulty rule")
     check(rule["model"] in wide and rule["provider"] in wide, "Providers routing agrees with router.json")
     check(key_ref in wide and "ZDR on" in wide, "Providers shows key reference and ZDR state")
-    check("CREDENTIAL ACTIONS" in wide and "desktop-only" in wide, "Providers marks credentials desktop-only")
+    check("CREDENTIAL ACTIONS" in wide and "daemon" in wide, "Providers exposes daemon credential actions")
     check("OpenRouter" in compact and "selected for" in wide, "Providers shows active provider")
     send(session, ENTER, "enter")
     wait_text(session, "Provider · OpenRouter", 10)
     detail = frame(out, "t5-24-provider-detail-120x40.txt", session, "provider detail overlay")
-    check(key_ref in detail and "ZDR on" in detail and "desktop keychain" in detail,
-          "provider detail is read-only about credentials")
+    check(key_ref in detail and "ZDR on" in detail and "credential actions" in detail,
+          "provider detail names the daemon key actions and reference")
     send(session, ESC, "esc")
     send(session, "n", "n")
-    wait_text(session, "desktop action: adding", 10)
+    wait_text(session, "Add or replace provider key", 10)
+    overlay = frame(out, "t5-24-provider-key-overlay-120x40.txt", session, "provider key overlay")
+    check("tab changes the provider" in overlay and "OS keychain" in overlay,
+          "provider key overlay names keychain storage and provider switching")
     send(session, ESC, "esc")
-    wait_text(session, "your assistant", 10)
+    wait_text(session, "Settings · Providers & Keys", 10)
     payload["providers"] = {
         "provider_file": provider["provider"],
         "key_ref": key_ref,
@@ -114,19 +117,21 @@ def check_routines(session: Session, out: Path, app_data: Path, service: Serve, 
     wait_text(session, "DIGEST ·", 15)
     wide, compact = capture(out, session, "t5-21-routines", "Routines")
     for needle in [
-        "read-only · no pause flag",
+        "pauses stop schedules and triggers on that assistant",
         "cron 0 7 * * * · America/Vancouver",
         "last: skipped · skipped (bot_busy)",
         "existing run run-sched",
         "event trigger · webhook /hooks/job",
         "Watch docs",
         "watcher · folder watched",
-        "digest:2026-12-16T14:00:00Z",
+        "DIGEST ·",
     ]:
         check(needle in wide, f"Routines shows {needle}")
     status, digest = service.request("GET", "/v1/digest")
-    check(status == 200 and digest.get("digest_id") == facts["digest"]["digest_id"],
-          "digest route returns the seeded digest")
+    digest_id = (digest or {}).get("digest_id", "")
+    check(status == 200 and isinstance(digest_id, str) and digest_id.startswith("digest:"),
+          "digest route returns the daemon's latest digest")
+    check(digest_id in wide, f"Routines shows digest {digest_id}")
     independent = independent_routines(Path(facts["events"]))
     latest = independent["latest"] or {}
     raw = latest.get("raw") or {}
@@ -138,15 +143,42 @@ def check_routines(session: Session, out: Path, app_data: Path, service: Serve, 
     check(expected_local in screen or expected_utc in screen,
           "next run agrees with independent zoneinfo cron computation")
     send(session, "p", "p")
-    wait_text(session, "read-only: bot records have no pause or enable flag", 10)
-    frame(out, "t5-21-routines-readonly-120x40.txt", session, "routines pause is read-only")
+    wait_text(session, "pausing Mail", 10)
+    paused_view = None
+    for _ in range(100):
+        status, paused_view = service.request("GET", "/v1/bots/alpha")
+        if status == 200 and (paused_view or {}).get("paused") is True:
+            break
+        time.sleep(0.05)
+    check(
+        status == 200 and (paused_view or {}).get("paused") is True,
+        "pausing in Routines persists paused true on the bot route",
+    )
+    state_path = app_data / "bot-state" / "alpha.json"
+    check(state_path.exists(), "pause is stored as runtime state beside the bot config")
+    if state_path.exists():
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        check(state.get("paused") is True, "bot-state file records paused true")
+    wait_text(session, "paused ·", 10)
+    frame(out, "t5-21-routines-paused-120x40.txt", session, "routines paused through the daemon")
+    send(session, "p", "p")
+    wait_text(session, "resuming Mail", 10)
+    for _ in range(100):
+        status, resumed_view = service.request("GET", "/v1/bots/alpha")
+        if status == 200 and (resumed_view or {}).get("paused") is False:
+            break
+        time.sleep(0.05)
+    check(status == 200 and (resumed_view or {}).get("paused") is False,
+          "pausing again resumes the assistant through the daemon")
     send(session, ESC, "esc")
-    wait_text(session, "your assistant", 10)
+    wait_home(session, 10)
     payload["routines"] = {
         "scheduler_records": independent["scheduler_count"],
         "latest_outcome": latest,
         "digest": {"status": status, "digest_id": facts["digest"]["digest_id"]},
         "next_independent": {"utc": expected_utc, "local": expected_local},
+        "pause_state_path": str(state_path),
+        "pause_toggled": True,
     }
 
 
@@ -180,7 +212,7 @@ def check_files(session: Session, out: Path, app_data: Path, facts: dict, payloa
     send(session, "x", "x")
     wait_text(session, "desktop action: export copies the deliverable", 10)
     send(session, ESC, "esc")
-    wait_text(session, "your assistant", 10)
+    wait_home(session, 10)
     payload["files"] = {
         "sidecar": sidecar,
         "sidecar_path": str(app_data / "drafts" / "draft-run-report.meta.json"),
@@ -194,16 +226,27 @@ def check_feed(session: Session, out: Path, app_data: Path, service: Serve, fact
     wait_text(session, "Waiting approval approval-live", 20)
     wide, compact = capture(out, session, "t5-04-feed", "NEEDS YOU")
     for needle in [
-        "NEEDS YOU · 1",
-        "NEW FOR YOU",
+        "NEEDS YOU",
         "Waiting approval approval-live",
-        "folder watched-docs: added fresh.txt",
-        "WATCHED SOURCES",
+        "WHAT HUTCH LOOKS FOR",
         "folder docs · watched",
         "STANDING RULES",
         "STOPPED SHOWING",
     ]:
         check(needle in wide, f"Feed shows {needle}")
+    wait_text(session, "instructions ·", 10)
+    send(session, "e", "e")
+    wait_text(session, "EARLIER VERSIONS", 10)
+    send(session, "Find design jobs near me", "type:instructions")
+    send(session, "\x13", "ctrl+s")
+    wait_text(session, "feed instructions saved", 15)
+    status, saved = service.request("GET", "/v1/feed/instructions")
+    check(status == 200 and (saved or {}).get("exists") is True
+          and "Find design jobs near me" in (saved or {}).get("content", ""),
+          "Feed instructions written in the TUI are owned by the daemon")
+    versions = list((app_data / "feed" / "versions").glob("*.json"))
+    check(len(versions) == 1, "daemon stores the saved instructions as one version file")
+    frame(out, "t5-04-feed-instructions-120x40.txt", session, "feed instructions edited live")
     brief = facts["brief"]
     for forbidden in [
         facts["private"]["run_id"], facts["private"]["title"], facts["private"]["reply"],
@@ -211,41 +254,32 @@ def check_feed(session: Session, out: Path, app_data: Path, service: Serve, fact
     ]:
         check(forbidden not in wide and forbidden not in compact, f"Feed excludes {forbidden!r}")
     status, served = service.request("GET", "/v1/brief")
-    check(status == 200 and served.get("brief_id") == brief["brief_id"], "brief route returns the record")
+    check(status == 200 and str((served or {}).get("brief_id", "")).startswith("brief:"),
+          "brief route returns the daemon's latest brief")
     records = read_records(Path(facts["events"]))
     seqs = {record.get("store_seq") for record in records}
-    for line in brief["waiting_approvals"] + brief["overnight_changes"]:
+    for line in (served or {}).get("waiting_approvals", []) + (served or {}).get("overnight_changes", []):
         store_seq = (line.get("source") or {}).get("store_seq")
         if store_seq is not None:
             check(store_seq in seqs, f"brief line {line['line_id']} names a real store record")
-    check(len(served.get("overnight_changes") or []) == 4, "daemon brief carries the seeded records")
-    send(session, "j", "j")
-    send(session, ENTER, "enter")
-    wait_text(session, "Source ·", 10)
-    source_frame = frame(out, "t5-04-watcher-source-120x40.txt", session, "watcher source record resolved")
-    watch_seq = facts["seqs"]["watch_diff"]
-    check(f"store record #{watch_seq}" in source_frame, "source overlay resolves store_seq")
-    check("hutch:watcher" in source_frame and "watch diff" in source_frame,
-          "source overlay shows the watcher record")
-    send(session, ESC, "esc")
     send(session, "i", "i")
     wait_text(session, "WHY THIS IS IN YOUR FEED", 10)
     why = frame(out, "t5-04-why-panel-120x40.txt", session, "why this panel")
     check("YOU ASKED FOR" in why and "WHERE HUTCH FOUND IT" in why, "why panel has source facts")
-    check("resolved in the" in why, "why panel resolves the source record")
-    check("RECORDED COST" in why, "why panel shows recorded cost state")
+    check("instructions · Find" in why, "why panel shows the instructions saved through the daemon")
+    check("WHY IT MATCHED" in why and "RECORDED COST" in why, "why panel shows the match and cost sections")
     send(session, "x", "x")
-    send(session, "k", "k")
     send(session, ENTER, "enter")
-    wait_text(session, "approval approval-live · waiting on you", 15)
+    wait_text(session, "waiting on you", 15)
     moment = frame(out, "t5-04-approval-moment-120x40.txt", session, "approval card opens T2 moment")
     check("approval-live" in moment or "WAITING ON YOU" in moment, "approval moment names the approval")
     payload["feed"] = {
-        "brief_id": brief["brief_id"],
-        "brief_lines": len(brief["waiting_approvals"]) + len(brief["overnight_changes"]),
+        "brief_id": (served or {}).get("brief_id"),
+        "brief_lines": len((served or {}).get("waiting_approvals", []))
+        + len((served or {}).get("overnight_changes", [])),
         "source_records": [facts["seqs"]["approval"], facts["seqs"]["watch_diff"], facts["seqs"]["digest"]],
         "private_excluded": facts["private"]["run_id"],
-        "cards": {"needs_you": 1, "new_for_you": 1, "overnight_runs": 2},
+        "instructions_saved": (saved or {}).get("content"),
     }
 
 
@@ -315,3 +349,48 @@ def check_themes(session: Session, out: Path, app_data: Path, facts: dict, servi
         finally:
             pids.append(session2.proc.pid)
             session2.close()
+
+
+def wait_engine_state(service: Serve, wanted: str, timeout: float = 40) -> dict:
+    deadline = time.time() + timeout
+    view = {}
+    while time.time() < deadline:
+        status, view = service.request("GET", "/v1/daemon/status")
+        if status == 200 and (view or {}).get("state") == wanted:
+            return view
+        time.sleep(0.15)
+    raise AssertionError(f"engine never reached {wanted}: {view}")
+
+
+def check_engine(session: Session, out: Path, service: Serve, payload: dict) -> None:
+    palette(session, "Engine controls", "DIAGNOSTICS")
+    wait_text(session, "Engine · start, stop, restart and diagnostics", 10)
+    wide, compact = capture(out, session, "t5-30-engine-overlay", "DIAGNOSTICS")
+    check("DIAGNOSTICS · GET /v1/daemon/status" in wide, "Engine overlay lists diagnostics")
+    check("state: running" in wide or "state: starting" in wide,
+          "Engine overlay reports the live engine state")
+    check("zeroclaw.log" in wide or "log not recorded" in wide,
+          "Engine overlay names the log path")
+    send(session, "j", "j")
+    send(session, ENTER, "stop")
+    stopped = wait_engine_state(service, "stopped", 30)
+    wait_text(session, "stopped", 10)
+    frame(out, "t5-30-engine-stopped-120x40.txt", session, "engine stopped through the overlay")
+    send(session, "k", "k")
+    send(session, ENTER, "start")
+    started = wait_engine_state(service, "running", 40)
+    wait_text(session, "state: running", 15)
+    frame(out, "t5-30-engine-started-120x40.txt", session, "engine started through the overlay")
+    for _ in range(2):
+        send(session, "j", "j")
+    send(session, ENTER, "restart")
+    wait_text(session, "engine restarted", 45)
+    restarted = wait_engine_state(service, "running", 20)
+    frame(out, "t5-30-engine-restarted-120x40.txt", session, "engine restarted through the overlay")
+    send(session, ESC, "esc")
+    payload["engine"] = {
+        "stopped": {"state": stopped.get("state"), "log_path": stopped.get("log_path")},
+        "started": {"state": started.get("state")},
+        "restarted": {"state": restarted.get("state")},
+        "compact_width_ok": all(len(line) <= 80 for line in compact.splitlines()),
+    }

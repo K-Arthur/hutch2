@@ -3,51 +3,11 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crate::app::{App, Focus, Overlay, Screen, SetupMode};
 use crate::events::{InputEvent, WorkerCommand};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PaletteAction {
-    MainChat,
-    Start,
-    FirstRun,
-    ActivityRules,
-    SpendOverlay,
-    RunDetail,
-    CodingDiff,
-    StartDaemon,
-    CycleTheme,
-    Help,
-    Quit,
-    Assistants,
-    AllBots,
-    Runs,
-    Models,
-    History,
-    Search,
-    NewChat,
-    OpenChat(String),
-    OpenBot(String),
-    Feed,
-    Routines,
-    Files,
-    Settings,
-    Providers,
-    Themes,
-    Theme(String),
-    PrivateChat,
-    Posture,
-    ModelPicker,
-    BotSettings,
-    ToggleDensity,
-    OpenFile(usize),
-    PerformanceMode,
-    NextTab,
-    PreviousTab,
-    CloseTab,
-    ReopenTab,
-}
-
 mod bot_settings;
 mod chat;
 mod editing;
+mod engine;
+mod feed_editor;
 mod first_run;
 pub(crate) mod mention;
 mod mouse;
@@ -57,11 +17,12 @@ mod overlay_nav;
 mod palette;
 mod pickers;
 mod private;
+mod provider_key;
 mod screens;
 pub(crate) mod stream_nav;
 mod t5;
 
-pub use palette::palette_kind;
+pub use palette::{PaletteAction, palette_kind};
 
 impl App {
     pub fn handle_input(&mut self, event: InputEvent) {
@@ -78,7 +39,9 @@ impl App {
                 self.dirty = true;
             }
             InputEvent::Paste(text) => {
-                self.insert_paste(&text);
+                if !self.paste_feed_editor(&text) && !self.paste_provider_key(&text) {
+                    self.insert_paste(&text);
+                }
                 self.dirty = true;
             }
             InputEvent::Resize(_, _) => {
@@ -205,7 +168,13 @@ impl App {
             KeyCode::Char('m' | 'M') if shift || matches!(key.code, KeyCode::Char('M')) => {
                 self.open_model_picker(true)
             }
-            KeyCode::Char('m') if !shift => self.open_models(),
+            KeyCode::Char('m') if !shift => {
+                if self.screen == Screen::PrivateChat {
+                    self.open_private_model_picker();
+                } else {
+                    self.open_models();
+                }
+            }
             KeyCode::Char('u' | 'U') if self.is_chat_composer() => self.clear_composer(),
             KeyCode::Char('w')
                 if matches!(self.screen, Screen::Start | Screen::Chat)
@@ -215,6 +184,7 @@ impl App {
             }
             KeyCode::Char(',') => self.open_settings(),
             KeyCode::Char('t' | 'T') if shift => self.cycle_theme(),
+            KeyCode::Char('e' | 'E') if shift => self.open_engine_overlay(),
             KeyCode::Char('/' | '?') => {
                 self.overlay = Overlay::Help;
                 self.work.help_scroll = 0;

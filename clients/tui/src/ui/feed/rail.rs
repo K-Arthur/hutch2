@@ -42,7 +42,7 @@ fn rail_lines(app: &App, width: usize) -> Vec<Line> {
     panel_heading(&mut lines, "STOPPED SHOWING");
     panel_wrapped(
         &mut lines,
-        "no stopped-showing store in this build",
+        "No stopped sources yet. Stopped-showing management needs a daemon store that is not in this build.",
         Role::Secondary,
         width,
     );
@@ -50,7 +50,39 @@ fn rail_lines(app: &App, width: usize) -> Vec<Line> {
 }
 
 fn watched_section(app: &App, lines: &mut Vec<Line>, width: usize) {
-    panel_heading(lines, "WATCHED SOURCES");
+    panel_heading(lines, "WHAT HUTCH LOOKS FOR");
+    instruction_lines(app, lines, width);
+    watcher_lines(app, lines, width);
+}
+
+fn instruction_lines(app: &App, lines: &mut Vec<Line>, width: usize) {
+    match &app.work.feed_instructions {
+        Some(view) if view.exists => panel_wrapped(
+            lines,
+            &format!("instructions · {}", view.excerpt(60)),
+            Role::Text,
+            width,
+        ),
+        Some(_) => panel_wrapped(
+            lines,
+            "instructions · none saved yet · press e to write them",
+            Role::Secondary,
+            width,
+        ),
+        None => {
+            let (text, role) = match &app.work.feed_instructions_error {
+                Some(error) => (format!("instructions unavailable: {error}"), Role::Warning),
+                None => (
+                    "instructions loading from the daemon".to_string(),
+                    Role::Secondary,
+                ),
+            };
+            panel_wrapped(lines, &text, role, width);
+        }
+    }
+}
+
+fn watcher_lines(app: &App, lines: &mut Vec<Line>, width: usize) {
     let watchers = &app.work.feed_watchers;
     if let Some(error) = &watchers.error {
         panel_wrapped(
@@ -65,7 +97,7 @@ fn watched_section(app: &App, lines: &mut Vec<Line>, width: usize) {
         panel_wrapped(
             lines,
             if watchers.present {
-                "no watched sources configured in watchers/config.json"
+                "no watched sources configured"
             } else {
                 "no watchers/config.json in app-data yet"
             },
@@ -77,19 +109,13 @@ fn watched_section(app: &App, lines: &mut Vec<Line>, width: usize) {
         panel_wrapped(
             lines,
             &format!(
-                "• {} {} · {} · bot {} · poll {}s · wake bar {}",
-                source.kind,
-                source.id,
-                source.path,
-                source.bot_id,
-                source.poll_seconds,
-                source.wake_bar
+                "• {} {} · {} · bot {} · polls every {}s",
+                source.kind, source.id, source.path, source.bot_id, source.poll_seconds
             ),
             Role::Secondary,
             width,
         );
     }
-    panel_wrapped(lines, "instructions: no store", Role::Tertiary, width);
 }
 
 fn schedule_section(app: &App, lines: &mut Vec<Line>, width: usize) {

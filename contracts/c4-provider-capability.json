@@ -3,6 +3,7 @@
   "$id": "https://hutch.dev/contracts/c4-provider-capability.json",
   "title": "Hutch provider capability contract v1.1",
   "description": "One provider account's declared models, live metadata, pricing source, caching, tool formats, routing defaults, fallbacks, variants, ZDR flags and per-bot provisioning keys. Routing and cost display read this file; they never hardcode a provider.",
+  "x-contract-version": "1.1.0",
   "type": "object",
   "additionalProperties": false,
   "required": ["contract_version", "provider", "fetched_at", "models", "routing", "fallbacks", "variants", "zdr", "bot_keys"],

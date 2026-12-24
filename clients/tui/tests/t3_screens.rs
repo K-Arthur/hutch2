@@ -184,7 +184,7 @@ fn search_groups_public_results_and_memory() {
     let search = text(&ui::render(&app, 120, 40));
     for label in [
         "Search",
-        "chats · bots · runs · memory · private never appears",
+        "chats · bots · runs · files · memory · private never appears",
         "CHATS (1)",
         "Scout · receipts cleanup",
         "all receipts kept",

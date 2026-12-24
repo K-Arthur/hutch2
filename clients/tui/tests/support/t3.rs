@@ -32,6 +32,7 @@ pub fn bot_view(id: &str, name: &str, face: &str, configured: bool) -> BotView {
         }),
         schedule: None,
         triggers: None,
+        ..BotView::default()
     }
 }
 

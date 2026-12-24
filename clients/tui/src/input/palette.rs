@@ -1,6 +1,47 @@
 use crate::app::{App, Focus, Overlay, Screen};
 
-use super::PaletteAction;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PaletteAction {
+    MainChat,
+    Start,
+    FirstRun,
+    ActivityRules,
+    SpendOverlay,
+    RunDetail,
+    CodingDiff,
+    StartDaemon,
+    EngineControls,
+    CycleTheme,
+    Help,
+    Quit,
+    Assistants,
+    AllBots,
+    Runs,
+    Models,
+    History,
+    Search,
+    NewChat,
+    OpenChat(String),
+    OpenBot(String),
+    Feed,
+    Routines,
+    Files,
+    Settings,
+    Providers,
+    Themes,
+    Theme(String),
+    PrivateChat,
+    Posture,
+    ModelPicker,
+    BotSettings,
+    ToggleDensity,
+    OpenFile(usize),
+    PerformanceMode,
+    NextTab,
+    PreviousTab,
+    CloseTab,
+    ReopenTab,
+}
 
 pub fn palette_kind(action: &PaletteAction) -> &'static str {
     match action {
@@ -77,6 +118,10 @@ impl App {
         if self.status.as_ref().is_some_and(|s| s.needs_start()) {
             items.push(("Start engine".into(), PaletteAction::StartDaemon));
         }
+        items.push((
+            "Engine controls and diagnostics".into(),
+            PaletteAction::EngineControls,
+        ));
         items.push(("Cycle theme".into(), PaletteAction::CycleTheme));
         items.push(("Help".into(), PaletteAction::Help));
         items.push(("Quit".into(), PaletteAction::Quit));
@@ -171,6 +216,7 @@ impl App {
                 None => self.set_notice("no run selected for the diff"),
             },
             PaletteAction::StartDaemon => self.dispatch_start_daemon(),
+            PaletteAction::EngineControls => self.open_engine_overlay(),
             PaletteAction::CycleTheme => self.cycle_theme(),
             PaletteAction::Help => {
                 self.overlay = Overlay::Help;

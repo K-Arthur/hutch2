@@ -144,6 +144,8 @@ pub struct App {
     pub active_chat_id: String,
     pub active_bot_id: String,
     pub performance_mode: bool,
+    /// A provider key is being tested by the daemon. Each test is a real call to the provider.
+    pub provider_key_pending: bool,
     pub reduced_motion: bool,
     pub motion_time_ms: u64,
     pub density: DensityPreference,
@@ -224,6 +226,7 @@ macro_rules! app_initial_state {
             active_chat_id: "main".to_string(),
             active_bot_id: "default".to_string(),
             performance_mode: false,
+            provider_key_pending: false,
             reduced_motion: false,
             motion_time_ms: 0,
             density: DensityPreference::Auto,
@@ -350,10 +353,12 @@ impl App {
 mod actions;
 pub(crate) mod bot_settings;
 mod composer;
+pub(crate) mod engine;
 mod models_nav;
 mod navigation;
 pub(crate) mod pickers;
 mod private;
+mod provider_setup;
 mod search_nav;
 mod setup;
 mod spend_store;
@@ -362,6 +367,7 @@ mod t4_state;
 mod t5;
 mod t5_events;
 mod t5_feed;
+mod t5_feed_instructions;
 mod t5_settings;
 mod tabs;
 mod theme_state;

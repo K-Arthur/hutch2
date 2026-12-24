@@ -20,6 +20,7 @@ mod http_curl;
 mod http_stream;
 mod http_url;
 pub mod metadata;
+mod migrate;
 mod parse;
 mod parse_json;
 pub(crate) mod pinned;

@@ -25,6 +25,7 @@ pub fn base_app() -> App {
         intended: "running".into(),
         pid: Some(1234),
         failure: None,
+        log_path: "/tmp/hutch-tui-test-engine.log".into(),
         restart_count: 0,
     });
     app.main_bot = Some(hutch_tui::model::BotView {

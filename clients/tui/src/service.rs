@@ -1,9 +1,8 @@
 use std::env;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -13,7 +12,8 @@ use crate::api;
 use crate::channel::DaemonClient;
 use crate::model::Problem;
 
-const LISTENING_TIMEOUT: Duration = Duration::from_secs(30);
+mod launch;
+use launch::{drain, read_listening_port, read_stderr};
 
 fn configure_command(command: &mut Command, app_data: &Path) {
     if let Some(config) = launch_config(app_data) {
@@ -27,6 +27,60 @@ fn configure_command(command: &mut Command, app_data: &Path) {
     if let Some(source) = find_zeroclaw_source(app_data) {
         command.arg("--source").arg(source);
     }
+}
+
+fn spawn_local(app_data: &Path) -> Result<(DaemonClient, ServiceHandle), Problem> {
+    let token = local_token();
+    let binary = find_daemon_binary();
+    let mut command = Command::new(&binary);
+    command
+        .arg("serve")
+        .arg("--app-data")
+        .arg(app_data)
+        .arg("--port")
+        .arg("0")
+        .env("HUTCH_CHANNEL_TOKEN", &token)
+        .env("HUTCH_PARENT_PID", std::process::id().to_string())
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    configure_command(&mut command, app_data);
+    let mut child = command.spawn().map_err(|error| {
+        Problem::new(
+            0,
+            "spawn_failed",
+            format!("cannot start {}: {error}", binary.display()),
+        )
+    })?;
+    let port = match read_listening_port(&mut child) {
+        Ok(port) => port,
+        Err(problem) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            let detail = read_stderr(&mut child);
+            let message = if detail.is_empty() {
+                problem.message
+            } else {
+                format!("{}: {detail}", problem.message)
+            };
+            return Err(Problem::new(0, "spawn_failed", message));
+        }
+    };
+    if let Some(stderr) = child.stderr.take() {
+        drain(stderr);
+    }
+    let base_url = format!("http://127.0.0.1:{port}");
+    let client = DaemonClient::new("127.0.0.1", port, token.clone());
+    Ok((
+        client,
+        ServiceHandle {
+            child: Some(child),
+            attached: false,
+            base_url,
+            token,
+            app_data: app_data.to_path_buf(),
+        },
+    ))
 }
 
 pub struct ServiceHandle {
@@ -53,47 +107,7 @@ impl ServiceHandle {
                 },
             ));
         }
-        let token = local_token();
-        let binary = find_daemon_binary();
-        let mut command = Command::new(&binary);
-        command
-            .arg("serve")
-            .arg("--app-data")
-            .arg(app_data)
-            .arg("--port")
-            .arg("0")
-            .env("HUTCH_CHANNEL_TOKEN", &token)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        configure_command(&mut command, app_data);
-        let mut child = command.spawn().map_err(|error| {
-            Problem::new(
-                0,
-                "spawn_failed",
-                format!("cannot start {}: {error}", binary.display()),
-            )
-        })?;
-        let port = match read_listening_port(&mut child) {
-            Ok(port) => port,
-            Err(problem) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(problem);
-            }
-        };
-        let base_url = format!("http://127.0.0.1:{port}");
-        let client = DaemonClient::new("127.0.0.1", port, token.clone());
-        Ok((
-            client,
-            Self {
-                child: Some(child),
-                attached: false,
-                base_url,
-                token,
-                app_data: app_data.to_path_buf(),
-            },
-        ))
+        spawn_local(app_data)
     }
 
     pub fn attached(&self) -> bool {
@@ -120,7 +134,7 @@ impl ServiceHandle {
             return;
         };
         let _ = api::shutdown_daemon(client);
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline {
             match child.try_wait() {
                 Ok(Some(_)) => return,
@@ -221,55 +235,6 @@ fn engine_cap_env(kind: &str, provider: &str) -> Option<(String, String)> {
         format!("ZEROCLAW_providers__models__{family}__{alias}__max_tokens"),
         "4096".to_string(),
     ))
-}
-
-fn read_listening_port(child: &mut Child) -> Result<u16, Problem> {
-    let Some(stdout) = child.stdout.take() else {
-        return Err(Problem::new(
-            0,
-            "spawn_failed",
-            "the daemon service has no stdout",
-        ));
-    };
-    let (sender, receiver) = mpsc::channel();
-    thread::spawn(move || {
-        let mut reader = BufReader::new(stdout);
-        let mut line = String::new();
-        let result = reader.read_line(&mut line).map(|_| line);
-        let _ = sender.send(result);
-    });
-    let line = match receiver.recv_timeout(LISTENING_TIMEOUT) {
-        Ok(Ok(line)) => line,
-        Ok(Err(error)) => {
-            return Err(Problem::new(
-                0,
-                "spawn_failed",
-                format!("cannot read the daemon handshake: {error}"),
-            ));
-        }
-        Err(_) => {
-            return Err(Problem::new(
-                0,
-                "spawn_failed",
-                "the daemon service did not start in time",
-            ));
-        }
-    };
-    let value: Value = serde_json::from_str(line.trim())
-        .map_err(|error| Problem::new(0, "spawn_failed", format!("no listening line: {error}")))?;
-    if value.get("event").and_then(Value::as_str) != Some("listening") {
-        return Err(Problem::new(
-            0,
-            "spawn_failed",
-            format!("unexpected handshake: {}", line.trim()),
-        ));
-    }
-    let port = value
-        .get("port")
-        .and_then(Value::as_u64)
-        .and_then(|port| u16::try_from(port).ok())
-        .ok_or_else(|| Problem::new(0, "spawn_failed", "the daemon service reported no port"))?;
-    Ok(port)
 }
 
 fn find_daemon_binary() -> PathBuf {

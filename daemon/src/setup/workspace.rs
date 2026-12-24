@@ -119,7 +119,11 @@ fn policy_document(existing: Option<Json>, workspace: &str) -> Json {
             _ => None,
         })
         .unwrap_or_default();
-    set_entry(&mut entries, "policy_version", Json::string("1.1.0"));
+    set_entry(
+        &mut entries,
+        "policy_version",
+        Json::string(hutch_policy::POLICY_CONFIG_VERSION),
+    );
     set_entry(&mut entries, "workspace", Json::string(workspace));
     if !has_key(&entries, "park_ttl_seconds") {
         set_entry(&mut entries, "park_ttl_seconds", Json::from(300));

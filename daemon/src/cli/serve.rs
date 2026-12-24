@@ -28,6 +28,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 .map_err(|error| error.to_string())?;
         }
     }
+    if installed_record(&app_data)
+        .map_err(|error| error.to_string())?
+        .is_some()
+        && let Err(error) = supervisor.start()
+    {
+        eprintln!("hutch-daemon: engine start failed: {error}");
+    }
     let token = channel::resolve_token(options.value("token"), &app_data)
         .map_err(|error| format!("cannot resolve the channel token: {error}"))?;
     let port = options.u64("port", 8787)?;
@@ -55,6 +62,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .map_err(|error| format!("cannot start the scheduler: {error}"))?;
     println!("{{\"event\":\"listening\",\"port\":{}}}", channel.port());
     let _ = std::io::stdout().flush();
+    channel.watch_parent();
     channel.wait();
     Ok(())
 }

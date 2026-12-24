@@ -4,11 +4,12 @@
 use super::types::*;
 
 pub(super) fn validate_contract_version(version: &str) -> Result<(), String> {
-    if version == "1.0.0" || version == CONTRACT_VERSION {
+    if super::migrate::is_supported(version) {
         return Ok(());
     }
     Err(format!(
-        "provider record contract_version must be 1.0.0 or {CONTRACT_VERSION}"
+        "provider record contract_version must be one of {}",
+        super::migrate::supported_contract_versions().join(", ")
     ))
 }
 

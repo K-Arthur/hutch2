@@ -22,8 +22,9 @@ from t2_live_support import (
     write_source,
 )
 from t3_live_support import env_for
-from t5_live_harness import ASSERTIONS, FRAMES, KEYS, check, wait_text
+from t5_live_harness import ASSERTIONS, FRAMES, KEYS, check, wait_home, wait_text
 from t5_live_screens import (
+    check_engine,
     check_feed,
     check_files,
     check_providers,
@@ -66,8 +67,11 @@ def main() -> int:
             rows=40, cols=120,
         )
         pids.append(session.proc.pid)
-        text = wait_text(session, "your assistant", 25)
-        check("your assistant" in text, "TUI first paint rendered against the real daemon")
+        text = wait_home(session, 25)
+        check(
+            "your assistant" in text or "FIRST RUN" in text,
+            "TUI first paint rendered against the real daemon",
+        )
         check("daemon unavailable" not in text, "TUI connected to the real daemon")
         check_settings(session, out, app_data, service, payload)
         check_providers(session, out, app_data, service, payload)
@@ -75,6 +79,7 @@ def main() -> int:
         check_files(session, out, app_data, facts, payload)
         check_feed(session, out, app_data, service, facts, payload)
         check_themes(session, out, app_data, facts, service, pids)
+        check_engine(session, out, service, payload)
         payload["keys_sent"] = KEYS
         payload["mouse_input_sent"] = False
     finally:

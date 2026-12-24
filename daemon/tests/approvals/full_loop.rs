@@ -84,7 +84,7 @@ fn approve_evidence(records: &[Json], approval_id: &str) {
     assert_eq!(requests.len(), 1);
     assert_eq!(
         requests[0].get("schema_version").and_then(Json::as_str),
-        Some("1.3.0")
+        Some(hutch_daemon::store::SCHEMA_VERSION)
     );
     let request = payload(requests[0]);
     assert_eq!(

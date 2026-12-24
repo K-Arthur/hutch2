@@ -4,7 +4,7 @@ use std::path::Path;
 use crate::app::Screen;
 use crate::model::RunDetail;
 use crate::work::approval::ApprovalView;
-use crate::work::feed::{BriefView, NextLook};
+use crate::work::feed::{BriefView, FeedInstructionsView, NextLook};
 use crate::work::files::Deliverable;
 use crate::work::models::ModelsView;
 use crate::work::providers::ProvidersView;
@@ -120,6 +120,33 @@ pub enum Overlay {
         field: usize,
         error: Option<String>,
     },
+    FeedEditor {
+        content: String,
+        label: String,
+        cursor: usize,
+        field: FeedEditorField,
+        version_selected: usize,
+        error: Option<String>,
+    },
+    PrivateModelPicker {
+        filter: String,
+        selected: usize,
+    },
+    Engine {
+        selected: usize,
+    },
+    ProviderKey {
+        provider: String,
+        input: String,
+        error: Option<String>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FeedEditorField {
+    Content,
+    Label,
+    Versions,
 }
 
 #[derive(Clone, Debug)]
@@ -173,6 +200,8 @@ pub struct T5Work {
     pub brief: Option<BriefView>,
     pub brief_error: Option<String>,
     pub brief_not_ready: Option<String>,
+    pub feed_instructions: Option<FeedInstructionsView>,
+    pub feed_instructions_error: Option<String>,
     pub feed_selected: usize,
     pub feed_why_open: bool,
     pub feed_why_scroll: usize,

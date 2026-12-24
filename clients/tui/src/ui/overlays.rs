@@ -1,7 +1,8 @@
 use crate::app::{App, Overlay};
 use crate::cell::CellBuffer;
 use crate::ui::{
-    handoff, help, navigation_overlays, palette, pickers, search, spend, switcher, t5_overlays,
+    feed_editor, handoff, help, navigation_overlays, palette, pickers, provider_key, search, spend,
+    switcher, t5_overlays,
 };
 
 mod panels;
@@ -9,6 +10,9 @@ mod panels;
 pub(crate) use panels::draw_scroll_panel;
 
 pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
+    if render_surface_overlay(buffer, app, width, height) {
+        return;
+    }
     match &app.overlay {
         Overlay::None => {}
         Overlay::Help => help::render(buffer, app, width, height),
@@ -38,6 +42,51 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         }
         _ => render_detail_overlay(buffer, app, width, height),
     }
+}
+
+fn render_surface_overlay(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) -> bool {
+    match &app.overlay {
+        Overlay::FeedEditor {
+            content,
+            label,
+            cursor,
+            field,
+            version_selected,
+            error,
+        } => feed_editor::render(
+            buffer,
+            app,
+            width,
+            height,
+            content,
+            label,
+            *cursor,
+            *field,
+            *version_selected,
+            error.as_deref(),
+        ),
+        Overlay::ProviderKey {
+            provider,
+            input,
+            error,
+        } => provider_key::render(
+            buffer,
+            app,
+            width,
+            height,
+            provider,
+            input,
+            error.as_deref(),
+        ),
+        Overlay::PrivateModelPicker { filter, selected } => {
+            pickers::render_private_model_picker(buffer, app, width, height, filter, *selected)
+        }
+        Overlay::Engine { selected } => {
+            crate::ui::engine::render(buffer, app, width, height, *selected)
+        }
+        _ => return false,
+    }
+    true
 }
 
 fn render_detail_overlay(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {

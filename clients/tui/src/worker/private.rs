@@ -13,9 +13,16 @@ pub(super) fn handle_private_command(
     command: &WorkerCommand,
 ) -> bool {
     match command {
-        WorkerCommand::FetchPrivateModel { bot_id } => {
+        WorkerCommand::FetchPrivateModel {
+            bot_id,
+            provider,
+            model,
+        } => {
             let _ = tx.send(AppEvent::PrivateModel(api::fetch_private_model(
-                client, bot_id,
+                client,
+                bot_id,
+                provider.as_deref(),
+                model.as_deref(),
             )));
             true
         }

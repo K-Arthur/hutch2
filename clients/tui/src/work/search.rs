@@ -5,7 +5,9 @@ use std::path::Path;
 use crate::glyphs::run_word;
 use crate::model::{BotView, RunDetail, RunSummary};
 use crate::work::chats::{build_chats, chat_snippet, public_chats, truncate};
+use crate::work::files::Deliverable;
 use crate::work::run::short_id;
+use crate::work::search_files::file_hits;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemoryDoc {
@@ -19,6 +21,7 @@ pub enum SearchKind {
     Chat,
     Bot,
     Run,
+    File,
     Memory,
 }
 
@@ -28,6 +31,7 @@ impl SearchKind {
             Self::Chat => "CHATS",
             Self::Bot => "BOTS",
             Self::Run => "RUNS",
+            Self::File => "FILES",
             Self::Memory => "MEMORY",
         }
     }
@@ -38,6 +42,8 @@ pub enum SearchTarget {
     Chat(String),
     Bot(String),
     Run(String),
+    /// The deliverable's id, not its position: opening Files reloads the list.
+    File(String),
     Memory(usize),
 }
 
@@ -130,6 +136,7 @@ pub fn search_all(
     details: &BTreeMap<String, RunDetail>,
     bots: &[BotView],
     main_bot_id: &str,
+    files: &[Deliverable],
     memory: &[MemoryDoc],
 ) -> SearchResult {
     let needle = query.trim().to_lowercase();
@@ -145,12 +152,15 @@ pub fn search_all(
     let mut chat_hits = chat_hits(&needle, &public, bots, details);
     let mut bot_hits = bot_hits(&needle, bots);
     let mut run_hits = run_hits(&needle, runs, details, &public_run_ids, bots);
+    let mut file_hits = file_hits(&needle, files);
     let mut memory_hits = memory_hits(&needle, memory);
     sort_hits(&mut chat_hits, &needle);
     sort_hits(&mut bot_hits, &needle);
     sort_hits(&mut run_hits, &needle);
+    sort_hits(&mut file_hits, &needle);
     sort_hits(&mut memory_hits, &needle);
-    let total = chat_hits.len() + bot_hits.len() + run_hits.len() + memory_hits.len();
+    let total =
+        chat_hits.len() + bot_hits.len() + run_hits.len() + file_hits.len() + memory_hits.len();
     SearchResult {
         query: query.to_string(),
         groups: vec![
@@ -165,6 +175,10 @@ pub fn search_all(
             SearchGroup {
                 kind: SearchKind::Run,
                 hits: run_hits,
+            },
+            SearchGroup {
+                kind: SearchKind::File,
+                hits: file_hits,
             },
             SearchGroup {
                 kind: SearchKind::Memory,
@@ -182,6 +196,7 @@ fn empty_result(query: &str) -> SearchResult {
             SearchKind::Chat,
             SearchKind::Bot,
             SearchKind::Run,
+            SearchKind::File,
             SearchKind::Memory,
         ]
         .into_iter()

@@ -1,9 +1,11 @@
+mod instructions;
 mod source;
 
 use std::collections::BTreeSet;
 
 use serde_json::Value;
 
+pub use instructions::{FeedEditorDraft, FeedInstructionsView, FeedVersion, STARTERS};
 pub use source::{BriefSource, NextLook, next_look, priority_refs, resolve_source_lines};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

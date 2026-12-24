@@ -26,6 +26,10 @@ def check(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def wait_home(session: Session, timeout: float = 25) -> str:
+    return wait_text(session, ["your assistant", "FIRST RUN"], timeout)
+
+
 def send(session: Session, data: str, label: str) -> None:
     KEYS.append(label)
     session.send(data)

@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use crate::channel::DaemonClient;
 use crate::model::{BotView, CapsView, Problem, RunDetail, RunSummary, SpendSummary};
 use crate::work::approval::{ApprovalView, decision_body};
+use crate::work::feed::FeedInstructionsView;
 use crate::work::rules::StandingRule;
 use crate::work::spend;
 
@@ -107,6 +108,30 @@ pub fn patch_bot(
 
 pub fn create_bot(client: &DaemonClient, body: &Value, key: &str) -> Result<BotView, Problem> {
     decode(client.post_keyed("/v1/bots", Some(body), WRITE_TIMEOUT, key)?)
+}
+
+pub fn fetch_feed_instructions(client: &DaemonClient) -> Result<FeedInstructionsView, Problem> {
+    decode(client.get("/v1/feed/instructions", QUERY_TIMEOUT)?)
+}
+
+pub fn save_feed_instructions(
+    client: &DaemonClient,
+    content: &str,
+    label: Option<&str>,
+) -> Result<FeedInstructionsView, Problem> {
+    let mut body = json!({ "content": content });
+    if let Some(label) = label.filter(|value| !value.trim().is_empty()) {
+        body["label"] = json!(label.trim());
+    }
+    decode(client.put("/v1/feed/instructions", Some(&body), WRITE_TIMEOUT)?)
+}
+
+pub fn restore_feed_instructions(
+    client: &DaemonClient,
+    version_id: &str,
+) -> Result<FeedInstructionsView, Problem> {
+    let body = json!({ "version_id": version_id });
+    decode(client.post("/v1/feed/instructions/restore", Some(&body), WRITE_TIMEOUT)?)
 }
 
 pub fn spend_summary(

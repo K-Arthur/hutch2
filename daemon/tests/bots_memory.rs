@@ -232,7 +232,7 @@ fn assert_memory_write_events(store: &Store, run_id: &str) {
     assert!(change.contains("+ ALPHA-PRIVATE: run wrote this fact."));
     assert_eq!(
         proposed.get("schema_version").and_then(Json::as_str),
-        Some("1.3.0")
+        Some(hutch_daemon::store::SCHEMA_VERSION)
     );
     let executed = detail
         .events

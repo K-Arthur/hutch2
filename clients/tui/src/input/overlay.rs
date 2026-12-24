@@ -38,9 +38,11 @@ fn adjust(scroll: usize, op: ScrollOp) -> usize {
 
 impl App {
     pub(super) fn overlay_key(&mut self, key: KeyEvent) {
+        if self.overlay_scroll_key(key) {
+            return;
+        }
         match self.overlay.clone() {
             Overlay::None => {}
-            Overlay::Help => self.help_overlay_key(key),
             Overlay::Palette { filter, selected } => {
                 self.palette_overlay_key(key, filter, selected)
             }
@@ -49,6 +51,53 @@ impl App {
             }
             Overlay::NewChat { selected } => self.new_chat_overlay_key(key, selected),
             Overlay::Actions { selected } => self.actions_overlay_key(key, selected),
+            Overlay::ModelPicker {
+                filter,
+                selected,
+                for_next_run,
+            } => self.model_picker_overlay_key(key, filter, selected, for_next_run),
+            Overlay::PostureSwitcher { selected } => {
+                self.posture_switcher_overlay_key(key, selected)
+            }
+            Overlay::NewBot {
+                name,
+                role,
+                face_index,
+                field,
+                error,
+            } => self.new_bot_overlay_key(key, name, role, face_index, field, error),
+            Overlay::FeedEditor {
+                content,
+                label,
+                cursor,
+                field,
+                version_selected,
+                error,
+            } => self.feed_editor_overlay_key(
+                key,
+                content,
+                label,
+                cursor,
+                field,
+                version_selected,
+                error,
+            ),
+            Overlay::PrivateModelPicker { filter, selected } => {
+                self.private_model_picker_overlay_key(key, filter, selected)
+            }
+            Overlay::Engine { selected } => self.engine_overlay_key(key, selected),
+            Overlay::ProviderKey {
+                provider,
+                input,
+                error,
+            } => self.provider_key_overlay_key(key, provider, input, error),
+            _ => {}
+        }
+    }
+
+    fn overlay_scroll_key(&mut self, key: KeyEvent) -> bool {
+        match self.overlay.clone() {
+            Overlay::Help => self.help_overlay_key(key),
             Overlay::Spend { scroll, form } => self.spend_overlay_key(key, scroll, form),
             Overlay::GoTo { selected } => self.go_to_overlay_key(key, selected),
             Overlay::HandoffItems { chat_id, scroll } => {
@@ -79,22 +128,9 @@ impl App {
             Overlay::Deliverable { index, scroll } => {
                 self.scroll_deliverable_overlay(key, index, scroll)
             }
-            Overlay::ModelPicker {
-                filter,
-                selected,
-                for_next_run,
-            } => self.model_picker_overlay_key(key, filter, selected, for_next_run),
-            Overlay::PostureSwitcher { selected } => {
-                self.posture_switcher_overlay_key(key, selected)
-            }
-            Overlay::NewBot {
-                name,
-                role,
-                face_index,
-                field,
-                error,
-            } => self.new_bot_overlay_key(key, name, role, face_index, field, error),
+            _ => return false,
         }
+        true
     }
 
     fn spend_overlay_key(&mut self, key: KeyEvent, scroll: usize, form: Option<CapsEdit>) {

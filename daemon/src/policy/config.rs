@@ -78,7 +78,8 @@ fn parse_document(
     value: &Json,
     app_data: &Path,
 ) -> Result<(PolicyConfig, PathBuf, BTreeMap<String, String>), String> {
-    let policy_version = optional_text(value, "policy_version")?.unwrap_or("1.0.0");
+    let policy_version = optional_text(value, "policy_version")?
+        .unwrap_or(hutch_policy::POLICY_CONFIG_LEGACY_VERSION);
     let park_ttl_seconds = optional_u32(value, "park_ttl_seconds")?.unwrap_or(300);
     let barred_classes = match value.get("barred_classes") {
         Some(value) => parse_classes(value, "barred_classes")?

@@ -21,7 +21,11 @@ impl App {
         self.private.open(true);
         let bot_id = self.main_bot_id();
         if let Some(tx) = &self.worker_tx {
-            let _ = tx.send(WorkerCommand::FetchPrivateModel { bot_id });
+            let _ = tx.send(WorkerCommand::FetchPrivateModel {
+                bot_id,
+                provider: None,
+                model: None,
+            });
         } else {
             self.private.loading_model = false;
             self.private.model_error = Some("Channel is not connected".to_string());
@@ -35,7 +39,11 @@ impl App {
         self.private.model_error = None;
         let bot_id = self.main_bot_id();
         if let Some(tx) = &self.worker_tx {
-            let _ = tx.send(WorkerCommand::FetchPrivateModel { bot_id });
+            let _ = tx.send(WorkerCommand::FetchPrivateModel {
+                bot_id,
+                provider: None,
+                model: None,
+            });
         } else {
             self.private.loading_model = false;
             self.private.model_error = Some("Channel is not connected".to_string());
@@ -265,18 +273,23 @@ impl App {
         if run_id != current_id {
             return;
         }
+        let state = value
+            .get("state")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+        let terminal = value.get("terminal").and_then(serde_json::Value::as_bool);
         if let Some(run) = &mut self.private.run {
-            if let Some(state) = value.get("state").and_then(serde_json::Value::as_str) {
-                run.state = state.to_string();
+            if let Some(state) = &state {
+                run.state = state.clone();
             }
-            if let Some(terminal) = value.get("terminal").and_then(serde_json::Value::as_bool) {
+            if let Some(terminal) = terminal {
                 run.terminal = terminal;
             }
             if let Some(serde_json::Value::String(id)) = value.get("pending_approval_id") {
                 run.pending_approval_id = Some(id.clone());
             }
         }
-        if value.get("terminal").and_then(serde_json::Value::as_bool) == Some(true) {
+        if terminal == Some(true) {
             self.private.cancel_requested = false;
             self.notice = None;
             self.refresh_spend_store_records();
@@ -288,6 +301,13 @@ impl App {
                     run_id: Some(current_id),
                 });
             }
+        } else if state.is_some_and(|state| !state.is_empty()) {
+            if let Some(tx) = &self.worker_tx {
+                let _ = tx.send(WorkerCommand::TrackPrivateRun {
+                    run_id: Some(current_id),
+                });
+            }
+            self.dispatch_refresh_work();
         }
         self.dirty = true;
     }

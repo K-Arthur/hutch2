@@ -75,9 +75,37 @@ pub fn load_provider_file(path: &Path) -> Result<ProviderRecord, String> {
         .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     let value = json::parse(&text)
         .map_err(|error| format!("invalid JSON in {}: {error}", path.display()))?;
+    if !super::migrate::is_current(&value) {
+        return migrate_provider_file(path);
+    }
     let record = parse_provider_record(&value)?;
     validate_provider_record(&record)?;
     Ok(record)
+}
+
+fn migrate_provider_file(path: &Path) -> Result<ProviderRecord, String> {
+    let _guard = super::migrate::lock();
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let mut value = json::parse(&text)
+        .map_err(|error| format!("invalid JSON in {}: {error}", path.display()))?;
+    let upgraded = super::migrate::upgrade_contract_version(&mut value, "provider record")?;
+    let record = parse_provider_record(&value)?;
+    validate_provider_record(&record)?;
+    if upgraded {
+        write_back(path, &value);
+    }
+    Ok(record)
+}
+
+/// Save an upgraded config file. If it cannot be written (a read-only config
+/// folder), the upgraded copy in memory is still correct, so the load goes on
+/// with it, and the daemon says so once per file instead of refusing to start.
+fn write_back(path: &Path, value: &json::Json) {
+    match paths::write_atomic(path, &format!("{value}\n")) {
+        Ok(()) => invalidate_config(),
+        Err(error) => super::migrate::warn_unwritten(path, &error.to_string()),
+    }
 }
 
 pub fn load_router_config(app_data: &Path) -> Result<RouterConfig, String> {
@@ -86,7 +114,24 @@ pub fn load_router_config(app_data: &Path) -> Result<RouterConfig, String> {
         .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     let value = json::parse(&text)
         .map_err(|error| format!("invalid JSON in {}: {error}", path.display()))?;
-    parse_router_config(&value)
+    if super::migrate::is_current(&value) {
+        return parse_router_config(&value);
+    }
+    migrate_router_config(&path)
+}
+
+fn migrate_router_config(path: &Path) -> Result<RouterConfig, String> {
+    let _guard = super::migrate::lock();
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let mut value = json::parse(&text)
+        .map_err(|error| format!("invalid JSON in {}: {error}", path.display()))?;
+    let upgraded = super::migrate::upgrade_contract_version(&mut value, "router config")?;
+    let config = parse_router_config(&value)?;
+    if upgraded {
+        write_back(path, &value);
+    }
+    Ok(config)
 }
 
 pub fn load_config(app_data: &Path) -> Result<LoadedConfig, String> {
@@ -107,12 +152,15 @@ pub fn load_config(app_data: &Path) -> Result<LoadedConfig, String> {
 }
 
 pub fn write_provider_record(app_data: &Path, record: &ProviderRecord) -> Result<PathBuf, String> {
-    validate_provider_record(record)?;
+    let mut record = record.clone();
+    record.contract_version =
+        super::migrate::normalize_contract_version(&record.contract_version, "provider record")?;
+    validate_provider_record(&record)?;
     let directory = providers_dir(app_data);
     std::fs::create_dir_all(&directory)
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))?;
     let path = provider_path(app_data, &record.provider.id);
-    let text = format!("{}\n", provider_record_to_json(record));
+    let text = format!("{}\n", provider_record_to_json(&record));
     paths::write_atomic(&path, &text)
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     invalidate_config();
@@ -120,10 +168,13 @@ pub fn write_provider_record(app_data: &Path, record: &ProviderRecord) -> Result
 }
 
 pub fn write_router_config(app_data: &Path, router: &RouterConfig) -> Result<PathBuf, String> {
+    let mut router = router.clone();
+    router.contract_version =
+        super::migrate::normalize_contract_version(&router.contract_version, "router config")?;
     let providers = load_providers(app_data)?;
-    validate_router_config(router, &providers)?;
+    validate_router_config(&router, &providers)?;
     let path = router_path(app_data);
-    let value = with_context_management(&path, router_config_to_json(router));
+    let value = with_context_management(&path, router_config_to_json(&router));
     let text = format!("{value}\n");
     paths::write_atomic(&path, &text)
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;

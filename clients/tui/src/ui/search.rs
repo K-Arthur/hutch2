@@ -39,7 +39,7 @@ fn draw_header(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, width: us
     let usable = width.saturating_sub(2);
     let mut title = Line::new();
     push_span(&mut title, "Search", Style::new().fg(Role::Text).bold());
-    let right = "chats · bots · runs · memory · private never appears";
+    let right = "chats · bots · runs · files · memory · private never appears";
     let used = line_width(&title);
     if used + 2 + right.chars().count() <= usable {
         push_span(
@@ -164,7 +164,7 @@ fn draw_query_placeholder(
             width,
             height,
             &[
-                "Search chats, bots, runs and memory together.",
+                "Search chats, bots, runs, files and memory together.",
                 "Private chats never appear, in any form.",
             ],
         );

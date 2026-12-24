@@ -21,5 +21,6 @@ pub mod subscription;
 pub mod supervisor;
 pub mod time;
 pub mod tools;
+pub mod versions;
 pub mod watchers;
 pub mod websearch;

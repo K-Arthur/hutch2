@@ -104,7 +104,8 @@ fn providers_screen_agrees_with_live_provider_and_router_records() {
         "deepseek-v4-flash",
         "claude-haiku-4.5",
         "llama3.2:3b",
-        "CREDENTIAL ACTIONS · desktop-only",
+        "CREDENTIAL ACTIONS · daemon",
+        "ZDR stays desktop-only",
     ];
     check_frame(&app, 120, 40, &wide_needles);
     let compact_needles = [
@@ -126,7 +127,7 @@ fn routines_screen_shows_schedule_trigger_watcher_skips_and_digest() {
     app.open_routines_at(parse_rfc3339_secs("2026-12-16T13:00:00Z").expect("fixed clock"));
     let wide_needles = [
         "Routines",
-        "read-only · no pause flag in bot records",
+        "pauses stop schedules and triggers on that assistant",
         "Morning brief",
         "cron 0 7 * * * · America/Vancouver",
         "next: 2026-12-16T14:00:00Z",
@@ -138,12 +139,12 @@ fn routines_screen_shows_schedule_trigger_watcher_skips_and_digest() {
         "DIGEST · 2026-12-16T07:00:00 America/Vancouver",
         "digest:2026-12-16T14:00:00Z",
         "spend unknown",
-        "no pause or enable flag",
+        "state: active · p pauses this assistant",
     ];
     check_frame(&app, 120, 40, &wide_needles);
     let compact_needles = [
         "Routines",
-        "read-only · no pause flag in bot records",
+        "pauses stop schedules and triggers on that assistant",
         "DIGEST · 2026-12-16T07:00:00",
         "Morning brief",
         "cron 0 7 * * * · America/Vancouver",
@@ -192,14 +193,14 @@ fn feed_renders_only_real_brief_watcher_digest_and_approval_records() {
         "folder watched-docs: added fresh.txt",
         "watcher watched-docs",
         "Overnight run run-sched (alpha) ended failed.",
-        "source record store_seq 11",
-        "WATCHED SOURCES",
+        "source · transcript record #11",
+        "WHAT HUTCH LOOKS FOR",
         "folder docs · watched",
         "STANDING RULES",
         "1 created,",
         "0 used, 0 expired, 1",
         "STOPPED SHOWING",
-        "no stopped-showing store",
+        "No stopped sources yet",
     ];
     let wide = check_frame(&app, 120, 40, &wide_needles);
     assert_no_fixture_content(&wide);
@@ -226,7 +227,7 @@ fn feed_why_panel_and_first_run_are_honest_at_both_frames() {
     let needles = [
         "WHY THIS IS IN YOUR FEED",
         "YOU ASKED FOR",
-        "no feed instructions",
+        "instructions loading from",
         "WHERE HUTCH FOUND IT",
         "WHY IT MATCHED",
         "RECORDED COST",
@@ -247,7 +248,7 @@ fn feed_why_panel_and_first_run_are_honest_at_both_frames() {
     let first = [
         "Tell Hutch what to look for",
         "No morning brief has been produced yet",
-        "no store or channel route",
+        "Loading Feed instructions from the daemon",
     ];
     let wide = check_frame(&empty, 120, 40, &first);
     assert_no_fixture_content(&wide);

@@ -53,7 +53,7 @@ fn assert_one_condense_event(fixture: &Fixture) {
     assert_eq!(events.len(), 1, "exactly one condense event per span");
     assert_eq!(
         events[0].get("schema_version").and_then(Json::as_str),
-        Some("1.3.0")
+        Some(hutch_daemon::store::SCHEMA_VERSION)
     );
     assert_condense_shape(events[0].get("payload").expect("payload"));
     assert_budget_ticks(&records);

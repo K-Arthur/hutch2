@@ -6,7 +6,7 @@ what code is built against. Not here: implementations.
 
 | Contract | Prose | Machine file | Version |
 |---|---|---|---|
-| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.4.0` |
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.6.0` |
 | C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.3.0` |
 | C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.4.0` |
 | C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.1.0` |
@@ -15,6 +15,28 @@ what code is built against. Not here: implementations.
 C5's machine file is the token value document, not a JSON Schema: the values are
 the artifact every surface consumes, and the shape and rules are fixed in its
 prose. C1, C2, C3 and C4 are validators the code and tests build against.
+
+## Version drift gate
+
+The machine files above are the single source of truth. `scripts/check_versions.py`
+uses only the Python standard library and runs inside `scripts/check.sh`; it fails
+when:
+
+- C1-C5 machine versions disagree with the table above, C2-C4 title versions or
+  the generated desktop tokens (`clients/desktop/web/src/tokens/tokens.json`);
+- C3/C4 accepted-version enums disagree with `daemon/src/versions.rs`
+  (`C3_SCHEMA_VERSION` plus `C3_LEGACY_SCHEMA_VERSIONS`, `C4_CONTRACT_VERSION`
+  plus `C4_LEGACY_CONTRACT_VERSIONS`);
+- production Rust hardcodes a semver literal outside the canonical version files
+  instead of using the shared constants;
+- current C3/C4 versions have no conformance record.
+
+When amending a contract: bump the machine contract and prose, add conformance
+evidence, widen the legacy accepted-version list (never narrow it), update the
+writers/readers/constants, then run `./scripts/check.sh`. On-load migrations
+accept every listed legacy version, normalize writes to the current version,
+and reject unknown versions untouched; any legacy field transforms belong in
+that migration path rather than silent reader fallbacks.
 
 ## v1.1 amendment (December 13, 2026)
 

@@ -2,11 +2,11 @@ use std::path::{Path, PathBuf};
 
 use crate::json::{self, Json};
 use crate::supervisor::paths;
+use crate::versions::BOT_CONFIG_VERSION;
 
 use super::triggers::{self, EventTrigger};
 
 pub const MAIN_BOT_ID: &str = "default";
-pub const CONTRACT_VERSION: &str = "1.0.0";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Schedule {
@@ -158,10 +158,10 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
         ],
     )?;
     match value.get("schema_version").and_then(Json::as_str) {
-        Some(CONTRACT_VERSION) => {}
+        Some(BOT_CONFIG_VERSION) => {}
         Some(other) => {
             return Err(format!(
-                "bot config schema_version must be {CONTRACT_VERSION}, got {other}"
+                "bot config schema_version must be {BOT_CONFIG_VERSION}, got {other}"
             ));
         }
         None => return Err("bot config is missing schema_version".to_string()),
@@ -184,7 +184,7 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
 
 pub fn config_to_json(config: &BotConfig) -> Json {
     Json::object(vec![
-        ("schema_version", Json::string(CONTRACT_VERSION)),
+        ("schema_version", Json::string(BOT_CONFIG_VERSION)),
         ("id", Json::string(&config.id)),
         ("name", Json::string(&config.name)),
         ("face", Json::string(&config.face)),

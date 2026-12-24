@@ -1,4 +1,4 @@
-use crate::app::{App, Focus, Screen, SetupMode};
+use crate::app::{App, Focus, Overlay, Screen, SetupMode};
 use serde_json::Value;
 
 use crate::model::{BotView, ConnectResult, Problem, SetupView, WorkspaceResult};
@@ -32,16 +32,35 @@ impl App {
     }
 
     pub(super) fn apply_provider_connected(&mut self, result: Result<ConnectResult, Problem>) {
+        self.provider_key_pending = false;
         match result {
             Ok(value) if value.connected => {
                 self.setup_mode = SetupMode::Idle;
                 self.setup_input.clear();
                 self.setup_error = None;
+                if matches!(self.overlay, Overlay::ProviderKey { .. }) {
+                    self.overlay = Overlay::None;
+                }
                 let model = value.model.unwrap_or_else(|| "a model".to_string());
+                self.refresh_providers_view();
+                if let Some(tx) = &self.worker_tx {
+                    let _ = tx.send(crate::events::WorkerCommand::RefreshProviders);
+                }
                 self.set_notice(format!("connected: {} / {model}", value.provider));
             }
-            Ok(value) => self.set_notice(format!("{} did not report a connection", value.provider)),
-            Err(problem) => self.set_notice(format!("connect failed: {}", problem.text())),
+            Ok(value) => {
+                let message = format!("{} did not report a connection", value.provider);
+                if let Overlay::ProviderKey { error, .. } = &mut self.overlay {
+                    *error = Some(message.clone());
+                }
+                self.set_notice(message);
+            }
+            Err(problem) => {
+                if let Overlay::ProviderKey { error, .. } = &mut self.overlay {
+                    *error = Some(format!("connect failed: {}", problem.text()));
+                }
+                self.set_notice(format!("connect failed: {}", problem.text()));
+            }
         }
     }
 

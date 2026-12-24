@@ -13,8 +13,10 @@ fn assert_provider_key_actions(
     app: &mut hutch_tui::app::App,
     rx: &std::sync::mpsc::Receiver<WorkerCommand>,
 ) {
+    press(app, KeyCode::Char('n'));
+    assert!(matches!(app.overlay, Overlay::ProviderKey { .. }));
+    press(app, KeyCode::Esc);
     for (key, needle) in [
-        ('n', "adding or replacing a provider key runs in Setup"),
         ('t', "checking the stored key for"),
         ('x', "removing the stored key for"),
         ('z', "desktop action: ZDR"),
@@ -83,8 +85,10 @@ fn providers_screen_agrees_with_models_loader_and_exposes_key_actions() {
     assert_eq!(app.screen, Screen::Providers);
 }
 
-#[test]
-fn routines_screen_is_read_only_and_opens_the_last_run_or_bot() {
+fn routines_app() -> (
+    hutch_tui::app::App,
+    std::sync::mpsc::Receiver<WorkerCommand>,
+) {
     let (mut app, rx) = wired(t5_app("routines-input"));
     write_store_records(&app.app_data, &routine_records());
     write_watchers_config(&app.app_data);
@@ -97,13 +101,51 @@ fn routines_screen_is_read_only_and_opens_the_last_run_or_bot() {
             .iter()
             .any(|command| matches!(command, WorkerCommand::RefreshRoutines))
     );
+    (app, rx)
+}
+
+#[test]
+fn routines_screen_pauses_and_resumes_the_assistant() {
+    let (mut app, rx) = routines_app();
     press(&mut app, KeyCode::Char('p'));
+    let paused = drain(&rx);
     assert!(
-        app.notice
-            .as_deref()
-            .unwrap_or("")
-            .contains("read-only: bot records have no pause or enable flag")
+        paused.iter().any(|command| matches!(
+            command,
+            WorkerCommand::PatchBot { patch, .. } if patch["paused"].as_bool() == Some(true)
+        )),
+        "{paused:?}"
     );
+    assert!(
+        app.notice.as_deref().unwrap_or("").contains("pausing Mail"),
+        "{:?}",
+        app.notice
+    );
+    let mut paused_bot = app
+        .bots
+        .iter()
+        .find(|bot| bot.id == "alpha")
+        .cloned()
+        .expect("alpha");
+    paused_bot.paused = true;
+    paused_bot.paused_since = Some("2026-12-23T01:00:00Z".into());
+    app.update(AppEvent::BotPatched(Ok(paused_bot)));
+    let frame = text(&hutch_tui::ui::render(&app, 120, 40));
+    assert!(frame.contains("paused · 2026-12-23T01:00:00Z"), "{frame}");
+    press(&mut app, KeyCode::Char('p'));
+    let resumed = drain(&rx);
+    assert!(
+        resumed.iter().any(|command| matches!(
+            command,
+            WorkerCommand::PatchBot { patch, .. } if patch["paused"].as_bool() == Some(false)
+        )),
+        "{resumed:?}"
+    );
+}
+
+#[test]
+fn routines_screen_opens_the_last_run_or_bot() {
+    let (mut app, _rx) = routines_app();
     press(&mut app, KeyCode::Char('n'));
     assert!(
         app.notice
