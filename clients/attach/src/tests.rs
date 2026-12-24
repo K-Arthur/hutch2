@@ -1,9 +1,7 @@
 use std::fs;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
 
 use super::*;
 
@@ -168,6 +166,49 @@ fn a_second_lease_in_one_process_is_refused_until_the_first_is_dropped() {
     let again = Lease::take(&dir, 2).expect("free again once dropped");
     assert_eq!(fs::read_to_string(&file).expect("lease").trim(), "2");
     drop(again);
+}
+
+#[test]
+fn the_same_folder_spelled_another_way_is_still_the_same_folder() {
+    let dir = folder("spelling");
+    let first = Lease::take(&dir, 1).expect("take");
+    let other_spelling = dir.join("state").join("..");
+    assert!(
+        Lease::take(&other_spelling, 2).is_err(),
+        "the file is the same, so dropping either would remove it from the other"
+    );
+    drop(first);
+}
+
+#[test]
+fn a_lease_that_cannot_be_written_leaves_nothing_behind() {
+    let dir = folder("unwritable");
+    let leases = dir.join("state").join("leases");
+    // A folder where the lease file should go, so that the rename fails.
+    fs::create_dir_all(leases.join(std::process::id().to_string())).expect("blocker");
+    assert!(Lease::take(&dir, 1).is_err());
+    let names: Vec<String> = fs::read_dir(&leases)
+        .expect("leases")
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        names,
+        vec![std::process::id().to_string()],
+        "no temporary file: {names:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_lease_that_goes_while_the_folder_is_being_read_is_not_a_client() {
+    let dir = folder("vanished");
+    let leases = dir.join("state").join("leases");
+    fs::create_dir_all(&leases).expect("leases");
+    // Listed, and gone by the time it is read.
+    let name = (std::process::id() + 1).to_string();
+    std::os::unix::fs::symlink(dir.join("nowhere"), leases.join(name)).expect("a dangling link");
+    assert!(!others_attached(&dir, 1));
 }
 
 #[test]

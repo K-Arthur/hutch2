@@ -1,3 +1,6 @@
+use std::process::Command;
+use std::time::{Duration, Instant};
+
 use super::*;
 
 /// A stand-in daemon: `body` runs in `sh` with the data folder as `$1`.
@@ -7,10 +10,12 @@ fn command(dir: &Path, body: &str) -> Command {
     command
 }
 
-/// Publishes a record for itself, as the real daemon does when it listens.
+/// Publishes what the real daemon publishes, in its order: the token, then the
+/// record that says it is listening, each put in place whole.
 const SERVES: &str = r#"
-    printf '{"pid":%s,"role":"serve","port":4321,"shareable":true}' $$ > "$1/state/daemon.json"
-    echo tok > "$1/state/channel-token"
+    echo tok > "$1/state/channel-token.tmp" && mv "$1/state/channel-token.tmp" "$1/state/channel-token"
+    printf '{"pid":%s,"role":"serve","port":4321,"shareable":true}' $$ > "$1/state/daemon.json.tmp"
+    mv "$1/state/daemon.json.tmp" "$1/state/daemon.json"
     echo "parent=$HUTCH_PARENT_PID token=${HUTCH_CHANNEL_TOKEN:-none}"
     exec sleep 30
 "#;

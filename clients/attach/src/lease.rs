@@ -35,6 +35,9 @@ impl Lease {
     /// whole and then renamed, because the daemon reads an empty file as no lease.
     pub fn take(app_data: &Path, daemon: u32) -> io::Result<Self> {
         let folder = leases_dir(app_data);
+        fs::create_dir_all(&folder)?;
+        // However the folder was spelled, one process has one lease file in it.
+        let folder = fs::canonicalize(&folder)?;
         let path = folder.join(std::process::id().to_string());
         let mut held = held();
         if held.contains(&path) {
@@ -46,10 +49,14 @@ impl Lease {
                 ),
             ));
         }
-        fs::create_dir_all(&folder)?;
         let temporary = folder.join(format!(".{}.tmp", std::process::id()));
-        fs::write(&temporary, format!("{daemon}\n"))?;
-        fs::rename(&temporary, &path)?;
+        let written = fs::write(&temporary, format!("{daemon}\n"))
+            .and_then(|()| fs::rename(&temporary, &path));
+        if let Err(error) = written {
+            // Nothing to report to: the daemon sweeps it once this process is gone.
+            let _ = fs::remove_file(&temporary);
+            return Err(error);
+        }
         held.push(path.clone());
         Ok(Self { path })
     }
@@ -90,6 +97,8 @@ pub fn others_attached(app_data: &Path, daemon: u32) -> bool {
         }
         match fs::read_to_string(entry.path()) {
             Ok(text) => text.trim().parse::<u32>().ok() == Some(daemon),
+            // Its client let go while this was looking.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => false,
             // Cannot tell whose it is: the same reasoning as above.
             Err(_) => true,
         }
