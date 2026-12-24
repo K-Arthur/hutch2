@@ -1,5 +1,7 @@
 use crate::json::Json;
 
+use super::SCHEMA_VERSION;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EventType {
     RunStarted,
@@ -181,7 +183,7 @@ impl RecordDraft {
     ) -> Json {
         let mut entries = vec![
             ("event_id", Json::string(event_id)),
-            ("schema_version", Json::string("1.3.0")),
+            ("schema_version", Json::string(SCHEMA_VERSION)),
             ("store_seq", Json::from(store_seq)),
         ];
         if let Some(run_id) = &self.run_id {

@@ -33,6 +33,9 @@ use self::spend::SpendIndex;
 
 pub type AppendListener = Arc<dyn Fn(&Json) + Send + Sync>;
 
+pub use crate::versions::{
+    C3_LEGACY_SCHEMA_VERSIONS as LEGACY_SCHEMA_VERSIONS, C3_SCHEMA_VERSION as SCHEMA_VERSION,
+};
 pub use cost::{
     CostInput, NonTokenCostInput, Reconciliation, Total, UnitPrices, pico_to_usd, rounded_usd,
     stored_input_cost_usd, usd_to_pico,

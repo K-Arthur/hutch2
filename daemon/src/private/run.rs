@@ -1,5 +1,5 @@
 use crate::json::Json;
-use crate::store::{RunDetail, RunView, Total};
+use crate::store::{RunDetail, RunView, SCHEMA_VERSION, Total};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrivateState {
@@ -94,7 +94,7 @@ pub fn detail(run: &PrivateRun, total: Total, pending: Option<String>) -> RunDet
 
 pub fn event_record(run_id: &str, seq: u64, message: &Json) -> Json {
     Json::object(vec![
-        ("schema_version", Json::string("1.3.0")),
+        ("schema_version", Json::string(SCHEMA_VERSION)),
         ("store_seq", Json::from(seq)),
         ("run_id", Json::string(run_id)),
         ("run_seq", Json::from(seq)),

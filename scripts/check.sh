@@ -27,6 +27,9 @@ python3 scripts/check_limits.py
 echo "== dependency manifest =="
 python3 scripts/check_deps.py
 
+echo "== contract versions =="
+python3 scripts/check_versions.py
+
 echo "== performance harness =="
 python3 scripts/perf/check_harness.py
 

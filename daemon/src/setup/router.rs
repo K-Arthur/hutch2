@@ -106,7 +106,7 @@ fn probe_policy() -> PolicyFiles {
         config: PolicyConfig {
             available: true,
             unavailable_reason: None,
-            version: "1.1.0".to_string(),
+            version: hutch_policy::POLICY_CONFIG_VERSION.to_string(),
             park_ttl_seconds: 300,
             allowlists: Allowlists::empty(),
             caps: Caps::none(),

@@ -3,12 +3,11 @@ use std::path::Path;
 use hutch_policy::ActionClass;
 
 use crate::json::Json;
+use crate::versions::SKILL_CONFIG_VERSION;
 
 use super::loader::{config_file, parse_json};
 use super::model::SkillScript;
 use super::validate_script_name;
-
-const CONFIG_VERSION: &str = "1.0.0";
 
 pub struct Frontmatter {
     pub name: Option<String>,
@@ -136,10 +135,10 @@ pub fn parse_config_text(text: &str) -> Result<SkillConfig, String> {
         }
     }
     if let Some(version) = value.get("schema_version")
-        && version.as_str() != Some(CONFIG_VERSION)
+        && version.as_str() != Some(SKILL_CONFIG_VERSION)
     {
         return Err(format!(
-            "{}: schema_version must be {CONFIG_VERSION}",
+            "{}: schema_version must be {SKILL_CONFIG_VERSION}",
             config_file()
         ));
     }

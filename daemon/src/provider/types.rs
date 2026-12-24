@@ -332,7 +332,7 @@ pub struct RouterConfig {
     pub intent_checker: Option<IntentCheckerChoice>,
 }
 
-pub const CONTRACT_VERSION: &str = "1.1.0";
+pub const CONTRACT_VERSION: &str = crate::versions::C4_CONTRACT_VERSION;
 
 pub fn default_zdr_note() -> String {
     "Zero Data Retention covers inference routing only; it never covers plugins or web search."

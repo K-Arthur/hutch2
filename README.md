@@ -172,8 +172,13 @@ options.
   failures never cached.
 - The TUI paints its first frame once the channel connects and loads state
   asynchronously with no idle polling; the desktop lazily imports secondary
-  views and defers secondary boot reads until after the first frame. The
-  deterministic fixture and baseline harness lives under `scripts/perf/`.
+  views and defers secondary boot reads until after the first frame. Cold
+  launch of either client brings up the daemon channel and auto-starts an
+  installed pinned engine; legacy 1.0.0 router/provider configs migrate to
+  1.1.0 on load. Record/config writers take their schema versions from
+  `daemon/src/versions.rs` and `policy/src/lib.rs`, and `scripts/check.sh` runs
+  `scripts/check_versions.py` to fail contract/version drift. The deterministic
+  fixture and baseline harness lives under `scripts/perf/`.
 
 ## Configure API keys and provider logins
 

@@ -4,8 +4,7 @@ use std::path::{Path, PathBuf};
 use hutch_policy::ActionClass;
 
 use crate::json::{self, Json};
-
-const CONFIG_VERSION: &str = "1.0.0";
+use crate::versions::MCP_CONFIG_VERSION;
 
 #[derive(Clone, Debug)]
 pub struct McpServerConfig {
@@ -163,10 +162,10 @@ fn parse_server(value: &Json) -> Result<McpServerConfig, String> {
         }
     }
     match value.get("schema_version").and_then(Json::as_str) {
-        Some(CONFIG_VERSION) => {}
+        Some(MCP_CONFIG_VERSION) => {}
         Some(other) => {
             return Err(format!(
-                "MCP server config schema_version must be {CONFIG_VERSION}, got {other}"
+                "MCP server config schema_version must be {MCP_CONFIG_VERSION}, got {other}"
             ));
         }
         None => return Err("MCP server config is missing schema_version".to_string()),

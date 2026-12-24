@@ -1,0 +1,27 @@
+//! Canonical contract and config-schema versions for daemon-owned artifacts.
+//!
+//! The C1-C5 machine contracts under `contracts/` are the source of truth.
+//! `scripts/check_versions.py` is wired into `scripts/check.sh` and fails when
+//! these constants, the contract schemas, the contracts docs table, generated
+//! desktop tokens, or current conformance evidence drift apart. When a contract
+//! version moves, widen the legacy list (never drop old versions), update the
+//! machine contract and conformance evidence, then update these constants. Any
+//! legacy field transformation belongs in `provider/migrate.rs`.
+
+/// C3 transcript record schema version written for every new record.
+pub const C3_SCHEMA_VERSION: &str = "1.4.0";
+/// Earlier C3 schema versions still accepted on read.
+pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &["1.0.0", "1.1.0", "1.2.0", "1.3.0"];
+/// C4 provider and router contract version written for new artifacts.
+pub const C4_CONTRACT_VERSION: &str = "1.1.0";
+/// Earlier C4 contract versions migrated to `C4_CONTRACT_VERSION` on load.
+pub const C4_LEGACY_CONTRACT_VERSIONS: &[&str] = &["1.0.0"];
+
+/// Internal bot config schema version.
+pub const BOT_CONFIG_VERSION: &str = "1.0.0";
+/// Internal watchers config schema version.
+pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
+/// Internal MCP server config schema version.
+pub const MCP_CONFIG_VERSION: &str = "1.0.0";
+/// Internal skills config schema version.
+pub const SKILL_CONFIG_VERSION: &str = "1.0.0";

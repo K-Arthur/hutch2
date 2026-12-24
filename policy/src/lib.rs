@@ -22,6 +22,11 @@ mod standing;
 mod targets;
 mod time;
 
+/// Current `policy.json` schema version written by setup and policy writers.
+pub const POLICY_CONFIG_VERSION: &str = "1.1.0";
+/// Legacy `policy.json` version used when a document omits `policy_version`.
+pub const POLICY_CONFIG_LEGACY_VERSION: &str = "1.0.0";
+
 pub use action::{
     Action, ActionClass, Actor, ActorKind, Attachment, Context, PolicyRequest, Target, TargetKind,
     Thread,

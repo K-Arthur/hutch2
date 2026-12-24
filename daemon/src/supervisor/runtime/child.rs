@@ -243,7 +243,10 @@ fn spawn_monitor(shared: Arc<Shared>, current: CurrentChild, barrier: Arc<ExitBa
             (state.intended, state.daemon)
         };
         let collect_tail = intended == IntendedState::Running
-            && matches!(daemon, DaemonState::Ready | DaemonState::Restarting);
+            && matches!(
+                daemon,
+                DaemonState::Starting | DaemonState::Ready | DaemonState::Restarting
+            );
         barrier.wait(Duration::from_millis(500));
         let tail = if collect_tail {
             shared.log.tail(shared.config.log_tail_lines)

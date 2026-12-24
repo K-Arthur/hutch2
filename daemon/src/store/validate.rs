@@ -121,13 +121,21 @@ fn validate_pairing_scope(event: &Json) -> Result<(), String> {
 }
 
 fn require_schema_version(record: &Json, context: &str) -> Result<(), String> {
-    match record.get("schema_version").and_then(Json::as_str) {
-        Some("1.0.0") | Some("1.1.0") | Some("1.2.0") | Some("1.3.0") | Some("1.4.0") => Ok(()),
-        Some(_) => Err(format!(
-            "{context}: schema_version must be 1.0.0, 1.1.0, 1.2.0, 1.3.0 or 1.4.0"
-        )),
-        None => Err(format!("{context}: missing schema_version")),
+    let version = record
+        .get("schema_version")
+        .and_then(Json::as_str)
+        .ok_or_else(|| format!("{context}: missing schema_version"))?;
+    let supported = version == crate::versions::C3_SCHEMA_VERSION
+        || crate::versions::C3_LEGACY_SCHEMA_VERSIONS.contains(&version);
+    if supported {
+        return Ok(());
     }
+    let mut allowed = crate::versions::C3_LEGACY_SCHEMA_VERSIONS.to_vec();
+    allowed.push(crate::versions::C3_SCHEMA_VERSION);
+    Err(format!(
+        "{context}: schema_version must be one of {}",
+        allowed.join(", ")
+    ))
 }
 
 fn validate_source(source: &Json) -> Result<(), String> {

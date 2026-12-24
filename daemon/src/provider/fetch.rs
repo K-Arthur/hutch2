@@ -39,6 +39,7 @@ pub fn fetch_provider(
     let fetched_at = now_rfc3339();
     let mut record = match existing {
         Some(record) => ProviderRecord {
+            contract_version: CONTRACT_VERSION.to_string(),
             provider,
             fetched_at,
             models: fetched,

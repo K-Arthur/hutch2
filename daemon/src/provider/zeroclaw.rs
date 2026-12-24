@@ -18,7 +18,7 @@ pub struct RenderedConfig {
 }
 
 pub fn render(app_data: &Path, proxy_base: &str) -> Result<Option<RenderedConfig>, String> {
-    if !store_config::providers_dir(app_data).exists() {
+    if store_config::load_providers(app_data)?.is_empty() {
         return Ok(None);
     }
     let config = store_config::load_config(app_data)?;

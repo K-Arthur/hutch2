@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::json::{self, Json};
+use crate::versions::WATCHER_CONFIG_VERSION;
 
-pub const CONTRACT_VERSION: &str = "1.0.0";
 pub const DEFAULT_POLL_SECONDS: u64 = 60;
 pub const DEFAULT_MIN_CHANGED: u64 = 1;
 
@@ -87,10 +87,10 @@ pub fn parse_config(value: &Json, app_data: &Path) -> Result<WatcherConfig, Stri
         "watchers config",
     )?;
     match value.get("schema_version").and_then(Json::as_str) {
-        Some(CONTRACT_VERSION) => {}
+        Some(WATCHER_CONFIG_VERSION) => {}
         Some(other) => {
             return Err(format!(
-                "watchers config schema_version must be {CONTRACT_VERSION}, got {other}"
+                "watchers config schema_version must be {WATCHER_CONFIG_VERSION}, got {other}"
             ));
         }
         None => return Err("watchers config is missing schema_version".to_string()),

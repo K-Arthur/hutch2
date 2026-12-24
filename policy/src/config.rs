@@ -111,7 +111,7 @@ impl PolicyConfig {
         Self {
             available: false,
             unavailable_reason: Some(reason.into()),
-            version: "1.0.0".to_string(),
+            version: crate::POLICY_CONFIG_LEGACY_VERSION.to_string(),
             park_ttl_seconds: 300,
             allowlists: Allowlists::empty(),
             caps: Caps::none(),
