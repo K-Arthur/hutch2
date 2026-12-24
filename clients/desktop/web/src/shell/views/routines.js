@@ -43,7 +43,13 @@ export function renderRoutines(list, assistants = []) {
         <h1 class="screen-heading">Routines</h1>
         <p class="settings-section-copy">Recurring schedules and triggers run in the background by your assistants.</p>
       </div>
-      <hutch-button size="sm" variant="primary" data-action="open-new-routine">+ New routine</hutch-button>
+      <div class="studio-head-actions">
+        <div class="studio-tabs" role="tablist" aria-label="Routines and content calendar">
+          <a class="studio-tab is-current" role="tab" aria-selected="true" href="#/routines">Routines</a>
+          <a class="studio-tab" role="tab" aria-selected="false" href="#/studio">Content calendar</a>
+        </div>
+        <hutch-button size="sm" variant="primary" data-action="open-new-routine">+ New routine</hutch-button>
+      </div>
     </div>
     ${sectionTitle(`Scheduled (${items.length})`)}
     <hutch-panel><div class="routine-list">${rows}</div></hutch-panel>

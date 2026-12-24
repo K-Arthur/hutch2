@@ -1,9 +1,10 @@
-import { navigate } from "./router.js";
 import { setTheme } from "./theme.js";
 import { applyAppearance } from "./appearance.js";
 import { openChannelModal, openRuleEditModal } from "./settings-modals.js";
 import { bindSubscriptionEvents } from "./settings-subscriptions-bind.js";
 import { bindVoiceSettings } from "./settings-voice-bind.js";
+import { bindPhoneEvents, bindRelayEvents } from "./settings-phone-relay-bind.js";
+import { bindCreatorSettings } from "./settings-creator-bind.js";
 
 function settingsUi(ctx) {
   const ui = (ctx.state.settingsUi ||= {});
@@ -312,78 +313,6 @@ function bindRulesAndChannels(main, ctx) {
   });
 }
 
-function bindRelayEvents(main, ctx) {
-  const view = main.querySelector("[data-settings-view]");
-  if (!view) return;
-  view.addEventListener("click", async (event) => {
-    const node = event.composedPath().find(
-      (item) =>
-        item?.dataset &&
-        (item.dataset.relayRefresh !== undefined ||
-          item.dataset.relayDismiss !== undefined ||
-          item.dataset.relaySeePhones !== undefined),
-    );
-    if (!node) return;
-    if (node.dataset.relaySeePhones !== undefined) {
-      navigate("#/settings/phone");
-    } else if (node.dataset.relayRefresh !== undefined) {
-      try {
-        await ctx.api.accountRefresh();
-        await ctx.refreshRoute();
-      } catch (err) {
-        ctx.showError?.(err);
-      }
-    } else if (node.dataset.relayDismiss !== undefined) {
-      const ui = settingsUi(ctx);
-      ui.relayDismissed = true;
-      await ctx.refreshRoute();
-    }
-  });
-}
-
-function bindPhoneEvents(main, ctx) {
-  const view = main.querySelector("[data-settings-view]");
-  if (!view) return;
-  view.addEventListener("click", async (event) => {
-    const ui = settingsUi(ctx);
-    const pairBtn = event.composedPath().find((n) => n?.dataset?.phonePair !== undefined);
-    if (pairBtn) {
-      try {
-        ui.pairingSession = await ctx.api.pairingStart();
-        ui.phoneRemoveId = null;
-      } catch (err) {
-        ctx.showError?.(err);
-      }
-      await ctx.refreshRoute();
-      return;
-    }
-    const removeBtn = event.composedPath().find((n) => n?.dataset?.phoneRemove);
-    if (removeBtn) {
-      ui.phoneRemoveId = removeBtn.dataset.phoneRemove;
-      await ctx.refreshRoute();
-      return;
-    }
-    const cancelBtn = event.composedPath().find((n) => n?.dataset?.phoneRemoveCancel !== undefined);
-    if (cancelBtn) {
-      ui.phoneRemoveId = null;
-      await ctx.refreshRoute();
-      return;
-    }
-    const confirmBtn = event.composedPath().find((n) => n?.dataset?.phoneRemoveConfirm);
-    if (confirmBtn) {
-      const deviceId = confirmBtn.dataset.phoneRemoveConfirm;
-      try {
-        await ctx.api.pairingRemove(deviceId);
-        ui.phoneRemoveId = null;
-        ui.pairingSession = null;
-      } catch (err) {
-        ctx.showError?.(err);
-      }
-      await ctx.refreshRoute();
-    }
-  });
-}
-
 export function bindSettings(main, ctx) {
   if (!main.querySelector("[data-settings-view]")) return;
   bindProviderEvents(main, ctx);
@@ -394,6 +323,7 @@ export function bindSettings(main, ctx) {
   bindPreferencesEvents(main, ctx);
   bindRulesAndChannels(main, ctx);
   bindVoiceSettings(main, ctx);
+  bindCreatorSettings(main, ctx);
   bindPhoneEvents(main, ctx);
   bindRelayEvents(main, ctx);
 }

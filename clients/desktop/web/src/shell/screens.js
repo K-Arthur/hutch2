@@ -196,6 +196,52 @@ export async function loadScreen(route, state, api) {
       const routines = await api.routines();
       return { data: { routines }, html: renderRoutines(routines, state.assistants) };
     }
+    case "studio": {
+      const { renderStudio } = await import("./views/studio.js");
+      const overview = await api.studioView();
+      return {
+        data: { studio: overview },
+        html: renderStudio(overview, state.studioUi || {}),
+      };
+    }
+    case "creator": {
+      const { renderCreatorVideo } = await import("./views/creator-video.js");
+      const [statusLoad, projectsLoad, jobsLoad, videosLoad] = await Promise.all([
+        attempt(api.mediaStatus(), { available: false }),
+        attempt(api.mediaProjectsList(), []),
+        attempt(api.mediaJobsList(), []),
+        attempt(api.mediaWorkspaceVideos(), []),
+      ]);
+      const projects = Array.isArray(projectsLoad.value)
+        ? projectsLoad.value
+        : projectsLoad.value?.projects || [];
+      const jobs = Array.isArray(jobsLoad.value)
+        ? jobsLoad.value
+        : jobsLoad.value?.jobs || [];
+      const videos = Array.isArray(videosLoad.value) ? videosLoad.value : [];
+      const ui = (state.creatorUi ||= {});
+      if (route.query?.get("file")) ui.selectedFile = route.query.get("file");
+      if (route.id) ui.selectedProjectId = route.id;
+      const activeProjectId = ui.selectedProjectId || projects[0]?.project_id || "";
+      let activeProject = null;
+      if (activeProjectId) {
+        const detail = await attempt(api.mediaProjectGet(activeProjectId), null);
+        activeProject = detail.value;
+      }
+      const creator = {
+        status: statusLoad.value,
+        projects,
+        activeProject,
+        jobs,
+        videos,
+        errors: failures({
+          status: statusLoad,
+          projects: projectsLoad,
+          jobs: jobsLoad,
+        }),
+      };
+      return { data: { creator }, html: renderCreatorVideo(creator, ui) };
+    }
     case "files": {
       const { renderFiles } = await import("./views/files.js");
       const files = await api.files("all", "");
@@ -260,8 +306,28 @@ export async function loadScreen(route, state, api) {
           phone: phonesLoad,
           relay: accountLoad,
         });
+        const activeTab = route.tab || "general";
+        const creatorExtras = activeTab === "creator"
+          ? await (async () => {
+              const [accountsLoad, mediaStatusLoad, mediaCapsLoad] = await Promise.all([
+                attempt(api.studioAccountsList(), []),
+                attempt(api.mediaStatus(), {}),
+                attempt(api.mediaCapabilities(), {}),
+              ]);
+              return {
+                accounts: Array.isArray(accountsLoad.value) ? accountsLoad.value : [],
+                mediaStatus: mediaStatusLoad.value || {},
+                capabilities: mediaCapsLoad.value || {},
+                errors: failures({
+                  accounts: accountsLoad,
+                  media: mediaStatusLoad,
+                  capabilities: mediaCapsLoad,
+                }),
+              };
+            })()
+          : null;
         const extras = {
-          tab: route.tab || "general",
+          tab: activeTab,
           preferences: state.preferences,
           screenReader: state.screenReader || {},
           shortcutsCount,
@@ -271,6 +337,7 @@ export async function loadScreen(route, state, api) {
           pairedPhones: Array.isArray(pairedPhones?.phones) ? pairedPhones.phones : [],
           assistants: state.assistants,
           account,
+          creator: creatorExtras,
           voice: {
             status: voiceStatusLoad.value,
             models: voiceModelsLoad.value,

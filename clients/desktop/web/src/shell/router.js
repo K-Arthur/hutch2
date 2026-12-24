@@ -26,6 +26,10 @@ export function parseHash(hash = window.location.hash) {
       return { name: "addons", query };
     case "routines":
       return { name: "routines", query };
+    case "studio":
+      return { name: "studio", query };
+    case "creator":
+      return { name: "creator", id: rest[0] || "", query };
     case "files":
       return rest[0] ? { name: "file", id: rest[0], query } : { name: "files", query };
     case "memory":
@@ -73,9 +77,11 @@ export function navForRoute(route, priorNav) {
     case "addons":
       return "assistants";
     case "routines":
+    case "studio":
       return "routines";
     case "files":
     case "file":
+    case "creator":
       return "files";
     case "spend":
     case "settings":
@@ -109,6 +115,10 @@ export function routeLabel(route, data) {
       return "Add-ons";
     case "routines":
       return "Routines";
+    case "studio":
+      return "Creator studio";
+    case "creator":
+      return "Video studio";
     case "files":
     case "file":
       return "Files";

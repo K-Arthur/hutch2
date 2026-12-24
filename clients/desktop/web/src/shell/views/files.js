@@ -66,7 +66,13 @@ export function renderFileResults(files, assistants) {
 }
 
 export function renderFiles(files, filter = "all", query = "", assistants = []) {
-  const openFolder = `<button class="row-action" type="button" data-action="open-hutch-folder">Open the Hutch folder</button>`;
+  const openFolder = `<div class="files-head-actions">
+    <div class="studio-tabs" role="tablist" aria-label="Files and Video studio">
+      <a class="studio-tab is-current" role="tab" aria-selected="true" href="#/files">Files</a>
+      <a class="studio-tab" role="tab" aria-selected="false" href="#/creator">Video studio</a>
+    </div>
+    <button class="row-action" type="button" data-action="open-hutch-folder">Open the Hutch folder</button>
+  </div>`;
   const header = pageHeader(
     "Everything your assistants made",
     "Drafts, reports and code, each with the chat it came from, plus files you attached. They live in your Hutch folder on this computer.",
@@ -137,6 +143,13 @@ export function renderFile(view, assistants = []) {
   const runLink = view.run_href
     ? `<a class="text-link" href="${escapeHtml(view.run_href)}" data-file-run>Open the producing run</a>`
     : "";
+  const isVideoFile = /\.(mp4|mov|webm|mkv)$/i.test(String(file.name || ""));
+  const videoCta = isVideoFile
+    ? `<div class="creator-file-banner" data-video-file-cta>
+        <span>Video file ready for timeline editing, silence trimming, captions and 9:16 reframing.</span>
+        <a class="row-action" href="#/creator?file=${encodeURIComponent(file.id)}">Open in Video studio</a>
+      </div>`
+    : "";
   const preview = isPreviewableName(file.name) ? previewSectionHtml(file) : "";
   return `<div class="file-layout" data-file-view data-file-id="${escapeHtml(file.id)}">
     <article class="file-article">
@@ -147,7 +160,7 @@ export function renderFile(view, assistants = []) {
       }<span>Made by ${escapeHtml(file.made_by_name)}${file.from_chat_href ? ` in <a class="text-link" href="${escapeHtml(file.from_chat_href)}">${escapeHtml(file.from_chat_title)}</a>` : ""} · ${escapeHtml(file.when)}</span></div>
       <h1 class="file-title" tabindex="-1">${escapeHtml(file.name.split(".")[0])}</h1>
       <p class="file-summary">${escapeHtml(file.summary)}</p>
-      ${preview}${prompt}${table}${body}${sourceItems}
+      ${videoCta}${preview}${prompt}${table}${body}${sourceItems}
       <p class="view-note" data-file-notice role="status"></p>
     </article>
     <aside class="file-rail" aria-label="File details">

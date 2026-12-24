@@ -203,6 +203,8 @@ export function renderTopbar(state) {
     chip = `<span class="private-pill">${icon("lock", "xs")} Not saved</span>`;
   } else if (route.name === "file") {
     title = `Files <span class="crumb-sep">/</span> ${escapeHtml(data?.file?.file?.name || "File")}`;
+  } else if (route.name === "creator") {
+    title = `Files <span class="crumb-sep">/</span> Video studio`;
   } else if (route.name === "memory") {
     title = `Memory <span class="crumb-sep">/</span> ${escapeHtml(data?.memory?.title || "File")}`;
   } else if (route.name === "feed-instructions") {
@@ -214,7 +216,7 @@ export function renderTopbar(state) {
   } else if (route.name === "assistant") {
     title = "Assistants";
   } else {
-    const names = { search: "Search", gallery: "Design gallery", onboarding: "Setup", "not-found": "Not found" };
+    const names = { search: "Search", gallery: "Design gallery", onboarding: "Setup", studio: "Routines / Creator studio", "not-found": "Not found" };
     title = names[route.name] || route.name.charAt(0).toUpperCase() + route.name.slice(1);
   }
   return `<button class="icon-button" type="button" data-action="fold" aria-label="${folded ? "Unfold sidebar" : "Fold sidebar"}">${icon(folded ? "panelRight" : "panelLeft", "sm")}</button>

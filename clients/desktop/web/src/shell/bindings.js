@@ -2,10 +2,17 @@ import { bindChat } from "./chat-bindings.js";
 import { bindFilePreview } from "./file-preview-bind.js";
 
 let activeFilePreviewCleanup = null;
+let activeCreatorCleanup = null;
 
 function cleanupFilePreview() {
   const cleanup = activeFilePreviewCleanup;
   activeFilePreviewCleanup = null;
+  if (cleanup) cleanup();
+}
+
+function cleanupCreator() {
+  const cleanup = activeCreatorCleanup;
+  activeCreatorCleanup = null;
   if (cleanup) cleanup();
 }
 
@@ -239,6 +246,7 @@ function bindApprovals(main, ctx) {
 
 export async function bindScreen(ctx) {
   if (ctx.route.name !== "file") cleanupFilePreview();
+  cleanupCreator();
   const main = document.getElementById("shell-main");
   if (!main) return;
   switch (ctx.route.name) {
@@ -265,6 +273,12 @@ export async function bindScreen(ctx) {
       break;
     case "routines":
       (await import("./work-bindings.js")).bindRoutines(main, ctx);
+      break;
+    case "studio":
+      activeCreatorCleanup = (await import("./studio-bindings.js")).bindStudio(main, ctx) || null;
+      break;
+    case "creator":
+      activeCreatorCleanup = (await import("./creator-video-bind.js")).bindCreatorVideo(main, ctx) || null;
       break;
     case "memory":
       (await import("./work-bindings.js")).bindMemory(main, ctx);
