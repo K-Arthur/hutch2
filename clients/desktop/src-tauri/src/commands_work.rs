@@ -87,7 +87,7 @@ pub fn standing_rule_revoke(rule_id: String, state: State<'_, AppState>) -> Resu
 }
 
 #[tauri::command(async)]
-pub fn skills_list(state: State<'_, AppState>) -> Value {
+pub fn skills_list(state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_rules::list_skills(client.as_ref(), &state.app_data)
 }

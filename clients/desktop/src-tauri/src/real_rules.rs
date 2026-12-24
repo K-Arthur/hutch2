@@ -83,17 +83,23 @@ pub fn revoke_standing_rule(client: Option<&DaemonClient>, rule_id: &str) -> Res
     )
 }
 
-pub fn list_skills(client: Option<&DaemonClient>, app_data: &Path) -> Value {
+/// The skill catalog from the daemon. A failed read is an error, never an empty
+/// catalog: "No skills installed" would be false.
+pub fn list_skills(client: Option<&DaemonClient>, app_data: &Path) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
     let skills = client
-        .and_then(|c| c.get("/v1/skills", TIMEOUT).ok())
-        .filter(|v| v.is_array())
-        .unwrap_or_else(|| json!([]));
-    let mcp = list_mcp_servers(app_data);
-    json!({
+        .get("/v1/skills", TIMEOUT)
+        .map_err(|error| format!("The skill list could not be read: {error}"))?;
+    if !skills.is_array() {
+        return Err(
+            "The skill list came back in a shape this app does not understand.".to_string(),
+        );
+    }
+    Ok(json!({
         "skills": skills,
-        "mcp_servers": mcp,
+        "mcp_servers": list_mcp_servers(app_data),
         "skills_dir": app_data.join("skills").to_string_lossy(),
-    })
+    }))
 }
 
 pub fn get_skill(client: Option<&DaemonClient>, skill_id: &str) -> Result<Value, String> {
@@ -166,3 +172,7 @@ pub fn models_catalog(client: Option<&DaemonClient>, app_data: &Path) -> Result<
         "subscriptions": subscriptions,
     }))
 }
+
+#[cfg(test)]
+#[path = "real_rules_tests.rs"]
+mod tests;
