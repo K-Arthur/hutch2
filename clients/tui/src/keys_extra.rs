@@ -90,3 +90,14 @@ pub const HELP_RIGHT_GRID: [(&str, &str); 11] = [
     ("ctrl+shift+w", "close chat tab"),
     ("?", "full keyboard map"),
 ];
+
+pub const CREATOR: &[KeyEntry] = &[
+    entry("1 / 2 / 3 / tab", "switch Jobs, Queue, Workflows"),
+    entry("j / k or arrows", "move selection"),
+    entry("c", "cancel active render job"),
+    entry("a / d / x", "approve, revert to draft, cancel draft"),
+    entry("e", "export zero-cloud bundle"),
+    entry("f / p", "cycle state / platform filter"),
+    entry("enter", "run selected workflow"),
+    entry("r / esc", "refresh / back (0 req/s idle)"),
+];

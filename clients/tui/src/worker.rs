@@ -14,6 +14,7 @@ use crate::model::RunSummary;
 use crate::sse::{SseEvent, open_run_stream, pump_events};
 use crate::work::approval::ApprovalView;
 
+mod creator;
 mod export;
 mod poll;
 mod private;
@@ -41,6 +42,7 @@ fn run_worker(client: DaemonClient, rx: Receiver<WorkerCommand>, tx: Sender<AppE
         }
     }
     voice::shutdown(&client, &mut work.voice);
+    creator::shutdown(&mut work.creator);
     for stop in work.stops {
         stop.store(true, Ordering::SeqCst);
     }
@@ -55,6 +57,7 @@ fn handled_early(
     handle_setup_command(client, tx, work, command)
         || handle_private_command(client, tx, work, command)
         || voice::handle(client, tx, work, command)
+        || creator::handle(client, tx, work, command)
 }
 
 fn handle_command(
@@ -369,7 +372,7 @@ fn stream_run(
                             stop.store(true, Ordering::SeqCst);
                         }
                     }
-                    SseEvent::Voice { .. } => {}
+                    SseEvent::Voice { .. } | SseEvent::Media { .. } => {}
                 };
                 if let Err(message) = pump_events(&mut stream, &stop, &mut on_event)
                     && !stop.load(Ordering::SeqCst)

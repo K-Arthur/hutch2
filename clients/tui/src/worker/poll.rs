@@ -25,6 +25,7 @@ pub(super) struct WorkerState {
     last_runs_error: Option<String>,
     pub(super) tracked_private: Option<String>,
     pub(super) voice: super::voice::VoiceWorkerState,
+    pub(super) creator: super::creator::CreatorWorkerState,
     detail_markers: BTreeMap<String, (u32, String, bool, Option<String>)>,
 }
 
@@ -42,6 +43,7 @@ impl WorkerState {
             last_runs_error: None,
             tracked_private: None,
             voice: super::voice::VoiceWorkerState::default(),
+            creator: super::creator::CreatorWorkerState::default(),
             detail_markers: BTreeMap::new(),
         }
     }

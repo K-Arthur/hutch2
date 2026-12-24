@@ -253,6 +253,14 @@ impl App {
             other if other == "/voice" || other.starts_with("/voice ") => {
                 self.execute_voice_command(other.trim_start_matches("/voice").trim());
             }
+            other
+                if matches!(
+                    other.split_whitespace().next(),
+                    Some("/studio" | "/creator" | "/render" | "/queue" | "/workflow")
+                ) =>
+            {
+                self.execute_creator_slash(other);
+            }
             "/export md" => self.dispatch_export_session("markdown", None),
             "/export json" => self.dispatch_export_session("json", None),
             other if other.starts_with("/export") => self.execute_slash_export(other),

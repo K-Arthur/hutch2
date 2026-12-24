@@ -43,6 +43,7 @@ pub enum Screen {
     Providers,
     Routines,
     Files,
+    Creator,
     Feed,
     PrivateChat,
     BotSettings,
@@ -361,6 +362,7 @@ impl App {
 mod actions;
 pub(crate) mod bot_settings;
 mod composer;
+mod creator;
 pub(crate) mod engine;
 mod export;
 mod models_nav;

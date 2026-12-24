@@ -26,6 +26,10 @@ pub enum PaletteAction {
     Feed,
     Routines,
     Files,
+    CreatorStudio,
+    CreatorJobs,
+    CreatorQueue,
+    CreatorRunWorkflow,
     Settings,
     Providers,
     Themes,
@@ -141,6 +145,19 @@ impl App {
             "Export this chat as JSON".into(),
             PaletteAction::ExportSessionJson,
         ));
+        items.push(("Creator studio: open".into(), PaletteAction::CreatorStudio));
+        items.push((
+            "Creator studio: render jobs".into(),
+            PaletteAction::CreatorJobs,
+        ));
+        items.push((
+            "Creator studio: content queue".into(),
+            PaletteAction::CreatorQueue,
+        ));
+        items.push((
+            "Creator studio: run workflow".into(),
+            PaletteAction::CreatorRunWorkflow,
+        ));
     }
 
     fn dynamic_entries(&self) -> Vec<(String, PaletteAction)> {
@@ -189,6 +206,17 @@ impl App {
             PaletteAction::Feed => self.open_feed(),
             PaletteAction::Routines => self.open_routines(),
             PaletteAction::Files => self.open_files(),
+            PaletteAction::CreatorStudio => self.open_creator(None),
+            PaletteAction::CreatorJobs => {
+                self.open_creator(Some(crate::work::creator::CreatorPane::Jobs))
+            }
+            PaletteAction::CreatorQueue => {
+                self.open_creator(Some(crate::work::creator::CreatorPane::Queue))
+            }
+            PaletteAction::CreatorRunWorkflow => {
+                self.open_creator(Some(crate::work::creator::CreatorPane::Workflows));
+                self.dispatch_creator_run_workflow(None);
+            }
             PaletteAction::Settings => self.open_settings(),
             PaletteAction::Providers => self.open_providers(),
             PaletteAction::Themes => self.open_themes(),

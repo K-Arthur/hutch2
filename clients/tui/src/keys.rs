@@ -382,6 +382,7 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         Screen::Providers => Some(("Providers", PROVIDERS)),
         Screen::Routines => Some(("Routines", ROUTINES)),
         Screen::Files => Some(("Files", FILES)),
+        Screen::Creator => Some(("Creator studio", crate::keys_extra::CREATOR)),
         Screen::PrivateChat => Some(("Private chat", PRIVATE)),
         Screen::BotSettings => Some(("Bot settings", crate::keys_extra::BOT_SETTINGS)),
         _ => None,
@@ -390,7 +391,6 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         sections.push(KeySection { title, entries });
     }
 }
-
 pub fn help_line_count(screen: Screen, focus: Focus, has_handoff: bool) -> usize {
     sections_for(screen, focus, has_handoff)
         .iter()

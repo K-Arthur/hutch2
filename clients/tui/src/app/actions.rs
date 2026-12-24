@@ -1,15 +1,22 @@
 use super::*;
 
+fn is_slash_command(trimmed: &str) -> bool {
+    trimmed.starts_with('/')
+        && !trimmed.contains('\n')
+        && (!trimmed.contains(' ')
+            || trimmed.starts_with("/export ")
+            || trimmed.starts_with("/studio ")
+            || trimmed.starts_with("/creator ")
+            || trimmed.starts_with("/workflow "))
+}
+
 impl App {
     pub fn dispatch_send(&mut self, prompt: String) {
         let trimmed = prompt.trim().to_string();
         if trimmed.is_empty() {
             return;
         }
-        if trimmed.starts_with('/')
-            && !trimmed.contains('\n')
-            && (!trimmed.contains(' ') || trimmed.starts_with("/export "))
-        {
+        if is_slash_command(&trimmed) {
             self.execute_slash_command(&trimmed);
             return;
         }

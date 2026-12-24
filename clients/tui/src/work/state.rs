@@ -194,6 +194,7 @@ pub struct WorkState {
     pub memory_error: Option<String>,
     pub spend_store_records: Vec<serde_json::Value>,
     pub voice: VoiceView,
+    pub creator: crate::work::creator::CreatorView,
     pub t5: T5Work,
     pub t6: T6Work,
 }
@@ -290,6 +291,7 @@ impl Default for WorkState {
             memory_error: None,
             spend_store_records: Vec::new(),
             voice: VoiceView::default(),
+            creator: crate::work::creator::CreatorView::default(),
             t5: T5Work::default(),
             t6: T6Work::default(),
         }

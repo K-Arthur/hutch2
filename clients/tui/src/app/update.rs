@@ -83,6 +83,18 @@ impl App {
             AppEvent::VoiceStopped(result) => self.apply_voice_stopped(result),
             AppEvent::VoiceAction(result) => self.apply_voice_action(result),
             AppEvent::VoiceEvent { name, data } => self.apply_voice_event(&name, &data),
+            event => self.dispatch_creator_event(event),
+        }
+    }
+
+    fn dispatch_creator_event(&mut self, event: AppEvent) {
+        match event {
+            AppEvent::CreatorSnapshot(result) => self.apply_creator_snapshot(result),
+            AppEvent::CreatorMediaEvent { name, data } => {
+                self.apply_creator_media_event(&name, &data);
+            }
+            AppEvent::CreatorAction(result) => self.apply_creator_action(result),
+            _ => {}
         }
     }
 

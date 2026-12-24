@@ -155,6 +155,36 @@ pub enum WorkerCommand {
         muted: bool,
     },
     VoiceInterrupt,
+    CreatorRefresh,
+    CreatorStreamStart {
+        after: u64,
+    },
+    CreatorStreamStop,
+    CreatorCancelJob {
+        job_id: String,
+    },
+    CreatorApproveItem {
+        plan_id: String,
+        item_id: String,
+        approved: bool,
+    },
+    CreatorDraftItem {
+        plan_id: String,
+        item_id: String,
+    },
+    CreatorCancelDraft {
+        plan_id: String,
+        item_id: String,
+    },
+    CreatorExportItem {
+        plan_id: String,
+        item_id: String,
+    },
+    CreatorRunWorkflow {
+        template: String,
+        campaign: String,
+        start: String,
+    },
     Stop,
 }
 
@@ -235,4 +265,10 @@ pub enum AppEvent {
         name: String,
         data: Value,
     },
+    CreatorSnapshot(Result<crate::work::creator::CreatorSnapshot, Problem>),
+    CreatorMediaEvent {
+        name: String,
+        data: Value,
+    },
+    CreatorAction(Result<String, Problem>),
 }

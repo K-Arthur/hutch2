@@ -9,6 +9,8 @@ pub mod coding;
 pub mod components;
 pub mod composer;
 pub mod conversation;
+pub mod creator;
+mod creator_rows;
 pub mod edge_cases;
 pub mod engine;
 pub mod feed;
@@ -83,6 +85,7 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::Providers => providers::render(&mut buffer, app, width, height),
         Screen::Routines => routines::render(&mut buffer, app, width, height),
         Screen::Files => files::render(&mut buffer, app, width, height),
+        Screen::Creator => creator::render(&mut buffer, app, width, height),
         Screen::Feed => feed::render(&mut buffer, app, width, height),
         Screen::PrivateChat => private::render(&mut buffer, app, width, height),
         Screen::BotSettings => bot_settings::render(&mut buffer, app, width, height),

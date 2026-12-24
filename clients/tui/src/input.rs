@@ -5,6 +5,7 @@ use crate::events::{InputEvent, WorkerCommand};
 
 mod bot_settings;
 mod chat;
+mod creator;
 mod editing;
 mod engine;
 mod feed_editor;
@@ -76,6 +77,9 @@ impl App {
             return;
         }
         if self.global_key(key, ctrl, alt, shift) {
+            if self.screen != Screen::Creator {
+                self.stop_creator_stream();
+            }
             return;
         }
         match self.screen {
@@ -96,6 +100,7 @@ impl App {
             Screen::Providers => self.key_providers(key, ctrl, alt),
             Screen::Routines => self.key_routines(key, ctrl, alt),
             Screen::Files => self.key_files(key, ctrl, alt),
+            Screen::Creator => self.key_creator(key, ctrl, alt),
             Screen::Feed => self.key_feed(key, ctrl, alt),
             Screen::PrivateChat => self.key_private(key, ctrl, alt, shift),
             Screen::BotSettings => self.key_bot_settings(key, ctrl, alt),
