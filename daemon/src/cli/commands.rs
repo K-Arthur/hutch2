@@ -29,7 +29,7 @@ pub fn update(args: &[String]) -> Result<(), String> {
         .ok_or("--source is required for update")?;
     let pin = options.pin()?;
     let app_data = options.app_data()?;
-    let _instance = hutch_daemon::instance::claim(&app_data)?;
+    let _instance = hutch_daemon::instance::claim(&app_data, hutch_daemon::instance::Role::Update)?;
     let mut config = SupervisorConfig::new(app_data);
     config.pin = pin.clone();
     let mut supervisor = Supervisor::new(config).map_err(|error| error.to_string())?;

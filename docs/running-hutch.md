@@ -293,10 +293,15 @@ Things worth knowing:
   and wrote to the same transcript.
 - The lock is released the moment the holder exits for any reason, including
   `kill -9` and a crash, so there is no stale lock to clean up. `daemon.json`
-  next to it (`pid`, `port`, `shareable`) can outlive a crashed daemon; it is
-  only a hint and the lock decides.
+  next to it (`pid`, `role`, `port`, `shareable`) can outlive a crashed daemon;
+  it is only a hint and the lock decides.
 - `hutch-daemon probe` and `hutch-daemon update` take the same lock, so they
-  refuse while a daemon holds the folder.
+  refuse while a daemon holds the folder (and a daemon refuses while one of
+  them runs). The other subcommands, such as `install`, do not take it: do not
+  run `install` while a daemon is serving the folder.
+- If a daemon is killed with `kill -9`, the engine it was supervising can keep
+  running; the next daemon does not adopt or stop it. Check for a stray engine
+  process before starting again.
 - Different folders never block each other.
 - A folder on a file system without file locking (some network shares) makes the
   daemon refuse to start with a message about the lock, not run unprotected. Use

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hutch_daemon::instance::{Instance, claim};
+use hutch_daemon::instance::{Instance, Role, claim};
 use hutch_daemon::json::Json;
 use hutch_daemon::supervisor::{
     DaemonState, Failure, Pin, PromptTurn, RunRecord, RunState, StartReceipt, Status, Supervisor,
@@ -64,7 +64,7 @@ fn build_supervisor(
 ) -> Result<(Supervisor, Pin, PathBuf, Instance), String> {
     let app_data = options.app_data()?;
     let pin = options.pin()?;
-    let instance = claim(&app_data).map_err(|message| emit_error(output, message))?;
+    let instance = claim(&app_data, Role::Probe).map_err(|message| emit_error(output, message))?;
     let mut config = SupervisorConfig::new(app_data.clone());
     config.pin = pin.clone();
     if let Some(directory) = options.value("config-dir") {

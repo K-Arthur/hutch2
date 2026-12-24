@@ -8,11 +8,11 @@
 //! daemon that was killed leaves nothing stale behind, which a pid file cannot
 //! promise.
 //!
-//! The holder also writes `<app-data>/state/daemon.json` with its pid and port
-//! and whether its token is the one in the token file. That file is only a
-//! convenience for the refusal message and for clients that want to attach: it
-//! holds no secret, it can outlive a crashed holder, and nothing trusts it. The
-//! lock is the only authority.
+//! The holder also writes `<app-data>/state/daemon.json` with its pid, which
+//! command it is running, its port and whether its token is the one in the token
+//! file. That file is only a convenience for the refusal message: it holds no
+//! secret, it can outlive a crashed holder, and nothing trusts it. The lock is
+//! the only authority.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
@@ -24,11 +24,36 @@ use crate::supervisor::paths;
 const LOCK_FILE: &str = "daemon.lock";
 const INFO_FILE: &str = "daemon.json";
 
-/// What the daemon that holds a folder wrote about itself.
+/// The command that holds, or asks for, a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Serve,
+    Probe,
+    Update,
+}
+
+impl Role {
+    pub fn name(self) -> &'static str {
+        match self {
+            Role::Serve => "serve",
+            Role::Probe => "probe",
+            Role::Update => "update",
+        }
+    }
+
+    fn from_name(name: &str) -> Option<Role> {
+        [Role::Serve, Role::Probe, Role::Update]
+            .into_iter()
+            .find(|role| role.name() == name)
+    }
+}
+
+/// What the command that holds a folder wrote about itself.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Info {
     pub pid: u32,
-    /// Unknown until the daemon is listening.
+    pub role: Role,
+    /// Unknown until a daemon is listening; a probe or an update never listens.
     pub port: Option<u16>,
     /// The token is the one in `state/channel-token`, so another client can read
     /// it and attach. A token given by `--token` or the environment is private
@@ -36,46 +61,62 @@ pub struct Info {
     pub shareable: bool,
 }
 
-/// Why a daemon may not take a folder.
+/// Why a command may not take a folder.
 #[derive(Debug)]
 pub enum Refusal {
-    /// Another daemon holds it; what it said about itself, if readable.
+    /// Another command holds it; what it said about itself, if readable and its
+    /// process still exists.
     Occupied(Option<Info>),
-    /// The lock could not be taken for a reason other than another holder.
-    Unavailable(io::Error),
+    /// The file system would not take a lock at all.
+    Unsupported(io::Error),
+    /// The state folder or its files could not be prepared; already worded.
+    State(String),
 }
 
 /// The held lock. Dropping it (or the process ending) releases the folder.
 pub struct Instance {
     _lock: File,
     info_path: PathBuf,
+    role: Role,
 }
 
-pub fn acquire(app_data: &Path) -> Result<Instance, Refusal> {
+pub fn acquire(app_data: &Path, role: Role) -> Result<Instance, Refusal> {
     let directory = paths::state_dir(app_data);
-    fs::create_dir_all(&directory).map_err(Refusal::Unavailable)?;
+    fs::create_dir_all(&directory).map_err(|error| {
+        Refusal::State(format!("cannot create {}: {error}", directory.display()))
+    })?;
+    let lock_path = directory.join(LOCK_FILE);
     let lock = OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(directory.join(LOCK_FILE))
-        .map_err(Refusal::Unavailable)?;
+        .open(&lock_path)
+        .map_err(|error| Refusal::State(format!("cannot open {}: {error}", lock_path.display())))?;
     match lock.try_lock() {
         Ok(()) => {}
-        Err(TryLockError::WouldBlock) => return Err(Refusal::Occupied(read_info(app_data))),
-        Err(TryLockError::Error(error)) => return Err(Refusal::Unavailable(error)),
+        Err(TryLockError::WouldBlock) => {
+            let holder = read_info(app_data).filter(|info| pid_alive(info.pid));
+            return Err(Refusal::Occupied(holder));
+        }
+        Err(TryLockError::Error(error)) => return Err(Refusal::Unsupported(error)),
     }
     let instance = Instance {
         _lock: lock,
         info_path: directory.join(INFO_FILE),
+        role,
     };
-    instance.write(None, false).map_err(Refusal::Unavailable)?;
+    instance.write(None, false).map_err(|error| {
+        Refusal::State(format!(
+            "cannot record this run in {}: {error}",
+            instance.info_path.display()
+        ))
+    })?;
     Ok(instance)
 }
 
 /// `acquire`, with a refusal already worded for the person who ran the command.
-pub fn claim(app_data: &Path) -> Result<Instance, String> {
-    acquire(app_data).map_err(|refusal| refusal.message(app_data))
+pub fn claim(app_data: &Path, role: Role) -> Result<Instance, String> {
+    acquire(app_data, role).map_err(|refusal| refusal.message(app_data, role))
 }
 
 impl Instance {
@@ -87,6 +128,7 @@ impl Instance {
     fn write(&self, port: Option<u16>, shareable: bool) -> io::Result<()> {
         let info = Json::object(vec![
             ("pid", Json::from(std::process::id())),
+            ("role", Json::string(self.role.name())),
             (
                 "port",
                 port.map_or(Json::Null, |port| Json::from(u32::from(port))),
@@ -110,7 +152,7 @@ impl Drop for Instance {
     }
 }
 
-/// What a daemon wrote about itself, without taking or checking any lock.
+/// What a command wrote about itself, without taking or checking any lock.
 pub fn read_info(app_data: &Path) -> Option<Info> {
     let text = fs::read_to_string(paths::state_dir(app_data).join(INFO_FILE)).ok()?;
     parse_info(&text)
@@ -120,6 +162,11 @@ fn parse_info(text: &str) -> Option<Info> {
     let value = json::parse(text.trim()).ok()?;
     Some(Info {
         pid: value.get("pid")?.as_u32()?,
+        role: value
+            .get("role")
+            .and_then(Json::as_str)
+            .and_then(Role::from_name)
+            .unwrap_or(Role::Serve),
         port: value
             .get("port")
             .and_then(Json::as_u64)
@@ -128,44 +175,101 @@ fn parse_info(text: &str) -> Option<Info> {
     })
 }
 
+/// A record whose process is gone describes nobody. Where this cannot be asked
+/// of the system it assumes the process is there.
+#[cfg(target_os = "linux")]
+fn pid_alive(pid: u32) -> bool {
+    Path::new(&format!("/proc/{pid}")).exists()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn pid_alive(_pid: u32) -> bool {
+    true
+}
+
 impl Refusal {
-    /// The sentence a person reads when a daemon will not start.
-    pub fn message(&self, app_data: &Path) -> String {
+    /// The sentence a person reads when `wanted` will not run.
+    pub fn message(&self, app_data: &Path, wanted: Role) -> String {
         match self {
-            Refusal::Unavailable(error) => format!(
+            Refusal::State(text) => text.clone(),
+            Refusal::Unsupported(error) => format!(
                 "cannot take the lock that keeps one daemon on {}: {error}. \
                  A folder on a file system without file locking cannot be shared safely; \
                  use a local --app-data.",
                 app_data.display()
             ),
-            Refusal::Occupied(info) => occupied_message(app_data, info.as_ref()),
+            Refusal::Occupied(info) => occupied_message(app_data, info.as_ref(), wanted),
         }
     }
 }
 
-fn occupied_message(app_data: &Path, info: Option<&Info>) -> String {
-    let who = info.map_or(String::new(), |info| match info.port {
-        Some(port) => format!(" (pid {}, port {port})", info.pid),
-        None => format!(" (pid {}, still starting)", info.pid),
-    });
-    let advice = match info {
+fn holder_phrase(info: Option<&Info>) -> String {
+    match info {
         Some(Info {
+            role: Role::Serve,
+            port: Some(port),
+            pid,
+            ..
+        }) => format!(
+            "another Hutch daemon is already serving this data folder (pid {pid}, port {port})"
+        ),
+        Some(Info {
+            role: Role::Serve,
+            pid,
+            ..
+        }) => format!(
+            "another Hutch daemon is already serving this data folder (pid {pid}, still starting)"
+        ),
+        Some(Info { role, pid, .. }) => format!(
+            "another `hutch-daemon {}` (pid {pid}) is already using this data folder",
+            role.name()
+        ),
+        None => "another Hutch daemon is already serving this data folder".to_string(),
+    }
+}
+
+fn advice(app_data: &Path, info: Option<&Info>, wanted: Role) -> String {
+    match info {
+        Some(Info {
+            role: Role::Serve,
             port: Some(port),
             shareable: true,
             ..
-        }) => format!(
+        }) if wanted == Role::Serve => format!(
             "Connect to it instead: HUTCH_DAEMON_URL=http://127.0.0.1:{port} with the token in {}. \
              Or stop it first, or use another --app-data.",
             paths::state_dir(app_data).join("channel-token").display()
         ),
-        _ => "It was started with its own token, usually by another Hutch window, so it cannot \
-              be shared. Close that one, use another --app-data, or run one daemon yourself \
-              and attach both apps to it (docs/running-hutch.md, section 5)."
+        Some(Info {
+            role: Role::Probe | Role::Update,
+            ..
+        }) => "Wait for it to finish, then run this again.".to_string(),
+        _ if wanted == Role::Serve => {
+            "It was started with its own token, usually by another Hutch \
+             window, so it cannot be shared. Close that one, use another --app-data, or run one \
+             daemon yourself and attach both apps to it (docs/running-hutch.md, section 5)."
+                .to_string()
+        }
+        _ => "Stop that daemon (or close the app that started it) first and run this again, or \
+              use another --app-data."
             .to_string(),
+    }
+}
+
+fn occupied_message(app_data: &Path, info: Option<&Info>, wanted: Role) -> String {
+    let outcome = match wanted {
+        Role::Serve => {
+            "so this one did not start: two daemons would write the same transcript.".to_string()
+        }
+        other => format!(
+            "so `hutch-daemon {}` did not run: it would write to the same transcript.",
+            other.name()
+        ),
     };
     format!(
-        "another Hutch daemon is already serving this data folder{who}, so this one did not \
-         start: two daemons would write the same transcript. {advice}"
+        "{}, {outcome} {}",
+        holder_phrase(info),
+        advice(app_data, info, wanted)
     )
 }
 

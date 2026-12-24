@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use hutch_daemon::channel::{self, Channel, ChannelConfig};
-use hutch_daemon::instance;
+use hutch_daemon::instance::{self, Role};
 use hutch_daemon::supervisor::{Pin, Supervisor, SupervisorConfig, installed_record};
 
 use super::options::Options;
@@ -12,7 +12,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let options = Options::parse(args)?;
     let app_data = options.app_data()?;
     let pin = options.pin()?;
-    let instance = instance::claim(&app_data)?;
+    let instance = instance::claim(&app_data, Role::Serve)?;
     let mut supervisor = Supervisor::new(supervisor_config(&options, &app_data, &pin))
         .map_err(|error| error.to_string())?;
     prepare_engine(&mut supervisor, &options, &app_data, &pin)?;
