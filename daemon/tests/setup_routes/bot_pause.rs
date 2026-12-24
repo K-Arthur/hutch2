@@ -170,3 +170,118 @@ fn a_corrupt_pause_file_is_reported_instead_of_read_as_active() {
         "{body}"
     );
 }
+
+fn listed<'a>(list: &'a Json, id: &str) -> Option<&'a Json> {
+    list.as_array().and_then(|items| {
+        items
+            .iter()
+            .find(|item| item.get("id").and_then(Json::as_str) == Some(id))
+    })
+}
+
+#[test]
+fn one_corrupt_pause_file_does_not_hide_the_other_assistants() {
+    let harness = Harness::new("bot-pause-list-isolated");
+    create(&harness, "mail");
+    create(&harness, "code");
+    let dir = harness.app_data().join("bot-state");
+    std::fs::create_dir_all(&dir).expect("state dir");
+    std::fs::write(dir.join("mail.json"), "this is not json").expect("corrupt file");
+    let (status, body) = harness.call("GET", "/v1/bots", Some(TOKEN), "");
+    assert_eq!(
+        status, 200,
+        "one bad file must not fail the whole list: {body}"
+    );
+    let list = json::parse(&body).expect("list");
+    assert_eq!(paused(listed(&list, "code").expect("code")), Some(false));
+    assert_eq!(
+        paused(listed(&list, "mail").expect("mail")),
+        Some(true),
+        "an assistant the scheduler will skip is listed as paused"
+    );
+}
+
+#[test]
+fn state_files_for_assistants_that_do_not_exist_are_ignored() {
+    let harness = Harness::new("bot-pause-orphans");
+    create(&harness, "mail");
+    let dir = harness.app_data().join("bot-state");
+    std::fs::create_dir_all(&dir).expect("state dir");
+    std::fs::write(dir.join("gone.json"), "this is not json").expect("orphan");
+    std::fs::write(dir.join("not.an.id.json"), "{}").expect("odd name");
+    let (status, body) = harness.call("GET", "/v1/bots", Some(TOKEN), "");
+    assert_eq!(status, 200, "{body}");
+    let list = json::parse(&body).expect("list");
+    assert_eq!(paused(listed(&list, "mail").expect("mail")), Some(false));
+}
+
+#[test]
+fn a_pause_only_change_leaves_the_config_file_exactly_as_it_was() {
+    let harness = Harness::new("bot-pause-only");
+    create(&harness, "mail");
+    let path = harness.app_data().join("bots/mail.json");
+    let padded = format!(
+        "{}\n\n   \n",
+        std::fs::read_to_string(&path).expect("config")
+    );
+    std::fs::write(&path, &padded).expect("hand-edited config");
+    let (status, view) = patch(&harness, "mail", "pause-padded-0001", r#"{"paused":true}"#);
+    assert_eq!(status, 200, "{view}");
+    assert_eq!(paused(&view), Some(true));
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("config"),
+        padded,
+        "a pause rewrites nothing but its own state file"
+    );
+}
+
+fn block_state_dir(harness: &Harness) {
+    // A file where the state directory should be: no pause can be written.
+    std::fs::write(harness.app_data().join("bot-state"), "in the way").expect("blocker");
+}
+
+#[test]
+fn a_pause_that_cannot_be_written_says_so() {
+    let harness = Harness::new("bot-pause-unwritable");
+    create(&harness, "mail");
+    block_state_dir(&harness);
+    let (status, problem) = patch(&harness, "mail", "pause-blocked-0001", r#"{"paused":true}"#);
+    assert_eq!(status, 500, "{problem}");
+    let message = problem.get("message").and_then(Json::as_str).unwrap_or("");
+    assert!(
+        !message.contains("were saved"),
+        "nothing was saved: {message}"
+    );
+}
+
+#[test]
+fn a_failed_pause_beside_other_edits_says_the_edits_were_saved() {
+    let harness = Harness::new("bot-pause-partial");
+    create(&harness, "mail");
+    block_state_dir(&harness);
+    let (status, problem) = patch(
+        &harness,
+        "mail",
+        "partial-mail-0001",
+        r#"{"name":"Postie","paused":true}"#,
+    );
+    assert_eq!(status, 500, "{problem}");
+    let message = problem.get("message").and_then(Json::as_str).unwrap_or("");
+    assert!(message.contains("other changes were saved"), "{message}");
+    let config =
+        std::fs::read_to_string(harness.app_data().join("bots/mail.json")).expect("config");
+    assert!(config.contains("Postie"), "the rename really was saved");
+}
+
+#[test]
+fn resuming_repairs_an_unreadable_pause_file() {
+    let harness = Harness::new("bot-pause-repair");
+    create(&harness, "mail");
+    let dir = harness.app_data().join("bot-state");
+    std::fs::create_dir_all(&dir).expect("state dir");
+    std::fs::write(dir.join("mail.json"), "this is not json").expect("corrupt file");
+    let (status, view) = patch(&harness, "mail", "repair-mail-0001", r#"{"paused":false}"#);
+    assert_eq!(status, 200, "{view}");
+    assert_eq!(paused(&view), Some(false));
+    assert_eq!(paused(&harness.get("/v1/bots/mail")), Some(false));
+}

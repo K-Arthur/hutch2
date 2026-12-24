@@ -43,14 +43,15 @@ pub fn save_state(app_data: &Path, state: &FeedState) -> Result<(), String> {
 
 pub fn feed_view(client: Option<&DaemonClient>, app_data: &Path) -> Value {
     let doc = get_instructions(client, app_data);
-    let (first_run, instructions_raw, versions, instructions_error) = match &doc {
+    let (first_run, instructions_raw, versions, instructions_error, import_error) = match &doc {
         Ok(doc) => (
-            doc["exists"] != json!(true),
+            doc["exists"] != json!(true) && doc["import_error"].is_null(),
             doc["content"].as_str().unwrap_or("").to_string(),
             doc["versions"].clone(),
             Value::Null,
+            doc["import_error"].clone(),
         ),
-        Err(message) => (false, String::new(), json!([]), json!(message)),
+        Err(message) => (false, String::new(), json!([]), json!(message), Value::Null),
     };
     let state = load_state(app_data);
     let bots = real_bots::raw_bots(client, app_data);
@@ -79,6 +80,7 @@ pub fn feed_view(client: Option<&DaemonClient>, app_data: &Path) -> Value {
         "muted_sources": state.muted_sources,
         "versions": versions,
         "instructions_error": instructions_error,
+        "instructions_import_error": import_error,
         "runs_error": runs_error,
     })
 }
@@ -208,7 +210,7 @@ fn extract_interests(markdown: &str) -> Vec<String> {
                 .unwrap_or(line)
                 .trim()
         })
-        .filter(|line| !line.is_empty())
+        .filter(|line| line.chars().any(char::is_alphanumeric))
         .map(str::to_string)
         .collect()
 }

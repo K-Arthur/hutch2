@@ -127,3 +127,40 @@ fn live_run_cards_still_appear_when_runs_are_readable() {
     assert_eq!(cards.len(), 1, "{cards:?}");
     assert!(view["runs_error"].is_null());
 }
+
+#[test]
+fn an_old_file_the_daemon_refuses_keeps_the_feed_out_of_first_run_and_says_why() {
+    let dir = mock::scratch("feed-import-refused");
+    let legacy = dir.join("desktop").join("feed-instructions.md");
+    std::fs::create_dir_all(legacy.parent().unwrap()).expect("desktop dir");
+    std::fs::write(&legacy, "Design jobs near me\n").expect("old file");
+    let problem = json!({"code": "invalid_instructions", "message": "instructions are too long"});
+    let (client, _server) = mock::serve_by_path(
+        vec![
+            ("GET /v1/feed/instructions", 200, mock::empty()),
+            ("PUT /v1/feed/instructions", 400, problem.to_string()),
+        ],
+        20,
+    );
+    let view = feed_view(Some(&client), &dir);
+    assert_eq!(
+        view["first_run"], false,
+        "the person already has instructions"
+    );
+    let reason = view["instructions_import_error"].as_str().unwrap_or("");
+    assert!(reason.contains("too long"), "{reason}");
+    assert_eq!(
+        view["instructions_markdown"], "",
+        "nothing unsaved is shown as saved"
+    );
+    assert!(
+        view["instructions_error"].is_null(),
+        "the read itself worked"
+    );
+}
+
+#[test]
+fn rules_empty_bullets_and_fences_are_not_interests() {
+    let text = "# Feed\n- Design jobs\n---\n-\n*\n```\n- Free meetups\n```\n";
+    assert_eq!(extract_interests(text), ["Design jobs", "Free meetups"]);
+}

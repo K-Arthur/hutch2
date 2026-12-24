@@ -212,3 +212,19 @@ fn the_routines_list_says_so_when_the_assistants_cannot_be_read() {
         .expect_err("an unreadable list is an error, not no routines");
     assert!(error.contains("daemon is restarting"), "{error}");
 }
+
+#[test]
+fn a_toggle_that_was_made_is_not_reported_as_failed_when_the_refresh_fails() {
+    let dir = mock::scratch("r-toggle-refresh-fails");
+    let problem = json!({"code": "internal_error", "message": "bot list is locked"});
+    let (client, _server) = mock::serve(vec![
+        (200, routine(true, cron()).to_string()),
+        (503, problem.to_string()),
+    ]);
+    let error = toggle_routine(Some(&client), &dir, "routine-1", false).expect_err("refresh fails");
+    assert!(
+        error.contains("was changed"),
+        "the pause did happen: {error}"
+    );
+    assert!(error.contains("could not be refreshed"), "{error}");
+}

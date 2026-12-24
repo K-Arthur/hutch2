@@ -156,6 +156,8 @@ fn memory_summary(memory: Value) -> Value {
 /// The spending caps the daemon enforces. They belong to the whole workspace,
 /// not to one assistant, so the page says so; if they cannot be read the page
 /// says that instead of showing a made-up default.
+const UNKNOWN_SHAPE: &str = "The spending caps came back in a shape this app does not understand.";
+
 fn global_caps(client: Option<&DaemonClient>) -> Value {
     let unavailable = |reason: String| {
         json!({
@@ -182,18 +184,24 @@ fn global_caps(client: Option<&DaemonClient>) -> Value {
             .unwrap_or("The daemon did not say why.");
         return unavailable(reason.to_string());
     }
+    // A cap is a number, or null for "no cap". A missing key means the reply is
+    // not the shape this app reads, which must not be shown as "no cap set".
+    let Some(caps) = reply.get("caps").and_then(Value::as_object) else {
+        return unavailable(UNKNOWN_SHAPE.to_string());
+    };
     let cap = |name: &str| {
-        reply
-            .pointer(&format!("/caps/{name}"))
-            .cloned()
-            .unwrap_or(Value::Null)
+        caps.get(name)
+            .filter(|value| value.is_null() || value.is_number())
+    };
+    let (Some(per_run), Some(per_day)) = (cap("per_run_usd"), cap("per_day_usd")) else {
+        return unavailable(UNKNOWN_SHAPE.to_string());
     };
     json!({
         "scope": "all_assistants",
         "available": true,
         "unavailable_reason": Value::Null,
-        "per_run_usd": cap("per_run_usd"),
-        "per_day_usd": cap("per_day_usd"),
+        "per_run_usd": per_run,
+        "per_day_usd": per_day,
     })
 }
 

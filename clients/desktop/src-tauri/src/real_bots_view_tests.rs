@@ -231,3 +231,50 @@ fn an_assistant_list_in_the_wrong_shape_is_an_error() {
     let error = view_with_bot_route(200, r#"{"bots": []}"#).expect_err("wrong shape");
     assert!(error.contains("not understand"), "{error}");
 }
+
+#[test]
+fn a_caps_reply_in_a_shape_the_app_does_not_know_is_unavailable_not_no_cap() {
+    for (name, body) in [
+        ("empty object", "{}"),
+        ("array", "[]"),
+        ("caps is not an object", r#"{"available": true, "caps": 5}"#),
+        (
+            "caps missing the daily cap",
+            r#"{"available": true, "caps": {"per_run_usd": 1.5}}"#,
+        ),
+    ] {
+        let view = view_with((200, body.to_string()));
+        let caps = &view["assistant"]["caps"];
+        assert_eq!(
+            caps["available"], false,
+            "{name}: a failed read must not read as 'no cap'"
+        );
+        let reason = caps["unavailable_reason"].as_str().unwrap_or("");
+        assert!(reason.contains("shape"), "{name}: {reason}");
+    }
+}
+
+#[test]
+fn a_change_that_was_made_is_not_reported_as_failed_when_the_refresh_fails() {
+    let dir = mock::scratch("update-then-refresh-fails");
+    let problem = json!({"code": "internal_error", "message": "bot list is locked"});
+    let (client, _server) = mock::serve_by_path(
+        vec![
+            (
+                "PATCH /v1/bots/mail",
+                200,
+                json!({"id": "mail"}).to_string(),
+            ),
+            ("GET /v1/bots", 503, problem.to_string()),
+        ],
+        2,
+    );
+    let error = crate::real_bots::update_bot(Some(&client), &dir, "mail", &json!({"paused": true}))
+        .expect_err("the refresh failed");
+    assert!(
+        error.contains("was changed"),
+        "the change did happen: {error}"
+    );
+    assert!(error.contains("could not be refreshed"), "{error}");
+    assert!(error.contains("bot list is locked"), "{error}");
+}

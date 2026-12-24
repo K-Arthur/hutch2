@@ -140,4 +140,5 @@ test("a memory file that could not be read shows the error, not an empty memory"
   const html = memoryPage({ preview: "", line_count: 0, error: "cannot read /x/mail.md: invalid UTF-8" });
   assert.match(html, /role="alert"[^>]*>[^<]*cannot read \/x\/mail\.md/);
   assert.ok(!html.includes("No personal notes recorded yet"));
+  assert.doesNotMatch(html, /\d+ lines?</, "an unreadable file has no line count, not 0 lines");
 });

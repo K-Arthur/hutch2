@@ -91,6 +91,23 @@ struct Fields {
     paused: Option<bool>,
 }
 
+impl Fields {
+    /// True when the request changes the pause and nothing else.
+    fn only_pause(&self) -> bool {
+        self.paused.is_some()
+            && self.name.is_none()
+            && self.face.is_none()
+            && self.job_description.is_none()
+            && self.persona.is_none()
+            && self.tools.is_none()
+            && self.workspace.is_none()
+            && self.schedule.is_none()
+            && self.triggers.is_none()
+            && self.memory.is_none()
+            && self.model.is_none()
+    }
+}
+
 pub fn create_from_json(app_data: &Path, body: &Json) -> Result<Json, BotError> {
     reject_body(body, true)?;
     let id = required_string(body, "id").map_err(BotError::invalid)?;
@@ -144,6 +161,12 @@ pub fn patch_from_json(app_data: &Path, id: &str, body: &Json) -> Result<Json, B
         .ok_or_else(|| BotError::new("unknown_bot", format!("unknown bot {id}")))?;
     reject_body(body, false)?;
     let fields = parse_fields(body)?;
+    if let Some(paused) = fields.paused.filter(|_| fields.only_pause()) {
+        // A pause is runtime state: it must work even if the config would no
+        // longer validate, and it does not rewrite the config file.
+        set_pause(app_data, id, paused, false)?;
+        return view_json(app_data, &existing).map_err(BotError::invalid);
+    }
     let router = prepare_router(app_data, id, &fields)?;
     let config = BotConfig {
         id: existing.id.clone(),
@@ -161,10 +184,24 @@ pub fn patch_from_json(app_data: &Path, id: &str, body: &Json) -> Result<Json, B
     config::save(app_data, &config).map_err(BotError::invalid)?;
     finish_router(app_data, router)?;
     if let Some(paused) = fields.paused {
-        pause::set(app_data, id, paused, &crate::time::now_rfc3339())
-            .map_err(|error| BotError::new("internal_error", error))?;
+        set_pause(app_data, id, paused, true)?;
     }
     view_json(app_data, &config).map_err(BotError::invalid)
+}
+
+/// Writes the pause state. `others_saved` says the request's other edits are
+/// already on disk, so a failure must not read as "nothing happened".
+fn set_pause(app_data: &Path, id: &str, paused: bool, others_saved: bool) -> Result<(), BotError> {
+    pause::set(app_data, id, paused, &crate::time::now_rfc3339())
+        .map(|_| ())
+        .map_err(|error| {
+            let note = if others_saved {
+                "the other changes were saved, but the pause could not be written: "
+            } else {
+                ""
+            };
+            BotError::new("internal_error", format!("{note}{error}"))
+        })
 }
 
 fn reject_body(body: &Json, create: bool) -> Result<(), BotError> {

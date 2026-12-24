@@ -4,7 +4,9 @@
 //! desktop keeps no copy, so a failure is reported, never shown as an empty
 //! document. Before the daemon owned them, instructions lived in
 //! `desktop/feed-instructions.md`. That file is imported once when the daemon
-//! has nothing saved, then left untouched.
+//! has nothing saved, then left untouched. If the daemon refuses that file (too
+//! long, say) or it cannot be read, the editor still opens: the text is offered
+//! as an unsaved draft so it can be shortened, and the reason is reported.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,7 +32,7 @@ fn connected(client: Option<&DaemonClient>) -> Result<&DaemonClient, String> {
 }
 
 pub fn get_instructions(client: Option<&DaemonClient>, app_data: &Path) -> Result<Value, String> {
-    load(connected(client)?, app_data).map(|doc| shape(&doc))
+    load(connected(client)?, app_data).map(|(doc, import)| shape(&doc, import.as_ref()))
 }
 
 pub fn save_instructions(
@@ -45,7 +47,7 @@ pub fn save_instructions(
     }
     connected(client)?
         .request("PUT", PATH, Some(&body), WRITE_TIMEOUT)
-        .map(|doc| shape(&doc))
+        .map(|doc| shape(&doc, None))
 }
 
 pub fn restore_version(client: Option<&DaemonClient>, version_id: &str) -> Result<Value, String> {
@@ -57,22 +59,49 @@ pub fn restore_version(client: Option<&DaemonClient>, version_id: &str) -> Resul
             Some(&body),
             WRITE_TIMEOUT,
         )
-        .map(|doc| shape(&doc))
+        .map(|doc| shape(&doc, None))
+}
+
+/// Why the earlier desktop file was not imported, and its text when it could
+/// be read, so the person can fix it rather than lose it.
+struct ImportProblem {
+    reason: String,
+    draft: Option<String>,
 }
 
 /// The daemon's document, importing the earlier desktop file once if the
-/// daemon has nothing saved yet.
-fn load(client: &DaemonClient, app_data: &Path) -> Result<Value, String> {
+/// daemon has nothing saved yet. A file that cannot be imported is reported
+/// beside the document; it never stops the document from loading.
+fn load(client: &DaemonClient, app_data: &Path) -> Result<(Value, Option<ImportProblem>), String> {
     let doc = client.get(PATH, READ_TIMEOUT)?;
     if doc.get("exists").and_then(Value::as_bool) != Some(false) {
-        return Ok(doc);
+        return Ok((doc, None));
     }
-    match legacy_text(app_data)? {
-        Some(text) => {
-            let body = json!({ "content": text, "label": IMPORT_LABEL });
-            client.request("PUT", PATH, Some(&body), WRITE_TIMEOUT)
+    let text = match legacy_text(app_data) {
+        Ok(Some(text)) => text,
+        Ok(None) => return Ok((doc, None)),
+        Err(reason) => {
+            let problem = ImportProblem {
+                reason: format!(
+                    "Your earlier instructions on this computer could not be imported: {reason}"
+                ),
+                draft: None,
+            };
+            return Ok((doc, Some(problem)));
         }
-        None => Ok(doc),
+    };
+    let body = json!({ "content": text, "label": IMPORT_LABEL });
+    match client.request("PUT", PATH, Some(&body), WRITE_TIMEOUT) {
+        Ok(saved) => Ok((saved, None)),
+        Err(reason) => {
+            let problem = ImportProblem {
+                reason: format!(
+                    "Your earlier instructions on this computer were not imported: {reason}"
+                ),
+                draft: Some(text),
+            };
+            Ok((doc, Some(problem)))
+        }
     }
 }
 
@@ -89,7 +118,8 @@ fn legacy_text(app_data: &Path) -> Result<Option<String>, String> {
 
 /// What the desktop shows: the current text and the earlier versions. The
 /// daemon's newest version is the current text, so it is not listed as earlier.
-fn shape(doc: &Value) -> Value {
+/// `draft` is unsaved text from an earlier desktop file the daemon refused.
+fn shape(doc: &Value, import: Option<&ImportProblem>) -> Value {
     let earlier: Vec<Value> = doc
         .get("versions")
         .and_then(Value::as_array)
@@ -100,6 +130,10 @@ fn shape(doc: &Value) -> Value {
         "exists": doc.get("exists").cloned().unwrap_or(Value::Bool(false)),
         "updated_at": doc.get("updated_at").cloned().unwrap_or(Value::Null),
         "versions": earlier,
+        "import_error": import.map_or(Value::Null, |problem| json!(problem.reason)),
+        "draft": import
+            .and_then(|problem| problem.draft.as_deref())
+            .map_or(Value::Null, |text| json!(text)),
     })
 }
 

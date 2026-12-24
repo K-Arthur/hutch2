@@ -146,5 +146,5 @@ test("a feed that has never looked does not claim it found nothing", () => {
 test("after a look with no cards the feed says nothing new was found", () => {
   const html = renderFeed({ instructions: "Jobs", interests: ["Jobs"], looked_at: "07:00", next_look: "18:00", cards: [] });
   assert.match(html, /The feed is quiet/);
-  assert.match(html, /Nothing new was found/);
+  assert.match(html, /Nothing new came from the last look/);
 });

@@ -14,16 +14,24 @@ function versionRows(versions) {
     .join("");
 }
 
+function importNotice(data) {
+  if (!data?.import_error) return "";
+  const draft = data.draft ? " Your earlier text is below as an unsaved draft. Shorten it if needed, then Save." : "";
+  return `<p class="form-error" role="alert" data-feed-import-error>${escapeHtml(data.import_error)}${draft}</p>`;
+}
+
 export function renderFeedEditor(data) {
   const content = data?.content || "";
+  const shown = data?.draft ?? content;
   const versions = data?.versions || [];
   return `<div class="feed-layout" data-feed-editor>
     <div class="feed-main">
+      ${importNotice(data)}
       <div class="feed-editor-frame">
-        <pre class="feed-editor-gutter" aria-hidden="true" data-feed-gutter>${gutterText(content)}</pre>
-        <textarea class="feed-editor-area" data-feed-editor-text wrap="off" spellcheck="false" aria-label="Feed instructions">${escapeHtml(content)}</textarea>
+        <pre class="feed-editor-gutter" aria-hidden="true" data-feed-gutter>${gutterText(shown)}</pre>
+        <textarea class="feed-editor-area" data-feed-editor-text wrap="off" spellcheck="false" aria-label="Feed instructions">${escapeHtml(shown)}</textarea>
       </div>
-      <p class="feed-editor-foot" data-feed-diff aria-live="polite">${escapeHtml(lineDiffSummary(content, content).text)}</p>
+      <p class="feed-editor-foot" data-feed-diff aria-live="polite">${escapeHtml(lineDiffSummary(content, shown).text)}</p>
       <p class="feed-editor-note">Saved by Hutch's engine, with every version kept. Nothing reads it on a schedule yet, so the feed does not act on it.</p>
     </div>
     <aside class="feed-rail" aria-label="Earlier versions">

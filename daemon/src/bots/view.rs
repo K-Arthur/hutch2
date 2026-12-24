@@ -12,9 +12,13 @@ use super::pause::{self, Pause};
 use super::{model_json, router_model, triggers};
 
 pub fn view_json(app_data: &Path, config: &BotConfig) -> Result<Json, String> {
-    let model = router_model(app_data, &config.id)?;
     let pause = pause::read(app_data, &config.id)?;
-    Ok(view_json_parts(config, model.unwrap_or(Json::Null), &pause))
+    view_json_with(app_data, config, &pause)
+}
+
+fn view_json_with(app_data: &Path, config: &BotConfig, pause: &Pause) -> Result<Json, String> {
+    let model = router_model(app_data, &config.id)?;
+    Ok(view_json_parts(config, model.unwrap_or(Json::Null), pause))
 }
 
 fn model_for_router(router: Option<&RouterConfig>, bot_id: &str) -> Json {
@@ -87,10 +91,18 @@ fn pause_of(pauses: &BTreeMap<String, Pause>, bot_id: &str) -> Pause {
     pauses.get(bot_id).cloned().unwrap_or_else(Pause::active)
 }
 
+fn pauses_for(app_data: &Path, configs: &[BotConfig]) -> BTreeMap<String, Pause> {
+    let ids: Vec<String> = configs.iter().map(|config| config.id.clone()).collect();
+    pause::read_for(app_data, &ids)
+}
+
 pub fn list_views(app_data: &Path) -> Result<Vec<Json>, String> {
+    let configs = config::list(app_data)?;
+    let pauses = pauses_for(app_data, &configs);
     let mut views: BTreeMap<String, Json> = BTreeMap::new();
-    for config in config::list(app_data)? {
-        views.insert(config.id.clone(), view_json(app_data, &config)?);
+    for config in &configs {
+        let pause = pause_of(&pauses, &config.id);
+        views.insert(config.id.clone(), view_json_with(app_data, config, &pause)?);
     }
     if !views.contains_key(MAIN_BOT_ID) {
         views.insert(MAIN_BOT_ID.to_string(), implicit_main_view(app_data)?);
@@ -102,11 +114,12 @@ pub(crate) fn list_views_cached(
     app_data: &Path,
     router: Option<&RouterConfig>,
 ) -> Result<Vec<Json>, String> {
-    let pauses = pause::read_all(app_data)?;
+    let configs = config::list(app_data)?;
+    let pauses = pauses_for(app_data, &configs);
     let mut views: BTreeMap<String, Json> = BTreeMap::new();
-    for config in config::list(app_data)? {
+    for config in &configs {
         let pause = pause_of(&pauses, &config.id);
-        views.insert(config.id.clone(), view_json_cached(&config, router, &pause));
+        views.insert(config.id.clone(), view_json_cached(config, router, &pause));
     }
     if !views.contains_key(MAIN_BOT_ID) {
         views.insert(
