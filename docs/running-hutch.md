@@ -279,15 +279,22 @@ transcript. ...
 ```
 
 The message ends with what to do. If the daemon that holds the folder uses the
-token file (you started it with plain `hutch-daemon serve`), it gives the
-`HUTCH_DAEMON_URL` to attach to and the token file to read, as in
-[section 5](#5-both-apps-on-one-daemon). If it was started by an app (each app
+token file (you started it with plain `hutch-daemon serve`), it gives a
+line to paste, `HUTCH_DAEMON_URL=http://127.0.0.1:<port> HUTCH_CHANNEL_TOKEN="$(cat "<token file>")"`
+(the path is quoted because a macOS data folder contains a space), as in
+[section 5](#5-both-apps-on-one-daemon). If the holder has not finished starting
+it says to try again in a few seconds. If it was started by an app (each app
 starts its own daemon with a private token, which cannot be shared), close that
 app, give the new one its own `HUTCH_APP_DATA`, or start one daemon yourself and
 attach both apps to it.
 
 Things worth knowing:
 
+- A daemon that cannot write its own `state/daemon.json` (a full or read-only
+  disk) exits with an error instead of running without it, because otherwise a
+  second daemon would be told "still starting" for as long as the first runs.
+  `probe` keeps the folder until its engine has stopped, not just until its own
+  code finishes.
 - This is what you will see if you open `hutch-tui` and then `hutch-desktop` in
   their default mode on one folder. It is intended: before the lock, both ran
   and wrote to the same transcript.

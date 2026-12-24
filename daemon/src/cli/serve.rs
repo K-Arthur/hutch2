@@ -41,12 +41,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
     channel
         .start_scheduler()
         .map_err(|error| format!("cannot start the scheduler: {error}"))?;
-    if let Err(error) = instance.publish(
-        channel.port(),
-        channel::token_is_shared(options.value("token")),
-    ) {
-        eprintln!("hutch-daemon: cannot record the port for other clients: {error}");
-    }
+    // Without this record a refused second daemon would say "still starting" for
+    // as long as this one runs, so a daemon that cannot write it does not run.
+    instance
+        .publish(
+            channel.port(),
+            channel::token_is_shared(options.value("token")),
+        )
+        .map_err(|error| format!("cannot record the port in the state folder: {error}"))?;
     println!("{{\"event\":\"listening\",\"port\":{}}}", channel.port());
     let _ = std::io::stdout().flush();
     channel.watch_parent();

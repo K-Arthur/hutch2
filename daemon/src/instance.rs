@@ -16,6 +16,7 @@
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
+use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 
 use crate::json::{self, Json};
@@ -119,7 +120,37 @@ pub fn claim(app_data: &Path, role: Role) -> Result<Instance, String> {
     acquire(app_data, role).map_err(|refusal| refusal.message(app_data, role))
 }
 
+/// A value that must be gone before the folder is released. Fields drop in the
+/// order they are declared, so `value` is dropped, and its engine stopped, before
+/// the instance lets go of the lock.
+pub struct Guarded<T> {
+    value: T,
+    _instance: Instance,
+}
+
+impl<T> Deref for Guarded<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T> DerefMut for Guarded<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.value
+    }
+}
+
 impl Instance {
+    /// Hand over what this lock protects, so that the lock cannot be dropped
+    /// first by a mistake in the order of local variables.
+    pub fn guarding<T>(self, value: T) -> Guarded<T> {
+        Guarded {
+            value,
+            _instance: self,
+        }
+    }
+
     /// Record the port once the daemon is listening.
     pub fn publish(&self, port: u16, shareable: bool) -> io::Result<()> {
         self.write(Some(port), shareable)
@@ -162,11 +193,12 @@ fn parse_info(text: &str) -> Option<Info> {
     let value = json::parse(text.trim()).ok()?;
     Some(Info {
         pid: value.get("pid")?.as_u32()?,
+        // A record whose role cannot be read is not guessed at: it may come from
+        // another build, and a wrong guess would send someone to the wrong place.
         role: value
             .get("role")
             .and_then(Json::as_str)
-            .and_then(Role::from_name)
-            .unwrap_or(Role::Serve),
+            .and_then(Role::from_name)?,
         port: value
             .get("port")
             .and_then(Json::as_u64)
@@ -237,7 +269,7 @@ fn advice(app_data: &Path, info: Option<&Info>, wanted: Role) -> String {
             ..
         }) if wanted == Role::Serve => format!(
             "Connect to it instead: HUTCH_DAEMON_URL=http://127.0.0.1:{port} \
-             HUTCH_CHANNEL_TOKEN=\"$(cat {})\". Or stop it first, or use another --app-data.",
+             HUTCH_CHANNEL_TOKEN=\"$(cat \"{}\")\". Or stop it first, or use another --app-data.",
             paths::state_dir(app_data).join("channel-token").display()
         ),
         Some(Info {

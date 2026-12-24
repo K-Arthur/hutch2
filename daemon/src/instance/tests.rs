@@ -1,4 +1,6 @@
+use std::cell::Cell;
 use std::ops::Deref;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
@@ -92,7 +94,7 @@ fn a_predecessor_does_not_remove_its_successors_record() {
     let dir = folder("successor");
     let first = acquire(&dir, Role::Serve).expect("first");
     // Someone else's record is in place by the time this one ends.
-    let theirs = r#"{"pid":4294967294,"port":9,"shareable":false}"#;
+    let theirs = r#"{"pid":4294967294,"role":"serve","port":9,"shareable":false}"#;
     fs::write(paths::state_dir(&dir).join(INFO_FILE), theirs).expect("their record");
     drop(first);
     assert_eq!(read_info(&dir).map(|info| info.port), Some(Some(9)));
@@ -103,7 +105,7 @@ fn a_record_left_by_a_dead_daemon_neither_blocks_nor_misleads() {
     let dir = folder("stale");
     let state = paths::state_dir(&dir);
     fs::create_dir_all(&state).expect("state dir");
-    let stale = r#"{"pid":4294967294,"port":7,"shareable":true}"#;
+    let stale = r#"{"pid":4294967294,"role":"serve","port":7,"shareable":true}"#;
     fs::write(state.join(INFO_FILE), stale).expect("stale record");
     let fresh = acquire(&dir, Role::Serve).expect("nobody holds the lock, so the folder is free");
     assert_eq!(
@@ -119,7 +121,7 @@ fn a_refusal_does_not_point_at_a_record_whose_process_is_gone() {
     let dir = folder("dead-record");
     let _holder = acquire(&dir, Role::Serve).expect("holder");
     // The holder has not rewritten the record yet, so a crashed daemon's is still there.
-    let stale = r#"{"pid":4294967294,"port":7,"shareable":true}"#;
+    let stale = r#"{"pid":4294967294,"role":"serve","port":7,"shareable":true}"#;
     fs::write(paths::state_dir(&dir).join(INFO_FILE), stale).expect("stale record");
     assert_eq!(occupied(acquire(&dir, Role::Serve)), None);
 }
@@ -158,7 +160,7 @@ fn the_refusal_offers_attaching_only_to_a_daemon_that_can_be_shared() {
         "{text}"
     );
     assert!(
-        text.contains("HUTCH_CHANNEL_TOKEN=\"$(cat ") && text.contains("channel-token"),
+        text.contains("HUTCH_CHANNEL_TOKEN=\"$(cat \"") && text.contains("channel-token\")\""),
         "the apps read the token from HUTCH_CHANNEL_TOKEN, so say so: {text}"
     );
 
@@ -221,4 +223,64 @@ fn a_daemon_that_is_still_starting_is_not_called_unshareable() {
         assert!(text.contains("Try again in a few seconds"), "{text}");
         assert!(!text.contains("cannot be shared"), "{text}");
     }
+}
+
+/// Checks, as it is dropped, whether the folder is still held.
+struct ChecksOnDrop {
+    dir: PathBuf,
+    still_held: Rc<Cell<Option<bool>>>,
+}
+
+impl Drop for ChecksOnDrop {
+    fn drop(&mut self) {
+        let refused = matches!(acquire(&self.dir, Role::Serve), Err(Refusal::Occupied(_)));
+        self.still_held.set(Some(refused));
+    }
+}
+
+#[test]
+fn the_folder_stays_held_until_what_it_guards_is_gone() {
+    // A probe's supervisor stops its engine as it is dropped. The folder must
+    // not be free to a new daemon while that engine is still shutting down.
+    let dir = folder("held");
+    let seen = Rc::new(Cell::new(None));
+    let guard = ChecksOnDrop {
+        dir: dir.to_path_buf(),
+        still_held: Rc::clone(&seen),
+    };
+    let held = acquire(&dir, Role::Probe).expect("take it").guarding(guard);
+    drop(held);
+    assert_eq!(seen.get(), Some(true), "the folder was released first");
+    acquire(&dir, Role::Serve).expect("and it is free afterwards");
+}
+
+#[test]
+fn a_record_without_a_readable_role_is_not_guessed_at() {
+    let dir = folder("no-role");
+    let _holder = acquire(&dir, Role::Serve).expect("holder");
+    // A record from another build: no role, or one this build does not know.
+    for record in [
+        format!(
+            r#"{{"pid":{},"port":7,"shareable":true}}"#,
+            std::process::id()
+        ),
+        format!(
+            r#"{{"pid":{},"role":"restore","port":7,"shareable":true}}"#,
+            std::process::id()
+        ),
+    ] {
+        fs::write(paths::state_dir(&dir).join(INFO_FILE), record).expect("record");
+        assert_eq!(occupied(acquire(&dir, Role::Serve)), None);
+    }
+}
+
+#[test]
+fn a_record_that_cannot_be_written_is_an_error_not_a_silent_gap() {
+    let dir = folder("publish-fails");
+    let held = acquire(&dir, Role::Serve).expect("holder");
+    // The record's place is taken by a folder, so it cannot be replaced.
+    let record = paths::state_dir(&dir).join(INFO_FILE);
+    fs::remove_file(&record).expect("remove the record");
+    fs::create_dir(&record).expect("a folder where the record goes");
+    assert!(held.publish(8787, true).is_err());
 }
