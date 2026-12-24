@@ -75,9 +75,14 @@ impl App {
             AppEvent::LocalConnected(result) => self.apply_local_connected(result),
             AppEvent::WorkspaceSet(result) => self.apply_workspace_set(result),
             AppEvent::MainBotCreated(result) => self.apply_main_bot_created(result),
+            AppEvent::Exported { format, result } => self.apply_exported(&format, result),
             AppEvent::SseRecord(value) => self.route_sse_record(&value),
             AppEvent::SseState(value) => self.route_sse_state(&value),
             AppEvent::SseError { run_id, message } => self.apply_sse_error(run_id, message),
+            AppEvent::VoiceStarted(result) => self.apply_voice_started(result),
+            AppEvent::VoiceStopped(result) => self.apply_voice_stopped(result),
+            AppEvent::VoiceAction(result) => self.apply_voice_action(result),
+            AppEvent::VoiceEvent { name, data } => self.apply_voice_event(&name, &data),
         }
     }
 

@@ -3,6 +3,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::app::App;
 use crate::app::pickers::POSTURES;
 use crate::work::Overlay;
+use crate::work::models::ModelChoice;
 
 impl App {
     pub(super) fn model_picker_overlay_key(
@@ -29,16 +30,19 @@ impl App {
                 }
                 return;
             }
-            KeyCode::Down if len > 0 => selected = (selected + 1).min(len - 1),
+            KeyCode::Down if len == 0 => {}
+            KeyCode::Down => selected = (selected + 1).min(len - 1),
             KeyCode::Up => selected = selected.saturating_sub(1),
-            KeyCode::Char('j') if filter.is_empty() => {
-                if len > 0 {
-                    selected = (selected + 1).min(len - 1);
-                }
+            KeyCode::Char('j') if filter.is_empty() && len > 0 => {
+                selected = (selected + 1).min(len - 1);
             }
             KeyCode::Char('k') if filter.is_empty() => selected = selected.saturating_sub(1),
             KeyCode::Char('s') if filter.is_empty() => {
                 self.open_models();
+                return;
+            }
+            KeyCode::Char('p') if filter.is_empty() => {
+                self.toggle_picker_persistent(&choices, selected, &filter, for_next_run);
                 return;
             }
             KeyCode::Backspace => {
@@ -61,6 +65,35 @@ impl App {
             selected: selected.min(max),
             for_next_run,
         };
+    }
+
+    fn toggle_picker_persistent(
+        &mut self,
+        choices: &[ModelChoice],
+        selected: usize,
+        filter: &str,
+        for_next_run: bool,
+    ) {
+        if let Some(choice) = choices.get(selected.min(choices.len().saturating_sub(1))) {
+            if choice.persistent {
+                self.work.models_persistent = !self.work.models_persistent;
+                let word = if self.work.models_persistent {
+                    "on"
+                } else {
+                    "off"
+                };
+                self.set_notice(format!("Persistent mode {word} for the selected model"));
+            } else {
+                self.set_notice("This model does not support Persistent mode");
+            }
+        }
+        let max = self.picker_model_choices(filter).len().saturating_sub(1);
+        self.overlay = Overlay::ModelPicker {
+            filter: filter.to_string(),
+            selected: selected.min(max),
+            for_next_run,
+        };
+        self.dirty = true;
     }
 
     pub(super) fn private_model_picker_overlay_key(
@@ -86,12 +119,11 @@ impl App {
                 }
                 return;
             }
-            KeyCode::Down if len > 0 => selected = (selected + 1).min(len - 1),
+            KeyCode::Down if len == 0 => {}
+            KeyCode::Down => selected = (selected + 1).min(len - 1),
             KeyCode::Up => selected = selected.saturating_sub(1),
-            KeyCode::Char('j') if filter.is_empty() => {
-                if len > 0 {
-                    selected = (selected + 1).min(len - 1);
-                }
+            KeyCode::Char('j') if filter.is_empty() && len > 0 => {
+                selected = (selected + 1).min(len - 1);
             }
             KeyCode::Char('k') if filter.is_empty() => selected = selected.saturating_sub(1),
             KeyCode::Backspace => {

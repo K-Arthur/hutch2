@@ -6,7 +6,10 @@ impl App {
         if trimmed.is_empty() {
             return;
         }
-        if trimmed.starts_with('/') && !trimmed.contains(' ') && !trimmed.contains('\n') {
+        if trimmed.starts_with('/')
+            && !trimmed.contains('\n')
+            && (!trimmed.contains(' ') || trimmed.starts_with("/export "))
+        {
             self.execute_slash_command(&trimmed);
             return;
         }
@@ -22,6 +25,13 @@ impl App {
             return;
         };
         let (bot_id, prompt) = self.resolve_send_target(&trimmed);
+        let persistent = self
+            .bots
+            .iter()
+            .find(|bot| bot.id == bot_id)
+            .or_else(|| self.main_bot.as_ref().filter(|bot| bot.id == bot_id))
+            .and_then(|bot| bot.model.as_ref())
+            .is_some_and(|model| model.persistent);
         self.composer_clear();
         self.composer_expanded = false;
         self.history_index = None;
@@ -41,7 +51,11 @@ impl App {
         self.cancel_requested = false;
         self.stream_error = None;
         self.focus = Focus::Composer;
-        let _ = tx.send(WorkerCommand::SendPrompt { prompt, bot_id });
+        let _ = tx.send(WorkerCommand::SendPrompt {
+            prompt,
+            bot_id,
+            persistent,
+        });
         self.dirty = true;
     }
 

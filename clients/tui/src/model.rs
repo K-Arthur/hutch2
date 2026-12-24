@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::Deserialize;
+use serde_json::Value;
 
 mod setup;
 pub use setup::*;
@@ -17,7 +18,6 @@ pub struct Problem {
     #[serde(default)]
     pub retryable: bool,
 }
-
 impl Problem {
     pub fn new(status: u16, code: &str, message: impl Into<String>) -> Self {
         Self {
@@ -27,12 +27,10 @@ impl Problem {
             retryable: false,
         }
     }
-
     pub fn with_status(mut self, status: u16) -> Self {
         self.status = status;
         self
     }
-
     pub fn text(&self) -> String {
         if self.status > 0 {
             format!("{} ({}) - {}", self.code, self.status, self.message)
@@ -41,13 +39,11 @@ impl Problem {
         }
     }
 }
-
 impl fmt::Display for Problem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.text())
     }
 }
-
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 pub struct DaemonFailure {
     #[serde(default)]
@@ -59,7 +55,6 @@ pub struct DaemonFailure {
     #[serde(default)]
     pub at: String,
 }
-
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 pub struct DaemonStatus {
     #[serde(default)]
@@ -106,6 +101,8 @@ pub struct BotModel {
     pub model: Option<String>,
     #[serde(default, deserialize_with = "bool_or_null")]
     pub zdr: bool,
+    #[serde(default, deserialize_with = "bool_or_null")]
+    pub persistent: bool,
 }
 
 fn bool_or_null<'de, D>(deserializer: D) -> Result<bool, D::Error>
@@ -279,6 +276,12 @@ pub struct RunSummary {
     pub event_cursor: u32,
     #[serde(default)]
     pub cost: Cost,
+    #[serde(default)]
+    pub execution_mode: String,
+    #[serde(default)]
+    pub verification: Option<Value>,
+    #[serde(default)]
+    pub persistent_state: Option<Value>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]

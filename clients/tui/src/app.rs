@@ -144,6 +144,9 @@ pub struct App {
     pub active_chat_id: String,
     pub active_bot_id: String,
     pub performance_mode: bool,
+    /// Desktop `appearance.screen_reader` resolved for this TUI session:
+    /// explicit On/Off wins; Auto follows HUTCH_SCREEN_READER and otherwise Off.
+    pub screen_reader_mode: bool,
     /// A provider key is being tested by the daemon. Each test is a real call to the provider.
     pub provider_key_pending: bool,
     pub reduced_motion: bool,
@@ -226,6 +229,7 @@ macro_rules! app_initial_state {
             active_chat_id: "main".to_string(),
             active_bot_id: "default".to_string(),
             performance_mode: false,
+            screen_reader_mode: false,
             provider_key_pending: false,
             reduced_motion: false,
             motion_time_ms: 0,
@@ -354,6 +358,7 @@ mod actions;
 pub(crate) mod bot_settings;
 mod composer;
 pub(crate) mod engine;
+mod export;
 mod models_nav;
 mod navigation;
 pub(crate) mod pickers;
@@ -372,6 +377,7 @@ mod t5_settings;
 mod tabs;
 mod theme_state;
 mod update;
+mod voice;
 mod work;
 
 pub use switcher::SwitcherEntry;

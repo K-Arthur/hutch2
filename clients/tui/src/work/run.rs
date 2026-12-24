@@ -58,6 +58,9 @@ pub struct RunDetailView {
     pub bot_id: String,
     pub model: Option<String>,
     pub provider: Option<String>,
+    pub execution_mode: String,
+    pub verification: Option<Value>,
+    pub persistent_steps: Option<u64>,
     pub spend: SpendAmount,
     pub states: Vec<StateRecord>,
     pub approvals: Vec<RunApprovalRecord>,
@@ -67,6 +70,31 @@ pub struct RunDetailView {
 }
 
 impl RunDetailView {
+    pub fn persistent_line(&self) -> Option<String> {
+        if self.execution_mode != "persistent" {
+            return None;
+        }
+        let verification = match &self.verification {
+            Some(value) => {
+                let verified = value.get("verified").and_then(Value::as_bool) == Some(true);
+                let basis = value
+                    .get("basis")
+                    .and_then(Value::as_str)
+                    .unwrap_or("unknown");
+                let attempts = value.get("attempts").and_then(Value::as_u64).unwrap_or(0);
+                format!(
+                    "{} · {basis} · {attempts} attempt(s)",
+                    if verified { "verified" } else { "not verified" }
+                )
+            }
+            None => "verification pending".to_string(),
+        };
+        Some(format!(
+            "PERSISTENT · {} step(s) · {verification} · esc stops an active run",
+            self.persistent_steps.unwrap_or(0)
+        ))
+    }
+
     pub fn state_summary(&self) -> String {
         match self.state.as_str() {
             "interrupted" => {
@@ -92,6 +120,33 @@ impl RunDetailView {
 
 pub fn build_run_detail(detail: &RunDetail, now: i64) -> RunDetailView {
     let receipts = receipts_in(detail);
+    let execution_mode = if detail.run.execution_mode.trim().is_empty() {
+        "standard".to_string()
+    } else {
+        detail.run.execution_mode.clone()
+    };
+    let ended = detail
+        .events
+        .iter()
+        .find(|event| event.get("type").and_then(Value::as_str) == Some("run.ended"))
+        .and_then(|event| event.get("payload"));
+    let verification = detail.run.verification.clone().or_else(|| {
+        ended
+            .and_then(|payload| payload.get("verification"))
+            .filter(|value| !value.is_null())
+            .cloned()
+    });
+    let persistent_steps = detail
+        .run
+        .persistent_state
+        .as_ref()
+        .and_then(|state| state.get("steps"))
+        .and_then(Value::as_u64)
+        .or_else(|| {
+            ended
+                .and_then(|payload| payload.get("persistent_steps"))
+                .and_then(Value::as_u64)
+        });
     RunDetailView {
         run_id: detail.run.id.clone(),
         prompt: detail.run.prompt.clone(),
@@ -103,6 +158,9 @@ pub fn build_run_detail(detail: &RunDetail, now: i64) -> RunDetailView {
         bot_id: detail.run.bot_id.clone(),
         model: detail.run.model.clone(),
         provider: detail.run.provider.clone(),
+        execution_mode,
+        verification,
+        persistent_steps,
         spend: run_spend(detail),
         states: build_states(detail),
         approvals: approvals::build_approvals(detail, now),

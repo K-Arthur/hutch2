@@ -43,6 +43,7 @@ pub enum WorkerCommand {
     SendPrompt {
         prompt: String,
         bot_id: String,
+        persistent: bool,
     },
     FetchPrivateModel {
         bot_id: String,
@@ -103,6 +104,7 @@ pub enum WorkerCommand {
         bot_id: String,
         provider: String,
         model: String,
+        persistent: bool,
         key: String,
     },
     DecideApproval {
@@ -132,6 +134,27 @@ pub enum WorkerCommand {
         body: Value,
         key: String,
     },
+    ExportSession {
+        chat_id: String,
+        title: String,
+        kind: String,
+        run_ids: Vec<String>,
+        format: String,
+        allow_live_private: bool,
+        destination: Option<String>,
+        app_data: std::path::PathBuf,
+    },
+    VoiceStart {
+        session_mode: String,
+    },
+    VoiceStop,
+    VoicePushToTalk {
+        held: bool,
+    },
+    VoiceMute {
+        muted: bool,
+    },
+    VoiceInterrupt,
     Stop,
 }
 
@@ -195,10 +218,21 @@ pub enum AppEvent {
     LocalConnected(Result<ConnectResult, Problem>),
     WorkspaceSet(Result<WorkspaceResult, Problem>),
     MainBotCreated(Result<BotView, Problem>),
+    Exported {
+        format: String,
+        result: Result<crate::work::export::ExportedFile, Problem>,
+    },
     SseRecord(Value),
     SseState(Value),
     SseError {
         run_id: String,
         message: String,
+    },
+    VoiceStarted(Result<Value, Problem>),
+    VoiceStopped(Result<Value, Problem>),
+    VoiceAction(Result<Value, Problem>),
+    VoiceEvent {
+        name: String,
+        data: Value,
     },
 }

@@ -14,9 +14,11 @@ use crate::model::RunSummary;
 use crate::sse::{SseEvent, open_run_stream, pump_events};
 use crate::work::approval::ApprovalView;
 
+mod export;
 mod poll;
 mod private;
 mod setup;
+mod voice;
 
 use poll::{
     WorkerState, refresh_all, refresh_approvals, refresh_rules, refresh_spend, refresh_work,
@@ -38,9 +40,21 @@ fn run_worker(client: DaemonClient, rx: Receiver<WorkerCommand>, tx: Sender<AppE
             command => handle_command(&client, &tx, &mut work, command),
         }
     }
+    voice::shutdown(&client, &mut work.voice);
     for stop in work.stops {
         stop.store(true, Ordering::SeqCst);
     }
+}
+
+fn handled_early(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    work: &mut WorkerState,
+    command: &WorkerCommand,
+) -> bool {
+    handle_setup_command(client, tx, work, command)
+        || handle_private_command(client, tx, work, command)
+        || voice::handle(client, tx, work, command)
 }
 
 fn handle_command(
@@ -49,9 +63,7 @@ fn handle_command(
     work: &mut WorkerState,
     command: WorkerCommand,
 ) {
-    if handle_setup_command(client, tx, work, &command)
-        || handle_private_command(client, tx, work, &command)
-    {
+    if handled_early(client, tx, work, &command) {
         return;
     }
     match command {
@@ -82,8 +94,9 @@ fn handle_command(
             bot_id,
             provider,
             model,
+            persistent,
             key,
-        } => update_model(client, tx, &bot_id, &provider, &model, &key),
+        } => update_model(client, tx, &bot_id, &provider, &model, persistent, &key),
         WorkerCommand::DecideApproval {
             approval,
             decision,
@@ -98,6 +111,7 @@ fn handle_command(
         WorkerCommand::PatchBot { .. } | WorkerCommand::CreateBot { .. } => {
             handle_bot_command(client, tx, command);
         }
+        command @ WorkerCommand::ExportSession { .. } => export::handle(client, tx, command),
         _ => {}
     }
 }
@@ -178,8 +192,12 @@ fn handle_simple_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: 
             let result = restart_daemon(client);
             let _ = tx.send(AppEvent::DaemonRestarted(result));
         }
-        WorkerCommand::SendPrompt { prompt, bot_id } => {
-            let result = api::start_run(client, &prompt, &bot_id);
+        WorkerCommand::SendPrompt {
+            prompt,
+            bot_id,
+            persistent,
+        } => {
+            let result = api::start_run(client, &prompt, &bot_id, persistent);
             let _ = tx.send(AppEvent::RunCreated(result));
         }
         WorkerCommand::CancelRun { run_id } => {
@@ -221,9 +239,10 @@ fn update_model(
     bot_id: &str,
     provider: &str,
     model: &str,
+    persistent: bool,
     key: &str,
 ) {
-    let result = api_work::update_bot_model(client, bot_id, provider, model, key);
+    let result = api_work::update_bot_model(client, bot_id, provider, model, persistent, key);
     let _ = tx.send(AppEvent::BotModelUpdated(result));
     let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
 }
@@ -350,6 +369,7 @@ fn stream_run(
                             stop.store(true, Ordering::SeqCst);
                         }
                     }
+                    SseEvent::Voice { .. } => {}
                 };
                 if let Err(message) = pump_events(&mut stream, &stop, &mut on_event)
                     && !stop.load(Ordering::SeqCst)

@@ -12,6 +12,7 @@ use crate::work::routines::{DigestView, RoutineView, WatchersView};
 use crate::work::rules::StandingRule;
 use crate::work::search::{MemoryDoc, SearchResult};
 use crate::work::t6_state::T6Work;
+use crate::work::voice::VoiceView;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActivityPane {
@@ -183,6 +184,7 @@ pub struct WorkState {
     pub runs_selected: usize,
     pub models: Option<ModelsView>,
     pub models_selected: usize,
+    pub models_persistent: bool,
     pub history_filter: String,
     pub history_selected: usize,
     pub search_query: String,
@@ -191,6 +193,7 @@ pub struct WorkState {
     pub memory_docs: Vec<MemoryDoc>,
     pub memory_error: Option<String>,
     pub spend_store_records: Vec<serde_json::Value>,
+    pub voice: VoiceView,
     pub t5: T5Work,
     pub t6: T6Work,
 }
@@ -277,6 +280,7 @@ impl Default for WorkState {
             runs_selected: 0,
             models: None,
             models_selected: 0,
+            models_persistent: false,
             history_filter: String::new(),
             history_selected: 0,
             search_query: String::new(),
@@ -285,6 +289,7 @@ impl Default for WorkState {
             memory_docs: Vec::new(),
             memory_error: None,
             spend_store_records: Vec::new(),
+            voice: VoiceView::default(),
             t5: T5Work::default(),
             t6: T6Work::default(),
         }

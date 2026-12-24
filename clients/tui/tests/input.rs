@@ -39,7 +39,7 @@ fn enter_sends_from_start_and_switches_to_chat() {
     app.composer = "hello world".into();
     app.handle_input(InputEvent::Key(key(KeyCode::Enter)));
     match rx.try_recv().expect("command") {
-        WorkerCommand::SendPrompt { prompt, bot_id } => {
+        WorkerCommand::SendPrompt { prompt, bot_id, .. } => {
             assert_eq!(prompt, "hello world");
             assert_eq!(bot_id, "default");
         }
@@ -112,6 +112,7 @@ fn first_run_esc_backs_out_and_rename_uses_the_bot_channel() {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
             zdr: false,
+            persistent: false,
         }),
         ..Default::default()
     });

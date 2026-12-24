@@ -48,6 +48,22 @@ fn runs_screen_selects_a_run_and_opens_t2_run_detail_and_receipts() {
     assert_eq!(app.screen, Screen::Chat);
 }
 
+fn model_update(commands: Vec<WorkerCommand>) -> (String, String, String, String) {
+    commands
+        .into_iter()
+        .find_map(|command| match command {
+            WorkerCommand::UpdateBotModel {
+                bot_id,
+                provider,
+                model,
+                key,
+                ..
+            } => Some((bot_id, provider, model, key)),
+            _ => None,
+        })
+        .expect("model update command")
+}
+
 #[test]
 fn model_selection_writes_through_the_channel_for_a_configured_bot() {
     let app = keyboard_app();
@@ -69,19 +85,7 @@ fn model_selection_writes_through_the_channel_for_a_configured_bot() {
         .expect("next model")
         .clone();
     press(&mut app, KeyCode::Enter);
-    let commands = drain(&rx);
-    let update = commands
-        .into_iter()
-        .find_map(|command| match command {
-            WorkerCommand::UpdateBotModel {
-                bot_id,
-                provider,
-                model,
-                key,
-            } => Some((bot_id, provider, model, key)),
-            _ => None,
-        })
-        .expect("model update command");
+    let update = model_update(drain(&rx));
     assert_eq!(update.0, "default");
     assert_eq!(update.1, selected.provider);
     assert_eq!(update.2, selected.id);
@@ -96,6 +100,7 @@ fn model_selection_writes_through_the_channel_for_a_configured_bot() {
             provider: Some(selected.provider.clone()),
             model: Some(selected.id.clone()),
             zdr: false,
+            persistent: false,
         }),
         ..Default::default()
     };

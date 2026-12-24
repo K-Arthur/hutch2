@@ -16,6 +16,7 @@ pub struct ModelChoice {
     pub context_length: Option<u64>,
     pub input_per_million: Option<f64>,
     pub output_per_million: Option<f64>,
+    pub persistent: bool,
     pub current: bool,
 }
 
@@ -61,6 +62,7 @@ pub struct ModelsView {
     pub current_provider: Option<String>,
     pub current_model: Option<String>,
     pub current_display: Option<String>,
+    pub current_persistent: bool,
     pub error: Option<String>,
 }
 
@@ -98,6 +100,7 @@ pub fn load_models(app_data: &Path, bot_id: &str, fallback: Option<&BotModel>) -
         bot_id: bot_id.to_string(),
         current_provider: fallback.and_then(|model| model.provider.clone()),
         current_model: fallback.and_then(|model| model.model.clone()),
+        current_persistent: fallback.is_some_and(|model| model.persistent),
         ..ModelsView::default()
     };
     let mut errors = Vec::new();
@@ -178,6 +181,7 @@ fn read_provider_choices(path: &Path) -> Result<Vec<ModelChoice>, String> {
                 .and_then(|pricing| pricing.get("completion_per_token"))
                 .and_then(Value::as_f64)
                 .map(|per_token| per_token * 1_000_000.0);
+            let persistent = !local && model_persistent_supported(model);
             Some(ModelChoice {
                 provider: provider_id.clone(),
                 provider_label: provider_label.clone(),
@@ -188,6 +192,7 @@ fn read_provider_choices(path: &Path) -> Result<Vec<ModelChoice>, String> {
                 context_length: model.get("context_length").and_then(Value::as_u64),
                 input_per_million: input,
                 output_per_million: output,
+                persistent,
                 current: false,
             })
         })
@@ -219,6 +224,10 @@ fn read_router(app_data: &Path, bot_id: &str, view: &mut ModelsView, errors: &mu
         if let Some(model) = nonempty(text_field(rule, "model")) {
             view.current_model = Some(model);
         }
+        view.current_persistent = rule
+            .get("persistent")
+            .and_then(Value::as_bool)
+            .unwrap_or(view.current_persistent);
     }
     if let Some(rules) = value.get("difficulty_rules").and_then(Value::as_array) {
         for rule in rules {
@@ -246,6 +255,33 @@ fn apply_current(view: &mut ModelsView) {
         }
     }
     view.current_display = display.or(model);
+}
+
+fn model_persistent_supported(model: &Value) -> bool {
+    let modes = model
+        .get("execution_modes")
+        .and_then(Value::as_array)
+        .map(|items| items.iter().any(|item| item.as_str() == Some("persistent")))
+        .unwrap_or(false);
+    if !modes {
+        return false;
+    }
+    let Some(api) = model.get("responses_api").filter(|value| value.is_object()) else {
+        return false;
+    };
+    let flag = |key: &str| api.get(key).and_then(Value::as_bool) == Some(true);
+    let chained = api.get("state_chaining").and_then(Value::as_str) == Some("previous_response_id")
+        && flag("store_allowed");
+    let looped = flag("continuation_loop")
+        || api.get("state_chaining").and_then(Value::as_str) == Some("continuation_loop");
+    flag("supported")
+        && flag("streaming")
+        && flag("tools")
+        && (chained || looped)
+        && api
+            .get("verified_at")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.is_empty())
 }
 
 fn string_list(value: Option<&Value>) -> Vec<String> {
@@ -309,6 +345,26 @@ mod tests {
         assert_eq!(view.current_label(), "deepseek-v4-flash");
         assert_eq!(view.rules.len(), 1);
         assert_eq!(view.choices[0].price_label(), "$0.09/1M in · $0.36/1M out");
+        assert!(!view.choices[0].persistent);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reads_persistent_capability_and_router_toggle() {
+        let dir = test_dir("persistent");
+        fs::write(
+            dir.join("providers/openai.json"),
+            r#"{"provider":{"id":"openai","display_name":"OpenAI","kind":"openai"},"models":[{"id":"gpt-5.1","display_name":"GPT-5.1","tier":"frontier","context_length":400000,"pricing":{"prompt_per_token":0.0000025,"completion_per_token":0.00001},"execution_modes":["standard","persistent"],"responses_api":{"protocol":"responses","supported":true,"state_chaining":"previous_response_id","continuation_loop":true,"store_allowed":true,"streaming":true,"tools":true,"verified_at":"2026-12-23T00:00:00Z"}}]}"#,
+        )
+        .expect("provider");
+        fs::write(
+            dir.join("router.json"),
+            r#"{"provider_order":["openai"],"difficulty_rules":[],"bots":{"default":{"sticky":true,"provider":"openai","model":"gpt-5.1","persistent":true}}}"#,
+        )
+        .expect("router");
+        let view = load_models(&dir, "default", None);
+        assert!(view.choices[0].persistent);
+        assert!(view.current_persistent);
         let _ = fs::remove_dir_all(&dir);
     }
 

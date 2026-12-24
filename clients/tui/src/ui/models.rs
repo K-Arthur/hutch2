@@ -158,10 +158,15 @@ fn info_lines(app: &App, view: &ModelsView, width: usize) -> Vec<Line> {
     match view.choices.iter().find(|choice| choice.current) {
         Some(choice) => {
             let mut stats = Line::new();
+            let persistent = match (choice.persistent, view.current_persistent) {
+                (true, true) => " · Persistent on",
+                (true, false) => " · Persistent available",
+                _ => "",
+            };
             push_span(
                 &mut stats,
                 format!(
-                    "{} · tier {} · {}",
+                    "{} · tier {} · {}{persistent}",
                     context_label(choice.context_length),
                     choice.tier,
                     choice.price_label()
@@ -348,10 +353,15 @@ fn model_line(choice: &ModelChoice, selected: bool, width: usize) -> Line {
         },
     );
     push_span(&mut line, choice.label(), base);
+    let persistent = if choice.persistent {
+        " · Persistent"
+    } else {
+        ""
+    };
     push_span(
         &mut line,
         format!(
-            " · {} · {} · {} · {}",
+            " · {} · {} · {} · {}{persistent}",
             choice.provider_label,
             context_label(choice.context_length),
             choice.tier,

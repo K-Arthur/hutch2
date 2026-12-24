@@ -22,6 +22,7 @@ impl App {
         self.app_data = app_data;
         self.load_theme_preference();
         self.load_performance_mode_preference();
+        self.load_screen_reader_preference();
         self.work.refresh_batch_setting(&self.app_data);
         self.refresh_spend_store_records();
     }

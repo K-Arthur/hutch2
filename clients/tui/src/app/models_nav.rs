@@ -26,6 +26,7 @@ impl App {
         self.work.models_selected = current
             .unwrap_or_else(|| self.work.models_selected.min(max_index))
             .min(max_index);
+        self.work.models_persistent = view.current_persistent;
         self.work.models = Some(view);
     }
 
@@ -68,15 +69,19 @@ impl App {
             return;
         };
         let key = api_work::change_key("model", &bot.id);
+        let persistent = choice.persistent && self.work.models_persistent;
         let _ = tx.send(WorkerCommand::UpdateBotModel {
             bot_id: bot.id.clone(),
             provider: choice.provider.clone(),
             model: choice.id.clone(),
+            persistent,
             key,
         });
         self.set_notice(format!(
-            "selecting {} · {} · applies from next run",
-            choice.id, choice.provider
+            "selecting {} · {}{} · applies from next run",
+            choice.id,
+            choice.provider,
+            if persistent { " · Persistent" } else { "" }
         ));
     }
 
