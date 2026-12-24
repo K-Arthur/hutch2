@@ -74,18 +74,27 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   variable must name the spawning process as seen in the daemon's own PID
   namespace; a launcher that starts the daemon in a container or other
   namespace should leave it unset.
-- **Leases:** other clients may use a daemon that a client started. Each one
-  writes `<app-data>/state/leases/<its pid>` when it attaches and removes it when
-  it quits. The daemon checks that folder every second and runs for as long as
-  the client that started it or any lease holder is there, so the first client
-  closing does not take the others' service away. A lease whose process is gone
-  is removed; a process or a folder that cannot be checked counts as present. A
-  daemon started with no `HUTCH_PARENT_PID` is run by a person and ignores
-  leases. It is a folder and not a route so that the client API contract is
-  unchanged and no token is needed; the file holds nothing secret.
-- **Exit status 75:** `serve` exits with 75 (`EX_TEMPFAIL`) when it was refused
-  because another daemon holds the data folder, so a client can attach to that
-  daemon instead of reporting a failure. Any other failure exits 1.
+- **Leases:** other clients may use a daemon that a client started. This is the
+  protocol a client follows to do it: when it attaches it writes
+  `<app-data>/state/leases/<its pid>` containing the daemon's pid (a temporary
+  name, then a rename, so the daemon never reads half a file), and it removes the
+  file when it quits. The daemon checks that folder every second and runs for as
+  long as the client that started it or any lease holder is there, so the first
+  client closing does not take the others' service away. A lease for another
+  daemon, or whose process is gone, is removed. It stops only on proof, so a
+  process or a folder that cannot be checked counts as present; where a client's
+  process cannot be seen at all (another PID namespace, `hidepid`) its lease
+  never expires and the daemon keeps running until it is stopped. A daemon
+  started with no `HUTCH_PARENT_PID` is run by a person and ignores leases. It is
+  a folder and not a route so that the client API contract is unchanged and no
+  token is needed; the file holds nothing secret.
+- **Exit status 75:** `serve` exits with 75 (`EX_TEMPFAIL`, "try again") when it
+  was refused because another command holds the data folder. That is not always
+  a daemon you can attach to: the holder may be `update` or `probe`, or a daemon
+  that has not finished starting. So a client that sees 75 looks again at
+  `state/daemon.json` (a `serve` holder with a port and `shareable: true`),
+  attaches if one is ready, and otherwise waits and retries until its own
+  deadline. Any other failure exits 1.
 - **Config migration:** `router.json` and provider records written under any
   supported legacy C4 version (`1.0.0`) upgrade in place to `1.1.0` on first
   load, preserving user providers, keys, notes, context management and

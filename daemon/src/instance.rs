@@ -22,9 +22,11 @@ use std::path::{Path, PathBuf};
 use crate::json::{self, Json};
 use crate::supervisor::paths;
 
-/// The exit status of a `serve` that was refused because another daemon holds the
-/// folder: `EX_TEMPFAIL` from `sysexits.h`, "try again". A client that wants to use
-/// the folder can tell this from a failure of its own and attach to the holder.
+/// The exit status of a `serve` that was refused because another command holds the
+/// folder: `EX_TEMPFAIL` from `sysexits.h`, "try again". A client can tell it from a
+/// failure of its own. The holder may be a daemon it can attach to, but it may also
+/// be `update`, `probe`, or a daemon still starting, so it looks again at the
+/// holder's record and waits, and does not attach on the status alone.
 pub const OCCUPIED_EXIT: i32 = 75;
 
 const LOCK_FILE: &str = "daemon.lock";

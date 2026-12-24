@@ -89,11 +89,15 @@ fn lease_file(app_data: &Path, pid: u32) -> PathBuf {
     app_data.join("state").join("leases").join(pid.to_string())
 }
 
-/// What an attaching client writes to say it is using the daemon.
-fn lease(app_data: &Path, pid: u32) {
-    let file = lease_file(app_data, pid);
-    std::fs::create_dir_all(file.parent().expect("a folder")).expect("lease folder");
-    std::fs::write(file, format!("{pid}\n")).expect("write the lease");
+/// What an attaching client writes to say it is using `daemon`: its own pid as the
+/// name, and the daemon's pid inside, written whole so the daemon never reads half.
+fn lease(app_data: &Path, client: u32, daemon: u32) {
+    let file = lease_file(app_data, client);
+    let folder = file.parent().expect("a folder");
+    std::fs::create_dir_all(folder).expect("lease folder");
+    let temporary = folder.join(format!(".{client}.tmp"));
+    std::fs::write(&temporary, format!("{daemon}\n")).expect("write the lease");
+    std::fs::rename(temporary, file).expect("publish the lease");
 }
 
 fn running(daemon: &mut Proc) -> bool {
@@ -120,7 +124,7 @@ fn a_lease_keeps_the_daemon_running_after_the_client_that_started_it_is_gone() {
     let mut starter = client();
     let mut other = client();
     let mut daemon = daemon(&dir.app_data(), Some(starter.id()));
-    lease(&dir.app_data(), other.id());
+    lease(&dir.app_data(), other.id(), daemon.id());
 
     end(&mut starter);
     std::thread::sleep(SETTLE);
@@ -163,7 +167,7 @@ fn a_daemon_started_by_a_person_is_not_stopped_by_leases() {
     let dir = TestDir::new("shared-persistent");
     let mut visitor = client();
     let mut daemon = daemon(&dir.app_data(), None);
-    lease(&dir.app_data(), visitor.id());
+    lease(&dir.app_data(), visitor.id(), daemon.id());
 
     end(&mut visitor);
     std::thread::sleep(SETTLE);
@@ -171,4 +175,21 @@ fn a_daemon_started_by_a_person_is_not_stopped_by_leases() {
         running(&mut daemon),
         "a daemon nobody's client started must run until it is stopped"
     );
+}
+
+#[test]
+fn a_lease_written_for_another_daemon_does_not_keep_this_one_running() {
+    let dir = TestDir::new("shared-other-daemon");
+    let mut starter = client();
+    let mut holder = client();
+    let mut daemon = daemon(&dir.app_data(), Some(starter.id()));
+    // The holder is alive, but its lease names a daemon that is not this one.
+    lease(&dir.app_data(), holder.id(), daemon.id() + 1);
+
+    end(&mut starter);
+    assert!(
+        exits_within(&mut daemon, 15),
+        "a lease for another daemon kept this one running"
+    );
+    end(&mut holder);
 }

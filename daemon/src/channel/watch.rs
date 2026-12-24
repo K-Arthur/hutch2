@@ -43,9 +43,12 @@ impl Channel {
             return;
         };
         let app_data = self.state.app_data.clone();
-        match parent_watch(parent, std::process::id(), presence_of) {
+        let own = std::process::id();
+        match parent_watch(parent, own, presence_of) {
             ParentWatch::Ignore => {}
-            ParentWatch::StopNow if !leases::wanted(&app_data, Presence::Gone, presence_of) => {
+            ParentWatch::StopNow
+                if !leases::wanted(&app_data, own, Presence::Gone, presence_of) =>
+            {
                 self.state.request_stop();
             }
             ParentWatch::StopNow | ParentWatch::Watch => {
@@ -55,7 +58,7 @@ impl Channel {
                         if state.stop.load(std::sync::atomic::Ordering::SeqCst) {
                             return;
                         }
-                        if !leases::wanted(&app_data, presence_of(parent), presence_of) {
+                        if !leases::wanted(&app_data, own, presence_of(parent), presence_of) {
                             state.request_stop();
                             return;
                         }
