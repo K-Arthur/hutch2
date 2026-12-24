@@ -1,4 +1,4 @@
-use std::io::{self, BufReader, Read};
+use std::io::{self, BufReader, Read, Write};
 use std::process::{Child, ChildStderr};
 use std::thread::{self, JoinHandle};
 
@@ -32,15 +32,74 @@ pub(super) fn with_stderr(error: String, detail: &str) -> String {
     }
 }
 
-/// Keep reading the engine's stderr until it closes. If nobody reads, the pipe
-/// fills and the engine blocks; if the read end is dropped, the engine's next
-/// `eprintln!` fails and panics.
+/// Keep reading the engine's stderr until it closes, and pass it on to the
+/// desktop's own stderr as an inherited pipe would have. If nobody reads, the
+/// pipe fills and the engine blocks; if the read end is dropped, the engine's
+/// next `eprintln!` fails and panics.
 pub(super) fn drain(stderr: ChildStderr) -> JoinHandle<()> {
-    thread::spawn(move || {
-        let mut stderr = stderr;
-        // Bytes, not lines: output that is not valid UTF-8 must not end the loop.
-        let _ = io::copy(&mut stderr, &mut io::sink());
-    })
+    thread::spawn(move || pump(stderr, io::stderr()))
+}
+
+/// Copy bytes from `source` to `out` until `source` ends. Bytes, not lines:
+/// output that is not valid UTF-8 must not end the loop. A destination that
+/// cannot be written (a closed terminal) is ignored, because the reading must
+/// go on regardless.
+fn pump(mut source: impl Read, mut out: impl Write) {
+    let mut buffer = [0u8; 4096];
+    loop {
+        match source.read(&mut buffer) {
+            Ok(0) => return,
+            Ok(count) => {
+                let _ = out.write_all(&buffer[..count]);
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(_) => return,
+        }
+    }
+}
+
+#[cfg(test)]
+mod pump_tests {
+    use super::pump;
+    use std::io::{self, Write};
+
+    struct Broken;
+    impl Write for Broken {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::new(io::ErrorKind::BrokenPipe, "closed"))
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn forwards_every_byte_including_invalid_utf8() {
+        let input: Vec<u8> = b"first\nbad\xff\xfeline\nlast\n".to_vec();
+        let mut out = Vec::new();
+        pump(&input[..], &mut out);
+        assert_eq!(out, input);
+    }
+
+    #[test]
+    fn a_closed_destination_does_not_stop_the_reading() {
+        // If the reader gave up, the engine's next eprintln! would fail on a
+        // closed pipe. Reading must continue even when nobody can be told.
+        struct Counting<'a>(&'a [u8], usize);
+        impl io::Read for Counting<'_> {
+            fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+                let count = self.0.len().min(buffer.len()).min(7);
+                buffer[..count].copy_from_slice(&self.0[..count]);
+                self.0 = &self.0[count..];
+                self.1 += count;
+                Ok(count)
+            }
+        }
+        let data = vec![b'x'; 5000];
+        let mut reader = Counting(&data, 0);
+        pump(&mut reader, Broken);
+        assert_eq!(reader.1, 5000, "the whole stream was still read");
+    }
 }
 
 #[cfg(all(test, unix))]
@@ -58,7 +117,8 @@ mod tests {
             .stderr(Stdio::piped())
             .spawn()
             .expect("sh");
-        let reader = drain(child.stderr.take().expect("stderr"));
+        let stderr = child.stderr.take().expect("stderr");
+        let reader = thread::spawn(move || pump(stderr, io::sink()));
         let status = child.wait().expect("wait");
         reader.join().expect("drain thread");
         assert!(
