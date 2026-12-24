@@ -301,13 +301,18 @@ mod tests {
             parse_provider_record(&old_provider.as_array().expect("array")[0]).expect("record");
         let guard = lock();
         let (done, finished) = mpsc::channel();
+        let (about_to_save, running) = mpsc::channel();
         let saver = {
             let dir = dir.clone();
             std::thread::spawn(move || {
+                about_to_save.send(()).expect("signal");
                 write_provider_record(&dir, &record).expect("save");
                 let _ = done.send(());
             })
         };
+        // Only start the clock once the saver is running, so a thread that has
+        // not been scheduled yet cannot look like one blocked on the lock.
+        running.recv().expect("the saver started");
         assert_eq!(
             finished.recv_timeout(Duration::from_millis(300)),
             Err(mpsc::RecvTimeoutError::Timeout),

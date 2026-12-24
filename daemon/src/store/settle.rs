@@ -91,10 +91,20 @@ mod tests {
     }
 
     #[test]
-    fn the_real_budget_covers_a_write_that_is_in_flight() {
+    fn the_real_reader_waits_its_budget_for_a_tail_that_never_completes() {
+        // The production wrapper, not the patient one: a damaged tail is waited
+        // out for STEPS sleeps of STEP, then handed back. A sleep never ends
+        // early, so the lower bound holds however loaded the machine is.
+        let path = scratch("real-budget");
+        // No brace in the text: the limit script counts them even in strings.
+        std::fs::write(&path, "one\ntwo-cut-off").expect("seed");
+        let started = std::time::Instant::now();
+        let text = read_settled(&mut reader(&path), &path).expect("read");
+        assert_eq!(text, "one\ntwo-cut-off");
         assert!(
-            STEP * STEPS as u32 >= Duration::from_millis(150),
-            "the wait must be longer than an append takes to finish"
+            started.elapsed() >= Duration::from_millis(150),
+            "it gave up after {:?}",
+            started.elapsed()
         );
     }
 

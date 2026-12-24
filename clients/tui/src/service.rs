@@ -13,7 +13,9 @@ use crate::model::Problem;
 
 /// How long quitting may wait for the daemon, request and exit together.
 const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
-/// The least the daemon gets to exit once it has answered the request.
+/// The least the daemon gets to exit once it has answered the request. The
+/// request itself times out after 8 seconds (`api::shutdown_daemon`), so the
+/// longest a quit can take is 8 + 3 = 11 seconds.
 const EXIT_FLOOR: Duration = Duration::from_secs(3);
 
 mod launch;
@@ -137,8 +139,8 @@ impl ServiceHandle {
         let Some(mut child) = self.child.take() else {
             return;
         };
-        // One budget for the request and the wait together, so quitting never
-        // takes the sum of the two.
+        // One budget for the request and the wait together (not the sum of two
+        // separate waits), with a floor so a late answer still leaves time to exit.
         let deadline = Instant::now() + SHUTDOWN_BUDGET;
         let _ = api::shutdown_daemon(client);
         wait_or_kill(&mut child, deadline, EXIT_FLOOR);

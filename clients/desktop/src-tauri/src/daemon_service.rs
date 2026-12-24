@@ -10,7 +10,12 @@ use serde_json::Value;
 
 use crate::channel::DaemonClient;
 
+/// How long the shutdown request may take before it is given up on.
+const SHUTDOWN_REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
+/// How long closing the window may wait for the daemon, request and exit together.
+const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
 /// The least the daemon gets to exit once it has answered the shutdown request.
+/// So the longest a close can take is the request timeout plus this: 11 seconds.
 const EXIT_FLOOR: Duration = Duration::from_secs(3);
 
 mod exit;
@@ -75,12 +80,12 @@ impl DaemonService {
     }
 
     pub fn shutdown(&mut self) {
-        // One budget for the request and the wait together, so closing the
-        // window never takes the sum of the two.
-        let deadline = Instant::now() + Duration::from_secs(10);
+        // One budget for the request and the wait together (not the sum of two
+        // separate waits), with a floor so a late answer still leaves time to exit.
+        let deadline = Instant::now() + SHUTDOWN_BUDGET;
         let _ = self
             .client()
-            .post("/v1/daemon/shutdown", None, Duration::from_secs(8));
+            .post("/v1/daemon/shutdown", None, SHUTDOWN_REQUEST_TIMEOUT);
         wait_or_kill(&mut self.child, deadline, EXIT_FLOOR);
     }
 }

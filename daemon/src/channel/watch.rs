@@ -6,9 +6,9 @@
 //! engine instead of leaving orphaned processes.
 //!
 //! The daemon stops only when it can see that the parent is gone. A check that
-//! cannot tell (a process list it may not read, a command that will not start)
-//! leaves the daemon running: ending someone's engine on a guess is worse than
-//! leaving one orphan.
+//! cannot tell (a process list it may not read, a parent in another PID
+//! namespace, a command that will not start) leaves the daemon running: ending
+//! someone's engine on a guess is worse than leaving one orphan.
 
 use std::thread;
 use std::time::Duration;
@@ -84,25 +84,56 @@ fn parent_watch(parent: u32, own: u32, state: impl Fn(u32) -> Parent) -> ParentW
 /// (state `Z`), so existing there is not the same as being alive.
 #[cfg(target_os = "linux")]
 fn parent_state(pid: u32) -> Parent {
-    linux_state(std::fs::read_to_string(format!("/proc/{pid}/stat")))
+    linux_state(
+        pid,
+        std::fs::read_to_string(format!("/proc/{pid}/stat")),
+        own_parent_pid(),
+    )
 }
 
-/// `pid (comm) S ...`: comm may contain spaces and parentheses, so the state is
-/// the first field after the last `)`. Only "no such file" means gone: any other
-/// read error (a hidden process list, a different PID namespace) is not proof.
+/// The fields after the command name in `/proc/<pid>/stat`: the state, then the
+/// parent pid. The name may contain spaces and parentheses, so they start after
+/// the last `)`.
 #[cfg(target_os = "linux")]
-fn linux_state(stat: std::io::Result<String>) -> Parent {
+fn stat_fields(text: &str) -> impl Iterator<Item = &str> {
+    text.rsplit(')').next().unwrap_or("").split_whitespace()
+}
+
+/// The pid of this process's parent as `/proc` reports it.
+#[cfg(target_os = "linux")]
+fn own_parent_pid() -> Option<u32> {
+    let text = std::fs::read_to_string("/proc/self/stat").ok()?;
+    stat_fields(&text).nth(1)?.parse().ok()
+}
+
+/// Decide from the parent's `/proc` entry and this process's own parent pid.
+///
+/// A missing entry is not proof by itself: it also happens when the parent is in
+/// another PID namespace or hidden by `hidepid`. So a missing entry means gone
+/// only when this process was re-parented to a real process (`own_parent` above
+/// 0). A parent that is this process's own parent has not exited, whatever
+/// `/proc` shows, and an own parent of 0 means the parent is outside this
+/// namespace and cannot be checked.
+#[cfg(target_os = "linux")]
+fn linux_state(pid: u32, stat: std::io::Result<String>, own_parent: Option<u32>) -> Parent {
+    if own_parent == Some(pid) {
+        return Parent::Alive;
+    }
     match stat {
-        Ok(stat) => match stat
-            .rsplit(')')
+        Ok(text) => match stat_fields(&text)
             .next()
-            .and_then(|rest| rest.trim().chars().next())
+            .and_then(|state| state.chars().next())
         {
             Some('Z' | 'X') => Parent::Gone,
             Some(_) => Parent::Alive,
             None => Parent::Unknown,
         },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Parent::Gone,
+        Err(error)
+            if error.kind() == std::io::ErrorKind::NotFound
+                && own_parent.is_some_and(|parent| parent > 0) =>
+        {
+            Parent::Gone
+        }
         Err(_) => Parent::Unknown,
     }
 }
@@ -149,15 +180,9 @@ mod tests {
         assert_eq!(parent_state(std::process::id()), Parent::Alive);
     }
 
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn missing_process_is_gone() {
-        assert_eq!(parent_state(u32::MAX), Parent::Gone);
-    }
-
     #[cfg(target_os = "linux")]
     mod linux {
-        use super::super::{Parent, linux_state, parent_state};
+        use super::super::{Parent, linux_state, own_parent_pid, parent_state, stat_fields};
         use std::io::{Error, ErrorKind};
         use std::process::Command;
         use std::time::{Duration, Instant};
@@ -166,25 +191,59 @@ mod tests {
             Ok(text.to_string())
         }
 
+        fn missing() -> std::io::Result<String> {
+            Err(Error::from(ErrorKind::NotFound))
+        }
+
         #[test]
         fn what_the_process_list_says_is_read_with_care() {
-            assert_eq!(linux_state(ok("12 (sh) S 1 12")), Parent::Alive);
-            assert_eq!(linux_state(ok("12 (sh) Z 1 12")), Parent::Gone);
-            assert_eq!(linux_state(ok("12 (sh) X 1 12")), Parent::Gone);
             assert_eq!(
-                linux_state(ok("12 (a) b) R 1 12")),
+                linux_state(12, ok("12 (sh) S 1 12"), Some(1)),
+                Parent::Alive
+            );
+            assert_eq!(linux_state(12, ok("12 (sh) Z 1 12"), Some(1)), Parent::Gone);
+            assert_eq!(linux_state(12, ok("12 (sh) X 1 12"), Some(1)), Parent::Gone);
+            assert_eq!(
+                linux_state(12, ok("12 (a) b) R 1 12"), Some(1)),
                 Parent::Alive,
                 "a ')' inside the command name must not hide the state"
             );
-            assert_eq!(linux_state(ok("")), Parent::Unknown);
+            assert_eq!(linux_state(12, ok(""), Some(1)), Parent::Unknown);
             assert_eq!(
-                linux_state(Err(Error::from(ErrorKind::NotFound))),
-                Parent::Gone
-            );
-            assert_eq!(
-                linux_state(Err(Error::from(ErrorKind::PermissionDenied))),
+                linux_state(12, Err(Error::from(ErrorKind::PermissionDenied)), Some(1)),
                 Parent::Unknown,
                 "a process list that cannot be read is not proof the parent is gone"
+            );
+        }
+
+        #[test]
+        fn a_missing_entry_means_gone_only_when_this_process_was_re_parented() {
+            assert_eq!(
+                linux_state(12, missing(), Some(1)),
+                Parent::Gone,
+                "re-parented to a real process, and the parent is not there"
+            );
+            assert_eq!(
+                linux_state(12, missing(), Some(0)),
+                Parent::Unknown,
+                "a parent pid of 0 means the parent is in another PID namespace"
+            );
+            assert_eq!(linux_state(12, missing(), None), Parent::Unknown);
+            assert_eq!(
+                linux_state(12, missing(), Some(12)),
+                Parent::Alive,
+                "the parent is this process's own parent, so it has not exited"
+            );
+        }
+
+        #[test]
+        fn the_parent_pid_is_read_after_the_command_name() {
+            let fields: Vec<&str> = stat_fields("12 (a) b) R 345 12 12").collect();
+            assert_eq!(&fields[..2], ["R", "345"]);
+            assert!(
+                own_parent_pid().is_some_and(|pid| pid > 0),
+                "{:?}",
+                own_parent_pid()
             );
         }
 
