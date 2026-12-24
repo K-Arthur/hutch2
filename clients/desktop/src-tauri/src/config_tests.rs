@@ -17,5 +17,8 @@ fn desktop_bundle_declares_the_window_icon_and_gtk_app_id() {
     assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
     let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
     let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
-    assert_eq!((width, height), (128, 128));
+    // The window icon: square and not tiny. The full set (sizes, RGBA, .ico, .icns)
+    // is checked by tools/check_icons.py, which `tests/bundle_icons.rs` runs.
+    assert_eq!(width, height, "the window icon is square");
+    assert!(width >= 128, "the window icon is {width} pixels wide");
 }
