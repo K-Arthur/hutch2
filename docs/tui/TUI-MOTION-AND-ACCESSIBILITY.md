@@ -60,6 +60,18 @@ Ratios computed from the theme tables in TUI-THEMES.md on Dec 15, 2026. Primary 
 
 Corrections made Dec 15, 2026: three palettes' comment colours fell under 3:1 as text-tertiary (Tokyo Night 2.76, One Dark 2.32, Palenight 2.76). Their tertiary values were brightened one step inside the same palette family: Tokyo Night #565f89 to #6d77a8, One Dark #5c6370 to #7d8698, Palenight #676e95 to #7e86b0. The Figma modes for Tokyo Night and One Dark carry the corrected values; Palenight's corrected value is in its theme table. Every other role in those themes is unchanged.
 
+## Screen-reader mode alignment (Phase 4)
+
+The TUI reads the Desktop `appearance.screen_reader` preference on start:
+`on` and `off` are explicit, while `auto` follows
+`HUTCH_SCREEN_READER=1|0` and otherwise resolves Off on the safe path with no
+platform probe. When resolved On, `motion_active` is false, so the same switch
+that stills reduced motion and performance mode also stops the presence cycle,
+cursor blink and approval attention pulse; words, state glyphs and logical
+transcript order remain the only channel, and idle polling stays at 0 req/s.
+Terminal emulator screen readers announce the cell updates; the TUI never
+claims DOM ARIA semantics.
+
 ## Performance mode: motion off (added Dec 15, 2026)
 
 The Motion frame carries a fourth panel, OFF. Performance mode stills all three interactions at once and goes further: streamed text lands in chunks, the sidebar refreshes on state changes only, older history pages in instead of staying drawn, and compact density turns on with it. It exists for the same reason the TUI exists: the least redraws and the least CPU. It is a Settings choice and a palette command. prefers-reduced-motion is respected first and independently; performance mode never overrides a user's reduced-motion need, it only adds stillness on top.

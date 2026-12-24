@@ -79,7 +79,8 @@ installed), `HUTCH_CREDENTIAL_STORE=file`, `HUTCH_KEYCHAIN_SERVICE`,
 `HUTCH_DEFAULT_WORKSPACE`, `HUTCH_PROVIDER`, `HUTCH_MODEL`,
 `HUTCH_INITIAL_ROUTE`, `HUTCH_NO_BROWSER=1`. Harness variables:
 `HUTCH_SHELL_LOG`, `HUTCH_SHELL_EXIT_AFTER_FRAME_MS`,
-`HUTCH_SHELL_SELFTEST_VISIBLE`, `HUTCH_SELFTEST_SHOT_DIR`, `HUTCH_EXPORT_ROOT`.
+`HUTCH_SHELL_SELFTEST_VISIBLE`, `HUTCH_SELFTEST_SHOT_DIR`, `HUTCH_EXPORT_ROOT`,
+`HUTCH_SCREEN_READER=1|0` (overrides Auto screen-reader detection only).
 
 - **Disconnected or error banner:** build `hutch-daemon` or set
   `HUTCH_DAEMON_BIN`; for attach check `HUTCH_DAEMON_URL` and the token (a 401
@@ -166,24 +167,144 @@ composer. In the composer, `/` and `@` popovers support arrow-key navigation
 and Enter, `running` swaps send for Stop, a typed follow-up offers queue or
 steer, long pastes become files, outside attachments ask first, and the cap
 button reads and writes the real policy caps (preserving day and class caps).
-Model and mode pickers use the daemon's catalog and preferences. The composer
+Model and mode pickers use the daemon's catalog and preferences. Session
+export lives in the topbar `...` menu and the global command palette (`Mod+Shift+K`):
+Export as Markdown (`.md`, also `Mod+Shift+E`) and Export as JSON (`.json`), plus
+`/export markdown` and `/export json` in the composer. Exports call
+`POST /v1/exports/transcript` (secret-scrubbed, fail-closed), ask for a path with
+the native save picker (falling back to the settings export root), write
+atomically without overwriting, and show the exact saved path. Private chats are
+disabled unless a live private run is open, in which case the in-memory run can
+be exported without persisting it. The composer
 box has a token min-height and its textarea auto-grows from one line up to
 `min(--composer-max-height, 30vh)` before scrolling internally, so long drafts
 and short windows keep the composer in view without growing the page. Drafts
 are kept per chat while the app is open. The approval preview and draft-letter
 wrap use the sunken surface and primary text tokens in both themes.
 
-Settings has ten routed tabs, each with its own heading: General, Appearance
-(theme, contrast, text size, density, motion applied live), Rules (real standing
-rules with edit and revoke), Connections (provider keys), Channels (the daemon's
-`channels/config.json` schema with secrets in the keychain), Models, Phone,
-Brief and updates, Data and privacy, and Relay and sharing. Relay and sharing
+Persistent mode: the model popover marks host models whose daemon catalog
+entry has verified Responses API capability (`execution_modes` includes
+`persistent` and `responses_api.supported` is true) and offers a Persistent
+toggle saved on the bot. Unsupported models hide the toggle and show why;
+local, private and non-Responses models stay standard. A Persistent run shows
+its execution mode, each `persistent.step` and each `verification.check` in
+the run timeline and receipts, with Stop calling the same cancel route; the
+daemon enforces the step, spend and deadline guardrails. Session export covers
+completed Persistent sessions like any other saved run.
+
+Files and inline HTML previews: when a `.html` or `.htm` file in Files lives
+inside the configured workspace, the detail panel renders a Preview section
+inside the Files panel with Back/Forward/Reload, the current relative path,
+Preview/Source, Open in browser and a status line. Preview loads a token-gated
+`127.0.0.1:<ephemeral>` origin in an iframe with
+`sandbox="allow-scripts allow-same-origin"` and no top-navigation, popup, form,
+download or modal permissions; the token URL is revoked when leaving the file,
+and watchers reload the validated page after debounced HTML/CSS/JS edits.
+Relative assets, ES modules and same-origin `fetch` work; external http(s)
+links open through the system browser, other schemes and forms are blocked, and
+the self-only CSP plus distinct origin keep preview scripts away from
+`window.__TAURI__`, IPC and the parent shell. Source shows escaped text with no
+execution. Files outside the workspace, drafts, non-HTML files, missing files
+and files over 32 MiB show honest states instead of an iframe. Paths are
+canonicalized and confined to the workspace (traversal, encoded separators,
+symlinks, dotfiles, drives/UNC and NUL rejected). The storage uses no new
+dependency (`getrandom` 0.3 is reused). Run
+`python3 clients/desktop/tools/check_preview.py` for the live multi-file
+webview proof; evidence lands in `design/evidence/html-preview.json`. TUI Files
+shows HTML source with the Desktop-only preview note and never executes HTML.
+
+Settings has eleven routed tabs, each with its own heading: General, Appearance
+(theme, contrast, text size, density, motion and Screen reader applied live),
+Rules (real standing rules with edit and revoke), Connections (provider keys), Channels (the daemon's
+`channels/config.json` schema with secrets in the keychain), Models, Voice,
+Phone, Brief and updates, Data and privacy, and Relay and sharing. Relay and sharing
 renders the S4.2 Desktop 19 state (plan, household devices, what goes through
 the relay) from the daemon's account entitlement, and switches to the Desktop
 19b lapsed state (what stopped, what keeps working, nothing deleted) when the
 subscription or trial is not active. The account entitlement is cached by the
 daemon and refreshed over the loopback channel; the desktop never sells and
 holds no Stripe key or card data.
+
+## Screen-reader mode (Auto / On / Off)
+
+Appearance adds `Screen reader` with `Auto`, `On` and `Off` persisted as
+`appearance.screen_reader` in `<app-data>/desktop/preferences.json` (default
+`auto`). `Auto` follows the computer's screen reader without blocking first
+paint: the probe runs off the UI thread after `shell_first_frame`, caches for
+5 minutes, and falls back to Off. Linux probes `org.a11y.Status`
+ScreenReaderEnabled via gdbus/busctl then gsettings; macOS checks the VoiceOver
+process; Windows reads `SPI_GETSCREENREADER` through PowerShell and falls back
+to the Narrator process. `HUTCH_SCREEN_READER=1|0` overrides `Auto` only;
+explicit `On` and `Off` always win. The Appearance row shows the resolved
+state beside Auto (`Auto (Off)` or `Auto (Active)`).
+
+Resolved On keeps native browse-mode semantics (landmarks, `<ol>` messages and
+run steps, `role="log"` with `aria-live="off"`, a verbose heading per route,
+composer `aria-expanded` synced on popovers, no `role="application"`), leaves
+plain arrow/Space/Enter/letter keys to the screen reader while Mod shortcuts
+and modal Escape still work, and runs two debounced live regions outside the
+main outlet: polite `#sr-announcer` (thinking, tool milestones, Finished /
+Stopped) and assertive `#sr-alert` (approvals, failed/interrupted runs, cancel
+failures, errors). The polite queue spaces announcements by at least 800 ms,
+dedupes text for 2 s, coalesces tool bursts and clears pending cues on terminal
+or assertive transitions; Off keeps both regions empty. Focus never moves for a
+live announcement; route changes keep moving focus to the heading and closing a
+modal returns focus to the opener. Live proof:
+`python3 clients/desktop/tools/check_screen_reader.py` (evidence at
+`design/evidence/screen-reader.json`) covers Chat, Files, Feed and Settings
+under Auto/On/Off and env overrides.
+
+## Voice mode
+
+- The composer microphone starts local voice on this computer: click for quick
+  push-to-talk dictation (hold Space or the Hold to talk button, release to
+  send), hold for 450 ms or Shift-click for hands-free Voice Mode. The shortcut
+  `Mod+Shift+T` (catalog action `talk`) enters hands-free mode. An active
+  session keeps the mic button in its live state (`is-active`, `is-dictating`,
+  `is-muted`).
+- The live pane is non-modal: it sits under the top bar next to the sidebar
+  rather than covering the window, and it never takes focus from the composer.
+  It renders only daemon session SSE events (`voice.state`, `voice.partial`,
+  `voice.final`, `voice.level`, `voice.error`, `voice.transport`) through
+  `shell/voice-model.js`. Display states are Starting, Listening, Thinking,
+  Speaking, Interrupted and Error; mute is a separate flag (a Muted badge while
+  listening, a "Mic muted" chip while Hutch is speaking). A throttled 32-bar
+  meter, You/Hutch captions and a control row that shows only what can act now:
+  Mute/Unmute (or Hold to talk in push-to-talk), Interrupt only while Hutch is
+  thinking or speaking, Switch to text and End voice; errors offer Voice
+  settings and Type instead. Space mutes (or holds to talk in push-to-talk) and
+  Esc switches to text while the pane is focused. Only the regions that changed
+  are repainted, state changes are announced once to screen readers, and a
+  failed control call keeps the session alive with an inline notice. No
+  constant polling runs: voice is idle until the user starts or stops a
+  session, and the meter updates only from SSE `voice.level`.
+- Switching chats/routes or closing the window releases the voice session and
+  stops both SSE readers; ending voice unsubscribes, stops the session and
+  refreshes chats so the final transcript's normal run appears in the
+  transcript store. `main.rs` also releases the session on app shutdown.
+- Settings > Voice shows live daemon status, devices (microphone/speaker),
+  conversation mode (hands-free or push-to-talk, sent as `session_mode`),
+  barge-in (sent as `barge_in`; off gates the microphone while Hutch talks and
+  leaves only Interrupt), numbered voice selector, the speech and voice models
+  in use (a picker appears only when two or more are installed), opt-in
+  install progress streamed over `voice.model`
+  SSE, and first-run microphone/model guidance. Local is the only available
+  provider; Cloud is shown disabled and the daemon still refuses
+  `voice_cloud_not_available`. Missing model, device
+  (`voice_device_unavailable` / `voice_device_disconnected`), and missing API key
+  (`provider_auth_missing`) errors render recovery guidance pointing to Voice
+  settings or Connections instead of a dead panel.
+- **Hardware and recovery notes:** on Linux, `cpal` uses the active
+  PipeWire/PulseAudio/ALSA default device unless you pin one in Settings >
+  Voice; headphones are recommended for hands-free barge-in. `decibri-aec`
+  automatically falls back to half-duplex after repeated empty barge-ins. On
+  mid-session unplug/device change the host attempts one automatic reopen; if
+  that fails, reconnect the device and start Voice Mode again. Abrupt window
+  close shuts down the SSE socket immediately and stops the host session.
+- **Verification:** `cargo test -p hutch-desktop`, Node tests in
+  `web/tests/voice-mode.test.js`, `--selftest voice` and `--selftest voice-error`
+  (harnessed by `.agent/voice_phase2_e2e.py`). Upstream notices live in
+  [voice/THIRD_PARTY_NOTICES.md](../../voice/THIRD_PARTY_NOTICES.md).
 
 ## Per-surface detail (S2.3 to S2.11)
 
@@ -263,6 +384,7 @@ python3 clients/desktop/tools/measure_shell_assets.py
 ./clients/desktop/check.sh
 node --test clients/desktop/web/tests/*.test.js
 python3 clients/desktop/tools/check_gui_integration.py  # Phase 3 live-daemon GUI proof
+python3 clients/desktop/tools/check_screen_reader.py  # Screen-reader mode live accessibility proof
 python3 clients/desktop/tools/check_relay_subscription.py  # S4.2 end-to-end proof
 ```
 

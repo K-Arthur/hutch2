@@ -53,8 +53,9 @@ Environment: `HUTCH_APP_DATA`, `HUTCH_DAEMON_URL`, `HUTCH_CHANNEL_TOKEN`,
 `HUTCH_DAEMON_BIN`, `HUTCH_ZEROCLAW_BIN` (passed to the daemon as `--source`
 when no engine is installed), `HUTCH_CREDENTIAL_STORE=file`,
 `HUTCH_KEYCHAIN_SERVICE`, `HUTCH_TUI_ASCII=1` (ASCII glyph fallback),
-`HUTCH_TUI_NO_MOUSE=1`, `HUTCH_TUI_REDUCED_MOTION` and
-`HUTCH_TUI_TIMING_LOG=FILE`.
+`HUTCH_TUI_NO_MOUSE=1`, `HUTCH_TUI_REDUCED_MOTION`,
+`HUTCH_TUI_EXPORT_DIR` (session export folder; defaults to
+`<app-data>/exports/`) and `HUTCH_TUI_TIMING_LOG=FILE`.
 
 - **`unauthorized (401)` after attaching:** the TUI reads the token from
   `HUTCH_CHANNEL_TOKEN` only; unlike the desktop it does not read
@@ -152,6 +153,78 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
   ZDR off, so `/v1/setup` and `/v1/bots/default` no longer fail with an
   invalid-payload error on first paint.
 
+## Voice mode
+
+- `alt+v` starts/stops a hands-free voice session on the daemon's local audio
+  host and switches to Chat; `ctrl+space` is press-to-talk (press starts
+  dictation, press again sends), `alt+m` mutes/unmutes and `alt+i` interrupts
+  (barge-in). The same actions exist as slash commands for terminals that
+  swallow Alt (macOS Terminal without "Option as Meta", some tmux setups):
+  `/voice`, `/voice talk`, `/voice mute`, `/voice interrupt`. The `?` Help
+  overlay lists every voice key and command in its Voice mode section.
+  The old `ctrl+shift+v`, `ctrl+alt+m` and `ctrl+alt+i` chords still work as
+  quiet aliases, but a terminal without the kitty keyboard protocol never
+  delivers them, which is why Alt is the documented binding.
+- An active session adds a compact two-line voice bar above the status line:
+  state glyph + word (Listening, Thinking, Speaking, Muted, Interrupted,
+  Error), mode label, a Braille meter (ASCII with `HUTCH_TUI_ASCII=1`), and the
+  streaming partial or final caption. It fits 80x24 and every row stays exactly
+  80 columns.
+- Voice state, partials, finals, levels and errors arrive only from the daemon
+  session SSE stream. With no session active the voice bar is absent, the idle
+  chat frame is unchanged, and the TUI issues no idle voice requests/polling.
+- **Audio host, models & recovery:** audio capture/playback runs in the
+  daemon-supervised `hutch-voice` host using PipeWire/PulseAudio/ALSA on Linux
+  (headphones recommended for barge-in; `decibri-aec` auto-falls back to
+  half-duplex on repeated empty barge-ins). Install local models in Desktop
+  Settings > Voice or with `hutch-voice --install-model <id> --app-data <dir>`.
+  Start and runtime errors render inline with actionable guidance and
+  `esc dismiss` (Esc closes only the error bar): `voice_model_missing`,
+  `voice_device_unavailable` / `voice_device_disconnected`,
+  `provider_auth_missing` (connect a key in Providers with `n`),
+  `voice_cloud_not_available`, and `voice_host_disconnected`.
+- **Verification:** `cargo test -p hutch-tui --test voice_mode` and the
+  daemon↔TUI PTY proof in `.agent/voice_phase2_e2e.py`. Upstream notices live
+  in [voice/THIRD_PARTY_NOTICES.md](../../voice/THIRD_PARTY_NOTICES.md).
+
+## Screen-reader alignment
+
+The TUI reads the shared Desktop `appearance.screen_reader` choice from
+`<app-data>/desktop/preferences.json` at start: explicit `on`/`off` always
+wins; `auto` follows `HUTCH_SCREEN_READER=1|0` and otherwise falls back to Off
+without spawning a platform probe (0 req/s idle polling is unchanged). When the
+resolved mode is On, decorative motion stops (the presence ring glyph holds
+still, the cursor does not blink, approval attention does not pulse) while
+status words, state glyphs and linear transcript order remain the announcement
+surface; the terminal emulator's screen reader handles speech. Settings →
+Motion still reports performance and reduced motion independently.
+
+
+- Palette commands "Export this chat as Markdown" and "Export this chat as JSON",
+  or `/export md|json [path]` in the chat composer, fetch the daemon's
+  secret-scrubbed transcript export and write it atomically with a unique
+  filename under `<app-data>/exports/` (or `HUTCH_TUI_EXPORT_DIR`; a path after
+  the format overrides both, with a directory or explicit `.md`/`.json` file
+  accepted). The notice shows the exact saved path; write failures show the
+  error and never claim success.
+- Private chats show "Private chats are not saved; nothing to export". While a
+  private run is active, the palette or slash command exports that live
+  in-memory run through the daemon's opt-in live-private path without writing
+  anything to the transcript store; once the run ends its content is gone.
+  "Export everything" remains desktop-only.
+
+## Persistent mode
+
+The Models screen and model picker mark hosted OpenAI API-key models whose
+daemon catalog entry carries verified Responses API capability
+(`execution_modes` includes `persistent`, `responses_api.supported` true) as
+"Persistent available" or "Persistent on". `p` in the model picker toggles
+Persistent for the selected capable model and saves it on the bot (`PATCH
+/v1/bots/{id}`); unsupported and local models refuse with "This model does not
+support Persistent mode". While a Persistent run is live the status line shows
+the step count, verification state and `esc stop`, and run detail lists the
+execution mode, persistent steps and verification result.
+
 ## Surface parity completion (Dec 23, 2026)
 
 - Feed instructions are edited in the TUI editor (`e` on Feed: content, label,
@@ -184,6 +257,9 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
   says so when the file is gone. Feed, Routines,
   Assistants, Files, Activity, Settings, Providers, History and the private
   chat all render cleanly from 80x24 through ultrawide.
+- Files shows HTML deliverable source read-only with the note "HTML preview is
+  available in the Desktop Files panel; showing source." The terminal never
+  renders HTML/CSS/JS and never launches a browser implicitly.
 
 ## Your message and the bot's work
 
