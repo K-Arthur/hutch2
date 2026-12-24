@@ -72,10 +72,9 @@ pub(super) fn plan_step_or_scroll(
 ) -> (usize, Option<usize>) {
     if delta.abs() == 1 {
         let (viewport_h, content_w) = transcript_viewport(app, private);
-        let visible = viewport_h.saturating_sub(2);
-        let block_lines = crate::ui::transcript::block_content_len(app, items, current, content_w);
-        if visible > 0 && block_lines > visible {
-            let max_scroll = block_lines - visible;
+        let max_scroll =
+            crate::ui::transcript::block_scroll_range(app, items, current, content_w, viewport_h);
+        if max_scroll > 0 {
             let inner = inner_scroll(app, private);
             if delta > 0 && inner < max_scroll {
                 return (current, Some(inner + 1));

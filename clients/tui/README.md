@@ -185,6 +185,14 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
   Assistants, Files, Activity, Settings, Providers, History and the private
   chat all render cleanly from 80x24 through ultrawide.
 
+## Your message and the bot's work
+
+Your message has a heavy primary-colour rail and a `›` prompt; the bot's tool
+calls and reply sit one cell in behind a thin grey rail, and the reply has no
+outline. ASCII mode (`HUTCH_TUI_ASCII=1`) uses `|` and `>` for you and `:` for
+the bot. The cues, contrast figures and what is not built are in
+[docs/tui/TUI-KEYBOARD-AND-INTERACTION.md](../../docs/tui/TUI-KEYBOARD-AND-INTERACTION.md).
+
 ## Frame cost and streaming
 
 - The first frame paints immediately after the channel connects, without a

@@ -5,6 +5,7 @@ use crate::transcript::Item;
 mod bounded;
 mod draw;
 mod folding;
+mod messages;
 mod parts;
 mod render;
 mod tool_lines;
@@ -12,8 +13,16 @@ mod tool_lines;
 pub use folding::{group_for_index, navigation_starts};
 pub use render::{TranscriptView, render_view};
 
-pub fn block_content_len(app: &App, items: &[Item], index: usize, width: usize) -> usize {
-    parts::block_line_count(app, items, index, width)
+/// Lines of a block's text that do not fit in a viewport `viewport_h` rows
+/// tall: how far Up and Down may scroll inside it.
+pub fn block_scroll_range(
+    app: &App,
+    items: &[Item],
+    index: usize,
+    width: usize,
+    viewport_h: usize,
+) -> usize {
+    parts::block_scroll_range(app, items, index, width, viewport_h)
 }
 
 #[allow(clippy::too_many_arguments)]

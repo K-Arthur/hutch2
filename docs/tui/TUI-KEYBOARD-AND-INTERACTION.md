@@ -170,6 +170,43 @@ sends one test request to that provider; a local model stays on this machine.
 
 The private frame is always labelled "Private, not saved". If a cloud model is in use, the frame names the provider before the first message is sent.
 
+## Your message and the bot's work
+
+Your message and the bot's reply used to be two filled blocks with the same
+outline, and the fill alone is only 1.05 to 1.40 : 1 apart across the themes, so
+the word "You" was the only real difference. They are now told apart by shape,
+label and position, never colour alone (design: Figma, TUI page, "Telling your
+messages from the bot's work").
+
+| | Your message | The bot's work |
+|---|---|---|
+| Rail | heavy `┃` in the primary colour, bold (ASCII `\|`) | thin `│` in the tertiary colour (ASCII `:`) |
+| Label | `› You  12:00` (ASCII `> You`) | the bot badge and name |
+| Position | at the left margin | one cell in |
+| Outline | none; keeps the Raised fill | none on the reply; tool calls keep their card, indented behind the same rail |
+
+Compact lines carry the same rails, so at 80x24 a message is `┃ › You  12:00  text`
+and a reply is `│ ✓ Hutch  text`. A folded run of tool calls sits behind the thin
+rail as well, so tool work and the reply read as one run of agent work. A
+focused block draws its rail in the Focus colour on a Panel cell beside the
+Selection fill. Focus on Selection is only 2.74 : 1 in Nord, but Focus on Panel
+is on the contrast bar for every theme.
+
+In ASCII mode your rail `|` looks like the side border of an approval card; the
+`>` prompt on the first row and the bold weight are what set it apart, so it
+is the weakest of the three cues there.
+
+Both rails use theme roles, so every theme follows. Your rail measures at least
+3.06 : 1 on the Raised fill (lowest: Solarized Dark) and the thin rail at least
+3.20 : 1 on Panel (lowest: Rose Pine) across all 18 shipped themes; a test fails
+if a theme drops under the 3 : 1 a boundary needs.
+
+Not built, and why: the message states in the design (sending, queued, not
+sent with retry, long paste folded) and the `e` edit and `r` resend keys. The
+transcript is built from the stored run, so a message carries no send state,
+and a status shown here must be computed from the transcript, not kept as a
+local flag. The `e` and `r` keys were not checked against the transcript keymap.
+
 ## Engine controls and diagnostics (added Dec 23, 2026)
 
 `ctrl+shift+e` (or the palette command "Engine controls and diagnostics") opens the engine overlay against `/v1/daemon/status`.
