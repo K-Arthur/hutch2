@@ -542,22 +542,116 @@ FFmpeg process referencing the app-data remains; scratch is removed in the first
 two cases, and the scratch left by the `kill -9` is swept by the next render
 after restart.
 
-### 9.5 Verification gate commands (Phase 1)
+### 9.5 Verification gate (Phase 1, re-run 2026-12-24 at `b808b9f`)
 
-Recorded after implementation; see `.agent/results/CREATOR_PHASE1.json` for
-exact exit codes and tails.
+Every command below was run fresh after the last code change; exact exit codes
+and output tails are in `.agent/results/CREATOR_PHASE1.json` (the raw logs sit
+beside it as `creator_phase1_*.log`).
 
-- `python3 scripts/media_smoke.py --out .agent/results/media_smoke.json` — passed.
-- `cargo test -p hutch-media` (24 passed), daemon media integration suites
-  (20 passed), `cargo clippy --workspace --all-targets -- -D warnings` and
-  `cargo test --workspace` — passed.
-- `python3 scripts/check_deps.py` (19 declared, none new),
-  `python3 scripts/check_versions.py` (schema constant in `versions.rs`),
-  `python3 scripts/perf/check_harness.py` — passed.
-- `cargo fmt -p hutch-media -p hutch-daemon -- --check` and the media subset
-  of `check_limits` (73 files) — passed.
-- At the time of writing, full-workspace `cargo fmt --all -- --check`,
-  `python3 scripts/check_limits.py` and `./scripts/check.sh` fail only on
-  concurrent unrelated edits under `clients/desktop`, `clients/tui` and
-  `voice/` (untouched by this slice); `.agent/results/CREATOR_PHASE1.json`
-  records exact exit codes, tails and notes.
+| Command | Result |
+|---|---|
+| `./scripts/check.sh` | exit 0: format, lint, typecheck, unit tests, size limits, dependency manifest, contract versions, performance harness |
+| `cargo fmt --all -- --check` | exit 0 |
+| `cargo clippy --workspace --all-targets -- -D warnings` | exit 0 |
+| `cargo test --workspace --no-fail-fast` | exit 0: **1,445 passed, 0 failed** across 160 test binaries |
+| `python3 scripts/check_limits.py` | OK, 1,642 files (400-line file and 60-line function limits) |
+| `python3 scripts/check_deps.py` | OK, 19 declared third-party dependencies, **none added** |
+| `python3 scripts/check_versions.py`, `python3 scripts/perf/check_harness.py` | OK |
+| `python3 scripts/media_smoke.py --out .agent/results/media_smoke.json` | `passed`: pinned engine, probe, splice + caption burn-in + 9:16 reframe + verify, proxy, stream-copy and CPU transcode, hardware auto, silence trim, mid-render cancel with `/healthz` and temp cleanup, clean shutdown |
+| `python3 scripts/media_bench.py ...` (§9.4) | `passed` |
+
+Media-specific counts: `hutch-media` 32 tests (lib 6, engine 8, host 5, render
+7, render_polish 6); daemon media 34 (13 unit, `media_jobs` 8, `media_projects`
+6, `media_render_routes` 4, `media_routes` 3).
+
+The coverage the task asked for maps to: probe (`engine`, smoke), silence trim
+and multi-clip splice (`render_polish`, smoke), caption burn-in and aspect
+reframe (`render_polish`, smoke), proxy and final render (`render`, smoke),
+mid-render cancel and temp cleanup (`render`, `media_jobs`, smoke, and the
+real-FFmpeg lifecycle checks in the benchmark).
+
+Caveat on history: earlier in this pass `./scripts/check.sh`, `cargo fmt --all`
+and workspace clippy were red. The failures were in `voice/` and
+`daemon/src/voice/` files that another session was editing at the time (no media
+file was involved); they cleared when that session finished and nothing in the
+media slice was changed to make them pass.
+
+### 9.6 Findings from the second verification pass (2026-12-24)
+
+The first pass reported "done" with `./scripts/check.sh` red. This pass
+re-verified the claims instead of trusting them, and fixed what it found. Each
+item below was reproduced or measured first.
+
+1. **FFmpeg orphaned by a forced host kill (fixed).** The daemon's forced-kill
+   paths (`kill_now` after the 750 ms cancel grace, the 5 s shutdown deadline,
+   one-shot timeouts, spawn failures) SIGKILLed only the `hutch-media` host,
+   which runs no destructors. Reproduced with the real pinned FFmpeg: it kept
+   encoding after its parent was killed. Fix: the host runs in its own process
+   group and every forced kill signals the whole group
+   (`daemon/src/media/host/group.rs`, safe `CommandExt::process_group` plus
+   `kill -s KILL -- -<pgid>`, no `unsafe`). Tests: a unit test that fails
+   without the fix, and the hung-host integration test now asserts the
+   host's child dies (it went red first, then green). A hard daemon death was
+   already covered: the host sees stdin EOF and cancels FFmpeg (confirmed live,
+   below).
+2. **Crash debris was never swept (fixed).** Cancel, timeout, shutdown and
+   `Drop` clean up, but `kill -9` / OOM / power loss left
+   `<app-data>/media/tmp/<job>/` and a hidden `.job-*.tmp.mp4` in the
+   workspace forever. Each running job now journals its owner pid and temp
+   output (`<temp_dir>/owner`); the first render after a restart removes scratch
+   whose owner is gone (`daemon/src/media/sweep.rs`). It only ever deletes a
+   file named exactly `.{job-id}.tmp.mp4`, never a symlink, and leaves
+   unrecognised entries alone. Verified live: a `kill -9` mid-render left the
+   scratch, and the next render after restart removed it.
+3. **Two upstream pins were not commits (fixed).** See §9.1.
+4. **Engine inspection repeated four process spawns per operation (fixed).**
+   `ffmpeg -version`, `ffprobe -version`, `-encoders` and `-hwaccels` ran in
+   every host process (~190-420 ms each under load). They are now cached on disk
+   (`media/src/engine_cache.rs`) keyed on both binaries' path, size, mtime and
+   SHA-256 (hashes are recomputed on every call), expiring after 24 h. A cache
+   hit never skips the strict pin check; this is tested. Cold = 4 spawns, warm =
+   0; start-up is about 2x faster (§9.4).
+5. **Renders competed with the daemon at full priority (changed).** Children now
+   run under `nice -n 10` (config `nice`, `0` disables, reported as
+   `child_priority` in `/v1/media/capabilities`). `nice` execs in place, so the
+   pid that cancel and kill target is FFmpeg's. The measured benefit for
+   `/healthz` is within this host's noise (§9.4).
+6. **The Phase 1 benchmark could not support its own conclusions (replaced).**
+   See §9.4: debug binaries, 2 s clips, a polling harness, 7 vs 12 samples.
+   `scripts/media_smoke.py` stays as the deterministic correctness smoke;
+   `scripts/media_bench.py` is the benchmark.
+7. **A racy test and a limit overage (fixed).** The shutdown test waited for the
+   scratch dir and then asserted the host's partial output (it only passed by
+   microseconds); it now waits for what it asserts. A new host helper pushed a
+   function to 63 lines and was split.
+
+### 9.7 Known limits and what Phase 1 deliberately does not do
+
+- **Sub-millisecond `/healthz` during a saturating render was not demonstrated**
+  on this shared host (§9.4). The design cannot block it on media state; CPU
+  scheduling is the residual. Re-measure on an idle host.
+- **`whisper.cpp` was never run against a real model.** None is installed here
+  (`/usr/bin/whisper` is a different tool). Word timestamps are covered by a
+  stub CLI in tests; transcription needs `whisper_bin` / `whisper_model` (or
+  `HUTCH_WHISPER_*`) and there is no auto-discovery or reuse of `hutch-voice`
+  models. Callers can instead pass `words` from any STT.
+- **Per-source work still repeats per render:** `ffprobe` (~200 ms) and, for
+  stream-copy planning, a keyframe scan (~450 ms for 20 s, scales with duration)
+  under load. Reusing the probe stored in the project is a follow-up.
+- **Stream-copy wall time is mostly not FFmpeg.** FFmpeg itself needs about 16 ms
+  for 8 s at 489x; the ~1.1 s wall is host start-up, source probing and output
+  verification. The split between those was not measured separately.
+- **Out of Phase 1 per §6 (Slice 1A/1B/4):** smart (tracked) reframing (center /
+  focus-point crop only); two-pass loudness (single-pass `loudnorm`); karaoke
+  word-highlight captions and platform safe zones (static styled ASS/SRT);
+  multi-clip stream-copy concatenation (stream copy needs exactly one clip, no
+  captions, loudness or overlay, and a source matching the output size);
+  automatic CFR normalisation of VFR sources (§7 item 5: the probe detects and
+  reports `vfr`, but no render path applies `-fps_mode cfr` yet); a persistent
+  idle-timeout host worker.
+- **Unix only:** process-group isolation and `nice` are `cfg(unix)`; elsewhere a
+  forced kill reaches the host only.
+- **Packaging:** the checked-in verified FFmpeg build is the operator's
+  GPL-enabled system binary; a distributed build must be the LGPL build approved
+  in §7 item 1, and codec patent review remains a separate open item.
+
