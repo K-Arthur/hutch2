@@ -4,6 +4,7 @@ members = [
     "accounts",
     "daemon",
     "policy",
+    "clients/attach",
     "clients/desktop/src-tauri",
     "clients/mobile/src-tauri",
     "clients/mobile/src-tauri/plugins/hutch-push",
