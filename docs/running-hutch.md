@@ -28,8 +28,8 @@ either app against it.
 | To try something without touching my real data | Give every program its own `HUTCH_APP_DATA`. | [6](#6-a-separate-test-instance) |
 
 Do not open the terminal app and the desktop app both in their default
-"starts its own daemon" mode on the same data folder. See
-[one daemon per data folder](#one-daemon-per-data-folder) for why.
+"starts its own daemon" mode on the same data folder: the second one is refused
+with a message. See [one daemon per data folder](#one-daemon-per-data-folder).
 
 ## 2. One-time setup
 
@@ -256,6 +256,7 @@ Each row was reproduced against a running daemon.
 | TUI shows `unauthorized (401) - a valid bearer token is required` | Attached with `HUTCH_DAEMON_URL` but no `HUTCH_CHANNEL_TOKEN` | Export the token as in [section 5](#5-both-apps-on-one-daemon) |
 | Desktop banner: "HUTCH_DAEMON_URL is set but no channel token was provided" | No token in the environment and none at `<data folder>/state/channel-token` for the folder the desktop is using | Set `HUTCH_CHANNEL_TOKEN`, or set `HUTCH_APP_DATA` to the daemon's folder, then **Retry** |
 | Desktop connects but shows no providers or chats | The desktop is using a different data folder than the daemon | Set the same `HUTCH_APP_DATA` for both |
+| `hutch-daemon: another Hutch daemon is already serving this data folder (pid ..., port ...)` | A daemon (often the other app's) already holds this folder | Follow the message, or see [one daemon per data folder](#one-daemon-per-data-folder) |
 | `hutch-daemon: cannot start the channel: Address already in use (os error 98)` | Port 8787 is taken, often by a daemon you forgot | Stop that daemon, or start this one with `--port 0` and use the printed port |
 | Engine shows "stopped" on a new data folder | The engine was never installed there | Run `hutch-daemon install --source ...` ([section 2](#2-one-time-setup)) |
 | Engine "crashed" or will not start | The engine binary is missing, not executable, or failed its check | Read the failure and log tail: `curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/v1/daemon/status`, or `hutch-daemon logs`. The failure kind and message are in the reply. Reinstall with `install --source ...`, then Start from the engine control |
@@ -266,16 +267,57 @@ Each row was reproduced against a running daemon.
 
 ### One daemon per data folder
 
-Hutch does not stop you from starting a second daemon on a data folder that
-already has one. I started two on the same folder and both ran, each on its own
-port, both reading and appending to the same transcript. Nothing coordinates
-two writers. Run one daemon per data folder.
+Two daemons on one data folder would both append to the same transcript and
+each supervise an engine, with nothing to coordinate the two writers. So a
+daemon takes an exclusive lock on `<data folder>/state/daemon.lock` before it
+opens anything, and a second one on the same folder refuses to start:
 
-This matters most in the default mode: if you open `hutch-tui` and then
-`hutch-desktop`, each starting its own daemon on the default folder, you now
-have two. Either [attach both to one daemon](#5-both-apps-on-one-daemon) or give
-each its own `HUTCH_APP_DATA`. An exclusive lock on the data folder is a known
-gap, not yet built.
+```
+hutch-daemon: another Hutch daemon is already serving this data folder (pid 4242,
+port 41873), so this one did not start: two daemons would write the same
+transcript. ...
+```
+
+The message ends with what to do. If the daemon that holds the folder uses the
+token file (you started it with plain `hutch-daemon serve`), it gives a
+line to paste, `HUTCH_DAEMON_URL=http://127.0.0.1:<port> HUTCH_CHANNEL_TOKEN="$(cat "<token file>")"`
+(the path is quoted because a macOS data folder contains a space), as in
+[section 5](#5-both-apps-on-one-daemon). If the holder has not finished starting
+it says to try again in a few seconds. If it was started by an app (each app
+starts its own daemon with a private token, which cannot be shared), close that
+app, give the new one its own `HUTCH_APP_DATA`, or start one daemon yourself and
+attach both apps to it.
+
+Things worth knowing:
+
+- A daemon that cannot write its own `state/daemon.json` (a full or read-only
+  disk) exits with an error instead of running without it, because otherwise a
+  second daemon would be told "still starting" for as long as the first runs.
+  `probe` keeps the folder until its engine has stopped, not just until its own
+  code finishes.
+- This is what you will see if you open `hutch-tui` and then `hutch-desktop` in
+  their default mode on one folder. It is intended: before the lock, both ran
+  and wrote to the same transcript.
+- The lock is released the moment the holder exits for any reason, including
+  `kill -9` and a crash, so there is no stale lock to clean up. `daemon.json`
+  next to it (`pid`, `role`, `port`, `shareable`) can outlive a crashed daemon;
+  it is only a hint and the lock decides.
+- `hutch-daemon probe` and `hutch-daemon update` take the same lock, so they
+  refuse while a daemon holds the folder (and a daemon refuses while one of
+  them runs); `update` also refuses if `supervisor.json` names a live process,
+  which catches a daemon from before the lock existed. These commands do not
+  take it: `install`, and the ones that open the transcript (`handoff`, `mcp`,
+  `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`, `websearch`,
+  and the readers `runs`, `run`, `rollups`). Two processes writing at once has
+  not been tested, so do not run the writing ones, or ever `install`, while a
+  daemon is serving the folder.
+- If a daemon is killed with `kill -9`, the engine it was supervising can keep
+  running; the next daemon does not adopt or stop it. Check for a stray engine
+  process before starting again.
+- Different folders never block each other.
+- A folder on a file system without file locking (some network shares) makes the
+  daemon refuse to start with a message about the lock, not run unprotected. Use
+  a local `HUTCH_APP_DATA`.
 
 ## 9. The same job in both apps
 

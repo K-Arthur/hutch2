@@ -10,9 +10,13 @@ any client UI (`clients/`).
 ## Build, run and configuration
 
 To run a daemon together with the terminal and desktop apps, see
-[docs/running-hutch.md](../docs/running-hutch.md). Run one daemon per data
-folder: nothing stops a second `serve` on the same `--app-data`, and the two
-would share one transcript with no coordination between writers.
+[docs/running-hutch.md](../docs/running-hutch.md). There is one daemon per
+data folder: `serve`, `probe` and `update` take an exclusive lock on
+`<app-data>/state/daemon.lock` before they open the transcript, and a second one
+on the same folder exits with status 1 and says which daemon holds it (pid, port,
+and whether it can be attached to). The lock is released when the holder exits
+for any reason, including `kill -9`, so a crash never blocks the next start. Two
+folders never block each other.
 
 Prerequisites: Rust 1.96 (pinned by `rust-toolchain.toml`), `curl`, `openssl`,
 a pinned ZeroClaw 0.9.0 binary for agent runs, and on Linux `secret-tool` plus
@@ -42,6 +46,24 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   Transcripts are `<app-data>/transcript/events.jsonl`, engine log
   `<app-data>/logs/zeroclaw.log`, supervisor state
   `<app-data>/state/supervisor.json`, installed pin `<app-data>/installed.json`.
+  The single-daemon lock is `<app-data>/state/daemon.lock`; the holder also
+  writes `<app-data>/state/daemon.json` (`pid`, `role`, `port`, `shareable`, no
+  secret) so a refused command can name it; `role` is `serve`, `probe` or
+  `update`. That file is only a hint and can outlive a crashed holder (a refusal
+  ignores a record whose pid is gone on Linux); the lock is the authority. `shareable` is true when the holder
+  uses the token file, so another client that can read the file can attach.
+  The lock needs a local file system: on one without file locking the daemon
+  refuses to start rather than run unprotected. Only `serve`, `probe` and
+  `update` take it (`update` also refuses if `supervisor.json` names a live
+  process, which catches a daemon from a build that predates the lock). These do
+  not: `install`, and the subcommands that open the transcript (`handoff`,
+  `mcp`, `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`,
+  `websearch`, and the readers `runs`, `run`, `rollups`). The store re-reads the
+  end of the transcript before each append, but two processes writing at once
+  has not been tested, so do not run the writing ones while a daemon serves the
+  folder, and never run `install` then. A daemon killed with `kill -9` leaves no
+  stale lock, but an engine process it was supervising is not adopted or
+  stopped by the next daemon.
 - **Channel and token:** loopback HTTP only at `127.0.0.1:<port>` (no Unix
   socket, no TLS, no WebSocket; live runs use SSE at `/v1/runs/{id}/events`).
   Every `/v1/*` route requires `Authorization: Bearer <token>`; `GET /healthz`

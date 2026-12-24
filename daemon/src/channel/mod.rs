@@ -46,6 +46,11 @@ pub fn resolve_token(explicit: Option<&str>, app_data: &Path) -> io::Result<Stri
     token::resolve(explicit, app_data)
 }
 
+/// Whether the token for this launch is the shared one in the token file.
+pub fn token_is_shared(explicit: Option<&str>) -> bool {
+    token::is_shared(explicit)
+}
+
 pub struct ChannelConfig {
     pub port: u16,
     pub token: String,

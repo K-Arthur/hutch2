@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use hutch_daemon::instance::{Guarded, Role, claim};
 use hutch_daemon::json::Json;
 use hutch_daemon::supervisor::{
     DaemonState, Failure, Pin, PromptTurn, RunRecord, RunState, StartReceipt, Status, Supervisor,
@@ -60,9 +61,10 @@ fn output_mode(options: &Options) -> Output {
 fn build_supervisor(
     options: &Options,
     output: Output,
-) -> Result<(Supervisor, Pin, PathBuf), String> {
+) -> Result<(Guarded<Supervisor>, Pin, PathBuf), String> {
     let app_data = options.app_data()?;
     let pin = options.pin()?;
+    let instance = claim(&app_data, Role::Probe).map_err(|message| emit_error(output, message))?;
     let mut config = SupervisorConfig::new(app_data.clone());
     config.pin = pin.clone();
     if let Some(directory) = options.value("config-dir") {
@@ -73,7 +75,8 @@ fn build_supervisor(
     }
     let supervisor =
         Supervisor::new(config).map_err(|error| emit_error(output, error.to_string()))?;
-    Ok((supervisor, pin, app_data))
+    // The folder stays held until the supervisor, and so its engine, is gone.
+    Ok((instance.guarding(supervisor), pin, app_data))
 }
 
 fn install_if_requested(

@@ -29,6 +29,9 @@ pub fn update(args: &[String]) -> Result<(), String> {
         .ok_or("--source is required for update")?;
     let pin = options.pin()?;
     let app_data = options.app_data()?;
+    let _instance = hutch_daemon::instance::claim(&app_data, hutch_daemon::instance::Role::Update)?;
+    // A daemon from a build that predates the lock holds no lock but did record
+    // its pid, and its engine must not be replaced underneath it.
     if let Some(pid) = live_daemon_pid(&app_data) {
         return Err(format!(
             "a supervised daemon is already running as pid {pid}; update through its supervisor"
