@@ -13,6 +13,7 @@ mod housekeeping;
 mod http;
 mod hub;
 mod ingest;
+mod leases;
 mod media;
 mod media_stream;
 mod private_route;
@@ -48,6 +49,11 @@ pub(crate) use run::{PrivateRequest, RunRecordSpec, StartRequest, start_run};
 
 pub fn resolve_token(explicit: Option<&str>, app_data: &Path) -> io::Result<String> {
     token::resolve(explicit, app_data)
+}
+
+/// Whether the token for this launch is the shared one in the token file.
+pub fn token_is_shared(explicit: Option<&str>) -> bool {
+    token::is_shared(explicit)
 }
 
 pub struct ChannelConfig {

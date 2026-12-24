@@ -6,29 +6,81 @@ use crate::app::App;
 use crate::cell::{Line, Span, Style, push_span, wrap_text};
 use crate::glyphs::run_glyph;
 use crate::theme::Role;
+use crate::transcript::{Outgoing, SendState};
 
 pub(super) fn user_lines(
     app: &App,
     text: &str,
     time: Option<&str>,
+    label: Option<(&str, Role)>,
     inner_width: usize,
     compact: bool,
     max_body_lines: Option<usize>,
 ) -> Vec<Line> {
     if compact {
-        let mut line = compact_message_line("You", None, time, text, inner_width);
+        let mut line = compact_message_line("You", None, time, label, text, inner_width);
         line.insert(0, prompt_span(app));
         return vec![line];
     }
-    let mut lines = vec![name_line("You", None, time)];
-    if let Some(first) = lines.first_mut() {
-        first.insert(0, prompt_span(app));
+    let mut header = name_line("You", None, time);
+    header.insert(0, prompt_span(app));
+    if let Some((word, role)) = label {
+        push_span(
+            &mut header,
+            format!("  {word}"),
+            Style::new().fg(role).bold(),
+        );
     }
+    let mut lines = vec![header];
     lines.extend(wrap_body(
         text,
         inner_width,
         Style::new().fg(Role::Text),
         max_body_lines,
+    ));
+    lines
+}
+
+/// A message of yours that has no run yet: the same heavy rail and prompt as a sent
+/// one, with the word that says where it is (never colour alone), the reason when
+/// it was refused, and the keys that act on it. Secondary and Warning are used
+/// because Tertiary and Error fall under 3:1 on the Raised fill in some themes.
+pub(super) fn outgoing_lines(
+    app: &App,
+    out: &Outgoing,
+    inner_width: usize,
+    max_body_lines: Option<usize>,
+) -> Vec<Line> {
+    let label = match out.state {
+        SendState::Queued => ("queued", Role::Secondary),
+        SendState::Failed(_) => ("send failed", Role::Warning),
+    };
+    let mut lines = user_lines(
+        app,
+        &out.text,
+        None,
+        Some(label),
+        inner_width,
+        false,
+        max_body_lines,
+    );
+    if let SendState::Failed(reason) = &out.state {
+        let mark = if app.unicode { "\u{2717}" } else { "!" };
+        lines.extend(wrap_text(
+            &format!("{mark} {reason}"),
+            inner_width,
+            Style::new().fg(Role::Warning),
+        ));
+    }
+    let sep = if app.unicode { " \u{b7} " } else { " | " };
+    let hint = match out.state {
+        SendState::Queued => ["e edit", "del cancel"].join(sep),
+        SendState::Failed(_) => ["enter retry", "e edit", "del discard"].join(sep),
+    };
+    lines.extend(wrap_text(
+        &hint,
+        inner_width,
+        Style::new().fg(Role::Secondary),
     ));
     lines
 }
@@ -73,6 +125,7 @@ pub(super) fn assistant_block(
             &app.bot_name(),
             Some((&glyph, role)),
             time,
+            None,
             text,
             inner_width,
         );
@@ -155,10 +208,14 @@ fn compact_message_line(
     name: &str,
     glyph: Option<(&str, Role)>,
     time: Option<&str>,
+    label: Option<(&str, Role)>,
     text: &str,
     inner_width: usize,
 ) -> Line {
     let mut line = name_line(name, glyph, time);
+    if let Some((word, role)) = label {
+        push_span(&mut line, format!("  {word}"), Style::new().fg(role).bold());
+    }
     let flat = flatten_preview(text, inner_width.saturating_add(32));
     if !flat.is_empty() {
         push_span(&mut line, "  ", Style::new());

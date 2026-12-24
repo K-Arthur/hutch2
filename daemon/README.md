@@ -10,9 +10,13 @@ any client UI (`clients/`).
 ## Build, run and configuration
 
 To run a daemon together with the terminal and desktop apps, see
-[docs/running-hutch.md](../docs/running-hutch.md). Run one daemon per data
-folder: nothing stops a second `serve` on the same `--app-data`, and the two
-would share one transcript with no coordination between writers.
+[docs/running-hutch.md](../docs/running-hutch.md). There is one daemon per
+data folder: `serve`, `probe` and `update` take an exclusive lock on
+`<app-data>/state/daemon.lock` before they open the transcript, and a second one
+on the same folder exits with status 1 and says which daemon holds it (pid, port,
+and whether it can be attached to). The lock is released when the holder exits
+for any reason, including `kill -9`, so a crash never blocks the next start. Two
+folders never block each other.
 
 Prerequisites: Rust 1.96 (pinned by `rust-toolchain.toml`), `curl`, `openssl`,
 a pinned ZeroClaw 0.9.0 binary for agent runs, and on Linux `secret-tool` plus
@@ -42,6 +46,24 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   Transcripts are `<app-data>/transcript/events.jsonl`, engine log
   `<app-data>/logs/zeroclaw.log`, supervisor state
   `<app-data>/state/supervisor.json`, installed pin `<app-data>/installed.json`.
+  The single-daemon lock is `<app-data>/state/daemon.lock`; the holder also
+  writes `<app-data>/state/daemon.json` (`pid`, `role`, `port`, `shareable`, no
+  secret) so a refused command can name it; `role` is `serve`, `probe` or
+  `update`. That file is only a hint and can outlive a crashed holder (a refusal
+  ignores a record whose pid is gone on Linux); the lock is the authority. `shareable` is true when the holder
+  uses the token file, so another client that can read the file can attach.
+  The lock needs a local file system: on one without file locking the daemon
+  refuses to start rather than run unprotected. Only `serve`, `probe` and
+  `update` take it (`update` also refuses if `supervisor.json` names a live
+  process, which catches a daemon from a build that predates the lock). These do
+  not: `install`, and the subcommands that open the transcript (`handoff`,
+  `mcp`, `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`,
+  `websearch`, and the readers `runs`, `run`, `rollups`). The store re-reads the
+  end of the transcript before each append, but two processes writing at once
+  has not been tested, so do not run the writing ones while a daemon serves the
+  folder, and never run `install` then. A daemon killed with `kill -9` leaves no
+  stale lock, but an engine process it was supervising is not adopted or
+  stopped by the next daemon.
 - **Channel and token:** loopback HTTP only at `127.0.0.1:<port>` (no Unix
   socket, no TLS, no WebSocket; live runs use SSE at `/v1/runs/{id}/events`).
   Every `/v1/*` route requires `Authorization: Bearer <token>`; `GET /healthz`
@@ -52,6 +74,32 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   variable must name the spawning process as seen in the daemon's own PID
   namespace; a launcher that starts the daemon in a container or other
   namespace should leave it unset.
+- **Leases:** other clients may use a daemon that a client started. This is the
+  protocol a client follows to do it: when it attaches it writes
+  `<app-data>/state/leases/<its pid>` containing the daemon's pid (written to
+  `.<its pid>.tmp` first and then renamed, so the daemon never reads half a
+  file), and it removes the file when it quits. Once the client that started the
+  daemon is gone, the daemon checks that folder every second and runs for as long
+  as any lease holder is there, so the first client closing does not take the
+  others' service away. A lease for another daemon is not counted (and is left
+  for its writer to replace); a lease whose process is gone, or a temporary file
+  whose writer is gone, is removed. It stops only on proof, so a process or a
+  folder that cannot be checked counts as present. The pid is judged in the
+  daemon's own PID namespace, exactly like `HUTCH_PARENT_PID`: a client in
+  another namespace (a container, a sandbox) must not lease, because its pid
+  would be read in the wrong namespace. A daemon started with no
+  `HUTCH_PARENT_PID` is run by a person and ignores leases. It is a folder and
+  not a route so that the client API contract is unchanged and no token is
+  needed; the file holds nothing secret. The client side of this (find a daemon,
+  attach with a lease, or start one that can outlive the client) is the
+  `hutch-attach` crate in `clients/attach`, shared by the TUI and the desktop app.
+- **Exit status 75:** `serve` exits with 75 (`EX_TEMPFAIL`, "try again") when it
+  was refused because another command holds the data folder. That is not always
+  a daemon you can attach to: the holder may be `update` or `probe`, or a daemon
+  that has not finished starting. So a client that sees 75 looks again at
+  `state/daemon.json` (a `serve` holder with a port and `shareable: true`),
+  attaches if one is ready, and otherwise waits and retries until its own
+  deadline. Any other failure exits 1.
 - **Config migration:** `router.json` and provider records written under any
   supported legacy C4 version (`1.0.0`) upgrade in place to `1.1.0` on first
   load, preserving user providers, keys, notes, context management and

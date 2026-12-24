@@ -26,8 +26,11 @@ impl TestDir {
             .duration_since(std::time::UNIX_EPOCH)
             .expect("clock")
             .as_nanos();
+        // The clock alone is not unique across parallel tests.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "hutch-provider-{name}-{}-{nanos}",
+            "hutch-provider-{name}-{}-{nanos}-{sequence}",
             std::process::id()
         ));
         std::fs::create_dir_all(&path).expect("test dir");

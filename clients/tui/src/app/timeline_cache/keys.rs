@@ -22,6 +22,7 @@ pub(crate) struct PublicKey {
     tool_calls_len: usize,
     tool_calls_ptr: usize,
     augment_fp: u64,
+    outgoing_fp: u64,
 }
 
 pub(crate) struct PrivateKey {
@@ -213,6 +214,7 @@ impl PublicKey {
             tool_calls_len: app.tool_calls.len(),
             tool_calls_ptr: app.tool_calls.as_ptr() as usize,
             augment_fp: public_augment_fp(app),
+            outgoing_fp: app.outgoing_fingerprint(),
         }
     }
 
@@ -245,6 +247,7 @@ impl PublicKey {
             && self.tool_calls_len == app.tool_calls.len()
             && self.tool_calls_ptr == app.tool_calls.as_ptr() as usize
             && self.augment_fp == public_augment_fp(app)
+            && self.outgoing_fp == app.outgoing_fingerprint()
     }
 }
 

@@ -37,14 +37,27 @@ impl PublicTimelineCache {
             builder.apply_record(record);
         }
         self.0.finish_with_overlay();
+        self.add_outgoing(app);
         keys::set_public_key(&mut self.0, app);
         true
+    }
+
+    /// Queued and refused messages go last, after everything the run wrote.
+    fn add_outgoing(&mut self, app: &App) {
+        let outgoing = app.outgoing_items();
+        if let Some(builder) = self.0.builder.as_mut() {
+            builder.items.extend(outgoing);
+        }
     }
 
     fn rebuild(&mut self, app: &App) {
         self.0.clear_state();
         let key = keys::public_capture(app);
         if app.current_run.is_none() && app.chat_prompt.is_empty() {
+            let outgoing = app.outgoing_items();
+            if !outgoing.is_empty() {
+                self.0.separate = Some(outgoing);
+            }
             self.0.key = Some(key);
             return;
         }
@@ -57,11 +70,13 @@ impl PublicTimelineCache {
             self.0.pending_questions = pending;
             app.augment_timeline(&mut items);
             self.0.last_tool = last_tool_index(&items);
+            items.extend(app.outgoing_items());
             self.0.separate = Some(items);
             self.0.incremental = false;
         } else {
             self.0.builder = Some(builder);
             self.0.finish_with_overlay();
+            self.add_outgoing(app);
             self.0.incremental = true;
         }
         self.0.key = Some(key);

@@ -152,3 +152,15 @@ crates and adds no third-party crate dependency. Engine binaries are pinned in
   caption rendering inside the pinned FFmpeg build's `subtitles` filter.
 
 Declared total remains 19 third-party dependency names in the tracked workspace.
+
+## Sharing one daemon (`hutch-attach`)
+
+No new third-party dependency name was added. `hutch-attach` reuses the
+`serde_json` declared for the desktop shell and the terminal client, to read the
+daemon's own record (`state/daemon.json`); everything else (the lease files, the
+process spawn, the wait for the record) is the standard library. It is first-party
+workspace code, used by the terminal client and the desktop shell, and the daemon
+depends on it only in its tests. The desktop shell declares it as a path
+dependency too, replacing its own copy of the spawn, handshake and token code
+(`daemon_service/stderr.rs` and the random-token code are gone). Declared total is
+unchanged.

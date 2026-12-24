@@ -1,3 +1,5 @@
+mod changed;
+
 use crate::app::{App, Focus, Overlay, Screen};
 use crate::events::WorkerCommand;
 use crate::model::{Problem, RunDetail, RunSummary};
@@ -208,6 +210,7 @@ impl App {
                 self.refresh_spend_store_records();
             }
             Err(problem) => {
+                self.private.read_failed = true;
                 self.work.detail_errors.insert(run_id, problem.text());
             }
         }
@@ -278,6 +281,7 @@ impl App {
             .and_then(serde_json::Value::as_str)
             .map(str::to_string);
         let terminal = value.get("terminal").and_then(serde_json::Value::as_bool);
+        let changed = self.private_state_changed(value);
         if let Some(run) = &mut self.private.run {
             if let Some(state) = &state {
                 run.state = state.clone();
@@ -301,7 +305,7 @@ impl App {
                     run_id: Some(current_id),
                 });
             }
-        } else if state.is_some_and(|state| !state.is_empty()) {
+        } else if changed {
             if let Some(tx) = &self.worker_tx {
                 let _ = tx.send(WorkerCommand::TrackPrivateRun {
                     run_id: Some(current_id),

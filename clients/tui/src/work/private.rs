@@ -61,6 +61,9 @@ pub struct PrivateSession {
     pub records: Vec<Value>,
     pub detail: Option<RunDetail>,
     pub sending: bool,
+    /// The last read of the run failed, so what the run says (its state, a pending
+    /// approval) is not yet what the timeline shows: the next state event reads again.
+    pub read_failed: bool,
     pub cancel_requested: bool,
     pub stream_error: Option<String>,
     pub stream_focus: Option<usize>,
@@ -137,6 +140,7 @@ impl PrivateSession {
         }
         self.run = Some(run);
         self.detail = Some(detail);
+        self.read_failed = false;
     }
 
     pub fn push_stream_record(&mut self, record: Value) {

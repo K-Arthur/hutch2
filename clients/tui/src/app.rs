@@ -15,6 +15,7 @@ use crate::transcript::Item;
 
 pub(crate) mod card_cache;
 pub(crate) mod chat_cache;
+pub(crate) mod outgoing;
 pub(crate) mod timeline_cache;
 use crate::work::WorkState;
 use crate::work::motion::DensityPreference;
@@ -109,6 +110,8 @@ pub struct App {
     pub composer_seen_len: usize,
     pub composer_expanded: bool,
     pub queue: Option<String>,
+    /// The message the channel last refused, kept so it can be retried.
+    pub failed_send: Option<outgoing::FailedSend>,
     pub sending: bool,
     pub awaiting_run: Option<String>,
     pub cancel_requested: bool,
@@ -194,6 +197,7 @@ macro_rules! app_initial_state {
             composer_seen_len: 0,
             composer_expanded: false,
             queue: None,
+            failed_send: None,
             sending: false,
             awaiting_run: None,
             cancel_requested: false,

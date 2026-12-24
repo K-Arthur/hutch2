@@ -4,16 +4,20 @@ use std::path::Path;
 
 const TOKEN_BYTES: usize = 32;
 
+/// The token this launch was given by `--token` or `HUTCH_CHANNEL_TOKEN`, if any.
+/// It belongs to whoever set it; without one the token file is used.
+fn given(explicit: Option<&str>) -> Option<String> {
+    let usable = |text: &str| (!text.trim().is_empty()).then(|| text.trim().to_string());
+    explicit.and_then(usable).or_else(|| {
+        std::env::var("HUTCH_CHANNEL_TOKEN")
+            .ok()
+            .and_then(|text| usable(&text))
+    })
+}
+
 pub(crate) fn resolve(explicit: Option<&str>, app_data: &Path) -> io::Result<String> {
-    if let Some(token) = explicit
-        && !token.trim().is_empty()
-    {
-        return Ok(token.trim().to_string());
-    }
-    if let Ok(token) = std::env::var("HUTCH_CHANNEL_TOKEN")
-        && !token.trim().is_empty()
-    {
-        return Ok(token.trim().to_string());
+    if let Some(token) = given(explicit) {
+        return Ok(token);
     }
     let path = app_data.join("state").join("channel-token");
     if let Some(token) = stored_token(&path) {
@@ -24,6 +28,13 @@ pub(crate) fn resolve(explicit: Option<&str>, app_data: &Path) -> io::Result<Str
         fs::create_dir_all(parent)?;
     }
     write_new_token(&path, &token)
+}
+
+/// True when `resolve` would use the token file, so another client that can read
+/// that file can talk to this daemon. A token from `--token` or the environment
+/// belongs to whoever set it.
+pub(crate) fn is_shared(explicit: Option<&str>) -> bool {
+    given(explicit).is_none()
 }
 
 fn write_new_token(path: &Path, token: &str) -> io::Result<String> {

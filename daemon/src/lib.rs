@@ -5,6 +5,7 @@ pub mod channel;
 pub mod channels;
 pub mod exports;
 pub mod feed;
+pub mod instance;
 pub mod json;
 pub mod mcp;
 pub(crate) mod media;

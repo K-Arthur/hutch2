@@ -1873,6 +1873,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hutch-attach"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "hutch-daemon"
 version = "0.1.0"
 dependencies = [
@@ -1880,6 +1887,7 @@ dependencies = [
  "ed25519-dalek",
  "getrandom 0.3.4",
  "hutch-accounts",
+ "hutch-attach",
  "hutch-policy",
  "hutch-push-crypto",
 ]
@@ -1889,6 +1897,7 @@ name = "hutch-desktop"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
+ "hutch-attach",
  "serde",
  "serde_json",
  "tauri",
@@ -1970,6 +1979,7 @@ name = "hutch-tui"
 version = "0.1.0"
 dependencies = [
  "crossterm",
+ "hutch-attach",
  "serde",
  "serde_json",
 ]

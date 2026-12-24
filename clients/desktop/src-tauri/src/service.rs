@@ -83,7 +83,7 @@ pub fn ensure_service(app: &AppHandle, app_data: &Path) -> Result<(), String> {
     if channel_answers(app) {
         return Ok(());
     }
-    detach_stale(app);
+    detach_stale(app, false);
     {
         let state = app.state::<AppState>();
         state.connecting.store(true, Ordering::SeqCst);
@@ -116,7 +116,7 @@ pub fn retry_connection(app: &AppHandle, app_data: &Path) -> Result<(), String> 
     if channel_answers(app) {
         return Ok(());
     }
-    detach_stale(app);
+    detach_stale(app, true);
     ensure_service(app, app_data)
 }
 
@@ -130,18 +130,24 @@ pub(crate) fn channel_answers(app: &AppHandle) -> bool {
     })
 }
 
-fn detach_stale(app: &AppHandle) {
-    let (service, client) = {
-        let state = app.state::<AppState>();
-        let client = state.channel.lock().ok().and_then(|mut slot| slot.take());
-        let service = state.service.lock().ok().and_then(|mut slot| slot.take());
-        (service, client)
-    };
-    if let Some(client) = client {
-        let _ = client.post("/v1/daemon/shutdown", None, Duration::from_millis(500));
+/// Let go of a channel that no longer answers. Only a daemon this app started is
+/// stopped; one that was attached to only gets its lease back, and one at
+/// `HUTCH_DAEMON_URL` is never asked to stop. `retry` is the person asking to try
+/// again: then a daemon this app started is replaced even while a terminal is
+/// attached to it, since it serves nobody. Otherwise (a stale channel found on the
+/// way to something else) a daemon a terminal is using is left alone.
+fn detach_stale(app: &AppHandle, retry: bool) {
+    let state = app.state::<AppState>();
+    if let Ok(mut slot) = state.channel.lock() {
+        *slot = None;
     }
+    let service = state.service.lock().ok().and_then(|mut slot| slot.take());
     if let Some(mut service) = service {
-        service.shutdown();
+        if retry {
+            service.replace();
+        } else {
+            service.shutdown();
+        }
     }
 }
 
@@ -183,7 +189,7 @@ fn external_token(app_data: &Path) -> Result<String, String> {
 
 fn spawn_daemon(app: &AppHandle, app_data: &Path) -> Result<(), String> {
     let options = launch_options(app_data);
-    let service = DaemonService::start_with(app_data, options)?;
+    let service = DaemonService::connect(app_data, &options)?;
     let client = service.client();
     {
         let state = app.state::<AppState>();

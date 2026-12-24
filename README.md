@@ -117,7 +117,7 @@ cargo run -p hutch-daemon --release -- serve
 
 `serve` binds loopback HTTP at `127.0.0.1:8787` by default and prints
 `{"event":"listening","port":8787}` on stdout. Use `--port 0` for an ephemeral
-port (the desktop and TUI do this and parse the same line), `--app-data PATH`
+port (the desktop and TUI do this and read it from `state/daemon.json`), `--app-data PATH`
 to isolate state, `--source PATH` to install/use a pinned engine, and
 `--provider` / `--model` to set the default route. The channel is loopback only:
 plain HTTP/1.1 with bearer-token auth, no TLS, no WebSocket; live runs use SSE
@@ -171,10 +171,13 @@ cargo run -p hutch-tui
 ```
 
 Build the daemon in the same profile first: the TUI looks for `hutch-daemon`
-via `HUTCH_DAEMON_BIN`, beside its own executable, or on `PATH`, then spawns
-`hutch-daemon serve --port 0` and parses the listening line. To attach to an
-already running daemon, set both `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN`
-(the TUI does not read the token file itself). Useful flags and environment
+via `HUTCH_DAEMON_BIN`, beside its own executable, or on `PATH`. It first
+attaches to a daemon already serving the data folder (another terminal's, or one
+you started); otherwise it starts `hutch-daemon serve --port 0` for others to
+attach to, using the token in `<data folder>/state/channel-token`. To use a daemon
+you name, set `HUTCH_DAEMON_URL` (the token is `HUTCH_CHANNEL_TOKEN` if set, else
+the token file). [docs/running-hutch.md](docs/running-hutch.md) has the full
+picture. Useful flags and environment
 variables: `--app-data PATH`, `--screen start|first-run|chat|activity|feed|routines|files|settings|providers|themes`,
 `HUTCH_APP_DATA`, `HUTCH_ZEROCLAW_BIN`, `HUTCH_CREDENTIAL_STORE=file`,
 `HUTCH_TUI_ASCII=1` (ASCII glyph fallback), `HUTCH_TUI_NO_MOUSE=1` and
@@ -323,6 +326,10 @@ Full provider and subscription details live in
   `install --source PATH`, run `hutch-daemon probe`, and read
   `hutch-daemon logs` (`<app-data>/logs/zeroclaw.log`). The supervisor state is
   in `<app-data>/state/supervisor.json` and `hutch-daemon status`.
+- **"another Hutch daemon is already serving this data folder".** One daemon
+  per data folder is enforced by a lock on `<app-data>/state/daemon.lock`. Attach
+  to that daemon, close it, or use another `--app-data`; the message says which.
+  See [docs/running-hutch.md](docs/running-hutch.md#one-daemon-per-data-folder).
 - **Port 8787 is busy.** Start with `--port 0` (or another port) and use the
   printed `listening` port; clients that spawn the daemon already use `--port 0`.
 - **TUI spawn or display issues.** Set `HUTCH_DAEMON_BIN`; for a remote attach

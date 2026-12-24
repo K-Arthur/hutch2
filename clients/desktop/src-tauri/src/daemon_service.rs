@@ -1,12 +1,9 @@
 use std::env;
-use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::mpsc;
-use std::thread;
+use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use hutch_attach::{Connection, Departure, Role, SpawnError, Withdrawn};
 
 use crate::channel::DaemonClient;
 
@@ -19,11 +16,18 @@ const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
 /// line below keeps at 11 seconds or less.
 const EXIT_FLOOR: Duration = Duration::from_secs(3);
 const _: () = assert!(SHUTDOWN_REQUEST_TIMEOUT.as_secs() + EXIT_FLOOR.as_secs() <= 11);
+/// How long a daemon this app starts gets to begin serving.
+const START_WITHIN: Duration = Duration::from_secs(30);
+/// How long a data folder that something else holds is waited for: as long as a
+/// daemon another client is still starting may take.
+const HELD_FOR: Duration = START_WITHIN;
+const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 
 mod exit;
-mod stderr;
 use exit::wait_or_kill;
-use stderr::{drain, read_stderr, with_stderr};
+
+#[cfg(all(test, unix))]
+mod tests;
 
 #[derive(Clone, Debug, Default)]
 pub struct LaunchOptions {
@@ -34,40 +38,59 @@ pub struct LaunchOptions {
     pub env: Vec<(String, String)>,
 }
 
+/// The daemon this app uses, and what it may do to it on the way out.
+///
+/// The daemon is shared: this app attaches to one that is already serving the data
+/// folder (a terminal's, or one started by hand) and starts one for the others to
+/// attach to when there is none. It stops only a daemon it started, and not while
+/// another client is using it.
 pub struct DaemonService {
-    child: Child,
+    role: Option<Role>,
     port: u16,
     token: String,
+    app_data: PathBuf,
+    /// The daemon's pid, known when this app started it.
+    pid: Option<u32>,
 }
 
 impl DaemonService {
-    pub fn start(app_data: &Path) -> Result<Self, String> {
-        let mut options = LaunchOptions::default();
-        if let Some(source) = env::var_os("HUTCH_ZEROCLAW_BIN") {
-            options.source = Some(PathBuf::from(source));
-        }
-        options.provider = env::var("HUTCH_PROVIDER").ok();
-        options.model = env::var("HUTCH_MODEL").ok();
-        Self::start_with(app_data, options)
+    /// Start a daemon of this app's own, never attaching to another: the practice
+    /// session runs one in a folder of its own.
+    pub fn start_with(app_data: &Path, options: LaunchOptions) -> Result<Self, String> {
+        let spawned = hutch_attach::spawn(command(app_data, &options), app_data, START_WITHIN)
+            .map_err(failure)?;
+        Ok(Self::from_connection(
+            Connection::Started(spawned),
+            app_data,
+        ))
     }
 
-    pub fn start_with(app_data: &Path, options: LaunchOptions) -> Result<Self, String> {
-        let binary = find_binary();
-        let token = local_token();
-        let mut child = spawn(&binary, app_data, &token, &options)?;
-        let port = match listen_port(&mut child) {
-            Ok(port) => port,
-            Err(error) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                let detail = read_stderr(&mut child);
-                return Err(with_stderr(error, &detail));
-            }
+    /// Use the daemon that is serving the data folder, or start one. `options` only
+    /// matter when this app starts it.
+    pub fn connect(app_data: &Path, options: &LaunchOptions) -> Result<Self, String> {
+        let probe = |port: u16, token: &str| {
+            DaemonClient::new(format!("http://127.0.0.1:{port}"), token)
+                .get("/v1/daemon/status", PROBE_TIMEOUT)
+                .is_ok()
         };
-        if let Some(stderr) = child.stderr.take() {
-            drain(stderr);
+        let start = || hutch_attach::spawn(command(app_data, options), app_data, START_WITHIN);
+        let connection = hutch_attach::connect(app_data, HELD_FOR, probe, start)?;
+        Ok(Self::from_connection(connection, app_data))
+    }
+
+    fn from_connection(connection: Connection, app_data: &Path) -> Self {
+        let pid = match &connection {
+            Connection::Started(spawned) => Some(spawned.child.id()),
+            Connection::Attached { .. } => None,
+        };
+        let (port, token, role) = connection.into_parts();
+        Self {
+            role: Some(role),
+            port,
+            token,
+            app_data: app_data.to_path_buf(),
+            pid,
         }
-        Ok(Self { child, port, token })
     }
 
     pub fn client(&self) -> DaemonClient {
@@ -77,39 +100,83 @@ impl DaemonService {
         )
     }
 
-    pub fn pid(&self) -> u32 {
-        self.child.id()
+    /// The daemon's pid, when this app started it.
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
     }
 
+    /// Quit. A daemon this app started is stopped unless another client is using
+    /// it; one that was attached to is never stopped, its lease is given back.
     pub fn shutdown(&mut self) {
-        // One budget for the request and the wait together (not the sum of two
-        // separate waits), with a floor so a late answer still leaves time to exit.
-        let deadline = Instant::now() + SHUTDOWN_BUDGET;
-        let _ = self
-            .client()
-            .post("/v1/daemon/shutdown", None, SHUTDOWN_REQUEST_TIMEOUT);
-        wait_or_kill(&mut self.child, deadline, EXIT_FLOOR);
+        if let Departure::Stop { child, withdrawn } = self.depart() {
+            stop(&self.client(), child, withdrawn);
+        }
+    }
+
+    /// The daemon no longer answers and the person asked to try again. A daemon this
+    /// app started is stopped even while another client holds a lease on it: it
+    /// serves nobody now, and a hung one would hold the folder for ever if only a
+    /// polite quit were allowed. A daemon this app only attached to is never
+    /// stopped: its lease is given back.
+    pub fn replace(&mut self) {
+        match self.role.take() {
+            Some(Role::Owner(mut child)) => ask_to_stop(&self.client(), &mut child),
+            other => drop(other),
+        }
+    }
+
+    fn depart(&mut self) -> Departure {
+        let Some(role) = self.role.take() else {
+            return Departure::Nothing;
+        };
+        let departure = role.depart(&self.app_data);
+        if let Departure::Left(Some(problem)) = &departure {
+            eprintln!("hutch-desktop: {problem}");
+        }
+        departure
     }
 }
 
-fn spawn(
-    binary: &Path,
-    app_data: &Path,
-    token: &str,
-    options: &LaunchOptions,
-) -> Result<Child, String> {
-    let mut command = Command::new(binary);
+impl Drop for DaemonService {
+    /// Not a clean quit (a panic, say): the same rules, so that a daemon another
+    /// client is using is not taken down. It can wait as long as a quit does, at
+    /// most `SHUTDOWN_REQUEST_TIMEOUT` plus `EXIT_FLOOR` (11 seconds).
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+/// Ask the daemon to stop and wait for it, with one budget for the request and the
+/// wait together (not the sum of two separate waits) and a floor so that a late
+/// answer still leaves time to exit.
+fn ask_to_stop(client: &DaemonClient, child: &mut Child) {
+    let deadline = Instant::now() + SHUTDOWN_BUDGET;
+    let _ = client.post("/v1/daemon/shutdown", None, SHUTDOWN_REQUEST_TIMEOUT);
+    wait_or_kill(child, deadline, EXIT_FLOOR);
+}
+
+fn stop(client: &DaemonClient, mut child: Child, withdrawn: Withdrawn) {
+    ask_to_stop(client, &mut child);
+    if let Some(problem) = withdrawn.finish(&mut child) {
+        eprintln!("hutch-desktop: {problem}");
+    }
+}
+
+fn failure(error: SpawnError) -> String {
+    match error {
+        SpawnError::Held(message) | SpawnError::Failed(message) => message,
+    }
+}
+
+fn command(app_data: &Path, options: &LaunchOptions) -> Command {
+    let mut command = Command::new(find_binary());
     command
         .arg("serve")
         .arg("--app-data")
         .arg(app_data)
         .arg("--port")
         .arg("0")
-        .env("HUTCH_CHANNEL_TOKEN", token)
-        .env("HUTCH_PARENT_PID", std::process::id().to_string())
-        .env("HUTCH_APP_DATA", app_data)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .env("HUTCH_APP_DATA", app_data);
     if let Some(source) = options.source.as_deref() {
         command.arg("--source").arg(source);
     }
@@ -124,49 +191,6 @@ fn spawn(
         command.env(name, value);
     }
     command
-        .spawn()
-        .map_err(|error| format!("cannot start {}: {error}", binary.display()))
-}
-
-fn listen_port(child: &mut Child) -> Result<u16, String> {
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| "the daemon service has no stdout".to_string())?;
-    let (sender, receiver) = mpsc::channel();
-    thread::spawn(move || {
-        let mut reader = BufReader::new(stdout);
-        let mut line = String::new();
-        let result = reader.read_line(&mut line).map(|_| line);
-        let _ = sender.send(result);
-    });
-    let line = match receiver.recv_timeout(Duration::from_secs(30)) {
-        Ok(Ok(line)) => line,
-        Ok(Err(error)) => {
-            return Err(format!("cannot read the daemon service handshake: {error}"));
-        }
-        Err(_) => return Err("the daemon service did not start within 30 s".to_string()),
-    };
-    let value: Value = serde_json::from_str(line.trim())
-        .map_err(|error| format!("the daemon service sent no listening line: {error}"))?;
-    if value.get("event").and_then(Value::as_str) != Some("listening") {
-        return Err(format!(
-            "the daemon service did not report listening: {}",
-            line.trim()
-        ));
-    }
-    value
-        .get("port")
-        .and_then(Value::as_u64)
-        .and_then(|port| u16::try_from(port).ok())
-        .ok_or_else(|| "the daemon service reported no port".to_string())
-}
-
-impl Drop for DaemonService {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
 }
 
 pub(crate) fn find_binary() -> PathBuf {
@@ -208,40 +232,4 @@ pub(crate) fn find_binary_named(name: &str) -> Option<PathBuf> {
     }
     let local = PathBuf::from(name);
     local.is_file().then_some(local)
-}
-
-fn local_token() -> String {
-    if let Some(token) = from_urandom() {
-        return token;
-    }
-    format!("{:016x}{:016x}", std::process::id(), now_millis())
-}
-
-#[cfg(unix)]
-fn from_urandom() -> Option<String> {
-    let mut bytes = [0u8; 32];
-    let mut file = std::fs::File::open("/dev/urandom").ok()?;
-    file.read_exact(&mut bytes).ok()?;
-    Some(hex(&bytes))
-}
-
-#[cfg(not(unix))]
-fn from_urandom() -> Option<String> {
-    None
-}
-
-fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    let mut text = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(text, "{byte:02x}");
-    }
-    text
-}
-
-fn now_millis() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_millis())
-        .unwrap_or(0)
 }

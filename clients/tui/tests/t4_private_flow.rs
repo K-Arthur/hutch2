@@ -269,3 +269,113 @@ fn closing_private_chat_leaves_nothing_and_spend_shows_cost_only() {
     close_and_check_clean(&mut app, &rx);
     write_tick_and_check_spend(&mut app, &app_data);
 }
+
+fn state_event(state: &str, pending_approval: Option<&str>) -> serde_json::Value {
+    let mut value = json!({"run_id": RUN_ID, "state": state, "terminal": false});
+    if let Some(id) = pending_approval {
+        value["pending_approval_id"] = json!(id);
+    }
+    value
+}
+
+/// What a state event costs: a full re-read of the run and a refresh of the work.
+fn refreshes(commands: &[WorkerCommand]) -> (usize, usize) {
+    let reads = commands
+        .iter()
+        .filter(|command| matches!(command, WorkerCommand::TrackPrivateRun { .. }))
+        .count();
+    let work = commands
+        .iter()
+        .filter(|command| matches!(command, WorkerCommand::RefreshWork))
+        .count();
+    (reads, work)
+}
+
+#[test]
+fn a_private_state_event_that_changes_nothing_asks_for_nothing() {
+    let (mut app, rx, _app_data) = started_private_app();
+    // The daemon sends the state when the stream opens and again when it changes;
+    // the run is already known to be running.
+    app.update(AppEvent::SseState(state_event("running", None)));
+    app.update(AppEvent::SseState(state_event("running", None)));
+    let commands = drain(&rx);
+    assert_eq!(refreshes(&commands), (0, 0), "{commands:?}");
+}
+
+#[test]
+fn a_private_state_that_changes_is_read_once_however_often_it_is_repeated() {
+    let (mut app, rx, _app_data) = started_private_app();
+    for _ in 0..3 {
+        app.update(AppEvent::SseState(state_event(
+            "waiting_approval",
+            Some("private-approval-1"),
+        )));
+    }
+    let commands = drain(&rx);
+    assert_eq!(refreshes(&commands), (1, 1), "{commands:?}");
+}
+
+#[test]
+fn a_new_approval_in_the_same_state_is_a_change() {
+    let (mut app, rx, _app_data) = started_private_app();
+    app.update(AppEvent::SseState(state_event(
+        "waiting_approval",
+        Some("a-1"),
+    )));
+    app.update(AppEvent::SseState(state_event(
+        "waiting_approval",
+        Some("a-2"),
+    )));
+    let commands = drain(&rx);
+    assert_eq!(refreshes(&commands), (2, 2), "{commands:?}");
+}
+
+fn waiting_run() -> hutch_tui::model::RunSummary {
+    let mut run = private_run_summary(RUN_ID, "waiting_approval", false, SECRET);
+    run.pending_approval_id = Some("a-1".into());
+    run
+}
+
+#[test]
+fn a_repeated_state_is_read_again_when_the_last_read_failed() {
+    let (mut app, rx, _app_data) = started_private_app();
+    app.update(AppEvent::SseState(state_event(
+        "waiting_approval",
+        Some("a-1"),
+    )));
+    assert_eq!(refreshes(&drain(&rx)), (1, 1));
+    // The read that would bring the approval into the timeline fails.
+    app.update(AppEvent::RunDetail {
+        run_id: RUN_ID.into(),
+        result: Err(Problem {
+            status: 503,
+            code: "busy".into(),
+            message: "the daemon is busy".into(),
+            retryable: true,
+        }),
+    });
+    drain(&rx);
+    // The daemon repeats the state. The run already says so, but the timeline never
+    // learned it, so it is read again and not skipped.
+    app.update(AppEvent::SseState(state_event(
+        "waiting_approval",
+        Some("a-1"),
+    )));
+    let commands = drain(&rx);
+    assert_eq!(refreshes(&commands), (1, 1), "{commands:?}");
+    // Once a read has succeeded the same event is a repeat again.
+    app.update(AppEvent::SseState(state_event(
+        "waiting_approval",
+        Some("a-1"),
+    )));
+    app.update(AppEvent::RunDetail {
+        run_id: RUN_ID.into(),
+        result: Ok(detail(waiting_run(), Vec::new())),
+    });
+    drain(&rx);
+    app.update(AppEvent::SseState(state_event(
+        "waiting_approval",
+        Some("a-1"),
+    )));
+    assert_eq!(refreshes(&drain(&rx)), (0, 0));
+}

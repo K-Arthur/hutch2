@@ -8,6 +8,7 @@ use hutch_tui::model::{
 use hutch_tui::work::approval::ApprovalView;
 use hutch_tui::work::rules::{RuleScope, StandingRule};
 pub mod fixtures;
+pub mod send;
 pub mod t3;
 pub mod t4;
 pub mod t5;

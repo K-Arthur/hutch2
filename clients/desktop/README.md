@@ -36,10 +36,17 @@ headless Linux without a Secret Service, set `HUTCH_CREDENTIAL_STORE=file` so
 the desktop and daemon share the 0600 secret file under
 `<app-data>/secrets/credentials.json`.
 
-The shell starts `hutch-daemon serve --port 0` and attaches over loopback HTTP
-with the bearer token; the spawned daemon starts the installed pinned engine
+The shell attaches over loopback HTTP, with the bearer token, to the daemon that
+is already serving the data folder (a terminal app's, say), or starts
+`hutch-daemon serve --port 0` for the folder when there is none. It uses the
+folder's shared token, `<app-data>/state/channel-token` (mode `0600`), so a
+terminal app can attach to the same daemon, and the daemon's output goes to
+`<app-data>/logs/daemon.log`. Closing the window stops a daemon the shell
+started, unless another client is using it; one it attached to, or one at
+`HUTCH_DAEMON_URL`, is never stopped by it. The daemon starts the installed pinned engine
 before it reports listening, so a complete profile reaches a running engine on
-cold launch. The desktop bundle declares `icons/icon.png` and enables the GTK
+cold launch. The desktop bundle declares the icon set in `src-tauri/icons/` (see
+[Bundles and icons](#bundles-and-icons)) and enables the GTK
 app id (`com.hutch.desktop`) so Wayland compositors associate the window with
 Hutch's desktop entry and icon. Setting `HUTCH_DAEMON_URL` attaches to an
 already running service, using `HUTCH_CHANNEL_TOKEN` or
@@ -377,6 +384,34 @@ python3 clients/desktop/tools/check_invoke_concurrency.py
 python3 clients/desktop/tools/check_render_counts.py
 python3 clients/desktop/tools/measure_shell_assets.py
 ```
+
+## Bundles and icons
+
+`src-tauri/tauri.conf.json` lists the icons the Linux, macOS and Windows bundlers
+need: `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`, `icon.ico`, plus
+`icon.png`, which the window uses. They are made from one picture,
+`src-tauri/icons/icon-source.svg` (the visor mark on the primary-colour tile).
+`icons/icon.png` comes first in the list on purpose: Tauri embeds the first `.png`
+as the window icon.
+`python3 clients/desktop/tools/check_icons.py` checks the list, its order and the
+files (sizes, RGBA, an `.ico` with a 256 image); it runs in `check.sh` and in
+`cargo test --workspace`. To remake the set after changing the picture you need an
+SVG-to-PNG tool (`rsvg-convert` here) and the Tauri CLI; neither is a project
+dependency. From `clients/desktop/src-tauri`:
+
+```bash
+work="$(mktemp -d)"
+rsvg-convert -w 1024 -h 1024 icons/icon-source.svg -o "$work/icon-source.png"
+cargo tauri icon "$work/icon-source.png" -o "$work/icons"
+cp "$work"/icons/{32x32.png,128x128.png,128x128@2x.png,icon.icns,icon.ico,icon.png} icons/
+rm -rf "$work"
+python3 ../tools/check_icons.py
+```
+
+`cargo tauri build --bundles deb` (Linux, with the Tauri CLI) makes a package and
+`cargo tauri build --debug --bundles deb` a debug one. **The bundle does not
+include `hutch-daemon`**: the installed app finds it beside its own executable,
+through `HUTCH_DAEMON_BIN` or on `PATH`, so install the daemon next to it.
 
 ## Checks
 
