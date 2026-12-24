@@ -270,6 +270,10 @@ Full provider and subscription details live in
   `install --source PATH`, run `hutch-daemon probe`, and read
   `hutch-daemon logs` (`<app-data>/logs/zeroclaw.log`). The supervisor state is
   in `<app-data>/state/supervisor.json` and `hutch-daemon status`.
+- **"another Hutch daemon is already serving this data folder".** One daemon
+  per data folder is enforced by a lock on `<app-data>/state/daemon.lock`. Attach
+  to that daemon, close it, or use another `--app-data`; the message says which.
+  See [docs/running-hutch.md](docs/running-hutch.md#one-daemon-per-data-folder).
 - **Port 8787 is busy.** Start with `--port 0` (or another port) and use the
   printed `listening` port; clients that spawn the daemon already use `--port 0`.
 - **TUI spawn or display issues.** Set `HUTCH_DAEMON_BIN`; for a remote attach
