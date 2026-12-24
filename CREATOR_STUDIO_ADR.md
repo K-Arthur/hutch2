@@ -450,33 +450,97 @@ bumping a pin.
 
 ### 9.4 Phase 1 measurements (Linux x86_64, 2026-12-24)
 
-Measured by `scripts/media_smoke.py --out .agent/results/media_smoke.json`
-(real `hutch-daemon` + real `hutch-media` + pinned `/usr/bin/ffmpeg`, synthetic
-320x180/640x360 fixtures on a shared build host; absolute latencies vary with
-host load and should be re-measured on an idle release host; correctness and
-mode selection checks are deterministic):
+Supersedes the first-pass smoke numbers (a debug build, 2 s / 320x180 clips, a
+10 ms job-state poll loop, 7 and 12 `/healthz` samples, and an idle median that
+came out *slower* than the loaded one, i.e. noise). Reproduce with
+`scripts/media_bench.py` (helpers in `scripts/media_bench_lib.py`):
 
-| Measurement | Value |
-|---|---|
-| Pinned engine | FFmpeg `n9.1`, SHA-256 `1cce51fc...0dea9`, `pin.pinned=true` |
-| Hardware candidates detected | `nvenc`, `qsv`, `vaapi` |
-| Stream-copy cut (1 s aligned trim) | `1,186.28 ms` submit→terminal (host elapsed `644 ms`) |
-| CPU transcode (1 s mid-GOP trim) | `3,471.22 ms` submit→terminal (host elapsed `1,451 ms`); copy/transcode ratio `2.93×` in the final run (earlier shared-host runs `1.05×`–`1.73×`); mode assertion is deterministic |
-| HW auto render | completed (`2,730.72 ms`), encoder `h264_nvenc`, no fallback observed in smoke; CPU fallback covered by tests |
-| 9:16 splice + burned captions + sidecars + verification | `1,942.55 ms` submit→terminal (host elapsed `1,348 ms`) |
-| Proxy 160-wide render | `3,498.51 ms` (host elapsed `1,132 ms`); `82,169` bytes vs `92,921` bytes final |
-| Silence trim preview | `1,408.39 ms`; resulting duration `1,199,854 µs` |
-| Mid-render cancellation | `13.38 ms` cancel→terminal `cancelled`; temp dir/output removed |
-| `/healthz` baseline median | `6.51 ms` (7 samples; noisy under shared-host load) |
-| `/healthz` during active 720p render median | `0.84 ms` (12 samples) |
-| Daemon shutdown | `34.82 ms`, exit 0 |
-| Media tests | 24 `hutch-media` tests + 20 daemon media integration tests (`cargo test -p hutch-media`, daemon media route/project/render/job suites) |
+```text
+CARGO_TARGET_DIR=<dir> cargo build --release -p hutch-daemon -p hutch-media
+python3 scripts/media_bench.py --daemon <dir>/release/hutch-daemon --media <dir>/release/hutch-media \
+    --baseline-daemon <old>/hutch-daemon --baseline-media <old>/hutch-media \
+    --out .agent/results/media_bench.json --runs 4 --compare-rounds 6
+```
 
-The smoke script asserts: probe metadata, pinned engine detection, splice +
-caption burn-in + 9:16 reframe + verification, proxy smaller than final,
-stream-copy mode selection vs transcode, hardware-auto completion, silence
-trim, mid-render cancel + temp cleanup, `/healthz` active median < 20 ms and
-clean daemon shutdown.
+Method: release binaries built into a separate target dir; pinned FFmpeg `n9.1`
+(`pin.pinned=true`); a 20 s 1920x1080@30 H.264+AAC fixture with 1 s GOPs; job
+completion awaited on the global SSE stream (`/v1/media/events`), never polled;
+every comparison is interleaved rounds with rotating order across daemons that
+are all alive at once. **The host (8 cores) is shared with other sessions: the
+1-minute load average rose from 4.9 to 35.9 during the run** and each round's
+load is recorded in the receipt, so absolute latencies are inflated and only the
+interleaved comparisons and ratios are meaningful. Re-measure on an idle host
+before quoting absolute numbers.
+
+**Render latency**, median of 4 interleaved runs after a warm-up, submit to
+terminal SSE event, output verification included (`media_bench.json`):
+
+| Render | Median (min-max) | Encoder / mode | FFmpeg rate |
+|---|---:|---|---|
+| 8 s cut, stream copy (keyframe aligned) | 1,084 ms (797-1,547) | `copy` / `stream_copy` | 489x |
+| 8 s cut, CPU transcode | 4,278 ms (3,848-4,850) | `libx264` / `transcode` | 62.8 fps, 2.09x |
+| 8 s cut, hardware auto | 2,694 ms (2,336-3,529) | `h264_nvenc` / `transcode` | 147.8 fps, 4.93x |
+| 9:16 reframe + burned captions, CPU | 4,153 ms (3,585-4,464) | `libx264` | 83.1 fps |
+| 9:16 reframe + burned captions, hardware auto | 3,944 ms (2,456-5,171) | `h264_nvenc` | 86.6 fps |
+| Proxy, 640 px wide, CPU | 1,247 ms (1,183-1,388) | `libx264` | 10.2x |
+
+Transcode (CPU) over stream copy: **3.95x**. CPU over hardware: **1.59x** for the
+plain cut, but only **1.05x** for the captioned 9:16 render, whose scale / crop /
+subtitle filters stay on the CPU. Hardware candidates detected: `nvenc`, `qsv`,
+`vaapi`; `auto` chose `h264_nvenc` with no fallback in these runs (the CPU
+fallback is covered by `hardware_auto_falls_back_to_verified_cpu_output`; QSV,
+VAAPI and VideoToolbox were not exercised on this host). The first render on a
+fresh app-data took 1,102 ms. Every render streamed `queued`, `probing`,
+`rendering` and `completed` with `percent`, `fps` and `eta_seconds` populated
+on real FFmpeg output. A stream copy of 8 s takes FFmpeg about 16 ms; the rest
+of its ~1.1 s is host start-up (~320 ms to `rendering`) and post-render
+verification (inferred, not separately measured; `options.verify: false` skips it).
+
+**Before / after the start-up and priority changes** (6 interleaved rounds, three
+8 s stream copies per variant per round; `before` = the binaries built before the
+inspection cache and `nice`, `after_nice0` = new code with `nice` disabled):
+
+| Variant | Submit to `rendering` (median, n=18) | Rounds 1-2 (load ~12) | `/healthz` idle p50 / p99 | `/healthz` during CPU transcode p50 / p95 / p99 |
+|---|---:|---|---|---|
+| before | 1,170 ms | 511, 522 ms | 0.95 / 4.04 ms | 2.15 / 6.95 / 10.33 ms |
+| after (nice 10) | **586 ms** | 250, 243 ms | 1.14 / 4.85 ms | 2.15 / 7.42 / 10.71 ms |
+| after, nice 0 | 384 ms | 222, 232 ms | 0.85 / 3.39 ms | 2.50 / 10.45 / 15.18 ms |
+
+(18,000 / 19,000 / 15,000 `/healthz` samples under render; fresh TCP connection
+per sample from a Python `http.client`, which adds roughly 0.4 ms of client
+overhead; measured 1.36 ms vs 0.93 ms p50 for `http.client` vs a raw socket.)
+
+- **The inspection cache halves start-up.** Submit to `rendering` fell about 2x
+  at matching load (511 / 522 ms to 250 / 243 ms in the two calmer rounds) and
+  from 1,170 to 586 ms pooled. The mechanism is exact and tested: a cold
+  inspection spawns four tools (~190-420 ms each under load) and a warm one
+  spawns none.
+- **`nice` costs a little start-up (11-28 ms in the calm rounds, more when the
+  host is busy) because the host's children yield.** That is its purpose.
+- **`/healthz` is *not* sub-millisecond during a saturating render on this
+  host.** In the calmest rounds (load 11-12) it was 0.61-0.73 ms idle and
+  1.23-1.45 ms during the transcode, p99 4.1-4.7 ms, identical across all three
+  variants. At load above 17 every variant is slower. The earlier 0.84 ms figure
+  came from a debug build at a quieter moment and should not be relied on.
+- **The `nice` benefit for `/healthz` is within noise.** `before` and
+  `after_nice0` are the same configuration yet differ by about 50% at p99, so
+  that is this host's noise floor. `nice 10` was never worse than `nice 0` at p50
+  in any round and was better in four of six, with the gap widening above load
+  17 (round 6: p50 2.4 vs 8.1 ms, p99 9.3 vs 23.4 ms), which is consistent with
+  how the scheduler works but is not proof. It stays the default because a
+  background render has no reason to compete with the daemon.
+- **Why it cannot be locked up by media work.** `/healthz` is answered on its own
+  thread per connection (`channel/server.rs`) right after the request line is
+  parsed, before authorisation and before any media-service state is touched:
+  there is no shared lock and no worker pool for SSE streams to exhaust. The only
+  coupling left is CPU scheduling.
+
+**Lifecycle against real FFmpeg** (same receipt): cancel mid-render reaches
+terminal in **80.5 ms**; daemon shutdown during a render completes in **219 ms**
+with exit 0; after cancel, after shutdown **and after `kill -9` of the daemon** no
+FFmpeg process referencing the app-data remains; scratch is removed in the first
+two cases, and the scratch left by the `kill -9` is swept by the next render
+after restart.
 
 ### 9.5 Verification gate commands (Phase 1)
 
