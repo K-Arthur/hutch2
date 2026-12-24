@@ -42,7 +42,8 @@ pub enum SearchTarget {
     Chat(String),
     Bot(String),
     Run(String),
-    File(usize),
+    /// The deliverable's id, not its position: opening Files reloads the list.
+    File(String),
     Memory(usize),
 }
 

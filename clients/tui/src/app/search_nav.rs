@@ -79,11 +79,14 @@ impl App {
             SearchTarget::Chat(chat_id) => self.open_chat(&chat_id),
             SearchTarget::Bot(bot_id) => self.open_assistants(Some(&bot_id)),
             SearchTarget::Run(run_id) => self.open_run_detail(&run_id),
-            SearchTarget::File(index) => {
-                if index < self.work.deliverables.len() {
-                    self.open_files();
-                    self.work.files_selected = index;
-                    self.open_deliverable();
+            SearchTarget::File(id) => {
+                self.open_files();
+                match self.work.deliverables.iter().position(|file| file.id == id) {
+                    Some(index) => {
+                        self.work.files_selected = index;
+                        self.open_deliverable();
+                    }
+                    None => self.set_notice("that file is no longer in Files"),
                 }
             }
             SearchTarget::Memory(index) => {

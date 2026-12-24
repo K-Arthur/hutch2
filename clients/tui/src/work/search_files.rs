@@ -7,8 +7,7 @@ use super::search::{SearchHit, SearchKind, SearchTarget};
 pub fn file_hits(needle: &str, files: &[Deliverable]) -> Vec<SearchHit> {
     files
         .iter()
-        .enumerate()
-        .filter_map(|(index, file)| {
+        .filter_map(|file| {
             let haystack = format!(
                 "{} {} {} {} {} {} {}",
                 file.name,
@@ -38,7 +37,7 @@ pub fn file_hits(needle: &str, files: &[Deliverable]) -> Vec<SearchHit> {
                     file.name.clone()
                 },
                 subtitle,
-                target: SearchTarget::File(index),
+                target: SearchTarget::File(file.id.clone()),
             })
         })
         .collect()
