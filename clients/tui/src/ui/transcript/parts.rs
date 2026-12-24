@@ -58,7 +58,16 @@ pub(super) struct PanelBlock {
     pub look: Look,
 }
 
-pub(super) fn block_line_count(app: &App, items: &[Item], index: usize, width: usize) -> usize {
+/// How many lines of a block's text cannot be seen in a viewport `viewport_h`
+/// rows tall, so how far Up and Down can scroll it. A boxed block loses two
+/// rows to its border; a railed one has none, so it scrolls two lines less.
+pub(super) fn block_scroll_range(
+    app: &App,
+    items: &[Item],
+    index: usize,
+    width: usize,
+    viewport_h: usize,
+) -> usize {
     let Some(item) = items.get(index) else {
         return 0;
     };
@@ -80,7 +89,13 @@ pub(super) fn block_line_count(app: &App, items: &[Item], index: usize, width: u
         last_tool: None,
         transcribed_cost: None,
     };
-    build_panel(app, &view, item, index, width).content.len()
+    let panel = build_panel(app, &view, item, index, width);
+    let border = if panel.look.is_railed() { 0 } else { 2 };
+    let rows = viewport_h.saturating_sub(border);
+    if rows == 0 {
+        return 0;
+    }
+    panel.content.len().saturating_sub(rows)
 }
 
 pub(super) fn build_panel(

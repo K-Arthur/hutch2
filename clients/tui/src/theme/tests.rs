@@ -17,28 +17,6 @@ fn every_theme_passes_the_measured_contrast_bar() {
 }
 
 #[test]
-fn a_focused_rail_is_visible_against_the_selection_fill_in_every_theme() {
-    for theme in &themes() {
-        let role = theme.focus_rail_role();
-        assert!(
-            theme.contrast_ratio(role, Role::Selection) >= 3.0,
-            "{}: {role:?} on Selection is {:.2}",
-            theme.name,
-            theme.contrast_ratio(role, Role::Selection)
-        );
-    }
-    let nord = themes()
-        .into_iter()
-        .find(|t| t.name == "Nord")
-        .expect("Nord");
-    assert_eq!(
-        nord.focus_rail_role(),
-        Role::Primary,
-        "Nord's Focus is too weak"
-    );
-}
-
-#[test]
 fn theme_names_and_corrected_values_match_the_contract() {
     let names: Vec<&str> = themes().iter().map(|theme| theme.name).collect();
     assert_eq!(

@@ -89,11 +89,7 @@ fn draw_panel_block(
         ),
         Look::BotCard => {
             let rows = max_height.min(panel.height);
-            let fg = if focused {
-                app.theme().focus_rail_role()
-            } else {
-                Role::Tertiary
-            };
+            let fg = if focused { Role::Focus } else { Role::Tertiary };
             buffer.fill_rect(x, y, 2, rows, ' ', Style::new().bg(Role::Panel));
             draw_rail(buffer, app, panel.look, (x, y), rows, fg, Role::Panel);
             draw_boxed(
@@ -170,13 +166,16 @@ fn draw_railed(
         return;
     }
     let fill = if focused { Role::Selection } else { panel.bg };
-    let rail = match (focused, panel.look) {
-        (true, _) => app.theme().focus_rail_role(),
-        (false, Look::YourMessage) => Role::Primary,
-        (false, _) => Role::Tertiary,
+    // A focused rail is the Focus colour on a Panel cell, not on the Selection
+    // fill: Focus on Panel is on the contrast bar for every theme, while Focus
+    // on Selection is 2.74 : 1 in Nord.
+    let (rail, rail_bg) = match (focused, panel.look) {
+        (true, _) => (Role::Focus, Role::Panel),
+        (false, Look::YourMessage) => (Role::Primary, fill),
+        (false, _) => (Role::Tertiary, fill),
     };
     buffer.fill_rect(x, y, width, rows, ' ', Style::new().bg(fill));
-    draw_rail(buffer, app, panel.look, (x, y), rows, rail, fill);
+    draw_rail(buffer, app, panel.look, (x, y), rows, rail, rail_bg);
     let scroll = inner_scroll.min(panel.content.len().saturating_sub(rows));
     let text_width = width.saturating_sub(3);
     for (offset, line) in panel.content[scroll..].iter().take(rows).enumerate() {
@@ -244,13 +243,13 @@ fn draw_group_block(
     } else {
         Role::Panel
     };
-    let rail = if focused {
-        app.theme().focus_rail_role()
+    let (rail, rail_bg) = if focused {
+        (Role::Focus, Role::Panel)
     } else {
-        Role::Tertiary
+        (Role::Tertiary, bg)
     };
     buffer.fill_rect(x, y, width, 1, ' ', Style::new().bg(bg));
-    draw_rail(buffer, app, Look::BotCard, (x, y), 1, rail, bg);
+    draw_rail(buffer, app, Look::BotCard, (x, y), 1, rail, rail_bg);
     let styled = restyle_header(header, bg, focused);
     // Same width the line was built for, so it keeps its words; the rail and
     // its space take the place of the old one-cell margin on each side.

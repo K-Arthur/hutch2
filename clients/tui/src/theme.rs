@@ -93,18 +93,6 @@ impl Theme {
         }
     }
 
-    /// The role a focused rail is drawn in. Focus is the natural choice, but it
-    /// measures only 2.74 : 1 against the Selection fill in Nord, under the
-    /// 3 : 1 a boundary needs. Primary on Selection is on the bar for every
-    /// theme, so it is the fallback.
-    pub fn focus_rail_role(&self) -> Role {
-        if self.contrast_ratio(Role::Focus, Role::Selection) >= 3.0 {
-            Role::Focus
-        } else {
-            Role::Primary
-        }
-    }
-
     pub fn passes_contrast_bar(&self) -> bool {
         let bar = [
             (Role::Text, Role::Ground, 4.5),

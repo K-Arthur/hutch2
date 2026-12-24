@@ -9,6 +9,7 @@ use hutch_tui::cell::CellBuffer;
 use hutch_tui::theme::Role;
 use hutch_tui::ui;
 use serde_json::json;
+use support::t3::press;
 use support::t4::chunk_record;
 use support::*;
 
@@ -202,7 +203,7 @@ fn compact_density_keeps_the_rails_on_single_lines() {
     let mut app = chat(true, false);
     app.set_viewport(80, 24);
     let frame = Frame::of(&app, 80, 24);
-    let you = frame.row_with("You");
+    let you = frame.row_with("You  12:00");
     assert!(
         frame.lines[you].contains(PROMPT),
         "{}",
@@ -218,7 +219,7 @@ fn compact_density_keeps_the_rails_on_single_lines() {
 }
 
 #[test]
-fn a_focused_message_shows_it_with_the_focus_rail_and_selection_fill() {
+fn a_focused_message_shows_it_with_a_focus_rail_over_the_selection_fill() {
     let mut app = chat(true, false);
     let unfocused = Frame::of(&app, 120, 40);
     let rail = unfocused.col_of(unfocused.row_with("You  12:00"), '┃');
@@ -227,15 +228,51 @@ fn a_focused_message_shows_it_with_the_focus_rail_and_selection_fill() {
     let frame = Frame::of(&app, 120, 40);
     let header = frame.row_with("You  12:00");
     assert_eq!(frame.ch(rail, header), '┃', "still your rail when focused");
-    assert_eq!(frame.style(rail, header).fg, app.theme().focus_rail_role());
+    assert_eq!(frame.style(rail, header).fg, Role::Focus);
     assert_eq!(
-        app.theme().focus_rail_role(),
-        Role::Focus,
-        "the default theme keeps Focus"
+        frame.style(rail, header).bg,
+        Role::Panel,
+        "Focus on Panel clears 3 : 1 in every theme; Focus on Selection does not in Nord"
     );
-    assert_eq!(frame.style(rail, header).bg, Role::Selection);
     assert_eq!(frame.style(rail + 20, header).bg, Role::Selection);
     // The bot's reply is not focused, so it keeps its thin grey rail.
     let reply = frame.row_with("Hutch  bot");
     assert_eq!(frame.style(rail, reply).fg, Role::Tertiary);
+}
+
+/// A railed block has no border, so it needs two rows fewer of scrolling than
+/// a boxed one. Down on a focused message must either scroll it or move on to
+/// the next block, never do nothing, whatever its length.
+#[test]
+fn down_on_a_focused_message_always_does_something_at_any_length() {
+    use crossterm::event::KeyCode;
+    for lines in 1..=45 {
+        let mut app = base_app();
+        let prompt = (1..=lines)
+            .map(|n| format!("line {n}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let events = vec![chunk_record(3, REPLY)];
+        let run = run_summary("run-1", "completed", true, &prompt);
+        set_chat_run(&mut app, detail(run, events), Vec::new());
+        app.screen = Screen::Chat;
+        app.focus = hutch_tui::app::Focus::Stream;
+        app.stream_focus = Some(0);
+        let message_rows = |app: &App| -> String {
+            // Only the message's own text rows: the status line shows the
+            // scroll position and changes even when nothing on screen moves.
+            text(&ui::render(app, 120, 40))
+                .lines()
+                .filter(|row| row.contains("line "))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let before = message_rows(&app);
+        press(&mut app, KeyCode::Down);
+        let after = message_rows(&app);
+        assert!(
+            app.stream_focus != Some(0) || before != after,
+            "Down did nothing with a {lines}-line message"
+        );
+    }
 }

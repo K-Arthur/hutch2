@@ -16,11 +16,11 @@ pub(super) fn user_lines(
     max_body_lines: Option<usize>,
 ) -> Vec<Line> {
     if compact {
-        let mut line = compact_message_line(app, "You", None, time, text, Role::Text, inner_width);
+        let mut line = compact_message_line("You", None, time, text, inner_width);
         line.insert(0, prompt_span(app));
         return vec![line];
     }
-    let mut lines = header_line(app, "You", None, time, Role::Text);
+    let mut lines = vec![name_line("You", None, time)];
     if let Some(first) = lines.first_mut() {
         first.insert(0, prompt_span(app));
     }
@@ -70,12 +70,10 @@ pub(super) fn assistant_block(
     };
     if compact {
         let mut line = compact_message_line(
-            app,
             &app.bot_name(),
             Some((&glyph, role)),
             time,
             text,
-            Role::Text,
             inner_width,
         );
         if !terminal && crate::work::motion::cursor_visible(app.motion_active(), app.motion_time_ms)
@@ -136,15 +134,8 @@ fn assistant_header(
     header
 }
 
-fn compact_message_line(
-    app: &App,
-    name: &str,
-    glyph: Option<(&str, Role)>,
-    time: Option<&str>,
-    text: &str,
-    _name_color: Role,
-    inner_width: usize,
-) -> Line {
+/// The glyph, name and time that head a message, in compact or full density.
+fn name_line(name: &str, glyph: Option<(&str, Role)>, time: Option<&str>) -> Line {
     let mut line = Line::new();
     if let Some((glyph, role)) = glyph {
         push_span(&mut line, format!("{glyph} "), Style::new().fg(role).bold());
@@ -157,34 +148,21 @@ fn compact_message_line(
             Style::new().fg(Role::Tertiary),
         );
     }
+    line
+}
+
+fn compact_message_line(
+    name: &str,
+    glyph: Option<(&str, Role)>,
+    time: Option<&str>,
+    text: &str,
+    inner_width: usize,
+) -> Line {
+    let mut line = name_line(name, glyph, time);
     let flat = flatten_preview(text, inner_width.saturating_add(32));
     if !flat.is_empty() {
         push_span(&mut line, "  ", Style::new());
         push_span(&mut line, flat, Style::new().fg(Role::Text));
     }
-    let _ = app;
     line
-}
-
-fn header_line(
-    app: &App,
-    name: &str,
-    glyph: Option<(&str, Role)>,
-    time: Option<&str>,
-    _name_color: Role,
-) -> Vec<Line> {
-    let mut line = Line::new();
-    if let Some((glyph, role)) = glyph {
-        push_span(&mut line, format!("{glyph} "), Style::new().fg(role).bold());
-    }
-    push_span(&mut line, name, Style::new().fg(Role::Text).bold());
-    if let Some(time) = time {
-        push_span(
-            &mut line,
-            format!("  {time}"),
-            Style::new().fg(Role::Tertiary),
-        );
-    }
-    let _ = app;
-    vec![line]
 }

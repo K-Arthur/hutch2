@@ -188,8 +188,9 @@ messages from the bot's work").
 Compact lines carry the same rails, so at 80x24 a message is `┃ › You  12:00  text`
 and a reply is `│ ✓ Hutch  text`. A folded run of tool calls sits behind the thin
 rail as well, so tool work and the reply read as one run of agent work. A
-focused block draws its rail in the Focus colour on the Selection fill; in a
-theme where Focus is under 3 : 1 against that fill (Nord) it uses Primary.
+focused block draws its rail in the Focus colour on a Panel cell beside the
+Selection fill. Focus on Selection is only 2.74 : 1 in Nord, but Focus on Panel
+is on the contrast bar for every theme.
 
 Both rails use theme roles, so every theme follows. Your rail measures at least
 3.06 : 1 on the Raised fill (lowest: Solarized Dark) and the thin rail at least
