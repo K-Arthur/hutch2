@@ -5,6 +5,12 @@ use crate::events::WorkerCommand;
 use crate::work::feed::FeedEditorDraft;
 use crate::work::state::FeedEditorField;
 
+/// Shown in the editor's status line instead of acting, until the same key is
+/// pressed again. Any other key withdraws it.
+const DISCARD_PROMPT: &str = "You have unsaved edits · Esc again to discard them · ctrl+s saves";
+const RESTORE_PROMPT: &str =
+    "Restoring will replace your unsaved edits · press r again to restore, or ctrl+s to save first";
+
 pub(super) fn next_feed_editor_field(field: FeedEditorField, forward: bool) -> FeedEditorField {
     match (field, forward) {
         (FeedEditorField::Content, true) => FeedEditorField::Label,
@@ -45,9 +51,20 @@ impl App {
         mut draft: FeedEditorDraft,
         mut field: FeedEditorField,
         mut version_selected: usize,
-        _previous_error: Option<String>,
+        previous_error: Option<String>,
     ) -> Option<Overlay> {
+        let dirty = self.feed_editor_dirty(&draft);
         if key.code == KeyCode::Esc {
+            if dirty && previous_error.as_deref() != Some(DISCARD_PROMPT) {
+                return Some(Overlay::FeedEditor {
+                    content: draft.content,
+                    label: draft.label,
+                    cursor: draft.cursor,
+                    field,
+                    version_selected,
+                    error: Some(DISCARD_PROMPT.to_string()),
+                });
+            }
             self.overlay = Overlay::None;
             self.set_notice("feed editor closed; nothing was saved");
             return None;
@@ -66,12 +83,14 @@ impl App {
             });
         }
         let mut error = None;
+        let ask_before_restoring = dirty && previous_error.as_deref() != Some(RESTORE_PROMPT);
         if self.feed_editor_field_key(
             key,
             &mut draft,
             &mut field,
             &mut version_selected,
             &mut error,
+            ask_before_restoring,
         ) {
             return None;
         }
@@ -93,6 +112,7 @@ impl App {
         field: &mut FeedEditorField,
         version_selected: &mut usize,
         error: &mut Option<String>,
+        ask_before_restoring: bool,
     ) -> bool {
         match key.code {
             KeyCode::Tab => *field = next_feed_editor_field(*field, true),
@@ -108,7 +128,12 @@ impl App {
                     }
                 }
                 FeedEditorField::Versions => {
-                    return self.edit_feed_versions(key, version_selected, error);
+                    return self.edit_feed_versions(
+                        key,
+                        version_selected,
+                        error,
+                        ask_before_restoring,
+                    );
                 }
             },
         }
@@ -155,6 +180,7 @@ impl App {
         key: KeyEvent,
         selected: &mut usize,
         error: &mut Option<String>,
+        ask_before_restoring: bool,
     ) -> bool {
         let versions = self
             .work
@@ -168,6 +194,10 @@ impl App {
             }
             KeyCode::Char('k') | KeyCode::Up => *selected = selected.saturating_sub(1),
             KeyCode::Char('r' | 'R') | KeyCode::Enter => {
+                if ask_before_restoring {
+                    *error = Some(RESTORE_PROMPT.to_string());
+                    return false;
+                }
                 let Some(view) = self.work.feed_instructions.as_ref() else {
                     *error = Some("feed instructions are not loaded".to_string());
                     return false;
@@ -188,6 +218,17 @@ impl App {
             _ => {}
         }
         false
+    }
+
+    /// True when the text differs from what the daemon last saved. A version
+    /// label on its own is not work worth guarding.
+    fn feed_editor_dirty(&self, draft: &FeedEditorDraft) -> bool {
+        let saved = self
+            .work
+            .feed_instructions
+            .as_ref()
+            .map_or("", |view| view.content.as_str());
+        draft.content != saved
     }
 
     fn save_feed_editor(&mut self, draft: &FeedEditorDraft) {

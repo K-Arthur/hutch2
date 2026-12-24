@@ -93,9 +93,12 @@ fn draw_content(
         return;
     }
     let lines: Vec<&str> = content.split('\n').collect();
-    let (cursor_line, _) = line_column(content, cursor);
+    let (cursor_line, cursor_col) = line_column(content, cursor);
     let gutter_w = lines.len().max(1).to_string().len().max(2);
-    let text_w = width.saturating_sub(gutter_w + 2);
+    // Line number, one space, then the two-cell prompt: gutter + 3 columns.
+    let text_w = width.saturating_sub(gutter_w + 3);
+    // Every line scrolls together so the cursor column is always on screen.
+    let scroll = (cursor_col + 1).saturating_sub(text_w);
     let start = cursor_line
         .saturating_sub(height / 2)
         .min(lines.len().saturating_sub(height));
@@ -106,19 +109,31 @@ fn draw_content(
     };
     for (offset, text) in lines.iter().skip(start).take(height).enumerate() {
         let index = start + offset;
+        let current = index == cursor_line && focused;
         let line = content_line(
             index + 1,
             text,
             gutter_w,
             text_w,
-            index == cursor_line && focused,
+            scroll,
+            current.then_some(cursor_col),
         );
         buffer.fill_rect(x, y + offset, width, 1, ' ', Style::new().bg(bg));
         draw_line(buffer, x, y + offset, &fit_line(&line, width), width);
     }
 }
 
-fn content_line(line_no: usize, text: &str, gutter_w: usize, text_w: usize, focused: bool) -> Line {
+/// One editor row. `caret` is the cursor column on the current line, which is
+/// drawn as a filled cell; `scroll` is how many columns the view is shifted.
+fn content_line(
+    line_no: usize,
+    text: &str,
+    gutter_w: usize,
+    text_w: usize,
+    scroll: usize,
+    caret: Option<usize>,
+) -> Line {
+    let focused = caret.is_some();
     let bg = if focused {
         Role::Selection
     } else {
@@ -136,8 +151,31 @@ fn content_line(line_no: usize, text: &str, gutter_w: usize, text_w: usize, focu
         if focused { "› " } else { "  " }.to_string(),
         Style::new().fg(Role::Primary).bg(bg).bold(),
     );
-    let shown: String = text.chars().take(text_w).collect();
-    push_span(&mut line, shown, Style::new().fg(Role::Text).bg(bg));
+    let text_style = Style::new().fg(Role::Text).bg(bg);
+    let visible: Vec<char> = text.chars().skip(scroll).take(text_w).collect();
+    let Some(column) = caret else {
+        push_span(&mut line, visible.iter().collect::<String>(), text_style);
+        return line;
+    };
+    let at = column.saturating_sub(scroll).min(visible.len());
+    push_span(
+        &mut line,
+        visible[..at].iter().collect::<String>(),
+        text_style,
+    );
+    let under = visible.get(at).copied().unwrap_or(' ');
+    push_span(
+        &mut line,
+        under.to_string(),
+        Style::new().fg(Role::Ground).bg(Role::Primary).bold(),
+    );
+    if at < visible.len() {
+        push_span(
+            &mut line,
+            visible[at + 1..].iter().collect::<String>(),
+            text_style,
+        );
+    }
     line
 }
 
