@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "updated": "2026-12-24",
+  "models": [
+    {
+      "id": "asr-streaming-zipformer-en-2023-06-26",
+      "kind": "asr",
+      "engine": "sherpa-onnx",
+      "revision": "2023-06-26",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2",
+      "sha256": "639e25b578e9e997131402199419c13a941f8e4e198e2da1ce57dbf5cf401282",
+      "bytes": 310414022,
+      "license": "Apache-2.0",
+      "archive": "tar.bz2",
+      "source": "https://github.com/k2-fsa/sherpa-onnx"
+    },
+    {
+      "id": "tts-kokoro-int8-multi-lang-v1_1",
+      "kind": "tts",
+      "engine": "sherpa-onnx",
+      "revision": "v1_1",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2",
+      "sha256": "259c9c8bc906d6078e4e0570421885dabb68b539c2f970fcbb890a58eeaf3e9c",
+      "bytes": 147052523,
+      "license": "Apache-2.0",
+      "archive": "tar.bz2",
+      "source": "https://github.com/k2-fsa/sherpa-onnx"
+    }
+  ]
+}
