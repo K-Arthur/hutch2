@@ -7,17 +7,19 @@ function rosterRow(bot, activeId) {
   const current = bot.id === activeId ? ' aria-current="page"' : "";
   const state = presenceFor(bot.id).state || "unavailable";
   const mainBadge = isDefault ? '<hutch-badge tone="neutral">Main</hutch-badge>' : "";
+  const pausedBadge = bot.paused ? '<hutch-badge tone="warning">Paused</hutch-badge>' : "";
+  const spoken = `${bot.name}${bot.paused ? ", paused" : ""}, ${presenceLabel(bot.id)}`;
   return `<a class="assistant-row" href="#/assistants/${esc(bot.id)}"${current} data-presence-bot="${esc(
     bot.id,
   )}" data-presence-surface="roster" data-presence-aria="assistant" data-presence-name="${esc(
     bot.name,
-  )}" data-presence="${esc(state)}" aria-label="${esc(`${bot.name}, ${presenceLabel(bot.id)}`)}">
+  )}" data-presence="${esc(state)}" aria-label="${esc(spoken)}">
     ${presenceAvatar(bot.id, bot.resident || bot.face || "capsule", "md", true, bot.name)}
     <span class="assistant-row-main">
       <span class="assistant-row-name">${esc(bot.name)}</span>
       <span class="assistant-row-role">${esc(bot.description || "Assistant")}</span>
     </span>
-    ${mainBadge}${presenceBadge(bot.id)}
+    ${mainBadge}${pausedBadge}${presenceBadge(bot.id)}
   </a>`;
 }
 

@@ -1,5 +1,6 @@
-//! A one-shot fake daemon: answers each request with the next canned reply and
-//! returns what it was asked, so tests can check the exact request sent.
+//! A one-shot fake daemon for tests: answers each request with the next canned
+//! reply and returns what it was asked, so a test can check the exact request.
+//! Declared once in `main.rs` under `cfg(test)`; tests use it as `crate::daemon_mock`.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -80,7 +81,7 @@ pub fn empty() -> String {
 }
 
 pub fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hutch-feed-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hutch-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("scratch dir");
     dir

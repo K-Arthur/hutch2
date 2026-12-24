@@ -18,6 +18,7 @@ pub struct Harness {
     binary: PathBuf,
     pin: Pin,
     channel: Option<Channel>,
+    keys: std::sync::atomic::AtomicUsize,
     pub port: u16,
 }
 
@@ -35,6 +36,7 @@ impl Harness {
             binary,
             pin,
             channel: Some(channel),
+            keys: std::sync::atomic::AtomicUsize::new(0),
             port,
         }
     }
@@ -98,6 +100,23 @@ impl Harness {
 
     pub fn post(&self, path: &str, key: Option<&str>, body: &str) -> (u16, String) {
         call(self.port, "POST", path, key, body)
+    }
+
+    /// Pauses or resumes an assistant through the public route.
+    pub fn set_paused(&self, bot_id: &str, paused: bool) {
+        let key = format!("pause-{bot_id}-{paused}-{}", self.next_key());
+        let (status, body) = call(
+            self.port,
+            "PATCH",
+            &format!("/v1/bots/{bot_id}"),
+            Some(&key),
+            &format!(r#"{{"paused":{paused}}}"#),
+        );
+        assert_eq!(status, 200, "pause {bot_id}: {body}");
+    }
+
+    fn next_key(&self) -> usize {
+        self.keys.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
     }
 
     pub fn email(&self, sender: &str, subject: &str, message_id: &str, now: &str) -> Json {

@@ -25,7 +25,7 @@ pub fn get_assistant_view(
     let meta_map: BTreeMap<String, BotMeta> = load_all_meta(app_data);
     let meta = meta_map.get(bot_id).cloned().unwrap_or_default();
     let prefs = crate::preferences::load_preferences(app_data).unwrap_or_default();
-    let summary = summary_json(&bot, &meta_map);
+    let summary = summary_json(&bot);
     let rules = standing_rules_for(client, bot_id);
     let memory = memory_summary(crate::real_memory::bot_memory_preview(app_data, &bot));
     let fallback = prefs
@@ -50,7 +50,8 @@ pub fn get_assistant_view(
         "tools": assistant["tools"],
         "workspace": assistant["workspace"],
         "schedule": assistant["schedule"],
-        "paused": meta.paused,
+        "paused": assistant["paused"],
+        "paused_since": assistant["paused_since"],
         "daily_cap_usd": meta.daily_cap_usd,
         "per_run_cap_usd": meta.per_run_cap_usd,
         "memory": assistant["memory"],
@@ -100,7 +101,8 @@ fn assistant_json(
         "capabilities": tools,
         "workspace": bot.get("workspace").cloned().unwrap_or(Value::Null),
         "schedule": bot.get("schedule").cloned().unwrap_or_else(|| json!({ "kind": "manual" })),
-        "paused": meta.paused,
+        "paused": summary.get("paused").cloned().unwrap_or(json!(false)),
+        "paused_since": bot.get("paused_since").cloned().unwrap_or(Value::Null),
         "daily_cap_usd": meta.daily_cap_usd,
         "per_run_cap_usd": meta.per_run_cap_usd,
         "memory": memory,

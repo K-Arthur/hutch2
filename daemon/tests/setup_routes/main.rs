@@ -3,6 +3,7 @@ mod support;
 
 mod auth;
 mod bot;
+mod bot_pause;
 mod feed;
 mod harness;
 mod local;

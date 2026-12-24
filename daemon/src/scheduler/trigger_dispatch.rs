@@ -7,6 +7,7 @@ use crate::json::Json;
 use crate::store::Store;
 use crate::watchers::WatchWake;
 
+use super::pause_gate;
 use super::records::{self, SCHEDULER_SESSION, SCHEDULER_SOURCE};
 use super::run_bridge;
 
@@ -136,6 +137,9 @@ fn dispatch_fired(
     records: &mut Vec<Json>,
     fired: Fired<'_>,
 ) -> Result<Json, String> {
+    if let Some(reason) = pause_gate::skip_reason(&state.app_data, &fired.bot.id) {
+        return record_skip(store, records, &fired, reason, Json::Null, Json::Null);
+    }
     if let Some(run) = run_bridge::busy_run(store, &fired.bot.id)? {
         return record_skip(
             store,

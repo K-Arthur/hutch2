@@ -103,6 +103,9 @@ fn copy_optional_fields(source: &Map<String, Value>, body: &mut Map<String, Valu
     if let Some(value) = source.get("capabilities") {
         body.insert("tools".to_string(), value.clone());
     }
+    if let Some(paused) = source.get("paused").and_then(Value::as_bool) {
+        body.insert("paused".to_string(), json!(paused));
+    }
 }
 
 fn copy_text(source: &Map<String, Value>, target: &mut Map<String, Value>, from: &str, to: &str) {
@@ -193,21 +196,42 @@ mod tests {
     }
 
     #[test]
-    fn patch_strips_meta_and_maps_description() {
+    fn patch_maps_description_and_drops_a_null_model() {
         let dir = std::env::temp_dir().join(format!("hutch-botpatch-{}", std::process::id()));
         let body = to_daemon_body(
             &json!({
                 "name": "Mail",
                 "description": "Reads email",
-                "paused": true,
+                "daily_cap_usd": 2.0,
                 "model": null
             }),
             &dir,
             false,
         );
         assert_eq!(body["job_description"], "Reads email");
-        assert!(body.get("paused").is_none());
+        assert!(body.get("daily_cap_usd").is_none());
         assert!(body.get("model").is_none());
         assert!(body.get("id").is_none());
+    }
+
+    #[test]
+    fn patch_forwards_a_boolean_paused_and_nothing_else_for_it() {
+        let dir = std::env::temp_dir().join(format!("hutch-botpause-{}", std::process::id()));
+        let body = to_daemon_body(&json!({"paused": true}), &dir, false);
+        assert_eq!(body, json!({"paused": true}));
+        let body = to_daemon_body(&json!({"paused": false, "name": "Mail"}), &dir, false);
+        assert_eq!(body["paused"], false);
+        let body = to_daemon_body(&json!({"paused": "yes"}), &dir, false);
+        assert!(
+            body.get("paused").is_none(),
+            "a non-boolean is never forwarded"
+        );
+    }
+
+    #[test]
+    fn create_never_sends_paused() {
+        let dir = std::env::temp_dir().join(format!("hutch-botcreate-{}", std::process::id()));
+        let body = to_daemon_body(&json!({"name": "Mail", "paused": true}), &dir, true);
+        assert!(body.get("paused").is_none());
     }
 }

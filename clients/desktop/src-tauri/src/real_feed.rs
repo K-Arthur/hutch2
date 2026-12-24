@@ -15,8 +15,7 @@ mod instructions;
 pub use instructions::{get_instructions, restore_version, save_instructions};
 
 #[cfg(test)]
-#[path = "real_feed_mock.rs"]
-mod mock;
+use crate::daemon_mock as mock;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]

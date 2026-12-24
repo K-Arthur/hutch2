@@ -14,7 +14,6 @@ const TIMEOUT: Duration = Duration::from_secs(3);
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BotMeta {
-    pub paused: bool,
     pub daily_cap_usd: Option<f64>,
     pub per_run_cap_usd: Option<f64>,
 }
@@ -153,15 +152,17 @@ pub fn is_routine_bot(bot: &Value) -> bool {
 }
 
 pub fn list_assistant_summaries(client: Option<&DaemonClient>, app_data: &Path) -> Vec<Value> {
-    let meta = load_all_meta(app_data);
     raw_bots(client, app_data)
         .into_iter()
         .filter(|bot| !is_routine_bot(bot))
-        .map(|bot| summary_json(&bot, &meta))
+        .map(|bot| summary_json(&bot))
         .collect()
 }
 
-pub fn summary_json(bot: &Value, meta_map: &BTreeMap<String, BotMeta>) -> Value {
+/// Roster entry for an assistant. Whether it is paused is the daemon's answer
+/// (`paused` on its view); a daemon that predates pause sends nothing, and an
+/// assistant that cannot be paused is running.
+pub fn summary_json(bot: &Value) -> Value {
     let id = bot.get("id").and_then(Value::as_str).unwrap_or("default");
     let name = bot.get("name").and_then(Value::as_str).unwrap_or(id);
     let face = bot.get("face").and_then(Value::as_str).unwrap_or("capsule");
@@ -169,7 +170,7 @@ pub fn summary_json(bot: &Value, meta_map: &BTreeMap<String, BotMeta>) -> Value 
         .get("job_description")
         .and_then(Value::as_str)
         .unwrap_or("");
-    let paused = meta_map.get(id).is_some_and(|meta| meta.paused);
+    let paused = bot.get("paused").and_then(Value::as_bool).unwrap_or(false);
     let (state, status) = if paused {
         ("asleep", "Paused")
     } else {
@@ -224,6 +225,12 @@ pub fn update_bot(
         .join(format!("{bot_id}.json"))
         .exists();
     if bot_id == "default" && !exists_on_disk {
+        if payload.get("paused").is_some() {
+            return Err(
+                "The main assistant has no schedule or triggers yet, so there is nothing to pause."
+                    .to_string(),
+            );
+        }
         return create_default_from_patch(client, app_data, &daemon_patch);
     }
     let view = client.request(
@@ -281,10 +288,6 @@ fn apply_meta_patch(app_data: &Path, bot_id: &str, payload: &Value) -> Result<()
         .cloned()
         .unwrap_or_default();
     let mut changed = false;
-    if let Some(paused) = payload.get("paused").and_then(Value::as_bool) {
-        meta.paused = paused;
-        changed = true;
-    }
     if let Some(value) = payload.get("daily_cap_usd") {
         meta.daily_cap_usd = value.as_f64();
         changed = true;
@@ -298,6 +301,12 @@ fn apply_meta_patch(app_data: &Path, bot_id: &str, payload: &Value) -> Result<()
     }
     Ok(())
 }
+
+#[cfg(test)]
+use crate::daemon_mock as mock;
+#[cfg(test)]
+#[path = "real_bots_pause_tests.rs"]
+mod pause_tests;
 
 #[cfg(test)]
 mod tests {

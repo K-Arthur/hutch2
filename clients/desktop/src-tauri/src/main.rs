@@ -11,6 +11,8 @@ mod commands_run;
 mod commands_settings;
 mod commands_spend;
 mod commands_work;
+#[cfg(test)]
+mod daemon_mock;
 mod daemon_service;
 mod deliverables;
 mod files_view;
