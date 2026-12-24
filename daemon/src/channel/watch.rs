@@ -9,6 +9,12 @@
 //! cannot tell (a process list it may not read, a parent in another PID
 //! namespace, a command that will not start) leaves the daemon running: ending
 //! someone's engine on a guess is worse than leaving one orphan.
+//!
+//! `HUTCH_PARENT_PID` must name the process that spawned the daemon, as seen in
+//! the daemon's own PID namespace. Both clients set it that way. A launcher that
+//! starts the daemon in another namespace (a container, a sandbox wrapper) and
+//! still sets it to an outside pid is outside what the check can tell apart, and
+//! should leave the variable unset.
 
 use std::thread;
 use std::time::Duration;
@@ -307,7 +313,17 @@ mod tests {
             }
             assert_eq!(parent_state(pid), Parent::Gone, "a zombie parent");
             child.wait().expect("reap");
-            assert_eq!(parent_state(pid), Parent::Gone, "a reaped process");
+            // Not parent_state: with a parent pid of 0 (a test runner that is a
+            // namespace's init) a missing entry is rightly "cannot tell".
+            assert_eq!(
+                linux_state(
+                    pid,
+                    std::fs::read_to_string(format!("/proc/{pid}/stat")),
+                    Some(1)
+                ),
+                Parent::Gone,
+                "a reaped process"
+            );
         }
     }
 }
