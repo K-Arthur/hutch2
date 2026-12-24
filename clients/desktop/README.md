@@ -7,6 +7,11 @@ and the live daemon status indicator.
 
 ## Run the shell
 
+For a step-by-step run of the desktop app on its own, attached to a daemon you
+started, or alongside the terminal app on one daemon, see
+[docs/running-hutch.md](../../docs/running-hutch.md). The notes below are the
+reference.
+
 Prerequisites: Rust 1.96 (pinned by `rust-toolchain.toml`), a display for the
 Tauri webview, `curl`, `openssl`, a pinned ZeroClaw engine, and on Linux
 `secret-tool` plus an unlocked Secret Service (or `HUTCH_CREDENTIAL_STORE=file`).

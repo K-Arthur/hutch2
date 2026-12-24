@@ -9,6 +9,11 @@ any client UI (`clients/`).
 
 ## Build, run and configuration
 
+To run a daemon together with the terminal and desktop apps, see
+[docs/running-hutch.md](../docs/running-hutch.md). Run one daemon per data
+folder: nothing stops a second `serve` on the same `--app-data`, and the two
+would share one transcript with no coordination between writers.
+
 Prerequisites: Rust 1.96 (pinned by `rust-toolchain.toml`), `curl`, `openssl`,
 a pinned ZeroClaw 0.9.0 binary for agent runs, and on Linux `secret-tool` plus
 a running unlocked Secret Service (or `HUTCH_CREDENTIAL_STORE=file`). Build,

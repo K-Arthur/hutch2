@@ -12,6 +12,9 @@ edit them here. Dated performance baselines live in
 
 ## Runbooks and setup
 
+- [running-hutch.md](running-hutch.md) — **start here to run Hutch**: terminal app,
+  desktop app, or both on one daemon, step by step, with stopping, data
+  locations and a troubleshooting table.
 - [README.md](../README.md) — prerequisites, pinned engine install, daemon/TUI/GUI
   run commands, credential setup, ports, environment variables and troubleshooting.
 - [daemon/README.md](../daemon/README.md) — daemon build/run/config and the C1

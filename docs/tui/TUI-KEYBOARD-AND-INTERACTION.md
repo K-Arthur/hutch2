@@ -177,11 +177,22 @@ The private frame is always labelled "Private, not saved". If a cloud model is i
 | Key | Action |
 |---|---|
 | j / k or arrows | Move between Start, Stop, Restart and Refresh |
-| enter | Run the selected action; unavailable actions stay visibly disabled |
+| enter | Run the selected action; unavailable actions stay visibly disabled and say why |
 | r | Re-read `/v1/daemon/status` and the log path |
 | esc | Close the overlay |
 
-The diagnostics block below the actions shows the daemon state, word, detail, pid, restart count, log path and any recorded failure with its log tail. Start and Stop use `/v1/daemon/start` and `/v1/daemon/stop`; Restart stops and then starts. The Start screen still focuses its Start action when the engine is stopped or crashed.
+The diagnostics block below the actions shows the daemon state, word, detail, pid, restart count, log path and any recorded failure with its log tail. Start and Stop use `/v1/daemon/start` and `/v1/daemon/stop`; Restart stops and then starts.
+
+Which actions are available depends on the engine state, so there is always a next step:
+
+| Engine state | Start | Stop | Restart |
+|---|---|---|---|
+| none yet or `stopped` | yes | no | no |
+| `running` or `starting` | no | yes | yes |
+| `unreachable` | no | yes | yes |
+| `crashed` | yes | yes | yes |
+
+Refresh is always available. The daemon normally restarts a dead engine process by itself within about a second, so `unreachable` is usually brief. The Start screen still focuses its Start action when the engine is stopped or crashed.
 
 ## Screen actions added Dec 23, 2026
 
@@ -190,11 +201,14 @@ The diagnostics block below the actions shows the daemon state, word, detail, pi
 | Feed editor | tab / shift+tab | Move between content, label and earlier versions |
 | Feed editor | ctrl+s | Save through `PUT /v1/feed/instructions`; the daemon keeps every version |
 | Feed editor | enter (earlier versions) | Restore the selected version through `/v1/feed/instructions/restore` |
-| Feed editor | esc | Close without saving |
+| Feed editor | esc | Close without saving. With unsaved text the first press asks ("You have unsaved edits · Esc again to discard them · ctrl+s saves"); a second press discards, any other key withdraws the question |
+| Feed editor | r or enter (earlier versions) | With unsaved text the first press asks before replacing it; press again to restore |
+| Feed editor | cursor | A filled cell marks the cursor; long lines scroll sideways so the cursor stays visible |
 | Routines | p or space | Pause or resume the selected routine's assistant through `PATCH /v1/bots/{id}` (`paused`); paused assistants start nothing on their own |
-| Providers | n | Add or replace an API or plan key through the daemon; tab changes provider, enter connects, esc cancels |
+| Providers | n | Add or replace an API or plan key through the daemon; tab changes provider, enter connects (one test per press), esc cancels. A key the daemon cannot connect shows the reason in the overlay |
 | Providers | t / x / r | Test the stored key, remove it, or reload live provider and router records |
 | Search | type | Searches chats, bots, runs, files and memory; private chats never appear |
+| Search | enter on a file | Opens that file by its id, so a changed Files list cannot open a different one; a file that is gone says "that file is no longer in Files" |
 
 ## Action icons
 
