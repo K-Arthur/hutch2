@@ -372,6 +372,54 @@ lists paired devices and `DELETE /v1/pairing/devices/{device_id}` returns
 `{id, removed: true}`. C3 contracts a `pairing` event; pairing currently writes
 only a daemon audit line and the event writer is a follow-up.
 
+### Voice sessions (Phase 1 extension routes)
+
+Bearer-gated loopback extension routes under `/v1/voice/*` (no WebSocket, no
+binary audio in Phase 1; audio stays in the daemon-supervised `hutch-voice`
+host):
+
+- `GET /v1/voice/status` — `{available, engine_running, engine_version,
+  synthetic, models, active_session, devices}`; cheap preflight, never spawns
+  the host.
+- `GET /v1/voice/models` — catalog + installed flags + install job status.
+- `POST /v1/voice/models/{id}/install` (`202` job; optional `{source}` local
+  archive path; explicit opt-in) and `DELETE /v1/voice/models/{id}` (`204`;
+  `409 voice_model_in_use` while a session is active or installing).
+- `GET /v1/voice/events?after=N` — SSE `voice.model` progress events
+  (`downloading`, `verifying`, `extracting`, `installed`, `failed`).
+- `GET /v1/voice/devices` and `POST /v1/voice/devices` (`{input?, output?}`)
+  — enumerate/select audio devices (persisted in
+  `<app-data>/voice/preferences.json`).
+- `POST /v1/voice/sessions` — `{mode?: "local"|"cloud", session_mode?:
+  "hands_free"|"push_to_talk", bot_id?, private?, voice?, asr_model?,
+  tts_model?, device_in?, device_out?, barge_in?, provider?, model?,
+  idempotency_key?}` (optional `Idempotency-Key` header). `barge_in`
+  (boolean, default `true`; anything else is `400 invalid_field`) lets the
+  microphone cut in while Hutch speaks; `false` gates the microphone during
+  playback and leaves only the explicit `/interrupt`. Omitting it keeps the
+  earlier behaviour, so older clients and daemons stay compatible. `201` snapshot; `409
+  voice_session_active`; `403 voice_cloud_not_available` (cloud realtime is
+  deferred to Phase 2); `409 voice_model_missing`; `503 voice_engine_missing`,
+  `voice_device_unavailable`, `voice_host_io`, `voice_start_timeout`.
+- `GET /v1/voice/sessions/{id}` — snapshot `{session_id, state, detail, epoch,
+  utterance_id, run_id, partial, error, mode, session_mode, bot_id, private,
+  muted, device_in, device_out, created_at}`.
+- `GET /v1/voice/sessions/{id}/events?after=N` — SSE `voice.state`,
+  `voice.partial`, `voice.final`, `voice.error`, `voice.level` with envelope
+  `{seq, session_id, epoch, state, detail, partial, run_id, error, at, ...}`;
+  `Last-Event-ID` is also accepted and the stream closes with the session.
+- `POST /v1/voice/sessions/{id}/interrupt` (`202`; manual barge-in),
+  `/mute` (`{muted}`), `/mode` (`{mode}`), `/talk` (`{held}` for
+  push-to-talk).
+- `DELETE /v1/voice/sessions/{id}` (`202`) — cancels the active run, releases
+  audio devices and stops the host.
+
+Final user transcripts start normal C1 runs (prompt, C3 records, approvals,
+private path); partial transcripts stay in memory only and no audio is stored.
+Voice never approves actions. These routes are extension candidates pending a
+C1 versioned amendment; additive fields may land later without breaking older
+clients.
+
 ### Setup and subscriptions
 
 `GET /v1/setup` returns `SetupState` (`setup_complete`, provider view,
@@ -458,6 +506,42 @@ show an assistant as paused from anything other than this field. Existing
 clients that ignore the new fields remain correct, except that a client which
 validates bot views strictly against 1.5 must accept the two new properties.
 
+## v1.8 amendment (December 24, 2026)
+
+C1 moves to `1.8.0` additively with session transcript export.
+`POST /v1/exports/transcript` is a read-only formatting route (no `Idempotency-Key`
+and no transcript records written) taking `TranscriptExportRequest`:
+`format` (`markdown` or `json`), `run_ids` (1..=200 unique ids matching
+`[A-Za-z0-9._:-]{1,128}`), optional `session` (`id`, `title`, `kind`
+`main|chat|job|task`, `assistant_id`, `assistant_name`; UTF-8 byte bounds and no
+control characters other than space) and optional `allow_live_private` (default
+`false`). Unknown fields are rejected. It returns `TranscriptExportResponse`:
+`schema_version` (`1.0.0`), `export_schema` (`hutch.transcript.export`),
+`format`, `content_type`, `filename`, `content`, `run_ids`, `record_count`
+(mapped events plus explicit unmapped records) and `exported_at`. The JSON
+document is deterministic for a fixed `exported_at`: fixed field order, runs in
+request order, records ascending by `run_seq` then `store_seq`, C3 records and
+unmapped records verbatim, totals with honest unknown cost and an empty
+`warnings` list unless a truthful note is required. The Markdown document has
+YAML frontmatter, a session header and metadata table, ordered user/assistant
+turns, preserve-by-fence code blocks, structured collapsible tool, approval and
+record sections (budget table, policy/routing/cache/context/standing-rule
+records), an `Other records` appendix and an `Unmapped records` appendix; it
+escapes raw HTML control tags and uses fences longer than any backtick run in
+the payload. Every string is re-scrubbed through the fail-closed secret scrub;
+a scrub failure answers `503 scrub_unavailable` with no content. Private run
+ids are refused with `403 private_run_not_exportable` (including tick-only
+runs); with `allow_live_private: true` a currently live private run is exported
+from the daemon's in-memory state with a warning, `filters.private_excluded:
+false`, and no persistence, while an ended private run still refuses. The
+convenience route `GET /v1/runs/{run_id}/export?format=markdown|json` (format
+defaults to `markdown`) returns the same response shape. Problems:
+`invalid_json`, `invalid_request`, `invalid_format`, `run_ids_required`,
+`too_many_runs`, `invalid_run_id`, `invalid_session` (400), `private_run_not_exportable`
+(403), `run_not_found` with `details.run_id` (404), `method_not_allowed` (405),
+`export_too_large` over 32 MiB (422) and `scrub_unavailable` (503). Existing
+clients that ignore the new routes remain correct.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -473,7 +557,7 @@ validates bot views strictly against 1.5 must accept the two new properties.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.6.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.8.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -488,7 +572,16 @@ version is visible to clients, and the board told so every client and relay lane
 The v1.4 amendment added the run-start cap snapshot reference, client origin
 shape, cache-write budget/measurement fields, coding check/self-review fields
 and nullable blocked-only context accounting. The v1.5 amendment added the Feed instructions routes. The v1.6 amendment added
-assistant pause (`paused`, `paused_since` and the PATCH field). Additive fields may land in `/v1`
+assistant pause (`paused`, `paused_since` and the PATCH field). The v1.7 amendment
+adds optional `persistent` and `verification` on `RunCreate`, `persistent` on
+`BotChoiceModel`, optional `execution_mode`, `verification` and `persistent_state`
+on `Run`, the `VerificationPlan` network-free check contract, and the
+`persistent.step`/`verification.check` transcript event types. The v1.8 amendment
+adds the read-only session transcript export routes (`POST /v1/exports/transcript`,
+`GET /v1/runs/{run_id}/export`), the `TranscriptExportRequest`,
+`TranscriptExportSession` and `TranscriptExportResponse` schemas, the
+`hutch.transcript.export` 1.0.0 document, and the `private_run_not_exportable`,
+`export_too_large` and `scrub_unavailable` problems. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

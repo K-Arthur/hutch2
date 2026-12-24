@@ -1,0 +1,105 @@
+{
+  "contract_version": "1.2.0",
+  "provider": {
+    "id": "openai",
+    "kind": "openai",
+    "display_name": "OpenAI",
+    "api_base": "https://api.openai.com/v1",
+    "auth": {
+      "method": "api_key",
+      "credential_ref": "env:OPENAI_API_KEY"
+    }
+  },
+  "fetched_at": "2026-12-23T00:00:00Z",
+  "models": [
+    {
+      "id": "gpt-5.1",
+      "display_name": "GPT-5.1",
+      "metadata_source": "live",
+      "fetched_at": "2026-12-23T00:00:00Z",
+      "context_length": 400000,
+      "max_output_tokens": 128000,
+      "tier": "frontier",
+      "pricing": {
+        "currency": "USD",
+        "source": "provider_rate_sheet",
+        "fetched_at": "2026-12-23T00:00:00Z",
+        "prompt_per_token": 0.0000025,
+        "completion_per_token": 0.00001,
+        "cache_read_per_token": 0.00000025,
+        "endpoint": null,
+        "model_level": true
+      },
+      "supported_parameters": ["tools", "streaming", "reasoning"],
+      "modalities": ["text"],
+      "caching": {
+        "supported": true,
+        "modes": ["implicit"],
+        "min_tokens": null,
+        "cache_read_priced": true
+      },
+      "tool_formats": ["openai_functions"],
+      "execution_modes": ["standard", "persistent"],
+      "responses_api": {
+        "protocol": "responses",
+        "supported": true,
+        "state_chaining": "previous_response_id",
+        "continuation_loop": true,
+        "store_allowed": true,
+        "streaming": true,
+        "tools": true,
+        "verified_at": "2026-12-23T00:00:00Z"
+      }
+    }
+  ],
+  "routing": {
+    "order": [],
+    "only": [],
+    "ignore": [],
+    "sort": "price",
+    "max_price": {
+      "prompt": null,
+      "completion": null,
+      "request": null
+    },
+    "data_collection": "deny",
+    "require_parameters": true,
+    "allow_fallbacks": false
+  },
+  "fallbacks": [],
+  "variants": {
+    "floor": {
+      "enabled": false,
+      "shorthand": ":floor",
+      "use_for": "x",
+      "constraints": []
+    },
+    "nitro": {
+      "enabled": false,
+      "shorthand": ":nitro",
+      "use_for": "x",
+      "constraints": []
+    },
+    "exacto": {
+      "enabled": false,
+      "shorthand": ":exacto",
+      "use_for": "x",
+      "constraints": []
+    },
+    "free": {
+      "enabled": false,
+      "shorthand": ":free",
+      "use_for": "x",
+      "constraints": []
+    }
+  },
+  "zdr": {
+    "enabled": false,
+    "scope": "inference_routing_only",
+    "excludes": ["plugins", "web_search"],
+    "enforcement": "per_request",
+    "provider_flag": null,
+    "note": "Zero Data Retention covers inference routing only; it never covers plugins or web search."
+  },
+  "bot_keys": []
+}

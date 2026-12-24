@@ -1,6 +1,6 @@
-# C4: Provider capability contract (v1.1)
+# C4: Provider capability contract (v1.2)
 
-Status: v1.1, additive amendment of the v1 capability pack. Machine shape: [c4-provider-capability.json](./c4-provider-capability.json).
+Status: v1.2, additive amendment of the v1 capability pack. Machine shape: [c4-provider-capability.json](./c4-provider-capability.json).
 Owner: Lane A. Consumers: provider router (S1.7), budget and spend display
 (S2.6), onboarding (S2.7), test clients.
 
@@ -161,9 +161,21 @@ resolved at call time. `contract_version` accepts `1.0.0` and `1.1.0`; existing
 v1.0.0 records remain valid. Router consumption of the per-model fields is a
 follow-up and is not a reader obligation of this amendment.
 
+## v1.2 amendment (December 23, 2026)
+
+C4 moves to `1.2.0` additively. `Model` gains optional `execution_modes`
+(`standard` or `persistent`, default `["standard"]`) and optional `responses_api`
+(`protocol`, `supported`, `state_chaining`, `continuation_loop`, `store_allowed`,
+`streaming`, `tools`, `verified_at`). A model may declare `persistent` only when
+the provider kind has a Responses API route, `responses_api.supported`,
+`streaming` and `tools` are true, a state-chaining mode is declared, and a live
+`verified_at` timestamp is present. Providers without a verified Responses API
+route keep Persistent hidden. `contract_version` accepts `1.0.0`, `1.1.0` and
+`1.2.0`; existing records remain valid.
+
 ## Change rules
 
-C4 is versioned `1.1.0`. After Phase 1 starts, a change needs a PR note, a
+C4 is versioned `1.2.0`. After Phase 1 starts, a change needs a PR note, a
 version bump and the board told. Adding a provider kind, a tool format, a sort
 value or a variant is additive; changing the meaning of `live` metadata, the ZDR
 scope or the per-bot key rule is a major change. A provider declaration that

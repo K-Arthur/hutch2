@@ -69,9 +69,15 @@ and `Transcript` referencing `ChannelMessage`. `v1.4-c4.json` validates both a
 v1.0.0 provider record (unchanged) and a v1.1.0 record carrying
 `cache_write_per_token` and the optional per-model context limit fields.
 
+`v1.8-c1.json` adds the session transcript export shapes: a
+`TranscriptExportRequest` (Markdown format, two ordered run ids and a bounded
+session object), a `TranscriptExportSession` and a `TranscriptExportResponse`
+carrying the `hutch.transcript.export` 1.0.0 document metadata, slugged
+filename and record count.
+
 The checker validates the v1.1 through v1.4 JSONL records against C3 (and
-nested C2 `PolicyDecision` payloads), validates the v1.2 through v1.4 C1
-records against the C1 component schemas, validates the v1.4 C4 records, and
+nested C2 `PolicyDecision` payloads), validates the v1.2 through v1.4 and v1.8
+C1 records against the C1 component schemas, validates the v1.4 C4 records, and
 meta-validates C1-C4.
 
 Run the checker from a temporary venv:

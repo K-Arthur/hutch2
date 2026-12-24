@@ -38,8 +38,8 @@ pub use crate::versions::{
     C3_LEGACY_SCHEMA_VERSIONS as LEGACY_SCHEMA_VERSIONS, C3_SCHEMA_VERSION as SCHEMA_VERSION,
 };
 pub use cost::{
-    CostInput, NonTokenCostInput, Reconciliation, Total, UnitPrices, pico_to_usd, rounded_usd,
-    stored_input_cost_usd, usd_to_pico,
+    CostInput, NonTokenCostInput, Reconciliation, Total, UnitPrices, money_json, pico_to_usd,
+    rounded_usd, stored_input_cost_usd, usd_to_pico,
 };
 pub use join::{ApprovalJoin, ReceiptJoin, ToolCallJoin};
 pub use payload::{CostSummary, Money, Receipt};
@@ -269,11 +269,11 @@ impl Store {
     }
 
     pub fn start_run(&self, start: RunStart) -> Result<Json, StoreError> {
-        self.append_run_start(start, None, "supervisor")
+        self.append_run_start(start, None, "supervisor", None)
     }
 
     pub fn start_run_from(&self, start: RunStart, source: &str) -> Result<Json, StoreError> {
-        self.append_run_start(start, None, source)
+        self.append_run_start(start, None, source, None)
     }
 
     pub fn start_run_routed(
@@ -281,16 +281,26 @@ impl Store {
         start: RunStart,
         routing_variant: Option<&str>,
     ) -> Result<Json, StoreError> {
-        self.append_run_start(start, routing_variant, "router")
+        self.append_run_start(start, routing_variant, "router", None)
     }
-
+    pub fn start_run_with_extras(
+        &self,
+        start: RunStart,
+        source: &str,
+        execution_mode: &str,
+        persistent: Option<Json>,
+    ) -> Result<Json, StoreError> {
+        let extras = Some((execution_mode.to_string(), persistent));
+        self.append_run_start(start, None, source, extras)
+    }
     fn append_run_start(
         &self,
         start: RunStart,
         routing_variant: Option<&str>,
         source: &str,
+        extras: Option<(String, Option<Json>)>,
     ) -> Result<Json, StoreError> {
-        let payload = payload::run_started(&payload::RunStarted {
+        let mut payload = payload::run_started(&payload::RunStarted {
             prompt: start.prompt,
             bot_id: start.bot_id,
             backend: start.backend,
@@ -302,6 +312,9 @@ impl Store {
             request_id: format!("req-{}", start.run_id),
             turn: start.turn,
         });
+        if let Some((mode, persistent)) = extras {
+            payload = payload::with_run_started_extras(payload, &mode, persistent);
+        }
         let mut draft = RecordDraft::new(
             EventType::RunStarted,
             start.run_id,

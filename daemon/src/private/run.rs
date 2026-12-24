@@ -70,6 +70,9 @@ pub fn view(run: &PrivateRun, total: Total, pending: Option<String>) -> RunView 
         event_cursor: cursor,
         cost: total,
         origin: None,
+        execution_mode: "standard".to_string(),
+        verification: None,
+        persistent_state: None,
     }
 }
 

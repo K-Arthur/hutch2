@@ -26,6 +26,9 @@ pub struct RunView {
     pub event_cursor: u32,
     pub cost: Total,
     pub origin: Option<RunOrigin>,
+    pub execution_mode: String,
+    pub verification: Option<Json>,
+    pub persistent_state: Option<Json>,
 }
 
 impl RunView {
@@ -56,6 +59,15 @@ impl RunView {
                     .as_ref()
                     .map(RunOrigin::to_json)
                     .unwrap_or(Json::Null),
+            ),
+            ("execution_mode", Json::string(&self.execution_mode)),
+            (
+                "verification",
+                self.verification.clone().unwrap_or(Json::Null),
+            ),
+            (
+                "persistent_state",
+                self.persistent_state.clone().unwrap_or(Json::Null),
             ),
         ])
     }
@@ -136,6 +148,8 @@ struct RunScan {
     decided: HashSet<String>,
     resolved: HashSet<String>,
     ended: Option<(String, String, String)>,
+    verification: Option<Json>,
+    persistent_steps: u32,
 }
 
 fn scan_run(records: &[Json], run_id: &str) -> RunScan {
@@ -145,6 +159,8 @@ fn scan_run(records: &[Json], run_id: &str) -> RunScan {
         decided: HashSet::new(),
         resolved: HashSet::new(),
         ended: None,
+        verification: None,
+        persistent_steps: 0,
     };
     for record in records {
         if record.get("run_id").and_then(Json::as_str) != Some(run_id) {
@@ -170,6 +186,9 @@ fn scan_run(records: &[Json], run_id: &str) -> RunScan {
                     scan.resolved.insert(approval_id.to_string());
                 }
             }
+            Some("persistent.step") => {
+                scan.persistent_steps = scan.persistent_steps.saturating_add(1)
+            }
             Some("run.ended") => {
                 let stop_reason = payload_field(record, "stop_reason").unwrap_or("error");
                 let source = record
@@ -178,6 +197,7 @@ fn scan_run(records: &[Json], run_id: &str) -> RunScan {
                     .and_then(Json::as_str)
                     .unwrap_or("");
                 let ended_at = payload_field(record, "ended_at").unwrap_or("");
+                scan.verification = ended_verification(record);
                 scan.ended = Some((
                     stop_reason.to_string(),
                     source.to_string(),
@@ -240,6 +260,12 @@ fn view_from_start(records: &[Json], start: &Json) -> Option<RunView> {
     let pending_approval_id = pending_approval_id(&scan);
     let (state, terminal, stop_reason, ended_at) = run_state(&scan, session_id.as_deref());
     let origin = projections::run_origin(records, &run_id, start);
+    let execution_mode = payload
+        .get("execution_mode")
+        .and_then(Json::as_str)
+        .unwrap_or("standard")
+        .to_string();
+    let persistent_state = persistent_state(payload.get("persistent"), scan.persistent_steps);
     Some(RunView {
         run_id: run_id.clone(),
         session_id: session_id.clone(),
@@ -258,7 +284,34 @@ fn view_from_start(records: &[Json], start: &Json) -> Option<RunView> {
         event_cursor: scan.event_cursor,
         cost: run_total(records, &run_id),
         origin,
+        execution_mode,
+        verification: scan.verification,
+        persistent_state,
     })
+}
+
+fn ended_verification(record: &Json) -> Option<Json> {
+    record
+        .get("payload")
+        .and_then(|payload| payload.get("verification"))
+        .filter(|value| !matches!(value, Json::Null))
+        .cloned()
+}
+
+fn persistent_state(start: Option<&Json>, steps: u32) -> Option<Json> {
+    let start = start?;
+    if matches!(start, Json::Null) {
+        return None;
+    }
+    let Json::Object(mut entries) = start.clone() else {
+        return None;
+    };
+    if let Some((_, value)) = entries.iter_mut().find(|(key, _)| key == "steps") {
+        *value = Json::from(steps);
+    } else {
+        entries.push(("steps".to_string(), Json::from(steps)));
+    }
+    Some(Json::Object(entries))
 }
 
 fn pending_approval_id(scan: &RunScan) -> Option<String> {

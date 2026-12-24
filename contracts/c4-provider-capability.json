@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c4-provider-capability.json",
-  "title": "Hutch provider capability contract v1.1",
-  "description": "One provider account's declared models, live metadata, pricing source, caching, tool formats, routing defaults, fallbacks, variants, ZDR flags and per-bot provisioning keys. Routing and cost display read this file; they never hardcode a provider.",
-  "x-contract-version": "1.1.0",
+  "title": "Hutch provider capability contract v1.2",
+  "description": "One provider account's declared models, live metadata, pricing source, caching, tool formats, execution modes, Responses API capability, routing defaults, fallbacks, variants, ZDR flags and per-bot provisioning keys. Routing and cost display read this file; they never hardcode a provider.",
+  "x-contract-version": "1.2.0",
   "type": "object",
   "additionalProperties": false,
   "required": ["contract_version", "provider", "fetched_at", "models", "routing", "fallbacks", "variants", "zdr", "bot_keys"],
   "properties": {
-    "contract_version": { "type": "string", "enum": ["1.0.0", "1.1.0"], "description": "1.0.0 records remain valid; new records are written 1.1.0." },
+    "contract_version": { "type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0"], "description": "1.0.0, 1.1.0 and 1.2.0 records remain valid; new records are written 1.2.0." },
     "provider": { "$ref": "#/$defs/Provider" },
     "fetched_at": { "type": "string", "format": "date-time" },
     "models": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Model" } },
@@ -93,7 +93,29 @@
         },
         "modalities": { "type": "array", "items": { "type": "string", "enum": ["text", "image", "audio", "video"] } },
         "caching": { "$ref": "#/$defs/Caching" },
-        "tool_formats": { "type": "array", "items": { "type": "string", "enum": ["openai_functions", "anthropic_tools", "openrouter_tools", "mcp", "none"] } }
+        "tool_formats": { "type": "array", "items": { "type": "string", "enum": ["openai_functions", "anthropic_tools", "openrouter_tools", "mcp", "none"] } },
+        "execution_modes": { "type": "array", "items": { "type": "string", "enum": ["standard", "persistent"] }, "default": ["standard"], "description": "Execution modes the model can run in; persistent requires a verified Responses API capability." },
+        "responses_api": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["protocol", "supported", "state_chaining", "continuation_loop", "store_allowed", "streaming", "tools"],
+              "properties": {
+                "protocol": { "type": "string", "const": "responses" },
+                "supported": { "type": "boolean" },
+                "state_chaining": { "type": ["string", "null"], "enum": ["previous_response_id", "continuation_loop", null] },
+                "continuation_loop": { "type": "boolean" },
+                "store_allowed": { "type": "boolean" },
+                "streaming": { "type": "boolean" },
+                "tools": { "type": "boolean" },
+                "verified_at": { "type": ["string", "null"], "format": "date-time" }
+              }
+            },
+            { "type": "null" }
+          ],
+          "default": null
+        }
       },
       "allOf": [
         {

@@ -1,6 +1,6 @@
-# C3: Transcript event contract (v1.4)
+# C3: Transcript event contract (v1.5)
 
-Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
+Status: v1.5, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
 Owner: Lane A. Consumers: transcript store (S1.4), policy engine, approvals
 service, clients, spend rollups.
 
@@ -19,11 +19,12 @@ The event types are fixed: `run.started`, `tool.proposed`, `approval.requested`,
 `routing.fallback_served` and `cache.measurement`, and the v1.3 additions
 `memory.write`, `handoff`, `skill.gate`, `mcp.refusal`, `channel.message`,
 `schedule`, `trigger`, `digest`, `brief`, `watcher`, `diff.artifact`,
-`context.condense` and `pairing`. Adding an event type, or a required field to
+`context.condense` and `pairing`, and the v1.5 additions `persistent.step` and
+`verification.check`. Adding an event type, or a required field to
 one, is a contract change. Migrations are additive: a new field is optional
 with a documented default, and a reader must ignore fields it does not know.
-`1.0.0`, `1.1.0`, `1.2.0` and `1.3.0` records remain valid; new writers write
-`schema_version: 1.4.0`.
+`1.0.0`, `1.1.0`, `1.2.0`, `1.3.0` and `1.4.0` records remain valid; new writers
+write `schema_version: 1.5.0`.
 
 ## Why JSON Schema
 
@@ -37,12 +38,12 @@ event or one explicit unmapped record.
 Every run-scoped event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0`, `1.1.0`, `1.2.0` or `1.3.0` on earlier records and
-  `1.4.0` on new records; a reader accepts all five.
+- `schema_version`: `1.0.0`, `1.1.0`, `1.2.0`, `1.3.0` or `1.4.0` on earlier
+  records and `1.5.0` on new records; a reader accepts all six.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
-- `type`: one of the thirty event types.
+- `type`: one of the thirty-two event types.
 - `occurred_at` and `recorded_at`: source time and store time.
 - `source`: `kind` (`acp`, `zeroclaw_ledger`, `hutch`, `client`, `provider`),
   a source `ref`, and the source sequence or direction when known.
@@ -92,6 +93,8 @@ vs `session/close`) are mapped by the daemon, not encoded in C3.
 | `diff.artifact` | coding run binding, coding_diff artifact, resolution, discarded or v1.4 coding_checks payload keyed by `binding_kind` or `artifact_kind` (including checks, fix_attempts and self_review) |
 | `context.condense` | fired: event (`context.condense`), threshold, before/after tokens and bytes, original_tokens, layer_one_tokens, chunks, request_cap_tokens, span, model_used; blocked: event (`context.condense.blocked`), step, blocked, kind, resumable, why, plain_language, housekeeping_route, first_check, diagnostic |
 | `pairing` | event (`session_created`, `paired`, `device_removed`) with session_id/expires_at or device_id/platform/device_name/paired_at; never token, key or pairing code |
+| `persistent.step` | turn, state_chaining (`previous_response_id` or `continuation_loop`), response_id, store, completed, content, usage, verified, recorded_at |
+| `verification.check` | attempt, step, passed, basis (`deterministic`, `model_checked` or `unavailable`), checks, summary, recorded_at |
 
 `run.ended` is the terminal event. A cancel acknowledgement is not completion:
 the run ends only when the original prompt response is stored (S0.2). The
@@ -384,9 +387,18 @@ records. `schema_version` accepts `1.0.0` through `1.4.0`; `1.0.0`, `1.1.0`,
 `1.2.0` and `1.3.0` records remain valid. Runner consumption of the cap snapshot,
 client origin projection and writer mapping remain follow-ups.
 
+## v1.5 additions
+
+C3 moves to `1.5.0` additively: `run.started` gains optional `execution_mode`
+and `persistent` (chain, state_chaining, store, verification_plan summary),
+`run.ended` gains optional `verification` and `persistent_steps`, and the new
+`persistent.step` and `verification.check` event types record each persistent
+turn and verification attempt. `schema_version` accepts `1.0.0` through
+`1.5.0`; earlier records remain valid.
+
 ## Change rules
 
-C3 is versioned `1.4.0`. The v1.1 amendment is additive: four new event types,
+C3 is versioned `1.5.0`. The v1.1 amendment is additive: four new event types,
 three optional approval fields, two optional tool-argument fields and the
 session-scoped unmapped form. The v1.2 amendment adds `standing_rule`,
 `routing.decision`, `routing.fallback`, `routing.fallback_served` and
