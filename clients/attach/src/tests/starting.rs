@@ -371,6 +371,20 @@ fn a_daemon_that_is_still_starting_is_waited_for() {
 }
 
 #[test]
+fn a_daemon_that_cannot_be_started_is_named() {
+    let dir = folder("no-binary");
+    let missing = Command::new("/no/such/place/hutch-daemon");
+    match spawn(missing, &dir, Duration::from_secs(10)) {
+        Err(SpawnError::Failed(message)) => {
+            assert!(message.contains("/no/such/place/hutch-daemon"), "{message}");
+        }
+        other => panic!("expected Failed, got {other:?}"),
+    }
+    let logs = fs::read_dir(dir.join("logs")).expect("logs").count();
+    assert_eq!(logs, 0, "no scratch file left for a start that never began");
+}
+
+#[test]
 fn a_real_failure_is_reported_at_once() {
     let dir = folder("failure");
     let mut calls = 0;

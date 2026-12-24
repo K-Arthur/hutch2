@@ -51,8 +51,14 @@ pub fn spawn(mut command: Command, app_data: &Path, wait: Duration) -> Result<Sp
     let (scratch, out) = Scratch::open(app_data)?;
     let err = match out.try_clone() {
         Ok(err) => err,
-        Err(error) => return Err(scratch.fail(format!("cannot share the daemon's log: {error}"))),
+        Err(error) => {
+            scratch.discard();
+            return Err(SpawnError::Failed(format!(
+                "cannot share the daemon's log: {error}"
+            )));
+        }
     };
+    let program = command.get_program().to_string_lossy().into_owned();
     command
         .stdin(Stdio::null())
         .stdout(out)
@@ -62,7 +68,13 @@ pub fn spawn(mut command: Command, app_data: &Path, wait: Duration) -> Result<Sp
     detach(&mut command);
     match command.spawn() {
         Ok(child) => wait_ready(child, app_data, scratch, wait),
-        Err(error) => Err(scratch.fail(format!("cannot start the daemon: {error}"))),
+        // Nothing ran, so there is no output to keep and the last log stays.
+        Err(error) => {
+            scratch.discard();
+            Err(SpawnError::Failed(format!(
+                "cannot start {program}: {error}"
+            )))
+        }
     }
 }
 
@@ -204,9 +216,14 @@ impl Scratch {
         // Another command holds the folder. This start was refused and says so; the
         // log belongs to whoever holds it.
         let held = self.tail().unwrap_or(message);
+        self.discard();
+        SpawnError::Held(held)
+    }
+
+    /// What the daemon wrote is not wanted.
+    fn discard(self) {
         // Nothing to report to: a leftover scratch file is a few lines.
         let _ = fs::remove_file(&self.path);
-        SpawnError::Held(held)
     }
 
     /// The last few lines of what the daemon wrote, on one line.
