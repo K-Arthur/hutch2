@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "updated": "2026-12-24",
+  "upstreams": {
+    "ffmpeg": {
+      "repo": "https://github.com/FFmpeg/FFmpeg",
+      "tag": "n9.1",
+      "commit": "74e4393595cf2b5857f0da925c4e0dd74ea306e5",
+      "license": "LGPL-2.1-or-later (core); GPL-2.0-or-later only for --enable-gpl builds",
+      "role": "primary render, probe, cut, concat, filter, loudness and thumbnail engine",
+      "verified_builds": [
+        {
+          "platform": "linux-x86_64",
+          "version": "n9.1",
+          "ffmpeg_sha256": "1cce51fc6da1df3fa2d794dc572d02bbdfffa4a980cba3bbec9d937e3030dea9",
+          "ffprobe_sha256": "2c24143cc306c63c108db138448e55ef823262b26820dddd5fcc15645eb233fd",
+          "note": "Operator-supplied system FFmpeg 9.1 build (GPL-enabled, --enable-libx264); not redistributed by Hutch."
+        }
+      ]
+    },
+    "opentimelineio": {
+      "repo": "https://github.com/AcademySoftwareFoundation/OpenTimelineIO",
+      "tag": "v0.18.0",
+      "commit": "209d72343bec4487a3b518fea7d7955da5765af3",
+      "license": "Apache-2.0",
+      "role": "OTIO-compatible timeline subset (schema mapping implemented in hutch-media)"
+    },
+    "whisper.cpp": {
+      "repo": "https://github.com/ggml-org/whisper.cpp",
+      "tag": "v1.9.6",
+      "commit": "96ec4d9823e9d0211944172da35f9f29134af990",
+      "license": "MIT",
+      "role": "optional external CLI for word-level transcript timestamps (not bundled)",
+      "tag_object": "00c1630c14fc8fc187aa4c5ae3975d81ac2e6517"
+    },
+    "auto-editor": {
+      "repo": "https://github.com/WyattBlue/auto-editor",
+      "tag": "31.13.0",
+      "commit": "c2a1c6216f7b5863e14334d9d8e21ce7410e501a",
+      "license": "Unlicense",
+      "role": "silence-cut heuristic reference; hutch-media reimplements silence trimming natively"
+    },
+    "libass": {
+      "repo": "https://github.com/libass/libass",
+      "tag": "0.17.5",
+      "commit": "4a05d8127f525943ebf45fdc6497c9e665947f0d",
+      "license": "ISC",
+      "role": "ASS/SSA caption rendering inside the pinned FFmpeg build",
+      "tag_object": "64ebcac709d949e6059bdacf5356c3af7848e8e5"
+    }
+  }
+}
