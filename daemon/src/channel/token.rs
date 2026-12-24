@@ -54,9 +54,22 @@ fn write_new_token(path: &Path, token: &str) -> io::Result<String> {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
-            // Still empty: a daemon died between create and write, or someone
-            // ran `touch`. Replace the file rather than refuse to start.
-            replace_empty(path, token)
+            // Still no token. Replace the file only if it is verifiably empty
+            // (a daemon died between create and write, or someone ran
+            // `touch`). Anything else is not ours to overwrite.
+            match fs::read(path) {
+                Ok(bytes) if bytes.iter().all(u8::is_ascii_whitespace) => {
+                    replace_empty(path, token)
+                }
+                Ok(_) => Err(io::Error::other(
+                    "the channel token file exists but is not a readable token (not UTF-8?); \
+                     fix or remove it",
+                )),
+                Err(error) => Err(io::Error::new(
+                    error.kind(),
+                    format!("cannot read the channel token file: {error}"),
+                )),
+            }
         }
         Err(error) => Err(error),
     }
@@ -172,6 +185,29 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).expect("file").trim(), first);
         let second = resolve(None, &dir).expect("token");
         assert_eq!(first, second, "the replacement is now the stored token");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_token_file_that_is_not_empty_is_never_replaced() {
+        let dir = std::env::temp_dir().join(format!(
+            "hutch-token-odd-{}-{}",
+            std::process::id(),
+            crate::time::unix_millis()
+        ));
+        let state = dir.join("state");
+        fs::create_dir_all(&state).expect("state dir");
+        let path = state.join("channel-token");
+        // Not a token we can read, but not empty either: someone's data.
+        let odd: &[u8] = b"\xff\xfe not utf-8";
+        fs::write(&path, odd).expect("odd file");
+        let error = resolve(None, &dir).expect_err("an unreadable token file is reported");
+        assert!(error.to_string().contains("channel token file"), "{error}");
+        assert_eq!(
+            fs::read(&path).expect("file"),
+            odd,
+            "the file was left alone"
+        );
         let _ = fs::remove_dir_all(dir);
     }
 
