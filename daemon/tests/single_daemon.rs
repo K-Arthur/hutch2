@@ -67,10 +67,16 @@ fn spawn(app_data: &Path) -> Daemon {
 /// The port from the `listening` line a daemon prints once it serves.
 fn listening_port(child: &mut Child) -> u16 {
     let stdout = child.stdout.take().expect("stdout");
+    let mut reader = BufReader::new(stdout);
     let mut line = String::new();
-    BufReader::new(stdout)
+    reader
         .read_line(&mut line)
         .expect("read the listening line");
+    // Keep reading until the daemon exits, so a later line on stdout cannot meet a
+    // closed pipe and fail a test for a reason unrelated to the lock.
+    std::thread::spawn(move || {
+        let _ = std::io::copy(&mut reader, &mut std::io::sink());
+    });
     let value = hutch_daemon::json::parse(line.trim()).unwrap_or_else(|error| {
         panic!("the daemon did not print a listening line: {line:?} ({error})")
     });

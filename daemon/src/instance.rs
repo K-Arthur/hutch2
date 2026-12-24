@@ -276,17 +276,25 @@ fn advice(app_data: &Path, info: Option<&Info>, wanted: Role) -> String {
             role: Role::Serve,
             port: None,
             ..
-        }) => "Try again in a few seconds: once it is listening this message says whether you \
-               can connect to it."
+        }) if wanted == Role::Serve => "Try again in a few seconds: once it is listening this \
+               message says whether you can connect to it."
             .to_string(),
         Some(Info {
             role: Role::Probe | Role::Update,
             ..
         }) => "Wait for it to finish, then run this again.".to_string(),
-        _ if wanted == Role::Serve => {
+        Some(_) if wanted == Role::Serve => {
             "It was started with its own token, usually by another Hutch \
              window, so it cannot be shared. Close that one, use another --app-data, or run one \
              daemon yourself and attach both apps to it (docs/running-hutch.md, section 5)."
+                .to_string()
+        }
+        None if wanted == Role::Serve => {
+            "It is not recorded which daemon holds it. If an app started it (usually another \
+             Hutch window) it uses its own token and cannot be shared: close that one or use \
+             another --app-data. If you started it with `hutch-daemon serve`, attach to it \
+             instead with HUTCH_DAEMON_URL and HUTCH_CHANNEL_TOKEN \
+             (docs/running-hutch.md, section 5)."
                 .to_string()
         }
         _ => "Stop that daemon (or close the app that started it) first and run this again, or \

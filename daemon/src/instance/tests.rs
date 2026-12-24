@@ -168,9 +168,14 @@ fn the_refusal_offers_attaching_only_to_a_daemon_that_can_be_shared() {
     assert!(text.contains("cannot be shared"), "{text}");
     assert!(!text.contains("HUTCH_DAEMON_URL"), "{text}");
 
+    // Nothing is known about the holder (no record, or its process is not visible
+    // from here, as with another pid namespace), so neither answer is asserted.
     let unknown = occupied_message(&dir, None, Role::Serve);
     assert!(unknown.contains("already serving"), "{unknown}");
-    assert!(unknown.contains("cannot be shared"), "{unknown}");
+    assert!(unknown.contains("not recorded which daemon"), "{unknown}");
+    assert!(unknown.contains("If you started it with"), "{unknown}");
+    assert!(unknown.contains("section 5"), "{unknown}");
+    assert!(!unknown.contains("so it cannot be shared"), "{unknown}");
 }
 
 #[test]
@@ -217,11 +222,18 @@ fn a_daemon_that_is_still_starting_is_not_called_unshareable() {
         port: None,
         shareable: false,
     };
-    for wanted in [Role::Serve, Role::Update] {
+    let text = occupied_message(&dir, Some(&starting), Role::Serve);
+    assert!(text.contains("still starting"), "{text}");
+    assert!(text.contains("Try again in a few seconds"), "{text}");
+    assert!(!text.contains("cannot be shared"), "{text}");
+
+    // Waiting does not help an update or a probe: it is refused for as long as
+    // the daemon runs, so it is told to stop that daemon.
+    for wanted in [Role::Update, Role::Probe] {
         let text = occupied_message(&dir, Some(&starting), wanted);
         assert!(text.contains("still starting"), "{text}");
-        assert!(text.contains("Try again in a few seconds"), "{text}");
-        assert!(!text.contains("cannot be shared"), "{text}");
+        assert!(text.contains("Stop that daemon"), "{text}");
+        assert!(!text.contains("Try again"), "{text}");
     }
 }
 
