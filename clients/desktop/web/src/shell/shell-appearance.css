@@ -34,6 +34,17 @@ html[data-motion="reduced"] *::after {
   transition-duration: 0.001ms !important;
 }
 
+.setting-resolved {
+  display: block;
+  margin-top: var(--space-2);
+  font: var(--font-mono-meta);
+  color: var(--color-text-tertiary);
+}
+
+html[data-screen-reader="on"] .setting-row {
+  row-gap: var(--space-8);
+}
+
 .settings-view {
   display: flex;
   flex-direction: column;

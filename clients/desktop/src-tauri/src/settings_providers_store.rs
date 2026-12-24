@@ -25,6 +25,7 @@ pub(crate) fn entry_json(
     let status = provider_status(record.is_some(), key_required, key_present, tested);
     let model = chosen_model(option, record, selected_model);
     let models = model_ids(record);
+    let model_details = model_details(record);
     let bot_keys = bot_keys_json(record);
     json!({
         "id": id,
@@ -35,6 +36,7 @@ pub(crate) fn entry_json(
         "default_model": option.get("default_model").cloned().unwrap_or(Value::Null),
         "model": model,
         "models": models,
+        "model_details": model_details,
         "configured": record.is_some(),
         "key_required": key_required,
         "key_ref": key_ref,
@@ -110,6 +112,54 @@ fn model_ids(record: Option<&Value>) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+fn model_details(record: Option<&Value>) -> Vec<Value> {
+    record
+        .and_then(|value| value.get("models"))
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    let id = item.get("id").and_then(Value::as_str)?;
+                    let modes = item
+                        .get("execution_modes")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_else(|| vec![json!("standard")]);
+                    let persistent = modes.iter().any(|mode| mode.as_str() == Some("persistent"))
+                        && responses_capable(item.get("responses_api"));
+                    Some(json!({
+                        "id": id,
+                        "execution_modes": modes,
+                        "responses_api": item.get("responses_api").cloned().unwrap_or(Value::Null),
+                        "persistent": persistent,
+                        "supports_persistent": persistent,
+                    }))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn responses_capable(api: Option<&Value>) -> bool {
+    let Some(api) = api.filter(|value| value.is_object()) else {
+        return false;
+    };
+    let flag = |key: &str| api.get(key).and_then(Value::as_bool) == Some(true);
+    let chained = api.get("state_chaining").and_then(Value::as_str) == Some("previous_response_id")
+        && flag("store_allowed");
+    let looped = flag("continuation_loop")
+        || api.get("state_chaining").and_then(Value::as_str) == Some("continuation_loop");
+    flag("supported")
+        && flag("streaming")
+        && flag("tools")
+        && (chained || looped)
+        && api
+            .get("verified_at")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.is_empty())
 }
 
 fn provider_status(
@@ -250,4 +300,41 @@ fn text(value: &Value, key: &str) -> String {
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn model(id: &str, persistent: bool) -> Value {
+        let responses = if persistent {
+            json!({
+                "protocol": "responses",
+                "supported": true,
+                "state_chaining": "previous_response_id",
+                "continuation_loop": true,
+                "store_allowed": true,
+                "streaming": true,
+                "tools": true,
+                "verified_at": "2026-12-23T00:00:00Z"
+            })
+        } else {
+            Value::Null
+        };
+        json!({
+            "id": id,
+            "execution_modes": if persistent { json!(["standard", "persistent"]) } else { json!(["standard"]) },
+            "responses_api": responses
+        })
+    }
+
+    #[test]
+    fn model_details_expose_persistent_only_for_verified_capable_models() {
+        let record = json!({"models": [model("gpt-5.1", true), model("gpt-4.1", false)]});
+        let details = model_details(Some(&record));
+        assert_eq!(details[0]["persistent"], true);
+        assert_eq!(details[0]["supports_persistent"], true);
+        assert_eq!(details[1]["persistent"], false);
+        assert_eq!(details[1]["supports_persistent"], false);
+    }
 }

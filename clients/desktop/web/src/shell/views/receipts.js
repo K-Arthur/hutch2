@@ -45,6 +45,18 @@ function panel(receipts) {
     ["Tokens", `${summary.pricedTokens} priced · ${summary.unpricedTokens} unpriced`],
     ["Total cost", moneyText(summary.total)],
     [
+      "Execution",
+      summary.executionMode === "persistent"
+        ? `Persistent${summary.persistentSteps != null ? ` · ${summary.persistentSteps} step${summary.persistentSteps === 1 ? "" : "s"}` : ""}`
+        : "Standard",
+    ],
+    [
+      "Verification",
+      summary.verification
+        ? `${summary.verification.verified ? "Verified" : "Not verified"} · ${summary.verification.basis || "unknown"} · ${summary.verification.attempts ?? 0} attempt${summary.verification.attempts === 1 ? "" : "s"}`
+        : "Not required",
+    ],
+    [
       "Terminal summary",
       summary.terminalCost
         ? summary.terminalCost.pricing_available

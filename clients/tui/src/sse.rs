@@ -11,6 +11,7 @@ use crate::model::Problem;
 pub enum SseEvent {
     Record(Value),
     State(Value),
+    Voice { name: String, data: Value },
 }
 
 pub fn open_run_stream(
@@ -86,6 +87,10 @@ fn dispatch(name: &str, lines: &[String]) -> Option<SseEvent> {
     match name {
         "record" => Some(SseEvent::Record(value)),
         "state" => Some(SseEvent::State(value)),
+        other if other.starts_with("voice.") => Some(SseEvent::Voice {
+            name: other.to_string(),
+            data: value,
+        }),
         _ => None,
     }
 }

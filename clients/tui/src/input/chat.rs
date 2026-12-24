@@ -3,7 +3,6 @@ use crossterm::event::{KeyCode, KeyEvent};
 use crate::app::{App, Focus};
 use crate::ui::edge_cases::has_recovery_banner;
 use crate::ui::status_line::{daemon_offline, daily_cap_reached};
-
 mod stream;
 
 impl App {
@@ -80,6 +79,9 @@ impl App {
     }
 
     fn handle_esc_chat(&mut self) {
+        if self.dismiss_voice_error() {
+            return;
+        }
         if self.active_run().is_some() {
             self.dispatch_cancel();
             return;

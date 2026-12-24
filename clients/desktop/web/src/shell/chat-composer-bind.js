@@ -8,9 +8,16 @@ import {
   renderSlashPopover,
   renderSteerChoicePopover,
 } from "./composer-popovers.js";
-import { openTalkModal, renderPasteChips, renderQueuedBanner, showToast } from "./composer-flows.js";
+import {
+  saveModelSelection,
+  savePersistentSelection,
+} from "./composer-persistent.js";
+import { renderPasteChips, renderQueuedBanner, showToast } from "./composer-flows.js";
+import { handleComposerTalk } from "./voice-mode.js";
+import { livePrivateRunId, runSessionExport } from "./export-menu.js";
 import { startEditLastMessage } from "./edit-message.js";
 import { parseCapInput } from "./spend-model.js";
+import { syncComposerPopoverAria } from "./composer-popover-aria.js";
 const ROW_SELECTORS = {
   mention: "[data-pick-mention]",
   slash: "[data-pick-slash]",
@@ -27,6 +34,7 @@ export function bindComposerInteractions({
   const queueSlot = main.querySelector("[data-queued-slot]");
   const ui = (ctx.state.composerUi ||= { pastes: [], queuedPrompt: "" });
   ui.pastes ||= [];
+  if (ui.persistent === undefined) ui.persistent = null;
   let activePopover = null;
   let popoverIndex = 0;
   let modelCatalog = null;
@@ -35,11 +43,7 @@ export function bindComposerInteractions({
     const selector = ROW_SELECTORS[activePopover];
     return selector && popSlot ? [...popSlot.querySelectorAll(selector)] : [];
   };
-  const syncAttr = () => {
-    if (!composer) return;
-    if (activePopover) composer.setAttribute("popover-open", "");
-    else composer.removeAttribute("popover-open");
-  };
+  const syncAttr = () => syncComposerPopoverAria(composer, activePopover);
   const markSelection = () => {
     const list = rows();
     if (!list.length) return;
@@ -88,6 +92,8 @@ export function bindComposerInteractions({
     const runMode = ctx.state.preferences?.models?.run_mode || "hybrid";
     openPopover("model", renderModelPopover(modelCatalog, {
       selectedModel: ui.modelOverride || "",
+      selectedProvider: ui.providerOverride || "",
+      persistent: Boolean(ui.persistent),
       runMode,
       query: modelQuery,
     }), { focusSearch: true });
@@ -162,9 +168,7 @@ export function bindComposerInteractions({
     if (activePopover === "cap") return closePopover();
     openCapPopover();
   });
-  composer?.addEventListener("hutch-composer-talk", () => {
-    openTalkModal({ state: ctx.state, onSend: (text) => onSend(text) });
-  });
+  composer?.addEventListener("hutch-composer-talk", (event) => handleComposerTalk(event.detail?.mode || "dictation"));
   composer?.addEventListener("hutch-composer-long-paste", async (event) => {
     const { text, lines, bytes } = event.detail || {};
     if (!text) return;
@@ -260,6 +264,8 @@ export function bindComposerInteractions({
         composer.focusInput();
       } else if (cmd === "/summary") {
         onSend("Please summarize what we have done in this chat so far.");
+      } else if (cmd === "/export markdown" || cmd === "/export json") {
+        runSessionExport(ctx.state, cmd === "/export json" ? "json" : "markdown", { api: ctx.api, showError: ctx.showError, showToast, livePrivate: livePrivateRunId() });
       }
       return;
     }
@@ -276,11 +282,27 @@ export function bindComposerInteractions({
       const bot = getTargetBot();
       closePopover();
       try {
-        await ctx.api.botUpdate(bot.id, { model: modelId });
-        ui.modelOverride = modelId;
-        ui.providerOverride = providerId;
+        await saveModelSelection({ api: ctx.api, bot, ui, modelCatalog, modelId, providerId });
         composer?.setAttribute("model", modelId);
         showToast(`Saved ${modelId} for ${bot.name}. It is used for new runs after the engine restarts.`);
+      } catch (error) {
+        ctx.showError(error);
+      }
+      return;
+    }
+    const pickPersistent = path.find((n) => n?.dataset?.pickPersistent);
+    if (pickPersistent) {
+      const next = pickPersistent.dataset.pickPersistent === "true";
+      const bot = getTargetBot();
+      try {
+        const outcome = await savePersistentSelection({ api: ctx.api, bot, ui, modelCatalog, next });
+        if (outcome.error) {
+          showToast(outcome.error);
+          if (outcome.close) closePopover();
+          return;
+        }
+        showToast(next ? "Persistent mode on for this model." : "Standard mode on for this model.");
+        openModelPicker();
       } catch (error) {
         ctx.showError(error);
       }

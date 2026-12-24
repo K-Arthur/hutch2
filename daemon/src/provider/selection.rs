@@ -170,7 +170,26 @@ pub fn supports_needs(
     {
         return Err(format!("model {} does not declare {modality}", model.id));
     }
+    if needs.persistent {
+        persistent_compatible(provider, model)?;
+    }
     Ok(())
+}
+
+fn persistent_compatible(provider: &ProviderRecord, model: &ModelMetadata) -> Result<(), String> {
+    if !provider.provider.kind.supports_responses_api() {
+        return Err(format!(
+            "provider {} ({}) does not offer a Responses API route for Persistent mode",
+            provider.provider.id,
+            provider.provider.kind.as_str()
+        ));
+    }
+    model.persistent_reason().map_err(|reason| {
+        format!(
+            "model {} does not support Persistent mode: {reason}",
+            model.id
+        )
+    })
 }
 
 fn tool_format_compatible(kind: &ProviderKind, formats: &[String]) -> bool {
@@ -202,6 +221,9 @@ pub fn capability_note(needs: &CapabilityNeeds) -> String {
     }
     if needs.streaming {
         parts.push("streaming".to_string());
+    }
+    if needs.persistent {
+        parts.push("persistent mode".to_string());
     }
     if parts.is_empty() {
         "text chat with no extra capability".to_string()

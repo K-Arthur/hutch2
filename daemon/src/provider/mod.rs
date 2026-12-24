@@ -3,6 +3,7 @@
 //! ZeroClaw proxy config renderer.
 
 mod cache;
+pub mod capability;
 pub(crate) mod config_cache;
 mod context;
 pub use context::MAX_CONDENSE_REQUEST_TOKENS;
@@ -24,17 +25,19 @@ mod migrate;
 mod parse;
 mod parse_json;
 pub(crate) mod pinned;
-mod policy_caps;
+pub mod policy_caps;
 mod pricing;
 mod prompt;
 pub mod provision;
 pub mod proxy;
 mod request;
 mod request_body;
+pub mod responses;
 mod router_config;
 pub mod routing;
 mod selection;
 pub mod store_config;
+mod types_defaults;
 pub use prompt::CacheMechanism;
 pub mod types;
 pub mod validate;
@@ -42,6 +45,10 @@ mod validate_router;
 mod validate_v14;
 pub mod zeroclaw;
 
+pub use capability::{
+    RESPONSES_PROTOCOL, ResponsesApi, STATE_CHAINING_CONTINUATION_LOOP,
+    STATE_CHAINING_PREVIOUS_RESPONSE_ID, default_execution_modes, persistent_execution_modes,
+};
 pub use credentials::{
     CredentialStore, SecretAction, SecretReply, SecretRequest, SystemCredentials,
     allowlist_operations,

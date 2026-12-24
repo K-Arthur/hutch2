@@ -10,6 +10,8 @@ members = [
     "clients/mobile/src-tauri/plugins/hutch-push",
     "clients/mobile/src-tauri/plugins/hutch-secure-storage",
     "clients/tui",
+    "media",
+    "voice",
     "push-crypto",
     "relay",
 ]

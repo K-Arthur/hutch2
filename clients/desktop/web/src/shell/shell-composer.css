@@ -105,6 +105,17 @@
   white-space: nowrap;
 }
 
+.popover-badge {
+  flex: none;
+  padding: var(--space-2) var(--space-6);
+  border: var(--border-width) solid var(--color-primary-wash);
+  border-radius: var(--radius-6);
+  background: var(--color-primary-wash);
+  color: var(--color-primary);
+  font: var(--font-meta-strong);
+  white-space: nowrap;
+}
+
 .popover-cmd {
   font: var(--font-mono-label);
   color: var(--color-primary);

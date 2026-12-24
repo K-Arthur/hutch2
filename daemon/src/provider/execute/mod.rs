@@ -68,6 +68,7 @@ pub struct Router {
     context: ContextMemory,
     policy: Arc<PolicySnapshot>,
     config_cache: ConfigCache,
+    responses: crate::provider::responses::chain::ChainStore,
 }
 
 impl Router {

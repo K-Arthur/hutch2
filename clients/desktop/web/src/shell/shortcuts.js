@@ -1,5 +1,7 @@
 export const SHORTCUT_CATALOG = [
   { id: "search", section: "around", label: "Search everything", defaultCombo: "Mod+K", editable: true },
+  { id: "command_palette", section: "around", label: "Command palette", defaultCombo: "Mod+Shift+K", editable: true },
+  { id: "export_markdown", section: "around", label: "Export session as Markdown", defaultCombo: "Mod+Shift+E", editable: true },
   { id: "new_chat", section: "around", label: "New chat", defaultCombo: "Mod+N", editable: true },
   { id: "private_chat", section: "around", label: "Private chat", defaultCombo: "Mod+Shift+N", editable: true },
   { id: "nav_feed", section: "around", label: "Feed", defaultCombo: "Mod+1", editable: true },
@@ -131,6 +133,15 @@ export function isApprovalFocused(event) {
     if (card) return card;
   }
   return null;
+}
+
+// Browse-mode guard: when Screen reader mode is resolved On, plain arrow,
+// Space, Enter and letter keys stay with the screen reader's virtual cursor.
+// Mod/Alt shortcuts still fire; Escape only reaches an approval card's blur.
+export function screenReaderAllowsKey(event, screenReaderOn, approvalNode = null) {
+  if (!screenReaderOn) return true;
+  if (event?.metaKey || event?.ctrlKey || event?.altKey) return true;
+  return event?.key === "Escape" && Boolean(approvalNode);
 }
 
 export function findMatchedAction(event, bindings) {

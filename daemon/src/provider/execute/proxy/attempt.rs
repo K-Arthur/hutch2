@@ -23,6 +23,48 @@ impl Router {
         body: &Json,
         secret: Option<&str>,
         requested_max_tokens: u32,
+        persistent: bool,
+        cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+        emitted: &Cell<bool>,
+        emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
+    ) -> Result<UpstreamSuccess, AttemptError> {
+        if persistent {
+            return self.proxy_responses_attempt(
+                run_id,
+                decision,
+                model,
+                stream,
+                body,
+                secret,
+                requested_max_tokens,
+                cancel,
+                emitted,
+                emit,
+            );
+        }
+        self.proxy_chat_attempt(
+            run_id,
+            decision,
+            model,
+            stream,
+            body,
+            secret,
+            requested_max_tokens,
+            emitted,
+            emit,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn proxy_chat_attempt(
+        &self,
+        run_id: &str,
+        decision: &RouteDecision,
+        model: &ModelMetadata,
+        stream: bool,
+        body: &Json,
+        secret: Option<&str>,
+        requested_max_tokens: u32,
         emitted: &Cell<bool>,
         emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<UpstreamSuccess, AttemptError> {

@@ -9,15 +9,18 @@ use std::time::Duration;
 mod acp;
 mod approvals;
 pub mod coding;
+mod health;
 mod install;
 mod lifecycle;
 mod logs;
+mod persistent;
 mod pin;
 mod pin_cache;
 mod runtime;
 mod settings;
 mod state;
 mod turn;
+mod verify;
 
 pub mod paths;
 
@@ -47,6 +50,7 @@ pub struct PromptTurn {
     pub routing_index: u32,
     pub origin_channel: Option<String>,
     pub origin_ref: Option<String>,
+    pub persistent: Option<crate::persistent::PersistentRun>,
 }
 
 impl PromptTurn {
@@ -62,6 +66,7 @@ impl PromptTurn {
             routing_index: 0,
             origin_channel: None,
             origin_ref: None,
+            persistent: None,
         }
     }
 
@@ -138,7 +143,7 @@ impl Supervisor {
             let mut state = runtime::lock(&shared.inner);
             runtime::persist_locked(&shared, &mut state);
         }
-        lifecycle::spawn_health_thread(Arc::clone(&shared));
+        health::spawn_health_thread(Arc::clone(&shared));
         Ok(Self {
             shared,
             coding,
@@ -148,6 +153,10 @@ impl Supervisor {
 
     pub fn private_runs(&self) -> Arc<crate::private::PrivateRuns> {
         Arc::clone(&self.private)
+    }
+
+    pub fn persistent_registry(&self) -> Arc<crate::persistent::PersistentRegistry> {
+        Arc::clone(&self.shared.persistent)
     }
 
     pub fn install(

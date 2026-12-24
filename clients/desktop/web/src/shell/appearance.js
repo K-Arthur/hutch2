@@ -1,4 +1,5 @@
 import { applyTheme, setTheme } from "./theme.js";
+import { clearAnnouncements } from "./announcer.js";
 
 export const DEFAULT_APPEARANCE = {
   theme: "system",
@@ -6,7 +7,11 @@ export const DEFAULT_APPEARANCE = {
   text_size: "default",
   density: "comfortable",
   motion: "system",
+  screen_reader: "auto",
 };
+
+let screenReaderDetected = false;
+let lastAppearance = null;
 
 export function normalizeAppearance(raw = {}) {
   const pick = (val, allowed, fallback) => (allowed.has(val) ? val : fallback);
@@ -16,7 +21,34 @@ export function normalizeAppearance(raw = {}) {
     text_size: pick(raw.text_size, new Set(["small", "default", "large"]), DEFAULT_APPEARANCE.text_size),
     density: pick(raw.density, new Set(["comfortable", "compact"]), DEFAULT_APPEARANCE.density),
     motion: pick(raw.motion, new Set(["system", "reduced", "full"]), DEFAULT_APPEARANCE.motion),
+    screen_reader: pick(
+      raw.screen_reader,
+      new Set(["auto", "on", "off"]),
+      DEFAULT_APPEARANCE.screen_reader,
+    ),
   };
+}
+
+export function resolveScreenReader(choice, detected = false) {
+  if (choice === "on") return "on";
+  if (choice === "off") return "off";
+  return detected ? "on" : "off";
+}
+
+function applyResolvedScreenReader(prefs) {
+  if (typeof document === "undefined") return resolveScreenReader(prefs.screen_reader, screenReaderDetected);
+  const root = document.documentElement;
+  const resolved = resolveScreenReader(prefs.screen_reader, screenReaderDetected);
+  root.dataset.screenReader = resolved;
+  root.dataset.screenReaderChoice = prefs.screen_reader;
+  if (resolved !== "on") clearAnnouncements();
+  return resolved;
+}
+
+export function applyScreenReaderDetection(detected) {
+  screenReaderDetected = Boolean(detected);
+  if (!lastAppearance) return resolveScreenReader("auto", screenReaderDetected);
+  return applyResolvedScreenReader(lastAppearance);
 }
 
 export function resolveContrast(choice, prefersMore = false) {
@@ -33,6 +65,7 @@ export function resolveMotion(choice, prefersReduced = false) {
 
 export function applyAppearance(raw = {}) {
   const prefs = normalizeAppearance(raw);
+  lastAppearance = prefs;
   if (typeof document === "undefined") return prefs;
   if (typeof window !== "undefined") {
     if (prefs.theme !== document.documentElement.dataset.themeChoice) {
@@ -54,5 +87,6 @@ export function applyAppearance(raw = {}) {
   root.dataset.density = prefs.density;
   root.dataset.motion = resolveMotion(prefs.motion, Boolean(prefersReduced));
   root.dataset.motionChoice = prefs.motion;
+  applyResolvedScreenReader(prefs);
   return prefs;
 }

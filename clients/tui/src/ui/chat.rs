@@ -23,6 +23,8 @@ pub struct ChatGeometry {
     pub composer_h: usize,
     pub composer_max_lines: usize,
     pub notice_y: usize,
+    pub voice_y: usize,
+    pub voice_h: usize,
     pub mention_y: usize,
     pub mention_h: usize,
     pub indicator_y: usize,
@@ -47,7 +49,9 @@ pub fn chat_geometry(app: &App, width: usize, height: usize) -> ChatGeometry {
     let mention_h = mention::mention_height(app);
     let notice_h = usize::from(app.notice.is_some());
     let notice_y = composer_y.saturating_sub(1);
-    let mention_y = composer_y.saturating_sub(notice_h + mention_h);
+    let voice_h = crate::ui::voice::height(app);
+    let voice_y = composer_y.saturating_sub(notice_h + voice_h);
+    let mention_y = composer_y.saturating_sub(notice_h + voice_h + mention_h);
     let indicator_h = usize::from(app.active_run().is_some() || app.sending);
     let indicator_y = mention_y.saturating_sub(indicator_h);
     let tab_h = session_tabs::strip_height(app, content_w);
@@ -62,6 +66,8 @@ pub fn chat_geometry(app: &App, width: usize, height: usize) -> ChatGeometry {
         composer_h,
         composer_max_lines: max_lines,
         notice_y,
+        voice_y,
+        voice_h,
         mention_y,
         mention_h,
         indicator_y,
@@ -81,6 +87,8 @@ struct ChatGeometryParts {
     composer_h: usize,
     composer_max_lines: usize,
     notice_y: usize,
+    voice_y: usize,
+    voice_h: usize,
     mention_y: usize,
     mention_h: usize,
     indicator_y: usize,
@@ -100,6 +108,8 @@ fn cx_geometry(parts: ChatGeometryParts) -> ChatGeometry {
         composer_h: parts.composer_h,
         composer_max_lines: parts.composer_max_lines,
         notice_y: parts.notice_y,
+        voice_y: parts.voice_y,
+        voice_h: parts.voice_h,
         mention_y: parts.mention_y,
         mention_h: parts.mention_h,
         indicator_y: parts.indicator_y,
@@ -203,6 +213,15 @@ fn render_bottom_panels(
             geometry.mention_h,
         );
     }
+    if geometry.voice_h > 0 && geometry.voice_y + geometry.voice_h <= height {
+        crate::ui::voice::render(
+            buffer,
+            app,
+            geometry.content_x,
+            geometry.voice_y,
+            geometry.content_w,
+        );
+    }
     if geometry.notice_y < height {
         draw_notice(
             buffer,
@@ -271,7 +290,7 @@ fn render_indicator(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, widt
     } else {
         crate::work::presence::Presence::Working
     };
-    let stilled = app.reduced_motion || app.performance_mode;
+    let stilled = app.reduced_motion || app.performance_mode || app.screen_reader_mode;
     let mut line =
         crate::ui::botface::inline_badge_with_motion(face, presence, name, app.unicode, stilled);
     push_span(&mut line, " is ", Style::new().fg(Role::Secondary));

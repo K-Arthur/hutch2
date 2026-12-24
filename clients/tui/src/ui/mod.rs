@@ -51,6 +51,7 @@ pub mod text;
 pub mod themes;
 pub mod themes_preview;
 pub mod transcript;
+pub mod voice;
 
 use crate::app::{App, Screen};
 use crate::cell::{CellBuffer, Line, Style, draw_line, line_width, push_span};

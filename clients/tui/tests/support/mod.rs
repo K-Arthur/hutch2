@@ -38,6 +38,7 @@ pub fn base_app() -> App {
             provider: Some("openrouter".into()),
             model: Some("deepseek-v4-flash".into()),
             zdr: false,
+            persistent: false,
         }),
         ..Default::default()
     });

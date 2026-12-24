@@ -227,6 +227,7 @@ pub fn window_close_or_hide(app: AppHandle, state: State<'_, AppState>) -> Resul
     let keep_running = preferences::load_preferences(&state.app_data)
         .map(|prefs| prefs.general.keep_running_on_close)
         .unwrap_or(true);
+    crate::commands_voice::release(&state);
     if keep_running {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.hide();

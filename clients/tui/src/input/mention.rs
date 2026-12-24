@@ -5,7 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::app::{App, Focus, Overlay, Screen};
 use crate::model::BotView;
 
-pub const SLASH_COMMANDS: [(&str, &str); 10] = [
+pub const SLASH_COMMANDS: [(&str, &str); 16] = [
     ("/model", "switch or pick model"),
     ("/posture", "permission posture switcher"),
     ("/theme", "cycle colour theme"),
@@ -15,7 +15,13 @@ pub const SLASH_COMMANDS: [(&str, &str); 10] = [
     ("/search", "search chats, bots and memory"),
     ("/bots", "open assistants roster"),
     ("/settings", "open settings"),
+    ("/voice", "start or end real-time voice mode"),
+    ("/voice talk", "push-to-talk: press to talk, again to send"),
+    ("/voice mute", "mute or unmute the microphone"),
+    ("/voice interrupt", "interrupt Hutch while it speaks"),
     ("/help", "open keyboard map"),
+    ("/export md", "save this chat as Markdown"),
+    ("/export json", "save this chat as JSON"),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -244,6 +250,12 @@ impl App {
                 self.overlay = Overlay::Help;
                 self.work.help_scroll = 0;
             }
+            other if other == "/voice" || other.starts_with("/voice ") => {
+                self.execute_voice_command(other.trim_start_matches("/voice").trim());
+            }
+            "/export md" => self.dispatch_export_session("markdown", None),
+            "/export json" => self.dispatch_export_session("json", None),
+            other if other.starts_with("/export") => self.execute_slash_export(other),
             other => self.set_notice(format!("unknown command: {other}")),
         }
     }

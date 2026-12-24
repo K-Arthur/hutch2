@@ -29,10 +29,11 @@ pub fn render_model_picker(
         .model_bot()
         .map(|b| b.name)
         .unwrap_or_else(|| app.bot_name());
+    let suffix = persistent_title_suffix(app, &choices, selected);
     let title = if for_next_run {
-        format!("Model for next run ({bot})")
+        format!("Model for next run ({bot}){suffix}")
     } else {
-        format!("Model for {bot}")
+        format!("Model for {bot}{suffix}")
     };
     draw_modal_title(buffer, x + 2, y + 1, inner_w, &title);
     draw_filter_line(buffer, app, x + 2, y + 2, inner_w, filter);
@@ -54,10 +55,30 @@ pub fn render_model_picker(
         &[
             ("↑↓", "move"),
             ("enter", "select"),
+            ("p", "persistent"),
             ("s", "full list"),
             ("esc", "close"),
         ],
     );
+}
+
+fn persistent_title_suffix(
+    app: &App,
+    choices: &[crate::work::models::ModelChoice],
+    selected: usize,
+) -> String {
+    let Some(choice) = choices.get(selected.min(choices.len().saturating_sub(1))) else {
+        return String::new();
+    };
+    if !choice.persistent {
+        return " · Persistent unavailable".to_string();
+    }
+    let state = if app.work.models_persistent {
+        "on"
+    } else {
+        "off"
+    };
+    format!(" · Persistent {state}")
 }
 
 fn draw_modal_title(buffer: &mut CellBuffer, x: usize, y: usize, w: usize, title: &str) {
@@ -122,9 +143,14 @@ fn draw_picker_choices(
         } else {
             &choice.tier
         };
+        let persistent = if choice.persistent {
+            " · Persistent"
+        } else {
+            ""
+        };
         push_span(
             &mut line,
-            format!(" · {} · {tag}", choice.provider),
+            format!(" · {} · {tag}{persistent}", choice.provider),
             Style::new().fg(Role::Secondary).bg(bg),
         );
         buffer.fill_rect(x, y + off, inner_w, 1, ' ', Style::new().bg(bg));

@@ -15,6 +15,7 @@ import {
   renderRulesTab,
 } from "./settings-work.js";
 import { renderRelayTab } from "./settings-relay.js";
+import { renderVoiceTab } from "./settings-voice.js";
 
 const SETTINGS_TABS = [
   { id: "general", label: "General", title: "General", subtitle: "How Hutch starts and updates. Nothing here changes what assistants may do." },
@@ -23,6 +24,7 @@ const SETTINGS_TABS = [
   { id: "connections", label: "Connections", title: "Connections", subtitle: "What your assistants can reach. Each assistant only uses the ones you give it on its page." },
   { id: "channels", label: "Channels", title: "Channels", subtitle: "Start work from Telegram or email while you're away. A channel can ask for things. It can never approve one." },
   { id: "models", label: "Models", title: "Models", subtitle: "Where assistants may run, and which models new chats start with." },
+  { id: "voice", label: "Voice", title: "Voice", subtitle: "How Hutch listens and speaks on this computer. Voice never approves an action." },
   { id: "phone", label: "Phone", title: "Phone", subtitle: "Paired phones and how they approve." },
   { id: "brief", label: "Brief and updates", title: "Brief and updates", subtitle: "When the morning brief is prepared and what Activity shows." },
   { id: "data", label: "Data and privacy", title: "Data and privacy", subtitle: "Memory, local files, export and delete." },
@@ -127,11 +129,12 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
         ${nav}
         <div class="settings-content">
           ${wrap("general", renderGeneralTab(prefs, extras.shortcutsCount, info, daemon))}
-          ${wrap("appearance", renderAppearanceTab(choice, prefs))}
+          ${wrap("appearance", renderAppearanceTab(choice, prefs, extras.screenReader || {}))}
           ${wrap("rules", renderRulesTab(extras.standingRules, ui.rulesFilter || "all"))}
           ${wrap("connections", connectionsBody)}
           ${wrap("channels", renderChannelsTab(extras.channels))}
           ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog))}
+          ${wrap("voice", renderVoiceTab(extras, prefs, ui))}
           ${wrap("phone", renderPhoneTab(extras.pairedPhones, ui))}
           ${wrap("brief", renderBriefTab(prefs))}
           ${wrap("data", dataBody)}

@@ -1,8 +1,11 @@
-import { effectiveBindings, findMatchedAction } from "./shortcuts.js";
+import { effectiveBindings, findMatchedAction, screenReaderAllowsKey } from "./shortcuts.js";
 import { openShortcutsModal } from "./views/shortcuts-modal.js";
 import { openAddAssistantModal } from "./views/assistant-modals.js";
 import { openNewRoutineModal } from "./views/routines.js";
 import { chatWith, newChat, openPrivateChat, togglePrivateNew } from "./new-chat-action.js";
+import { openCommandPalette } from "./command-palette.js";
+import { livePrivateRunId, runSessionExport } from "./export-menu.js";
+import { showToast } from "./composer-flows.js";
 
 function openQuitConfirmDialog({ onQuit }) {
   document.querySelector("[data-quit-dialog]")?.remove();
@@ -99,6 +102,33 @@ function showShortcuts(deps) {
   });
 }
 
+function exportFromState(state, format, deps) {
+  return runSessionExport(state, format, {
+    api: deps.api,
+    showError: deps.showError,
+    showToast,
+    livePrivate: livePrivateRunId(),
+  });
+}
+
+function openPalette(deps) {
+  const { state, navigate, refreshSidebar } = deps;
+  const ctx = actionContext(deps);
+  openCommandPalette({
+    state,
+    livePrivate: livePrivateRunId(),
+    onAction: (action) => {
+      if (action === "export-markdown") exportFromState(state, "markdown", deps);
+      else if (action === "export-json") exportFromState(state, "json", deps);
+      else if (action === "search") navigate("#/search");
+      else if (action === "new-chat") newChat(ctx);
+      else if (action === "new-private-chat") openPrivateChat(state, refreshSidebar, navigate);
+      else if (action === "open-shortcuts") showShortcuts(deps);
+      else if (action === "settings") navigate("#/settings");
+    },
+  });
+}
+
 function approvalIdOf(node) {
   return node?.getAttribute?.("approval-id") || node?.dataset?.approvalId;
 }
@@ -135,6 +165,8 @@ function handleGlobalAction(action, node, deps) {
     state.drawerOpen = !state.drawerOpen;
     renderRoute();
   } else if (action === "open-shortcuts") showShortcuts(deps);
+  else if (action === "export-markdown") exportFromState(state, "markdown", deps);
+  else if (action === "export-json") exportFromState(state, "json", deps);
   else if (action === "open-add-assistant") {
     openAddAssistantModal({
       onCreated: async (bot) => {
@@ -191,6 +223,8 @@ export function bindKeyboard(deps) {
     const match = findMatchedAction(event, effectiveBindings(state.shortcutOverrides || {}));
     if (!match) return;
     const { action, approvalNode } = match;
+    const screenReaderOn = document.documentElement?.dataset?.screenReader === "on";
+    if (!screenReaderAllowsKey(event, screenReaderOn, approvalNode)) return;
     if (["send", "newline", "edit_last", "steer", "mention_or_cmd"].includes(action)) return;
     event.preventDefault();
     const routes = {
@@ -211,6 +245,8 @@ export function bindKeyboard(deps) {
     if (action === "fold_sidebar") { toggleFold(); return; }
     if (action === "run_details") { state.drawerOpen = !state.drawerOpen; renderRoute(); return; }
     if (action === "shortcuts_help") { showShortcuts(deps); return; }
+    if (action === "command_palette") { openPalette(deps); return; }
+    if (action === "export_markdown") { exportFromState(state, "markdown", deps); return; }
     if (action === "close_window") { api.windowCloseOrHide?.().catch(() => {}); return; }
     if (action === "quit_app") {
       const privateActive = Boolean(document.querySelector('[data-private-run][data-private-terminal="false"]'));
@@ -242,7 +278,11 @@ export function bindKeyboard(deps) {
     }
     if (action === "talk") {
       document.querySelector("hutch-composer")?.dispatchEvent(
-        new CustomEvent("hutch-composer-talk", { bubbles: true, composed: true }),
+        new CustomEvent("hutch-composer-talk", {
+          bubbles: true,
+          composed: true,
+          detail: { mode: "hands_free" },
+        }),
       );
       return;
     }

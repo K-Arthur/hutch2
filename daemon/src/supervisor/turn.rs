@@ -34,6 +34,8 @@ impl Supervisor {
     }
 
     pub fn cancel_run(&self, run_id: &str) -> Result<(), SupervisorError> {
+        self.shared.persistent.cancel(run_id);
+        self.shared.attribution.cancel(run_id);
         if self
             .coding_cancel(run_id)
             .map_err(|error| SupervisorError::Coding {
@@ -51,13 +53,14 @@ impl Supervisor {
             inner.run_finished(run_id, state);
             persist_locked(&self.shared, &mut inner);
         }
+        self.shared.persistent.finish(run_id);
         self.shared.changed.notify_all();
         finish_private(&self.shared, run_id, state);
         withdraw_for_run(&self.shared, run_id);
     }
 }
 
-const TURN_TIMEOUT: Duration = Duration::from_secs(3_600);
+pub(super) const TURN_TIMEOUT: Duration = Duration::from_secs(3_600);
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) fn start(
@@ -69,6 +72,10 @@ pub(crate) fn start(
     let run_id = run_id.to_string();
     let prompt = prompt.to_string();
     std::thread::spawn(move || {
+        if let Some(plan) = shared.persistent.plan(&run_id) {
+            super::persistent::run(shared, run_id, session, prompt, plan);
+            return;
+        }
         let params = Json::object(vec![
             ("sessionId", Json::string(&session)),
             ("prompt", Json::string(&prompt)),
@@ -86,16 +93,21 @@ pub(crate) fn start(
                 RunState::Failed
             }
         };
-        {
-            let mut inner = lock(&shared.inner);
-            inner.run_finished(&run_id, state);
-            persist_locked(&shared, &mut inner);
-        }
-        shared.changed.notify_all();
-        finish_private(&shared, &run_id, state);
-        withdraw_for_run(&shared, &run_id);
+        complete_run(&shared, &run_id, state);
     });
     Ok(())
+}
+
+pub(super) fn complete_run(shared: &Arc<Shared>, run_id: &str, state: RunState) {
+    {
+        let mut inner = lock(&shared.inner);
+        inner.run_finished(run_id, state);
+        persist_locked(shared, &mut inner);
+    }
+    shared.persistent.finish(run_id);
+    shared.changed.notify_all();
+    finish_private(shared, run_id, state);
+    withdraw_for_run(shared, run_id);
 }
 
 fn finish_private(shared: &Arc<Shared>, run_id: &str, state: RunState) {
@@ -168,12 +180,19 @@ pub(crate) fn store_start(
         turn: turn.turn,
         occurred_at: occurred_at.to_string(),
     };
-    let stored = match (&turn.origin_ref, &turn.origin_channel) {
-        (Some(origin), _) => shared.store.start_run_from(start, origin),
-        (None, Some(channel)) => shared
-            .store
-            .start_run_from(start, &format!("channel:{channel}")),
-        (None, None) => shared.store.start_run(start),
+    let source = match (&turn.origin_ref, &turn.origin_channel) {
+        (Some(origin), _) => origin.clone(),
+        (None, Some(channel)) => format!("channel:{channel}"),
+        (None, None) => "supervisor".to_string(),
+    };
+    let stored = match &turn.persistent {
+        Some(persistent) => shared.store.start_run_with_extras(
+            start,
+            &source,
+            "persistent",
+            Some(persistent.start_json()),
+        ),
+        None => shared.store.start_run_from(start, &source),
     };
     stored
         .map(|_| ())

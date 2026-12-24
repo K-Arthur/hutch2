@@ -5,11 +5,16 @@ mod channel;
 mod channel_jobs;
 mod commands;
 mod commands_account;
+mod commands_export;
+mod commands_export_files;
 mod commands_pairing;
+mod commands_preview;
 mod commands_private;
 mod commands_run;
 mod commands_settings;
 mod commands_spend;
+mod commands_voice;
+mod commands_voice_stream;
 mod commands_work;
 #[cfg(test)]
 mod config_tests;
@@ -30,6 +35,7 @@ mod practice;
 mod practice_acp;
 mod preferences;
 mod presence;
+mod preview;
 mod provider_catalog;
 mod provider_setup;
 mod real_activity;
@@ -46,6 +52,7 @@ mod real_memory;
 mod real_routines;
 mod real_rules;
 mod real_search;
+mod screen_reader;
 mod selftest;
 mod service;
 mod settings;
@@ -60,7 +67,6 @@ mod setup;
 mod spend;
 mod status;
 mod tasks;
-
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -76,10 +82,14 @@ pub struct AppState {
     pub connect_lock: Mutex<()>,
     pub connecting: AtomicBool,
     pub run_stream: Mutex<Option<commands_run::RunStream>>,
+    pub voice_session_stream: Mutex<Option<commands_voice_stream::VoiceStream>>,
+    pub voice_model_stream: Mutex<Option<commands_voice_stream::VoiceStream>>,
+    pub voice_session_id: Mutex<Option<String>>,
     pub presence_wake: presence::Wake,
     pub presence_lock: Mutex<()>,
     pub practice: Mutex<Option<practice::PracticeSession>>,
     pub download: Arc<Mutex<local_models::DownloadState>>,
+    pub preview: Arc<preview::PreviewManager>,
 }
 
 fn main() {
@@ -138,10 +148,14 @@ fn build_state(args: &[String], app_data: &Path) -> AppState {
         connect_lock: Mutex::new(()),
         connecting: AtomicBool::new(true),
         run_stream: Mutex::new(None),
+        voice_session_stream: Mutex::new(None),
+        voice_model_stream: Mutex::new(None),
+        voice_session_id: Mutex::new(None),
         presence_wake: presence::Wake::new(),
         presence_lock: Mutex::new(()),
         practice: Mutex::new(None),
         download: Arc::new(Mutex::new(local_models::DownloadState::default())),
+        preview: Arc::new(preview::PreviewManager::new()),
     }
 }
 
@@ -165,6 +179,12 @@ macro_rules! build_hutch_app {
                 commands::list_files,
                 commands::get_file,
                 commands::export_file,
+                commands_export::export_session,
+                commands_preview::file_preview_open,
+                commands_preview::file_preview_close,
+                commands_preview::file_preview_source,
+                commands_preview::preview_open_external,
+                commands_preview::preview_open_in_browser,
                 commands::choose_attachment,
                 commands::check_attachment,
                 commands::allow_attachment,
@@ -190,6 +210,23 @@ macro_rules! build_hutch_app {
                 commands_run::subscribe_run,
                 commands_run::unsubscribe_run,
                 commands_run::selftest_drop_run_stream,
+                commands_voice::voice_status,
+                commands_voice::voice_models,
+                commands_voice::voice_install_model,
+                commands_voice::voice_delete_model,
+                commands_voice::voice_devices,
+                commands_voice::voice_select_devices,
+                commands_voice::voice_start_session,
+                commands_voice::voice_stop_session,
+                commands_voice::voice_mute,
+                commands_voice::voice_interrupt,
+                commands_voice::voice_mode,
+                commands_voice::voice_talk,
+                commands_voice::voice_snapshot,
+                commands_voice::voice_subscribe_session,
+                commands_voice::voice_unsubscribe_session,
+                commands_voice::voice_subscribe_models,
+                commands_voice::voice_unsubscribe_models,
                 commands_private::private_model_preview,
                 commands_private::private_model_options,
                 commands_private::private_create_run,
@@ -240,6 +277,7 @@ macro_rules! build_hutch_app {
                 commands_private::app_quit_now,
                 commands_work::preferences_get,
                 commands_work::preferences_patch,
+                screen_reader::screen_reader_detect,
                 commands_work::shortcuts_get,
                 commands_work::shortcuts_save,
                 commands_work::shortcuts_reset,
@@ -279,6 +317,7 @@ fn run_app(state: AppState, app_data: PathBuf) {
     app.run(|handle, event| {
         if let tauri::RunEvent::Exit = event {
             let state = handle.state::<AppState>();
+            state.preview.shutdown();
             commands_run::shutdown(&state);
         }
     });

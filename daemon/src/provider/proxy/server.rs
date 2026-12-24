@@ -130,6 +130,8 @@ fn respond_chat(state: &ServerState, stream: &mut TcpStream, request: &Request) 
             &active.bot_id,
             active.pinned.as_ref(),
             &body,
+            active.persistent,
+            Some(active.cancel.clone()),
             &mut emit,
         );
         (outcome, writer.started())

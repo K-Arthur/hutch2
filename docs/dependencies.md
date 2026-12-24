@@ -16,6 +16,8 @@ None. The S1.1 scaffold has no third-party dependencies.
 - `serde`, `serde_json` — typed IPC payloads and fixture/status parsing at the
   shell boundary. The daemon keeps its own hand-written JSON; this declaration
   covers the desktop shell only.
+- `getrandom` 0.3 is reused from the Pairing declaration above for desktop
+  preview tokens; no additional dependency name or count is introduced.
 
 ## Terminal client (T1)
 
@@ -77,6 +79,79 @@ already declared `serde`, `serde_json`, `hmac`, `sha2`, `base64` and
 storage; the daemon reuses the already declared `chacha20poly1305` for the
 end-to-end sync bundle. `hutch-accounts` is first-party workspace code and
 replaces no dependency.
+
+## Voice host (Voice Phase 1)
+
+All voice engine/audio dependencies belong to the separate `hutch-voice`
+crate (`voice/`); the daemon binary keeps its existing zero-extra-dependency
+set and talks to the host over private stdio JSONL. Pinned versions, upstream
+repositories, licenses and notices are recorded in
+`voice/THIRD_PARTY_NOTICES.md`; license texts are preserved under
+`voice/licenses/`.
+
+- `earshot` =2.0.0 (MIT OR Apache-2.0) — pure-Rust streaming VAD at 16 kHz /
+  256-sample frames for speech boundaries and barge-in qualification. It
+  replaces a model-based Silero ONNX VAD in the default build and needs no
+  model file.
+- `cpal` =0.18.2 (Apache-2.0) — cross-platform device enumeration, capture and
+  playback (Linux ALSA via `libasound2-dev`, CoreAudio, WASAPI). It replaces
+  hand-rolled OS audio FFI, which the workspace `unsafe_code = "forbid"` bars.
+  Linux build machines need ALSA headers and `pkg-config`.
+- `rubato` =5.1.1 (MIT OR Apache-2.0) — streaming resampling between device
+  rates (48 kHz), the 16 kHz VAD/STT rate and TTS output (24 kHz). It replaces
+  a hand-rolled resampler.
+- `decibri-aec` =0.2.0 (Apache-2.0) — pure-Rust 16 kHz acoustic echo
+  canceller using the exact playback PCM as the render reference. It replaces
+  the native `webrtc-audio-processing` default in Phase 1 because the bundled
+  C++ APM build requires `meson` and a system `libwebrtc-audio-processing`
+  that are not present in CI; the `EchoCanceller` trait keeps WebRTC APM
+  swappable, and half-duplex gating is the fallback when AEC is unavailable
+  or disabled (`HUTCH_VOICE_AEC=off`).
+- `sherpa-onnx` =2.0.4 (Apache-2.0, default `sherpa` feature) — streaming
+  `OnlineRecognizer` ASR and `OfflineTts` Kokoro synthesis with the streaming
+  `generate_with_config` callback for early cancellation. It replaces a
+  Python/PyTorch voice stack. The Linux x64 static prebuilt archive used for
+  builds is pinned to `sherpa-onnx-v2.0.4-linux-x64-static-lib.tar.bz2`
+  (`sha256 26b2dcc7d07885bf3d0662c656bd6f8bdd24f83dad024fead68b1571aba052ed`);
+  set `SHERPA_ONNX_ARCHIVE_DIR` to a pre-fetched copy for offline/reproducible
+  CI builds and `SHERPA_ONNX_LIB_DIR` for a pre-extracted library. Linking
+  needs a C++ toolchain.
+- `serde` and `serde_json` are reused from the declarations above for the
+  voice host protocol; the daemon parses the same JSONL with its hand-written
+  JSON module. Model installs use the existing `curl`/`tar` subprocess pattern
+  and verify pinned sizes and SHA-256 digests in `hutch-voice`.
+
+Declared total is 19 third-party dependency names in the tracked workspace (5
+new names for the voice host).
+
+## Media host (Creator Studio Phase 1)
+
+`hutch-media` (`media/`) is a first-party workspace crate and `hutch-media`
+RPC binary. It reuses the already-declared `serde`, `serde_json` and `sha2`
+crates and adds no third-party crate dependency. Engine binaries are pinned in
+`media/upstream.lock.json`; upstream licence texts live under
+`media/licenses/` and are summarized in `media/THIRD_PARTY_NOTICES.md`.
+
+- FFmpeg `n9.1` (`74e4393595cf2b5857f0da925c4e0dd74ea306e5`) — LGPL-2.1+ core;
+  GPL-2.0+ only for `--enable-gpl` builds. Invoked as a child process with argv
+  arrays only (`-protocol_whitelist file`, `-progress pipe:1`). A strict pin
+  checks the `n9.1` version plus FFmpeg/FFprobe SHA-256 against
+  `verified_builds` in the lock file. The development host's verified build is
+  an operator-supplied GPL-enabled system binary; it is neither bundled nor
+  redistributed. A distributed build must ship an LGPL build. H.264/HEVC/AAC
+  patent licensing remains a separate review item.
+- OpenTimelineIO `v0.18.0` (`209d72343bec4487a3b518fea7d7955da5765af3`,
+  Apache-2.0) — the OTIO-compatible subset and `.otio` mapping are implemented
+  in Rust; no Python/C++ runtime is embedded.
+- whisper.cpp `v1.9.6` (`96ec4d9823e9d0211944172da35f9f29134af990`, MIT) —
+  optional external `whisper-cli` for word timestamps; not bundled, model files
+  are operator-supplied.
+- auto-editor `31.13.0` (`c2a1c6216f7b5863e14334d9d8e21ce7410e501a`, Unlicense)
+  — silence-cut heuristic reference only; not bundled or invoked.
+- libass `0.17.5` (`4a05d8127f525943ebf45fdc6497c9e665947f0d`, ISC) — ASS/SSA
+  caption rendering inside the pinned FFmpeg build's `subtitles` filter.
+
+Declared total remains 19 third-party dependency names in the tracked workspace.
 
 ## Sharing one daemon (`hutch-attach`)
 

@@ -28,6 +28,29 @@ pub fn change_key(kind: &str, target: &str) -> String {
     )
 }
 
+pub fn export_session(
+    client: &DaemonClient,
+    request: &crate::work::export::ExportSessionRequest<'_>,
+) -> Result<Value, Problem> {
+    let body = json!({
+        "format": request.format,
+        "run_ids": request.run_ids,
+        "session": {
+            "id": request.chat_id,
+            "title": request.title,
+            "kind": request.kind,
+            "assistant_id": "default",
+            "assistant_name": "Hutch",
+        },
+        "allow_live_private": request.allow_live_private,
+    });
+    client.post(
+        "/v1/exports/transcript",
+        Some(&body),
+        Duration::from_secs(30),
+    )
+}
+
 pub fn fetch_approvals(client: &DaemonClient) -> Result<Vec<ApprovalView>, Problem> {
     decode(client.get("/v1/approvals", QUERY_TIMEOUT)?)
 }
@@ -75,13 +98,15 @@ pub fn update_bot_model(
     bot_id: &str,
     provider: &str,
     model: &str,
+    persistent: bool,
     key: &str,
 ) -> Result<BotView, Problem> {
     let body = json!({
         "model": {
             "sticky": true,
             "provider": provider,
-            "model": model
+            "model": model,
+            "persistent": persistent
         }
     });
     decode(client.patch_keyed(

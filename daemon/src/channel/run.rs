@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
 use crate::json::Json;
+use crate::persistent::{PersistentRun, VerificationPlan};
+use crate::provider::{CapabilityNeeds, Difficulty, RunRequest, routing};
 use crate::supervisor::{PromptTurn, RunRecord, RunState, SupervisorError};
 
 use super::ChannelState;
@@ -14,6 +16,8 @@ pub(crate) struct StartRequest<'a> {
     pub channel_record: Option<Json>,
     pub run_record: Option<RunRecordSpec>,
     pub private: Option<PrivateRequest>,
+    pub persistent: Option<bool>,
+    pub verification: Option<VerificationPlan>,
 }
 
 pub(crate) struct PrivateRequest {
@@ -36,36 +40,17 @@ pub(crate) fn start_run(
     if let Some(active) = state.active_run() {
         return Err((409, "run_active", format!("run {active} is still active")));
     }
+    let persistent = persistent_start(state, &request)?;
     let private = private_start(state, &request)?;
-    let run = begin(state, &request, private)?;
-    if let Some(record) = request.channel_record
-        && let Err(error) = state.ingest.store().append_unmapped(
-            &run.run_id,
-            "hutch:channel",
-            "channel message",
-            record,
-        )
-    {
-        return Err(fail_run(
-            state,
-            &run.run_id,
-            format!("cannot record channel message: {error}"),
+    if private.is_some() && persistent.is_some() {
+        return Err((
+            400,
+            "private_persistent_not_supported",
+            "private runs cannot use Persistent mode".to_string(),
         ));
     }
-    if let Some(record) = request.run_record
-        && let Err(error) = state.ingest.store().append_unmapped(
-            &run.run_id,
-            record.source,
-            record.reason,
-            record.raw,
-        )
-    {
-        return Err(fail_run(
-            state,
-            &run.run_id,
-            format!("cannot record run origin: {error}"),
-        ));
-    }
+    let run = begin(state, &request, private, persistent)?;
+    record_origins(state, &run.run_id, &request)?;
     let Some(session) = run.session_id.clone() else {
         return Err(fail_run(
             state,
@@ -84,6 +69,42 @@ pub(crate) fn start_run(
         return Err(fail_run(state, &run.run_id, error.to_string()));
     }
     Ok(run.run_id)
+}
+
+fn record_origins(
+    state: &Arc<ChannelState>,
+    run_id: &str,
+    request: &StartRequest<'_>,
+) -> Result<(), StartError> {
+    if let Some(record) = request.channel_record.as_ref()
+        && let Err(error) = state.ingest.store().append_unmapped(
+            run_id,
+            "hutch:channel",
+            "channel message",
+            record.clone(),
+        )
+    {
+        return Err(fail_run(
+            state,
+            run_id,
+            format!("cannot record channel message: {error}"),
+        ));
+    }
+    if let Some(record) = request.run_record.as_ref()
+        && let Err(error) = state.ingest.store().append_unmapped(
+            run_id,
+            record.source,
+            record.reason,
+            record.raw.clone(),
+        )
+    {
+        return Err(fail_run(
+            state,
+            run_id,
+            format!("cannot record run origin: {error}"),
+        ));
+    }
+    Ok(())
 }
 
 fn private_start(
@@ -127,6 +148,7 @@ fn begin(
     state: &Arc<ChannelState>,
     request: &StartRequest<'_>,
     private: Option<crate::private::PrivateStart>,
+    persistent: Option<PersistentRun>,
 ) -> Result<RunRecord, StartError> {
     let mut turn = PromptTurn::new(request.prompt);
     turn.bot_id = request.bot_id.to_string();
@@ -135,6 +157,7 @@ fn begin(
     turn.model = state.model.clone();
     turn.origin_channel = request.origin_channel.map(str::to_string);
     turn.origin_ref = request.origin_ref.clone();
+    turn.persistent = persistent;
     let mut supervisor = supervisor(state).map_err(backend)?;
     match supervisor.begin_run(turn) {
         Ok(run) => Ok(run),
@@ -145,6 +168,66 @@ fn begin(
         )),
         Err(error) => Err(backend(error.to_string())),
     }
+}
+
+fn persistent_start(
+    state: &Arc<ChannelState>,
+    request: &StartRequest<'_>,
+) -> Result<Option<PersistentRun>, StartError> {
+    let config = state.config_cache.loaded(&state.app_data).ok();
+    let bot_persistent = config
+        .as_ref()
+        .and_then(|config| config.router.bots.get(request.bot_id))
+        .is_some_and(|choice| choice.persistent);
+    let persistent = request.persistent.unwrap_or(bot_persistent);
+    if !persistent {
+        return Ok(None);
+    }
+    if request.private.is_some() {
+        return Err((
+            400,
+            "private_persistent_not_supported",
+            "private runs cannot use Persistent mode".to_string(),
+        ));
+    }
+    let config = config.ok_or_else(|| {
+        (
+            400,
+            "persistent_not_supported",
+            "provider configuration is unavailable for a Persistent run".to_string(),
+        )
+    })?;
+    let policy = state.policy.files();
+    let mut route_request = RunRequest::new(request.prompt);
+    route_request.bot_id = request.bot_id.to_string();
+    route_request.difficulty = Difficulty::Standard;
+    route_request.needs = CapabilityNeeds {
+        tools: true,
+        streaming: true,
+        persistent: true,
+        ..CapabilityNeeds::default()
+    };
+    let decision = routing::resolve_route(&config, &policy, &state.store, &route_request)
+        .map_err(|message| (400, "persistent_not_supported", message))?;
+    if !decision.provider.provider.kind.supports_responses_api() {
+        return Err((
+            400,
+            "persistent_not_supported",
+            format!(
+                "provider {} does not offer a Responses API route for Persistent mode",
+                decision.provider.provider.id
+            ),
+        ));
+    }
+    decision
+        .model
+        .persistent_reason()
+        .map_err(|reason| (400, "persistent_not_supported", reason))?;
+    Ok(Some(PersistentRun {
+        verification: request.verification.clone().unwrap_or_default(),
+        state_chaining: decision.model.persistent_state_chaining().to_string(),
+        store: decision.model.persistent_store_allowed(),
+    }))
 }
 
 fn fail_run(state: &Arc<ChannelState>, run_id: &str, message: String) -> StartError {

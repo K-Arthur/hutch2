@@ -22,6 +22,39 @@ pub fn save_theme(app_data: &Path, name: &str) -> Result<(), String> {
     write_field(app_data, "theme", Value::String(name.to_string()))
 }
 
+/// Resolve the shared Desktop `appearance.screen_reader` choice for the TUI.
+/// Explicit On/Off always wins; Auto follows HUTCH_SCREEN_READER=1|0 and
+/// otherwise falls back to Off without spawning a platform probe.
+pub fn resolve_screen_reader_mode(choice: &str, env_value: Option<&str>) -> bool {
+    match choice.trim().to_ascii_lowercase().as_str() {
+        "on" => true,
+        "off" => false,
+        _ => env_value
+            .and_then(crate::work::motion::parse_bool_signal)
+            .unwrap_or(false),
+    }
+}
+
+pub fn load_screen_reader_mode(app_data: &Path) -> Result<bool, String> {
+    let path = app_data.join("desktop").join("preferences.json");
+    let choice = match fs::read_to_string(&path) {
+        Ok(text) => {
+            let value: Value = serde_json::from_str(&text)
+                .map_err(|error| format!("read {}: {error}", path.display()))?;
+            value
+                .get("appearance")
+                .and_then(|appearance| appearance.get("screen_reader"))
+                .and_then(Value::as_str)
+                .unwrap_or("auto")
+                .to_string()
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "auto".to_string(),
+        Err(error) => return Err(format!("read {}: {error}", path.display())),
+    };
+    let env = std::env::var("HUTCH_SCREEN_READER").ok();
+    Ok(resolve_screen_reader_mode(&choice, env.as_deref()))
+}
+
 pub fn load_performance_mode(app_data: &Path) -> Result<Option<bool>, String> {
     let value = read_document(app_data)?;
     Ok(value.get("performance_mode").and_then(Value::as_bool))
@@ -136,6 +169,36 @@ mod tests {
         save_performance_mode(&base, false).expect("save");
         assert_eq!(load_performance_mode(&base), Ok(Some(false)));
         assert_eq!(load_theme(&base), Ok(Some("Nord".to_string())));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn screen_reader_mode_reads_desktop_preferences_and_env_fallback() {
+        let base = std::env::temp_dir().join(format!("hutch-tui-prefs-sr-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        assert!(resolve_screen_reader_mode("on", Some("0")));
+        assert!(!resolve_screen_reader_mode("off", Some("1")));
+        assert!(resolve_screen_reader_mode("auto", Some("1")));
+        assert!(!resolve_screen_reader_mode("auto", Some("0")));
+        assert!(!resolve_screen_reader_mode("auto", None));
+        assert!(resolve_screen_reader_mode("bogus", Some("1")));
+        let desktop = base.join("desktop");
+        fs::create_dir_all(&desktop).expect("desktop dir");
+        assert!(!load_screen_reader_mode(&base).expect("missing preferences default off"));
+        fs::write(
+            desktop.join("preferences.json"),
+            r#"{"appearance":{"screen_reader":"on"}}"#,
+        )
+        .expect("write on");
+        assert!(load_screen_reader_mode(&base).expect("on"));
+        fs::write(
+            desktop.join("preferences.json"),
+            r#"{"appearance":{"screen_reader":"off"}}"#,
+        )
+        .expect("write off");
+        assert!(!load_screen_reader_mode(&base).expect("off"));
+        fs::write(desktop.join("preferences.json"), "not json").expect("bad json");
+        assert!(load_screen_reader_mode(&base).is_err());
         let _ = fs::remove_dir_all(&base);
     }
 

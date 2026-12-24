@@ -25,7 +25,17 @@ impl App {
     }
 
     pub fn motion_active(&self) -> bool {
-        !self.reduced_motion && !self.performance_mode
+        !self.reduced_motion && !self.performance_mode && !self.screen_reader_mode
+    }
+
+    pub fn load_screen_reader_preference(&mut self) {
+        match preferences::load_screen_reader_mode(&self.app_data) {
+            Ok(value) => self.screen_reader_mode = value,
+            Err(error) => {
+                self.screen_reader_mode = false;
+                self.notice = Some(format!("screen reader preference unavailable: {error}"));
+            }
+        }
     }
 
     pub fn layout_compact_for(&self, width: usize, height: usize) -> bool {
@@ -115,7 +125,7 @@ impl App {
     }
 
     pub fn record_approval_attention(&mut self, approval_id: &str) {
-        if self.performance_mode || self.reduced_motion {
+        if self.performance_mode || self.reduced_motion || self.screen_reader_mode {
             return;
         }
         self.approval_attention

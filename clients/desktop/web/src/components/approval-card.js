@@ -326,7 +326,7 @@ class HutchApprovalCard extends HutchElement {
       ? `<div class="settled" data-state="${escapeHtml(state)}">${escapeHtml(SETTLED_WORDS[state] || `${state} — settled.`)}</div>`
       : `<div class="decisions">${this.actionsHtml(title, target, flagged)}</div>`;
     this.shadowRoot.innerHTML = `
-      <section class="card${flagged ? " is-flagged" : ""}" role="group" aria-labelledby="approval-title">
+      <section class="card${flagged ? " is-flagged" : ""}" role="region" aria-labelledby="approval-title">
         <div class="head">
           <span class="dot" aria-hidden="true"></span>
           <h2 class="title" id="approval-title">${escapeHtml(title)}</h2>

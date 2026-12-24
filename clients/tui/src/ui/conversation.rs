@@ -200,8 +200,13 @@ fn run_part(app: &App, chat: &Chat) -> Option<String> {
     if !chat.run_ids.contains(&run.id) {
         return None;
     }
+    let persistent = if run.execution_mode == "persistent" {
+        " · persistent"
+    } else {
+        ""
+    };
     Some(format!(
-        "run {} {}",
+        "run {} {}{persistent}",
         short_id(&run.id),
         run_word(&run.state)
     ))

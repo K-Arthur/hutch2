@@ -63,7 +63,6 @@ pub fn daemon_view(state: &AppState) -> Value {
         "The local Hutch daemon service is not connected. Choose Retry to start it.",
     )
 }
-
 fn connection_error_view(error: String) -> Value {
     let mut view = connection_view(
         "error",
@@ -75,7 +74,6 @@ fn connection_error_view(error: String) -> Value {
     }
     view
 }
-
 fn connection_view(connection: &str, word: &str, detail: &str) -> Value {
     json!({
         "connection": connection,
@@ -94,6 +92,7 @@ fn connection_view(connection: &str, word: &str, detail: &str) -> Value {
 
 pub fn shutdown(state: &AppState) {
     let _ = stop_stream(state);
+    crate::commands_voice::shutdown(state);
     crate::onboarding::stop_practice(state);
     let service = state
         .service
@@ -104,7 +103,6 @@ pub fn shutdown(state: &AppState) {
         service.shutdown();
     }
 }
-
 #[tauri::command(async)]
 pub fn daemon_start(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     if !crate::service::channel_answers(&app) {
@@ -143,6 +141,7 @@ pub fn daemon_stop(app: AppHandle, state: State<'_, AppState>) -> Result<Value, 
 }
 
 #[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
 pub fn create_run(
     assistant_id: String,
     prompt: String,
@@ -150,6 +149,7 @@ pub fn create_run(
     provider: Option<String>,
     chat_id: Option<String>,
     chat_title: Option<String>,
+    persistent: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<Value, String> {
     let client = client(&state)?;
@@ -160,6 +160,9 @@ pub fn create_run(
         }
         if let Some(prov) = provider.filter(|s| !s.trim().is_empty()) {
             map.insert("provider".to_string(), json!(prov));
+        }
+        if let Some(flag) = persistent {
+            map.insert("persistent".to_string(), json!(flag));
         }
     }
     let result = client.post("/v1/runs", Some(&body), Duration::from_secs(10))?;

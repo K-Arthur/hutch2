@@ -30,6 +30,7 @@ pub fn model_json(choice: &BotChoice) -> Json {
         ("model", Json::from(choice.model.clone())),
         ("variant", Json::from(choice.variant.clone())),
         ("zdr", Json::from(choice.zdr)),
+        ("persistent", Json::from(choice.persistent)),
     ])
 }
 
@@ -37,7 +38,17 @@ pub fn parse_model(value: &Json) -> Result<BotChoice, String> {
     let object = value
         .as_object()
         .ok_or_else(|| "model must be an object".to_string())?;
-    reject_unknown(object, &["sticky", "provider", "model", "variant", "zdr"])?;
+    reject_unknown(
+        object,
+        &[
+            "sticky",
+            "provider",
+            "model",
+            "variant",
+            "zdr",
+            "persistent",
+        ],
+    )?;
     let sticky = match value.get("sticky") {
         None | Some(Json::Null) => false,
         Some(Json::Bool(flag)) => *flag,
@@ -55,12 +66,18 @@ pub fn parse_model(value: &Json) -> Result<BotChoice, String> {
         Some(Json::Bool(flag)) => Some(*flag),
         Some(_) => return Err("model.zdr must be a boolean or null".to_string()),
     };
+    let persistent = match value.get("persistent") {
+        None | Some(Json::Null) => false,
+        Some(Json::Bool(flag)) => *flag,
+        Some(_) => return Err("model.persistent must be a boolean".to_string()),
+    };
     Ok(BotChoice {
         sticky,
         provider: optional("provider")?,
         model: optional("model")?,
         variant: optional("variant")?,
         zdr,
+        persistent,
     })
 }
 

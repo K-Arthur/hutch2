@@ -113,6 +113,20 @@
   font: var(--font-meta);
 }
 
+.chat-messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.chat-message {
+  display: block;
+  min-width: 0;
+}
+
 .bubble-text {
   display: block;
 }

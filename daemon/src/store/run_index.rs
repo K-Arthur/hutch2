@@ -65,6 +65,8 @@ struct StartInfo {
     model: String,
     provider: String,
     source_ref: Option<String>,
+    execution_mode: String,
+    persistent: Option<Json>,
 }
 
 impl StartInfo {
@@ -90,6 +92,12 @@ impl StartInfo {
                 .and_then(|source| source.get("ref"))
                 .and_then(Json::as_str)
                 .map(str::to_string),
+            execution_mode: payload
+                .get("execution_mode")
+                .and_then(Json::as_str)
+                .unwrap_or("standard")
+                .to_string(),
+            persistent: payload.get("persistent").cloned(),
         })
     }
 }
@@ -102,6 +110,8 @@ struct RunSummary {
     decided: HashSet<String>,
     resolved: HashSet<String>,
     ended: Option<(String, String, String)>,
+    verification: Option<Json>,
+    persistent_steps: u32,
     cost: Total,
     job_chat_id: Option<String>,
 }
@@ -124,6 +134,9 @@ impl RunSummary {
                 }
             }
             Some("run.ended") => self.observe_ended(record),
+            Some("persistent.step") => {
+                self.persistent_steps = self.persistent_steps.saturating_add(1);
+            }
             Some("budget.tick") => {
                 if let Some(cost) = record
                     .get("payload")
@@ -152,6 +165,11 @@ impl RunSummary {
             .and_then(Json::as_str)
             .unwrap_or("");
         let ended_at = read::payload_field(record, "ended_at").unwrap_or("");
+        self.verification = record
+            .get("payload")
+            .and_then(|payload| payload.get("verification"))
+            .filter(|value| !matches!(value, Json::Null))
+            .cloned();
         self.ended = Some((
             stop_reason.to_string(),
             source.to_string(),
@@ -180,6 +198,16 @@ impl RunSummary {
         let origin = start.source_ref.as_deref().and_then(|reference| {
             projections::run_origin_value(reference, self.job_chat_id.clone())
         });
+        let persistent_state = start.persistent.as_ref().and_then(|value| {
+            if matches!(value, Json::Null) {
+                return None;
+            }
+            let Json::Object(mut entries) = value.clone() else {
+                return None;
+            };
+            entries.push(("steps".to_string(), Json::from(self.persistent_steps)));
+            Some(Json::Object(entries))
+        });
         RunView {
             run_id: run_id.to_string(),
             session_id: start.session_id.clone(),
@@ -198,6 +226,9 @@ impl RunSummary {
             event_cursor: self.event_cursor,
             cost: self.cost,
             origin,
+            execution_mode: start.execution_mode.clone(),
+            verification: self.verification.clone(),
+            persistent_state,
         }
     }
 }

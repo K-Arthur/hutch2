@@ -26,6 +26,15 @@ export function bindChat(main, ctx) {
 
   let composerCtl = null;
   let sawActive = false;
+  let lastRunRenderAt = 0;
+  let pendingRunHtml = null;
+  let runRenderTimer = 0;
+  const commitRun = (html) => {
+    const slot = main.querySelector("[data-run-slot]");
+    if (slot && slot.innerHTML !== html) slot.innerHTML = html;
+    lastRunRenderAt = Date.now();
+    pendingRunHtml = null;
+  };
   const isMain = chat.summary.kind === "main";
   const draftKey = chat.summary.id;
   const drafts = (ctx.state.composerDrafts ||= {});
@@ -46,6 +55,7 @@ export function bindChat(main, ctx) {
         ui.providerOverride || null,
         isMain ? null : chat.summary.id,
         isMain ? null : chat.summary.title,
+        ui.persistent === true ? true : ui.persistent === false ? false : null,
       );
       attachments.clear();
       composerCtl?.clearPastes();
@@ -67,8 +77,24 @@ export function bindChat(main, ctx) {
     chat,
     assistant: targetBot,
     onUpdate: (html, active) => {
-      const slot = main.querySelector("[data-run-slot]");
-      if (slot) slot.innerHTML = html;
+      const screenReader = document.documentElement?.dataset?.screenReader === "on";
+      if (screenReader && active) {
+        const wait = Math.max(0, 800 - (Date.now() - lastRunRenderAt));
+        pendingRunHtml = html;
+        if (wait === 0) commitRun(html);
+        else if (!runRenderTimer) {
+          runRenderTimer = window.setTimeout(() => {
+            runRenderTimer = 0;
+            if (pendingRunHtml !== null) commitRun(pendingRunHtml);
+          }, wait);
+        }
+      } else {
+        if (runRenderTimer) {
+          window.clearTimeout(runRenderTimer);
+          runRenderTimer = 0;
+        }
+        commitRun(html);
+      }
       if (composer) {
         const down = daemonDown(ctx.data.daemon);
         if (down || needsSetup) composer.setAttribute("disabled", "");

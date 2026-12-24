@@ -10,6 +10,8 @@ pub(super) struct CreateRun {
     pub prompt: String,
     pub bot_id: String,
     pub private: Option<PrivateRequest>,
+    pub persistent: Option<bool>,
+    pub verification: Option<crate::persistent::VerificationPlan>,
 }
 
 pub(super) fn parse(request: &crate::channel::http::Request) -> Result<CreateRun, Problem> {
@@ -51,12 +53,45 @@ pub(super) fn parse(request: &crate::channel::http::Request) -> Result<CreateRun
     };
     let model = optional_text(&body, "model_override")?;
     let provider = optional_text(&body, "provider")?;
+    let persistent = parse_persistent(&body, private)?;
+    let verification = parse_verification(&body)?;
     Ok(CreateRun {
         key: key.to_string(),
         prompt: prompt.to_string(),
         bot_id,
         private: private.then_some(PrivateRequest { model, provider }),
+        persistent,
+        verification,
     })
+}
+
+fn parse_persistent(body: &Json, private: bool) -> Result<Option<bool>, Problem> {
+    let persistent = match body.get("persistent") {
+        None | Some(Json::Null) => None,
+        Some(Json::Bool(value)) => Some(*value),
+        Some(_) => {
+            return Err(Problem::new(
+                "invalid_persistent_flag",
+                "persistent must be a boolean",
+            ));
+        }
+    };
+    if private && persistent == Some(true) {
+        return Err(Problem::new(
+            "private_persistent_not_supported",
+            "private runs cannot use Persistent mode",
+        ));
+    }
+    Ok(persistent)
+}
+
+fn parse_verification(body: &Json) -> Result<Option<crate::persistent::VerificationPlan>, Problem> {
+    match body.get("verification") {
+        None | Some(Json::Null) => Ok(None),
+        Some(value) => crate::persistent::VerificationPlan::parse(value)
+            .map(Some)
+            .map_err(|message| Problem::new("invalid_verification", message)),
+    }
 }
 
 pub(super) fn start(
@@ -73,6 +108,8 @@ pub(super) fn start(
             channel_record: None,
             run_record: None,
             private: create.private,
+            persistent: create.persistent,
+            verification: create.verification,
         },
     )
     .map_err(|(status, code, message)| {

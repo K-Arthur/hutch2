@@ -16,10 +16,23 @@ What is built and merged today:
 
 - The local daemon: supervision, run lifecycle, transcript store, policy
   (allow, deny, or park for approval), approvals, bots and memory, skills
-  and MCP hosting, routines and watchers, private run mode, and context
-  management for long runs.
+  and MCP hosting, routines and watchers, private run mode, context
+  management for long runs, **Persistent mode** on hosted OpenAI API-key
+  Responses API models (multi-turn verification loop with step, spend and
+  deadline guardrails and cancellation), secret-scrubbed session export, and
+  a lazy daemon-supervised local **Voice Mode** host (`hutch-voice`).
 - A desktop client (Tauri) and a terminal client with the same surfaces:
-  Feed, Activity, Assistants, Routines and Files.
+  Feed, Activity, Assistants, Routines and Files. Supported Responses API
+  models carry a Persistent mode toggle, and completed sessions export as
+  Markdown or JSON from the Desktop Export menu, command palette, slash
+  commands and the TUI palette/slash commands. Desktop Files previews local
+  workspace `.html`/`.htm` files inline in a sandboxed iframe on a token-gated
+  loopback origin (Preview/Source, relative assets and links, guarded external
+  links, live reload on edit); the terminal shows HTML source with a
+  Desktop-only preview note and never executes it. Desktop Appearance offers
+  Screen reader Auto / On / Off with native landmarks, browse-mode keyboard
+  passthrough and polite/assertive live cues; the TUI respects the same
+  preference by stilling decorative motion while keeping state words.
 - The start of the phone companion: a push path from the daemon, QR pairing
   with a short-lived single-use code, Ed25519-signed phone approvals that the
   daemon verifies, unpairing, and an Android proof app. The full mobile shell
@@ -37,6 +50,9 @@ Both are working documents, kept in the open on purpose.
 
 - `daemon/` is the local daemon core and the C1 client API plus the named
   extension routes listed in [daemon/README.md](daemon/README.md).
+- `voice/` is the standalone `hutch-voice` local audio host (streaming ASR,
+  Kokoro TTS, `earshot` VAD, `decibri-aec` echo cancellation and `cpal` I/O),
+  supervised lazily by the daemon over private stdio JSONL.
 - `policy/` is the policy layer: allow, deny, or park, with reason codes.
 - `clients/` holds the desktop, terminal and mobile clients. They speak the C1
   client API plus named extension routes (`/v1/setup/*`, `/v1/spend`,
@@ -67,6 +83,10 @@ Hutch today.
   `<app-data>/secrets/credentials.json` (0700 folder, 0600 file). On macOS and
   Windows the same permissioned file is used.
 - `curl` and `openssl` for provider HTTP and push signing.
+- For building `hutch-voice` on Linux: ALSA dev headers (`libasound2-dev` or
+  `alsa-lib-devel`), `pkg-config`, and a C++ toolchain for the pinned
+  `sherpa-onnx` static library archive (set `SHERPA_ONNX_ARCHIVE_DIR` for
+  offline reproducible builds).
 - A pinned ZeroClaw 0.9.0 binary (commit `6c78ba5…`, 49,444,960 bytes, SHA-256
   `665ea13…`) for agent runs. `hutch-daemon install` verifies its size and hash.
 - A display for the desktop GUI (Tauri webview). The TUI needs a UTF-8 terminal
@@ -77,12 +97,12 @@ Hutch today.
 Build the binaries and install the pinned engine into app-data once:
 
 ```sh
-cargo build --release -p hutch-daemon -p hutch-desktop --bins
+cargo build --release -p hutch-daemon -p hutch-voice -p hutch-desktop --bins
 cargo run -p hutch-daemon --release -- install --source "$(command -v zeroclaw)"
 ```
 
-The build produces `hutch-daemon`, `hutch-desktop` and `hutch-practice-acp`
-under `target/release/`. `--source` must point at the pinned ZeroClaw binary;
+The build produces `hutch-daemon`, `hutch-voice`, `hutch-desktop` and
+`hutch-practice-acp` under `target/release/`. `--source` must point at the pinned ZeroClaw binary;
 the command above uses the one on `PATH`.
 
 > **New to running Hutch?** Follow [docs/running-hutch.md](docs/running-hutch.md):
@@ -189,6 +209,39 @@ options.
   `scripts/check_versions.py` to fail contract/version drift. The deterministic
   fixture and baseline harness lives under `scripts/perf/`.
 
+## Voice Mode
+
+Hutch Voice runs locally on the daemon host via the lazy `hutch-voice` binary
+(zero CPU/RAM/threads while off). Cloud real-time speech-to-speech is disabled
+(`403 voice_cloud_not_available`), and spoken words never approve actions.
+
+- **Opt-in local models** (pinned in `voice/models.lock.json`, Apache-2.0,
+  SHA-256 verified, installed only from Desktop Settings > Voice or
+  `hutch-voice --install-model <id> --app-data <dir>`):
+  - ASR: `asr-streaming-zipformer-en-2023-06-26` (310 MB)
+  - TTS: `tts-kokoro-int8-multi-lang-v1_1` (147 MB)
+- **Desktop shortcuts:** click the composer mic for quick push-to-talk
+  dictation; hold 450 ms, Shift-click, or press `Mod+Shift+T` (`talk`) for
+  hands-free Voice Mode. Inside the live pane: `Space` mutes or holds to talk,
+  `Esc` switches to text.
+- **TUI shortcuts:** `alt+v` toggles hands-free Voice Mode, `ctrl+space`
+  press-to-talk, `alt+m` mutes/unmutes, `alt+i` interrupts/barge-ins (or slash
+  commands `/voice`, `/voice talk`, `/voice mute`, `/voice interrupt`).
+- **Audio & hardware notes:** `cpal` supports PipeWire/PulseAudio/ALSA on
+  Linux, CoreAudio on macOS, and WASAPI on Windows. Acoustic echo cancellation
+  uses pure-Rust `decibri-aec` with automatic half-duplex fallback after
+  repeated empty barge-ins; headphones are recommended for hands-free barge-in.
+  If the default audio device changes mid-session the host attempts one
+  automatic reopen before reporting `voice_device_disconnected`.
+- **Tuning env vars:** `HUTCH_VOICE_BIN`, `HUTCH_VOICE_AEC=off`,
+  `HUTCH_VOICE_THREADS` (1–8), `HUTCH_VOICE_END_SILENCE_MS` (default 480),
+  `HUTCH_VOICE_BARGE_IN_MS` (default 224), `HUTCH_VOICE_IDLE_TIMEOUT_MS`
+  (default 300000; 0 disables).
+
+Upstream licenses and notices live in
+[voice/THIRD_PARTY_NOTICES.md](voice/THIRD_PARTY_NOTICES.md) and
+`voice/licenses/`.
+
 ## Configure API keys and provider logins
 
 The desktop onboarding, desktop **Settings > Connections** and the TUI first-run
@@ -287,6 +340,11 @@ Full provider and subscription details live in
 - **Desktop practice onboarding cannot find the engine.** Rebuild the practice
   binary with `cargo build -p hutch-desktop --bin hutch-practice-acp` (or build
   `--bins` as shown above).
+- **Voice Mode errors.** `voice_model_missing`: install local models in Desktop
+  Settings > Voice (or `hutch-voice --install-model`). `voice_device_disconnected`
+  / `voice_device_unavailable`: check PipeWire/PulseAudio/ALSA devices and retry
+  (the host attempts one automatic reopen on device change). `provider_auth_missing`:
+  connect an API key for the selected assistant model and restart Voice Mode.
 
 ## Checks
 

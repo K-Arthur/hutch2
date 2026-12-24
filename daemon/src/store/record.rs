@@ -24,6 +24,8 @@ pub enum EventType {
     ContextCondense,
     Pairing,
     DiffArtifact,
+    PersistentStep,
+    VerificationCheck,
 }
 
 impl EventType {
@@ -49,6 +51,8 @@ impl EventType {
             Self::ContextCondense => "context.condense",
             Self::Pairing => "pairing",
             Self::DiffArtifact => "diff.artifact",
+            Self::PersistentStep => "persistent.step",
+            Self::VerificationCheck => "verification.check",
         }
     }
 

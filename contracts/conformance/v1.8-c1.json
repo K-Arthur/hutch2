@@ -1,0 +1,41 @@
+[
+  {
+    "schema": "TranscriptExportRequest",
+    "value": {
+      "format": "markdown",
+      "run_ids": ["run-v14-phone", "run-s0.3-send"],
+      "session": {
+        "id": "local-v18",
+        "title": "Standing desk comparison",
+        "kind": "chat",
+        "assistant_id": "default",
+        "assistant_name": "Hutch"
+      },
+      "allow_live_private": false
+    }
+  },
+  {
+    "schema": "TranscriptExportSession",
+    "value": {
+      "id": "main",
+      "title": "Main chat",
+      "kind": "main",
+      "assistant_id": "default",
+      "assistant_name": "Hutch"
+    }
+  },
+  {
+    "schema": "TranscriptExportResponse",
+    "value": {
+      "schema_version": "1.0.0",
+      "export_schema": "hutch.transcript.export",
+      "format": "json",
+      "content_type": "application/json; charset=utf-8",
+      "filename": "hutch-session-standing-desk-comparison-20261224-010203.json",
+      "content": "{\"export_schema\":\"hutch.transcript.export\",\"schema_version\":\"1.0.0\"}",
+      "run_ids": ["run-v14-phone"],
+      "record_count": 42,
+      "exported_at": "2026-12-24T01:02:03Z"
+    }
+  }
+]

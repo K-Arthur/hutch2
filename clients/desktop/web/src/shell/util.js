@@ -4,6 +4,15 @@ export function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ESCAPES[character]);
 }
 
+export function toJson(value) {
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value ?? {}, null, 2);
+  } catch {
+    return String(value ?? "");
+  }
+}
+
 const STATE_WORDS = {
   "needs-you": "Needs you",
   running: "Running",

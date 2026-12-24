@@ -63,7 +63,7 @@ fn retrying_keeps_the_bot_the_message_was_addressed_to() {
     assert!(
         sent.iter().any(|c| matches!(
             c,
-            WorkerCommand::SendPrompt { prompt, bot_id }
+            WorkerCommand::SendPrompt { prompt, bot_id, .. }
                 if prompt == "summarise the invoices" && bot_id == "researcher"
         )),
         "{sent:?}"

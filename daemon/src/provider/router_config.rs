@@ -142,7 +142,14 @@ fn parse_bots(value: &Json) -> Result<BTreeMap<String, BotChoice>, String> {
 fn parse_bot_choice(value: &Json) -> Result<BotChoice, String> {
     check_keys(
         value,
-        &["sticky", "provider", "model", "variant", "zdr"],
+        &[
+            "sticky",
+            "provider",
+            "model",
+            "variant",
+            "zdr",
+            "persistent",
+        ],
         "bot choice",
     )?;
     Ok(BotChoice {
@@ -151,6 +158,7 @@ fn parse_bot_choice(value: &Json) -> Result<BotChoice, String> {
         model: optional_str(value, "model", "bot choice")?.map(str::to_string),
         variant: optional_str(value, "variant", "bot choice")?.map(str::to_string),
         zdr: optional_bool(value, "zdr", "bot choice")?,
+        persistent: optional_bool(value, "persistent", "bot choice")?.unwrap_or(false),
     })
 }
 
@@ -171,36 +179,34 @@ fn parse_notes(value: &Json) -> Result<BTreeMap<String, String>, String> {
     Ok(notes)
 }
 
+fn rule_json(rule: &DifficultyRule) -> Json {
+    Json::object(vec![
+        ("id", Json::string(&rule.id)),
+        ("difficulty", Json::string(rule.difficulty.as_str())),
+        ("tier", Json::string(rule.tier.as_str())),
+        ("provider", Json::from(rule.provider.clone())),
+        ("model", Json::from(rule.model.clone())),
+        ("reason", Json::string(&rule.reason)),
+    ])
+}
+
+fn bot_choice_json(choice: &BotChoice) -> Json {
+    Json::object(vec![
+        ("sticky", Json::from(choice.sticky)),
+        ("provider", Json::from(choice.provider.clone())),
+        ("model", Json::from(choice.model.clone())),
+        ("variant", Json::from(choice.variant.clone())),
+        ("zdr", Json::from(choice.zdr)),
+        ("persistent", Json::from(choice.persistent)),
+    ])
+}
+
 pub fn router_config_to_json(config: &RouterConfig) -> Json {
-    let rules = config
-        .difficulty_rules
-        .iter()
-        .map(|rule| {
-            Json::object(vec![
-                ("id", Json::string(&rule.id)),
-                ("difficulty", Json::string(rule.difficulty.as_str())),
-                ("tier", Json::string(rule.tier.as_str())),
-                ("provider", Json::from(rule.provider.clone())),
-                ("model", Json::from(rule.model.clone())),
-                ("reason", Json::string(&rule.reason)),
-            ])
-        })
-        .collect();
+    let rules = config.difficulty_rules.iter().map(rule_json).collect();
     let bots = config
         .bots
         .iter()
-        .map(|(bot_id, choice)| {
-            (
-                bot_id.clone(),
-                Json::object(vec![
-                    ("sticky", Json::from(choice.sticky)),
-                    ("provider", Json::from(choice.provider.clone())),
-                    ("model", Json::from(choice.model.clone())),
-                    ("variant", Json::from(choice.variant.clone())),
-                    ("zdr", Json::from(choice.zdr)),
-                ]),
-            )
-        })
+        .map(|(bot_id, choice)| (bot_id.clone(), bot_choice_json(choice)))
         .collect();
     let notes = config
         .pinned_notes

@@ -3,6 +3,7 @@ import { setTheme } from "./theme.js";
 import { applyAppearance } from "./appearance.js";
 import { openChannelModal, openRuleEditModal } from "./settings-modals.js";
 import { bindSubscriptionEvents } from "./settings-subscriptions-bind.js";
+import { bindVoiceSettings } from "./settings-voice-bind.js";
 
 function settingsUi(ctx) {
   const ui = (ctx.state.settingsUi ||= {});
@@ -224,12 +225,18 @@ function bindPreferencesEvents(main, ctx) {
     if (appBtn) {
       const field = appBtn.dataset.appearanceField;
       const val = appBtn.dataset.appearanceValue;
-      const nextAppearance = { ...(ctx.state.preferences?.appearance || {}), [field]: val };
+      const previous = ctx.state.preferences?.appearance || {};
+      const nextAppearance = { ...previous, [field]: val };
       applyAppearance(nextAppearance);
       try {
         ctx.state.preferences = await ctx.api.preferencesPatch({ appearance: { [field]: val } });
         await ctx.refreshRoute();
-      } catch (err) { ctx.showError?.(err); }
+        if (field === "screen_reader") await ctx.refreshScreenReader?.();
+      } catch (err) {
+        applyAppearance(previous);
+        ctx.showError?.(err);
+        await ctx.refreshRoute();
+      }
       return;
     }
 
@@ -386,6 +393,7 @@ export function bindSettings(main, ctx) {
   bindThemeEvents(main, ctx);
   bindPreferencesEvents(main, ctx);
   bindRulesAndChannels(main, ctx);
+  bindVoiceSettings(main, ctx);
   bindPhoneEvents(main, ctx);
   bindRelayEvents(main, ctx);
 }

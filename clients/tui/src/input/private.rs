@@ -24,8 +24,13 @@ impl App {
                 if shift {
                     self.insert_newline();
                 } else if !self.composer.is_empty() {
-                    let prompt = self.composer.clone();
-                    self.dispatch_private_send(prompt);
+                    let text = self.composer.trim().to_string();
+                    if text.starts_with("/export") {
+                        self.execute_slash_command(&text);
+                    } else {
+                        let prompt = self.composer.clone();
+                        self.dispatch_private_send(prompt);
+                    }
                 }
             }
             KeyCode::Char(ch) if !ctrl && !alt => self.insert_char(ch),

@@ -128,6 +128,8 @@ mod tests {
                 cache_read_priced: false,
             },
             tool_formats: vec!["none".to_string()],
+            execution_modes: crate::provider::capability::default_execution_modes(),
+            responses_api: None,
         }
     }
 

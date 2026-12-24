@@ -83,8 +83,13 @@ pub fn shutdown_daemon(client: &DaemonClient) -> Result<(), Problem> {
     Ok(())
 }
 
-pub fn start_run(client: &DaemonClient, prompt: &str, bot_id: &str) -> Result<RunSummary, Problem> {
-    let body = json!({ "prompt": prompt, "bot_id": bot_id });
+pub fn start_run(
+    client: &DaemonClient,
+    prompt: &str,
+    bot_id: &str,
+    persistent: bool,
+) -> Result<RunSummary, Problem> {
+    let body = json!({ "prompt": prompt, "bot_id": bot_id, "persistent": persistent });
     decode(client.post("/v1/runs", Some(&body), Duration::from_secs(20))?)
 }
 

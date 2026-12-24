@@ -190,6 +190,9 @@ fn header_secondary(app: &App, view: &RunDetailView, width: usize) -> Vec<Line> 
         Style::new().fg(Role::Secondary),
         width,
     );
+    if let Some(line) = view.persistent_line() {
+        push_wrapped(&mut lines, &line, Style::new().fg(Role::Primary), width);
+    }
     lines.push(state_line(view, glyph, state_role));
     lines
 }

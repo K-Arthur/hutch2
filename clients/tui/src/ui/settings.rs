@@ -332,7 +332,7 @@ fn row_desktop_action(app: &App, width: usize, row: usize) -> Vec<Line> {
     let (label, detail) = if row == 5 {
         (
             "Export everything",
-            "runs in the desktop Settings (Tauri export); the terminal has no copy route and writes nothing",
+            "runs in the desktop Settings (Tauri export); session transcripts export here from the command palette or /export md|json",
         )
     } else {
         (

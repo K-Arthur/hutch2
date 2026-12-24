@@ -27,6 +27,10 @@ Written Dec 15, 2026, alongside the TUI design build in Figma (page "08 TUI"). T
 | ctrl+. | Spend overlay |
 | ctrl+shift+t | Cycle theme (the palette command "Theme: name" jumps to one; see TUI-THEMES.md) |
 | ctrl+shift+e | Engine controls and diagnostics (also the palette command "Engine controls and diagnostics") |
+| alt+v or /voice | Toggle hands-free real-time voice mode on this computer's microphone |
+| ctrl+space or /voice talk | Press-to-talk: press to start, press again to send (starts quick dictation when idle) |
+| alt+m or /voice mute | Mute or unmute the active voice session |
+| alt+i or /voice interrupt | Interrupt / barge-in: cancel speech and the active voice run |
 | ctrl+/ or ? | Help overlay (the full keyboard map) |
 | ctrl+c | First press stops the current run; second press, with nothing running, offers quit |
 | q | Quit, only from the palette or help overlay, never from the stream |
@@ -67,6 +71,28 @@ Open tabs persist in `$APP_DATA/desktop/tui-preferences.json`; private chat ids 
 | esc | Stop the running run; if nothing is running, clear the composer |
 
 The composer is fixed to the bottom of the chat and private panes and remains visible at every supported terminal size. Its box is one input line minimum (four rows including border and hints), grows up to four lines normally and eight lines when expanded, and is capped so its total height never exceeds `max(6, floor(terminal height / 3))` rows. When the text is taller than the visible box, the box shows the tail around the cursor with a leading ellipsis instead of clipping the cursor. On the start screen the layout keeps the composer block on its bottom anchor and drops spacing or the full logo before the composer could leave the viewport.
+
+## Voice mode
+
+Voice keys work from any public screen; starting voice switches to Chat. The
+active session draws a two-line compact bar (state glyph and word, mode, meter,
+partial/final caption) above the status line at 80x24 and larger. State,
+partials and errors come only from the daemon's session SSE stream; with voice
+inactive there is no bar, the idle frame is unchanged, and no polling runs.
+Start errors (for example `voice_model_missing` or `voice_device_unavailable`)
+show their guidance in the bar and `esc` dismisses it without changing chats.
+
+| Key | Action |
+|---|---|
+| alt+v or /voice | Start or stop hands-free voice mode (stops and releases the session) |
+| ctrl+space or /voice talk | Press-to-talk quick dictation; press again to send the turn |
+| alt+m or /voice mute | Mute or unmute (muted shows "Muted" and blocks listening) |
+| alt+i or /voice interrupt | Interrupt / barge-in while Hutch is thinking or speaking |
+
+Terminals send Alt as an ESC prefix and ctrl+space as NUL, and report no key
+release, so these are the chords that always arrive. ctrl+shift+v, ctrl+alt+m
+and ctrl+alt+i remain as aliases for terminals using the kitty keyboard
+protocol; the TUI does not enable that protocol itself.
 
 ## Stream and runs
 
@@ -237,7 +263,7 @@ Not built: the long paste folded into the message (`enter expand`, `e edit`).
 
 ## Engine controls and diagnostics (added Dec 23, 2026)
 
-`ctrl+shift+e` (or the palette command "Engine controls and diagnostics") opens the engine overlay against `/v1/daemon/status`.
+`ctrl+shift+e` (or the palette command "Engine controls and diagnostics") opens the engine overlay against `/v1/daemon/status`. `/export md|json [path]` in the chat composer and the palette commands "Export this chat as Markdown"/"Export this chat as JSON" write a transcript export to `<app-data>/exports/` (or `HUTCH_TUI_EXPORT_DIR`, or the given path) and show the exact path; private chats refuse unless a run is live.
 
 | Key | Action |
 |---|---|
@@ -274,6 +300,7 @@ Refresh is always available. The daemon normally restarts a dead engine process 
 | Providers | t / x / r | Test the stored key, remove it, or reload live provider and router records |
 | Search | type | Searches chats, bots, runs, files and memory; private chats never appear |
 | Search | enter on a file | Opens that file by its id, so a changed Files list cannot open a different one; a file that is gone says "that file is no longer in Files" |
+| Files (HTML deliverable) | enter | Shows the HTML source read-only with the note "HTML preview is available in the Desktop Files panel; showing source." The TUI never renders HTML/CSS/JS or launches a browser implicitly |
 
 ## Action icons
 

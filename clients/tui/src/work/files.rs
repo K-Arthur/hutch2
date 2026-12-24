@@ -138,6 +138,13 @@ impl Deliverable {
             self.made_by_name.clone()
         }
     }
+
+    /// HTML deliverables keep their source in a `.html`/`.htm` sidecar and are
+    /// shown as read-only source in the terminal; live preview is Desktop-only.
+    pub fn is_html(&self) -> bool {
+        let lower = self.name.trim().to_ascii_lowercase();
+        lower.ends_with(".html") || lower.ends_with(".htm")
+    }
 }
 
 pub fn drafts_dir(app_data: &Path) -> PathBuf {
@@ -170,22 +177,34 @@ pub fn load_deliverables(app_data: &Path) -> Result<Vec<Deliverable>, String> {
         if item.id.trim().is_empty() {
             return Err(format!("bad draft metadata {}: missing id", path.display()));
         }
-        let markdown = directory.join(format!("{}.md", item.id));
-        match fs::read_to_string(&markdown) {
+        let (content_path, extension) = content_path(&directory, &item);
+        match fs::read_to_string(&content_path) {
             Ok(content) => item.content = content,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 item.content_error = Some(format!(
-                    "draft markdown is missing at {}",
-                    markdown.display()
+                    "draft {extension} is missing at {}",
+                    content_path.display()
                 ));
             }
             Err(error) => {
-                item.content_error = Some(format!("cannot read {}: {error}", markdown.display()));
+                item.content_error =
+                    Some(format!("cannot read {}: {error}", content_path.display()));
             }
         }
         items.push(item);
     }
     Ok(items)
+}
+
+fn content_path(directory: &Path, item: &Deliverable) -> (PathBuf, &'static str) {
+    let lower = item.name.trim().to_ascii_lowercase();
+    if lower.ends_with(".html") {
+        return (directory.join(format!("{}.html", item.id)), "html");
+    }
+    if lower.ends_with(".htm") {
+        return (directory.join(format!("{}.htm", item.id)), "htm");
+    }
+    (directory.join(format!("{}.md", item.id)), "markdown")
 }
 
 #[cfg(test)]
@@ -242,6 +261,37 @@ mod tests {
         assert!(items[0].content_error.is_some());
         fs::write(drafts.join("bad.meta.json"), "not json").expect("bad");
         assert!(load_deliverables(&base).is_err());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn loads_html_sidecar_source_for_terminal_reading() {
+        let base =
+            std::env::temp_dir().join(format!("hutch-tui-files-html-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let drafts = drafts_dir(&base);
+        fs::create_dir_all(&drafts).expect("drafts");
+        let sidecar = serde_json::json!({
+            "id": "draft-html-1",
+            "name": "page.html",
+            "kind": "HTML",
+            "status": "shared"
+        });
+        fs::write(
+            drafts.join("draft-html-1.meta.json"),
+            serde_json::to_string(&sidecar).expect("json"),
+        )
+        .expect("meta");
+        fs::write(
+            drafts.join("draft-html-1.html"),
+            "<!doctype html><h1>Local page</h1>\n",
+        )
+        .expect("html");
+        let items = load_deliverables(&base).expect("load");
+        assert_eq!(items.len(), 1);
+        assert!(items[0].is_html());
+        assert!(items[0].content_error.is_none());
+        assert!(items[0].content.contains("Local page"));
         let _ = fs::remove_dir_all(&base);
     }
 }

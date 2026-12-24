@@ -203,6 +203,18 @@
       "keyboard": "Not focusable"
     },
     {
+      "part": "Thinking and tool milestones",
+      "role": "polite live region (#sr-announcer) outside the transcript log",
+      "announced": "“Hutch is working on your request.” once on start; tool milestones coalesce to “Step 2 of 4 done: Mail”; never per token or cost tick",
+      "keyboard": "Focus stays where it was; plain browse keys are never captured when Screen reader is On"
+    },
+    {
+      "part": "Completion and stopping",
+      "role": "polite live region for finished/stopped, assertive alert for interrupted, failed or refused stop",
+      "announced": "“Finished.” / “Stopped.” after an immediate “Stopping…”; “The engine stopped unexpectedly. This run was interrupted.” assertive, never the full reply",
+      "keyboard": "Stop stays a named button and Cmd+. shortcut; Escape is not intercepted globally"
+    },
+    {
       "part": "Approval gate",
       "role": "region named by its title, “Mail wants to send an email”",
       "announced": "Read assertively when it arrives: “Mail needs your yes”. Focus does not move by itself.",
@@ -221,10 +233,16 @@
       "keyboard": "Cmd Z undoes while it shows"
     },
     {
+      "part": "Screen reader setting",
+      "role": "Appearance segmented group with Auto, On and Off; Auto shows its resolved state, Auto (Off) or Auto (Active)",
+      "announced": "Changing the choice announces nothing by itself; live regions clear and stay empty when resolved Off",
+      "keyboard": "Arrow keys and Enter operate the native buttons; choices persist in desktop/preferences.json"
+    },
+    {
       "part": "Composer",
       "role": "textbox named “Message Mail”, model and mode are menu buttons",
       "announced": "The cap beside it is read with the button: “50 cent cap”",
-      "keyboard": "Enter sends, Shift Enter adds a line"
+      "keyboard": "Enter sends, Shift Enter adds a line; menu buttons sync aria-expanded on open and close"
     },
     {
       "part": "Private chat",

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-screen-reader="off" data-screen-reader-choice="auto">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,6 +24,7 @@
     html[data-theme="dark"], html[data-theme="dark"] body { background: #09090b; color-scheme: dark; }
     html[data-theme="light"], html[data-theme="light"] body { background: #eceee6; color-scheme: light; }
     .skip-link { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
     .sidebar { background: #070709; }
     html[data-theme="light"] .sidebar { background: #e3e6dc; }
@@ -64,6 +65,7 @@
   <link rel="stylesheet" href="src/shell/shell-feed-editor.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-people.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-files.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-file-preview.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-task.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-search.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-run.css" media="print" onload="this.media='all'">
@@ -80,6 +82,8 @@
   <link rel="stylesheet" href="src/shell/shell-shortcuts.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-appearance.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-composer.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-voice.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="src/shell/shell-voice-settings.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-drawer.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-private.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="src/shell/shell-addons.css" media="print" onload="this.media='all'">
@@ -90,10 +94,12 @@
   <div class="shell" id="shell" data-layout="scroll">
     <aside class="sidebar" id="sidebar-slot" aria-label="Chats and navigation"></aside>
     <div class="main">
-      <header class="topbar" id="topbar-slot"></header>
-      <main class="shell-main" id="shell-main" tabindex="-1"></main>
+      <header class="topbar" id="topbar-slot" aria-label="Top bar"></header>
+      <main class="shell-main" id="shell-main" tabindex="-1" aria-label="Main content"></main>
     </div>
   </div>
+  <div id="sr-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <noscript>The Hutch shell needs JavaScript to render.</noscript>
   <script>
     (function () {

@@ -10,6 +10,7 @@ mod tests;
 mod tests_v1_4;
 mod v1_3;
 mod v1_4;
+mod v1_5;
 
 use money::{validate_cost_record, validate_cost_summary, validate_money, validate_receipt};
 use shape::{
@@ -39,6 +40,8 @@ const EVENT_TYPES: &[&str] = &[
     "context.condense",
     "pairing",
     "diff.artifact",
+    "persistent.step",
+    "verification.check",
 ];
 
 pub fn validate_event(event: &Json) -> Result<(), String> {
@@ -77,6 +80,8 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
         "context.condense" => v1_3::validate_context_condense(payload),
         "pairing" => v1_3::validate_pairing(payload),
         "diff.artifact" => v1_4::validate_diff_artifact(payload),
+        "persistent.step" => v1_5::validate_persistent_step(payload),
+        "verification.check" => v1_5::validate_verification_check(payload),
         _ => Err("event has no known type".to_string()),
     }
 }
@@ -177,7 +182,8 @@ fn validate_run_started(payload: &Json) -> Result<(), String> {
     require_nullable_string(routing, "variant", "routing")?;
     require_string(payload, "request_id", context)?;
     require_integer(payload, "turn", 1, context)?;
-    v1_4::validate_run_started_extras(payload)
+    v1_4::validate_run_started_extras(payload)?;
+    v1_5::validate_run_started_extras(payload)
 }
 
 fn validate_tool_proposed(payload: &Json) -> Result<(), String> {
@@ -341,7 +347,7 @@ fn validate_run_ended(payload: &Json) -> Result<(), String> {
     if payload.get("terminal").and_then(Json::as_bool) != Some(true) {
         return Err("run.ended: terminal must be true".to_string());
     }
-    Ok(())
+    v1_5::validate_run_ended_extras(payload)
 }
 
 pub fn validate_unmapped(record: &Json) -> Result<(), String> {

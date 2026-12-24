@@ -13,9 +13,21 @@ mod tools;
 pub(crate) struct Ingest {
     store: Arc<Store>,
     private: Arc<crate::private::PrivateRuns>,
+    persistent: Arc<crate::persistent::PersistentRegistry>,
     scrubber: Arc<crate::scrub::SecretScrubber>,
     state: Mutex<IngestState>,
+    voice: Mutex<Option<IngestVoiceObserver>>,
     counter: AtomicU64,
+}
+
+/// Daemon-internal listeners for voice turns: streamed assistant text and
+/// run completion. The text stays in memory; it never adds a store record.
+type TextListener = Arc<dyn Fn(&str, &str) + Send + Sync>;
+type EndedListener = Arc<dyn Fn(&str) + Send + Sync>;
+
+pub(crate) struct IngestVoiceObserver {
+    pub text: TextListener,
+    pub ended: EndedListener,
 }
 
 struct IngestState {
@@ -48,16 +60,47 @@ impl Ingest {
     pub fn new_with_private(
         store: Arc<Store>,
         private: Arc<crate::private::PrivateRuns>,
+        persistent: Arc<crate::persistent::PersistentRegistry>,
         scrubber: Arc<crate::scrub::SecretScrubber>,
     ) -> Self {
         Self {
             store,
             private,
+            persistent,
             scrubber,
             state: Mutex::new(IngestState {
                 runs: HashMap::new(),
             }),
+            voice: Mutex::new(None),
             counter: AtomicU64::new(1),
+        }
+    }
+
+    pub fn set_voice_observer(&self, observer: Option<IngestVoiceObserver>) {
+        let mut guard = match self.voice.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        *guard = observer;
+    }
+
+    fn notify_text(&self, run_id: &str, text: &str) {
+        let observer = match self.voice.lock() {
+            Ok(guard) => guard.as_ref().map(|observer| Arc::clone(&observer.text)),
+            Err(_) => None,
+        };
+        if let Some(listener) = observer {
+            listener(run_id, text);
+        }
+    }
+
+    fn notify_ended(&self, run_id: &str) {
+        let observer = match self.voice.lock() {
+            Ok(guard) => guard.as_ref().map(|observer| Arc::clone(&observer.ended)),
+            Err(_) => None,
+        };
+        if let Some(listener) = observer {
+            listener(run_id);
         }
     }
 
@@ -118,6 +161,10 @@ impl Ingest {
         };
         if run.private {
             let run_id = run.run_id.clone();
+            if kind == "agent_message_chunk" {
+                let text = content_text(update).to_string();
+                self.notify_text(&run_id, &text);
+            }
             self.private.push_event(&run_id, message);
             return;
         }
@@ -130,6 +177,7 @@ impl Ingest {
         match kind {
             "agent_message_chunk" => {
                 let text = content_text(update);
+                self.notify_text(&run.run_id, text);
                 run.chunks.push(text.to_string());
                 stream::message_chunk(self, run, text);
             }
@@ -160,10 +208,25 @@ impl Ingest {
         if run.ended {
             return;
         }
+        let run_id = run.run_id.clone();
         if private_response(&self.private, run, result) {
+            drop(state);
+            self.notify_ended(&run_id);
             return;
         }
         stream::flush_all(self, run);
+        if self.persistent.is_persistent(&run.run_id) {
+            run.chunks.clear();
+            drop(state);
+            self.notify_ended(&run_id);
+            return;
+        }
+        self.finish_normal(run, session, result);
+        drop(state);
+        self.notify_ended(&run_id);
+    }
+
+    fn finish_normal(&self, run: &mut RunBuffer, session: &str, result: &Json) {
         let joined = run.chunks.concat();
         let terminal = result.get("content").and_then(Json::as_str);
         let content = terminal.unwrap_or(joined.as_str()).to_string();

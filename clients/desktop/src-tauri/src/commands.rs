@@ -240,7 +240,9 @@ pub fn selftest_data(state: State<'_, AppState>) -> Result<Value, String> {
         "email_chat": std::env::var("HUTCH_SELFTEST_EMAIL_CHAT").ok(),
         "approval_id": std::env::var("HUTCH_SELFTEST_APPROVAL_ID").ok(),
         "file_id": std::env::var("HUTCH_SELFTEST_FILE_ID").ok(),
+        "preview_file_id": std::env::var("HUTCH_SELFTEST_PREVIEW_FILE_ID").ok(),
         "attach_path": std::env::var("HUTCH_SELFTEST_ATTACH_PATH").ok(),
+        "screen_reader": std::env::var("HUTCH_SELFTEST_SCREEN_READER").ok(),
     }))
 }
 

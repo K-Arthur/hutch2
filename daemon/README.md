@@ -794,3 +794,126 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
 - Missing credentials fail agent runs with `provider_auth_missing` and a
   terminal failed run record; the error names the provider and the setup
   command to run. There is no silent fallback to another provider.
+
+## Persistent mode, session export and client features
+
+- **Persistent mode:** `POST /v1/runs` accepts `persistent: true` and an
+  optional `verification` plan (`checks` of `command`/`file_exists` up to 16,
+  `max_steps` 1 to 20, default 6). It is allowed only for hosted OpenAI
+  API-key provider records whose model has verified `responses_api` capability
+  (`execution_modes` includes `persistent`, `responses_api.supported: true`);
+  unsupported models return `400 persistent_not_supported` and private runs
+  return `400 private_persistent_not_supported` before any spend. The
+  supervisor loops up to `max_steps` over Responses API turns using
+  `previous_response_id` chaining (or a stateless rebuild when `store` is
+  disabled), records durable `persistent.step` and `verification.check`
+  events, enforces the step cap, per-run spend cap and 4-hour overall deadline,
+  and stops cleanly on cancellation (`stop_reason: cancelled`). Verification
+  commands run without a shell, argv-only, confined to the workspace with
+  per-check timeouts; cancellation kills the check and never blocks on a
+  background child. The per-run registry entry is removed when the run ends.
+- **Session export:** `POST /v1/exports/transcript` and
+  `GET /v1/runs/{id}/export?format=markdown|json` render deterministic
+  Markdown and versioned JSON from the transcript store. Every string is
+  re-scrubbed through the fail-closed secret scrub, which returns `503
+  scrub_unavailable` instead of exporting if configured secrets cannot be
+  resolved. Exports are capped at 32 MiB, reject unknown request fields, and
+  refuse private runs with `403 private_run_not_exportable` unless
+  `allow_live_private` exports a still-live in-memory private run.
+- **Desktop-only HTML previews and screen-reader mode:** the daemon serves
+  neither; the preview loopback server lives in the Tauri client
+  (`clients/desktop/src-tauri/src/preview/`) and Screen reader Auto / On / Off
+  lives in Desktop plus the shared preference read by the TUI. See
+  [clients/desktop/README.md](../clients/desktop/README.md) and
+  [clients/tui/README.md](../clients/tui/README.md) for those surfaces.
+
+## Media and Creator Studio video host (Creator Studio Phase 1)
+
+- `src/media/` owns the versioned Hutch Edit Project document
+  (`<app-data>/studio/projects/<id>/project.json`, `schema_version` 1.0.0,
+  integer microseconds), revision snapshots (`revisions/<n>.json`) and undo,
+  non-destructive timeline ops, bounded render job queue, SSE event logs,
+  temp cleanup and unmapped terminal transcript records (`hutch:media`).
+  Media configuration lives in `<app-data>/media/config.json` (`ffmpeg`,
+  `ffprobe`, `whisper_bin`, `whisper_model`, `max_jobs`, `queue_limit`,
+  `timeout_ms`, `no_progress_timeout_ms`, `hw`, `stream_copy`, `relaxed_pin`,
+  `nice`). FFmpeg/FFprobe/whisper children run under `nice -n <nice>` (default
+  10, `0` disables, 0..=19) so a render yields to the daemon, IPC and the
+  user's own work; `GET /v1/media/capabilities` reports `child_priority`. The
+  engine inspection (`-version`, `-encoders`, `-hwaccels`, four process
+  spawns) is cached in `<app-data>/media/cache/engine-inspection.json`, keyed on
+  both binaries' path, size, mtime and SHA-256 with a 24 h expiry; the strict
+  pin check always runs on the cached result.
+- `media/` (`hutch-media`) is a separate lazy RPC host binary: each command is
+  one JSON request line on stdin and the engine work runs in a child process
+  only when requested. `render` keeps stdin open for `{"cmd":"cancel"}` (EOF
+  also cancels), parses FFmpeg `-progress pipe:1` into progress events,
+  verifies outputs with ffprobe/ebur128/frame grabs, tries hardware H.264
+  encoders (NVENC/QSV/VAAPI/VideoToolbox) with verified CPU fallback, and uses
+  keyframe-checked `-c copy` for eligible single-clip trims.
+- Extension routes (bearer-gated, outside C1 until a contract amendment):
+  `GET /v1/media/status|capabilities|tools`; `POST /v1/media/probe|analyze|verify|thumbnail`;
+  `GET/POST /v1/media/projects`; `GET /v1/media/projects/{id}`;
+  `POST /v1/media/projects/{id}/ops|undo|render`; `GET /v1/media/projects/{id}/otio`;
+  `POST /v1/media/otio/import`; `GET /v1/media/jobs`; `GET /v1/media/jobs/{id}`;
+  `POST /v1/media/jobs/{id}/cancel`; `GET /v1/media/jobs/{id}/verify`;
+  `GET /v1/media/jobs/{id}/events` and `GET /v1/media/events` (SSE event
+  `media.job`, `after` / `Last-Event-ID`, 15 s keepalives);
+  `POST /v1/media/tools/{name}`.
+- Agent tools (also listed by `GET /v1/media/tools`): `media_probe`,
+  `media_analyze`, `media_project_create`, `media_project_get`,
+  `media_timeline_apply`, `media_timeline_undo`, `media_render_preview`,
+  `media_render_final`, `media_job_status`, `media_job_cancel`, `media_verify`,
+  `media_thumbnail`. Render jobs expose `verification` in terminal snapshots,
+  through `GET /v1/media/jobs/{id}/verify`, and through `media_verify`.
+- Deletion/cancellation/timeout contract: `POST /v1/media/jobs/{id}/cancel`
+  returns `202` and cancels the queued job immediately or forwards cancel to
+  the host; queued/running temp dirs and temp outputs are removed on terminal,
+  timeout, cancellation and daemon shutdown (`Drop`). `/healthz` stays on the
+  public loopback path and does not touch the media service.
+- Forced kills and crashes: the host runs in its own process group, and every
+  forced kill (`kill_now` after the 750 ms cancel grace, the 5 s shutdown
+  deadline, one-shot timeouts) signals the whole group so FFmpeg is never
+  orphaned by a SIGKILLed host (`src/media/host/group.rs`). If the daemon itself
+  dies hard, the host sees stdin EOF and cancels FFmpeg. Each running job
+  journals its owner pid and temp output in `<app-data>/media/tmp/<job>/owner`;
+  the first render after a restart removes scratch whose owner is gone
+  (`src/media/sweep.rs`), touching only `.{job-id}.tmp.mp4` files.
+
+## Voice host and session service
+
+- `src/voice/` owns the canonical voice session state machine (`idle`,
+  `listening`, `thinking`, `speaking`, `interrupted`, `error`), lazy
+  `hutch-voice` supervision (`src/voice/host.rs`), bounded in-memory event logs
+  (`src/voice/events.rs`, 256-event history and bounded per-subscriber sync
+  channels with drop-on-disconnect cleanup), and an event-driven idle reaper
+  (`src/voice/service/idle.rs`). `VoiceService::new` spawns no threads or child
+  processes until `POST /v1/voice/sessions`.
+- **Private host IPC:** newline-delimited v1 JSON over stdio (`src/voice/protocol.rs`
+  mirrors `voice/src/protocol.rs`). Audio samples never cross IPC or hit disk.
+  Stderr logs to `<app-data>/logs/voice.log` (1 MiB cap). The daemon keeps its
+  zero-extra-dependency footprint by parsing host events with `src/json/`.
+- **Extension routes (bearer-gated):** `GET /v1/voice/status`,
+  `GET /v1/voice/models`, `GET /v1/voice/events` (`voice.model` progress SSE),
+  `POST /v1/voice/models/{id}/install`, `DELETE /v1/voice/models/{id}`,
+  `GET/POST /v1/voice/devices`, `POST /v1/voice/sessions`,
+  `GET/DELETE /v1/voice/sessions/{id}`, `GET /v1/voice/sessions/{id}/events`
+  (`voice.state`, `voice.partial`, `voice.final`, `voice.level`, `voice.error`
+  SSE), and `POST /v1/voice/sessions/{id}/{interrupt,mute,mode,talk}`. Cloud
+  mode returns `403 voice_cloud_not_available`.
+- **Barge-in, crash recovery & run failures:** rapid consecutive interrupts
+  advance the epoch and coalesce onto one cancel watcher without spawning
+  duplicate threads. A new `POST /v1/voice/sessions` cleans up a prior session
+  in `error` state (e.g. `voice_host_disconnected`) without requiring a manual
+  `DELETE`. Failed `run.ended` records (such as `provider_auth_missing`)
+  propagate to the voice session when no reply text was spoken.
+- **Models & tuning:** pinned catalog at `voice/models.lock.json` (Apache-2.0,
+  SHA-256 verified, opt-in download only). Environment variables:
+  `HUTCH_VOICE_BIN`, `HUTCH_VOICE_AEC=off`, `HUTCH_VOICE_THREADS` (1–8),
+  `HUTCH_VOICE_END_SILENCE_MS` (default 480), `HUTCH_VOICE_BARGE_IN_MS`
+  (default 224), `HUTCH_VOICE_IDLE_TIMEOUT_MS` (default 300000; 0 disables),
+  and `HUTCH_VOICE_START_TIMEOUT_MS` (default 30000).
+- **Attribution:** upstream crates (`sherpa-onnx` =2.0.4, `earshot` =2.0.0,
+  `cpal` =0.18.2, `rubato` =5.1.1, `decibri-aec` =0.2.0) and license texts are
+  listed in [voice/THIRD_PARTY_NOTICES.md](../voice/THIRD_PARTY_NOTICES.md) and
+  `voice/licenses/`.

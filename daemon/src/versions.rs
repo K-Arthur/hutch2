@@ -9,13 +9,16 @@
 //! legacy field transformation belongs in `provider/migrate.rs`.
 
 /// C3 transcript record schema version written for every new record.
-pub const C3_SCHEMA_VERSION: &str = "1.4.0";
+pub const C3_SCHEMA_VERSION: &str = "1.5.0";
 /// Earlier C3 schema versions still accepted on read.
-pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &["1.0.0", "1.1.0", "1.2.0", "1.3.0"];
+pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"];
+/// Session transcript export document schema identifier and version.
+pub const EXPORT_SCHEMA: &str = "hutch.transcript.export";
+pub const EXPORT_SCHEMA_VERSION: &str = "1.0.0";
 /// C4 provider and router contract version written for new artifacts.
-pub const C4_CONTRACT_VERSION: &str = "1.1.0";
+pub const C4_CONTRACT_VERSION: &str = "1.2.0";
 /// Earlier C4 contract versions migrated to `C4_CONTRACT_VERSION` on load.
-pub const C4_LEGACY_CONTRACT_VERSIONS: &[&str] = &["1.0.0"];
+pub const C4_LEGACY_CONTRACT_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
 
 /// Internal bot config schema version.
 pub const BOT_CONFIG_VERSION: &str = "1.0.0";
@@ -25,3 +28,6 @@ pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
 pub const MCP_CONFIG_VERSION: &str = "1.0.0";
 /// Internal skills config schema version.
 pub const SKILL_CONFIG_VERSION: &str = "1.0.0";
+
+/// Hutch Edit Project (Creator Studio media) document schema version.
+pub const MEDIA_PROJECT_SCHEMA_VERSION: &str = "1.0.0";

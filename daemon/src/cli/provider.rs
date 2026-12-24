@@ -320,6 +320,7 @@ fn run_request(options: &Options) -> Result<RunRequest, String> {
             .transpose()?,
         modality: options.value("modality").map(str::to_string),
         streaming: false,
+        persistent: false,
     };
     request.user_visible = !options.flag("background");
     request.zdr = options.flag("zdr");

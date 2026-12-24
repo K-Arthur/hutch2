@@ -104,6 +104,7 @@ export function buildTimeline({ prompt, records, toolCalls, terminal, waiting, r
   const tools = new Map();
   let ended = null;
   for (const record of records) {
+    const payload = record.payload || {};
     if (record.record_kind === "unmapped") {
       const update = record.raw?.params?.update;
       if (!update) continue;
@@ -166,6 +167,22 @@ export function buildTimeline({ prompt, records, toolCalls, terminal, waiting, r
             ? "failed"
             : "executed";
       tool.output = receipt.output || payload.result?.output || tool.output;
+    } else if (record.type === "persistent.step") {
+      close();
+      items.push({
+        kind: "system",
+        event: "persistent-step",
+        text: `Persistent step ${payload.turn || 0}: ${payload.completed ? "turn complete" : "turn stopped"}`,
+      });
+    } else if (record.type === "verification.check") {
+      close();
+      items.push({
+        kind: "system",
+        event: "verification-check",
+        text: `Verification attempt ${payload.attempt || 0}: ${
+          payload.passed ? "passed" : "failed"
+        } (${payload.basis || "unknown"}) · ${payload.summary || ""}`,
+      });
     } else if (record.type === "run.ended") {
       ended = record.payload || {};
     }

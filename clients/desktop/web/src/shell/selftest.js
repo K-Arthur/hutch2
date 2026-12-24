@@ -30,6 +30,9 @@ import {
   privateReloadTest,
   privateUnavailableTest,
 } from "./selftest-private.js";
+import { previewTest } from "./selftest-preview.js";
+import { voiceErrorTest, voiceTest } from "./selftest-voice.js";
+import { screenReaderTest } from "./selftest-screen-reader.js";
 
 const DELAY = 50;
 
@@ -272,6 +275,10 @@ export async function runSelftest(mode, ctx) {
     else if (mode.name === "private-reload-source") details = await privateReloadSourceTest(ctx.api, ctx, steps);
     else if (mode.name === "private-reload") details = await privateReloadTest(ctx.api, ctx, steps);
     else if (mode.name === "private-unavailable") details = await privateUnavailableTest(ctx.api, ctx, steps);
+    else if (mode.name === "html-preview") details = await previewTest(ctx.api, ctx, steps);
+    else if (mode.name === "voice") details = await voiceTest(ctx.api, ctx, steps);
+    else if (mode.name === "voice-error") details = await voiceErrorTest(ctx.api, ctx, steps);
+    else if (mode.name === "screen-reader") details = await screenReaderTest(ctx.api, ctx, mode, steps);
     else throw new Error(`Unknown selftest ${mode.name}`);
     passed = true;
   } catch (error) {

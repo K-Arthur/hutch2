@@ -61,6 +61,7 @@ pub fn push_center_status(center: &mut Line, app: &App, run_id: Option<&str>) {
             Style::new().fg(Role::Secondary).bg(Role::Panel),
         );
     }
+    push_persistent_status(center, app);
     if app.screen == Screen::Chat
         && (app.focus == Focus::Stream || app.stream_focus.is_some())
         && app.work.t6.stream_new_below > 0
@@ -75,6 +76,43 @@ pub fn push_center_status(center: &mut Line, app: &App, run_id: Option<&str>) {
             Style::new().fg(Role::Warning).bg(Role::Panel).bold(),
         );
     }
+}
+
+fn push_persistent_status(center: &mut Line, app: &App) {
+    if app
+        .current_run
+        .as_ref()
+        .is_none_or(|run| run.execution_mode != "persistent")
+    {
+        return;
+    }
+    let steps = app
+        .records
+        .iter()
+        .filter(|record| {
+            record.get("type").and_then(serde_json::Value::as_str) == Some("persistent.step")
+        })
+        .count();
+    let last_check = app.records.iter().rev().find_map(|record| {
+        let kind = record.get("type").and_then(serde_json::Value::as_str);
+        if kind != Some("verification.check") {
+            return None;
+        }
+        record
+            .get("payload")
+            .and_then(|payload| payload.get("passed"))
+            .and_then(serde_json::Value::as_bool)
+    });
+    let verification = match last_check {
+        Some(true) => "verified",
+        Some(false) => "verification failed",
+        None => "verifying",
+    };
+    push_span(
+        center,
+        format!(" \u{00b7} persistent step {steps} · {verification} · esc stop"),
+        Style::new().fg(Role::Primary).bg(Role::Panel).bold(),
+    );
 }
 
 pub fn push_spend_and_posture(right: &mut Line, app: &App, spend_label: &str) {

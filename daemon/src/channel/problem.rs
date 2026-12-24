@@ -5,6 +5,7 @@ pub(crate) struct Problem {
     pub code: String,
     pub message: String,
     pub retryable: bool,
+    pub details: Option<Json>,
 }
 
 impl Problem {
@@ -13,6 +14,7 @@ impl Problem {
             code: code.into(),
             message: message.into(),
             retryable: false,
+            details: None,
         }
     }
 
@@ -21,11 +23,20 @@ impl Problem {
         self
     }
 
+    pub fn with_details(mut self, details: Json) -> Self {
+        self.details = Some(details);
+        self
+    }
+
     pub fn to_json(&self) -> Json {
-        Json::object(vec![
+        let mut entries = vec![
             ("code", Json::string(&self.code)),
             ("message", Json::string(&self.message)),
             ("retryable", Json::from(self.retryable)),
-        ])
+        ];
+        if let Some(details) = &self.details {
+            entries.push(("details", details.clone()));
+        }
+        Json::object(entries)
     }
 }

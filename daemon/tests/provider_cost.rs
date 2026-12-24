@@ -97,6 +97,7 @@ fn costing_setup(dir: &TestDir) -> (MockServer, Router, Arc<Store>, PathBuf) {
             model: Some("vendor/ghost".to_string()),
             variant: None,
             zdr: None,
+            persistent: false,
         },
     );
     setup(
@@ -228,6 +229,7 @@ fn key_setup(dir: &TestDir) -> (MockServer, Arc<MemoryCredentials>, Arc<Store>) 
             model: Some("vendor/cheap".to_string()),
             variant: None,
             zdr: None,
+            persistent: false,
         },
     );
     setup(

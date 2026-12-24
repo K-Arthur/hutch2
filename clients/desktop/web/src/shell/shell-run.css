@@ -17,6 +17,24 @@
   color: var(--color-text-tertiary);
 }
 
+.run-mode {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-6);
+  border: var(--border-width) solid var(--color-primary-wash);
+  border-radius: var(--radius-6);
+  background: var(--color-primary-wash);
+  color: var(--color-primary);
+  font: var(--font-meta-strong);
+  white-space: nowrap;
+}
+
+.run-persistent {
+  margin: 0;
+  font: var(--font-label-small);
+  color: var(--color-text-primary);
+}
+
 .run-cost {
   font: var(--font-mono-meta);
   letter-spacing: var(--track-mono-meta);
@@ -34,6 +52,14 @@
 .run-thread {
   display: grid;
   gap: var(--space-12);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.run-step {
+  display: block;
+  min-width: 0;
 }
 
 .run-waiting {

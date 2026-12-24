@@ -10,7 +10,9 @@ import {
 } from "../src/shell/shortcuts.js";
 
 test("catalog includes all expected Figma 47 shortcuts and overrides work", () => {
-  assert.equal(SHORTCUT_CATALOG.length, 29);
+  assert.equal(SHORTCUT_CATALOG.length, 31);
+  assert.ok(SHORTCUT_CATALOG.some((item) => item.id === "command_palette"));
+  assert.ok(SHORTCUT_CATALOG.some((item) => item.id === "export_markdown"));
   const bindings = effectiveBindings({ search: "Mod+P", talk: null });
   assert.equal(bindings.search, "Mod+P");
   assert.equal(bindings.talk, null);

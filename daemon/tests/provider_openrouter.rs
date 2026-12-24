@@ -64,6 +64,7 @@ fn configured_provider(dir: &TestDir) -> (MockServer, Router, Arc<Store>) {
                 model: Some(format!("vendor/{bot}")),
                 variant: None,
                 zdr: None,
+                persistent: false,
             },
         );
     }
