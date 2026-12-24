@@ -1,11 +1,10 @@
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
-use crate::real_bots::{BotMeta, bot_model_label, load_all_meta, raw_bots, summary_json};
+use crate::real_bots::{bot_model_label, summary_json, try_raw_bots};
 use crate::real_rules;
 
 const TIMEOUT: Duration = Duration::from_secs(3);
@@ -16,24 +15,23 @@ pub fn get_assistant_view(
     bot_id: &str,
     chats: Vec<Value>,
 ) -> Result<Value, String> {
-    let bots = raw_bots(client, app_data);
+    let bots = try_raw_bots(client, app_data)?;
     let bot = bots
         .iter()
         .find(|item| item.get("id").and_then(Value::as_str) == Some(bot_id))
         .cloned()
         .ok_or_else(|| format!("Assistant {bot_id} was not found."))?;
-    let meta_map: BTreeMap<String, BotMeta> = load_all_meta(app_data);
-    let meta = meta_map.get(bot_id).cloned().unwrap_or_default();
     let prefs = crate::preferences::load_preferences(app_data).unwrap_or_default();
     let summary = summary_json(&bot);
-    let rules = standing_rules_for(client, bot_id);
+    let rules = standing_rules(client);
     let memory = memory_summary(crate::real_memory::bot_memory_preview(app_data, &bot));
     let fallback = prefs
         .models
         .fallback_model
         .unwrap_or_else(|| "None configured".to_string());
+    let caps = global_caps(client);
     let assistant = assistant_json(
-        &bot, bot_id, &summary, &meta, &fallback, app_data, &memory, rules,
+        &bot, bot_id, &summary, caps, &fallback, app_data, &memory, rules,
     );
     let recent_chats = recent_chats_json(&chats);
     Ok(json!({
@@ -52,10 +50,9 @@ pub fn get_assistant_view(
         "schedule": assistant["schedule"],
         "paused": assistant["paused"],
         "paused_since": assistant["paused_since"],
-        "daily_cap_usd": meta.daily_cap_usd,
-        "per_run_cap_usd": meta.per_run_cap_usd,
         "memory": assistant["memory"],
         "standing_rules": assistant["standing_rules"],
+        "standing_rules_error": assistant["standing_rules_error"],
         "chats": chats,
         "recent_chats": recent_chats,
     }))
@@ -66,17 +63,21 @@ fn assistant_json(
     bot: &Value,
     bot_id: &str,
     summary: &Value,
-    meta: &BotMeta,
+    caps: Value,
     fallback: &str,
     app_data: &Path,
     memory: &Value,
-    rules: Vec<Value>,
+    rules: Result<Vec<Value>, String>,
 ) -> Value {
     let tools = bot.get("tools").cloned().unwrap_or_else(|| json!([]));
     let description = bot
         .get("job_description")
         .and_then(Value::as_str)
         .unwrap_or("");
+    let (rules, rules_error) = match rules {
+        Ok(rules) => (rules, Value::Null),
+        Err(error) => (Vec::new(), json!(error)),
+    };
     let provider = bot
         .pointer("/model/provider")
         .and_then(Value::as_str)
@@ -103,10 +104,10 @@ fn assistant_json(
         "schedule": bot.get("schedule").cloned().unwrap_or_else(|| json!({ "kind": "manual" })),
         "paused": summary.get("paused").cloned().unwrap_or(json!(false)),
         "paused_since": bot.get("paused_since").cloned().unwrap_or(Value::Null),
-        "daily_cap_usd": meta.daily_cap_usd,
-        "per_run_cap_usd": meta.per_run_cap_usd,
+        "caps": caps,
         "memory": memory,
         "standing_rules": rules,
+        "standing_rules_error": rules_error,
     })
 }
 
@@ -142,7 +143,8 @@ fn memory_summary(memory: Value) -> Value {
         .unwrap_or_else(|| json!(0));
     json!({
         "preview": preview,
-        "entry_count": count,
+        "line_count": count,
+        "error": memory.get("error").cloned().unwrap_or(Value::Null),
         "exists": memory.get("exists").cloned().unwrap_or(json!(false)),
         "edited": memory.get("edited").cloned().unwrap_or(Value::Null),
         "shared_with": memory.get("shared_with").cloned().unwrap_or_else(|| json!([])),
@@ -151,13 +153,67 @@ fn memory_summary(memory: Value) -> Value {
     })
 }
 
-fn standing_rules_for(client: Option<&DaemonClient>, bot_id: &str) -> Vec<Value> {
+/// The spending caps the daemon enforces. They belong to the whole workspace,
+/// not to one assistant, so the page says so; if they cannot be read the page
+/// says that instead of showing a made-up default.
+fn global_caps(client: Option<&DaemonClient>) -> Value {
+    let unavailable = |reason: String| {
+        json!({
+            "scope": "all_assistants",
+            "available": false,
+            "unavailable_reason": reason,
+            "per_run_usd": Value::Null,
+            "per_day_usd": Value::Null,
+        })
+    };
     let Some(client) = client else {
-        return Vec::new();
+        return unavailable(
+            "The Hutch engine is stopped, so the spending caps cannot be read.".to_string(),
+        );
     };
-    let Ok(Value::Array(rules)) = client.get_cached("/v1/standing-rules", TIMEOUT) else {
-        return Vec::new();
+    let reply = match client.get_cached("/v1/policy/caps", TIMEOUT) {
+        Ok(reply) => reply,
+        Err(error) => return unavailable(format!("The spending caps could not be read: {error}")),
     };
-    let _ = bot_id;
-    rules.into_iter().map(real_rules::enrich_rule).collect()
+    if reply.get("available").and_then(Value::as_bool) == Some(false) {
+        let reason = reply
+            .get("unavailable_reason")
+            .and_then(Value::as_str)
+            .unwrap_or("The daemon did not say why.");
+        return unavailable(reason.to_string());
+    }
+    let cap = |name: &str| {
+        reply
+            .pointer(&format!("/caps/{name}"))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    json!({
+        "scope": "all_assistants",
+        "available": true,
+        "unavailable_reason": Value::Null,
+        "per_run_usd": cap("per_run_usd"),
+        "per_day_usd": cap("per_day_usd"),
+    })
 }
+
+/// Standing rules are not tied to one assistant (a rule is scoped by app, path,
+/// domain, sender or action class), so every assistant page lists the same
+/// workspace rules. If they cannot be read the page is told why rather than
+/// being shown an empty list that would read as "no rules".
+fn standing_rules(client: Option<&DaemonClient>) -> Result<Vec<Value>, String> {
+    let client = client.ok_or_else(|| {
+        "The Hutch engine is stopped, so standing rules cannot be read.".to_string()
+    })?;
+    match client.get_cached("/v1/standing-rules", TIMEOUT) {
+        Ok(Value::Array(rules)) => Ok(rules.into_iter().map(real_rules::enrich_rule).collect()),
+        Ok(_) => Err(
+            "The daemon sent standing rules in a shape this app does not understand.".to_string(),
+        ),
+        Err(error) => Err(format!("Standing rules could not be read: {error}")),
+    }
+}
+
+#[cfg(test)]
+#[path = "real_bots_view_tests.rs"]
+mod tests;

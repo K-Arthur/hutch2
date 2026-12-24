@@ -170,3 +170,36 @@ fn a_row_that_cannot_be_paused_is_refused_and_a_refusal_is_returned() {
     let error = toggle_routine(None, &dir, "routine-1", false).expect_err("no engine");
     assert!(error.contains("engine"), "{error}");
 }
+
+#[test]
+fn a_failed_read_while_resuming_is_not_reported_as_a_missing_routine() {
+    let dir = mock::scratch("r-read-fails");
+    let problem = json!({"code": "internal_error", "message": "daemon is restarting"});
+    let (client, server) = mock::serve(vec![(503, problem.to_string())]);
+    let error = toggle_routine(Some(&client), &dir, "routine-1", true).expect_err("read failed");
+    assert!(error.contains("daemon is restarting"), "{error}");
+    assert!(!error.contains("Routine not found"), "{error}");
+    assert_eq!(
+        server.join().expect("server").len(),
+        1,
+        "no PATCH after a failed read"
+    );
+}
+
+#[test]
+fn a_routine_is_not_created_from_defaults_when_its_assistant_cannot_be_read() {
+    let dir = mock::scratch("r-create-fails");
+    let problem = json!({"code": "internal_error", "message": "daemon is restarting"});
+    let (client, server) = mock::serve(vec![(503, problem.to_string())]);
+    let payload =
+        json!({"name": "Digest", "cron": "0 8 * * *", "assistant_id": "mail", "prompt": "Digest"});
+    let error = create_routine(Some(&client), &dir, &payload).expect_err("read failed");
+    assert!(error.contains("daemon is restarting"), "{error}");
+    let seen = server.join().expect("server");
+    assert_eq!(
+        seen.len(),
+        1,
+        "nothing is created with the wrong tools and workspace"
+    );
+    assert!(seen[0].0.starts_with("GET /v1/bots"), "{:?}", seen[0]);
+}

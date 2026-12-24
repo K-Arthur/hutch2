@@ -22,27 +22,6 @@ fn the_roster_reads_paused_from_the_daemon_view() {
 }
 
 #[test]
-fn a_paused_flag_saved_locally_by_an_older_build_has_no_effect() {
-    let dir = mock::scratch("legacy-pause");
-    std::fs::create_dir_all(dir.join("desktop")).expect("desktop dir");
-    std::fs::write(
-        bot_meta_path(&dir),
-        r#"{"mail":{"paused":true,"daily_cap_usd":2.0}}"#,
-    )
-    .expect("meta");
-    let meta = load_all_meta(&dir);
-    assert_eq!(
-        meta["mail"].daily_cap_usd,
-        Some(2.0),
-        "the file still loads"
-    );
-    assert_eq!(
-        summary_json(&json!({"id": "mail", "name": "Mail"}))["paused"],
-        false
-    );
-}
-
-#[test]
 fn pausing_sends_the_daemon_a_patch_and_returns_what_it_says() {
     let dir = mock::scratch("pause-patch");
     let view = mail(true);
@@ -50,6 +29,11 @@ fn pausing_sends_the_daemon_a_patch_and_returns_what_it_says() {
         (200, view.to_string()),
         (200, json!([view]).to_string()),
         (200, "[]".to_string()),
+        (
+            200,
+            json!({"available": true, "caps": {"per_run_usd": 1.0, "per_day_usd": 5.0}})
+                .to_string(),
+        ),
     ]);
     let result = update_bot(Some(&client), &dir, "mail", &json!({"paused": true})).expect("pause");
     assert_eq!(result["paused"], true);
@@ -62,7 +46,7 @@ fn pausing_sends_the_daemon_a_patch_and_returns_what_it_says() {
     let sent: Value = serde_json::from_str(&seen[0].1).expect("json body");
     assert_eq!(sent, json!({"paused": true}));
     assert!(
-        !bot_meta_path(&dir).exists(),
+        !dir.join("desktop/bot-meta.json").exists(),
         "pause must not be stored in the local meta file any more"
     );
 }

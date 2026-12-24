@@ -92,8 +92,10 @@ pub fn bot_memory_preview(app_data: &Path, bot: &Value) -> Value {
         .join("memory")
         .join("bots")
         .join(format!("{bot_id}.md"));
-    let (exists, content, edited) =
-        read_file_meta(&path).unwrap_or((false, String::new(), "Not created yet".to_string()));
+    let (exists, content, edited, error) = match read_file_meta(&path) {
+        Ok((exists, content, edited)) => (exists, content, json!(edited), Value::Null),
+        Err(error) => (path.exists(), String::new(), Value::Null, json!(error)),
+    };
     let lines: Vec<String> = content.lines().take(6).map(str::to_string).collect();
     let total_lines = content.lines().count();
     let shared_with = bot
@@ -110,6 +112,7 @@ pub fn bot_memory_preview(app_data: &Path, bot: &Value) -> Value {
         "line_count": total_lines,
         "preview_lines": lines,
         "shared_with": shared_with,
+        "error": error,
     })
 }
 

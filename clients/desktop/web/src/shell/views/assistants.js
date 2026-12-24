@@ -51,39 +51,86 @@ function capabilityPills(caps) {
     .join("")}</div>`;
 }
 
-function ruleRows(rules) {
-  if (!Array.isArray(rules) || !rules.length) {
-    return '<p class="empty">No standing rules for this assistant yet. <a href="#/settings/rules">Manage rules</a></p>';
+const RULE_STATE = Object.freeze({
+  active: "Always allow",
+  revoked: "Revoked",
+  expired: "Expired",
+  exhausted: "Used up",
+});
+
+function madeOn(createdAt) {
+  const date = new Date(createdAt);
+  if (!createdAt || Number.isNaN(date.getTime())) return "";
+  return `Made ${date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+}
+
+function ruleRow(rule) {
+  const state = RULE_STATE[rule.state || "active"] || String(rule.state);
+  const tone = !rule.state || rule.state === "active" ? "success" : "warning";
+  const made = madeOn(rule.created_at);
+  return `<div class="assistant-rule-row">
+    <span class="assistant-rule-text">
+      <span class="assistant-rule-label">${esc(rule.label || rule.action_class || rule.id)}</span>
+      ${made ? `<span class="assistant-rule-detail">${esc(made)}</span>` : ""}
+    </span>
+    <hutch-badge tone="${tone}">${esc(state)}</hutch-badge>
+  </div>`;
+}
+
+// Rules are scoped by app, path, domain, sender or action class, never by
+// assistant, so the same list is on every assistant's page and the page says so.
+function ruleSection(bot) {
+  const scope = `<p class="rail-copy">These rules apply to every assistant, not only ${esc(bot.name)}. <a class="text-link" href="#/settings/rules">Manage rules</a></p>`;
+  if (bot.standing_rules_error) {
+    return `${scope}<p class="form-error" role="alert">${esc(bot.standing_rules_error)}</p>`;
   }
-  return `<div class="assistant-rule-list">${rules
-    .map((r) => `<div class="assistant-rule-row">
-      <hutch-badge tone="${r.state && r.state !== "active" ? "warning" : "success"}">${esc(r.state === "active" || !r.state ? "Always allow" : r.state)}</hutch-badge>
-      <span class="assistant-rule-label">${esc(r.label || r.action_class || r.action || r.id)}</span>
-    </div>`)
-    .join("")}</div>`;
+  const rules = Array.isArray(bot.standing_rules) ? bot.standing_rules : [];
+  if (!rules.length) return `${scope}<p class="empty">No standing rules yet.</p>`;
+  return `${scope}<div class="assistant-rule-list">${rules.map(ruleRow).join("")}</div>`;
+}
+
+function capAmount(amount, unit) {
+  return amount == null ? "No cap set" : `$${Number(amount).toFixed(2)} / ${unit}`;
+}
+
+// Spending caps are enforced for the whole workspace, never per assistant, so
+// the card shows those and says so. An unreadable cap is reported, not defaulted.
+function capsView(caps) {
+  if (!caps || caps.available === false) {
+    const why = caps?.unavailable_reason || "The spending caps were not loaded.";
+    return { daily: "Unavailable", run: "Unavailable", note: esc(why) };
+  }
+  return {
+    daily: capAmount(caps.per_day_usd, "day"),
+    run: capAmount(caps.per_run_usd, "run"),
+    note: 'Spending caps apply to every assistant together. <a class="text-link" href="#/spend">Change caps in Spend</a>',
+  };
 }
 
 function modelAndLimitsCard(bot) {
   const model = bot.model || "Workspace default";
   const provider = bot.provider || "Auto-routed";
-  const dailyCap = bot.daily_cap_usd != null ? `$${Number(bot.daily_cap_usd).toFixed(2)} / day` : "Global cap";
-  const runCap = bot.per_run_cap_usd != null ? `$${Number(bot.per_run_cap_usd).toFixed(2)} / run` : "Default limit";
+  const limits = capsView(bot.caps);
   return `<div class="limit-grid">
     <div class="limit-row"><span>Model</span><strong>${esc(model)}</strong></div>
     <div class="limit-row"><span>Provider</span><strong>${esc(provider)}</strong></div>
     <div class="limit-row"><span>Falls back to</span><strong>${esc(bot.fallback || "None configured")}</strong></div>
-    <div class="limit-row"><span>Daily cap</span><strong>${esc(dailyCap)}</strong></div>
-    <div class="limit-row"><span>Per-run cap</span><strong>${esc(runCap)}</strong></div>
+    <div class="limit-row"><span>Daily cap</span><strong>${esc(limits.daily)}</strong></div>
+    <div class="limit-row"><span>Per-run cap</span><strong>${esc(limits.run)}</strong></div>
+    <p class="rail-copy">${limits.note}</p>
   </div>`;
 }
 
 function memoryCard(bot) {
-  const preview = bot.memory?.preview || "No personal notes recorded yet.";
-  const count = bot.memory?.entry_count ?? 0;
+  const memory = bot.memory || {};
+  const lines = memory.line_count ?? 0;
+  const body = memory.error
+    ? `<p class="form-error" role="alert">${esc(memory.error)}</p>`
+    : `<p class="assistant-memory-text">${esc(memory.preview || "No personal notes recorded yet.")}</p>`;
   return `<div class="assistant-memory-preview">
-    <p class="assistant-memory-text">${esc(preview)}</p>
+    ${body}
     <div class="assistant-memory-actions">
-      <span class="settings-hint">${count} notes</span>
+      <span class="settings-hint">${lines} ${lines === 1 ? "line" : "lines"}</span>
       <a class="assistant-inline-link" href="#/memory/bot-${esc(bot.id)}">Edit memory</a>
       <button type="button" class="assistant-inline-btn" data-open-bot-memory="${esc(bot.id)}">Open file</button>
     </div>
@@ -144,7 +191,7 @@ export function assistantDetail(view) {
         ${sectionTitle(`What ${bot.name} can use`)}
         <hutch-panel>${capabilityPills(bot.capabilities)}</hutch-panel>
         ${sectionTitle("Standing rules")}
-        <hutch-panel>${ruleRows(bot.standing_rules)}</hutch-panel>
+        <hutch-panel>${ruleSection(bot)}</hutch-panel>
       </div>
       <aside class="assistant-page-rail">
         ${sectionTitle("Model and limits")}
