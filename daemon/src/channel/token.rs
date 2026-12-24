@@ -16,11 +16,8 @@ pub(crate) fn resolve(explicit: Option<&str>, app_data: &Path) -> io::Result<Str
         return Ok(token.trim().to_string());
     }
     let path = app_data.join("state").join("channel-token");
-    if let Ok(text) = fs::read_to_string(&path) {
-        let token = text.trim();
-        if !token.is_empty() {
-            return Ok(token.to_string());
-        }
+    if let Some(token) = stored_token(&path) {
+        return Ok(token);
     }
     let token = mint();
     if let Some(parent) = path.parent() {
@@ -50,21 +47,54 @@ fn write_new_token(path: &Path, token: &str) -> io::Result<String> {
             Ok(token.to_string())
         }
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            // Another daemon may be between creating the file and writing it.
             for _ in 0..100 {
-                if let Ok(text) = fs::read_to_string(path) {
-                    let existing = text.trim();
-                    if !existing.is_empty() {
-                        return Ok(existing.to_string());
-                    }
+                if let Some(existing) = stored_token(path) {
+                    return Ok(existing);
                 }
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
-            Err(io::Error::other(
-                "the channel token file exists but contains no token",
-            ))
+            // Still empty: a daemon died between create and write, or someone
+            // ran `touch`. Replace the file rather than refuse to start.
+            replace_empty(path, token)
         }
         Err(error) => Err(error),
     }
+}
+
+fn stored_token(path: &Path) -> Option<String> {
+    let text = fs::read_to_string(path).ok()?;
+    let token = text.trim();
+    (!token.is_empty()).then(|| token.to_string())
+}
+
+/// Swap an empty token file for one holding `token`, with one atomic rename so
+/// a reader never sees a half-written file. Returns what the file holds
+/// afterwards, which is another daemon's token if one replaced it first.
+fn replace_empty(path: &Path, token: &str) -> io::Result<String> {
+    let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let written = (|| {
+        let mut file = options.open(&temp)?;
+        file.write_all(token.as_bytes())?;
+        file.write_all(b"\n")?;
+        file.sync_all()?;
+        fs::rename(&temp, path)
+    })();
+    if let Err(error) = written {
+        let _ = fs::remove_file(&temp);
+        return Err(io::Error::new(
+            error.kind(),
+            format!("cannot replace the empty channel token file: {error}"),
+        ));
+    }
+    stored_token(path).ok_or_else(|| io::Error::other("the channel token file is empty"))
 }
 
 pub(crate) fn matches(expected: &str, candidate: &str) -> bool {
@@ -123,6 +153,26 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         let token = resolve(Some("explicit"), &dir).expect("token");
         assert_eq!(token, "explicit");
+    }
+
+    #[test]
+    fn an_empty_token_file_is_replaced_not_fatal() {
+        let dir = std::env::temp_dir().join(format!(
+            "hutch-token-empty-{}-{}",
+            std::process::id(),
+            crate::time::unix_millis()
+        ));
+        let state = dir.join("state");
+        fs::create_dir_all(&state).expect("state dir");
+        let path = state.join("channel-token");
+        // What a daemon killed between create and write leaves behind.
+        fs::write(&path, "").expect("empty file");
+        let first = resolve(None, &dir).expect("an empty file must not stop the daemon");
+        assert_eq!(first.len(), 64);
+        assert_eq!(fs::read_to_string(&path).expect("file").trim(), first);
+        let second = resolve(None, &dir).expect("token");
+        assert_eq!(first, second, "the replacement is now the stored token");
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
