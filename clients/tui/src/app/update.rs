@@ -29,26 +29,23 @@ impl App {
 
     fn dispatch(&mut self, event: AppEvent) {
         match event {
+            event @ (AppEvent::FocusGained
+            | AppEvent::Status(_)
+            | AppEvent::DefaultBot(_)
+            | AppEvent::Bots(_)
+            | AppEvent::Providers(_)
+            | AppEvent::Brief(_)
+            | AppEvent::Digest(_)
+            | AppEvent::FeedInstructions(_)
+            | AppEvent::FeedInstructionsSaved(_)
+            | AppEvent::FeedInstructionsRestored(_)
+            | AppEvent::DaemonStarted(_)
+            | AppEvent::DaemonStopped(_)
+            | AppEvent::DaemonRestarted(_)
+            | AppEvent::Runs(_)
+            | AppEvent::Detail(_)) => self.dispatch_shell_event(event),
             AppEvent::Input(_) => {}
-            AppEvent::FocusGained => self.dispatch_refresh_all(),
-            AppEvent::Status(result) => self.apply_status(result),
-            AppEvent::DefaultBot(result) => self.apply_default_bot(result),
-            AppEvent::Bots(result) => self.apply_bots(result),
-            AppEvent::Providers(result) => self.apply_providers(result),
             AppEvent::Caps(result) => self.apply_caps(result),
-            AppEvent::Runs(result) => match result {
-                Ok(runs) => {
-                    self.runs = runs;
-                    self.refresh_spend_snapshot();
-                }
-                Err(problem) => self.set_notice(format!("runs unavailable: {}", problem.text())),
-            },
-            AppEvent::Detail(result) => match result {
-                Ok(detail) => self.apply_detail(detail),
-                Err(problem) => {
-                    self.set_notice(format!("run detail unavailable: {}", problem.text()))
-                }
-            },
             AppEvent::RunDetail { run_id, result } => self.route_run_detail(run_id, result),
             AppEvent::Details(results) => self.apply_details(results),
             AppEvent::Approvals(result) => self.apply_approvals(result),
@@ -62,9 +59,6 @@ impl App {
             AppEvent::RuleChanged { rule_id, result } => self.apply_rule_changed(rule_id, result),
             AppEvent::CapsUpdated(result) => self.apply_caps_updated(result),
             AppEvent::Spend(result) => self.apply_spend_result(result),
-            AppEvent::Brief(result) => self.apply_brief(result),
-            AppEvent::Digest(result) => self.apply_digest(result),
-            AppEvent::DaemonStarted(result) => self.apply_daemon_started(result),
             AppEvent::RunCreated(result) => self.apply_run_created(result),
             AppEvent::PrivateModel(result) => self.apply_private_model(result),
             AppEvent::PrivateRunCreated(result) => self.apply_private_run_created(result),
@@ -84,6 +78,40 @@ impl App {
             AppEvent::SseRecord(value) => self.route_sse_record(&value),
             AppEvent::SseState(value) => self.route_sse_state(&value),
             AppEvent::SseError { run_id, message } => self.apply_sse_error(run_id, message),
+        }
+    }
+
+    fn dispatch_shell_event(&mut self, event: AppEvent) {
+        match event {
+            AppEvent::FocusGained => self.dispatch_refresh_all(),
+            AppEvent::Status(result) => self.apply_status(result),
+            AppEvent::DefaultBot(result) => self.apply_default_bot(result),
+            AppEvent::Bots(result) => self.apply_bots(result),
+            AppEvent::Providers(result) => self.apply_providers(result),
+            AppEvent::Brief(result) => self.apply_brief(result),
+            AppEvent::Digest(result) => self.apply_digest(result),
+            AppEvent::FeedInstructions(result) => self.apply_feed_instructions(result),
+            AppEvent::FeedInstructionsSaved(result) => self.apply_feed_instructions_saved(result),
+            AppEvent::FeedInstructionsRestored(result) => {
+                self.apply_feed_instructions_restored(result)
+            }
+            AppEvent::DaemonStarted(result) => self.apply_daemon_started(result),
+            AppEvent::DaemonStopped(result) => self.apply_daemon_stopped(result),
+            AppEvent::DaemonRestarted(result) => self.apply_daemon_restarted(result),
+            AppEvent::Runs(result) => match result {
+                Ok(runs) => {
+                    self.runs = runs;
+                    self.refresh_spend_snapshot();
+                }
+                Err(problem) => self.set_notice(format!("runs unavailable: {}", problem.text())),
+            },
+            AppEvent::Detail(result) => match result {
+                Ok(detail) => self.apply_detail(detail),
+                Err(problem) => {
+                    self.set_notice(format!("run detail unavailable: {}", problem.text()))
+                }
+            },
+            _ => {}
         }
     }
 

@@ -1,4 +1,5 @@
 use crate::app::{App, Overlay};
+use crate::events::WorkerCommand;
 use crate::work::models::ModelChoice;
 
 pub const POSTURES: [(&str, &str); 3] = [
@@ -22,6 +23,64 @@ impl App {
             for_next_run,
         };
         self.dirty = true;
+    }
+
+    pub fn open_private_model_picker(&mut self) {
+        self.refresh_models();
+        let selected = self
+            .work
+            .models
+            .as_ref()
+            .and_then(|view| {
+                let current = self.private.model.as_ref()?;
+                view.choices
+                    .iter()
+                    .position(|c| c.id == current.model && c.provider == current.provider)
+            })
+            .unwrap_or(0);
+        self.overlay = Overlay::PrivateModelPicker {
+            filter: String::new(),
+            selected,
+        };
+        self.dirty = true;
+    }
+
+    pub fn private_model_choices(&self, filter: &str) -> Vec<crate::work::models::ModelChoice> {
+        self.picker_model_choices(filter)
+    }
+
+    pub fn select_private_model(&mut self, choice: crate::work::models::ModelChoice) {
+        if let Some(error) = self.private_model_write_block() {
+            self.set_notice(error);
+            return;
+        }
+        self.private.loading_model = true;
+        self.private.model_error = None;
+        let bot_id = self.main_bot_id();
+        if let Some(tx) = &self.worker_tx {
+            let _ = tx.send(WorkerCommand::FetchPrivateModel {
+                bot_id,
+                provider: Some(choice.provider.clone()),
+                model: Some(choice.id.clone()),
+            });
+            self.set_notice(format!(
+                "private model preview: {}/{}",
+                choice.provider, choice.id
+            ));
+        } else {
+            self.private.loading_model = false;
+            self.private.model_error = Some("Channel is not connected".to_string());
+        }
+        self.dirty = true;
+    }
+
+    fn private_model_write_block(&self) -> Option<String> {
+        if self.private.active_run().is_some() || self.private.sending {
+            return Some(
+                "a private run is active; wait for it to finish before changing models".to_string(),
+            );
+        }
+        None
     }
 
     pub fn open_posture_switcher(&mut self) {

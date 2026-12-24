@@ -40,7 +40,7 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         inner_w,
         "Settings · Providers & Keys",
         "keys stay in the OS keychain",
-        "Configured providers, models and routing from live provider and router records; credentials are desktop-only.",
+        "Configured providers, models and routing from live provider, router and credential records; test, remove and add keys through the daemon.",
     );
     let mut y = frame.y + header_h + 1;
     if y >= content_bottom || inner_w < 20 {
@@ -116,7 +116,7 @@ fn build_lines(app: &App, width: usize) -> Built {
     if providers.is_empty() {
         push_wrapped(
             &mut built,
-            "no configured provider records in the shared providers folder; connect a provider in the desktop",
+            "no configured provider records in the shared providers folder; press n to connect a key",
             Role::Secondary,
             width,
         );
@@ -338,19 +338,19 @@ fn empty_or(value: &str, fallback: &str) -> String {
 
 fn push_actions(built: &mut Built, width: usize) {
     built.lines.push(Line::new());
-    section(built, "CREDENTIAL ACTIONS · desktop-only", width);
+    section(built, "CREDENTIAL ACTIONS · daemon", width);
     push_wrapped(
         built,
-        "Test or remove the selected provider key through the daemon. Add or replace keys in Setup (press a or b) or the desktop Settings; ZDR stays desktop-only.",
+        "Test, remove, add or replace keys via the daemon; ZDR stays desktop-only.",
         Role::Secondary,
         width,
     );
     let chips = chips_line(
         width,
         &[
+            ("n", "add/replace key"),
             ("t", "test key"),
             ("x", "remove key"),
-            ("n", "add/replace in Setup"),
             ("z", "ZDR (desktop)"),
         ],
         &[false, false, false, false],

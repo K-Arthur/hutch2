@@ -187,6 +187,39 @@ fn close_and_check_clean(app: &mut App, rx: &Receiver<WorkerCommand>) {
     );
 }
 
+#[test]
+fn private_sse_state_waiting_approval_refreshes_work_and_detail() {
+    let (mut app, rx, _app_data) = started_private_app();
+    app.update(AppEvent::SseState(json!({
+        "run_id": RUN_ID,
+        "state": "waiting_approval",
+        "terminal": false,
+        "pending_approval_id": "private-approval-1"
+    })));
+    let commands = drain(&rx);
+    assert!(
+        commands.iter().any(|command| matches!(
+            command,
+            WorkerCommand::TrackPrivateRun { run_id: Some(id) } if id == RUN_ID
+        )),
+        "{commands:?}"
+    );
+    assert!(
+        commands
+            .iter()
+            .any(|command| matches!(command, WorkerCommand::RefreshWork)),
+        "{commands:?}"
+    );
+    let run = app.private.run.as_ref().expect("private run");
+    assert_eq!(run.state, "waiting_approval");
+    assert_eq!(
+        run.pending_approval_id.as_deref(),
+        Some("private-approval-1")
+    );
+    let frame = text(&ui::render(&app, 120, 40));
+    assert!(frame.contains("waiting on you"), "{frame}");
+}
+
 fn write_tick_and_check_spend(app: &mut App, app_data: &Path) {
     let tick = json!({
         "schema_version": "1.2.0",

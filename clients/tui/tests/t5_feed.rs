@@ -164,8 +164,7 @@ fn feed_discuss_opens_a_draft_chat_and_gaps_are_honest() {
     let _ = drain(&rx);
     for (key, needle) in [
         ('l', "no plan-and-estimate route"),
-        ('e', "no feed instructions store"),
-        ('r', "no feed reminder store"),
+        ('r', "no reminder store"),
         ('m', "no stopped-showing store"),
     ] {
         press(&mut app, KeyCode::Char(key));
@@ -173,6 +172,20 @@ fn feed_discuss_opens_a_draft_chat_and_gaps_are_honest() {
         assert!(notice.contains("blocked:"), "key {key}: {notice}");
         assert!(notice.contains(needle), "key {key}: {notice}");
     }
+    press(&mut app, KeyCode::Char('e'));
+    assert!(
+        app.notice
+            .as_deref()
+            .unwrap_or("")
+            .contains("feed instructions are loading"),
+        "{:?}",
+        app.notice
+    );
+    assert!(
+        drain(&rx)
+            .iter()
+            .any(|command| matches!(command, WorkerCommand::RefreshFeedInstructions))
+    );
     assert!(
         !drain(&rx)
             .iter()

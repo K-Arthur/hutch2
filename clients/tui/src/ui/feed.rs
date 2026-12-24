@@ -9,12 +9,13 @@ use crate::ui::t5_common::draw_header;
 mod rail;
 mod why;
 
-const HINTS: [(&str, &str); 7] = [
+const HINTS: [(&str, &str); 8] = [
     ("j/k", "move"),
     ("enter", "open"),
     ("i", "why"),
-    ("x", "close"),
+    ("e", "edit instructions"),
     ("d", "discuss"),
+    ("x", "close"),
     ("pgup/pgdn", "scroll"),
     ("esc", "back"),
 ];
@@ -34,8 +35,8 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         frame.y,
         inner_w,
         "Feed",
-        "e edit · l plan · r remind · m stopped",
-        "Records from the brief job, watchers and digest. Instructions, reminders and stopped-showing stay read-only until a store or channel route exists.",
+        "e edit instructions · d discuss · i why",
+        "Records from the brief job, watchers and digest. Instructions are owned by the daemon with version history.",
     );
     let mut y = frame.y + header_h + 1;
     if y >= content_bottom || inner_w < 20 {
@@ -221,31 +222,7 @@ fn draw_empty_state(
         PanelStyle::new(Role::Panel, Role::Tertiary, app.unicode, false),
     );
     let inner_w = width.saturating_sub(4);
-    let mut lines = Vec::new();
-    let heading = "Tell Hutch what to look for";
-    let mut header = Line::new();
-    push_span(
-        &mut header,
-        format!("◎ {heading}"),
-        Style::new().fg(Role::Text).bold(),
-    );
-    lines.extend(wrap_spans(&header, inner_w.max(1)));
-    let body = if let Some(message) = &app.work.brief_not_ready {
-        format!(
-            "No morning brief has been produced yet ({message}). Feed instructions have no store or channel route in this build, so instructions and starter chips are not invented here. Cards appear once the brief job and watchers produce records."
-        )
-    } else if let Some(error) = &app.work.brief_error {
-        format!("The morning brief could not be read ({error}). No sample cards are drawn.")
-    } else {
-        "No morning brief is loaded yet. Cards appear once the brief job and watchers produce records from the store."
-            .to_string()
-    };
-    lines.extend(wrap_text(
-        &body,
-        inner_w.max(1),
-        Style::new().fg(Role::Secondary),
-    ));
-    let lines = lines;
+    let lines = empty_state_lines(app, inner_w.max(1));
     let visible = height.saturating_sub(2);
     for (offset, line) in lines.iter().take(visible).enumerate() {
         draw_line(
@@ -256,4 +233,115 @@ fn draw_empty_state(
             inner_w,
         );
     }
+}
+
+fn empty_state_lines(app: &App, width: usize) -> Vec<Line> {
+    let mut lines = instructions_state_lines(app, width);
+    lines.extend(brief_state_lines(app, width));
+    lines
+}
+
+fn instructions_state_lines(app: &App, width: usize) -> Vec<Line> {
+    let instructions = app.work.feed_instructions.as_ref();
+    let has_instructions = instructions.is_some_and(|view| view.exists);
+    let heading = if has_instructions {
+        "Your Feed instructions"
+    } else {
+        "Tell Hutch what to look for"
+    };
+    let mut header = Line::new();
+    push_span(
+        &mut header,
+        format!("◎ {heading}"),
+        Style::new().fg(Role::Text).bold(),
+    );
+    let mut lines = wrap_spans(&header, width);
+    let body = match instructions {
+        Some(view) if view.exists => {
+            let preview: String = view
+                .content
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .take(3)
+                .collect::<Vec<_>>()
+                .join(" / ");
+            format!("{preview}  · press e to edit or restore an earlier version")
+        }
+        Some(_) => "Hutch looks for things you care about and offers to do something with each one. Nothing happens until you say Let's do it. Press e to write your instructions."
+            .to_string(),
+        None => match &app.work.feed_instructions_error {
+            Some(error) => format!("Feed instructions unavailable: {error}"),
+            None => "Loading Feed instructions from the daemon".to_string(),
+        },
+    };
+    let body_role = if app.work.feed_instructions_error.is_some() {
+        Role::Warning
+    } else {
+        Role::Secondary
+    };
+    lines.extend(wrap_text(&body, width, Style::new().fg(body_role)));
+    if instructions.is_some_and(|view| !view.exists) {
+        lines.extend(starter_chip_lines(width));
+    }
+    lines
+}
+
+fn brief_state_lines(app: &App, width: usize) -> Vec<Line> {
+    if let Some(message) = &app.work.brief_not_ready {
+        return wrap_text(
+            &format!("No morning brief has been produced yet ({message})."),
+            width,
+            Style::new().fg(Role::Tertiary),
+        );
+    }
+    if let Some(error) = &app.work.brief_error {
+        return wrap_text(
+            &format!("The morning brief could not be read ({error}). No sample cards are drawn."),
+            width,
+            Style::new().fg(Role::Warning),
+        );
+    }
+    if app.work.brief.is_none() && app.work.feed_instructions.is_some() {
+        return wrap_text(
+            "No morning brief is loaded yet. Cards appear once the brief job and watchers produce records.",
+            width,
+            Style::new().fg(Role::Tertiary),
+        );
+    }
+    Vec::new()
+}
+
+fn starter_chip_lines(width: usize) -> Vec<Line> {
+    let mut lines = Vec::new();
+    let mut first = Line::new();
+    push_span(
+        &mut first,
+        "STARTERS  ",
+        Style::new().fg(Role::Tertiary).bold(),
+    );
+    for (index, starter) in crate::work::feed::STARTERS.iter().enumerate() {
+        if index > 0 {
+            push_span(&mut first, "  ", Style::new());
+        }
+        push_span(
+            &mut first,
+            format!("[ {starter} ]"),
+            Style::new().fg(Role::Primary),
+        );
+    }
+    lines.extend(wrap_spans(&first, width.max(1)));
+    let mut hint = Line::new();
+    push_span(&mut hint, "Press ", Style::new().fg(Role::Secondary));
+    push_span(
+        &mut hint,
+        "e",
+        Style::new().fg(Role::Text).bg(Role::Raised).bold(),
+    );
+    push_span(
+        &mut hint,
+        " to write your own instructions.",
+        Style::new().fg(Role::Secondary),
+    );
+    lines.extend(wrap_spans(&hint, width.max(1)));
+    lines
 }

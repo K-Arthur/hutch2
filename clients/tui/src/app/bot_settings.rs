@@ -232,6 +232,10 @@ impl App {
         match result {
             Ok(updated) => {
                 self.upsert_bot_view(updated);
+                self.refresh_routines_view();
+                if self.screen == Screen::Providers {
+                    self.refresh_providers_view();
+                }
                 self.set_notice(ok_notice.to_string());
             }
             Err(problem) => self.set_notice(format!("bot update failed: {}", problem.text())),

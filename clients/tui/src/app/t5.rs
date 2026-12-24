@@ -53,6 +53,7 @@ impl App {
         self.clamp_feed_selection();
         if let Some(tx) = &self.worker_tx {
             let _ = tx.send(WorkerCommand::RefreshBrief);
+            let _ = tx.send(WorkerCommand::RefreshFeedInstructions);
             let _ = tx.send(WorkerCommand::RefreshSpend);
         }
         self.dirty = true;
@@ -119,6 +120,31 @@ impl App {
 
     pub fn refresh_routines_view(&mut self) {
         self.refresh_routines_view_at(self.current_epoch_secs());
+    }
+
+    pub fn toggle_routine_pause(&mut self) {
+        let Some(routine) = self.work.routines.get(self.work.routines_selected).cloned() else {
+            self.set_notice("no routine selected");
+            return;
+        };
+        let Some(bot) = self.bot_by_id(&routine.bot_id).cloned() else {
+            self.set_notice(format!(
+                "bot {} is not in the channel snapshot; nothing changed",
+                routine.bot_id
+            ));
+            return;
+        };
+        if !bot.configured {
+            self.set_notice("blocked: configure this assistant before pausing its routines");
+            return;
+        }
+        let next = !bot.paused;
+        let notice = if next {
+            format!("pausing {}", bot.name)
+        } else {
+            format!("resuming {}", bot.name)
+        };
+        self.dispatch_patch_bot(&bot.id, serde_json::json!({ "paused": next }), &notice);
     }
 
     fn refresh_routines_view_at(&mut self, now_epoch: i64) {

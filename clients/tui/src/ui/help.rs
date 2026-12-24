@@ -9,10 +9,11 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     let box_w = width.saturating_sub(4).clamp(30, 86);
     let inner_w = box_w.saturating_sub(4);
     let sections = sections_for(app.screen, app.focus, app.current_chat_handoff().is_some());
-    let mut lines = if inner_w >= 64 {
+    let show_grid = inner_w >= 64 && height >= 36;
+    let mut lines = if show_grid {
         top_grid_lines(inner_w)
     } else {
-        Vec::new()
+        top_compact_lines(inner_w)
     };
     if inner_w >= 64 && sections.len() > 1 {
         lines.extend(flatten_sections(&sections[1..], inner_w));
@@ -44,6 +45,17 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
             inner_w,
         );
     }
+}
+
+fn top_compact_lines(width: usize) -> Vec<Line> {
+    let mut title = Line::new();
+    push_span(&mut title, "Keyboard", Style::new().fg(Role::Text).bold());
+    push_span(
+        &mut title,
+        "  current screen and global keys",
+        Style::new().fg(Role::Tertiary),
+    );
+    vec![fit_line(&title, width), Line::new()]
 }
 
 fn top_grid_lines(width: usize) -> Vec<Line> {

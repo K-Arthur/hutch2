@@ -18,8 +18,11 @@ cargo run -p hutch-tui
 The TUI looks for `hutch-daemon` via `HUTCH_DAEMON_BIN`, beside its own
 executable, or on `PATH`, then launches `hutch-daemon serve --port 0` as its
 child using the same listening-line handshake and app-data selection as the
-desktop. Attach to an already running channel with both `HUTCH_DAEMON_URL` and
-`HUTCH_CHANNEL_TOKEN` (the TUI does not read the token file itself):
+desktop. The spawned daemon starts the installed engine before reporting
+listening, and daemon startup errors are captured into the connection error
+instead of a generic spawn failure. Attach to an already running channel with
+both `HUTCH_DAEMON_URL` and `HUTCH_CHANNEL_TOKEN` (the TUI does not read the
+token file itself):
 
 ```sh
 HUTCH_DAEMON_URL=http://127.0.0.1:8787 \
@@ -35,9 +38,10 @@ keychain by default; on headless Linux set `HUTCH_CREDENTIAL_STORE=file` to use
 the 0600 file under `<app-data>/secrets/credentials.json`. Connect a key with
 `a` (API key) or `b` (plan key for OpenCode Go / Command Code; posted to
 `/v1/setup/subscriptions/{id}/key`); the daemon validates it with a real test
-call. The Providers screen tests (`t`) and removes (`x`) the selected provider
-key through the daemon; adding/replacing a key runs in first-run setup (restart
-the TUI) or desktop Settings.
+call. On the Providers screen, `n` opens the add-or-replace key overlay for the
+selected hosted provider (or OpenRouter when the selection is local), tests
+the key with the daemon, and stores it in the OS keychain; `t` tests and `x`
+removes the selected key. ZDR stays desktop-only.
 
 ### Environment and troubleshooting
 
@@ -123,16 +127,40 @@ and a five-letter 5 by 7 wordmark grid with a baseline period.
 - Runtime screens draw only live daemon and store records; no fixture or demo
   data remains in `clients/tui/src`. Proof harnesses under `clients/tui/tools/`
   and unit/integration test support alone build temporary app-data fixtures.
-  Known shipped stubs are explicit notices, not silent fallbacks:
-  Feed `e`/`l`/`r`/`m` report no instructions/plan/reminder/stopped-showing
-  route or store in this build; routine create/pause is read-only; Settings
-  rows for notifications, sync and desktop-shared export/delete/motion report
-  unavailable or desktop-only; provider add/replace (`n`) runs in first-run
-  setup or desktop Settings. The coding diff panel renders recorded tool data
-  and names the gap when no diff artifact is present.
+  Known shipped stubs are explicit notices, not silent fallbacks: Feed `l`/`r`/`m`
+  report no plan/reminder/stopped-showing route or store in this build; routine
+  creation (`n` on Routines) is not in this build while pause/resume is wired to
+  `PATCH /v1/bots/{id}`; Settings rows for notifications, sync and
+  desktop-shared export/delete/motion report unavailable or desktop-only; ZDR is
+  desktop-only. Feed instructions are daemon-owned (`/v1/feed/instructions`) with
+  version restore, Search includes Files, Providers `n` adds or replaces a key
+  through the daemon, private chat `ctrl+m` picks the provider and model, and
+  `ctrl+shift+e` (or the palette) opens engine start/stop/restart and diagnostics.
+  The coding diff panel renders recorded tool data and names the gap when no diff
+  artifact is present.
 - Bot and setup payloads with `"zdr": null` (the daemon's unset value) parse as
   ZDR off, so `/v1/setup` and `/v1/bots/default` no longer fail with an
   invalid-payload error on first paint.
+
+## Surface parity completion (Dec 23, 2026)
+
+- Feed instructions are edited in the TUI editor (`e` on Feed: content, label,
+  earlier versions; `ctrl+s` saves through `PUT /v1/feed/instructions` and
+  restoring a version uses `/v1/feed/instructions/restore`).
+- Routines pause and resume their assistant through `PATCH /v1/bots/{id}`
+  (`p`); a paused assistant starts nothing on its own and shows the paused time.
+- Providers `n` adds or replaces an API or plan key through the daemon, masking
+  the key on screen and cycling providers with tab; `t`, `x` and `r` test,
+  remove and reload.
+- Private chat `ctrl+m` picks a provider and model from live metadata and shows
+  the cloud warning before send; private SSE state changes refresh pending
+  approvals without idle polling.
+- `ctrl+shift+e` (or the palette command "Engine controls and diagnostics")
+  opens engine start, stop, restart, refresh and failed-engine diagnostics with
+  the log path and tail.
+- Search includes Files beside chats, bots, runs and memory. Feed, Routines,
+  Assistants, Files, Activity, Settings, Providers, History and the private
+  chat all render cleanly from 80x24 through ultrawide.
 
 ## Frame cost and streaming
 

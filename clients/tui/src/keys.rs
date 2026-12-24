@@ -16,34 +16,7 @@ const fn entry(key: &'static str, action: &'static str) -> KeyEntry {
     KeyEntry { key, action }
 }
 
-pub const ACTIONS: [(&str, &str); 11] = [
-    ("switch bot", "open the bot picker for a new chat"),
-    ("new chat", "start a fresh chat"),
-    ("model selection", "open the router's models"),
-    ("search", "search chats, bots, runs and memory"),
-    ("help", "open the keyboard map"),
-    ("posture", "open permission posture switcher"),
-    ("theme", "cycle colour theme"),
-    ("compact", "toggle compact / full density"),
-    ("private", "start a private unsaved chat"),
-    ("clear", "clear the composer"),
-    ("bot settings", "open settings for the active bot"),
-];
-
-pub const GO_TO_ENTRIES: [(&str, &str); 12] = [
-    ("1", "Main chat"),
-    ("2", "Activity"),
-    ("3", "Assistants"),
-    ("4", "All bots"),
-    ("5", "Chat history"),
-    ("6", "Search"),
-    ("7", "Feed"),
-    ("8", "Routines"),
-    ("9", "Files"),
-    ("0", "Settings"),
-    ("p", "Providers"),
-    ("t", "Themes"),
-];
+pub use crate::keys_extra::{ACTIONS, GO_TO_ENTRIES};
 
 pub const GLOBAL: &[KeyEntry] = &[
     entry("ctrl+k", "command palette"),
@@ -59,6 +32,7 @@ pub const GLOBAL: &[KeyEntry] = &[
     entry("ctrl+shift+a", "permission posture switcher"),
     entry("ctrl+,", "settings"),
     entry("ctrl+shift+t", "cycle theme"),
+    entry("ctrl+shift+e", "engine controls and diagnostics"),
     entry("ctrl+/", "help"),
     entry("ctrl+c", "stop the run; second press offers quit"),
     entry("q", "quit, from the palette or help overlay"),
@@ -79,6 +53,7 @@ pub const GLOBAL_QUESTION: &[KeyEntry] = &[
     entry("ctrl+shift+a", "permission posture switcher"),
     entry("ctrl+,", "settings"),
     entry("ctrl+shift+t", "cycle theme"),
+    entry("ctrl+shift+e", "engine controls and diagnostics"),
     entry("ctrl+/ / ?", "help"),
     entry("ctrl+c", "stop the run; second press offers quit"),
     entry("q", "quit, from the palette or help overlay"),
@@ -186,7 +161,10 @@ pub const HISTORY: &[KeyEntry] = &[
 pub const SEARCH: &[KeyEntry] = &[
     entry("j / k or arrows", "move between results"),
     entry("enter", "open the result in place"),
-    entry("type in search", "search chats, bots, runs and memory"),
+    entry(
+        "type in search",
+        "search chats, bots, runs, files and memory",
+    ),
     entry("esc", "clear the query; else back"),
 ];
 
@@ -220,6 +198,7 @@ pub const PRIVATE: &[KeyEntry] = &[
     entry("enter", "send the private message"),
     entry("ctrl+w / esc", "close the private chat; nothing is saved"),
     entry("tab", "move between composer and stream"),
+    entry("ctrl+m", "choose the private provider and model"),
     entry(
         "a / c / d",
         "approve once, approve class, deny a parked approval",
@@ -237,7 +216,7 @@ pub const FEED: &[KeyEntry] = &[
     entry("x", "close the why panel"),
     entry("d", "discuss: open a draft chat"),
     entry("l", "let's do it (no plan route in this build)"),
-    entry("e", "edit instructions (no store in this build)"),
+    entry("e", "edit instructions or restore a version"),
     entry("r", "remind me later (no store in this build)"),
     entry("m", "manage stopped showing (no store in this build)"),
     entry("esc", "close panel; else back"),
@@ -265,7 +244,7 @@ pub const PROVIDERS: &[KeyEntry] = &[
     entry("j / k or arrows", "move between configured providers"),
     entry("enter", "show provider key reference and limits"),
     entry("r", "reload live router and provider records"),
-    entry("n", "add or replace a key in Setup or desktop Settings"),
+    entry("n", "add or replace a provider key"),
     entry("t", "test the selected provider key"),
     entry("x", "remove the selected provider key"),
     entry("z", "ZDR is read-only in the terminal"),
@@ -276,8 +255,8 @@ pub const PROVIDERS: &[KeyEntry] = &[
 pub const ROUTINES: &[KeyEntry] = &[
     entry("j / k or arrows", "move between routines"),
     entry("enter / o", "open the last run; else the bot"),
-    entry("p", "pause or resume (read-only: no pause flag)"),
-    entry("n", "new routine (read-only in this build)"),
+    entry("p", "pause or resume the assistant's routines"),
+    entry("n", "new routine (not in this build)"),
     entry("esc", "back"),
 ];
 

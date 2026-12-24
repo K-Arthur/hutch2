@@ -75,7 +75,7 @@ pub fn shutdown_daemon(client: &DaemonClient) -> Result<(), Problem> {
     let _ = client.post(
         "/v1/daemon/shutdown",
         Some(&json!({})),
-        Duration::from_secs(3),
+        Duration::from_secs(8),
     )?;
     Ok(())
 }
@@ -88,8 +88,18 @@ pub fn start_run(client: &DaemonClient, prompt: &str, bot_id: &str) -> Result<Ru
 pub fn fetch_private_model(
     client: &DaemonClient,
     bot_id: &str,
+    provider: Option<&str>,
+    model: Option<&str>,
 ) -> Result<PrivateModelView, Problem> {
-    let path = format!("/v1/private/model?bot_id={}", encode_query(bot_id));
+    let mut path = format!("/v1/private/model?bot_id={}", encode_query(bot_id));
+    if let Some(provider) = provider.filter(|value| !value.trim().is_empty()) {
+        path.push_str("&provider=");
+        path.push_str(&encode_query(provider));
+    }
+    if let Some(model) = model.filter(|value| !value.trim().is_empty()) {
+        path.push_str("&model=");
+        path.push_str(&encode_query(model));
+    }
     decode(client.get(&path, Duration::from_secs(3))?)
 }
 

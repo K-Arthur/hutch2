@@ -14,6 +14,7 @@ fn running_status() -> DaemonStatus {
         intended: "running".into(),
         pid: Some(1234),
         failure: None,
+        log_path: "/tmp/hutch-tui-test-engine.log".into(),
         restart_count: 0,
     }
 }

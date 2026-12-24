@@ -53,27 +53,35 @@ fn why_lines(app: &App, card: &FeedCard, width: usize) -> Vec<Line> {
         Role::Text,
         width,
     );
-    why_expectation(&mut lines, width);
+    why_expectation(app, &mut lines, width);
     why_found(app, card, &mut lines, width);
     why_matched(card, &mut lines, width);
     why_cost(app, card, &mut lines, width);
     panel_wrapped(
         &mut lines,
-        "less like this, edit instructions and stop showing have no store in this build",
+        "Less like this and stop showing need a daemon store that is not in this build.",
         Role::Tertiary,
         width,
     );
     lines
 }
 
-fn why_expectation(lines: &mut Vec<Line>, width: usize) {
+fn why_expectation(app: &App, lines: &mut Vec<Line>, width: usize) {
     panel_heading(lines, "YOU ASKED FOR");
-    panel_wrapped(
-        lines,
-        "no feed instructions store in this build",
-        Role::Secondary,
-        width,
-    );
+    let text = match &app.work.feed_instructions {
+        Some(view) if view.exists => format!("instructions · {}", view.excerpt(80)),
+        Some(_) => "no instructions saved yet · press e to write them".to_string(),
+        None => match &app.work.feed_instructions_error {
+            Some(error) => format!("instructions unavailable: {error}"),
+            None => "instructions loading from the daemon".to_string(),
+        },
+    };
+    let role = if app.work.feed_instructions_error.is_some() {
+        Role::Warning
+    } else {
+        Role::Secondary
+    };
+    panel_wrapped(lines, &text, role, width);
 }
 
 fn why_found(app: &App, card: &FeedCard, lines: &mut Vec<Line>, width: usize) {

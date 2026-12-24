@@ -43,6 +43,8 @@ pub struct RoutineView {
     pub next_label: String,
     pub next_error: Option<String>,
     pub outcome: Option<RoutineOutcome>,
+    pub paused: bool,
+    pub paused_since: Option<String>,
 }
 
 pub fn build_routines(
@@ -112,6 +114,8 @@ fn schedule_routine(
         next_label,
         next_error,
         outcome,
+        paused: bot.paused,
+        paused_since: bot.paused_since.clone(),
     });
 }
 
@@ -135,6 +139,8 @@ fn trigger_routines(bot: &BotView, scheduler: &[&Value], routines: &mut Vec<Rout
             next_label: "on event".to_string(),
             next_error: None,
             outcome,
+            paused: bot.paused,
+            paused_since: bot.paused_since.clone(),
         });
     }
 }
@@ -151,9 +157,8 @@ fn watch_routines(
             store::str_at(raw, "bot_id") == Some(source.bot_id.as_str())
                 && store::str_at(raw, "trigger_key") == Some(key.as_str())
         });
-        let bot_name = bots
-            .iter()
-            .find(|bot| bot.id == source.bot_id)
+        let source_bot = bots.iter().find(|bot| bot.id == source.bot_id);
+        let bot_name = source_bot
             .map(bot_display)
             .unwrap_or_else(|| source.bot_id.clone());
         routines.push(RoutineView {
@@ -169,6 +174,8 @@ fn watch_routines(
             ),
             next_error: None,
             outcome,
+            paused: source_bot.is_some_and(|bot| bot.paused),
+            paused_since: source_bot.and_then(|bot| bot.paused_since.clone()),
         });
     }
 }
@@ -184,6 +191,8 @@ fn simple_routine(bot: &BotView, kind: RoutineKind, id: String, error: String) -
         next_label: String::new(),
         next_error: Some(error),
         outcome: None,
+        paused: bot.paused,
+        paused_since: bot.paused_since.clone(),
     }
 }
 

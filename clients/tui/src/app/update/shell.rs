@@ -98,4 +98,35 @@ impl App {
             Err(problem) => self.set_notice(format!("start failed: {}", problem.text())),
         }
     }
+
+    pub(super) fn apply_daemon_stopped(
+        &mut self,
+        result: Result<DaemonStatus, crate::model::Problem>,
+    ) {
+        self.daemon_starting = false;
+        match result {
+            Ok(status) => {
+                self.status = Some(status.clone());
+                self.set_notice(format!("engine: {}", status.word));
+            }
+            Err(problem) => self.set_notice(format!("stop failed: {}", problem.text())),
+        }
+    }
+
+    pub(super) fn apply_daemon_restarted(
+        &mut self,
+        result: Result<DaemonStatus, crate::model::Problem>,
+    ) {
+        self.daemon_starting = false;
+        match result {
+            Ok(status) => {
+                self.channel_connected = true;
+                self.channel_error = None;
+                self.status = Some(status.clone());
+                self.dispatch_refresh_all();
+                self.set_notice(format!("engine restarted: {}", status.word));
+            }
+            Err(problem) => self.set_notice(format!("restart failed: {}", problem.text())),
+        }
+    }
 }

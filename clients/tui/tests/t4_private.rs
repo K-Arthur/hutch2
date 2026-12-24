@@ -24,7 +24,7 @@ fn private_screen_blocks_send_until_model_state_is_shown() {
     let commands = drain(&rx);
     assert!(commands.iter().any(|command| matches!(
         command,
-        WorkerCommand::FetchPrivateModel { bot_id } if bot_id == "default"
+        WorkerCommand::FetchPrivateModel { bot_id, .. } if bot_id == "default"
     )));
     let loading = text(&ui::render(&app, 120, 40));
     assert!(loading.contains(PRIVATE_FRAME_LABEL), "{loading}");

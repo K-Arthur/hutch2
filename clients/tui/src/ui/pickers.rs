@@ -132,6 +132,52 @@ fn draw_picker_choices(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+pub fn render_private_model_picker(
+    buffer: &mut CellBuffer,
+    app: &App,
+    width: usize,
+    height: usize,
+    filter: &str,
+    selected: usize,
+) {
+    let choices = app.private_model_choices(filter);
+    let box_w = width.saturating_sub(4).clamp(32, 74);
+    let box_h = (choices.len() + 7)
+        .min(height.saturating_sub(2))
+        .clamp(8, 20);
+    let x = centered_x(width, box_w);
+    let y = centered_x(height, box_h);
+    let style = PanelStyle::new(Role::Panel, Role::Focus, app.unicode, true);
+    draw_panel(buffer, x, y, box_w, box_h, style);
+    let inner_w = box_w.saturating_sub(4);
+    draw_modal_title(
+        buffer,
+        x + 2,
+        y + 1,
+        inner_w,
+        "Private model · choose provider and model",
+    );
+    draw_filter_line(buffer, app, x + 2, y + 2, inner_w, filter);
+    draw_picker_choices(
+        buffer,
+        &choices,
+        x + 2,
+        y + 3,
+        inner_w,
+        box_h.saturating_sub(7),
+        selected,
+    );
+    draw_modal_footer(
+        buffer,
+        x + 2,
+        y + box_h,
+        inner_w,
+        "Cloud provider sees the chat; warns before send. Nothing is saved.",
+        &[("↑↓", "move"), ("enter", "choose"), ("esc", "close")],
+    );
+}
+
 pub fn render_posture_switcher(
     buffer: &mut CellBuffer,
     app: &App,
@@ -202,6 +248,13 @@ fn draw_posture_rows(
             format!(" · {desc}"),
             Style::new().fg(Role::Secondary).bg(bg),
         );
+        if idx > 0 {
+            push_span(
+                &mut line,
+                " · needs a daemon policy route",
+                Style::new().fg(Role::Tertiary).bg(bg),
+            );
+        }
         buffer.fill_rect(x, row_y, inner_w, 1, ' ', Style::new().bg(bg));
         draw_line(buffer, x, row_y, &fit_line(&line, inner_w), inner_w);
     }

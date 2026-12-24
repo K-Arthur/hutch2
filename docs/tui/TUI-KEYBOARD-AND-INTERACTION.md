@@ -26,6 +26,7 @@ Written Dec 15, 2026, alongside the TUI design build in Figma (page "08 TUI"). T
 | ctrl+g | Go to: Feed, Activity, Assistants, Routines, Files (then a number or letter) |
 | ctrl+. | Spend overlay |
 | ctrl+shift+t | Cycle theme (the palette command "Theme: name" jumps to one; see TUI-THEMES.md) |
+| ctrl+shift+e | Engine controls and diagnostics (also the palette command "Engine controls and diagnostics") |
 | ctrl+/ or ? | Help overlay (the full keyboard map) |
 | ctrl+c | First press stops the current run; second press, with nothing running, offers quit |
 | q | Quit, only from the palette or help overlay, never from the stream |
@@ -94,7 +95,7 @@ The composer is fixed to the bottom of the chat and private panes and remains vi
 | Key | Action |
 |---|---|
 | j / k or arrows | Move between cards |
-| e | Unavailable in this build: reports that no feed instructions store or channel route exists (nothing is edited) |
+| e | Edit the Feed instructions (daemon-owned text with version history; nothing acts on them on a schedule yet) |
 | d | Discuss the focused card (opens its chat) |
 | l | Unavailable in this build: reports that no plan-and-estimate route exists (nothing is started) |
 | i | Why this: opens the reason panel in place of the rail (you asked for, where found, why it matched, what it cost) |
@@ -163,10 +164,37 @@ sends one test request to that provider; a local model stays on this machine.
 | Key | Action |
 |---|---|
 | ctrl+shift+p | Start a private chat (also a New chat action) |
+| ctrl+m | Choose the private provider and model (preview comes from `/v1/private/model`) |
 | ctrl+w | Close the private chat; nothing is saved, the screen states this before it closes |
 | esc | Same as ctrl+w while in a private chat |
 
 The private frame is always labelled "Private, not saved". If a cloud model is in use, the frame names the provider before the first message is sent.
+
+## Engine controls and diagnostics (added Dec 23, 2026)
+
+`ctrl+shift+e` (or the palette command "Engine controls and diagnostics") opens the engine overlay against `/v1/daemon/status`.
+
+| Key | Action |
+|---|---|
+| j / k or arrows | Move between Start, Stop, Restart and Refresh |
+| enter | Run the selected action; unavailable actions stay visibly disabled |
+| r | Re-read `/v1/daemon/status` and the log path |
+| esc | Close the overlay |
+
+The diagnostics block below the actions shows the daemon state, word, detail, pid, restart count, log path and any recorded failure with its log tail. Start and Stop use `/v1/daemon/start` and `/v1/daemon/stop`; Restart stops and then starts. The Start screen still focuses its Start action when the engine is stopped or crashed.
+
+## Screen actions added Dec 23, 2026
+
+| Screen | Key | Action |
+|---|---|---|
+| Feed editor | tab / shift+tab | Move between content, label and earlier versions |
+| Feed editor | ctrl+s | Save through `PUT /v1/feed/instructions`; the daemon keeps every version |
+| Feed editor | enter (earlier versions) | Restore the selected version through `/v1/feed/instructions/restore` |
+| Feed editor | esc | Close without saving |
+| Routines | p or space | Pause or resume the selected routine's assistant through `PATCH /v1/bots/{id}` (`paused`); paused assistants start nothing on their own |
+| Providers | n | Add or replace an API or plan key through the daemon; tab changes provider, enter connects, esc cancels |
+| Providers | t / x / r | Test the stored key, remove it, or reload live provider and router records |
+| Search | type | Searches chats, bots, runs, files and memory; private chats never appear |
 
 ## Action icons
 

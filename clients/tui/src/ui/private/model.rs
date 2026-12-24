@@ -156,6 +156,11 @@ fn ready_lines(model: &PrivateModelView, width: usize, active: bool) -> Vec<Line
         lines.extend(wrapped_lines(&model.local_option, Role::Secondary, width));
     }
     lines.extend(wrapped_lines(PRIVATE_DISCLAIMER, Role::Secondary, width));
+    lines.extend(wrapped_lines(
+        "ctrl+m chooses the provider and model for this private chat.",
+        Role::Tertiary,
+        width,
+    ));
     lines
 }
 

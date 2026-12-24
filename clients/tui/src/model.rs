@@ -54,6 +54,10 @@ pub struct DaemonFailure {
     pub kind: String,
     #[serde(default)]
     pub message: String,
+    #[serde(default)]
+    pub log_tail: Vec<String>,
+    #[serde(default)]
+    pub at: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -70,6 +74,8 @@ pub struct DaemonStatus {
     pub pid: Option<u32>,
     #[serde(default)]
     pub failure: Option<DaemonFailure>,
+    #[serde(default)]
+    pub log_path: String,
     #[serde(default)]
     pub restart_count: u32,
 }
@@ -143,6 +149,10 @@ pub struct BotView {
     pub id: String,
     #[serde(default)]
     pub configured: bool,
+    #[serde(default)]
+    pub paused: bool,
+    #[serde(default)]
+    pub paused_since: Option<String>,
     #[serde(default)]
     pub name: String,
     #[serde(default)]

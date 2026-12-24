@@ -241,9 +241,7 @@ impl App {
                     self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
                 }
             }
-            KeyCode::Char('n') => self.set_notice(
-                "adding or replacing a provider key runs in Setup (restart) or the desktop Settings",
-            ),
+            KeyCode::Char('n') => self.open_provider_key_overlay(),
             KeyCode::Char('t') => self.dispatch_check_provider(),
             KeyCode::Char('x') => self.dispatch_remove_provider(),
             KeyCode::Char('z') => self.set_notice(
@@ -266,9 +264,7 @@ impl App {
             KeyCode::PageDown => self.routines_move(5),
             KeyCode::PageUp => self.routines_move(-5),
             KeyCode::Enter | KeyCode::Char('o') => self.open_routine_target(),
-            KeyCode::Char('p') | KeyCode::Char(' ') => self.set_notice(
-                "read-only: bot records have no pause or enable flag; edit the schedule and triggers in the bot config",
-            ),
+            KeyCode::Char('p') | KeyCode::Char(' ') => self.toggle_routine_pause(),
             KeyCode::Char('n') => self.set_notice(
                 "blocked: creating a routine writes bot config, which this screen does not do in this build",
             ),
@@ -335,13 +331,11 @@ impl App {
                 "let's do it",
                 "no plan-and-estimate route in this build; nothing was started",
             ),
-            KeyCode::Char('e') => self.feed_unavailable(
-                "edit instructions",
-                "no feed instructions store or channel route in this build",
-            ),
+
+            KeyCode::Char('e') => self.open_feed_editor(),
             KeyCode::Char('r') => self.feed_unavailable(
                 "remind me later",
-                "no feed reminder store or channel route in this build",
+                "no reminder store or channel route in this build",
             ),
             KeyCode::Char('m') => self.feed_unavailable(
                 "manage stopped showing",

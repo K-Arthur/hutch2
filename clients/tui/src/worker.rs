@@ -59,21 +59,24 @@ fn handle_command(
         WorkerCommand::RefreshWork => refresh_work(client, tx, work),
         WorkerCommand::RefreshSpend => refresh_spend(client, tx, work),
         command @ (WorkerCommand::RefreshBrief
+        | WorkerCommand::RefreshStatus
         | WorkerCommand::RefreshDigest
+        | WorkerCommand::RefreshFeedInstructions
+        | WorkerCommand::SaveFeedInstructions { .. }
+        | WorkerCommand::RestoreFeedInstructions { .. }
         | WorkerCommand::RefreshSettings
         | WorkerCommand::RefreshProviders
         | WorkerCommand::RefreshRoutines) => handle_t5_command(client, tx, command),
         command @ (WorkerCommand::StartDaemon
+        | WorkerCommand::StopDaemon
+        | WorkerCommand::RestartDaemon
         | WorkerCommand::SendPrompt { .. }
         | WorkerCommand::CancelRun { .. }
         | WorkerCommand::RefreshDetail { .. }
         | WorkerCommand::RenameBot { .. }
         | WorkerCommand::UpdateCaps { .. }) => handle_simple_command(client, tx, command),
         WorkerCommand::Subscribe { run_id, after } => subscribe(client, tx, work, run_id, after),
-        WorkerCommand::FetchRunDetail { run_id } => {
-            let result = api::fetch_detail(client, &run_id);
-            let _ = tx.send(AppEvent::RunDetail { run_id, result });
-        }
+        WorkerCommand::FetchRunDetail { run_id } => fetch_run_detail(client, tx, run_id),
         WorkerCommand::RefreshChats => refresh_chats(client, tx),
         WorkerCommand::UpdateBotModel {
             bot_id,
@@ -95,9 +98,13 @@ fn handle_command(
         WorkerCommand::PatchBot { .. } | WorkerCommand::CreateBot { .. } => {
             handle_bot_command(client, tx, command);
         }
-        WorkerCommand::Stop => {}
         _ => {}
     }
+}
+
+fn fetch_run_detail(client: &DaemonClient, tx: &Sender<AppEvent>, run_id: String) {
+    let result = api::fetch_detail(client, &run_id);
+    let _ = tx.send(AppEvent::RunDetail { run_id, result });
 }
 
 fn handle_bot_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: WorkerCommand) {
@@ -121,8 +128,26 @@ fn handle_t5_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: Work
         WorkerCommand::RefreshBrief => {
             let _ = tx.send(AppEvent::Brief(api::fetch_brief(client)));
         }
+        WorkerCommand::RefreshStatus => {
+            let _ = tx.send(AppEvent::Status(api::fetch_status(client)));
+        }
         WorkerCommand::RefreshDigest => {
             let _ = tx.send(AppEvent::Digest(api::fetch_digest(client)));
+        }
+        WorkerCommand::RefreshFeedInstructions => {
+            let _ = tx.send(AppEvent::FeedInstructions(
+                api_work::fetch_feed_instructions(client),
+            ));
+        }
+        WorkerCommand::SaveFeedInstructions { content, label } => {
+            let _ = tx.send(AppEvent::FeedInstructionsSaved(
+                api_work::save_feed_instructions(client, &content, label.as_deref()),
+            ));
+        }
+        WorkerCommand::RestoreFeedInstructions { version_id } => {
+            let _ = tx.send(AppEvent::FeedInstructionsRestored(
+                api_work::restore_feed_instructions(client, &version_id),
+            ));
         }
         WorkerCommand::RefreshSettings => {
             let _ = tx.send(AppEvent::Caps(api::fetch_caps(client)));
@@ -144,6 +169,14 @@ fn handle_simple_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: 
         WorkerCommand::StartDaemon => {
             let result = api::start_daemon(client);
             let _ = tx.send(AppEvent::DaemonStarted(result));
+        }
+        WorkerCommand::StopDaemon => {
+            let result = api::stop_daemon(client);
+            let _ = tx.send(AppEvent::DaemonStopped(result));
+        }
+        WorkerCommand::RestartDaemon => {
+            let result = restart_daemon(client);
+            let _ = tx.send(AppEvent::DaemonRestarted(result));
         }
         WorkerCommand::SendPrompt { prompt, bot_id } => {
             let result = api::start_run(client, &prompt, &bot_id);
@@ -167,6 +200,19 @@ fn handle_simple_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: 
         }
         _ => {}
     }
+}
+
+fn restart_daemon(
+    client: &DaemonClient,
+) -> Result<crate::model::DaemonStatus, crate::model::Problem> {
+    api::stop_daemon(client).map_err(|problem| {
+        crate::model::Problem::new(
+            problem.status,
+            "restart_failed",
+            format!("stop before restart failed: {}", problem.text()),
+        )
+    })?;
+    api::start_daemon(client)
 }
 
 fn update_model(

@@ -6,10 +6,11 @@ use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::t5_common::{draw_header, keep_visible};
 use crate::work::routines::{RoutineOutcome, RoutineView};
 
-const HINTS: [(&str, &str); 4] = [
+const HINTS: [(&str, &str); 5] = [
     ("j/k", "move"),
     ("enter", "open run or bot"),
-    ("p", "pause (read-only)"),
+    ("p", "pause / resume"),
+    ("n", "new routine"),
     ("esc", "back"),
 ];
 
@@ -28,7 +29,7 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         frame.y,
         inner_w,
         "Routines",
-        "read-only · no pause flag in bot records",
+        "pauses stop schedules and triggers on that assistant",
         "Schedules and event triggers from /v1/bots, scheduler records and /v1/digest. A routine is a standing instruction, not a standing approval; barred classes still park every time.",
     );
     let mut y = frame.y + header_h + 1;
@@ -238,13 +239,19 @@ fn push_routine(
             " · {} · {} · {}",
             routine.bot_name,
             routine.kind.label(),
-            status_word
+            if routine.paused {
+                "paused"
+            } else {
+                status_word
+            }
         ),
         base,
     );
     push_wrapped(lines, &title, width, selected);
     push_field(lines, "cadence", &routine.cadence, width, selected);
-    let next = if let Some(error) = &routine.next_error {
+    let next = if routine.paused {
+        "paused".to_string()
+    } else if let Some(error) = &routine.next_error {
         format!("unknown ({error})")
     } else if routine.next_label.trim().is_empty() {
         "not recorded".to_string()
@@ -257,13 +264,22 @@ fn push_routine(
         None => "no scheduler record yet".to_string(),
     };
     push_field(lines, "last", &last, width, selected);
-    push_field(
-        lines,
-        "mode",
-        "read-only · no pause or enable flag in the bot record",
-        width,
-        selected,
-    );
+    push_routine_state(lines, routine, width, selected);
+}
+
+fn push_routine_state(lines: &mut Vec<Line>, routine: &RoutineView, width: usize, selected: bool) {
+    let mode = if routine.paused {
+        format!(
+            "paused · {} · p resumes this assistant",
+            routine
+                .paused_since
+                .as_deref()
+                .unwrap_or("time not recorded")
+        )
+    } else {
+        "active · p pauses this assistant".to_string()
+    };
+    push_field(lines, "state", &mode, width, selected);
 }
 
 fn outcome_summary(outcome: Option<&RoutineOutcome>, unicode: bool) -> (char, &'static str, Role) {

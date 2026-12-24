@@ -280,7 +280,7 @@ fn push_source_seq(lines: &mut Vec<Line>, card: &FeedCard, width: usize, selecte
     if let Some(seq) = card.line.source.store_seq {
         push_text(
             lines,
-            &format!("source record store_seq {seq}"),
+            &format!("source · transcript record #{seq}"),
             width,
             selected,
         );

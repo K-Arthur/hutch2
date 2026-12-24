@@ -35,6 +35,7 @@ impl App {
         self.work.search_query.clear();
         self.work.search_selected = 0;
         self.refresh_memory();
+        self.refresh_files();
         self.refresh_search();
         self.dispatch_refresh_work();
         self.refresh_chats();
@@ -61,6 +62,7 @@ impl App {
             &self.work.details,
             &self.bots,
             &self.main_bot_id(),
+            &self.work.deliverables,
             &self.work.memory_docs,
         );
         let count = result.flat().len();
@@ -77,6 +79,13 @@ impl App {
             SearchTarget::Chat(chat_id) => self.open_chat(&chat_id),
             SearchTarget::Bot(bot_id) => self.open_assistants(Some(&bot_id)),
             SearchTarget::Run(run_id) => self.open_run_detail(&run_id),
+            SearchTarget::File(index) => {
+                if index < self.work.deliverables.len() {
+                    self.open_files();
+                    self.work.files_selected = index;
+                    self.open_deliverable();
+                }
+            }
             SearchTarget::Memory(index) => {
                 if index < self.work.memory_docs.len() {
                     self.overlay = Overlay::Memory { index, scroll: 0 };
