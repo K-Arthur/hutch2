@@ -305,7 +305,7 @@ pub fn create_routine(
         }),
     );
     save_meta(app_data, &meta)?;
-    list_routines(Some(client), app_data)
+    refreshed(client, app_data, "The routine was created")
 }
 
 /// The assistant a routines row belongs to. A routine is its own assistant;
@@ -377,7 +377,14 @@ pub fn toggle_routine(
         Some(&body),
         std::time::Duration::from_secs(5),
     )?;
+    refreshed(client, app_data, "The routine was changed")
+}
+
+/// Re-reads the list after a change. The change already happened, so a failed
+/// re-read must not be reported as a failed change.
+fn refreshed(client: &DaemonClient, app_data: &Path, what: &str) -> Result<Value, String> {
     list_routines(Some(client), app_data)
+        .map_err(|error| format!("{what}, but the list could not be refreshed: {error}"))
 }
 
 #[cfg(test)]

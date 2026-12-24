@@ -130,7 +130,7 @@ function memoryCard(bot) {
   return `<div class="assistant-memory-preview">
     ${body}
     <div class="assistant-memory-actions">
-      <span class="settings-hint">${lines} ${lines === 1 ? "line" : "lines"}</span>
+      ${memory.error ? "" : `<span class="settings-hint">${lines} ${lines === 1 ? "line" : "lines"}</span>`}
       <a class="assistant-inline-link" href="#/memory/bot-${esc(bot.id)}">Edit memory</a>
       <button type="button" class="assistant-inline-btn" data-open-bot-memory="${esc(bot.id)}">Open file</button>
     </div>

@@ -41,7 +41,7 @@ pub fn try_raw_bots(client: Option<&DaemonClient>, app_data: &Path) -> Result<Ve
 }
 
 /// Best effort for screens that only use the assistants to label other rows
-/// (activity, chats, feed, search, the routines list): a failed read gives an
+/// (chats, feed, search, activity labels): a failed read gives an
 /// empty list. Those screens read the daemon again for their own data; this
 /// does not make a failure visible, so do not use it for anything that acts on
 /// an assistant or says one is missing.
@@ -227,7 +227,10 @@ pub fn update_bot(
         Duration::from_secs(5),
     )?;
     let returned_id = view.get("id").and_then(Value::as_str).unwrap_or(bot_id);
-    get_assistant_view(Some(client), app_data, returned_id, Vec::new())
+    // The change is made; a failed re-read must not read as a failed change.
+    get_assistant_view(Some(client), app_data, returned_id, Vec::new()).map_err(|error| {
+        format!("The assistant was changed, but the page could not be refreshed: {error}")
+    })
 }
 
 fn create_default_from_patch(

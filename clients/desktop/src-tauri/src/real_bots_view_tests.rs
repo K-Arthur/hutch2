@@ -253,3 +253,28 @@ fn a_caps_reply_in_a_shape_the_app_does_not_know_is_unavailable_not_no_cap() {
         assert!(reason.contains("shape"), "{name}: {reason}");
     }
 }
+
+#[test]
+fn a_change_that_was_made_is_not_reported_as_failed_when_the_refresh_fails() {
+    let dir = mock::scratch("update-then-refresh-fails");
+    let problem = json!({"code": "internal_error", "message": "bot list is locked"});
+    let (client, _server) = mock::serve_by_path(
+        vec![
+            (
+                "PATCH /v1/bots/mail",
+                200,
+                json!({"id": "mail"}).to_string(),
+            ),
+            ("GET /v1/bots", 503, problem.to_string()),
+        ],
+        2,
+    );
+    let error = crate::real_bots::update_bot(Some(&client), &dir, "mail", &json!({"paused": true}))
+        .expect_err("the refresh failed");
+    assert!(
+        error.contains("was changed"),
+        "the change did happen: {error}"
+    );
+    assert!(error.contains("could not be refreshed"), "{error}");
+    assert!(error.contains("bot list is locked"), "{error}");
+}
