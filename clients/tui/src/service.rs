@@ -1,9 +1,7 @@
 use std::env;
-use std::fs::File;
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::process::Command;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -19,8 +17,11 @@ const SHUTDOWN_BUDGET: Duration = Duration::from_secs(10);
 const EXIT_FLOOR: Duration = Duration::from_secs(3);
 const _: () = assert!(api::SHUTDOWN_REQUEST_TIMEOUT.as_secs() + EXIT_FLOOR.as_secs() <= 11);
 
+mod connect;
 mod launch;
-use launch::{drain, read_listening_port, read_stderr, wait_or_kill};
+use connect::Options;
+use hutch_attach::{Departure, Role, Withdrawn};
+use launch::wait_or_kill;
 
 fn configure_command(command: &mut Command, app_data: &Path) {
     if let Some(config) = launch_config(app_data) {
@@ -36,63 +37,15 @@ fn configure_command(command: &mut Command, app_data: &Path) {
     }
 }
 
-fn spawn_local(app_data: &Path) -> Result<(DaemonClient, ServiceHandle), Problem> {
-    let token = local_token();
-    let binary = find_daemon_binary();
-    let mut command = Command::new(&binary);
-    command
-        .arg("serve")
-        .arg("--app-data")
-        .arg(app_data)
-        .arg("--port")
-        .arg("0")
-        .env("HUTCH_CHANNEL_TOKEN", &token)
-        .env("HUTCH_PARENT_PID", std::process::id().to_string())
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    configure_command(&mut command, app_data);
-    let mut child = command.spawn().map_err(|error| {
-        Problem::new(
-            0,
-            "spawn_failed",
-            format!("cannot start {}: {error}", binary.display()),
-        )
-    })?;
-    let port = match read_listening_port(&mut child) {
-        Ok(port) => port,
-        Err(problem) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            let detail = read_stderr(&mut child);
-            let message = if detail.is_empty() {
-                problem.message
-            } else {
-                format!("{}: {detail}", problem.message)
-            };
-            return Err(Problem::new(0, "spawn_failed", message));
-        }
-    };
-    if let Some(stderr) = child.stderr.take() {
-        drain(stderr);
-    }
-    let base_url = format!("http://127.0.0.1:{port}");
-    let client = DaemonClient::new("127.0.0.1", port, token.clone());
-    Ok((
-        client,
-        ServiceHandle {
-            child: Some(child),
-            attached: false,
-            base_url,
-            token,
-            app_data: app_data.to_path_buf(),
-        },
-    ))
-}
-
+/// The terminal app's daemon, and what it may do to it on the way out.
+///
+/// The daemon is shared: this app attaches to one that is already serving the data
+/// folder (the desktop app's, or another terminal's) and starts one for the others
+/// to attach to when there is none. It stops only a daemon it started, and not
+/// while another client is using it.
 pub struct ServiceHandle {
-    child: Option<Child>,
-    attached: bool,
+    role: Option<Role>,
+    client: DaemonClient,
     base_url: String,
     token: String,
     app_data: PathBuf,
@@ -100,25 +53,26 @@ pub struct ServiceHandle {
 
 impl ServiceHandle {
     pub fn connect(app_data: &Path) -> Result<(DaemonClient, Self), Problem> {
-        if let Ok(url) = env::var("HUTCH_DAEMON_URL") {
-            let token = env::var("HUTCH_CHANNEL_TOKEN").unwrap_or_default();
-            let client = DaemonClient::from_url(&url, token.clone())?;
-            return Ok((
-                client,
-                Self {
-                    child: None,
-                    attached: true,
-                    base_url: url,
-                    token,
-                    app_data: app_data.to_path_buf(),
-                },
-            ));
-        }
-        spawn_local(app_data)
+        let options = Options::from_env();
+        let found = connect::connect_with(app_data, &options, |command| {
+            configure_command(command, app_data);
+        })?;
+        Ok((
+            found.client.clone(),
+            Self {
+                role: Some(found.role),
+                client: found.client,
+                base_url: found.base_url,
+                token: found.token,
+                app_data: app_data.to_path_buf(),
+            },
+        ))
     }
 
+    /// Whether the daemon is someone else's: one at `HUTCH_DAEMON_URL`, or one that
+    /// was already serving when this app opened.
     pub fn attached(&self) -> bool {
-        self.attached
+        matches!(self.role, Some(Role::Explicit | Role::Leased(_)))
     }
 
     pub fn base_url(&self) -> &str {
@@ -134,26 +88,43 @@ impl ServiceHandle {
     }
 
     pub fn shutdown(&mut self, client: &DaemonClient) {
-        if self.attached {
-            return;
+        if let Departure::Stop { child, withdrawn } = self.depart() {
+            stop(client, child, withdrawn);
         }
-        let Some(mut child) = self.child.take() else {
-            return;
+    }
+
+    fn depart(&mut self) -> Departure {
+        let Some(role) = self.role.take() else {
+            return Departure::Nothing;
         };
-        // One budget for the request and the wait together (not the sum of two
-        // separate waits), with a floor so a late answer still leaves time to exit.
-        let deadline = Instant::now() + SHUTDOWN_BUDGET;
-        let _ = api::shutdown_daemon(client);
-        wait_or_kill(&mut child, deadline, EXIT_FLOOR);
+        let departure = role.depart(&self.app_data);
+        if let Departure::Left(Some(problem)) = &departure {
+            eprintln!("hutch-tui: {problem}");
+        }
+        departure
     }
 }
 
 impl Drop for ServiceHandle {
+    /// Not a clean quit (a panic, say). The daemon this app started is stopped the
+    /// same way, so that its engine is not left without a supervisor, unless
+    /// another client is using it.
     fn drop(&mut self) {
-        if let Some(mut child) = self.child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
+        if let Departure::Stop { child, withdrawn } = self.depart() {
+            stop(&self.client, child, withdrawn);
         }
+    }
+}
+
+/// Ask the daemon to stop and wait for it, with one budget for the request and the
+/// wait together (not the sum of two separate waits) and a floor so that a late
+/// answer still leaves time to exit.
+fn stop(client: &DaemonClient, mut child: std::process::Child, withdrawn: Withdrawn) {
+    let deadline = Instant::now() + SHUTDOWN_BUDGET;
+    let _ = api::shutdown_daemon(client);
+    wait_or_kill(&mut child, deadline, EXIT_FLOOR);
+    if let Some(problem) = withdrawn.finish(&mut child) {
+        eprintln!("hutch-tui: {problem}");
     }
 }
 
@@ -299,28 +270,6 @@ fn find_zeroclaw_source(app_data: &Path) -> Option<PathBuf> {
     None
 }
 
-fn local_token() -> String {
-    if let Some(token) = read_urandom_hex() {
-        return token;
-    }
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis())
-        .unwrap_or(0);
-    format!("{:016x}{:016x}", std::process::id(), millis)
-}
-
-fn read_urandom_hex() -> Option<String> {
-    let mut bytes = [0u8; 32];
-    let mut file = File::open("/dev/urandom").ok()?;
-    file.read_exact(&mut bytes).ok()?;
-    let mut text = String::with_capacity(64);
-    for byte in bytes {
-        text.push_str(&format!("{byte:02x}"));
-    }
-    Some(text)
-}
-
 pub fn default_app_data() -> PathBuf {
     if let Some(value) = env::var_os("HUTCH_APP_DATA").filter(|value| !value.is_empty()) {
         return PathBuf::from(value);
@@ -341,14 +290,13 @@ pub fn default_app_data() -> PathBuf {
 }
 
 #[cfg(test)]
+mod handle_tests;
+#[cfg(test)]
+mod scratch;
+
+#[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn local_token_is_long_enough_for_the_channel() {
-        let token = local_token();
-        assert!(token.len() >= 32);
-    }
 
     #[test]
     fn engine_cap_names_match_the_desktop_environment_rule() {
