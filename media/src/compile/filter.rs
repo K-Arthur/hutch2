@@ -183,7 +183,7 @@ fn build_video_base(
         let label = graph.label("vc");
         graph.push(format!(
             "[{index}:v]{}[{label}]",
-            video_chain(clip, request.width, request.height, fps)
+            video_chain(clip, request, fps)
         ));
         segments.push(label);
         base_inputs.push((index, clip.clone()));
@@ -193,7 +193,21 @@ fn build_video_base(
     Ok((base_label, base_inputs))
 }
 
-fn video_chain(clip: &Clip, width: u32, height: u32, fps: &str) -> String {
+/// Tonemap HDR phone footage (PQ/HLG, wide gamut) to SDR BT.709 `yuv420p`
+/// before scaling so Instagram/TikTok receive an 8-bit compatible stream.
+const HDR_TONEMAP: &str = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,";
+
+fn tonemap_prefix(request: &GraphRequest<'_>, clip: &Clip) -> &'static str {
+    match request.project.assets.get(&clip.asset) {
+        Some(asset) if asset.hdr == Some(true) => HDR_TONEMAP,
+        _ => "",
+    }
+}
+
+fn video_chain(clip: &Clip, request: &GraphRequest<'_>, fps: &str) -> String {
+    let width = request.width;
+    let height = request.height;
+    let tonemap = tonemap_prefix(request, clip);
     let (focus_x, focus_y) = clip.focus();
     let zoom = clip.zoom();
     let (scaled_w, scaled_h) = if zoom > 1.001 {
@@ -209,7 +223,7 @@ fn video_chain(clip: &Clip, width: u32, height: u32, fps: &str) -> String {
     let x = format!("(iw-{width})*{focus_x:.6}");
     let y = format!("(ih-{height})*{focus_y:.6}");
     format!(
-        "setpts=PTS-STARTPTS,fps={fps},scale={scaled_w}:{scaled_h}:force_original_aspect_ratio=increase,crop={width}:{height}:{x}:{y},setsar=1,format=yuv420p"
+        "setpts=PTS-STARTPTS,fps={fps},{tonemap}scale={scaled_w}:{scaled_h}:force_original_aspect_ratio=increase,crop={width}:{height}:{x}:{y},setsar=1,format=yuv420p"
     )
 }
 
@@ -235,8 +249,9 @@ fn build_video_overlays(
             ));
             let prepared = graph.label("vo");
             let scale = overlay_scale(clip, request.width, request.height);
+            let tonemap = tonemap_prefix(request, clip);
             graph.push(format!(
-                "[{input}:v]setpts=PTS-STARTPTS,fps={fps},{scale},setsar=1,setpts=PTS+{}/TB[{prepared}]",
+                "[{input}:v]setpts=PTS-STARTPTS,fps={fps},{tonemap}{scale},setsar=1,setpts=PTS+{}/TB[{prepared}]",
                 secs(clip.timeline_in_us)
             ));
             let next = graph.label("vcom");

@@ -328,6 +328,8 @@ fn asset_from_media(target: &str, duration_us: u64) -> Asset {
         has_audio: Some(true),
         fps: None,
         vfr: None,
+        hdr: None,
+        pix_fmt: None,
         provenance: None,
     }
 }

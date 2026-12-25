@@ -59,6 +59,7 @@ fn eligible(inputs: &PlanInputs<'_>) -> Option<CopyTarget> {
     if asset.kind != "video"
         || !asset.has_audio()
         || asset.vfr == Some(true)
+        || asset.needs_sdr_convert()
         || asset.width != Some(inputs.width)
         || asset.height != Some(inputs.height)
         || clip.gain_db().abs() > 0.001

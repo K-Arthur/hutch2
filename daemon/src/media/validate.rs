@@ -36,6 +36,8 @@ const ASSET_KEYS: &[&str] = &[
     "has_audio",
     "fps",
     "vfr",
+    "hdr",
+    "pix_fmt",
     "provenance",
 ];
 const MARKER_KEYS: &[&str] = &["at_us", "label"];
@@ -267,6 +269,21 @@ fn validate_asset_dims(id: &str, kind: &str, asset: &Json) -> Result<(), (u16, S
         && value.as_str().is_none()
     {
         return Err(invalid(format!("asset {id} fps must be a string")));
+    }
+    if let Some(value) = asset.get("hdr")
+        && !matches!(value, Json::Null | Json::Bool(_))
+    {
+        return Err(invalid(format!("asset {id} hdr must be boolean")));
+    }
+    if let Some(value) = asset.get("pix_fmt")
+        && !matches!(value, Json::Null)
+        && value
+            .as_str()
+            .is_none_or(|text| text.is_empty() || text.len() > 32)
+    {
+        return Err(invalid(format!(
+            "asset {id} pix_fmt must be a short string"
+        )));
     }
     Ok(())
 }

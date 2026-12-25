@@ -37,6 +37,10 @@ pub struct VideoInfo {
     pub fps: String,
     pub fps_value: f64,
     pub pix_fmt: Option<String>,
+    /// True when the stream carries HDR transfer metadata (PQ/HLG) or a
+    /// wide-gamut 10-bit+ pixel format; the transcode path tonemaps it to SDR.
+    #[serde(default)]
+    pub hdr: bool,
     pub duration_us: Option<u64>,
     pub frame_count: Option<u64>,
 }
@@ -198,19 +202,39 @@ fn parse_video_stream(stream: &Value, codec: Option<&str>, duration_us: Option<u
         .filter(|text| text != "0/0")
         .or_else(|| text_field(stream, "r_frame_rate"))
         .unwrap_or_else(|| "0/1".to_string());
+    let pix_fmt = text_field(stream, "pix_fmt");
+    let hdr = is_hdr_stream(stream, pix_fmt.as_deref());
     VideoInfo {
         codec: codec.unwrap_or_default().to_string(),
         width: stream.get("width").and_then(Value::as_u64).unwrap_or(0) as u32,
         height: stream.get("height").and_then(Value::as_u64).unwrap_or(0) as u32,
         fps: fps.clone(),
         fps_value: parse_rational(&fps).unwrap_or(0.0),
-        pix_fmt: text_field(stream, "pix_fmt"),
+        pix_fmt,
+        hdr,
         duration_us,
         frame_count: stream
             .get("nb_frames")
             .and_then(Value::as_str)
             .and_then(|text| text.parse::<u64>().ok()),
     }
+}
+
+fn is_hdr_stream(stream: &Value, pix_fmt: Option<&str>) -> bool {
+    let transfer = text_field(stream, "color_transfer").unwrap_or_default();
+    if matches!(transfer.as_str(), "smpte2084" | "arib-std-b67") {
+        return true;
+    }
+    let primaries = text_field(stream, "color_primaries").unwrap_or_default();
+    primaries == "bt2020" && pix_fmt.is_some_and(exceeds_8_bit)
+}
+
+fn exceeds_8_bit(pix_fmt: &str) -> bool {
+    [
+        "10", "12", "14", "16", "p010", "p016", "p210", "p410", "p416",
+    ]
+    .iter()
+    .any(|marker| pix_fmt.contains(marker))
 }
 
 fn parse_audio_stream(stream: &Value, codec: Option<&str>, duration_us: Option<u64>) -> AudioInfo {

@@ -110,6 +110,11 @@ pub fn video_asset(project_dir: &Path, path: &Path) -> Asset {
         has_audio: Some(report.audio.is_some()),
         fps,
         vfr: Some(report.vfr),
+        hdr: report.video.as_ref().map(|video| video.hdr),
+        pix_fmt: report
+            .video
+            .as_ref()
+            .and_then(|video| video.pix_fmt.clone()),
         provenance: None,
     }
 }

@@ -241,6 +241,8 @@ fn sample_nle_asset() -> Asset {
         has_audio: Some(true),
         fps: Some("30/1".to_string()),
         vfr: Some(false),
+        hdr: None,
+        pix_fmt: None,
         provenance: None,
     }
 }

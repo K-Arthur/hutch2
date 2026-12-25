@@ -300,6 +300,12 @@ pub(super) fn asset_entries(
         if let Some(fps) = video.get("fps").and_then(Json::as_str) {
             entries.push(("fps".to_string(), Json::string(fps)));
         }
+        if let Some(pix_fmt) = video.get("pix_fmt").and_then(Json::as_str) {
+            entries.push(("pix_fmt".to_string(), Json::string(pix_fmt)));
+        }
+        if let Some(hdr) = video.get("hdr").and_then(Json::as_bool) {
+            entries.push(("hdr".to_string(), Json::from(hdr)));
+        }
     }
     entries
 }

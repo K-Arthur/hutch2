@@ -90,12 +90,26 @@ pub struct Asset {
     #[serde(default)]
     pub vfr: Option<bool>,
     #[serde(default)]
+    pub hdr: Option<bool>,
+    #[serde(default)]
+    pub pix_fmt: Option<String>,
+    #[serde(default)]
     pub provenance: Option<AssetProvenance>,
 }
 
 impl Asset {
     pub fn has_audio(&self) -> bool {
         self.has_audio.unwrap_or(false)
+    }
+
+    /// True when the asset is HDR or not 8-bit `yuv420p`; transcode must
+    /// tonemap/convert it instead of stream-copying it for social delivery.
+    pub fn needs_sdr_convert(&self) -> bool {
+        self.hdr == Some(true)
+            || self
+                .pix_fmt
+                .as_deref()
+                .is_some_and(|fmt| !matches!(fmt, "yuv420p" | "yuvj420p"))
     }
 }
 
