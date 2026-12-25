@@ -49,6 +49,7 @@ pub struct StudioService {
     pub(crate) videogen: videogen::VideoGenManager,
     pub(crate) oauth: oauth::OAuthManager,
     pub(crate) op_lock: Mutex<()>,
+    refresh_lock: Mutex<()>,
     wake: Mutex<()>,
     changed: Condvar,
 }
@@ -102,6 +103,7 @@ impl StudioService {
             videogen: videogen::VideoGenManager::new(),
             oauth: oauth::OAuthManager::new(),
             op_lock: Mutex::new(()),
+            refresh_lock: Mutex::new(()),
             wake: Mutex::new(()),
             changed: Condvar::new(),
         }
@@ -117,6 +119,12 @@ impl StudioService {
 
     pub(crate) fn lock_ops(&self) -> MutexGuard<'_, ()> {
         lock(&self.op_lock)
+    }
+
+    /// Serialize OAuth refreshes so concurrent callers never rotate the same
+    /// refresh token twice; later waiters reload the token persisted by the first.
+    pub(crate) fn lock_refresh(&self) -> MutexGuard<'_, ()> {
+        lock(&self.refresh_lock)
     }
 
     pub fn notify_changed(&self) {

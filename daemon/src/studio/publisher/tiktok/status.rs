@@ -7,16 +7,50 @@ use super::super::http_util::{adapter_error, bearer_headers, json_post, json_str
 use crate::studio::publisher::{PublishError, PublishErrorKind};
 
 const STATUS_URL: &str = "https://open.tiktokapis.com/v2/post/publish/status/fetch/";
+pub(super) const UNAUDITED_CODE: &str = "tiktok_unaudited_direct_post";
+
+pub(super) fn reply_error_code(reply: &Json) -> &str {
+    reply
+        .get("error")
+        .and_then(|error| error.get("code"))
+        .and_then(Json::as_str)
+        .unwrap_or("")
+}
+
+fn is_unaudited(code: &str) -> bool {
+    code.to_ascii_lowercase().contains("unaudited")
+}
+
+fn unaudited_error() -> PublishError {
+    PublishError::new(
+        PublishErrorKind::Permanent,
+        UNAUDITED_CODE,
+        "TikTok requires an audited app for Direct Post; use Inbox Draft or send the video to TikTok drafts",
+    )
+}
+
+/// Classify a TikTok init reply, keeping the un-audited Direct Post rejection
+/// distinct so the adapter can fall back to an Inbox Draft.
+pub(super) fn response_error(status: u16, reply: &Json) -> PublishError {
+    if is_unaudited(reply_error_code(reply)) {
+        return unaudited_error();
+    }
+    adapter_error("tiktok", status, &reply.to_string())
+}
 
 pub(super) fn check_tiktok_error(reply: &Json) -> Result<(), PublishError> {
-    let Some(error) = reply.get("error") else {
-        return Ok(());
-    };
-    let code = error.get("code").and_then(Json::as_str).unwrap_or("");
+    let code = reply_error_code(reply);
     if code.is_empty() || code == "ok" {
         return Ok(());
     }
-    let message = error.get("message").and_then(Json::as_str).unwrap_or("");
+    if is_unaudited(code) {
+        return Err(unaudited_error());
+    }
+    let message = reply
+        .get("error")
+        .and_then(|error| error.get("message"))
+        .and_then(Json::as_str)
+        .unwrap_or("");
     let kind = if code.contains("access_token") || code.contains("scope") {
         PublishErrorKind::AuthRequired
     } else if code.contains("rate_limit") || code.contains("quota") {

@@ -177,6 +177,12 @@ pub(super) fn finalize_success(
         crate::studio::util::set(provider, "last_error", Json::Null);
         crate::studio::util::set(provider, "next_attempt_at", Json::Null);
         crate::studio::util::set(provider, "published_at", Json::string(now));
+        if !matches!(receipt.metadata, Json::Null) {
+            crate::studio::util::set(provider, "metadata", receipt.metadata.clone());
+            if let Some(handoff) = receipt.metadata.get("handoff") {
+                crate::studio::util::set(provider, "guidance", handoff.clone());
+            }
+        }
     }
     crate::studio::util::set(item, "updated_at", Json::string(now));
     replace_and_save(service, plan, item, now)?;

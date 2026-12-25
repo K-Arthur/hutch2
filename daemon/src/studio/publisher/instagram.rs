@@ -24,7 +24,12 @@ use super::{
 
 const GRAPH_BASE: &str = "https://graph.instagram.com/v26.0";
 const REFRESH_URL: &str = "https://graph.instagram.com/refresh_access_token";
-const POLL_ATTEMPTS: usize = 6;
+const POLL_ATTEMPTS: usize = 12;
+const POLL_INTERVAL: Duration = if cfg!(test) {
+    Duration::from_millis(1)
+} else {
+    Duration::from_secs(5)
+};
 
 pub struct InstagramPublisher;
 
@@ -292,7 +297,7 @@ pub(super) fn wait_finished(
                 ));
             }
             _ if attempt + 1 < POLL_ATTEMPTS => {
-                std::thread::sleep(Duration::from_millis(500));
+                std::thread::sleep(POLL_INTERVAL);
             }
             _ => {}
         }

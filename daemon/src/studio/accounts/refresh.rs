@@ -14,6 +14,7 @@ pub fn refresh_account(
     account_id: &str,
     now_epoch: i64,
 ) -> Result<Json, RouteError> {
+    let _refresh = service.lock_refresh();
     let mut accounts = store::load_accounts(&service.app_data)?;
     let index = accounts
         .iter()

@@ -3,6 +3,9 @@
 mod hardening;
 mod oauth;
 mod oauth_apps;
+mod phase4_common;
+mod phase4_publishers;
+mod phase4_tokens;
 mod platform_settings;
 mod platform_settings_extra;
 mod preflight;

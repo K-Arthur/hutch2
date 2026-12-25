@@ -12,7 +12,7 @@ mod status;
 
 use carousel::publish_carousel;
 use options::direct_post_info;
-use status::{check_tiktok_error, fetch_status};
+use status::{UNAUDITED_CODE, check_tiktok_error, fetch_status, response_error};
 
 use crate::studio::platform::Platform;
 use crate::studio::util::resolve_workspace_path;
@@ -65,7 +65,8 @@ impl SocialPublisher for TikTokPublisher {
         } else {
             "direct"
         };
-        let init = init_video(access, mode, request, video.len(), transport)?;
+        let (init, inbox_fallback) =
+            init_with_fallback(access, mode, request, video.len(), transport)?;
         if init.upload_url.is_empty() {
             return Err(PublishError::invalid(
                 "upload_url_missing",
@@ -74,7 +75,15 @@ impl SocialPublisher for TikTokPublisher {
         }
         upload_video(transport, &init.upload_url, access, &video)?;
         let synthetic = crate::studio::provenance::is_synthetic_request(request);
-        finish_video(access, &init.publish_id, mode, synthetic, transport)
+        let delivered_mode = if inbox_fallback { "inbox" } else { mode };
+        finish_video(
+            access,
+            &init.publish_id,
+            delivered_mode,
+            synthetic,
+            inbox_fallback,
+            transport,
+        )
     }
 
     fn poll_status(
@@ -225,6 +234,25 @@ struct VideoInit {
     upload_url: String,
 }
 
+/// Start a Direct Post; if TikTok rejects it because this app is not audited,
+/// fall back to an Inbox Draft without re-uploading or retrying in a loop.
+fn init_with_fallback(
+    access: &str,
+    mode: &str,
+    request: &PublishRequest<'_>,
+    video_size: usize,
+    transport: &dyn HttpTransport,
+) -> Result<(VideoInit, bool), PublishError> {
+    match init_video(access, mode, request, video_size, transport) {
+        Ok(init) => Ok((init, false)),
+        Err(error) if mode == "direct" && error.code == UNAUDITED_CODE => {
+            let init = init_video(access, "inbox", request, video_size, transport)?;
+            Ok((init, true))
+        }
+        Err(error) => Err(error),
+    }
+}
+
 fn init_video(
     access: &str,
     mode: &str,
@@ -266,7 +294,7 @@ fn init_video(
         &Json::object(body),
     )?;
     if status != 200 {
-        return Err(adapter_error("tiktok", status, &reply.to_string()));
+        return Err(response_error(status, &reply));
     }
     check_tiktok_error(&reply)?;
     Ok(VideoInit {
@@ -320,10 +348,13 @@ fn finish_video(
     publish_id: &str,
     mode: &str,
     synthetic: bool,
+    inbox_fallback: bool,
     transport: &dyn HttpTransport,
 ) -> Result<PublishReceipt, PublishError> {
     if mode == "inbox" {
-        let handoff = if synthetic {
+        let handoff = if inbox_fallback {
+            "TikTok rejected Direct Post because this app is not audited; the video is in your Inbox Draft. Open TikTok on your phone to finish the draft"
+        } else if synthetic {
             "open TikTok on your phone, enable the AI-generated content disclosure, and finish the draft"
         } else {
             "open TikTok on your phone to finish the draft"
@@ -332,6 +363,13 @@ fn finish_video(
             ("drafted_in_app", Json::from(true)),
             ("handoff", Json::string(handoff)),
         ];
+        if inbox_fallback {
+            meta.push(("direct_post", Json::Null));
+            meta.push((
+                "direct_post_fallback",
+                Json::string("unaudited_app_inbox_draft"),
+            ));
+        }
         if synthetic {
             meta.push(("altered_or_synthetic_content", Json::from(true)));
         }
