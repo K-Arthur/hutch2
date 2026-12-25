@@ -850,8 +850,10 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   `unsupported_media` (HTTP 422) instead of a server error; packet-level VFR
   detection marks VFR screen recordings even when nominal frame rates agree and
   the transcode plan applies `-fps_mode cfr` plus `aresample=async=1000` so
-  audio and burned captions stay aligned; a disk-full scratch or output write
-  fails as `disk_full` (507) without fallback retries and still cleans temp
+  audio and burned captions stay aligned; 10-bit HDR phone footage is detected
+  from PQ/HLG or wide-gamut metadata and tonemapped to SDR 8-bit `yuv420p`
+  (never stream-copied); a disk-full scratch or output write fails as
+  `disk_full` (507) without fallback retries and still cleans temp
   files; sync PCM extraction is timeout-bounded; render scratch and one-shot
   verify/analysis temps honor `scratch_dir`.
 - **Phase 4 measurements** (release binaries, shared 8-core host, load ~13-20,
@@ -995,9 +997,13 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   `media.cover_public_url` (`cover_url`, wins over the offset). TikTok:
   `copy.tiktok.allow_comments|allow_duet|allow_stitch` (all off unless true),
   `media.video_codec` (H.264/H.265/VP8/VP9/AV1) and `media.cover_offset_ms`
-  (`video_cover_timestamp_ms`). New keys join the content hash only when set, so
-  existing approvals stay valid. Desktop edits them in the Platform settings
-  drawer (Figma `Desktop / 26c`).
+  (`video_cover_timestamp_ms`); an unaudited app's Direct Post rejection falls
+  back once to an Inbox Draft with clear handoff guidance. Instagram container
+  polling returns `container_timeout` after its bounded window and staged
+  objects are deleted on both success and failure; concurrent OAuth refreshes
+  are single-flight so rotated refresh tokens are never reused. New keys join
+  the content hash only when set, so existing approvals stay valid. Desktop
+  edits them in the Platform settings drawer (Figma `Desktop / 26c`).
 - **Smoke:** `python3 scripts/creator_phase2_smoke.py --out .agent/results/creator_phase2_smoke.json`
   runs a real Phase 1 vertical captioned render, the launch workflow, the
   approval gate, scheduler dispatch through DryRun, ledger/transcript checks

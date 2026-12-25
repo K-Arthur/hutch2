@@ -257,8 +257,9 @@ condition variable (no dedicated polling thread).
   `/tmp` or the app-data disk is small; disk-full renders fail with 507 and
   clean their temp files. Hardware encoders fall back to libx264 after output
   verification. VFR screen recordings are detected from packets and normalized
-  to CFR with audio resampling; corrupt/unsupported files return 422 with no
-  retry loop.
+  to CFR with audio resampling; 10-bit HDR phone footage is tonemapped to SDR
+  8-bit `yuv420p` (never stream-copied) for Instagram/TikTok; corrupt/unsupported
+  files return 422 with no retry loop.
 - **Video Studio:** open `#/creator` in Desktop or Files > Open in
   Video studio; it offers safe-zone overlays (Off, Shorts, Reels, TikTok, All),
   quick actions (Remove silences, Generate captions, Reframe 9:16, Extract
@@ -281,7 +282,9 @@ condition variable (no dedicated polling thread).
   OS keychain), use the loopback sign-in, check token health, and set
   Instagram staging (Export Bundle zero-cloud default, or your own S3/R2 bucket
   access keys in the keychain). TikTok defaults to Inbox drafts
-  (`tiktok_inbox_default`), with direct post requiring explicit privacy.
+  (`tiktok_inbox_default`), with direct post requiring explicit privacy. If an
+  unaudited app rejects TikTok Direct Post, Hutch switches that publish to an
+  Inbox Draft with clear phone-finish guidance instead of retrying.
 - **Safety gate:** an item can only publish when its approval is bound to the
   current content hash or when a plan's explicit `auto_publish` rule matches
   its platform/account/local-day limit. Any edit reverts the item to `draft`.
@@ -289,8 +292,11 @@ condition variable (no dedicated polling thread).
   `publishing` state are written before dispatch; retries and daemon restarts
   reuse the same ledger receipt, so posts are not duplicated. Rate limits and
   5xx errors retry with exponential backoff (30 s doubling, capped at 1 h),
-  honoring provider `Retry-After` headers; expired access tokens refresh once
-  before publish, and a transient refresh failure keeps the account retryable.
+  honoring provider `Retry-After` headers (YouTube quota pauses until the
+  Pacific reset without a retry storm; an Instagram container timeout cleans up
+  any temporarily staged assets); expired access tokens refresh once before
+  publish under a single-flight lock, and a transient refresh failure keeps the
+  account retryable.
 - **Missed schedules and DST:** each plan chooses `schedule_policy.missed` =
   `prompt` (default; overdue slots become `missed` and wait for confirmation) or
   `grace_window` (publish within `grace_seconds`, then `missed`). Stale posts
