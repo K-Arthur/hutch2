@@ -11,7 +11,7 @@ use crate::provider::multimodal::ContentBlock;
 use crate::store::Store;
 use crate::tools::{ProposedCall, ToolExecution, ToolHost};
 
-use super::catalog::{BridgeTool, action_tool};
+use super::catalog::{BridgeTool, Origin, action_tool};
 use super::registry::Grant;
 use super::rpc::Runner;
 
@@ -65,7 +65,7 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
 }
 
 fn run_tool(ctx: &CallContext<'_>, receipt_target: String) -> Result<ToolExecution, String> {
-    match ctx.runner.run(ctx.tool, &ctx.arguments) {
+    match ctx.runner.run(&ctx.grant.run_id, ctx.tool, &ctx.arguments) {
         Ok(value) => {
             let content = crate::provider::multimodal::result_artifact_blocks(ctx.app_data, &value);
             Ok(ToolExecution {
@@ -90,12 +90,17 @@ fn run_tool(ctx: &CallContext<'_>, receipt_target: String) -> Result<ToolExecuti
 
 fn build_action(ctx: &CallContext<'_>, name: &str, prompt: &str) -> Action {
     let workspace = ctx.gate.files().workspace.to_string_lossy().to_string();
+    let value = if ctx.tool.origin == Origin::Skills {
+        workspace.clone()
+    } else {
+        path_argument(&ctx.arguments).unwrap_or(workspace)
+    };
     Action {
         class: ctx.tool.class,
         tool: name.to_string(),
         target: Target {
             kind: TargetKind::Path,
-            value: path_argument(&ctx.arguments).unwrap_or(workspace),
+            value,
             display: Some(format!("Hutch tool {}", ctx.tool.name)),
         },
         intent: prompt.to_string(),

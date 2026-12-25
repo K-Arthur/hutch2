@@ -38,6 +38,7 @@ enum SlotFamily {
     ChannelCredential,
     PlatformTokens,
     VideoGenKey,
+    McpCredential,
 }
 
 mod slots;
@@ -59,7 +60,7 @@ const fn op(name: &'static str, action: SecretAction, family: SlotFamily) -> Ope
     }
 }
 
-const OPERATIONS: [OperationSpec; 21] = [
+const OPERATIONS: [OperationSpec; 25] = [
     op(
         "provider_key.resolve",
         SecretAction::Resolve,
@@ -156,6 +157,26 @@ const OPERATIONS: [OperationSpec; 21] = [
         "videogen_key.present",
         SecretAction::Present,
         SlotFamily::VideoGenKey,
+    ),
+    op(
+        "mcp_credential.resolve",
+        SecretAction::Resolve,
+        SlotFamily::McpCredential,
+    ),
+    op(
+        "mcp_credential.store",
+        SecretAction::Store,
+        SlotFamily::McpCredential,
+    ),
+    op(
+        "mcp_credential.remove",
+        SecretAction::Remove,
+        SlotFamily::McpCredential,
+    ),
+    op(
+        "mcp_credential.present",
+        SecretAction::Present,
+        SlotFamily::McpCredential,
     ),
 ];
 

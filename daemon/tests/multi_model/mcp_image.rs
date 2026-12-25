@@ -29,6 +29,25 @@ fn config() -> McpServerConfig {
         ],
         tool_classes: BTreeMap::new(),
         prices: BTreeMap::new(),
+        url: None,
+        source: None,
+        version: None,
+        sha256: None,
+        description: None,
+        license: None,
+        preset: None,
+        launch: "on_demand".to_string(),
+        idle_timeout_s: 120.0,
+        connect_timeout_s: 10.0,
+        tool_timeout_s: 30.0,
+        max_output_bytes: 1024 * 1024,
+        content: hutch_daemon::mcp::ContentPolicy::default(),
+        env_refs: BTreeMap::new(),
+        header_refs: BTreeMap::new(),
+        oauth_ref: None,
+        permission_tier: None,
+        tool_tiers: BTreeMap::new(),
+        allow_remote: false,
     }
 }
 
@@ -128,16 +147,14 @@ fn mcp_unknown_content_is_reported_and_invalid_images_fail_closed() {
         .call_tool("notice", Json::object(vec![]))
         .expect("notice result");
     assert!(
-        notice
-            .text
-            .contains("[unsupported MCP content type: audio]"),
-        "{}",
+        notice.text.contains("audio artifact not saved"),
+        "audio content is normalized to an artifact reference: {}",
         notice.text
     );
     assert!(notice.blocks.iter().any(|block| {
         block
             .as_text()
-            .is_some_and(|text| text.contains("unsupported MCP content type"))
+            .is_some_and(|text| text.contains("audio artifact"))
     }));
     let error = match client.call_tool("broken", Json::object(vec![])) {
         Ok(_) => panic!("svg image must be rejected"),

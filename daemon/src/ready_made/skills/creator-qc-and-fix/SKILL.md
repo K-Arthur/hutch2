@@ -1,6 +1,11 @@
 ---
 name: creator-qc-and-fix
 description: Check a draft for sound, sync, glitches, safe zones and labels, fix what can be fixed once or twice, and report the rest plainly.
+when_to_use: A draft render is ready and needs delivery checks before the person sees it.
+triggers: [qc, check, delivery, sync, loudness, safe-zone]
+required_mcps: []
+preferred_capabilities: [video, vision]
+autonomy_defaults: {"default": "ask-before-publish", "max_fix_rounds": 2}
 allowed-tools: delivery_check, delivery_check_resolve, edit_plan_revise, cut_and_render
 ---
 # Check and fix
@@ -16,3 +21,6 @@ allowed-tools: delivery_check, delivery_check_resolve, edit_plan_revise, cut_and
    matters most. Point to the frame images attached to the report.
 
 Never hide a failing check to make the result look better.
+
+Read `references/qc-protocol.md` only when a finding is ambiguous or the fix
+loop reaches its second round.

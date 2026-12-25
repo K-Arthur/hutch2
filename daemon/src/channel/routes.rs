@@ -319,6 +319,7 @@ fn runs_cancel(
         );
         return Ok(());
     }
+    state.mcp.close_all();
     let value = replace(detail.run.to_json(), "state", Json::string("cancelling"));
     let value = replace(value, "terminal", Json::from(false));
     respond(stream, 202, &value);

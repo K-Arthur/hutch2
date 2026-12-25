@@ -1,6 +1,11 @@
 ---
 name: creator-content-plan
 description: Draft a week or a month of posts from the person's goals and footage, as drafts they approve as a whole.
+when_to_use: A person asks what to post, or for a week/month content plan.
+triggers: [plan, calendar, week, month, schedule, posts]
+required_mcps: []
+preferred_capabilities: [text]
+autonomy_defaults: {"default": "ask-before-publish"}
 allowed-tools: studio_status, studio_platforms, studio_plan_create, studio_plan_list, studio_plan_get, studio_plan_update, studio_item_add, studio_item_update, studio_item_validate, studio_item_draft, studio_variants_derive
 ---
 # Plan the content
@@ -20,3 +25,6 @@ allowed-tools: studio_status, studio_platforms, studio_plan_create, studio_plan_
 
 - Never submit, schedule, approve or publish a post. Those belong to the person.
 - Never plan a post that needs footage that does not exist. Say what is missing.
+
+Read `references/planning-cadence.md` only when the person wants a cadence
+beyond a single week.

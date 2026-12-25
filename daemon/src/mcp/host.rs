@@ -9,7 +9,8 @@ use crate::store::Store;
 use crate::tools::{CallResult, ProposedCall, ToolCost, ToolExecution, ToolHost};
 
 use super::config::{McpServerConfig, load_server};
-use super::protocol::{McpClient, McpTool};
+use super::protocol::McpTool;
+use super::registry::McpRegistry;
 
 pub fn canonical_name(server: &str, tool: &str) -> String {
     format!("mcp.{server}.{tool}")
@@ -21,19 +22,25 @@ pub fn offered_tools(
     server_name: &str,
     bot_id: Option<&str>,
 ) -> Result<Vec<McpTool>, String> {
-    let config = load_server(app_data, server_name)?
+    let registry = McpRegistry::for_app(app_data, None);
+    let result = offered_tools_via(&registry, store, server_name, bot_id);
+    registry.shutdown();
+    result
+}
+
+pub fn offered_tools_via(
+    registry: &McpRegistry,
+    store: &Store,
+    server_name: &str,
+    bot_id: Option<&str>,
+) -> Result<Vec<McpTool>, String> {
+    let config = load_server(registry.app_data(), server_name)?
         .ok_or_else(|| format!("unknown MCP server {server_name}"))?;
     let bot_tools = match bot_id {
-        Some(bot_id) => Some(bot_tool_set(app_data, bot_id)?),
+        Some(bot_id) => Some(bot_tool_set(registry.app_data(), bot_id)?),
         None => None,
     };
-    let mut client = McpClient::spawn(&config)?;
-    let listed = (|| {
-        client.initialize()?;
-        client.list_tools()
-    })();
-    client.close();
-    let listed = listed?;
+    let listed = registry.list_tools(server_name)?;
     let mut offered = Vec::new();
     for mut tool in listed {
         if !config.allows(&tool.name) {
@@ -61,7 +68,31 @@ pub fn call_tool(
     tool_name: &str,
     arguments: Json,
 ) -> Result<CallResult, String> {
-    let config = load_server(app_data, server_name)?
+    let workspace = gate.files().workspace.clone();
+    let registry = Arc::new(McpRegistry::for_app(app_data, Some(&workspace)));
+    let result = call_tool_via(
+        registry.clone(),
+        store,
+        gate,
+        run_id,
+        server_name,
+        tool_name,
+        arguments,
+    );
+    registry.shutdown();
+    result
+}
+
+pub fn call_tool_via(
+    registry: Arc<McpRegistry>,
+    store: Arc<Store>,
+    gate: Arc<PolicyGate>,
+    run_id: &str,
+    server_name: &str,
+    tool_name: &str,
+    arguments: Json,
+) -> Result<CallResult, String> {
+    let config = load_server(registry.app_data(), server_name)?
         .ok_or_else(|| format!("unknown MCP server {server_name}"))?;
     if !config.allows(tool_name) {
         record_allowlist_refusal(&store, Some(run_id), &config, tool_name, "tools/call");
@@ -101,6 +132,7 @@ pub fn call_tool(
     let requested_tool = tool_name.to_string();
     host.run(&call, move || {
         execute_call(
+            &registry,
             &executable,
             &requested_tool,
             &canonical,
@@ -216,6 +248,11 @@ fn target_for(
             TargetKind::Command,
             field("command").unwrap_or_else(|| canonical.to_string()),
         ),
+        ActionClass::Send => match (field("platform"), field("url")) {
+            (Some(platform), _) => (TargetKind::Recipient, platform),
+            (None, Some(url)) => (TargetKind::Url, url),
+            _ => (TargetKind::Other, canonical.to_string()),
+        },
         _ => {
             let value = field("path")
                 .or_else(|| field("target"))
@@ -237,6 +274,10 @@ fn raw_input(
         ("tool", Json::string(tool)),
         ("canonical_name", Json::string(canonical)),
         ("class", Json::string(class.as_str())),
+        (
+            "permission_tier",
+            Json::from(config.tier_for(tool).map(|tier| tier.as_str().to_string())),
+        ),
         ("arguments", arguments.clone()),
         (
             "card",
@@ -250,7 +291,9 @@ fn raw_input(
     ])
 }
 
+#[allow(clippy::too_many_arguments)]
 fn execute_call(
+    registry: &Arc<McpRegistry>,
     config: &McpServerConfig,
     tool: &str,
     canonical: &str,
@@ -259,13 +302,7 @@ fn execute_call(
     known_price: Option<f64>,
     class: ActionClass,
 ) -> Result<ToolExecution, String> {
-    let mut client = McpClient::spawn(config)?;
-    let outcome = (|| {
-        client.initialize()?;
-        client.call_tool(tool, arguments.clone())
-    })();
-    client.close();
-    let result = outcome?;
+    let result = registry.call_tool_raw(&config.name, tool, arguments.clone())?;
     let status = if result.is_error {
         "failed"
     } else {

@@ -1,12 +1,33 @@
-//! MCP host: configured servers connected directly over newline-delimited
-//! JSON-RPC stdio, per-server tool allowlists, and policy-gated tool calls.
+//! MCP host: lazy-supervised stdio, Streamable HTTP and SSE clients, per-server
+//! allowlists, permission tiers, secret injection/redaction and multimodal
+//! content normalization.
 
 pub mod config;
+mod config_fields;
+mod config_parse;
+pub mod connection;
+pub mod content;
 pub mod host;
+pub mod http_client;
+mod http_raw;
+pub mod local;
+pub mod logs;
+pub mod presets;
+mod process;
 pub mod protocol;
+pub mod registry;
+mod registry_view;
+mod sse;
+mod supervision;
 
 pub use config::{
-    McpServerConfig, load_server, load_servers, server_path, servers_dir, validate_server_name,
+    ContentPolicy, McpServerConfig, PermissionTier, load_server, load_servers, server_path,
+    servers_dir, validate_server_name,
 };
-pub use host::{call_tool, canonical_name, offered_tools};
-pub use protocol::{McpCallResult, McpClient, McpTool};
+pub use content::{McpCallResult, SavedArtifact};
+pub use host::{call_tool, call_tool_via, canonical_name, offered_tools, offered_tools_via};
+pub use presets::{
+    InstallOptions, find as find_preset, install as install_preset, list_json as presets_json,
+};
+pub use protocol::{McpClient, McpTool};
+pub use registry::McpRegistry;

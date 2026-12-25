@@ -21,7 +21,12 @@ const UNAUTHORIZED: i64 = -32001;
 /// Runs one tool against the media or Studio service. The bridge decides
 /// whether the call may happen; the runner only does it.
 pub trait Runner: Send + Sync {
-    fn run(&self, tool: &BridgeTool, arguments: &Json) -> Result<Json, (u16, String, String)>;
+    fn run(
+        &self,
+        run_id: &str,
+        tool: &BridgeTool,
+        arguments: &Json,
+    ) -> Result<Json, (u16, String, String)>;
 }
 
 pub struct Context<'a> {

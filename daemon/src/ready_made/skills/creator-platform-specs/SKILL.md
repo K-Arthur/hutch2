@@ -1,6 +1,11 @@
 ---
 name: creator-platform-specs
 description: Length, shape and caption rules for TikTok, Instagram Reels and YouTube Shorts, read from Hutch and not from memory.
+when_to_use: The target platform or its length/shape/caption limits are in question.
+triggers: [platform, tiktok, reels, shorts, limits, aspect, caption]
+required_mcps: []
+preferred_capabilities: [text]
+autonomy_defaults: {"default": "ask-before-publish"}
 allowed-tools: studio_platforms
 ---
 # Platform facts
@@ -14,3 +19,6 @@ allowed-tools: studio_platforms
    closest option that does.
 4. Captions and titles follow the platform's own length limit. Do not add
    hashtags the person did not ask for.
+
+Read `references/platform-checklist.md` only after loading fresh limits from the
+daemon.

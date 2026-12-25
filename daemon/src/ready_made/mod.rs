@@ -121,9 +121,20 @@ fn write_skill(dir: &Path, skill: &ShippedSkill) -> Result<(), ReadyMadeError> {
     let io =
         |error: std::io::Error| ReadyMadeError::new("ready_made_write_failed", error.to_string());
     std::fs::create_dir_all(dir).map_err(io)?;
-    if let Err(error) = std::fs::write(dir.join("SKILL.md"), skill.text.as_bytes()) {
-        let _ = std::fs::remove_dir_all(dir);
-        return Err(io(error));
+    let files =
+        skills::builtin::files_for(skill.id).unwrap_or_else(|| vec![("SKILL.md", skill.text)]);
+    for (relative, text) in files {
+        let target = dir.join(relative);
+        if let Some(parent) = target.parent()
+            && let Err(error) = std::fs::create_dir_all(parent)
+        {
+            let _ = std::fs::remove_dir_all(dir);
+            return Err(io(error));
+        }
+        if let Err(error) = std::fs::write(&target, text.as_bytes()) {
+            let _ = std::fs::remove_dir_all(dir);
+            return Err(io(error));
+        }
     }
     Ok(())
 }
@@ -152,6 +163,11 @@ fn bot_body(template: &Template, workspace: &Path, grants: &[String]) -> Json {
         .iter()
         .map(|skill| format!("skill.{}", skill.id))
         .chain(grants.iter().cloned())
+        .chain(
+            crate::agent_bridge::SKILL_TOOL_NAMES
+                .iter()
+                .map(|name| crate::agent_bridge::action_tool(name)),
+        )
         .map(Json::string)
         .collect();
     Json::object(vec![

@@ -28,6 +28,8 @@ pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
 pub const MCP_CONFIG_VERSION: &str = "1.0.0";
 /// Internal skills config schema version.
 pub const SKILL_CONFIG_VERSION: &str = "1.0.0";
+/// Built-in local MCP dry-run / export-bundle document schema version.
+pub const MCP_LOCAL_BUNDLE_VERSION: &str = "1.0.0";
 
 /// Hutch Edit Project (Creator Studio media) document schema version.
 pub const MEDIA_PROJECT_SCHEMA_VERSION: &str = "1.0.0";

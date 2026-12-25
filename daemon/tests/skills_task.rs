@@ -1,10 +1,5 @@
 #[path = "provider_support/mod.rs"]
 mod support;
-
-use std::collections::BTreeMap;
-use std::path::Path;
-use std::sync::{Arc, Mutex};
-
 use hutch_daemon::bots::config::{BotConfig, MemoryConfig, Schedule};
 use hutch_daemon::bots::{config as bot_config, memory};
 use hutch_daemon::json::Json;
@@ -15,13 +10,12 @@ use hutch_daemon::provider::{
 use hutch_daemon::skills::{self, gate, runner};
 use hutch_daemon::store::{RunDetail, RunStart, Store};
 use hutch_daemon::time::now_rfc3339;
-
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
 use support::*;
-
 type Captured = Arc<Mutex<Vec<Json>>>;
-
 const MARKER: &str = "FULL-INSTRUCTION-MARKER-42";
-
 fn write_skill(app_data: &Path) {
     let root = app_data.join("skills").join("notes");
     std::fs::create_dir_all(root.join("scripts")).expect("skill dirs");
@@ -32,7 +26,6 @@ fn write_skill(app_data: &Path) {
     let script = "#!/usr/bin/env python3\nimport pathlib\ntext = pathlib.Path('input.txt').read_text().strip()\npathlib.Path('summary.txt').write_text('SUMMARY:' + text.upper() + '\\n')\nprint('composed:' + text.upper())\n";
     std::fs::write(root.join("scripts/compose.py"), script).expect("script");
 }
-
 fn bot(id: &str, tools: &[&str]) -> BotConfig {
     BotConfig {
         id: id.to_string(),
@@ -47,7 +40,6 @@ fn bot(id: &str, tools: &[&str]) -> BotConfig {
         memory: MemoryConfig::default(),
     }
 }
-
 fn write_policy(app_data: &Path, skill_root: &Path) {
     std::fs::create_dir_all(app_data.join("policy")).expect("policy dir");
     let workspace = app_data.join("workspace");
@@ -80,7 +72,6 @@ fn write_policy(app_data: &Path, skill_root: &Path) {
     );
     std::fs::write(app_data.join("policy/policy.json"), policy).expect("policy");
 }
-
 fn write_fixtures(app_data: &Path) {
     write_skill(app_data);
     write_policy(app_data, &app_data.join("skills/notes"));
@@ -95,7 +86,6 @@ fn write_fixtures(app_data: &Path) {
     std::fs::create_dir_all(own.parent().expect("own parent")).expect("own dir");
     std::fs::write(&own, "ALPHA-MEMORY-MARKER").expect("own write");
 }
-
 fn mock_provider(captured: &Captured) -> MockServer {
     let sink = Arc::clone(captured);
     MockServer::start(Arc::new(move |request| {
@@ -108,7 +98,6 @@ fn mock_provider(captured: &Captured) -> MockServer {
         MockResponse::status(404, error_body("unexpected path"))
     }))
 }
-
 fn setup_env(
     name: &str,
 ) -> (
@@ -151,7 +140,6 @@ fn setup_env(
     let gate = Arc::new(PolicyGate::open(&app_data, Arc::clone(&store)).expect("gate"));
     (dir, server, router, store, gate, captured)
 }
-
 fn last_prefix(captured: &Captured) -> String {
     let bodies = captured.lock().expect("capture");
     let body = bodies.last().expect("request body");
@@ -163,14 +151,12 @@ fn last_prefix(captured: &Captured) -> String {
         .expect("system prefix")
         .to_string()
 }
-
 fn run_bot(router: &Router, bot_id: &str, prompt: &str) -> Json {
     let mut request = RunRequest::new(prompt);
     request.bot_id = bot_id.to_string();
     request.difficulty = Difficulty::Trivial;
     router.run_task(request).expect("bot run").to_json()
 }
-
 fn prefix_after(router: &Router, captured: &Captured, bot_id: &str, prompt: &str) -> String {
     run_bot(router, bot_id, prompt);
     last_prefix(captured)
@@ -232,12 +218,12 @@ fn event_named<'a>(detail: &'a RunDetail, kind: &str, tool: &str) -> &'a Json {
 }
 
 #[test]
-fn skill_instructions_join_the_skills_layer_only_after_the_gate() {
+fn skill_catalog_joins_the_skills_layer_only_after_the_gate_and_bodies_stay_on_demand() {
     let (dir, _server, router, store, _gate, captured) = setup_env("s110-skill-layer");
     let app_data = dir.app_data();
     let before = prefix_after(&router, &captured, "alpha", "summarise input.txt");
     assert!(
-        !before.contains(MARKER),
+        !before.contains("Notes Helper") && !before.contains(MARKER),
         "ungated skill must not enter the prefix"
     );
     pass_gate(&app_data, &store);
@@ -250,7 +236,19 @@ fn skill_instructions_join_the_skills_layer_only_after_the_gate() {
     );
     assert!(system_at < memory_at && memory_at < skills_at);
     assert!(prefix.contains("alpha-PERSONA") && prefix.contains("ABOUT-SHARED-MARKER"));
-    assert!(skills_at < prefix.find(MARKER).expect("marker position"));
+    assert!(
+        prefix.contains("- notes: Notes Helper — Composes a note summary."),
+        "the skills layer carries compact catalog summaries: {prefix}"
+    );
+    assert!(
+        !prefix.contains(MARKER),
+        "full SKILL.md instructions must not be injected eagerly: {prefix}"
+    );
+    let mut session = skills::SkillSession::new();
+    let active = session
+        .activate(&app_data, &store, Some("alpha"), "notes")
+        .expect("on-demand activation");
+    assert!(active.instructions.contains(MARKER));
     let run_id = outcome
         .get("run_id")
         .and_then(Json::as_str)

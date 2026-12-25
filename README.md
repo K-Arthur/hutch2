@@ -37,6 +37,13 @@ What is built and merged today:
   tool/MCP image passthrough with size/MIME/EXIF guardrails, per-role model
   overrides (`default_agent`, `vision_qc`, `voice_fast`,
   `background_routine`), and an optional `prefer_off_peak` scheduling hint.
+  Extensibility now rests on progressive-disclosure Skills (workspace
+  `./.hutch/skills/`, user `~/.hutch/skills/`, app-data and built-in roots;
+  tiny prompt catalog with on-demand `SKILL.md`/reference loading, enable/disable
+  and reload) and a lazy-supervised MCP runtime (stdio + Streamable HTTP/SSE,
+  schema cache, idle reap, secret injection/redaction, permission tiers,
+  multimodal artifact results and curated GitHub presets plus a zero-auth
+  dry-run/export-bundle fallback; see [docs/creator-skills-mcp.md](docs/creator-skills-mcp.md)).
 - A desktop client (Tauri) and a terminal client with the same surfaces:
   Feed, Activity, Assistants, Routines and Files. Supported Responses API
   models carry a Persistent mode toggle, and completed sessions export as
@@ -73,7 +80,7 @@ Both are working documents, kept in the open on purpose.
 - `clients/` holds the desktop, terminal and mobile clients. They speak the C1
   client API plus named extension routes (`/v1/setup/*`, `/v1/spend`,
   `/v1/policy/caps`, `/v1/providers/keys`, `/v1/private/model`, `/v1/coding/*`,
-  `/v1/pairing/*`, `/v1/push/*`, `/v1/account/*`, `/v1/skills*`, `/v1/brief`,
+  `/v1/pairing/*`, `/v1/push/*`, `/v1/account/*`, `/v1/skills*`, `/v1/mcp/*`, `/v1/brief`,
   `/v1/digest`, `/v1/proposals`, `/v1/housekeeping/routes`) and never call a
   provider, a tool, or daemon internals directly. See
   [clients/desktop/README.md](clients/desktop/README.md),

@@ -5,14 +5,19 @@ use hutch_policy::ActionClass;
 use crate::json::Json;
 use crate::versions::SKILL_CONFIG_VERSION;
 
-use super::loader::{config_file, parse_json};
 use super::model::SkillScript;
 use super::validate_script_name;
 
-pub struct Frontmatter {
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub allowed_tools: Vec<String>,
+pub use super::frontmatter::parse_skill_md;
+
+const CONFIG_FILE: &str = "skill.json";
+
+fn config_file() -> &'static str {
+    CONFIG_FILE
+}
+
+fn parse_json(text: &str) -> Result<Json, String> {
+    crate::json::parse(text).map_err(|error| format!("invalid JSON in {CONFIG_FILE}: {error}"))
 }
 
 pub struct SkillConfig {
@@ -26,102 +31,6 @@ pub struct ConfiguredScript {
     pub class: ActionClass,
     pub interpreter: Option<String>,
     pub description: Option<String>,
-}
-
-pub fn parse_skill_md(text: &str) -> Result<(Frontmatter, String), String> {
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut frontmatter = Frontmatter {
-        name: None,
-        description: None,
-        allowed_tools: Vec::new(),
-    };
-    if !text.starts_with("---") {
-        return Ok((frontmatter, text.trim().to_string()));
-    }
-    let mut lines = text.lines();
-    let Some(first) = lines.next() else {
-        return Err("SKILL.md frontmatter is malformed".to_string());
-    };
-    if first.trim() != "---" {
-        return Ok((frontmatter, text.trim().to_string()));
-    }
-    let mut body = Vec::new();
-    let mut closed = false;
-    let mut tools_list = false;
-    for line in lines {
-        if !closed && line.trim() == "---" {
-            closed = true;
-            continue;
-        }
-        if closed {
-            body.push(line);
-        } else if tools_list && line.trim_start().starts_with("- ") {
-            let item = line
-                .trim_start()
-                .trim_start_matches("- ")
-                .trim()
-                .trim_matches(['"', '\''])
-                .to_string();
-            if !item.is_empty() {
-                frontmatter.allowed_tools.push(item);
-            }
-        } else {
-            tools_list = parse_frontmatter_line(line, &mut frontmatter);
-        }
-    }
-    if !closed {
-        return Err("SKILL.md frontmatter has no closing ---".to_string());
-    }
-    Ok((frontmatter, body.join("\n").trim().to_string()))
-}
-
-fn parse_frontmatter_line(line: &str, frontmatter: &mut Frontmatter) -> bool {
-    let Some((key, value)) = line.split_once(':') else {
-        return false;
-    };
-    let key = key.trim();
-    let value = value.trim().trim_matches(['"', '\'']).to_string();
-    match key {
-        "name" if !value.is_empty() => frontmatter.name = Some(value),
-        "description" if !value.is_empty() => frontmatter.description = Some(value),
-        "allowed-tools" | "allowed_tools" => {
-            if value.is_empty() {
-                return true;
-            }
-            frontmatter.allowed_tools = parse_tool_list(&value);
-        }
-        _ => {}
-    }
-    false
-}
-
-fn parse_tool_list(value: &str) -> Vec<String> {
-    let trimmed = value.trim().trim_start_matches('[').trim_end_matches(']');
-    if trimmed.contains(',') {
-        trimmed
-            .split(',')
-            .map(|item| item.trim().trim_matches(['"', '\'']).to_string())
-            .filter(|item| !item.is_empty())
-            .collect()
-    } else {
-        trimmed
-            .split_whitespace()
-            .map(|item| item.trim_matches(['"', '\'']).to_string())
-            .filter(|item| !item.is_empty())
-            .collect()
-    }
-}
-
-pub fn parse_config(root: &Path, files: &[String]) -> Result<SkillConfig, String> {
-    let Some(relative) = files.iter().find(|path| path.as_str() == config_file()) else {
-        return Ok(SkillConfig {
-            web_search: false,
-            scripts: None,
-        });
-    };
-    let text = std::fs::read_to_string(root.join(relative))
-        .map_err(|error| format!("cannot read {}: {error}", config_file()))?;
-    parse_config_text(&text)
 }
 
 pub fn parse_config_text(text: &str) -> Result<SkillConfig, String> {
@@ -144,10 +53,9 @@ pub fn parse_config_text(text: &str) -> Result<SkillConfig, String> {
     }
     let web_search = match value.get("web_search") {
         None | Some(Json::Null) => false,
-        Some(Json::Bool(flag)) => *flag,
-        Some(_) => {
-            return Err(format!("{}: web_search must be a boolean", config_file()));
-        }
+        Some(item) => item
+            .as_bool()
+            .ok_or_else(|| format!("{}: web_search must be a boolean", config_file()))?,
     };
     let scripts = match value.get("scripts") {
         None | Some(Json::Null) => None,

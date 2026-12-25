@@ -20,8 +20,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 pub use catalog::{
-    BridgeTool, Origin, PERSON_ONLY, action_tool, is_person_only, offered_for_bot, parse_catalog,
-    policy_class,
+    BridgeTool, Origin, PERSON_ONLY, SKILL_TOOL_NAMES, action_tool, is_person_only,
+    offered_for_bot, parse_catalog, policy_class, skill_tools,
 };
 pub use registry::{APP_DATA_ENV, BOOTSTRAP_ENV, Grant, Refusal, Registry, SlotGuard};
 pub use rpc::{Context, Reply, Runner, handle};
@@ -58,7 +58,11 @@ pub fn read_address(app_data: &Path) -> Result<String, String> {
 /// Every tool an agent could ever be offered. Built once from the two catalogs.
 pub fn catalog() -> &'static [BridgeTool] {
     static CATALOG: OnceLock<Vec<BridgeTool>> = OnceLock::new();
-    CATALOG.get_or_init(|| parse_catalog(&crate::media::catalog(), &crate::studio::tool_catalog()))
+    CATALOG.get_or_init(|| {
+        let mut tools = parse_catalog(&crate::media::catalog(), &crate::studio::tool_catalog());
+        tools.extend(skill_tools());
+        tools
+    })
 }
 
 /// The bridge tool a permission request names, if it names one.

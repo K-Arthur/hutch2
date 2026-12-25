@@ -374,6 +374,7 @@ mod private;
 mod provider_setup;
 mod search_nav;
 mod setup;
+mod skills;
 mod spend_store;
 mod switcher;
 mod t4_state;

@@ -5,6 +5,7 @@ pub mod commands;
 pub mod failure;
 pub mod handoff;
 pub mod mcp;
+pub mod mcp_local;
 pub mod memory;
 pub mod options;
 pub mod policy;

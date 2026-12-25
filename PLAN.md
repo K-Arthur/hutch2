@@ -1,5 +1,6 @@
 # PLAN
 
+- [x] AUTO_PHASE2 — Autonomous Agent Pivot Phase 2: First-Class Skills Runtime & Curated GitHub MCP Integration
 - [x] AUTO_PHASE1 — Autonomous Agent Pivot Phase 1: Multi-Model Engine, DeepSeek-V4.1-Flash & Multimodal Tool Passthrough
 - [x] FEAT_PHASE1 — Persistent mode on Responses API models
 - [x] VOICE_PHASE1 — Voice Phase 1: Core Real-Time Voice Engine & Daemon Service

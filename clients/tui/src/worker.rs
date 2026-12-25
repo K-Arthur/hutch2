@@ -1,11 +1,3 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
-use std::thread;
-use std::time::Duration;
-
-use serde_json::Value;
-
 use crate::api;
 use crate::api_work;
 use crate::channel::DaemonClient;
@@ -13,15 +5,20 @@ use crate::events::{AppEvent, WorkerCommand};
 use crate::model::RunSummary;
 use crate::sse::{SseEvent, open_run_stream, pump_events};
 use crate::work::approval::ApprovalView;
-
+use serde_json::Value;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+use std::time::Duration;
 mod creator;
 mod creator_plan;
 mod export;
 mod poll;
 mod private;
 mod setup;
+mod skills;
 mod voice;
-
 use poll::{
     WorkerState, refresh_all, refresh_approvals, refresh_rules, refresh_spend, refresh_work,
 };
@@ -54,6 +51,7 @@ fn handled_early(
     command: &WorkerCommand,
 ) -> bool {
     handle_setup_command(client, tx, work, command)
+        || skills::handle(client, tx, command)
         || handle_private_command(client, tx, work, command)
         || voice::handle(client, tx, work, command)
         || creator::handle(client, tx, work, command)

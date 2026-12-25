@@ -5,7 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::app::{App, Focus, Overlay, Screen};
 use crate::model::BotView;
 
-pub const SLASH_COMMANDS: [(&str, &str); 16] = [
+pub const SLASH_COMMANDS: [(&str, &str); 17] = [
     ("/model", "switch or pick model"),
     ("/posture", "permission posture switcher"),
     ("/theme", "cycle colour theme"),
@@ -22,6 +22,7 @@ pub const SLASH_COMMANDS: [(&str, &str); 16] = [
     ("/help", "open keyboard map"),
     ("/export md", "save this chat as Markdown"),
     ("/export json", "save this chat as JSON"),
+    ("/skills", "list, enable/disable, inspect or reload skills"),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -273,6 +274,9 @@ impl App {
             }
             "/export md" => self.dispatch_export_session("markdown", None),
             "/export json" => self.dispatch_export_session("json", None),
+            other if other == "/skills" || other.starts_with("/skills ") => {
+                self.execute_skills_slash(other);
+            }
             other if other.starts_with("/export") => self.execute_slash_export(other),
             other => self.set_notice(format!("unknown command: {other}")),
         }

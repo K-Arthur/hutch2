@@ -76,6 +76,7 @@ fn family_allows_env(family: SlotFamily) -> bool {
             | SlotFamily::FcmCredential
             | SlotFamily::ChannelCredential
             | SlotFamily::VideoGenKey
+            | SlotFamily::McpCredential
     )
 }
 
@@ -95,7 +96,8 @@ fn validate_family_slot(
         SlotFamily::FcmCredential
         | SlotFamily::ChannelCredential
         | SlotFamily::PlatformTokens
-        | SlotFamily::VideoGenKey => validate_ext_family(family, provider, slot),
+        | SlotFamily::VideoGenKey
+        | SlotFamily::McpCredential => validate_ext_family(family, provider, slot),
     }
 }
 
@@ -137,8 +139,21 @@ fn validate_ext_family(
         SlotFamily::VideoGenKey if !matches!(slot, Some("xai" | "meta_muse" | "local")) => {
             Err("videogen key slot must be xai, meta_muse or local".to_string())
         }
+        SlotFamily::McpCredential => validate_mcp_slot(provider, slot),
         _ => Ok(()),
     }
+}
+
+fn validate_mcp_slot(provider: &str, slot: Option<&str>) -> Result<(), String> {
+    if provider != "mcp" {
+        return Err(
+            "only MCP credential slots (keychain:hutch/mcp/<slot>) are allowed".to_string(),
+        );
+    }
+    if slot.is_none() {
+        return Err("an MCP credential reference needs a named slot".to_string());
+    }
+    Ok(())
 }
 
 fn validate_platform_slot(provider: &str, slot: Option<&str>) -> Result<(), String> {

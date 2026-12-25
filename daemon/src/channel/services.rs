@@ -7,6 +7,7 @@ pub(super) struct ChannelServices {
     pub(super) voice: Arc<crate::voice::VoiceService>,
     pub(super) media: Arc<crate::media::MediaService>,
     pub(super) studio: Arc<crate::studio::StudioService>,
+    pub(super) mcp: Arc<crate::mcp::McpRegistry>,
 }
 
 pub(super) fn build_services(
@@ -14,6 +15,18 @@ pub(super) fn build_services(
     policy: &Arc<crate::policy::snapshot::PolicySnapshot>,
     store: &Arc<crate::store::Store>,
 ) -> ChannelServices {
+    let credentials: Arc<dyn crate::provider::CredentialStore> =
+        Arc::new(crate::provider::SystemCredentials::for_app_data(app_data));
+    let scrubber = Arc::new(crate::scrub::SecretScrubber::new(
+        app_data,
+        Arc::clone(&credentials),
+    ));
+    let mcp = Arc::new(crate::mcp::McpRegistry::new(
+        app_data.to_path_buf(),
+        policy.files().workspace.clone(),
+        credentials,
+        scrubber,
+    ));
     ChannelServices {
         voice: Arc::new(crate::voice::VoiceService::new(app_data.to_path_buf())),
         media: Arc::new(crate::media::MediaService::new(
@@ -29,5 +42,6 @@ pub(super) fn build_services(
             Arc::new(crate::provider::SystemCredentials::for_app_data(app_data)),
             Arc::new(crate::provider::SystemHttp),
         )),
+        mcp,
     }
 }

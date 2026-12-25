@@ -1,0 +1,110 @@
+//! Stdio child helpers: bounded stdout/stderr readers and process-tree teardown.
+
+use std::io::{BufRead, BufReader};
+use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use crate::json::{self, Json};
+
+use super::logs::LogBuffer;
+
+const MAX_STDERR_LINE: usize = 4096;
+
+pub(super) fn spawn_reader(
+    stdout: ChildStdout,
+    max_line: usize,
+    logs: Arc<LogBuffer>,
+) -> (Receiver<Json>, JoinHandle<()>) {
+    let (sender, receiver) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let mut reader = BufReader::new(stdout);
+        let mut buffer = Vec::new();
+        loop {
+            buffer.clear();
+            match reader.read_until(b'\n', &mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            if buffer.len() > max_line {
+                logs.push("[mcp] stdout line exceeded max_output_bytes; line ignored");
+                continue;
+            }
+            let Ok(text) = std::str::from_utf8(&buffer) else {
+                logs.push("[mcp] stdout contained non-UTF-8 bytes; line ignored");
+                continue;
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Ok(message) = json::parse(trimmed)
+                && sender.send(message).is_err()
+            {
+                break;
+            }
+        }
+    });
+    (receiver, reader)
+}
+
+pub(super) fn spawn_stderr_reader(
+    stderr: Option<ChildStderr>,
+    logs: Arc<LogBuffer>,
+) -> Option<JoinHandle<()>> {
+    let stderr = stderr?;
+    Some(std::thread::spawn(move || {
+        let mut reader = BufReader::new(stderr);
+        let mut buffer = Vec::new();
+        loop {
+            buffer.clear();
+            match reader.read_until(b'\n', &mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            if buffer.len() > MAX_STDERR_LINE {
+                buffer.truncate(MAX_STDERR_LINE);
+            }
+            let text = String::from_utf8_lossy(&buffer);
+            logs.push(&text);
+        }
+    }))
+}
+
+pub(super) fn duration_secs(seconds: f64) -> Duration {
+    Duration::from_secs_f64(seconds.max(0.01))
+}
+
+/// Wait briefly for a clean exit after stdin closes; then kill the process
+/// group (Unix) and reap the child so no stdio server survives cancel/Drop.
+pub(super) fn wait_or_kill(child: &mut Child) -> bool {
+    let deadline = Instant::now() + Duration::from_millis(300);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return true,
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            _ => break,
+        }
+    }
+    kill_process_tree(child);
+    false
+}
+
+fn kill_process_tree(child: &mut Child) {
+    let pid = child.id();
+    #[cfg(unix)]
+    {
+        let _ = Command::new("kill")
+            .args(["-KILL", &format!("-{pid}")])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}

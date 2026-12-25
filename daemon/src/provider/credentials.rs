@@ -201,6 +201,38 @@ pub trait CredentialStore: Send + Sync {
             "videogen_key.present",
         )
     }
+
+    /// Read one MCP server credential (API key or OAuth token) by reference.
+    fn mcp_credential_resolve(&self, reference: &str) -> Result<String, String> {
+        resolve_reply(
+            self.invoke("mcp_credential.resolve", reference, None)?,
+            "mcp_credential.resolve",
+        )
+    }
+
+    /// Store one MCP server credential; the value never enters config or logs.
+    fn mcp_credential_store(&self, reference: &str, secret: &str) -> Result<(), String> {
+        store_reply(
+            self.invoke("mcp_credential.store", reference, Some(secret))?,
+            "mcp_credential.store",
+        )
+    }
+
+    /// Remove one MCP server credential slot.
+    fn mcp_credential_remove(&self, reference: &str) -> Result<bool, String> {
+        remove_reply(
+            self.invoke("mcp_credential.remove", reference, None)?,
+            "mcp_credential.remove",
+        )
+    }
+
+    /// Report whether an MCP credential slot exists without reading it.
+    fn mcp_credential_present(&self, reference: &str) -> Result<bool, String> {
+        present_reply(
+            self.invoke("mcp_credential.present", reference, None)?,
+            "mcp_credential.present",
+        )
+    }
 }
 
 fn reply_kind(reply: &SecretReply) -> &'static str {

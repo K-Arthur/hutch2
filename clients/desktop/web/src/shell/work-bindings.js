@@ -187,6 +187,23 @@ export function bindAddons(main, ctx) {
         ctx.state.selectedSkill = null;
         await ctx.refreshRoute();
       } catch (err) { ctx.showError(err); }
+      return;
+    }
+    const reloadBtn = path.find((n) => n?.dataset?.reloadSkills !== undefined);
+    if (reloadBtn) {
+      try {
+        await ctx.api.skillsReload();
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError(err); }
+      return;
+    }
+    const toggleBtn = path.find((n) => n?.dataset?.toggleSkill);
+    if (toggleBtn) {
+      const enabled = toggleBtn.dataset.skillEnabled !== "true";
+      try {
+        await ctx.api.skillSetEnabled(toggleBtn.dataset.toggleSkill, enabled);
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError(err); }
     }
   });
 }

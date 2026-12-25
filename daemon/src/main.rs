@@ -40,6 +40,7 @@ fn dispatch(command: &str, rest: &[String]) -> Result<(), String> {
         "channel" => cli::channel::run(rest),
         "skills" => cli::skills::run(rest),
         "mcp" => cli::mcp::run(rest),
+        "mcp-local" => cli::mcp_local::run(rest),
         "agent-bridge" => cli::bridge::run(rest),
         "websearch" => cli::websearch::run(rest),
         "status" => cli::commands::status(rest),
@@ -65,8 +66,7 @@ fn print_version() {
     );
 }
 
-fn help_text() -> &'static str {
-    "hutch-daemon <command>
+const HELP: &str = "hutch-daemon <command>
 
 Commands:
   install --source PATH [--app-data PATH] [pin flags]
@@ -112,8 +112,11 @@ Commands:
       Internal. The stdio MCP server ZeroClaw starts so an assistant can use
       Hutch's own media and Studio tools. It relays to this daemon and holds no
       daemon token.
-  mcp <list|tools|call|config> [...]
-      Configure MCP servers with per-server allowlists and call tools through policy.
+  mcp <list|presets|install|status|reload|tools|call|config|local> [...]
+      Configure MCP servers/presets with allowlists, permission tiers and lazy
+      supervision, call tools through policy, or run the built-in dry-run server.
+  mcp-local
+      Built-in zero-auth dry-run / export-bundle stdio MCP server.
   websearch --run-id ID --skill ID --query TEXT [--max-results N] [--app-data PATH]
       Run OpenRouter's openrouter:web_search server tool through policy and spend.
   status [--app-data PATH] [--json]
@@ -123,5 +126,8 @@ Commands:
   version
       Print the built-in ZeroClaw pin.
 
-Pin flags: --version V --commit C --size N --sha256 H"
+Pin flags: --version V --commit C --size N --sha256 H";
+
+fn help_text() -> &'static str {
+    HELP
 }

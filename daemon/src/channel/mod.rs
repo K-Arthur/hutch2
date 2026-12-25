@@ -1,7 +1,6 @@
 //! The loopback client channel: HTTP/JSON for control and queries, SSE for
 //! live run records. The transcript store is the source of truth; the live
 //! stream only carries records already appended to it.
-
 mod agent_bridge;
 mod automation;
 mod bots;
@@ -15,6 +14,7 @@ mod http;
 mod hub;
 mod ingest;
 mod leases;
+mod mcp;
 mod media;
 mod media_assistant;
 mod media_stream;
@@ -30,6 +30,7 @@ mod services;
 mod setup;
 mod setup_keys;
 mod skills;
+mod skills_actions;
 mod spend;
 mod sse;
 mod status;
@@ -39,7 +40,7 @@ mod subscription;
 pub(crate) mod token;
 mod voice;
 mod watch;
-
+use crate::supervisor::Supervisor;
 use std::collections::HashMap;
 use std::io;
 use std::net::SocketAddr;
@@ -48,8 +49,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::Duration;
-
-use crate::supervisor::Supervisor;
 
 pub(crate) use run::{PrivateRequest, RunRecordSpec, StartRequest, start_run};
 
@@ -110,6 +109,8 @@ pub(crate) struct ChannelState {
     /// is exactly when the bridge process connects.
     pub agent_bridge: Arc<crate::agent_bridge::Registry>,
     pub agent_gate: Arc<crate::policy::PolicyGate>,
+    pub skills_sessions: Arc<Mutex<HashMap<String, crate::skills::SkillSession>>>,
+    pub mcp: Arc<crate::mcp::McpRegistry>,
     pub stop: AtomicBool,
 }
 
@@ -156,6 +157,8 @@ impl Channel {
             studio: Arc::clone(&services.studio),
             agent_bridge,
             agent_gate,
+            skills_sessions: Arc::new(Mutex::new(HashMap::new())),
+            mcp: Arc::clone(&services.mcp),
             stop: AtomicBool::new(false),
         });
         attach_voice(&state);
@@ -205,6 +208,7 @@ impl Channel {
 
     pub fn shutdown(&self) {
         self.state.request_stop();
+        self.state.mcp.shutdown();
         self.state.voice.shutdown();
         self.state.media.shutdown();
     }
@@ -213,6 +217,7 @@ impl Channel {
         if let Some(handle) = self.server.take() {
             let _ = handle.join();
         }
+        self.state.mcp.shutdown();
         self.state.voice.shutdown();
         self.state.media.shutdown();
         self.state.hub.stop();
@@ -286,6 +291,7 @@ impl ChannelState {
     /// channel shuts down promptly without a poll interval.
     pub fn request_stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        self.mcp.close_all();
         self.hub.stop();
         self.private.wake();
         self.studio.notify_changed();

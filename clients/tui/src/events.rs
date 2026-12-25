@@ -220,6 +220,11 @@ pub enum WorkerCommand {
     CreatorHardNo {
         edit: crate::work::creator_flow::HardNoEdit,
     },
+    SkillsAction {
+        verb: String,
+        id: Option<String>,
+        path: Option<String>,
+    },
     Stop,
 }
 
@@ -308,4 +313,8 @@ pub enum AppEvent {
     CreatorAction(Result<String, Problem>),
     CreatorPlanSnapshot(Result<crate::work::creator_flow::PlanSnapshot, Problem>),
     CreatorPlanOutcome(Result<crate::work::creator_flow::PlanOutcome, Problem>),
+    SkillsAction {
+        verb: String,
+        result: Result<Value, Problem>,
+    },
 }

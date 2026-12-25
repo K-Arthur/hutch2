@@ -19,8 +19,23 @@ pub(super) fn route(
     }
     Some(match (request.method.as_str(), parts.len()) {
         ("GET", 2) => list(state, stream),
+        ("POST", 3) if parts[2] == "reload" => super::skills_actions::reload(state, stream),
         ("GET", 3) => get(state, parts[2], stream),
-        ("POST", 4) if parts[3] == "gate" => pass_gate(state, parts[2], request, stream),
+        ("POST", 4) => match parts[3] {
+            "gate" => pass_gate(state, parts[2], request, stream),
+            "enable" => super::skills_actions::set_enabled(state, parts[2], true, stream),
+            "disable" => super::skills_actions::set_enabled(state, parts[2], false, stream),
+            "activate" => super::skills_actions::activate(state, parts[2], request, stream),
+            "read" => super::skills_actions::read(state, parts[2], request, stream),
+            _ => {
+                routes::respond_problem(
+                    stream,
+                    404,
+                    Problem::new("not_found", "no route for this path"),
+                );
+                Ok(())
+            }
+        },
         ("GET" | "POST", _) => {
             routes::respond_problem(
                 stream,
@@ -64,20 +79,13 @@ fn list(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), String>
         Ok(store) => store,
         Err(message) => return fail(stream, 502, Problem::new("store_error", message)),
     };
-    let skills = match skills::load_skills(&app_data) {
-        Ok(skills) => skills,
-        Err(error) => return fail(stream, 502, Problem::new("skill_load_failed", error)),
-    };
-    let mut views = Vec::new();
-    for skill in &skills {
-        let status = match gate::gate_status(&store, skill) {
-            Ok(status) => status,
-            Err(error) => return fail(stream, 502, Problem::new("store_error", error)),
-        };
-        views.push(skill.summary_json(&status));
+    match skills::catalog_json(&app_data, &store) {
+        Ok(view) => {
+            routes::respond(stream, 200, &view);
+            Ok(())
+        }
+        Err(error) => fail(stream, 502, Problem::new("skill_load_failed", error)),
     }
-    routes::respond(stream, 200, &Json::Array(views));
-    Ok(())
 }
 
 fn get(state: &Arc<ChannelState>, skill_id: &str, stream: &mut TcpStream) -> Result<(), String> {
@@ -165,10 +173,7 @@ fn pass_gate(
 }
 
 fn existing_skill(app_data: &Path, skill_id: &str) -> bool {
-    if skills::validate_skill_id(skill_id).is_err() {
-        return false;
-    }
-    skills::skill_dir(app_data, skill_id).is_dir()
+    skills::skill_exists(app_data, skill_id)
 }
 
 fn fail(stream: &mut TcpStream, status: u16, problem: Problem) -> Result<(), String> {

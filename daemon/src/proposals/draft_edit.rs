@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use crate::bots::memory;
 use crate::json::Json;
 use crate::sha256::sha256_hex;
-use crate::skills::model::FileContent;
 use crate::skills::{self, Skill, validate_draft, validate_draft_path};
 
 use super::diff::{ArtifactInput, Change, artifact_json, change_json};
@@ -212,8 +211,10 @@ fn rebuild_pairs(skill: &Skill, relative: &str, after: Option<&str>) -> Vec<(Str
         if file.path == relative {
             continue;
         }
-        if let FileContent::Text(text) = &file.content {
-            map.insert(file.path.clone(), text.clone());
+        if let Ok(bytes) = skills::read_skill_bytes(skill, &file.path)
+            && let Ok(text) = String::from_utf8(bytes)
+        {
+            map.insert(file.path.clone(), text);
         }
     }
     if let Some(after) = after {

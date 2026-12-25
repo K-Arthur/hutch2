@@ -95,11 +95,76 @@ pub fn list_skills(client: Option<&DaemonClient>, app_data: &Path) -> Result<Val
             "The skill list came back in a shape this app does not understand.".to_string(),
         );
     }
+    let mcp = client
+        .get("/v1/mcp/servers", TIMEOUT)
+        .unwrap_or_else(|_| Value::Array(list_mcp_servers(app_data)));
     Ok(json!({
         "skills": skills,
-        "mcp_servers": list_mcp_servers(app_data),
+        "mcp_servers": mcp,
         "skills_dir": app_data.join("skills").to_string_lossy(),
     }))
+}
+
+fn valid_skill_id(skill_id: &str) -> Result<(), String> {
+    let mut chars = skill_id.chars();
+    let Some(first) = chars.next() else {
+        return Err("A skill id is required.".to_string());
+    };
+    if !first.is_ascii_alphanumeric()
+        || !chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+    {
+        return Err(format!("{skill_id:?} is not a skill id."));
+    }
+    Ok(())
+}
+
+/// Enable or disable one discovered skill through the daemon without deleting
+/// its folder; the catalog reload stays daemon-owned.
+pub fn set_skill_enabled(
+    client: Option<&DaemonClient>,
+    skill_id: &str,
+    enabled: bool,
+) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    valid_skill_id(skill_id)?;
+    let action = if enabled { "enable" } else { "disable" };
+    client.post(
+        &format!("/v1/skills/{skill_id}/{action}"),
+        Some(&json!({})),
+        TIMEOUT,
+    )
+}
+
+/// Re-scan the layered skill roots and refresh the daemon catalog.
+pub fn reload_skills(client: Option<&DaemonClient>) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    client.post("/v1/skills/reload", Some(&json!({})), TIMEOUT)
+}
+
+/// Activate one gated skill on demand and return its SKILL.md instructions.
+pub fn activate_skill(client: Option<&DaemonClient>, skill_id: &str) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    valid_skill_id(skill_id)?;
+    client.post(
+        &format!("/v1/skills/{skill_id}/activate"),
+        Some(&json!({})),
+        TIMEOUT,
+    )
+}
+
+/// Read one references/ or assets/ text file of a skill on demand.
+pub fn read_skill_reference(
+    client: Option<&DaemonClient>,
+    skill_id: &str,
+    path: &str,
+) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    valid_skill_id(skill_id)?;
+    client.post(
+        &format!("/v1/skills/{skill_id}/read"),
+        Some(&json!({ "path": path })),
+        TIMEOUT,
+    )
 }
 
 pub fn get_skill(client: Option<&DaemonClient>, skill_id: &str) -> Result<Value, String> {
@@ -162,8 +227,13 @@ pub fn list_mcp_servers(app_data: &Path) -> Vec<Value> {
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) == Some("json")
             && let Ok(text) = fs::read_to_string(&path)
-            && let Ok(val) = serde_json::from_str::<Value>(&text)
+            && let Ok(mut val) = serde_json::from_str::<Value>(&text)
         {
+            if let Some(env) = val.get_mut("env").and_then(Value::as_object_mut) {
+                for value in env.values_mut() {
+                    *value = json!("[redacted]");
+                }
+            }
             out.push(val);
         }
     }

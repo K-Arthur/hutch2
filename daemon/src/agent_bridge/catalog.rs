@@ -30,7 +30,10 @@ pub const PERSON_ONLY: &[&str] = &[
 pub enum Origin {
     Media,
     Studio,
+    Skills,
 }
+
+pub const SKILL_TOOL_NAMES: &[&str] = &["skill_catalog", "skill_use", "skill_read"];
 
 #[derive(Clone, Debug)]
 pub struct BridgeTool {
@@ -110,7 +113,63 @@ pub fn offered_for_bot(
             }
         }
     }
+    for name in SKILL_TOOL_NAMES {
+        let granted = bot.tools.iter().any(|tool| *tool == action_tool(name));
+        if granted && catalog.iter().any(|tool| tool.name == *name) {
+            offered.insert((*name).to_string());
+        }
+    }
     Ok(offered.into_iter().collect())
+}
+
+/// Progressive-disclosure skill tools offered through the bridge when granted.
+pub fn skill_tools() -> Vec<BridgeTool> {
+    let schema = |properties: Vec<(&str, &str)>, required: Vec<&str>| {
+        Json::object(vec![
+            ("type", Json::string("object")),
+            (
+                "properties",
+                Json::Object(
+                    properties
+                        .into_iter()
+                        .map(|(key, kind)| {
+                            (
+                                key.to_string(),
+                                Json::object(vec![("type", Json::string(kind))]),
+                            )
+                        })
+                        .collect(),
+                ),
+            ),
+            (
+                "required",
+                Json::Array(required.into_iter().map(Json::string).collect()),
+            ),
+        ])
+    };
+    vec![
+        BridgeTool {
+            name: "skill_catalog".to_string(),
+            description: "List available skill summaries (ids, descriptions, triggers, MCPs, capabilities). No instructions are loaded.".to_string(),
+            class: ActionClass::Read,
+            input_schema: schema(vec![], vec![]),
+            origin: Origin::Skills,
+        },
+        BridgeTool {
+            name: "skill_use".to_string(),
+            description: "Activate one skill by id and return its SKILL.md instructions (digest and first-use gate verified).".to_string(),
+            class: ActionClass::Read,
+            input_schema: schema(vec![("id", "string")], vec!["id"]),
+            origin: Origin::Skills,
+        },
+        BridgeTool {
+            name: "skill_read".to_string(),
+            description: "Read one references/ or assets/ text file of a gated skill on demand (bounded).".to_string(),
+            class: ActionClass::Read,
+            input_schema: schema(vec![("id", "string"), ("path", "string")], vec!["id", "path"]),
+            origin: Origin::Skills,
+        },
+    ]
 }
 
 /// The name the policy layer and the bot's tool list know a bridge tool by.

@@ -1,6 +1,11 @@
 ---
 name: creator-edit-video
 description: Turn a raw clip and a script into a platform-ready draft, then wait for the person's decision.
+when_to_use: A person gives a clip, and usually a script, and asks for a Short, Reel, TikTok or YouTube cut.
+triggers: [clip, edit, short, reel, tiktok, youtube, cut]
+required_mcps: []
+preferred_capabilities: [video, vision]
+autonomy_defaults: {"default": "ask-before-publish"}
 allowed-tools: video_tool_preflight, media_probe, edit_plan_create, edit_plan_get, edit_plan_revise, cut_and_render, delivery_check
 ---
 # Edit a video
@@ -40,3 +45,6 @@ Short, a Reel, a TikTok or a YouTube cut.
 - If a plan breaks a rule on the person's hard-no list, do not render it. Name
   the rule and offer a different plan.
 - Do not ask for progress approvals. Work on your own between the moments above.
+
+Read `references/edit-playbook.md` only when you need the detailed cut order or
+platform shape checklist.

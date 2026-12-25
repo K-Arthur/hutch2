@@ -22,7 +22,7 @@ use harness::{TOKEN, call, decide, get, wait_for_approval, wait_for_state};
 use support::{TestDir, config, pin_for, write_fake, write_policy};
 
 const SCRIPT: &str = include_str!("agent_bridge/script.py");
-const STUDIO_TOOLS: [&str; 9] = [
+const STUDIO_TOOLS: [&str; 12] = [
     "cut_and_render",
     "delivery_check",
     "delivery_check_resolve",
@@ -30,6 +30,9 @@ const STUDIO_TOOLS: [&str; 9] = [
     "edit_plan_get",
     "edit_plan_revise",
     "media_probe",
+    "skill_catalog",
+    "skill_read",
+    "skill_use",
     "studio_platforms",
     "video_tool_preflight",
 ];

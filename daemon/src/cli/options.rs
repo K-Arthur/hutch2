@@ -13,6 +13,7 @@ const FLAGS: &[&str] = &[
     "needs-structured-outputs",
     "background",
     "zdr",
+    "force",
 ];
 
 pub struct Options {

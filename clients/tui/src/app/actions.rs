@@ -10,7 +10,8 @@ fn is_slash_command(trimmed: &str) -> bool {
             || trimmed.starts_with("/workflow ")
             || trimmed.starts_with("/check ")
             || trimmed.starts_with("/nle ")
-            || trimmed.starts_with("/hardno "))
+            || trimmed.starts_with("/hardno ")
+            || trimmed.starts_with("/skills "))
 }
 
 impl App {

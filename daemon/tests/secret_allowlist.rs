@@ -87,6 +87,10 @@ fn allowlist_is_the_named_inventory_only() {
             "videogen_key.store",
             "videogen_key.remove",
             "videogen_key.present",
+            "mcp_credential.resolve",
+            "mcp_credential.store",
+            "mcp_credential.remove",
+            "mcp_credential.present",
         ]
     );
 }

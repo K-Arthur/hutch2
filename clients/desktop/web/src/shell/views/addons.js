@@ -9,11 +9,13 @@ function gatePassed(skill) {
 
 function skillCard(skill) {
   const ready = gatePassed(skill);
-  return `<div class="addon-card" data-skill-id="${esc(skill.id)}" data-skill-gated="${ready ? "false" : "true"}">
+  const enabled = skill.enabled !== false;
+  const toggleLabel = enabled ? "Disable" : "Enable";
+  return `<div class="addon-card" data-skill-id="${esc(skill.id)}" data-skill-gated="${ready ? "false" : "true"}" data-skill-enabled="${enabled ? "true" : "false"}">
     <div class="addon-card-main">
       <div class="addon-card-head">
         <strong>${esc(skill.name || skill.id)}</strong>
-        <hutch-badge tone="${ready ? "success" : "warning"}">${ready ? "Ready" : "Needs review"}</hutch-badge>
+        <hutch-badge tone="${!enabled ? "neutral" : ready ? "success" : "warning"}">${!enabled ? "Disabled" : ready ? "Ready" : "Needs review"}</hutch-badge>
       </div>
       <p class="addon-card-desc">${esc(skill.description || "Installed workspace skill.")}</p>
       <div class="addon-card-meta">${esc(skill.source || "Local skill")} · ${esc(skill.path || "")}</div>
@@ -21,6 +23,9 @@ function skillCard(skill) {
     <div class="addon-card-actions">
       <hutch-button size="sm" variant="${ready ? "secondary" : "primary"}" data-inspect-skill="${esc(skill.id)}">
         ${ready ? "Inspect SKILL.md" : "Review & allow"}
+      </hutch-button>
+      <hutch-button size="sm" variant="ghost" data-toggle-skill="${esc(skill.id)}" data-skill-enabled="${enabled ? "true" : "false"}">
+        ${toggleLabel}
       </hutch-button>
     </div>
   </div>`;
@@ -120,6 +125,7 @@ export function renderAddons(catalog, selectedSkill = null, loadError = "") {
         <div class="addons-title-row">
           <h1 class="screen-heading">Add-ons</h1>
           ${badge}
+          <hutch-button size="sm" variant="ghost" data-reload-skills>Reload skills</hutch-button>
         </div>
         <p class="settings-section-copy">Skills and tool servers you have added to this computer. Nothing is on by default, and each add-on shows its permissions before use.</p>
       </div>

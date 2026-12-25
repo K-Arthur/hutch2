@@ -127,6 +127,38 @@ pub fn skill_pass_gate(
 }
 
 #[tauri::command(async)]
+pub fn skills_reload(state: State<'_, AppState>) -> Result<Value, String> {
+    let client = client_opt(&state);
+    real_rules::reload_skills(client.as_ref())
+}
+
+#[tauri::command(async)]
+pub fn skill_set_enabled(
+    skill_id: String,
+    enabled: bool,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let client = client_opt(&state);
+    real_rules::set_skill_enabled(client.as_ref(), &skill_id, enabled)
+}
+
+#[tauri::command(async)]
+pub fn skill_activate(skill_id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    let client = client_opt(&state);
+    real_rules::activate_skill(client.as_ref(), &skill_id)
+}
+
+#[tauri::command(async)]
+pub fn skill_read_reference(
+    skill_id: String,
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let client = client_opt(&state);
+    real_rules::read_skill_reference(client.as_ref(), &skill_id, &path)
+}
+
+#[tauri::command(async)]
 pub fn coding_diff_get(run_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_rules::get_coding_diff(client.as_ref(), &run_id)

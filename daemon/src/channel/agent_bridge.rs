@@ -19,15 +19,124 @@ pub(super) const PATH: &str = "/v1/agent-bridge/rpc";
 struct Services {
     media: Arc<MediaService>,
     studio: Arc<StudioService>,
+    app_data: std::path::PathBuf,
+    store: Arc<crate::store::Store>,
+    sessions: Arc<std::sync::Mutex<std::collections::HashMap<String, crate::skills::SkillSession>>>,
 }
 
 impl Runner for Services {
-    fn run(&self, tool: &BridgeTool, arguments: &Json) -> Result<Json, (u16, String, String)> {
+    fn run(
+        &self,
+        run_id: &str,
+        tool: &BridgeTool,
+        arguments: &Json,
+    ) -> Result<Json, (u16, String, String)> {
         match tool.origin {
             Origin::Media => self.media.call_tool(&tool.name, arguments),
             Origin::Studio => self.studio.call_tool(&tool.name, arguments),
+            Origin::Skills => self.run_skill(run_id, &tool.name, arguments),
         }
     }
+}
+
+impl Services {
+    fn run_skill(
+        &self,
+        run_id: &str,
+        name: &str,
+        arguments: &Json,
+    ) -> Result<Json, (u16, String, String)> {
+        match name {
+            "skill_catalog" => self.skill_catalog(run_id),
+            "skill_use" => self.skill_use(run_id, arguments),
+            "skill_read" => self.skill_read(run_id, arguments),
+            other => Err((
+                404,
+                "skill_tool_unknown".to_string(),
+                format!("unknown skill tool {other}"),
+            )),
+        }
+    }
+
+    fn skill_catalog(&self, run_id: &str) -> Result<Json, (u16, String, String)> {
+        let bot_id = self.run_bot(run_id)?;
+        let entries = crate::skills::catalog_for_bot(&self.app_data, &self.store, &bot_id)
+            .map_err(skill_error)?;
+        Ok(Json::Array(
+            entries
+                .iter()
+                .map(|(skill, gate)| skill.summary_json(gate))
+                .collect(),
+        ))
+    }
+
+    fn skill_use(&self, run_id: &str, arguments: &Json) -> Result<Json, (u16, String, String)> {
+        let id = required_arg(arguments, "id")?;
+        let mut sessions = self
+            .sessions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let session = sessions.entry(format!("run:{run_id}")).or_default();
+        let active = session
+            .activate_for_run(&self.app_data, &self.store, run_id, id)
+            .map_err(skill_error)?;
+        Ok(active.to_json())
+    }
+
+    fn skill_read(&self, run_id: &str, arguments: &Json) -> Result<Json, (u16, String, String)> {
+        let id = required_arg(arguments, "id")?;
+        let path = required_arg(arguments, "path")?;
+        let mut sessions = self
+            .sessions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let session = sessions.entry(format!("run:{run_id}")).or_default();
+        let read = session
+            .read_reference_for_run(&self.app_data, &self.store, run_id, id, path)
+            .map_err(skill_error)?;
+        Ok(read.to_json())
+    }
+
+    fn run_bot(&self, run_id: &str) -> Result<String, (u16, String, String)> {
+        let detail = self
+            .store
+            .run(run_id)
+            .map_err(|error| (500, "store_error".to_string(), error.to_string()))?
+            .ok_or_else(|| {
+                (
+                    404,
+                    "run_not_found".to_string(),
+                    "run not found".to_string(),
+                )
+            })?;
+        Ok(detail.run.bot_id)
+    }
+}
+
+fn required_arg<'a>(arguments: &'a Json, key: &str) -> Result<&'a str, (u16, String, String)> {
+    arguments
+        .get(key)
+        .and_then(Json::as_str)
+        .ok_or_else(|| (400, "bad_request".to_string(), format!("{key} is required")))
+}
+
+fn skill_error(error: String) -> (u16, String, String) {
+    let code = error
+        .split(':')
+        .next()
+        .unwrap_or("skill_error")
+        .trim()
+        .to_string();
+    let status = if error.contains("unknown skill") {
+        404
+    } else if error.starts_with("skill_path_refused") || error.starts_with("skill_binary_refused") {
+        400
+    } else if error.starts_with("skill_denied") {
+        403
+    } else {
+        409
+    };
+    (status, code, error)
 }
 
 pub(super) fn serve(
@@ -53,6 +162,9 @@ pub(super) fn serve(
     let services = Services {
         media: Arc::clone(&state.media),
         studio: Arc::clone(&state.studio),
+        app_data: state.app_data.clone(),
+        store: Arc::clone(&state.store),
+        sessions: Arc::clone(&state.skills_sessions),
     };
     let context = Context {
         registry: &state.agent_bridge,

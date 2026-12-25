@@ -26,8 +26,14 @@ fn get_json(port: u16, path: &str) -> Json {
 fn assert_full_view_and_return_digest(port: u16) -> String {
     let list = get_json(port, "/v1/skills");
     let items = list.as_array().expect("skills array");
-    assert_eq!(items.len(), 1);
-    let summary = &items[0];
+    assert!(
+        items.len() > 1,
+        "built-in and installed skills are discovered"
+    );
+    let summary = items
+        .iter()
+        .find(|item| item.get("id").and_then(Json::as_str) == Some("notes"))
+        .expect("notes skill summary");
     assert_eq!(summary.get("id").and_then(Json::as_str), Some("notes"));
     assert_eq!(
         summary
@@ -45,6 +51,11 @@ fn assert_full_view_and_return_digest(port: u16) -> String {
         .and_then(Json::as_str)
         .expect("digest")
         .to_string();
+    assert_full_contents(port);
+    digest
+}
+
+fn assert_full_contents(port: u16) {
     let full = get_json(port, "/v1/skills/notes");
     let instructions = full
         .get("instructions")
@@ -55,29 +66,17 @@ fn assert_full_view_and_return_digest(port: u16) -> String {
         .get("contents")
         .and_then(Json::as_array)
         .expect("contents");
-    let script = contents
-        .iter()
-        .find(|file| file.get("path").and_then(Json::as_str) == Some("scripts/compose.py"))
-        .expect("script content");
-    assert!(
-        script
-            .get("content")
+    let content = |path: &str| {
+        contents
+            .iter()
+            .find(|file| file.get("path").and_then(Json::as_str) == Some(path))
+            .and_then(|file| file.get("content"))
             .and_then(Json::as_str)
-            .expect("script text")
-            .contains("SCRIPT-MARKER-9")
-    );
-    let skill_md = contents
-        .iter()
-        .find(|file| file.get("path").and_then(Json::as_str) == Some("SKILL.md"))
-        .expect("SKILL.md content");
-    assert!(
-        skill_md
-            .get("content")
-            .and_then(Json::as_str)
-            .expect("SKILL.md text")
-            .contains("FULL-INSTRUCTION-MARKER-7")
-    );
-    digest
+            .unwrap_or("")
+            .to_string()
+    };
+    assert!(content("scripts/compose.py").contains("SCRIPT-MARKER-9"));
+    assert!(content("SKILL.md").contains("FULL-INSTRUCTION-MARKER-7"));
 }
 
 fn pass_gate_over_http(port: u16, digest: &str) {
