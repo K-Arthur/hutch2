@@ -26,6 +26,9 @@ edit them here. Dated performance baselines live in
 - [providers/README.md](providers/README.md) and
   [subscriptions/README.md](subscriptions/README.md) — API keys, plan keys,
   ChatGPT sign-in and credential storage.
+- [vault-and-secure-sign-in.md](vault-and-secure-sign-in.md) — Vault key
+  hierarchy and encryption, SecretRef resolution, audit chain, web account
+  sign-in/session model, threat model and operator verification contract.
 - [tui/TUI-KEYBOARD-AND-INTERACTION.md](tui/TUI-KEYBOARD-AND-INTERACTION.md) —
   shipped keyboard map.
 
