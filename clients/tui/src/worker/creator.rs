@@ -16,6 +16,9 @@ use crate::events::{AppEvent, WorkerCommand};
 use crate::model::Problem;
 use crate::sse::{SseEvent, pump_events};
 use crate::work::creator::{CreatorJob, CreatorQueueItem, CreatorSnapshot, CreatorWorkflow};
+use crate::work::creator_actions::{
+    ApproveStep, CancelAction, Preflight, approve_steps, cancel_action,
+};
 
 use super::poll::WorkerState;
 
@@ -52,22 +55,31 @@ fn handle_action(client: &DaemonClient, tx: &Sender<AppEvent>, command: &WorkerC
         WorkerCommand::CreatorApproveItem {
             plan_id,
             item_id,
-            approved,
+            state,
+            slot,
         } => {
-            let label = if *approved { "approved" } else { "denied" };
-            let res = api_creator::approve_item(client, plan_id, item_id, *approved)
-                .map(|_| format!("{label} {item_id}"));
+            let res = approve_item(client, plan_id, item_id, state, slot);
             send_action_and_refresh(client, tx, res);
         }
-        WorkerCommand::CreatorDraftItem { plan_id, item_id } => {
-            let res = api_creator::draft_item(client, plan_id, item_id)
-                .map(|_| format!("reverted {item_id} to draft"));
+        WorkerCommand::CreatorCancelItem {
+            plan_id,
+            item_id,
+            state,
+        } => {
+            let res = cancel_item(client, plan_id, item_id, state);
             send_action_and_refresh(client, tx, res);
         }
-        WorkerCommand::CreatorCancelDraft { plan_id, item_id } => {
-            let res = api_creator::delete_item(client, plan_id, item_id)
-                .map(|_| format!("cancelled draft {item_id}"));
-            send_action_and_refresh(client, tx, res);
+        WorkerCommand::CreatorPreflightItem { plan_id, item_id } => {
+            let res = api_creator::preflight(client, plan_id, item_id).map(|report| {
+                let pre = Preflight::from_json(&report);
+                let failing = pre.failing_text();
+                if failing.is_empty() {
+                    format!("pre-flight: {}", pre.summary())
+                } else {
+                    format!("pre-flight: {} — {failing}", pre.summary())
+                }
+            });
+            let _ = tx.send(AppEvent::CreatorAction(res));
         }
         WorkerCommand::CreatorExportItem { plan_id, item_id } => {
             let res = api_creator::export_item(client, plan_id, item_id).map(|val| {
@@ -91,6 +103,63 @@ fn handle_action(client: &DaemonClient, tx: &Sender<AppEvent>, command: &WorkerC
         _ => return false,
     }
     true
+}
+
+/// Checks pre-flight, then walks the post to scheduled and approved. Each step
+/// is the daemon's own state transition; the first refusal stops the chain.
+fn approve_item(
+    client: &DaemonClient,
+    plan_id: &str,
+    item_id: &str,
+    state: &str,
+    slot: &str,
+) -> Result<String, Problem> {
+    let steps = approve_steps(state).map_err(|msg| Problem::new(0, "invalid_state", msg))?;
+    let report = api_creator::preflight(client, plan_id, item_id)?;
+    let pre = Preflight::from_json(&report);
+    if pre.blocked {
+        return Err(Problem::new(
+            0,
+            "preflight_blocked",
+            format!("blocked by pre-flight: {}", pre.failing_text()),
+        ));
+    }
+    let mut scheduled = false;
+    for step in steps {
+        let body = match step {
+            ApproveStep::Schedule | ApproveStep::Reschedule => {
+                scheduled = true;
+                json!({ "scheduled_for": slot, "timezone": "UTC" })
+            }
+            ApproveStep::Approve => json!({ "approved": true, "decided_by": "tui" }),
+            ApproveStep::Draft | ApproveStep::Submit => json!({}),
+        };
+        api_creator::item_action(client, plan_id, item_id, step.action(), &body)?;
+    }
+    Ok(if scheduled {
+        format!("approved and scheduled {item_id} for {slot}")
+    } else {
+        format!("approved {item_id}")
+    })
+}
+
+fn cancel_item(
+    client: &DaemonClient,
+    plan_id: &str,
+    item_id: &str,
+    state: &str,
+) -> Result<String, Problem> {
+    match cancel_action(state).map_err(|msg| Problem::new(0, "invalid_state", msg))? {
+        CancelAction::ReleaseSlot => {
+            let body = json!({ "approved": false, "decided_by": "tui" });
+            api_creator::item_action(client, plan_id, item_id, "approve", &body)?;
+            Ok(format!("released the schedule slot for {item_id}"))
+        }
+        CancelAction::DeleteDraft => {
+            api_creator::delete_item(client, plan_id, item_id)?;
+            Ok(format!("cancelled draft {item_id}"))
+        }
+    }
 }
 
 fn send_action_and_refresh(

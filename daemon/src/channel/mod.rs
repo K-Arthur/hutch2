@@ -2,6 +2,7 @@
 //! live run records. The transcript store is the source of truth; the live
 //! stream only carries records already appended to it.
 
+mod agent_bridge;
 mod automation;
 mod bots;
 mod caps;
@@ -15,22 +16,27 @@ mod hub;
 mod ingest;
 mod leases;
 mod media;
+mod media_assistant;
 mod media_stream;
 mod private_route;
 mod problem;
 mod proposals;
 mod provider;
+mod ready_made;
 mod routes;
 mod run;
 mod server;
+mod services;
 mod setup;
 mod setup_keys;
 mod skills;
 mod spend;
 mod sse;
 mod status;
+mod studio;
+mod studio_videogen;
 mod subscription;
-mod token;
+pub(crate) mod token;
 mod voice;
 mod watch;
 
@@ -39,7 +45,7 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, Weak};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -98,27 +104,29 @@ pub(crate) struct ChannelState {
     pub subscriptions: crate::subscription::flow::SignInFlow,
     pub voice: Arc<crate::voice::VoiceService>,
     pub media: Arc<crate::media::MediaService>,
+    pub studio: Arc<crate::studio::StudioService>,
+    /// The agent tool bridge. Kept here rather than read through `supervisor`
+    /// because starting a run holds that lock for the whole `session/new`, which
+    /// is exactly when the bridge process connects.
+    pub agent_bridge: Arc<crate::agent_bridge::Registry>,
+    pub agent_gate: Arc<crate::policy::PolicyGate>,
     pub stop: AtomicBool,
-    stop_lock: Mutex<()>,
-    stop_signal: Condvar,
 }
 
 impl Channel {
     pub fn start(supervisor: Supervisor, config: ChannelConfig) -> io::Result<Self> {
         let app_data = supervisor.app_data();
         let store = supervisor.store();
-        let policy = supervisor.policy().snapshot();
+        let agent_gate = supervisor.policy();
+        let agent_bridge = supervisor.bridge_registry();
+        let policy = agent_gate.snapshot();
         let private = supervisor.private_runs();
         let (hub, ingest) = build_ingest(&supervisor, &store, &private);
-        let voice_service = Arc::new(crate::voice::VoiceService::new(app_data.to_path_buf()));
-        let media_service = Arc::new(crate::media::MediaService::new(
-            app_data.to_path_buf(),
-            Arc::clone(&policy),
-            Arc::clone(&store),
-        ));
+        let services = services::build_services(&app_data, &policy, &store);
         let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
         let addr = listener.local_addr()?;
         let port = addr.port();
+        crate::agent_bridge::publish_address(&app_data, port)?;
         let state = Arc::new(ChannelState {
             supervisor: Arc::new(Mutex::new(supervisor)),
             store,
@@ -143,11 +151,12 @@ impl Channel {
             bot_keys: Mutex::new(HashMap::new()),
             cap_writes: Mutex::new(HashMap::new()),
             subscriptions: crate::subscription::flow::SignInFlow::new(),
-            voice: Arc::clone(&voice_service),
-            media: Arc::clone(&media_service),
+            voice: Arc::clone(&services.voice),
+            media: Arc::clone(&services.media),
+            studio: Arc::clone(&services.studio),
+            agent_bridge,
+            agent_gate,
             stop: AtomicBool::new(false),
-            stop_lock: Mutex::new(()),
-            stop_signal: Condvar::new(),
         });
         attach_voice(&state);
         spawn_account_refresh(&state);
@@ -279,25 +288,8 @@ impl ChannelState {
         self.stop.store(true, Ordering::SeqCst);
         self.hub.stop();
         self.private.wake();
-        {
-            let _guard = lock(&self.stop_lock);
-            self.stop_signal.notify_all();
-        }
+        self.studio.notify_changed();
         self.wake_accept();
-    }
-
-    /// Wait for shutdown or the timeout, whichever comes first. Returns true
-    /// when the daemon has been asked to stop.
-    pub fn wait_stop(&self, timeout: Duration) -> bool {
-        if self.stop.load(Ordering::SeqCst) {
-            return true;
-        }
-        let guard = lock(&self.stop_lock);
-        if self.stop.load(Ordering::SeqCst) {
-            return true;
-        }
-        let _ = self.stop_signal.wait_timeout(guard, timeout);
-        self.stop.load(Ordering::SeqCst)
     }
 
     fn wake_accept(&self) {

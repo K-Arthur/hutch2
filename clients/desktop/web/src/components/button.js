@@ -1,4 +1,5 @@
 import { HutchElement, define, escapeHtml, makeSheet } from "./base.js";
+import { forwardFormAction } from "./button-submit.js";
 
 const styles = `
   :host { display: inline-block; }
@@ -61,6 +62,11 @@ class HutchButton extends HutchElement {
   static observedAttributes = [
     "kind", "size", "disabled", "loading", "type", "icon", "aria-label", "touch",
   ];
+
+  constructor() {
+    super();
+    this.addEventListener("click", (event) => forwardFormAction(this, event));
+  }
 
   render() {
     const kind = this.getAttribute("kind") || "primary";

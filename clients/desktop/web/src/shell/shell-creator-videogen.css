@@ -1,0 +1,331 @@
+.vgen-drawer {
+  position: fixed;
+  top: 56px;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 100vw);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-panel);
+  border-left: 1px solid var(--line);
+  padding: 20px;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.vgen-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.vgen-overline {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--primary-bright);
+}
+
+.vgen-title {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.vgen-close {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px 6px;
+}
+
+.vgen-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vgen-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vgen-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+}
+
+.vgen-field select,
+.vgen-field textarea {
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-8);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.vgen-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vgen-mode-pill {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  padding: 5px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.vgen-mode-pill.is-active {
+  border-color: var(--primary);
+  background: var(--primary-wash);
+  color: var(--primary-bright);
+}
+
+.vgen-continuity,
+.vgen-note {
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-8);
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.vgen-note[data-tone="warning"] {
+  background: var(--warning-wash);
+  border-color: var(--warning-line);
+  color: var(--warning);
+}
+
+.vgen-mono-accent {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--primary-bright);
+}
+
+.vgen-meta,
+.vgen-job-meta {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.vgen-meter {
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vgen-meter[data-tone="warning"] {
+  background: var(--warning-wash);
+  border-color: var(--warning-line);
+}
+
+.vgen-meter[data-tone="error"] {
+  background: var(--error-wash);
+  border-color: var(--error);
+}
+
+.vgen-meter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.vgen-meter-track {
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.vgen-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--success);
+}
+
+.vgen-meter[data-tone="warning"] .vgen-meter-fill { background: var(--warning); }
+.vgen-meter[data-tone="error"] .vgen-meter-fill { background: var(--error); }
+
+.vgen-meter-detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.vgen-prov-lock {
+  background: var(--warning-wash);
+  border: 1px solid var(--warning-line);
+  border-radius: var(--radius-6);
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--warning);
+}
+
+.vgen-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vgen-job {
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vgen-job[data-state="rate_limited"] {
+  background: var(--warning-wash);
+  border-color: var(--warning-line);
+}
+
+.vgen-job-head,
+.vgen-job-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.vgen-job-id {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.vgen-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: var(--radius-6);
+  border: 1px solid var(--primary);
+  background: var(--primary-wash);
+  color: var(--primary-bright);
+}
+
+.vgen-badge[data-tone="success"] { border-color: var(--success); color: var(--success); background: var(--surface-panel); }
+.vgen-badge[data-tone="warning"] { border-color: var(--warning-line); color: var(--warning); background: var(--warning-wash); }
+.vgen-badge[data-tone="error"] { border-color: var(--error); color: var(--error); background: var(--error-wash); }
+
+.vgen-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.vgen-job-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.vgen-link-btn,
+.vgen-cta-mini {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+.vgen-cta-mini {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
+.vgen-foot {
+  display: flex;
+  gap: 10px;
+}
+
+.vgen-btn-secondary,
+.vgen-btn-primary {
+  border-radius: var(--radius-8);
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vgen-btn-secondary {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  color: var(--text-primary);
+}
+
+.vgen-btn-primary {
+  flex: 1;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  color: var(--primary-ink);
+}
+
+.vgen-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.creator-broll-lane {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-8);
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+}
+
+.creator-broll-chip {
+  border: 1px solid var(--primary);
+  background: var(--primary-wash);
+  color: var(--primary-bright);
+  border-radius: var(--radius-6);
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.studio-synth-badge {
+  border: 1px solid var(--warning-line);
+  background: var(--warning-wash);
+  color: var(--warning);
+  border-radius: var(--radius-6);
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}

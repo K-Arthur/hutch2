@@ -5,8 +5,11 @@ use super::types::*;
 
 const PROXY_FAMILY: &str = "custom";
 const PROXY_ALIAS: &str = "hutch_proxy";
-const SEED_MODEL: &str = "deepseek/deepseek-v4.1-flash-1017";
+const SEED_MODEL: &str = "deepseek/deepseek-v4.1-flash-1214";
 const DEFAULT_MAX_TOKENS: u32 = 4096;
+const BRIDGE_SERVER: &str = crate::agent_bridge::SERVER_NAME;
+/// Longer than the longest time Hutch parks a call for the person's decision.
+const BRIDGE_TOOL_TIMEOUT_SECS: u32 = 900;
 
 #[derive(Clone, Debug)]
 pub struct RenderedConfig {
@@ -18,16 +21,30 @@ pub struct RenderedConfig {
 }
 
 pub fn render(app_data: &Path, proxy_base: &str) -> Result<Option<RenderedConfig>, String> {
+    render_with(app_data, proxy_base, None)
+}
+
+/// `bridge` is the command ZeroClaw starts as its MCP server for Hutch's own
+/// tools. With none, the config names no MCP server at all.
+pub fn render_with(
+    app_data: &Path,
+    proxy_base: &str,
+    bridge: Option<&Path>,
+) -> Result<Option<RenderedConfig>, String> {
     if store_config::load_providers(app_data)?.is_empty() {
         return Ok(None);
     }
     let config = store_config::load_config(app_data)?;
     let model = selected_model(&config)?;
-    Ok(Some(rendered_config(&model, proxy_base)))
+    Ok(Some(rendered_config(&model, proxy_base, bridge)))
 }
 
 pub fn render_seed(proxy_base: &str) -> RenderedConfig {
-    let text = render_text(proxy_base, SEED_MODEL, None);
+    render_seed_with(proxy_base, None)
+}
+
+pub fn render_seed_with(proxy_base: &str, bridge: Option<&Path>) -> RenderedConfig {
+    let text = render_text(proxy_base, SEED_MODEL, None, bridge);
     RenderedConfig {
         text,
         family: PROXY_FAMILY.to_string(),
@@ -37,8 +54,12 @@ pub fn render_seed(proxy_base: &str) -> RenderedConfig {
     }
 }
 
-fn rendered_config(model: &ModelMetadata, proxy_base: &str) -> RenderedConfig {
-    let text = render_text(proxy_base, &model.id, Some(model.context_length));
+fn rendered_config(
+    model: &ModelMetadata,
+    proxy_base: &str,
+    bridge: Option<&Path>,
+) -> RenderedConfig {
+    let text = render_text(proxy_base, &model.id, Some(model.context_length), bridge);
     RenderedConfig {
         text,
         family: PROXY_FAMILY.to_string(),
@@ -82,7 +103,12 @@ fn fallback_first(config: &LoadedConfig) -> Result<ModelMetadata, String> {
     Err("provider configuration has no models".to_string())
 }
 
-fn render_text(proxy_base: &str, model: &str, context_window: Option<u32>) -> String {
+fn render_text(
+    proxy_base: &str,
+    model: &str,
+    context_window: Option<u32>,
+    bridge: Option<&Path>,
+) -> String {
     let mut text = String::new();
     text.push_str("schema_version = 4\n\n[tools]\noptional = [\"*\"]\n\n");
     text.push_str(&format!(
@@ -99,9 +125,34 @@ fn render_text(proxy_base: &str, model: &str, context_window: Option<u32>) -> St
         "model_provider = \"{PROXY_FAMILY}.{PROXY_ALIAS}\"\n"
     ));
     text.push_str("risk_profile = \"default\"\n");
-    text.push_str("runtime_profile = \"default\"\n\n");
-    text.push_str("[risk_profiles.default]\nlevel = \"supervised\"\n\n");
+    text.push_str("runtime_profile = \"default\"\n");
+    if bridge.is_some() {
+        text.push_str(&format!("mcp_bundles = [\"{BRIDGE_SERVER}\"]\n"));
+        text.push_str("acp_enable_mcp = true\n");
+    }
+    text.push_str("\n[risk_profiles.default]\nlevel = \"supervised\"\n\n");
     text.push_str("[runtime_profiles.default]\n");
+    if let Some(command) = bridge {
+        text.push_str(&bridge_section(command));
+    }
+    text
+}
+
+/// ZeroClaw starts this command over stdio for each session. It carries no
+/// credential: the bootstrap token reaches it through ZeroClaw's environment.
+fn bridge_section(command: &Path) -> String {
+    let mut text = String::from("\n[mcp]\nenabled = true\n\n[[mcp.servers]]\n");
+    text.push_str(&format!(
+        "name = \"{BRIDGE_SERVER}\"\ntransport = \"stdio\"\n"
+    ));
+    text.push_str(&format!(
+        "command = \"{}\"\nargs = [\"agent-bridge\"]\n",
+        escape(&command.to_string_lossy())
+    ));
+    text.push_str(&format!("tool_timeout_secs = {BRIDGE_TOOL_TIMEOUT_SECS}\n"));
+    text.push_str(&format!(
+        "\n[mcp_bundles.{BRIDGE_SERVER}]\nservers = [\"{BRIDGE_SERVER}\"]\n"
+    ));
     text
 }
 

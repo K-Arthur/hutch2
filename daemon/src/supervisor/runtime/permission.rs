@@ -20,6 +20,9 @@ fn respond(shared: &Arc<Shared>, id: &Json, params: Json) -> Result<(), String> 
     let permission = bridge::parse_permission(&params)
         .map_err(|error| format!("cannot read the permission request: {error}"))?;
     let run_id = run_for(shared, permission.session_id.as_deref())?;
+    if let Some(tool) = crate::agent_bridge::permission_tool(&permission.tool) {
+        return respond_bridge(shared, id, &permission, &run_id, tool);
+    }
     let now = crate::time::now_rfc3339();
     let decision = match shared.policy.evaluate(&permission, &run_id, &now)? {
         GateOutcome::Immediate(decision) => decision.decision,
@@ -42,6 +45,46 @@ fn respond(shared: &Arc<Shared>, id: &Json, params: Json) -> Result<(), String> 
                 Decision::Deny
             }
         }
+    };
+    let response =
+        bridge::acp_response(decision, &permission.option_ids, &permission.option_kinds)?;
+    send_line(shared, acp::response(id, response));
+    Ok(())
+}
+
+/// A bridge tool is gated by the daemon when the call arrives, with the full
+/// arguments; this permission step only checks that the run was offered the
+/// tool at all, so the person is asked once, not twice.
+fn respond_bridge(
+    shared: &Arc<Shared>,
+    id: &Json,
+    permission: &bridge::AcpPermission,
+    run_id: &str,
+    tool: &str,
+) -> Result<(), String> {
+    let allowed =
+        shared.bridge.run_offers(run_id, tool) && !crate::agent_bridge::is_person_only(tool);
+    if !allowed {
+        let reason = format!("tool {tool} is not offered to this run; it was not run");
+        let raw = Json::object(vec![
+            ("event", Json::string("tool_refused")),
+            ("tool", Json::string(tool)),
+            ("reason", Json::string(&reason)),
+        ]);
+        if let Err(error) = shared
+            .store
+            .append_unmapped(run_id, "hutch:agent-bridge", &reason, raw)
+        {
+            shared.log.line(
+                "supervisor",
+                &format!("agent bridge: cannot record a refusal: {error}"),
+            );
+        }
+    }
+    let decision = if allowed {
+        Decision::Allow
+    } else {
+        Decision::Deny
     };
     let response =
         bridge::acp_response(decision, &permission.option_ids, &permission.option_kinds)?;

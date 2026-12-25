@@ -129,6 +129,10 @@ pub struct CreatorPrefs {
     pub require_approval: bool,
     pub missed_schedule: String,
     pub hw_encoding: String,
+    /// Render a 480p draft before any final render (Settings > Video editor).
+    pub draft_first: bool,
+    /// How many Studio renders may run at once, 1 to 4.
+    pub max_parallel_renders: u8,
 }
 
 impl Default for CreatorPrefs {
@@ -137,6 +141,8 @@ impl Default for CreatorPrefs {
             require_approval: true,
             missed_schedule: "prompt".to_string(),
             hw_encoding: "auto".to_string(),
+            draft_first: true,
+            max_parallel_renders: 2,
         }
     }
 }
@@ -273,6 +279,12 @@ fn validate_preferences(prefs: &Preferences) -> Result<(), String> {
         "auto" | "cpu" | "nvenc" | "vaapi" | "qsv" | "videotoolbox"
     ) {
         return Err(format!("invalid hw_encoding {}", prefs.creator.hw_encoding));
+    }
+    if !(1..=4).contains(&prefs.creator.max_parallel_renders) {
+        return Err(format!(
+            "invalid max_parallel_renders {}",
+            prefs.creator.max_parallel_renders
+        ));
     }
     Ok(())
 }

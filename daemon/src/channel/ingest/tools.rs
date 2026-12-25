@@ -21,6 +21,9 @@ pub(super) fn tool_call(ingest: &Ingest, run: &mut RunBuffer, update: &Json, mes
         return;
     }
     let name = tool_name(update);
+    if is_bridge_tool(&name) {
+        return;
+    }
     let approval_id = take_approval(ingest, run, &name);
     run.proposals.insert(
         id.to_string(),
@@ -54,6 +57,9 @@ pub(super) fn tool_update(ingest: &Ingest, run: &mut RunBuffer, update: &Json, _
                 .map(|proposal| proposal.tool_name.clone())
                 .unwrap_or_else(|| "tool".to_string())
         });
+    if is_bridge_tool(&name) {
+        return;
+    }
     let mut proposal = run.proposals.get(id).cloned().unwrap_or(Proposal {
         tool_call_id: id.to_string(),
         tool_name: name,
@@ -78,6 +84,13 @@ pub(super) fn tool_update(ingest: &Ingest, run: &mut RunBuffer, update: &Json, _
         append_terminal(ingest, run, &proposal, update, &status);
     }
     run.proposals.insert(id.to_string(), proposal);
+}
+
+/// Bridge tools are recorded by the daemon itself when it gates and runs them,
+/// with their receipts. The agent's own report of the same call would double
+/// every count, so it is not stored.
+fn is_bridge_tool(name: &str) -> bool {
+    crate::agent_bridge::permission_tool(name).is_some()
 }
 
 fn append_proposal(ingest: &Ingest, run: &RunBuffer, proposal: &Proposal) {

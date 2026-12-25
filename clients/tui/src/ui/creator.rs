@@ -7,27 +7,53 @@ use crate::cell::{CellBuffer, Line, Style, draw_line, push_span};
 use crate::theme::Role;
 use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
+use crate::ui::creator_plan::{draw_check_pane, draw_plan_pane, draw_style_pane};
 use crate::ui::creator_rows::{draw_job_rows, draw_queue_pane};
 use crate::work::creator::CreatorPane;
 
 const JOB_HINTS: [(&str, &str); 5] = [
-    ("1/2/3", "tab"),
+    ("1-6", "tab"),
     ("j/k", "move"),
     ("c", "cancel"),
     ("r", "refresh"),
     ("esc", "back"),
 ];
 const QUEUE_HINTS: [(&str, &str); 7] = [
-    ("1/2/3", "tab"),
+    ("1-6", "tab"),
     ("a", "approve"),
-    ("d", "draft"),
+    ("v", "check"),
     ("x", "cancel"),
     ("e", "export"),
     ("f/p", "filter"),
     ("esc", "back"),
 ];
+const PLAN_HINTS: [(&str, &str); 7] = [
+    ("1-6", "tab"),
+    ("d", "draft 480p"),
+    ("a", "approve"),
+    ("x", "reject"),
+    ("t", "change"),
+    ("n", "NLE"),
+    ("esc", "back"),
+];
+const CHECK_HINTS: [(&str, &str); 7] = [
+    ("1-6", "tab"),
+    ("v", "check"),
+    ("i", "intentional"),
+    ("m", "defect"),
+    ("q", "drafts"),
+    ("n", "NLE"),
+    ("esc", "back"),
+];
+const STYLE_HINTS: [(&str, &str); 5] = [
+    ("1-6", "tab"),
+    ("j/k", "move"),
+    ("s", "severity"),
+    ("x", "remove"),
+    ("esc", "back"),
+];
 const WF_HINTS: [(&str, &str); 5] = [
-    ("1/2/3", "tab"),
+    ("1-6", "tab"),
     ("j/k", "move"),
     ("enter", "run"),
     ("r", "refresh"),
@@ -43,6 +69,9 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         CreatorPane::Jobs => &JOB_HINTS,
         CreatorPane::Queue => &QUEUE_HINTS,
         CreatorPane::Workflows => &WF_HINTS,
+        CreatorPane::Plan => &PLAN_HINTS,
+        CreatorPane::Check => &CHECK_HINTS,
+        CreatorPane::Style => &STYLE_HINTS,
     };
     let bottom = reserve_footer(buffer, app, &frame, hints, false);
     let x = frame.x + 2;
@@ -74,6 +103,9 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         CreatorPane::Jobs => draw_jobs_pane(buffer, app, x, y, w, body_h),
         CreatorPane::Queue => draw_queue_pane(buffer, app, x, y, w, body_h),
         CreatorPane::Workflows => draw_workflows_pane(buffer, app, x, y, w, body_h),
+        CreatorPane::Plan => draw_plan_pane(buffer, app, (x, y, w, body_h)),
+        CreatorPane::Check => draw_check_pane(buffer, app, (x, y, w, body_h)),
+        CreatorPane::Style => draw_style_pane(buffer, app, (x, y, w, body_h)),
     }
 }
 
@@ -103,24 +135,51 @@ fn draw_header(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, w: usize)
 
 fn draw_tabs(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, w: usize) {
     let c = &app.work.creator;
+    let plans = if c.plan.waiting() { " •" } else { "" };
+    let long = w >= 96;
+    let label = |long_text: String, short_text: &str| {
+        if long {
+            long_text
+        } else {
+            short_text.to_string()
+        }
+    };
     let tabs = [
         (
             CreatorPane::Jobs,
-            format!("[1] Render Jobs ({})", c.jobs.len()),
+            label(format!("[1] Render Jobs ({})", c.jobs.len()), "[1] Jobs"),
         ),
         (
             CreatorPane::Queue,
-            format!("[2] Content Queue ({})", c.queue.len()),
+            label(
+                format!("[2] Content Queue ({})", c.queue.len()),
+                "[2] Queue",
+            ),
         ),
         (
             CreatorPane::Workflows,
-            format!("[3] Workflows ({})", c.workflows.len()),
+            label(
+                format!("[3] Workflows ({})", c.workflows.len()),
+                "[3] Flows",
+            ),
+        ),
+        (
+            CreatorPane::Plan,
+            label(format!("[4] Edit Plan{plans}"), &format!("[4] Plan{plans}")),
+        ),
+        (
+            CreatorPane::Check,
+            label("[5] Delivery Check".to_string(), "[5] Check"),
+        ),
+        (
+            CreatorPane::Style,
+            label("[6] Style".to_string(), "[6] Style"),
         ),
     ];
     let mut line = Line::new();
-    for (idx, (pane, label)) in tabs.iter().enumerate() {
+    for (idx, (pane, text)) in tabs.iter().enumerate() {
         if idx > 0 {
-            push_span(&mut line, "   ", Style::new());
+            push_span(&mut line, if long { "   " } else { " " }, Style::new());
         }
         let active = c.pane == *pane;
         let style = if active {
@@ -128,7 +187,7 @@ fn draw_tabs(buffer: &mut CellBuffer, app: &App, x: usize, y: usize, w: usize) {
         } else {
             Style::new().fg(Role::Secondary)
         };
-        push_span(&mut line, format!(" {label} "), style);
+        push_span(&mut line, format!(" {text} "), style);
     }
     draw_line(buffer, x, y, &fit_line(&line, w), w);
 }

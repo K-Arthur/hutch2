@@ -15,6 +15,7 @@ use crate::sse::{SseEvent, open_run_stream, pump_events};
 use crate::work::approval::ApprovalView;
 
 mod creator;
+mod creator_plan;
 mod export;
 mod poll;
 mod private;
@@ -26,13 +27,11 @@ use poll::{
 };
 use private::handle_private_command;
 use setup::handle_setup_command;
-
 pub fn spawn_worker(client: DaemonClient, tx: Sender<AppEvent>) -> Sender<WorkerCommand> {
     let (command_tx, command_rx) = mpsc::channel();
     thread::spawn(move || run_worker(client, command_rx, tx));
     command_tx
 }
-
 fn run_worker(client: DaemonClient, rx: Receiver<WorkerCommand>, tx: Sender<AppEvent>) {
     let mut work = WorkerState::new();
     while let Ok(command) = rx.recv() {
@@ -58,6 +57,7 @@ fn handled_early(
         || handle_private_command(client, tx, work, command)
         || voice::handle(client, tx, work, command)
         || creator::handle(client, tx, work, command)
+        || creator_plan::handle(client, tx, command)
 }
 
 fn handle_command(

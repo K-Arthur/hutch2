@@ -17,6 +17,7 @@ import {
 import { renderRelayTab } from "./settings-relay.js";
 import { renderVoiceTab } from "./settings-voice.js";
 import { renderCreatorTab } from "./settings-creator.js";
+import { renderVideoEditorTab } from "./settings-video-editor.js";
 
 const SETTINGS_TABS = [
   { id: "general", label: "General", title: "General", subtitle: "How Hutch starts and updates. Nothing here changes what assistants may do." },
@@ -27,6 +28,7 @@ const SETTINGS_TABS = [
   { id: "models", label: "Models", title: "Models", subtitle: "Where assistants may run, and which models new chats start with." },
   { id: "voice", label: "Voice", title: "Voice", subtitle: "How Hutch listens and speaks on this computer. Voice never approves an action." },
   { id: "creator", label: "Creator & Social", title: "Creator & Social", subtitle: "Connect social accounts, check token health, and set publishing safety and encoding defaults." },
+  { id: "video-editor", label: "Video editor", title: "Video editor", subtitle: "Your style profile, the things Studio must never do, and how it renders drafts. Studio never posts without you." },
   { id: "phone", label: "Phone", title: "Phone", subtitle: "Paired phones and how they approve." },
   { id: "brief", label: "Brief and updates", title: "Brief and updates", subtitle: "When the morning brief is prepared and what Activity shows." },
   { id: "data", label: "Data and privacy", title: "Data and privacy", subtitle: "Memory, local files, export and delete." },
@@ -138,6 +140,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
           ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog))}
           ${wrap("voice", renderVoiceTab(extras, prefs, ui))}
           ${wrap("creator", renderCreatorTab(extras, prefs, ui))}
+          ${wrap("video-editor", activeTab === "video-editor" ? renderVideoEditorTab({ ...(extras.videoEditor || {}), prefs: prefs.creator || {}, loadError: Object.values(extras.videoEditor?.errors || {})[0] || "", runningJobs: extras.videoEditor?.runningJobs || 0 }) : "")}
           ${wrap("phone", renderPhoneTab(extras.pairedPhones, ui))}
           ${wrap("brief", renderBriefTab(prefs))}
           ${wrap("data", dataBody)}

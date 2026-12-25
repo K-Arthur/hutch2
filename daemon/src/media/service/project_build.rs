@@ -287,6 +287,9 @@ pub(super) fn asset_entries(
         ),
         ("has_audio".to_string(), Json::from(has_audio)),
     ];
+    if let Some(vfr) = probe.get("vfr").and_then(Json::as_bool) {
+        entries.push(("vfr".to_string(), Json::from(vfr)));
+    }
     if let Some(video) = video {
         if let Some(width) = video.get("width").and_then(Json::as_u64) {
             entries.push(("width".to_string(), Json::from(width)));

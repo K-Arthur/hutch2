@@ -1,7 +1,9 @@
 use crate::json::{self, Json};
 
 use super::deepseek::{self, ToolCallInfo};
+use super::effort;
 use super::metadata::{auth_headers, billing_error, provider_http_error};
+use super::multimodal;
 use super::pricing;
 use super::prompt::{self, PromptAssembly};
 use super::request_body;
@@ -70,29 +72,33 @@ pub fn build_request(
     secret: Option<&str>,
     assembly: &PromptAssembly,
 ) -> Result<super::http::HttpRequest, String> {
+    multimodal::validate_request_blocks(request)?;
     let model_id = pricing::request_model(&model.id, variant);
     let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
     headers.extend(auth_headers(provider, secret));
     let mechanism = prompt::cache_mechanism(provider.kind, model);
-    let base_max_tokens = output_ceiling(request.max_tokens, model.max_output_tokens);
-    let is_deepseek = deepseek::is_deepseek_route(&provider.id, &model.id);
-    let effort = deepseek::direct_effort(&provider.id, provider.kind, &model.id, request);
-    let max_tokens = if is_deepseek {
-        effort.as_deref().map_or(base_max_tokens, |value| {
-            deepseek::output_ceiling(base_max_tokens, model.max_output_tokens, value)
-        })
-    } else {
-        base_max_tokens
-    };
+    let mut max_tokens = output_ceiling(request.max_tokens, model.max_output_tokens);
+    let effective = effort::resolve_effort(provider, model, request)?;
+    if deepseek::is_deepseek_route(&provider.id, &model.id) {
+        max_tokens = effective.as_ref().map_or(max_tokens, |value| {
+            deepseek::output_ceiling(
+                max_tokens,
+                model.max_output_tokens,
+                value.value.headroom_tier(),
+            )
+        });
+    }
+    max_tokens = effort::output_tokens_for(model, max_tokens, effective.as_ref())?;
     let body = request_body::body(
-        provider.kind,
         &model_id,
+        provider,
+        model,
         request,
         routing,
         assembly,
         mechanism,
         max_tokens,
-        effort.as_deref(),
+        effective.as_ref(),
     );
     let path = match provider.kind {
         ProviderKind::Anthropic => "messages",

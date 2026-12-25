@@ -69,6 +69,12 @@ fn handle(state: Arc<ChannelState>, mut stream: std::net::TcpStream) {
         );
         return;
     }
+    if request.path == super::agent_bridge::PATH {
+        if let Err(error) = super::agent_bridge::serve(&state, &request, &mut stream) {
+            eprintln!("hutch channel: cannot write the bridge response: {error}");
+        }
+        return;
+    }
     if !authorized(&state, &request) {
         respond(
             &mut stream,

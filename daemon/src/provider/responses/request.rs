@@ -1,5 +1,7 @@
 use crate::json::Json;
 use crate::provider::capability::ResponsesApi;
+use crate::provider::multimodal;
+use crate::provider::registry::ParallelToolCalls;
 
 use super::chain::{ChainChoice, ChainStore};
 
@@ -22,6 +24,33 @@ pub fn build(
     max_tokens: u32,
     effort: Option<&str>,
 ) -> Result<Prepared, String> {
+    build_with_parallel(
+        body,
+        model,
+        chain,
+        run_id,
+        api,
+        allow_store,
+        stream,
+        max_tokens,
+        effort,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_with_parallel(
+    body: &Json,
+    model: &str,
+    chain: &ChainStore,
+    run_id: &str,
+    api: &ResponsesApi,
+    allow_store: bool,
+    stream: bool,
+    max_tokens: u32,
+    effort: Option<&str>,
+    parallel: Option<ParallelToolCalls>,
+) -> Result<Prepared, String> {
     let messages = body
         .get("messages")
         .and_then(Json::as_array)
@@ -29,7 +58,7 @@ pub fn build(
         .to_vec();
     let instructions = instructions(&messages);
     let choice = chain.choose(run_id, model, &messages, api, allow_store);
-    let (previous_response_id, input_items) = input_for(&messages, &choice);
+    let (previous_response_id, input_items) = input_for(&messages, &choice)?;
     let mut entries = vec![
         ("model".to_string(), Json::string(model)),
         ("input".to_string(), Json::Array(input_items)),
@@ -43,17 +72,10 @@ pub fn build(
     if let Some(previous) = &previous_response_id {
         entries.push(("previous_response_id".to_string(), Json::string(previous)));
     }
-    if let Some(tools) = tools(body) {
-        entries.push(("tools".to_string(), tools));
-    }
+    let mapped_tools = tools(body);
+    append_tools_controls(&mut entries, &mapped_tools, parallel, effort);
     if let Some(choice) = tool_choice(body) {
         entries.push(("tool_choice".to_string(), choice));
-    }
-    if let Some(effort) = effort {
-        entries.push((
-            "reasoning".to_string(),
-            Json::object(vec![("effort", Json::string(effort))]),
-        ));
     }
     Ok(Prepared {
         body: Json::Object(entries),
@@ -63,58 +85,69 @@ pub fn build(
     })
 }
 
-fn input_for(messages: &[Json], choice: &ChainChoice) -> (Option<String>, Vec<Json>) {
-    if let (Some(previous), Some(prefix_len)) = (&choice.previous_response_id, choice.prefix_len) {
-        let new_items = items(messages, Some(prefix_len), true);
-        if !new_items.is_empty() {
-            return (Some(previous.clone()), new_items);
+fn append_tools_controls(
+    entries: &mut Vec<(String, Json)>,
+    tools: &Option<Json>,
+    parallel: Option<ParallelToolCalls>,
+    effort: Option<&str>,
+) {
+    if let Some(tools) = tools {
+        if let Some(mode) = parallel {
+            match mode {
+                ParallelToolCalls::Supported => {
+                    entries.push(("parallel_tool_calls".to_string(), Json::from(true)))
+                }
+                ParallelToolCalls::Serialized => {
+                    entries.push(("parallel_tool_calls".to_string(), Json::from(false)))
+                }
+                ParallelToolCalls::Unknown => {}
+            }
         }
+        entries.push(("tools".to_string(), tools.clone()));
     }
-    let items = items(messages, None, false);
-    (None, items)
+    if let Some(effort) = effort
+        && effort != "none"
+    {
+        entries.push((
+            "reasoning".to_string(),
+            Json::object(vec![("effort", Json::string(effort))]),
+        ));
+    }
 }
 
-fn items(messages: &[Json], skip: Option<usize>, chained: bool) -> Vec<Json> {
+fn input_for(
+    messages: &[Json],
+    choice: &ChainChoice,
+) -> Result<(Option<String>, Vec<Json>), String> {
+    if let (Some(previous), Some(prefix_len)) = (&choice.previous_response_id, choice.prefix_len) {
+        let new_items = items(messages, Some(prefix_len), true)?;
+        if !new_items.is_empty() {
+            return Ok((Some(previous.clone()), new_items));
+        }
+    }
+    Ok((None, items(messages, None, false)?))
+}
+
+fn items(messages: &[Json], skip: Option<usize>, chained: bool) -> Result<Vec<Json>, String> {
     let mut out = Vec::new();
     for message in messages.iter().skip(skip.unwrap_or(0)) {
         match message.get("role").and_then(Json::as_str) {
             Some("system") | Some("developer") => {}
             Some("assistant") if chained => {}
             Some("assistant") => assistant_items(message, &mut out),
-            Some("tool") => out.push(function_call_output(message)),
-            Some("user") | None => {
-                let text = message_text(message);
-                if !text.is_empty() {
+            Some("tool") => out.push(function_call_output(message)?),
+            Some("user") | None | Some(_) => {
+                let content = multimodal::responses_content_items(message)?;
+                if !content.is_empty() {
                     out.push(Json::object(vec![
                         ("role", Json::string("user")),
-                        (
-                            "content",
-                            Json::Array(vec![Json::object(vec![
-                                ("type", Json::string("input_text")),
-                                ("text", Json::string(text)),
-                            ])]),
-                        ),
-                    ]));
-                }
-            }
-            Some(_) => {
-                let text = message_text(message);
-                if !text.is_empty() {
-                    out.push(Json::object(vec![
-                        ("role", Json::string("user")),
-                        (
-                            "content",
-                            Json::Array(vec![Json::object(vec![
-                                ("type", Json::string("input_text")),
-                                ("text", Json::string(text)),
-                            ])]),
-                        ),
+                        ("content", Json::Array(content)),
                     ]));
                 }
             }
         }
     }
-    out
+    Ok(out)
 }
 
 fn assistant_items(message: &Json, out: &mut Vec<Json>) {
@@ -159,18 +192,33 @@ fn assistant_items(message: &Json, out: &mut Vec<Json>) {
     }
 }
 
-fn function_call_output(message: &Json) -> Json {
+fn function_call_output(message: &Json) -> Result<Json, String> {
     let call_id = message
         .get("tool_call_id")
         .and_then(Json::as_str)
         .unwrap_or("call")
         .to_string();
-    let output = message_text(message);
-    Json::object(vec![
+    let has_images = message
+        .get("content")
+        .and_then(Json::as_array)
+        .is_some_and(|items| {
+            items.iter().any(|item| {
+                matches!(
+                    item.get("type").and_then(Json::as_str),
+                    Some("image_url" | "input_image" | "image")
+                )
+            })
+        });
+    let output = if has_images {
+        Json::Array(multimodal::responses_content_items(message)?)
+    } else {
+        Json::string(message_text(message))
+    };
+    Ok(Json::object(vec![
         ("type", Json::string("function_call_output")),
         ("call_id", Json::string(call_id)),
-        ("output", Json::string(output)),
-    ])
+        ("output", output),
+    ]))
 }
 
 fn instructions(messages: &[Json]) -> String {

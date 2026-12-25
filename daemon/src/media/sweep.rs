@@ -17,22 +17,9 @@ const JOB_PREFIX: &str = "job-";
 /// A scratch dir with no readable journal is only reclaimed once this old.
 const UNJOURNALED_AFTER: Duration = Duration::from_secs(60 * 60);
 
-fn scratch_root(app_data: &Path) -> PathBuf {
-    app_data.join("media").join("tmp")
-}
-
-/// Record that this daemon owns `temp_dir` and may write `temp_output`.
-pub fn claim(temp_dir: &Path, temp_output: &Path) -> io::Result<()> {
-    fs::create_dir_all(temp_dir)?;
-    fs::write(
-        temp_dir.join(OWNER_FILE),
-        format!("{}\n{}\n", std::process::id(), temp_output.display()),
-    )
-}
-
 /// Remove scratch left by dead daemons. Returns how many job dirs were removed.
-pub fn sweep(app_data: &Path) -> usize {
-    let Ok(entries) = fs::read_dir(scratch_root(app_data)) else {
+pub fn sweep(scratch_root: &Path) -> usize {
+    let Ok(entries) = fs::read_dir(scratch_root) else {
         return 0;
     };
     let mut removed = 0;
@@ -49,6 +36,15 @@ pub fn sweep(app_data: &Path) -> usize {
         }
     }
     removed
+}
+
+/// Record that this daemon owns `temp_dir` and may write `temp_output`.
+pub fn claim(temp_dir: &Path, temp_output: &Path) -> io::Result<()> {
+    fs::create_dir_all(temp_dir)?;
+    fs::write(
+        temp_dir.join(OWNER_FILE),
+        format!("{}\n{}\n", std::process::id(), temp_output.display()),
+    )
 }
 
 fn is_stale(dir: &Path) -> bool {
@@ -125,12 +121,16 @@ mod tests {
             let root =
                 std::env::temp_dir().join(format!("hutch-sweep-{}-{id}", std::process::id()));
             fs::create_dir_all(root.join("workspace")).unwrap();
-            fs::create_dir_all(scratch_root(&root)).unwrap();
+            fs::create_dir_all(root.join("scratch")).unwrap();
             Self(root)
         }
 
+        fn root(&self) -> PathBuf {
+            self.0.join("scratch")
+        }
+
         fn job(&self, id: &str, owner_pid: Option<u32>, output: &str) -> (PathBuf, PathBuf) {
-            let dir = scratch_root(&self.0).join(id);
+            let dir = self.root().join(id);
             fs::create_dir_all(&dir).unwrap();
             fs::write(dir.join("partial.tmp"), b"x").unwrap();
             let output = self.0.join("workspace").join(output);
@@ -156,7 +156,7 @@ mod tests {
     fn removes_scratch_and_temp_output_of_a_dead_daemon() {
         let scratch = Scratch::new();
         let (dir, output) = scratch.job("job-1-1", Some(DEAD_PID), ".job-1-1.tmp.mp4");
-        assert_eq!(sweep(&scratch.0), 1);
+        assert_eq!(sweep(&scratch.root()), 1);
         assert!(!dir.exists(), "scratch dir must be removed");
         assert!(!output.exists(), "journaled temp output must be removed");
     }
@@ -166,7 +166,7 @@ mod tests {
         let scratch = Scratch::new();
         let (mine, my_output) =
             scratch.job("job-2-1", Some(std::process::id()), ".job-2-1.tmp.mp4");
-        assert_eq!(sweep(&scratch.0), 0);
+        assert_eq!(sweep(&scratch.root()), 0);
         assert!(mine.exists() && my_output.exists());
     }
 
@@ -174,7 +174,7 @@ mod tests {
     fn refuses_to_delete_a_journaled_path_that_is_not_the_jobs_temp_output() {
         let scratch = Scratch::new();
         let (dir, precious) = scratch.job("job-3-1", Some(DEAD_PID), "final-cut.mp4");
-        assert_eq!(sweep(&scratch.0), 1);
+        assert_eq!(sweep(&scratch.root()), 1);
         assert!(!dir.exists());
         assert!(precious.exists(), "a user file must never be swept");
     }
@@ -182,17 +182,17 @@ mod tests {
     #[test]
     fn leaves_unrecognised_entries_and_recent_unjournaled_dirs_alone() {
         let scratch = Scratch::new();
-        let stranger = scratch_root(&scratch.0).join("not-a-job");
+        let stranger = scratch.root().join("not-a-job");
         fs::create_dir_all(&stranger).unwrap();
         let (recent, _) = scratch.job("job-4-1", None, ".job-4-1.tmp.mp4");
-        assert_eq!(sweep(&scratch.0), 0);
+        assert_eq!(sweep(&scratch.root()), 0);
         assert!(stranger.exists() && recent.exists());
     }
 
     #[test]
     fn claim_writes_a_journal_the_sweep_understands() {
         let scratch = Scratch::new();
-        let dir = scratch_root(&scratch.0).join("job-5-1");
+        let dir = scratch.root().join("job-5-1");
         let output = scratch.0.join("workspace").join(".job-5-1.tmp.mp4");
         claim(&dir, &output).unwrap();
         let (pid, journaled) = read_journal(&dir).expect("journal");
@@ -202,6 +202,6 @@ mod tests {
 
     #[test]
     fn missing_scratch_root_is_not_an_error() {
-        assert_eq!(sweep(Path::new("/nonexistent/hutch-app-data")), 0);
+        assert_eq!(sweep(Path::new("/nonexistent/hutch-scratch")), 0);
     }
 }

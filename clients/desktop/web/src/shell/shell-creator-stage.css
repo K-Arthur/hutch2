@@ -1,0 +1,276 @@
+/* Safe-zone stage, report, export presets and thumbnail card — Figma Desktop / 27c. */
+
+.creator-zone-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+
+.creator-zone-seg {
+  flex: none;
+  width: 340px;
+}
+
+.creator-zone-note {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.creator-stage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 242px;
+  gap: var(--space-12);
+  align-items: stretch;
+}
+
+/* The stage is 300 px tall; --k maps a 1920 px frame onto it. */
+.creator-stage {
+  --k: 0.15625px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  background: var(--color-surface-sunken);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  overflow: hidden;
+}
+
+.creator-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: var(--color-surface-sunken);
+}
+
+.creator-window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  aspect-ratio: 9 / 16;
+  transform: translateX(-50%);
+  overflow: hidden;
+  pointer-events: none;
+  outline: 1px solid var(--color-line-strong);
+  box-shadow: 0 0 0 100vmax var(--color-overlay);
+}
+
+.creator-stage[data-zone="none"] .creator-window {
+  box-shadow: none;
+  outline-style: dashed;
+}
+
+.sz-strip {
+  position: absolute;
+  background: var(--color-warning-wash);
+  box-shadow: inset 0 0 0 1px var(--color-warning-line);
+}
+
+.sz-top { top: 0; left: 0; right: 0; }
+.sz-bottom { bottom: 0; left: 0; right: 0; }
+.sz-left { left: 0; }
+.sz-right { right: 0; }
+
+.sz-safe {
+  position: absolute;
+  border: 1px dashed var(--color-primary);
+  border-radius: var(--radius-4);
+}
+
+.sz-chrome {
+  position: absolute;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.sz-chrome i {
+  display: block;
+  background: var(--color-text-tertiary);
+  opacity: 0.55;
+}
+
+.sz-chrome-top { top: 8px; left: 12%; right: 12%; }
+.sz-chrome-top i { flex: 1; height: 8px; border-radius: var(--radius-full, 999px); }
+
+.sz-chrome-rail {
+  right: 6px;
+  bottom: 38%;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sz-chrome-rail i { width: 12px; height: 12px; border-radius: 50%; }
+
+.sz-chrome-info {
+  left: 8%;
+  right: 22%;
+  bottom: 10px;
+  flex-direction: column;
+}
+
+.sz-chrome-info i { height: 5px; border-radius: var(--radius-4); }
+.sz-chrome-info i:last-child { width: 60%; }
+
+.creator-caption-preview {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--cap-margin, 24) * var(--k));
+  max-width: 100%;
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans, inherit);
+  font-size: calc(var(--cap-font, 72) * var(--k));
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 0 2px var(--color-surface-sunken), 0 0 2px var(--color-surface-sunken);
+}
+
+.creator-caption-preview[data-collides="true"] {
+  outline: 1px solid var(--color-error);
+  outline-offset: 1px;
+}
+
+.creator-stage-tag {
+  position: absolute;
+  top: var(--space-8);
+  right: var(--space-10);
+  color: var(--color-text-secondary);
+  font: var(--font-mono-meta);
+}
+
+.creator-report {
+  display: grid;
+  align-content: start;
+  gap: var(--space-10);
+  padding: var(--space-12);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-panel);
+}
+
+.sz-margins {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-8) var(--space-12);
+}
+
+.sz-margin {
+  display: grid;
+  gap: 2px;
+}
+
+.sz-margin span {
+  color: var(--color-text-tertiary);
+  font: var(--font-mono-overline);
+}
+
+.sz-margin strong {
+  color: var(--color-text-primary);
+  font: var(--font-mono-meta);
+}
+
+.creator-verdict {
+  display: flex;
+  gap: var(--space-8);
+  padding-top: var(--space-10);
+  border-top: var(--border-width) solid var(--color-line);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+}
+
+.creator-verdict p { margin: 0; }
+.creator-verdict[data-tone="error"] > span { color: var(--color-error); }
+.creator-verdict[data-tone="success"] > span { color: var(--color-success); }
+
+.creator-keep-safe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-10);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised);
+}
+
+.creator-keep-safe div { display: grid; gap: 2px; }
+.creator-keep-safe strong { color: var(--color-text-primary); font: var(--font-meta-strong); }
+.creator-keep-safe span { color: var(--color-text-tertiary); font: var(--font-meta); }
+
+.creator-report-note,
+.creator-report-empty {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.creator-actions-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+
+.creator-export-row { gap: var(--space-12); }
+
+.creator-preset-seg {
+  flex: none;
+  width: 300px;
+}
+
+.creator-preset-info {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-tertiary);
+  font: var(--font-mono-meta);
+}
+
+.creator-thumb-body {
+  display: flex;
+  gap: var(--space-10);
+  align-items: center;
+}
+
+.creator-thumb-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 40px;
+  border-radius: var(--radius-6);
+  background: var(--color-surface-sunken);
+  border: var(--border-width) solid var(--color-line);
+  color: var(--color-text-tertiary);
+}
+
+.creator-thumb-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.creator-thumb-actions {
+  display: flex;
+  gap: var(--space-8);
+}
+
+@media (max-width: 980px) {
+  .creator-stage-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.creator-seek {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--color-primary);
+}

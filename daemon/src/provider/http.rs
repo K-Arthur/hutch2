@@ -28,6 +28,8 @@ pub struct BinaryHttpRequest {
     pub body: Vec<u8>,
 }
 
+pub type RawHttpResponse = (u16, Vec<(String, String)>, Vec<u8>);
+
 pub trait HttpTransport: Send + Sync {
     fn send(&self, request: &HttpRequest) -> Result<HttpResponse, String>;
 
@@ -55,6 +57,24 @@ pub trait HttpTransport: Send + Sync {
             headers: request.headers.clone(),
             body: Some(body.to_string()),
         })
+    }
+
+    /// Send a binary body and return response headers too (resumable upload
+    /// session URLs live in `Location`). Default keeps headerless transports
+    /// working with an empty header list.
+    fn send_bytes_with_headers(
+        &self,
+        request: &BinaryHttpRequest,
+    ) -> Result<(HttpResponse, Vec<(String, String)>), String> {
+        self.send_bytes(request)
+            .map(|response| (response, Vec::new()))
+    }
+
+    /// Send a request and return status, headers and exact raw response bytes
+    /// (no UTF-8 lossy decoding), used for binary video downloads.
+    fn fetch_bytes(&self, request: &BinaryHttpRequest) -> Result<RawHttpResponse, String> {
+        let (response, headers) = self.send_bytes_with_headers(request)?;
+        Ok((response.status, headers, response.body.into_bytes()))
     }
 }
 
@@ -86,6 +106,17 @@ impl HttpTransport for SystemHttp {
 
     fn send_bytes(&self, request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
         super::http_binary::send(request)
+    }
+
+    fn send_bytes_with_headers(
+        &self,
+        request: &BinaryHttpRequest,
+    ) -> Result<(HttpResponse, Vec<(String, String)>), String> {
+        super::http_headers::send(request)
+    }
+
+    fn fetch_bytes(&self, request: &BinaryHttpRequest) -> Result<RawHttpResponse, String> {
+        super::http_headers::send_raw(request)
     }
 }
 

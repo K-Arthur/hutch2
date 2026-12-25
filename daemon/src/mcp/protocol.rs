@@ -34,6 +34,7 @@ impl McpTool {
 
 pub struct McpCallResult {
     pub text: String,
+    pub blocks: Vec<crate::provider::multimodal::ContentBlock>,
     pub is_error: bool,
     pub provider_cost_usd: Option<f64>,
 }
@@ -174,19 +175,19 @@ impl McpClient {
             .and_then(Json::as_bool)
             .unwrap_or(false);
         let mut parts = Vec::new();
+        let mut blocks = Vec::new();
         if let Some(content) = result.get("content").and_then(Json::as_array) {
             for item in content {
-                if item.get("type").and_then(Json::as_str) == Some("text")
-                    && let Some(text) = item.get("text").and_then(Json::as_str)
-                {
-                    parts.push(text.to_string());
-                }
+                parse_content_item(item, &mut parts, &mut blocks)?;
             }
         }
         if parts.is_empty()
+            && blocks.is_empty()
             && let Some(structured) = result.get("structuredContent")
         {
-            parts.push(structured.to_string());
+            let text = structured.to_string();
+            parts.push(text.clone());
+            blocks.push(crate::provider::multimodal::ContentBlock::text(text));
         }
         let provider_cost_usd = result
             .get("structuredContent")
@@ -200,6 +201,7 @@ impl McpClient {
             });
         Ok(McpCallResult {
             text: parts.join("\n"),
+            blocks,
             is_error,
             provider_cost_usd,
         })
@@ -301,4 +303,83 @@ impl Drop for McpClient {
     fn drop(&mut self) {
         self.close();
     }
+}
+
+fn parse_content_item(
+    item: &Json,
+    parts: &mut Vec<String>,
+    blocks: &mut Vec<crate::provider::multimodal::ContentBlock>,
+) -> Result<(), String> {
+    match item.get("type").and_then(Json::as_str).unwrap_or("") {
+        "text" => {
+            if let Some(text) = item.get("text").and_then(Json::as_str) {
+                parts.push(text.to_string());
+                blocks.push(crate::provider::multimodal::ContentBlock::text(text));
+            }
+        }
+        "image" => parse_image_content(item, parts, blocks)?,
+        "resource" => parse_resource_content(item, parts, blocks)?,
+        other => {
+            let notice = format!("[unsupported MCP content type: {other}]");
+            parts.push(notice.clone());
+            blocks.push(crate::provider::multimodal::ContentBlock::text(notice));
+        }
+    }
+    Ok(())
+}
+
+fn parse_image_content(
+    item: &Json,
+    parts: &mut Vec<String>,
+    blocks: &mut Vec<crate::provider::multimodal::ContentBlock>,
+) -> Result<(), String> {
+    use crate::provider::image::ImageBlock;
+    use crate::provider::multimodal::ContentBlock;
+    let mime = item
+        .get("mimeType")
+        .or_else(|| item.get("mime"))
+        .and_then(Json::as_str)
+        .ok_or_else(|| "image_unsupported: MCP image has no mimeType".to_string())?;
+    let data = item
+        .get("data")
+        .and_then(Json::as_str)
+        .ok_or_else(|| "image_invalid: MCP image has no data".to_string())?;
+    let alt = item.get("alt").and_then(Json::as_str);
+    let image = ImageBlock::from_base64(mime, data, alt)?;
+    parts.push(image.marker());
+    blocks.push(ContentBlock::Image(image));
+    Ok(())
+}
+
+fn parse_resource_content(
+    item: &Json,
+    parts: &mut Vec<String>,
+    blocks: &mut Vec<crate::provider::multimodal::ContentBlock>,
+) -> Result<(), String> {
+    use crate::provider::image::ImageBlock;
+    use crate::provider::multimodal::ContentBlock;
+    let resource = item
+        .get("resource")
+        .ok_or_else(|| "image_invalid: MCP resource has no object".to_string())?;
+    let mime = resource
+        .get("mimeType")
+        .and_then(Json::as_str)
+        .unwrap_or("");
+    if mime.starts_with("image/")
+        && let Some(blob) = resource.get("blob").and_then(Json::as_str)
+    {
+        let image = ImageBlock::from_base64(mime, blob, None)?;
+        parts.push(image.marker());
+        blocks.push(ContentBlock::Image(image));
+        return Ok(());
+    }
+    if let Some(text) = resource.get("text").and_then(Json::as_str) {
+        parts.push(text.to_string());
+        blocks.push(ContentBlock::text(text));
+        return Ok(());
+    }
+    let notice = format!("[unsupported MCP resource content type: {mime}]");
+    parts.push(notice.clone());
+    blocks.push(ContentBlock::text(notice));
+    Ok(())
 }

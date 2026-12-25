@@ -166,13 +166,15 @@ pub enum WorkerCommand {
     CreatorApproveItem {
         plan_id: String,
         item_id: String,
-        approved: bool,
+        state: String,
+        slot: String,
     },
-    CreatorDraftItem {
+    CreatorCancelItem {
         plan_id: String,
         item_id: String,
+        state: String,
     },
-    CreatorCancelDraft {
+    CreatorPreflightItem {
         plan_id: String,
         item_id: String,
     },
@@ -184,6 +186,39 @@ pub enum WorkerCommand {
         template: String,
         campaign: String,
         start: String,
+    },
+    CreatorPlanRefresh,
+    CreatorPlanDecide {
+        plan_id: String,
+        project_id: String,
+        kind: crate::work::creator_flow::PlanDecision,
+    },
+    CreatorPlanRevise {
+        plan_id: String,
+        base_plan_hash: String,
+        change: Value,
+    },
+    CreatorDeliveryCheck {
+        path: String,
+        job_id: String,
+    },
+    CreatorQcResolve {
+        qc_id: String,
+        finding_id: String,
+        resolution: String,
+        synthetic: Option<bool>,
+    },
+    CreatorNleExport {
+        project_id: String,
+        plan_id: String,
+        qc_id: String,
+        formats: Vec<String>,
+    },
+    CreatorQueueDrafts {
+        path: String,
+    },
+    CreatorHardNo {
+        edit: crate::work::creator_flow::HardNoEdit,
     },
     Stop,
 }
@@ -271,4 +306,6 @@ pub enum AppEvent {
         data: Value,
     },
     CreatorAction(Result<String, Problem>),
+    CreatorPlanSnapshot(Result<crate::work::creator_flow::PlanSnapshot, Problem>),
+    CreatorPlanOutcome(Result<crate::work::creator_flow::PlanOutcome, Problem>),
 }

@@ -76,6 +76,14 @@ impl MediaService {
         as_object(op_value, "op")?;
         let mut op = op_value.clone();
         let _guard = crate::media::lock(&self.project_lock);
+        let workspace = self.workspace_root()?;
+        let profile = crate::media::style::load_effective_profile(&self.app_data, &workspace, None);
+        if profile.as_ref().is_some_and(|p| {
+            p.get("confirmed_at")
+                .is_some_and(|v| !matches!(v, Json::Null))
+        }) {
+            crate::media::style::hard_no::audit_timeline_op(profile.as_ref(), &op)?;
+        }
         if op.get("type").and_then(Json::as_str) == Some("remove_silence")
             && op.get("silences").is_none()
         {

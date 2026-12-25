@@ -132,6 +132,7 @@ fn read_call(run_id: &str, call_id: &str) -> ProposedCall {
 fn completed(output: String) -> Result<ToolExecution, String> {
     Ok(ToolExecution {
         output,
+        content: Vec::new(),
         status: "completed",
         command: None,
         target: Some("notes.txt".to_string()),

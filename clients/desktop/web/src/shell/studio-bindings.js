@@ -1,6 +1,11 @@
 import { escapeHtml } from "./util.js";
 import { parseHash } from "./router.js";
 import { releaseVideoElement } from "./creator-video-controller.js";
+import { closeSettingsDrawer, openSettingsDrawer } from "./studio-settings-drawer.js";
+import { approveAndSchedule, dryRunMessage, sendToTikTokDrafts } from "./studio-item-actions.js";
+import { itemLabel, setStudioNotice as setNotice } from "./studio-notice.js";
+
+const NEEDS_CLEAR_PREFLIGHT = new Set(["approve-schedule", "send-tiktok-drafts"]);
 
 const PLATFORMS = [
   "youtube_short",
@@ -11,19 +16,13 @@ const PLATFORMS = [
   "bluesky_post",
   "youtube_long",
   "instagram_carousel",
+  "instagram_image",
   "tiktok_carousel",
 ];
 
 function studioUi(ctx) {
   ctx.state.studioUi ||= {};
   return ctx.state.studioUi;
-}
-
-function setNotice(main, text, tone = "") {
-  const notice = main.querySelector("[data-studio-notice]");
-  if (!notice) return;
-  notice.textContent = text;
-  notice.dataset.tone = tone;
 }
 
 function isoAfter(seconds) {
@@ -148,56 +147,55 @@ function openWorkflow(main, ctx) {
   });
 }
 
+function findItem(ctx, planId, itemId) {
+  const plan = (ctx.data?.studio?.plans || []).find((p) => p.plan_id === planId);
+  return plan?.items?.find((i) => i.item_id === itemId);
+}
+
+function blockedMessage(view) {
+  const blocked = view.querySelector("[data-preflight-blocked='true']");
+  if (!blocked) return "";
+  const fails = view.querySelectorAll(".pf-row[data-status='fail']").length;
+  return `Approve is blocked: ${fails || "a"} pre-flight check${fails === 1 ? "" : "s"} failing. Fix the post or its platform settings first.`;
+}
+
 async function runItemAction(main, view, ctx, action, node) {
   const planId = node.dataset.planId || studioUi(ctx).planId;
   const itemId = node.dataset.itemId || studioUi(ctx).selectedItemId;
   if (!planId || !itemId) return;
   const slot = pickedSlotIso(view);
+  const done = async (text) => {
+    await ctx.refreshRoute();
+    setNotice(main, text);
+  };
   try {
-    if (action === "approve-schedule") {
-      const plan = (ctx.data?.studio?.plans || []).find((p) => p.plan_id === planId);
-      const item = plan?.items?.find((i) => i.item_id === itemId);
-      let state = item?.state || "draft";
-      if (state === "idea") {
-        await ctx.api.studioItemAction(planId, itemId, "draft", {});
-        state = "draft";
-      }
-      if (state === "draft") {
-        await ctx.api.studioItemAction(planId, itemId, "submit", {});
-        state = "review";
-      }
-      if (state === "review") {
-        await ctx.api.studioItemAction(planId, itemId, "schedule", { scheduled_for: slot, timezone: "UTC" });
-        state = "scheduled";
-      } else if (state === "missed" || state === "failed") {
-        await ctx.api.studioItemAction(planId, itemId, "reschedule", { scheduled_for: slot, timezone: "UTC" });
-        state = "scheduled";
-      }
-      if (state === "scheduled") {
-        await ctx.api.studioItemAction(planId, itemId, "approve", { approved: true, decided_by: "desktop" });
-      }
-      await ctx.refreshRoute();
-      setNotice(main, `Approved & scheduled ${itemId} for ${slot}.`);
+    const item = findItem(ctx, planId, itemId) || { item_id: itemId };
+    const label = itemLabel(item);
+    const blocked = NEEDS_CLEAR_PREFLIGHT.has(action) ? blockedMessage(view) : "";
+    if (blocked) {
+      setNotice(main, blocked, "error");
+    } else if (action === "approve-schedule") {
+      await approveAndSchedule(ctx.api, planId, item, slot);
+      await done(`Approved & scheduled “${label}” for ${slot}.`);
+    } else if (action === "send-tiktok-drafts") {
+      await sendToTikTokDrafts(ctx.api, planId, item, slot);
+      await done(`Sent “${label}” to your TikTok drafts. Finish posting in the TikTok app.`);
     } else if (action === "dry-run-item") {
       const res = await ctx.api.studioItemAction(planId, itemId, "validate", {});
-      setNotice(main, `Dry run checked ${itemId}: ${res?.valid ? "passed all checks" : (res?.issues || ["validation issues"]).join("; ")}.`);
+      setNotice(main, dryRunMessage(`“${label}”`, res));
     } else if (action === "reschedule-item") {
       await ctx.api.studioItemAction(planId, itemId, "reschedule", { scheduled_for: slot, timezone: "UTC" });
-      await ctx.refreshRoute();
-      setNotice(main, `Rescheduled ${itemId} to ${slot}. Approval reset.`);
+      await done(`Rescheduled “${label}” to ${slot}. Approval reset.`);
     } else if (action === "cancel-draft") {
       await ctx.api.studioItemDelete(planId, itemId);
       studioUi(ctx).selectedItemId = null;
-      await ctx.refreshRoute();
-      setNotice(main, `Cancelled draft ${itemId}.`);
+      await done(`Cancelled draft “${label}”.`);
     } else if (action === "deny-item") {
       await ctx.api.studioItemAction(planId, itemId, "approve", { approved: false, decided_by: "desktop" });
-      await ctx.refreshRoute();
-      setNotice(main, `Cancelled schedule slot for ${itemId}.`);
+      await done(`Released the schedule slot for “${label}”.`);
     } else if (action === "publish-item") {
       await ctx.api.studioItemAction(planId, itemId, "publish", {});
-      await ctx.refreshRoute();
-      setNotice(main, `Publish dispatched for ${itemId}.`);
+      await done(`Publish dispatched for “${label}”.`);
     } else if (action === "export-item") {
       const res = await ctx.api.studioItemAction(planId, itemId, "export", {});
       setNotice(main, `Export Bundle written to ${res?.bundle_dir || "exports folder"}.`);
@@ -217,7 +215,11 @@ export function bindStudio(main, ctx) {
   };
   let disposed = false;
   const onHashChange = () => {
-    if (parseHash().name !== "studio") cleanup();
+    if (parseHash().name !== "studio") {
+      // A route refresh re-binds the view and must keep the drawer; leaving studio closes it.
+      closeSettingsDrawer();
+      cleanup();
+    }
   };
   const cleanup = () => {
     if (disposed) return;
@@ -238,13 +240,6 @@ export function bindStudio(main, ctx) {
       studioUi(ctx).planId = planSel.value;
       studioUi(ctx).selectedItemId = null;
       await ctx.refreshRoute();
-      return;
-    }
-    const platSel = event.target?.closest?.("[data-studio-platform-filter]");
-    if (platSel) {
-      releaseMedia();
-      studioUi(ctx).platformFilter = platSel.value;
-      await ctx.refreshRoute();
     }
   });
 
@@ -260,6 +255,13 @@ export function bindStudio(main, ctx) {
     if (stateBtn) {
       releaseMedia();
       studioUi(ctx).stateFilter = stateBtn.dataset.studioStateFilter;
+      await ctx.refreshRoute();
+      return;
+    }
+    const platformChip = path.find((n) => n?.dataset?.studioPlatformChip !== undefined);
+    if (platformChip) {
+      releaseMedia();
+      studioUi(ctx).platformFilter = platformChip.dataset.studioPlatformChip;
       await ctx.refreshRoute();
       return;
     }
@@ -283,6 +285,11 @@ export function bindStudio(main, ctx) {
     const action = actionNode.dataset.studioAction;
     if (action === "new-post") openNewPost(main, ctx);
     else if (action === "workflow-run") openWorkflow(main, ctx);
+    else if (action === "open-settings") {
+      const planId = actionNode.dataset.planId || studioUi(ctx).planId;
+      const itemId = actionNode.dataset.itemId || studioUi(ctx).selectedItemId;
+      openSettingsDrawer(ctx, planId, itemId, { notice: (text, tone) => setNotice(main, text, tone) });
+    }
     else if (action === "load-preview") {
       releaseMedia();
       const target = actionNode.dataset.mediaPath;

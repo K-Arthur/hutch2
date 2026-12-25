@@ -20,7 +20,23 @@ What is built and merged today:
   management for long runs, **Persistent mode** on hosted OpenAI API-key
   Responses API models (multi-turn verification loop with step, spend and
   deadline guardrails and cancellation), secret-scrubbed session export, and
-  a lazy daemon-supervised local **Voice Mode** host (`hutch-voice`).
+  a lazy daemon-supervised local **Voice Mode** host (`hutch-voice`), a
+  local-first **Video Studio** editing engine (`hutch-media` with pinned
+  FFmpeg n9.1, lossless trims, silence cuts, captions, VFR→CFR normalization,
+  9:16 reframing and hardware/CPU fallback), and a **Creator Studio** content
+  planner and social scheduler (plans, multi-platform variants, constraint
+  checks, approval gate, idempotent dispatch, built-in creator workflows and
+  DryRun / Export Bundle adapters). The provider router now exposes an
+  explicit model capability registry (vision, tool image results, parallel
+  tool calls, Responses/Persistent, reasoning-effort schema, context window,
+  prompt caching and optional off-peak windows) with canonical
+  **DeepSeek-V4.1-Flash** aliases (`deepseek-flash`,
+  `deepseek-v4.1-flash-1214` on direct DeepSeek and OpenRouter), normalized
+  reasoning effort (`fast|balanced|deep|max` or `1..=100` slider → DeepSeek
+  integer, OpenAI discrete tiers, Anthropic thinking budgets), multimodal
+  tool/MCP image passthrough with size/MIME/EXIF guardrails, per-role model
+  overrides (`default_agent`, `vision_qc`, `voice_fast`,
+  `background_routine`), and an optional `prefer_off_peak` scheduling hint.
 - A desktop client (Tauri) and a terminal client with the same surfaces:
   Feed, Activity, Assistants, Routines and Files. Supported Responses API
   models carry a Persistent mode toggle, and completed sessions export as
@@ -89,6 +105,13 @@ Hutch today.
   offline reproducible builds).
 - A pinned ZeroClaw 0.9.0 binary (commit `6c78ba5…`, 49,444,960 bytes, SHA-256
   `665ea13…`) for agent runs. `hutch-daemon install` verifies its size and hash.
+- For Video Studio / Creator Studio media: FFmpeg `n9.1` and FFprobe on
+  `PATH` (or set `HUTCH_FFMPEG_BIN` / `HUTCH_FFPROBE_BIN`; the pinned build
+  hashes live in `media/upstream.lock.json`, and `HUTCH_MEDIA_RELAXED_PIN=1`
+  allows another local FFmpeg for development). Build `hutch-media`; optional
+  hardware encoding uses NVENC/QSV/VAAPI/VideoToolbox with verified CPU
+  fallback. Optional captions transcription needs `whisper.cpp` (`whisper-cli`)
+  plus a model file configured in `<app-data>/media/config.json`.
 - A display for the desktop GUI (Tauri webview). The TUI needs a UTF-8 terminal
   of at least 80x24 cells.
 
@@ -97,11 +120,11 @@ Hutch today.
 Build the binaries and install the pinned engine into app-data once:
 
 ```sh
-cargo build --release -p hutch-daemon -p hutch-voice -p hutch-desktop --bins
+cargo build --release -p hutch-daemon -p hutch-media -p hutch-voice -p hutch-desktop --bins
 cargo run -p hutch-daemon --release -- install --source "$(command -v zeroclaw)"
 ```
 
-The build produces `hutch-daemon`, `hutch-voice`, `hutch-desktop` and
+The build produces `hutch-daemon`, `hutch-media`, `hutch-voice`, `hutch-desktop` and
 `hutch-practice-acp` under `target/release/`. `--source` must point at the pinned ZeroClaw binary;
 the command above uses the one on `PATH`.
 
@@ -208,6 +231,85 @@ options.
   `daemon/src/versions.rs` and `policy/src/lib.rs`, and `scripts/check.sh` runs
   `scripts/check_versions.py` to fail contract/version drift. The deterministic
   fixture and baseline harness lives under `scripts/perf/`.
+
+## Video Studio and Creator Studio
+
+Creator Studio plans content locally under `<app-data>/studio/plans/` and
+dispatches approved posts from the existing `Routines` scheduler on a
+condition variable (no dedicated polling thread).
+
+- **Video editing requirements and setup:** build `hutch-media` beside the
+  daemon (`cargo build --release -p hutch-daemon -p hutch-media`). The media
+  config is `<app-data>/media/config.json`: `ffmpeg`/`ffprobe` (pinned n9.1,
+  `relaxed_pin` only for development), `whisper_bin`/`whisper_model` for
+  optional word captions, `max_jobs` (1..4), `queue_limit`, `timeout_ms`,
+  `no_progress_timeout_ms`, `hw` (`auto`/`cpu`/`nvenc`/`qsv`/`vaapi`/
+  `videotoolbox`), `stream_copy` (`auto`/`never`/`always`), `nice` (0..19,
+  default 10) and `scratch_dir` (default `<app-data>/media/tmp`; also
+  `HUTCH_MEDIA_SCRATCH_DIR`). Use a scratch directory on the render volume when
+  `/tmp` or the app-data disk is small; disk-full renders fail with 507 and
+  clean their temp files. Hardware encoders fall back to libx264 after output
+  verification. VFR screen recordings are detected from packets and normalized
+  to CFR with audio resampling; corrupt/unsupported files return 422 with no
+  retry loop.
+- **Video Studio:** open `#/creator` in Desktop or Files > Open in
+  Video studio; it offers safe-zone overlays (Off, Shorts, Reels, TikTok, All),
+  quick actions (Remove silences, Generate captions, Reframe 9:16, Extract
+  thumbnail, Generate B-roll, Undo), export presets (YouTube, Shorts, Reels,
+  TikTok), live SSE render progress with Cancel, and thumbnail/caption cards.
+  The TUI `/studio` screen shows render jobs and the content queue. See
+  [clients/desktop/README.md](clients/desktop/README.md#video-studio-and-creator-studio)
+  and [clients/tui/README.md](clients/tui/README.md#creator-studio).
+- **Content calendar:** open `#/studio` (Routines sidebar item) in Desktop for
+  the week grid, hash-bound approval card, workflow presets, connected accounts
+  and upcoming queue. Plans are linked to one source asset and derived into
+  per-platform variants with local constraint validation.
+- **Platforms and social setup:** YouTube Long/Shorts (`youtube_long`,
+  `youtube_short`), Instagram Reels/Carousels (`instagram_reel`,
+  `instagram_carousel`, `instagram_image`), TikTok Video/Carousels
+  (`tiktok_video`, `tiktok_carousel`), plus X, LinkedIn and Bluesky text posts
+  (planning, DryRun and Export Bundle; direct adapters are YouTube, Instagram
+  and TikTok). Connect accounts in Desktop **Settings > Creator & Social**:
+  bring your own OAuth app client id/secret per platform (secrets stay in the
+  OS keychain), use the loopback sign-in, check token health, and set
+  Instagram staging (Export Bundle zero-cloud default, or your own S3/R2 bucket
+  access keys in the keychain). TikTok defaults to Inbox drafts
+  (`tiktok_inbox_default`), with direct post requiring explicit privacy.
+- **Safety gate:** an item can only publish when its approval is bound to the
+  current content hash or when a plan's explicit `auto_publish` rule matches
+  its platform/account/local-day limit. Any edit reverts the item to `draft`.
+- **Idempotency and backoff:** the content-derived idempotency key and
+  `publishing` state are written before dispatch; retries and daemon restarts
+  reuse the same ledger receipt, so posts are not duplicated. Rate limits and
+  5xx errors retry with exponential backoff (30 s doubling, capped at 1 h),
+  honoring provider `Retry-After` headers; expired access tokens refresh once
+  before publish, and a transient refresh failure keeps the account retryable.
+- **Missed schedules and DST:** each plan chooses `schedule_policy.missed` =
+  `prompt` (default; overdue slots become `missed` and wait for confirmation) or
+  `grace_window` (publish within `grace_seconds`, then `missed`). Stale posts
+  are never published blindly. Scheduled slots are stored in UTC; daily
+  workflow slots keep their local wall-clock time across DST in the plan
+  timezone, and the auto-publish daily cap resets at local midnight.
+- **Accounts and secrets:** `platform_tokens.*` operations live behind the
+  existing allowlisted `CredentialStore` (OS keychain or 0600 file fallback)
+  and `SecretKind::Platform` scrubbing. Tokens are never returned, logged or
+  recorded; expiry is detected on reads and on every scheduler tick, and TikTok
+  refresh tokens rotate atomically.
+- **Export Bundle:** a zero-cloud folder per item with media/slides, cover,
+  captions, copy, metadata, `manifest.sha256` and an upload checklist.
+- **Agent tools and presets:** `/v1/studio/tools` lists 25 structured
+  `studio_*` tools. Four built-in workflow templates (`launch_pipeline`,
+  `shorts_repurpose`, `weekly_calendar`, `export_fallback`) run plan creation,
+  variant derivation, validation and draft scheduling.
+
+Routes live under bearer-gated `/v1/studio/*`: `status`, `overview`,
+`platforms`, `tools`, `workflows`, `plans` CRUD, item lifecycle actions
+(`validate`, `draft`, `submit`, `schedule`, `approve`, `reschedule`, `publish`,
+`export`), `variants/derive`, `accounts`, `preflight`, `staging`, `settings`,
+`oauth` and `export`. Media routes live under `/v1/media/*`. See
+[daemon/README.md](daemon/README.md#creator-studio-phase-2) for the full schema
+and protocol notes, and [daemon/THIRD_PARTY_NOTICES.md](daemon/THIRD_PARTY_NOTICES.md)
+for upstream protocol attributions.
 
 ## Voice Mode
 

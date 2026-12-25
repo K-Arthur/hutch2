@@ -275,6 +275,72 @@ outline. ASCII mode (`HUTCH_TUI_ASCII=1`) uses `|` and `>` for you and `:` for
 the bot. The cues, contrast figures and what is not built are in
 [docs/tui/TUI-KEYBOARD-AND-INTERACTION.md](../../docs/tui/TUI-KEYBOARD-AND-INTERACTION.md).
 
+## Creator Studio
+
+`/studio` (or the palette command "Creator studio: open") opens the
+keyboard-first Creator Studio screen: render Jobs with live SSE progress and
+Cancel, a filterable Content queue with the same approve/pre-flight/export
+state machine as the Desktop Post Inspector, Workflows, and the three
+video-editor panes below: the edit plan you approve, the delivery check, and
+your style with its hard-no rules.
+
+- **Requirements:** the daemon's `hutch-media` engine and pinned FFmpeg/FFprobe
+  `n9.1` (hardware encoding optional with CPU fallback), plus
+  `<app-data>/media/config.json` `scratch_dir` if temp space is constrained.
+  Connect social accounts, OAuth apps and Instagram staging in Desktop
+  Settings > Creator & Social; the TUI reads the same daemon plans, accounts
+  and settings and never stores tokens itself. Timezone/DST scheduling and
+  local-day auto-publish caps are computed by the daemon.
+- **Panes:** `1` Jobs, `2` Queue, `3` Workflows, `4` Plan, `5` Check, `6` Style;
+  `Tab` cycles panes; `Esc` leaves Creator Studio. `/studio` opens on the Plan
+  pane once when an edit plan is waiting for you; a pane you choose yourself is
+  never moved.
+- **Jobs:** `j`/`k` or arrows move, `c` cancels the selected queued/running
+  render, `r` refreshes. Progress arrives over SSE while active; idle keeps
+  0 requests/s.
+- **Queue:** `j`/`k` move, `f` cycles state filter (all, idea, draft, review,
+  scheduled, published, inbox_draft, failed), `p` cycles platform filter (all,
+  YouTube, Instagram, TikTok, other), `a` runs the approve chain
+  (draft → submit → schedule → approve/reschedule as needed), `v` shows the
+  daemon pre-flight check (failures lead the notice), `x` cancels/releases a
+  scheduled slot or deletes an earlier draft, `e` exports the item bundle, `r`
+  refreshes.
+- **Workflows:** `j`/`k` select a built-in template and `Enter` runs it against
+  the current workspace; the created plan and scheduled items appear in Queue.
+- **Plan (4):** the daemon's edit plan: takes kept, runtime, Shorts, chapters,
+  B-roll slots with their estimated generative cost, and the hard-no check.
+  `j`/`k` select a cut or Short, `t` switches the selected row as a revision
+  that comes back to you for approval, `[`/`]` switch plan, `d` approves and
+  renders a 480p draft, `a` approves and renders the final, `x` rejects, `n`
+  exports the NLE timeline. **Enter and Space never approve.** A plan blocked
+  by your hard-no rules cannot be approved (reject still works), and an
+  approved plan only renders. The decision is recorded as `decided_by: tui`.
+- **Check (5):** the delivery check for the render you approved runs once, by
+  itself, when that render finishes. It shows ready / not ready, sync,
+  loudness against -14 LUFS, true peak, safe zone (or "Not checked"), whether
+  the render contains synthetic media, and each finding. `j`/`k` select,
+  `i` dismisses a finding as intentional, `m` confirms it as a defect, `u`
+  puts it back to pending, `v` checks a render again, `q` queues drafts for
+  YouTube Short, Instagram Reel and TikTok. Drafts need a check that passed;
+  they are created as drafts (`dry_run`, TikTok `inbox`) and the TUI never
+  submits, schedules, approves or publishes them.
+- **Style (6):** your confirmed style and its hard-no rules. `j`/`k` select,
+  `s` switches a rule between block and warn, `x` removes it. Every edit saves
+  the whole profile, then confirms it as a new version. "Test at 480p first"
+  and "renders at once" are Desktop settings.
+- **Slash commands (also in the palette):** `/plan`, `/check [path]`,
+  `/nle [resolve|premiere|otio]` (no argument exports all three; Resolve is
+  FCPXML, Premiere is XML), `/hardno` to list, `/hardno add <rule> [block|warn]`,
+  `/hardno remove <rule>`, `/hardno warn|block <rule>`. A rule is its catalog
+  name, the name without `no_`, or any part of it that is unique.
+- **Idle cost:** the plan, check and style data is read only when you open
+  panes 4 to 6 (or `/studio` while a plan may be waiting), never on a timer.
+  Progress still arrives over SSE only while a render is active, so idle stays
+  at 0 requests/s.
+- **Keybindings note:** Ctrl/Alt chords are not consumed by the Creator screen;
+  terminal Ctrl+C still exits the app and the standard palette/slash commands
+  remain available.
+
 ## Frame cost and streaming
 
 - The first frame paints immediately after the channel connects, without a

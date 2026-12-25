@@ -91,6 +91,20 @@ pub(super) fn completed_outcome(
     fallbacks: &[String],
     started: Instant,
 ) -> RenderOutcome {
+    let mut summary = plan.summary.clone();
+    let synthetic = spec.project.contains_synthetic_media();
+    let sources = spec.project.synthetic_sources();
+    if let Value::Object(ref mut map) = summary {
+        map.insert("contains_synthetic_media".to_string(), json!(synthetic));
+        if !sources.is_empty() {
+            map.insert("synthetic_sources".to_string(), json!(sources));
+        }
+    } else if synthetic {
+        summary = json!({
+            "contains_synthetic_media": true,
+            "synthetic_sources": sources,
+        });
+    }
     RenderOutcome {
         state: "completed".to_string(),
         error: None,
@@ -101,7 +115,7 @@ pub(super) fn completed_outcome(
         mode: plan.mode.clone(),
         fallbacks: fallbacks.to_vec(),
         output_path: Some(spec.output_path.clone()),
-        summary: plan.summary.clone(),
+        summary,
     }
 }
 

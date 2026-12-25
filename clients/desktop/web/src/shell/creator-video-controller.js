@@ -1,4 +1,12 @@
 import { formatTimeUs, renderJobList } from "./views/creator-video.js";
+import { createVideoGenController } from "./creator-videogen-controller.js";
+import { createStageController } from "./creator-stage-controller.js";
+import { planSilenceRemoval } from "./creator-silence.js";
+import { stashNotice, takeNotice } from "./creator-notice.js";
+import { findProjectForFile } from "./creator-project.js";
+import { reframeOps } from "./creator-reframe.js";
+import { upsertJob } from "./creator-jobs.js";
+import { projectMatchesFile, projectSourcePath } from "./views/creator-video-model.js";
 
 function isActiveJob(job) {
   return ["queued", "probing", "rendering"].includes(String(job?.state || ""));
@@ -46,6 +54,7 @@ export function createCreatorVideoController(root, ctx) {
   const notice = root.querySelector("[data-creator-notice]");
   const decoderPill = root.querySelector("[data-creator-decoder]");
   const timecode = root.querySelector("[data-creator-timecode]");
+  const seek = root.querySelector("[data-creator-seek]");
   const jobListEl = root.querySelector("[data-creator-job-list]");
   const emptyEl = root.querySelector("[data-creator-stage-empty]");
   const activeState = {
@@ -64,9 +73,38 @@ export function createCreatorVideoController(root, ctx) {
     notice.dataset.tone = tone;
   }
 
+  // A confirmation set just before a route refresh would vanish with the old DOM,
+  // so it is stashed and shown by the next controller. Preview chatter must not
+  // overwrite it.
+  const restored = takeNotice(ui);
+  let holdNotice = Boolean(restored);
+  if (restored) setNotice(restored.text, restored.tone);
+
+  function previewNotice(text) {
+    if (!holdNotice) setNotice(text);
+  }
+
+  async function refreshWithNotice(text, tone = "") {
+    stashNotice(ui, text, tone);
+    setNotice(text, tone);
+    await ctx.refreshRoute();
+  }
+
   function setDecoder(label) {
     if (decoderPill) decoderPill.textContent = `Decoder: ${label}`;
   }
+
+  const videogen = createVideoGenController(root, ctx, {
+    ensureProject,
+    setNotice,
+    getSelectedFile: () => activeState.selectedFile,
+  });
+
+  const stage = createStageController(root, ctx, {
+    getProject: () => activeState.project,
+    getSelectedFile: () => activeState.selectedFile,
+    setNotice,
+  });
 
   function releaseMedia() {
     releaseVideoElement(video, activeState, api);
@@ -78,7 +116,7 @@ export function createCreatorVideoController(root, ctx) {
     releaseMedia();
     activeState.selectedFile = target;
     ui.selectedFile = target;
-    setNotice(`Opening ${target}…`);
+    previewNotice(`Opening ${target}…`);
     try {
       const opened = await api.mediaPreviewOpen(target);
       if (activeState.disposed) {
@@ -99,23 +137,26 @@ export function createCreatorVideoController(root, ctx) {
       const lbl = root.querySelector("[data-creator-active-label]");
       if (lbl) lbl.textContent = opened.path || target;
       setDecoder("ready");
-      setNotice(`Previewing ${opened.path || target} via HTTP Range 206.`);
+      previewNotice(`Previewing ${opened.path || target} via HTTP Range 206.`);
+      holdNotice = false;
     } catch (error) {
       setNotice(error?.message || String(error), "error");
     }
   }
 
   async function ensureProject() {
-    if (activeState.project?.project_id) return activeState.project;
-    if (!activeState.selectedFile) throw new Error("Select a workspace video first.");
-    const name = activeState.selectedFile.split("/").pop() || "Video project";
-    const created = await api.mediaProjectCreate({
-      name,
-      assets: [{ path: activeState.selectedFile }],
-    });
-    activeState.project = created;
-    ui.selectedProjectId = created.project_id;
-    return created;
+    const file = activeState.selectedFile;
+    if (activeState.project?.project_id && projectMatchesFile(activeState.project, file)) {
+      return activeState.project;
+    }
+    if (!file) throw new Error("Select a workspace video first.");
+    const name = file.split("/").pop() || "Video project";
+    const project =
+      (await findProjectForFile(api, creator.projects, file)) ||
+      (await api.mediaProjectCreate({ name, assets: [{ path: file }] }));
+    activeState.project = project;
+    ui.selectedProjectId = project.project_id;
+    return project;
   }
 
   async function applyOp(op, label) {
@@ -126,8 +167,28 @@ export function createCreatorVideoController(root, ctx) {
     });
     activeState.project = updated;
     ui.selectedProjectId = updated.project_id;
-    setNotice(`${label} applied (revision ${updated.revision}).`);
-    await ctx.refreshRoute();
+    await refreshWithNotice(`${label} applied (revision ${updated.revision}).`);
+  }
+
+  // Applies ops in order, chaining revisions. The route is refreshed even when an
+  // op fails midway so the screen always shows what the daemon really holds.
+  async function applyOps(ops, doneText) {
+    let project = await ensureProject();
+    let failure = null;
+    try {
+      for (const op of ops) {
+        project = await api.mediaProjectOp(project.project_id, { expected_revision: project.revision, op });
+      }
+    } catch (error) {
+      failure = error;
+    }
+    activeState.project = project;
+    ui.selectedProjectId = project.project_id;
+    if (failure) {
+      await refreshWithNotice(`${failure.message || failure} (the timeline kept the steps that succeeded).`, "error");
+      return;
+    }
+    await refreshWithNotice(doneText);
   }
 
   async function startSseIfNeeded() {
@@ -155,9 +216,7 @@ export function createCreatorVideoController(root, ctx) {
     if (activeState.disposed || !payload?.data) return;
     if (payload.event !== "media.job") return;
     const job = payload.data;
-    const idx = activeState.jobs.findIndex((item) => item.job_id === job.job_id);
-    if (idx >= 0) activeState.jobs[idx] = { ...activeState.jobs[idx], ...job };
-    else activeState.jobs.unshift(job);
+    activeState.jobs = upsertJob(activeState.jobs, job);
     updateJobList();
     if (job.state === "completed" && job.output) {
       setNotice(`Render completed: ${job.output}.`);
@@ -169,9 +228,18 @@ export function createCreatorVideoController(root, ctx) {
     if (!activeState.jobs.some(isActiveJob)) stopSse();
   }
 
-  async function runAction(action) {
+  async function runAction(action, source) {
+    holdNotice = false;
     try {
-      if (action === "toggle-play" && video) {
+      if (action === "toggle-keep-safe") {
+        stage.toggleKeepSafe();
+      } else if (action === "extract-thumbnail") {
+        await stage.extractThumbnail(video);
+      } else if (action === "dismiss-thumbnail") {
+        stage.dismissThumbnail();
+      } else if (action === "copy-thumbnail-path") {
+        await stage.copyThumbnailPath(source?.dataset?.path || "");
+      } else if (action === "toggle-play" && video) {
         if (video.paused) await video.play?.();
         else video.pause?.();
       } else if (action === "toggle-mute" && video) {
@@ -180,23 +248,21 @@ export function createCreatorVideoController(root, ctx) {
         await ensureProject();
         await ctx.refreshRoute();
       } else if (action === "trim-silence") {
-        await applyOp({ type: "remove_silence", detect: true }, "Silence trim");
+        const project = await ensureProject();
+        setNotice("Detecting silences…");
+        const plan = await planSilenceRemoval(api, projectSourcePath(project) || activeState.selectedFile);
+        if (!plan.op) {
+          setNotice(plan.message);
+          return;
+        }
+        await applyOp(plan.op, plan.label);
       } else if (action === "reframe-916") {
         const project = await ensureProject();
-        const r1 = await api.mediaProjectOp(project.project_id, {
-          expected_revision: project.revision,
-          op: { type: "set_canvas", width: 1080, height: 1920, fps: "30/1" },
-        });
-        await api.mediaProjectOp(r1.project_id, {
-          expected_revision: r1.revision,
-          op: { type: "set_reframe", mode: "center" },
-        });
         ui.safeZone = "vertical_universal";
-        await ctx.refreshRoute();
-        setNotice("Reframed canvas to 9:16 (1080×1920) with universal safe zone.");
+        await applyOps(reframeOps(project), "Reframed canvas to 9:16 (1080×1920) with universal safe zone.");
       } else if (action === "generate-captions") {
         const project = await ensureProject();
-        const src = activeState.selectedFile || project.assets?.[0]?.path;
+        const src = projectSourcePath(project) || activeState.selectedFile;
         setNotice("Analyzing audio for captions…");
         const analysis = await api.mediaAnalyze({ path: src });
         const words = analysis?.words || analysis?.transcript?.words || [];
@@ -208,22 +274,21 @@ export function createCreatorVideoController(root, ctx) {
       } else if (action === "undo") {
         const project = await ensureProject();
         await api.mediaProjectUndo(project.project_id, { expected_revision: project.revision });
-        await ctx.refreshRoute();
-        setNotice("Undid last timeline revision.");
+        await refreshWithNotice("Undid last timeline revision.");
+      } else if (action === "open-videogen") {
+        await videogen.open();
       } else if (action === "render-export") {
+        const request = stage.exportRequest();
         const project = await ensureProject();
-        const hw = ctx.state.preferences?.creator?.hw_encoding || "auto";
-        const stem = (activeState.selectedFile || "output").replace(/\.[^.]+$/, "").split("/").pop();
-        const output = `renders/${stem}-studio.mp4`;
         const job = await api.mediaProjectRender(project.project_id, {
           kind: "final",
-          output,
-          options: { hw, captions: "both" },
+          output: request.output,
+          options: request.options,
         });
-        activeState.jobs.unshift(job);
+        activeState.jobs = upsertJob(activeState.jobs, job);
         updateJobList();
         await startSseIfNeeded();
-        setNotice(`Render queued: ${output} (live SSE progress active).`);
+        setNotice(`${request.preset.label} render queued: ${request.output} (live SSE progress active).`);
       } else if (action === "schedule-post") {
         const completed = activeState.jobs.find((j) => j.state === "completed" && j.output);
         const mediaPath = completed?.output || activeState.selectedFile;
@@ -258,6 +323,14 @@ export function createCreatorVideoController(root, ctx) {
     const cur = formatTimeUs((video.currentTime || 0) * 1_000_000);
     const dur = formatTimeUs(Number.isFinite(video.duration) ? video.duration * 1_000_000 : 0);
     timecode.textContent = `${cur} / ${dur}`;
+    if (seek && Number.isFinite(video.duration) && video.duration > 0) {
+      seek.value = String(Math.round((video.currentTime / video.duration) * 1000));
+    }
+  }
+
+  function seekTo(permille) {
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    video.currentTime = (Number(permille) / 1000) * video.duration;
   }
 
   function dispose() {
@@ -269,6 +342,8 @@ export function createCreatorVideoController(root, ctx) {
 
   return {
     state: activeState,
+    stage,
+    videogen,
     openPreview,
     releaseMedia,
     startSseIfNeeded,
@@ -276,6 +351,7 @@ export function createCreatorVideoController(root, ctx) {
     runAction,
     cancelJob,
     updateTimecode,
+    seekTo,
     dispose,
   };
 }

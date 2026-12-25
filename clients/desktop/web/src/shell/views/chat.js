@@ -274,6 +274,7 @@ export function renderChat(data) {
           ${messages ? `<ol class="chat-messages" aria-label="Messages">${messages}</ol>` : `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
           ${codingDiff ? renderCodeDiffCard(codingDiff) : ""}
           <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
+          <div data-studio-slot class="sc-slot"></div>
           ${stoppedRetryBar(chat, runView.run)}
           ${proposalPending.map((c) => renderProposalCard(c, approvalNotices[c.id]?.message || "")).join("")}
           ${chat.task && chat.task.origin !== "chat" ? renderTaskPanel(chat.task) : ""}
@@ -281,6 +282,7 @@ export function renderChat(data) {
         </div>
       </div>
       <div class="composer-wrap">
+        <div data-studio-dock class="sc-dock"></div>
         ${renderApprovalDock(standardPending, approvalNotices)}
         <div data-queued-slot>${renderQueuedBanner(composerUi.queuedPrompt)}</div>
         <div data-attachment-ask-slot></div>

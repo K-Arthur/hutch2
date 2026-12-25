@@ -39,7 +39,7 @@ pub fn run(args: &[String]) -> Result<(), Failure> {
         .to_string();
     let model = options
         .value("model")
-        .unwrap_or("deepseek/deepseek-v4.1-flash-1017")
+        .unwrap_or("deepseek/deepseek-v4.1-flash-1214")
         .to_string();
     let mut channel = Channel::start(
         supervisor,
@@ -78,6 +78,8 @@ fn supervisor_config(options: &Options, app_data: &Path, pin: &Pin) -> Superviso
     if options.flag("no-health") {
         config.health_interval = Duration::from_secs(3_600);
     }
+    // The agent starts this same binary as its MCP server for Hutch's tools.
+    config.bridge_command = std::env::current_exe().ok();
     config
 }
 

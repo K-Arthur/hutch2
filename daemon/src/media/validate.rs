@@ -35,6 +35,8 @@ const ASSET_KEYS: &[&str] = &[
     "height",
     "has_audio",
     "fps",
+    "vfr",
+    "provenance",
 ];
 const MARKER_KEYS: &[&str] = &["at_us", "label"];
 const OUTPUT_KEYS: &[&str] = &["id", "preset", "width", "height", "codec", "hw"];
@@ -198,6 +200,49 @@ fn validate_asset(id: &str, asset: &Json) -> Result<(), (u16, String, String)> {
         }
     }
     validate_asset_dims(id, kind, asset)?;
+    if let Some(prov) = asset.get("provenance").filter(|v| !matches!(v, Json::Null)) {
+        validate_provenance_json(prov, &format!("asset {id}"))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_provenance_json(
+    prov: &Json,
+    label: &str,
+) -> Result<(), (u16, String, String)> {
+    reject(
+        prov,
+        &[
+            "synthetic_media",
+            "provider",
+            "model",
+            "prompt_hash",
+            "mode",
+            "resolution",
+            "draft_job_id",
+            "seed",
+            "generated_at",
+            "c2pa_present",
+            "c2pa_sha256",
+        ],
+        label,
+    )?;
+    let synthetic = prov
+        .get("synthetic_media")
+        .and_then(Json::as_bool)
+        .ok_or_else(|| {
+            invalid(format!(
+                "{label} provenance.synthetic_media must be boolean"
+            ))
+        })?;
+    if synthetic {
+        for key in ["provider", "model", "prompt_hash"] {
+            let text = prov.get(key).and_then(Json::as_str).unwrap_or("");
+            if text.trim().is_empty() {
+                return Err(invalid(format!("{label} provenance.{key} is required")));
+            }
+        }
+    }
     Ok(())
 }
 

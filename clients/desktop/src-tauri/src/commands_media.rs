@@ -15,9 +15,9 @@ use crate::commands_run::client_wait;
 use crate::deliverables::human_size;
 use crate::setup;
 
-const READ_TIMEOUT: Duration = Duration::from_secs(4);
-const WRITE_TIMEOUT: Duration = Duration::from_secs(12);
-const LONG_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(4);
+pub(crate) const WRITE_TIMEOUT: Duration = Duration::from_secs(12);
+pub(crate) const LONG_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_SCAN_DEPTH: usize = 4;
 const MAX_SCAN_FILES: usize = 120;
 const SKIP_DIRS: [&str; 6] = [
@@ -29,7 +29,7 @@ const SKIP_DIRS: [&str; 6] = [
     ".agent",
 ];
 
-fn encode_segment(value: &str) -> String {
+pub(crate) fn encode_segment(value: &str) -> String {
     let mut out = String::new();
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
@@ -41,7 +41,7 @@ fn encode_segment(value: &str) -> String {
     out
 }
 
-fn call(
+pub(crate) fn call(
     state: &AppState,
     method: &str,
     path: &str,

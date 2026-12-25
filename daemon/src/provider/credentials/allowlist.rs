@@ -36,7 +36,13 @@ enum SlotFamily {
     ChatGptTokens,
     FcmCredential,
     ChannelCredential,
+    PlatformTokens,
+    VideoGenKey,
 }
+
+mod slots;
+pub(crate) use slots::SecretSlot;
+use slots::validate_reference;
 
 #[derive(Clone, Copy, Debug)]
 struct OperationSpec {
@@ -53,7 +59,7 @@ const fn op(name: &'static str, action: SecretAction, family: SlotFamily) -> Ope
     }
 }
 
-const OPERATIONS: [OperationSpec; 13] = [
+const OPERATIONS: [OperationSpec; 21] = [
     op(
         "provider_key.resolve",
         SecretAction::Resolve,
@@ -111,6 +117,46 @@ const OPERATIONS: [OperationSpec; 13] = [
         SecretAction::Remove,
         SlotFamily::ChannelCredential,
     ),
+    op(
+        "platform_tokens.resolve",
+        SecretAction::Resolve,
+        SlotFamily::PlatformTokens,
+    ),
+    op(
+        "platform_tokens.store",
+        SecretAction::Store,
+        SlotFamily::PlatformTokens,
+    ),
+    op(
+        "platform_tokens.remove",
+        SecretAction::Remove,
+        SlotFamily::PlatformTokens,
+    ),
+    op(
+        "platform_tokens.present",
+        SecretAction::Present,
+        SlotFamily::PlatformTokens,
+    ),
+    op(
+        "videogen_key.resolve",
+        SecretAction::Resolve,
+        SlotFamily::VideoGenKey,
+    ),
+    op(
+        "videogen_key.store",
+        SecretAction::Store,
+        SlotFamily::VideoGenKey,
+    ),
+    op(
+        "videogen_key.remove",
+        SecretAction::Remove,
+        SlotFamily::VideoGenKey,
+    ),
+    op(
+        "videogen_key.present",
+        SecretAction::Present,
+        SlotFamily::VideoGenKey,
+    ),
 ];
 
 /// The names of every operation the daemon may ask secret storage to perform.
@@ -120,35 +166,6 @@ pub fn allowlist_operations() -> Vec<&'static str> {
 
 fn find_operation(name: &str) -> Option<&'static OperationSpec> {
     OPERATIONS.iter().find(|spec| spec.name == name)
-}
-
-/// A minimal, parsed reference: an environment variable or a keychain slot.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum SecretSlot {
-    Env {
-        name: String,
-    },
-    Keychain {
-        service: String,
-        provider: String,
-        bot: Option<String>,
-    },
-}
-
-impl SecretSlot {
-    pub(crate) fn reference(&self) -> String {
-        match self {
-            Self::Env { name } => format!("env:{name}"),
-            Self::Keychain {
-                service,
-                provider,
-                bot,
-            } => match bot {
-                Some(bot) => format!("keychain:{service}/{provider}/{bot}"),
-                None => format!("keychain:{service}/{provider}"),
-            },
-        }
-    }
 }
 
 /// One validated secret operation request. Constructing it applies the
@@ -238,133 +255,6 @@ fn validate_secret(spec: &OperationSpec, secret: Option<&str>) -> Result<(), Str
             "secret operation {} does not take a secret",
             spec.name
         ));
-    }
-    Ok(())
-}
-
-fn validate_reference(family: SlotFamily, reference: &str) -> Result<SecretSlot, String> {
-    if let Some(name) = reference.strip_prefix("env:") {
-        if !family_allows_env(family) {
-            return Err("this operation accepts keychain references only".to_string());
-        }
-        validate_env_name(name)?;
-        return Ok(SecretSlot::Env {
-            name: name.to_string(),
-        });
-    }
-    let rest = reference.strip_prefix("keychain:").ok_or_else(|| {
-        "the reference must be env:<NAME> or keychain:<service>/<provider>[/<slot>]".to_string()
-    })?;
-    let parts: Vec<&str> = rest.split('/').collect();
-    if parts.len() < 2 || parts.len() > 3 || parts.iter().any(|part| part.is_empty()) {
-        return Err(
-            "the keychain reference needs a service, a provider and at most one slot".to_string(),
-        );
-    }
-    if !is_hutch_service(parts[0]) {
-        return Err(format!(
-            "keychain service {} is not Hutch's configured service",
-            parts[0]
-        ));
-    }
-    let provider = parts[1];
-    let bot = parts.get(2).map(|value| (*value).to_string());
-    validate_family_slot(family, provider, bot.as_deref())?;
-    Ok(SecretSlot::Keychain {
-        service: parts[0].to_string(),
-        provider: provider.to_string(),
-        bot,
-    })
-}
-
-fn family_allows_env(family: SlotFamily) -> bool {
-    matches!(
-        family,
-        SlotFamily::ProviderKey | SlotFamily::FcmCredential | SlotFamily::ChannelCredential
-    )
-}
-
-fn validate_family_slot(
-    family: SlotFamily,
-    provider: &str,
-    slot: Option<&str>,
-) -> Result<(), String> {
-    validate_segment("provider", provider)?;
-    if let Some(slot) = slot {
-        validate_segment("slot", slot)?;
-    }
-    match family {
-        SlotFamily::ProviderKey => {
-            if is_reserved_provider(provider) {
-                return Err(format!(
-                    "provider slot {provider} belongs to another secret family"
-                ));
-            }
-            Ok(())
-        }
-        SlotFamily::PlanKey => {
-            if slot.is_some() || !is_plan_provider(provider) {
-                return Err(
-                    "only the OpenCode Go and Command Code plan key slots are allowed".to_string(),
-                );
-            }
-            Ok(())
-        }
-        SlotFamily::ChatGptTokens => {
-            if provider != "chatgpt" || slot.is_some() {
-                return Err("only the ChatGPT token slot is allowed".to_string());
-            }
-            Ok(())
-        }
-        SlotFamily::FcmCredential => {
-            if provider != "fcm" || slot.is_some() {
-                return Err("only the FCM credential slot is allowed".to_string());
-            }
-            Ok(())
-        }
-        SlotFamily::ChannelCredential => {
-            if !matches!(provider, "telegram" | "email") {
-                return Err(
-                    "only telegram and email channel credential slots are allowed".to_string(),
-                );
-            }
-            Ok(())
-        }
-    }
-}
-
-fn is_hutch_service(service: &str) -> bool {
-    service == "hutch" || service == crate::setup::catalog::keychain_service()
-}
-
-fn is_reserved_provider(provider: &str) -> bool {
-    matches!(provider, "chatgpt" | "telegram" | "email" | "fcm")
-}
-
-fn is_plan_provider(provider: &str) -> bool {
-    matches!(provider, "opencode-go" | "commandcode")
-}
-
-fn validate_segment(kind: &str, value: &str) -> Result<(), String> {
-    if value.is_empty()
-        || !value
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
-    {
-        return Err(format!("the {kind} segment is malformed"));
-    }
-    Ok(())
-}
-
-fn validate_env_name(name: &str) -> Result<(), String> {
-    let mut chars = name.chars();
-    let Some(first) = chars.next() else {
-        return Err("the environment reference has no variable name".to_string());
-    };
-    if !(first.is_ascii_alphabetic() || first == '_')
-        || !chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
-    {
-        return Err("the environment variable name is malformed".to_string());
     }
     Ok(())
 }

@@ -197,50 +197,12 @@ export async function loadScreen(route, state, api) {
       return { data: { routines }, html: renderRoutines(routines, state.assistants) };
     }
     case "studio": {
-      const { renderStudio } = await import("./views/studio.js");
-      const overview = await api.studioView();
-      return {
-        data: { studio: overview },
-        html: renderStudio(overview, state.studioUi || {}),
-      };
+      const { loadStudioScreen } = await import("./screens-studio.js");
+      return loadStudioScreen(api, state);
     }
     case "creator": {
-      const { renderCreatorVideo } = await import("./views/creator-video.js");
-      const [statusLoad, projectsLoad, jobsLoad, videosLoad] = await Promise.all([
-        attempt(api.mediaStatus(), { available: false }),
-        attempt(api.mediaProjectsList(), []),
-        attempt(api.mediaJobsList(), []),
-        attempt(api.mediaWorkspaceVideos(), []),
-      ]);
-      const projects = Array.isArray(projectsLoad.value)
-        ? projectsLoad.value
-        : projectsLoad.value?.projects || [];
-      const jobs = Array.isArray(jobsLoad.value)
-        ? jobsLoad.value
-        : jobsLoad.value?.jobs || [];
-      const videos = Array.isArray(videosLoad.value) ? videosLoad.value : [];
-      const ui = (state.creatorUi ||= {});
-      if (route.query?.get("file")) ui.selectedFile = route.query.get("file");
-      if (route.id) ui.selectedProjectId = route.id;
-      const activeProjectId = ui.selectedProjectId || projects[0]?.project_id || "";
-      let activeProject = null;
-      if (activeProjectId) {
-        const detail = await attempt(api.mediaProjectGet(activeProjectId), null);
-        activeProject = detail.value;
-      }
-      const creator = {
-        status: statusLoad.value,
-        projects,
-        activeProject,
-        jobs,
-        videos,
-        errors: failures({
-          status: statusLoad,
-          projects: projectsLoad,
-          jobs: jobsLoad,
-        }),
-      };
-      return { data: { creator }, html: renderCreatorVideo(creator, ui) };
+      const { loadCreatorScreen } = await import("./screens-studio.js");
+      return loadCreatorScreen(route, api, state);
     }
     case "files": {
       const { renderFiles } = await import("./views/files.js");
@@ -308,26 +270,14 @@ export async function loadScreen(route, state, api) {
         });
         const activeTab = route.tab || "general";
         const creatorExtras = activeTab === "creator"
-          ? await (async () => {
-              const [accountsLoad, mediaStatusLoad, mediaCapsLoad] = await Promise.all([
-                attempt(api.studioAccountsList(), []),
-                attempt(api.mediaStatus(), {}),
-                attempt(api.mediaCapabilities(), {}),
-              ]);
-              return {
-                accounts: Array.isArray(accountsLoad.value) ? accountsLoad.value : [],
-                mediaStatus: mediaStatusLoad.value || {},
-                capabilities: mediaCapsLoad.value || {},
-                errors: failures({
-                  accounts: accountsLoad,
-                  media: mediaStatusLoad,
-                  capabilities: mediaCapsLoad,
-                }),
-              };
-            })()
+          ? await (await import("./screens-studio.js")).loadCreatorSettings(api)
+          : null;
+        const videoEditorExtras = activeTab === "video-editor"
+          ? await (await import("./screens-studio.js")).loadVideoEditorSettings(api, state)
           : null;
         const extras = {
           tab: activeTab,
+          videoEditor: videoEditorExtras,
           preferences: state.preferences,
           screenReader: state.screenReader || {},
           shortcutsCount,
@@ -351,7 +301,7 @@ export async function loadScreen(route, state, api) {
           loadErrors,
         };
         return {
-          data: { settings, standingRules: extras.standingRules, channels, modelsCatalog },
+          data: { settings, standingRules: extras.standingRules, channels, modelsCatalog, creator: creatorExtras, videoEditor: videoEditorExtras },
           html: renderSettings(state.info, state.daemon, state.theme, settings, state.settingsUi || {}, "", extras),
         };
       } catch (error) {

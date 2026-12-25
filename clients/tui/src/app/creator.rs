@@ -5,8 +5,18 @@ use serde_json::Value;
 use crate::app::{App, Overlay, Screen};
 use crate::events::WorkerCommand;
 use crate::model::Problem;
-use crate::work::creator::{CreatorPane, CreatorSnapshot};
-use crate::work::time::rfc3339_after;
+use crate::work::creator::{CreatorPane, CreatorQueueItem, CreatorSnapshot};
+use crate::work::creator_actions::{approve_steps, cancel_action};
+use crate::work::time::{now_secs, parse_rfc3339_secs, rfc3339_after};
+
+/// The slot to schedule into: the post's own slot while it is still ahead,
+/// otherwise five minutes from now.
+fn slot_for(item: &CreatorQueueItem) -> String {
+    match parse_rfc3339_secs(&item.scheduled_for) {
+        Some(at) if at > now_secs() => item.scheduled_for.clone(),
+        _ => rfc3339_after(300),
+    }
+}
 
 impl App {
     pub fn open_creator(&mut self, pane: Option<CreatorPane>) {
@@ -20,6 +30,13 @@ impl App {
         self.overlay = Overlay::None;
         self.notice = None;
         self.dispatch_creator_refresh();
+        if self.work.creator.pane.reads_plans() {
+            self.ensure_creator_plan_data();
+        } else if pane.is_none() {
+            // `/studio` lands on a plan that is waiting for the person.
+            self.work.creator.plan.land_on_waiting = true;
+            self.dispatch_creator_plan_refresh();
+        }
         self.dirty = true;
     }
 
@@ -59,6 +76,7 @@ impl App {
                 } else {
                     self.stop_creator_stream();
                 }
+                self.check_tracked_job();
             }
             Err(problem) => {
                 self.work.creator.error = Some(problem.text());
@@ -90,12 +108,16 @@ impl App {
         if !self.work.creator.has_active_jobs() {
             self.stop_creator_stream();
         }
+        self.check_tracked_job();
         self.dirty = true;
     }
 
     pub fn apply_creator_action(&mut self, result: Result<String, Problem>) {
         match result {
             Ok(message) => self.set_notice(message),
+            Err(problem) if problem.code == "preflight_blocked" => {
+                self.set_notice(problem.message);
+            }
             Err(problem) => self.set_notice(format!("creator action failed: {}", problem.text())),
         }
         self.dirty = true;
@@ -118,46 +140,63 @@ impl App {
         }
     }
 
-    pub fn dispatch_creator_approve(&mut self, approved: bool) {
-        let filtered = self.work.creator.filtered_queue();
-        let Some(item) = filtered.get(self.work.creator.queue_selected) else {
+    /// Approve and schedule the selected post. A post that already went out is
+    /// explained here, without a daemon call.
+    pub fn dispatch_creator_approve(&mut self) {
+        let Some(item) = self.work.creator.selected_item() else {
             return;
         };
-        let (plan_id, item_id) = (item.plan_id.clone(), item.item_id.clone());
-        if let Some(tx) = &self.worker_tx {
-            let _ = tx.send(WorkerCommand::CreatorApproveItem {
-                plan_id,
-                item_id,
-                approved,
-            });
+        if let Err(reason) = approve_steps(&item.state) {
+            self.set_notice(reason);
+            return;
         }
+        let command = WorkerCommand::CreatorApproveItem {
+            plan_id: item.plan_id.clone(),
+            item_id: item.item_id.clone(),
+            state: item.state.clone(),
+            slot: slot_for(item),
+        };
+        self.send_creator_command(command, "checking pre-flight, then approving");
     }
 
-    pub fn dispatch_creator_draft_item(&mut self) {
-        let filtered = self.work.creator.filtered_queue();
-        let Some(item) = filtered.get(self.work.creator.queue_selected) else {
+    /// Cancel the selected post: release a scheduled slot, or delete an earlier draft.
+    pub fn dispatch_creator_cancel_item(&mut self) {
+        let Some(item) = self.work.creator.selected_item() else {
             return;
         };
-        let (plan_id, item_id) = (item.plan_id.clone(), item.item_id.clone());
-        if let Some(tx) = &self.worker_tx {
-            let _ = tx.send(WorkerCommand::CreatorDraftItem { plan_id, item_id });
+        if let Err(reason) = cancel_action(&item.state) {
+            self.set_notice(reason);
+            return;
         }
+        let command = WorkerCommand::CreatorCancelItem {
+            plan_id: item.plan_id.clone(),
+            item_id: item.item_id.clone(),
+            state: item.state.clone(),
+        };
+        self.send_creator_command(command, "cancelling");
     }
 
-    pub fn dispatch_creator_cancel_draft(&mut self) {
-        let filtered = self.work.creator.filtered_queue();
-        let Some(item) = filtered.get(self.work.creator.queue_selected) else {
+    /// Run the daemon's pre-flight on the selected post and report it.
+    pub fn dispatch_creator_preflight(&mut self) {
+        let Some(item) = self.work.creator.selected_item() else {
             return;
         };
-        let (plan_id, item_id) = (item.plan_id.clone(), item.item_id.clone());
+        let command = WorkerCommand::CreatorPreflightItem {
+            plan_id: item.plan_id.clone(),
+            item_id: item.item_id.clone(),
+        };
+        self.send_creator_command(command, "checking pre-flight");
+    }
+
+    fn send_creator_command(&mut self, command: WorkerCommand, notice: &str) {
         if let Some(tx) = &self.worker_tx {
-            let _ = tx.send(WorkerCommand::CreatorCancelDraft { plan_id, item_id });
+            let _ = tx.send(command);
+            self.set_notice(notice);
         }
     }
 
     pub fn dispatch_creator_export_item(&mut self) {
-        let filtered = self.work.creator.filtered_queue();
-        let Some(item) = filtered.get(self.work.creator.queue_selected) else {
+        let Some(item) = self.work.creator.selected_item() else {
             return;
         };
         let (plan_id, item_id) = (item.plan_id.clone(), item.item_id.clone());
@@ -190,6 +229,9 @@ impl App {
     }
 
     pub fn execute_creator_slash(&mut self, cmd: &str) {
+        if self.execute_creator_plan_slash(cmd) {
+            return;
+        }
         let mut parts = cmd.split_whitespace();
         let head = parts.next().unwrap_or("");
         let arg = parts.next();
@@ -206,6 +248,9 @@ impl App {
                 Some("jobs" | "render") => self.open_creator(Some(CreatorPane::Jobs)),
                 Some("queue" | "calendar") => self.open_creator(Some(CreatorPane::Queue)),
                 Some("workflows") => self.open_creator(Some(CreatorPane::Workflows)),
+                Some("plan") => self.open_creator(Some(CreatorPane::Plan)),
+                Some("check") => self.open_creator(Some(CreatorPane::Check)),
+                Some("style") => self.open_creator(Some(CreatorPane::Style)),
                 _ => self.open_creator(None),
             },
         }

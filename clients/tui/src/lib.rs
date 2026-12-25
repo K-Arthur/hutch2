@@ -1,5 +1,6 @@
 pub mod api;
 pub mod api_creator;
+pub mod api_creator_plan;
 pub mod api_keys;
 pub mod api_voice;
 pub mod api_work;
@@ -19,5 +20,6 @@ pub mod sse;
 pub mod theme;
 pub mod transcript;
 pub mod ui;
+pub mod versions;
 pub mod work;
 pub mod worker;

@@ -1,0 +1,49 @@
+/* Ready-made assistants in the Add an assistant dialog, and their skill review. */
+.ready-made {
+  margin-top: var(--space-16);
+}
+
+.ready-made-heading {
+  margin: 0 0 var(--space-8);
+  font: var(--font-label);
+  color: var(--color-text-primary);
+}
+
+.ready-made-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-12);
+  background: var(--color-surface-panel);
+  overflow: hidden;
+}
+
+.ready-made-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+}
+
+.ready-made-row + .ready-made-row {
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.ready-made-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ready-made-text strong {
+  font: var(--font-body);
+  color: var(--color-text-primary);
+}
+
+.ready-made-text span {
+  font: var(--font-body-small);
+  color: var(--color-text-secondary);
+}

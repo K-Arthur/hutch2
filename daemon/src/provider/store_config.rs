@@ -6,7 +6,9 @@ use crate::supervisor::paths;
 
 use super::config_cache::invalidate_config;
 use super::encode::provider_record_to_json;
+use super::off_peak::OffPeakPolicy;
 use super::parse::parse_provider_record;
+use super::roles::RoleRouting;
 use super::router_config::{parse_router_config, router_config_to_json};
 use super::types::{ProviderRecord, RouterConfig};
 use super::validate::validate_provider_record;
@@ -17,6 +19,8 @@ pub struct LoadedConfig {
     pub app_data: PathBuf,
     pub providers: BTreeMap<String, ProviderRecord>,
     pub router: RouterConfig,
+    pub roles: RoleRouting,
+    pub off_peak: OffPeakPolicy,
 }
 
 pub fn providers_dir(app_data: &Path) -> PathBuf {
@@ -143,12 +147,29 @@ pub fn load_config(app_data: &Path) -> Result<LoadedConfig, String> {
         ));
     }
     let router = load_router_config(app_data)?;
+    let (roles, off_peak) = load_routing_extensions(app_data)?;
     validate_router_config(&router, &providers)?;
+    roles.validate(&providers)?;
     Ok(LoadedConfig {
         app_data: app_data.to_path_buf(),
         providers,
         router,
+        roles,
+        off_peak,
     })
+}
+
+/// Load optional role routing overrides and off-peak scheduling policy from
+/// `router.json`. Both are additive fields on the existing router config.
+pub fn load_routing_extensions(app_data: &Path) -> Result<(RoleRouting, OffPeakPolicy), String> {
+    let path = router_path(app_data);
+    let text = std::fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let value = json::parse(&text)
+        .map_err(|error| format!("invalid JSON in {}: {error}", path.display()))?;
+    let roles = RoleRouting::parse(value.get("roles"))?;
+    let off_peak = OffPeakPolicy::parse(value.get("off_peak"))?;
+    Ok((roles, off_peak))
 }
 
 pub fn write_provider_record(app_data: &Path, record: &ProviderRecord) -> Result<PathBuf, String> {
@@ -181,7 +202,7 @@ pub fn write_router_config(app_data: &Path, router: &RouterConfig) -> Result<Pat
     // the old `context_management` as well as the write, so a migration cannot
     // slip between them.
     let _guard = super::migrate::lock();
-    let value = with_context_management(&path, router_config_to_json(&router));
+    let value = with_preserved_fields(&path, router_config_to_json(&router));
     let text = format!("{value}\n");
     paths::write_atomic(&path, &text)
         .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
@@ -189,19 +210,20 @@ pub fn write_router_config(app_data: &Path, router: &RouterConfig) -> Result<Pat
     Ok(path)
 }
 
-fn with_context_management(path: &Path, value: Json) -> Json {
+fn with_preserved_fields(path: &Path, value: Json) -> Json {
     let existing = std::fs::read_to_string(path)
         .ok()
-        .and_then(|text| json::parse(&text).ok())
-        .and_then(|old| old.get("context_management").cloned());
+        .and_then(|text| json::parse(&text).ok());
     let Json::Object(mut entries) = value else {
         return value;
     };
-    let Some(existing) = existing else {
-        return Json::Object(entries);
-    };
-    entries.retain(|(key, _)| key != "context_management");
-    entries.push(("context_management".to_string(), existing));
+    for key in ["context_management", "roles", "off_peak"] {
+        let Some(item) = existing.as_ref().and_then(|old| old.get(key)).cloned() else {
+            continue;
+        };
+        entries.retain(|(name, _)| name != key);
+        entries.push((key.to_string(), item));
+    }
     Json::Object(entries)
 }
 

@@ -2,6 +2,17 @@
 //! routing, request-time cost records, OpenRouter variants/ZDR/keys and the
 //! ZeroClaw proxy config renderer.
 
+pub mod effort;
+mod effort_wire;
+pub mod image;
+pub mod multimodal;
+pub mod off_peak;
+pub mod registry;
+mod registry_presets;
+mod registry_window;
+pub mod roles;
+mod route_resolve;
+
 mod cache;
 pub mod capability;
 pub(crate) mod config_cache;
@@ -18,6 +29,7 @@ pub mod housekeeping;
 pub mod http;
 mod http_binary;
 mod http_curl;
+mod http_headers;
 mod http_stream;
 mod http_url;
 pub mod metadata;
@@ -54,6 +66,7 @@ pub use credentials::{
     allowlist_operations,
 };
 pub use decision::decision_json;
+pub use effort::{CanonicalEffort, EffectiveEffort, ResolvedEffort};
 pub use encode::{bot_key_json, provider_record_to_json};
 pub use execute::{
     CHECKER_CRITERIA, IntentCheckCall, IntentCheckOutcome, IntentCheckVote, IntentVote,
@@ -61,10 +74,16 @@ pub use execute::{
 };
 pub use fetch::{FetchOptions, fetch_provider};
 pub use http::{BinaryHttpRequest, HttpRequest, HttpResponse, HttpTransport, SystemHttp};
+pub use image::ImageBlock;
 pub use metadata::{EndpointRate, LocalModel, ModelSpec};
+pub use multimodal::{ContentBlock, ToolResultMessage};
+pub use off_peak::{OffPeakDecision, OffPeakPolicy};
 pub use parse::parse_provider_record;
 pub use provision::provision_bot_key;
+pub use registry::{ModelCapabilities, ModelPreset};
+pub use registry_window::OffPeakWindow;
 pub use request::FallbackTrigger;
+pub use roles::{RoleRoute, RoleRouting};
 pub use router_config::parse_router_config;
 pub use routing::{
     CapabilityNeeds, DEFAULT_MAX_OUTPUT_TOKENS, EffectiveRouting, RouteDecision, RunRequest,
@@ -78,4 +97,4 @@ pub use store_config::{
 pub use types::*;
 pub use validate::validate_provider_record;
 pub use validate_router::{key_limits_json, validate_router_config};
-pub use zeroclaw::{RenderedConfig, render, render_seed};
+pub use zeroclaw::{RenderedConfig, render, render_seed, render_seed_with, render_with};

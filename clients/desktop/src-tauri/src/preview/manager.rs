@@ -97,7 +97,16 @@ impl PreviewManager {
     }
 
     pub fn open_media(&self, app_data: &Path, target: &str) -> Result<Opened, PreviewError> {
-        let entry = entry::resolve_workspace_media(app_data, target)?;
+        self.serve_entry(entry::resolve_workspace_media(app_data, target)?)
+    }
+
+    /// A QC contact sheet, served from the QC folder alone. It is the only way
+    /// the webview can show a frame the daemon wrote outside the workspace.
+    pub fn open_qc_frame(&self, app_data: &Path, target: &str) -> Result<Opened, PreviewError> {
+        self.serve_entry(entry::resolve_qc_frame(app_data, target)?)
+    }
+
+    fn serve_entry(&self, entry: entry::Entry) -> Result<Opened, PreviewError> {
         let mut inner = self
             .inner
             .lock()

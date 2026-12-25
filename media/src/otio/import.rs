@@ -231,6 +231,8 @@ fn import_clip(
         overlay: None,
         gain_db: None,
         loudness_target_lufs: None,
+        synthetic_media: None,
+        provenance: None,
     })
 }
 
@@ -325,6 +327,8 @@ fn asset_from_media(target: &str, duration_us: u64) -> Asset {
         height: Some(1080),
         has_audio: Some(true),
         fps: None,
+        vfr: None,
+        provenance: None,
     }
 }
 

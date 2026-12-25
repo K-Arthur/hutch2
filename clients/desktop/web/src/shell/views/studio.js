@@ -1,85 +1,22 @@
 import { escapeHtml, icon } from "../util.js";
 import { renderPostInspector } from "./studio-inspector.js";
-
-const PLATFORM_SHORT = {
-  youtube_long: "YT",
-  youtube_short: "YT",
-  instagram_reel: "IG",
-  instagram_carousel: "IG",
-  tiktok_video: "TT",
-  tiktok_carousel: "TT",
-  x_post: "X",
-  linkedin_post: "LI",
-  bluesky_post: "BS",
-};
-
-const STATE_LABELS = {
-  idea: "Idea",
-  draft: "Draft",
-  review: "In review",
-  scheduled: "Scheduled",
-  publishing: "Publishing",
-  published: "Published",
-  drafted_in_app: "Inbox draft",
-  failed: "Failed",
-  missed: "Missed",
-};
-
-const STATE_TONES = {
-  idea: "neutral",
-  draft: "neutral",
-  review: "warning",
-  scheduled: "primary",
-  publishing: "primary",
-  published: "success",
-  drafted_in_app: "success",
-  failed: "error",
-  missed: "warning",
-};
-
-const STATE_FILTERS = [
-  ["all", "All"],
-  ["idea", "Idea"],
-  ["draft", "Draft"],
-  ["review", "Review"],
-  ["scheduled", "Scheduled"],
-  ["published", "Published"],
-  ["failed", "Failed/Missed"],
-];
-
-const PLATFORM_FILTERS = [
-  ["all", "All platforms"],
-  ["youtube", "YouTube"],
-  ["instagram", "Instagram"],
-  ["tiktok", "TikTok"],
-  ["x_post", "X"],
-  ["linkedin_post", "LinkedIn"],
-  ["bluesky_post", "Bluesky"],
-];
+import { renderStudioRail } from "./studio-rail.js";
+import {
+  PLATFORM_FILTERS,
+  PLATFORM_SHORT,
+  STATE_FILTERS,
+  STATE_LABELS,
+  STATE_TONES,
+  activePlan,
+  filterItems,
+  selectedItem,
+  titleOf,
+} from "./studio-model.js";
 
 const WEEK_DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
 function stateBadge(state) {
   return `<hutch-badge tone="${escapeHtml(STATE_TONES[state] || "neutral")}" label="${escapeHtml(STATE_LABELS[state] || state || "Idea")}"></hutch-badge>`;
-}
-
-function titleOf(item) {
-  const copy = item?.copy && typeof item.copy === "object" ? item.copy : {};
-  return copy.title || copy.text || copy.description || "Untitled post";
-}
-
-function filterItems(items, ui) {
-  const stateFilter = ui.stateFilter || "all";
-  const platformFilter = ui.platformFilter || "all";
-  return (items || []).filter((item) => {
-    const st = item.state || "idea";
-    const stateOk =
-      stateFilter === "all" ||
-      (stateFilter === "failed" ? st === "failed" || st === "missed" : stateFilter === "published" ? st === "published" || st === "drafted_in_app" : st === stateFilter);
-    const pl = String(item.platform || "");
-    const platOk = platformFilter === "all" || pl === platformFilter || pl.startsWith(`${platformFilter}_`);
-    return stateOk && platOk;
-  });
 }
 
 function weekDays(weekOffset = 0) {
@@ -167,47 +104,24 @@ function queueTableHtml(plan, items, selectedId) {
   </section>`;
 }
 
-function filterBarHtml(ui) {
-  const stateFilter = ui.stateFilter || "all";
-  const platformFilter = ui.platformFilter || "all";
-  const chips = STATE_FILTERS.map(
-    ([val, label]) =>
-      `<button type="button" class="chip" data-studio-state-filter="${val}" aria-pressed="${stateFilter === val}">${label}</button>`,
-  ).join("");
-  const opts = PLATFORM_FILTERS.map(
-    ([val, label]) => `<option value="${val}"${val === platformFilter ? " selected" : ""}>${label}</option>`,
-  ).join("");
-  return `<div class="studio-filter-bar">
-    <div class="chip-row" role="group" aria-label="Post state filters">${chips}</div>
-    <select class="settings-select" data-studio-platform-filter aria-label="Filter by platform">${opts}</select>
-  </div>`;
-}
-
-function railQueueHtml(plan, items, selectedId) {
-  const sorted = items.slice().sort((a, b) => String(a.scheduled_for || "9999").localeCompare(String(b.scheduled_for || "9999"))).slice(0, 6);
-  const rows = sorted
+function chipsHtml(list, current, attr, label) {
+  const chips = list
     .map(
-      (item) => `<button type="button" class="studio-queue-row${item.item_id === selectedId ? " is-selected" : ""}" data-studio-select-item="${escapeHtml(item.item_id)}" data-plan-id="${escapeHtml(plan.plan_id)}">
-        <span class="studio-queue-top"><span class="studio-mono">${escapeHtml(PLATFORM_SHORT[item.platform] || "•")} · ${escapeHtml(item.platform)}</span>${stateBadge(item.state)}</span>
-        <span class="studio-queue-title">${escapeHtml(titleOf(item))}</span>
-      </button>`,
+      (f) =>
+        `<button type="button" class="chip" ${attr}="${f.id}" aria-pressed="${current === f.id}">${f.label}</button>`,
     )
     .join("");
-  return `<section class="studio-panel studio-queue">
-    <h2 class="studio-panel-title">Upcoming &amp; recent (${items.length})</h2>
-    <div class="studio-queue-list">${rows || '<p class="studio-note">No posts yet.</p>'}</div>
-  </section>`;
+  return `<div class="chip-row" role="group" aria-label="${label}">${chips}</div>`;
 }
 
-function workflowHtml(workflows) {
-  const first = workflows?.[0] || null;
-  const stepHtml = (first?.stages || []).slice(0, 6).map((stage, i) => `<span class="studio-step"><span class="studio-step-num">0${i + 1}</span><span>${escapeHtml(stage)}</span></span>`).join("");
-  return `<section class="studio-panel studio-workflow">
-    <span class="studio-overline">WORKFLOW PRESET</span>
-    <h2 class="studio-panel-title">${escapeHtml(first?.name || "Long video → multi-platform")}</h2>
-    <div class="studio-steps">${stepHtml}</div>
-    <hutch-button kind="secondary" size="sm" data-studio-action="workflow-run">Run workflow</hutch-button>
-  </section>`;
+function filterBarHtml(ui) {
+  return `<div class="studio-filter-bar">
+    ${chipsHtml(STATE_FILTERS, ui.stateFilter || "all", "data-studio-state-filter", "Post state filters")}
+    <div class="studio-platform-filter">
+      <span class="studio-overline">PLATFORM</span>
+      ${chipsHtml(PLATFORM_FILTERS, ui.platformFilter || "all", "data-studio-platform-chip", "Platform filters")}
+    </div>
+  </div>`;
 }
 
 function headerHtml(overview, plan, ui) {
@@ -242,28 +156,22 @@ function headerHtml(overview, plan, ui) {
   </div>`;
 }
 
-export function renderStudio(overview, ui = {}) {
-  const plans = overview?.plans || [];
-  const plan = plans.find((p) => p.plan_id === ui.planId) || plans[0] || null;
+export function renderStudio(overview, ui = {}, extras = {}) {
+  const plan = activePlan(overview, ui);
   const filtered = plan ? filterItems(plan.items || [], ui) : [];
-  const selected =
-    filtered.find((i) => i.item_id === ui.selectedItemId) ||
-    plan?.items?.find((i) => i.item_id === ui.selectedItemId) ||
-    filtered.find((i) => i.state === "scheduled" && i.approval?.state !== "approved") ||
-    filtered[0] ||
-    null;
+  const selected = selectedItem(overview, ui);
+  const selectedId = selected?.item_id || "";
+  const board = ui.viewMode === "queue" ? queueTableHtml(plan, filtered, selectedId) : plan ? calendarHtml(plan, filtered, selectedId, Number(ui.weekOffset || 0)) : "";
   const mainBody = plan
-    ? `${filterBarHtml(ui)}${ui.viewMode === "queue" ? queueTableHtml(plan, filtered, selected?.item_id || "") : calendarHtml(plan, filtered, selected?.item_id || "", Number(ui.weekOffset || 0))}${renderPostInspector(plan, selected)}`
+    ? `${board}${renderPostInspector(plan, selected, extras.preflight)}`
     : `<section class="studio-panel studio-empty-plan"><span class="studio-overline">CREATOR STUDIO</span><h2 class="studio-panel-title">No content plan yet</h2><p class="studio-note">Run the built-in launch workflow to create a plan, derive multi-platform variants, validate them and schedule review-ready drafts.</p><hutch-button kind="primary" size="sm" data-studio-action="workflow-run">Run workflow</hutch-button></section>`;
-  const rail = plan
-    ? `${railQueueHtml(plan, filtered, selected?.item_id || "")}${workflowHtml(overview?.workflows || [])}<section class="studio-panel"><span class="studio-overline">ACCOUNTS &amp; SAFETY</span><p class="studio-note">Manage connected platforms, token health, missed-schedule policy and hardware encoding in Settings.</p><a class="row-action" href="#/settings/creator">Open Creator &amp; Social settings</a></section>`
-    : `${workflowHtml(overview?.workflows || [])}<section class="studio-panel"><a class="row-action" href="#/settings/creator">Open Creator &amp; Social settings</a></section>`;
   return `<div class="studio-view" data-studio-view data-plan-id="${escapeHtml(plan?.plan_id || "")}">
     ${headerHtml(overview, plan, ui)}
     <p class="studio-notice" data-studio-notice role="status"></p>
+    ${plan ? filterBarHtml(ui) : ""}
     <div class="studio-grid">
       <div class="studio-main-col">${mainBody}</div>
-      <aside class="studio-rail" aria-label="Creator Studio controls">${rail}</aside>
+      <aside class="studio-rail" aria-label="Creator Studio controls">${renderStudioRail(plan, filtered, selectedId, extras.settings)}</aside>
     </div>
   </div>`;
 }

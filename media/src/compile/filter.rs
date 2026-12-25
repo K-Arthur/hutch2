@@ -195,10 +195,21 @@ fn build_video_base(
 
 fn video_chain(clip: &Clip, width: u32, height: u32, fps: &str) -> String {
     let (focus_x, focus_y) = clip.focus();
+    let zoom = clip.zoom();
+    let (scaled_w, scaled_h) = if zoom > 1.001 {
+        (
+            (((width as f64) * zoom).round() as u32).max(width)
+                + ((((width as f64) * zoom).round() as u32) % 2),
+            (((height as f64) * zoom).round() as u32).max(height)
+                + ((((height as f64) * zoom).round() as u32) % 2),
+        )
+    } else {
+        (width, height)
+    };
     let x = format!("(iw-{width})*{focus_x:.6}");
     let y = format!("(ih-{height})*{focus_y:.6}");
     format!(
-        "setpts=PTS-STARTPTS,fps={fps},scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}:{x}:{y},setsar=1,format=yuv420p"
+        "setpts=PTS-STARTPTS,fps={fps},scale={scaled_w}:{scaled_h}:force_original_aspect_ratio=increase,crop={width}:{height}:{x}:{y},setsar=1,format=yuv420p"
     )
 }
 

@@ -5,10 +5,14 @@ use crate::project::{Clip, Track};
 
 use super::{Graph, GraphRequest, asset_path, file_input, ms, secs};
 
-fn audio_clip_filter(clip: &Clip) -> String {
-    let mut chain = String::from(
-        "asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo",
-    );
+fn audio_clip_filter(clip: &Clip, vfr_sync: bool) -> String {
+    let resample = if vfr_sync {
+        "aresample=async=1000:first_pts=0:osr=48000"
+    } else {
+        "aresample=48000"
+    };
+    let mut chain =
+        format!("asetpts=PTS-STARTPTS,{resample},aformat=sample_fmts=fltp:channel_layouts=stereo");
     let gain = clip.gain_db();
     if gain.abs() > 0.001 {
         chain.push_str(&format!(",volume={gain:.3}dB"));
@@ -78,7 +82,11 @@ fn build_audio_from_video(
             continue;
         }
         let label = graph.label("av");
-        graph.push(format!("[{index}:a]{}[{label}]", audio_clip_filter(clip)));
+        let vfr_sync = request.project.has_vfr_asset();
+        graph.push(format!(
+            "[{index}:a]{}[{label}]",
+            audio_clip_filter(clip, vfr_sync)
+        ));
         labels.push(label);
     }
     if labels.is_empty() {
@@ -120,7 +128,11 @@ fn build_audio_tracks(
                 clip.source_duration_us(),
             ));
             let label = graph.label("ac");
-            graph.push(format!("[{index}:a]{}[{label}]", audio_clip_filter(clip)));
+            let vfr_sync = request.project.has_vfr_asset();
+            graph.push(format!(
+                "[{index}:a]{}[{label}]",
+                audio_clip_filter(clip, vfr_sync)
+            ));
             clip_labels.push(label);
         }
         let track_label = mix_labels(graph, &clip_labels, "atrk");

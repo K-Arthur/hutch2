@@ -174,6 +174,23 @@ fn validate_asset(id: &str, asset: &Asset) -> EngineResult<()> {
             format!("asset {id} fps is malformed"),
         ));
     }
+    if let Some(prov) = &asset.provenance {
+        validate_provenance(prov, &format!("asset {id}"))?;
+    }
+    Ok(())
+}
+
+pub(super) fn validate_provenance(prov: &super::AssetProvenance, label: &str) -> EngineResult<()> {
+    if prov.synthetic_media
+        && (prov.provider.trim().is_empty()
+            || prov.model.trim().is_empty()
+            || prov.prompt_hash.trim().is_empty())
+    {
+        return Err(invalid(
+            "invalid_provenance",
+            format!("{label} synthetic provenance requires provider, model and prompt_hash"),
+        ));
+    }
     Ok(())
 }
 

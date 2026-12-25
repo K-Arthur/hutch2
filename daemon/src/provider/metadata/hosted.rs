@@ -56,8 +56,13 @@ fn rich_model(
     )?;
     let pricing = rich_pricing(spec, entry, fetched_at)?;
     let cache_read_priced = pricing.cache_read_per_token.is_some();
-    let supported_parameters = rich_parameters(entry);
+    let mut supported_parameters = rich_parameters(entry);
     let modalities = rich_modalities(entry);
+    if modalities.iter().any(|value| value == "image")
+        && !supported_parameters.iter().any(|value| value == "vision")
+    {
+        supported_parameters.push("vision".to_string());
+    }
     let tool_formats = rich_tool_formats(provider, &supported_parameters);
     let tools = supported_parameters.iter().any(|value| value == "tools");
     let responses_api =

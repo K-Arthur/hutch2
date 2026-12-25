@@ -288,6 +288,7 @@ fn execute_call(
         .flatten();
     Ok(ToolExecution {
         output: result.text,
+        content: result.blocks,
         status,
         command,
         target: Some(receipt_target.to_string()),

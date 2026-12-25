@@ -2,7 +2,7 @@
 //! rewritten; `store_seq` is monotonic and assigned here.
 
 mod approvals;
-mod cost;
+pub(crate) mod cost;
 mod index;
 mod join;
 mod log;

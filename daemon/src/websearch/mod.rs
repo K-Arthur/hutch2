@@ -174,6 +174,7 @@ impl WebSearchHost {
         *report_slot.borrow_mut() = Some(report);
         Ok(ToolExecution {
             output,
+            content: Vec::new(),
             status: "completed",
             command: None,
             target: Some(receipt_target.to_string()),

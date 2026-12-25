@@ -1,0 +1,182 @@
+/* Content calendar filters and Post Inspector v2 — Figma Desktop / 26d. */
+
+.studio-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-14, 14px);
+}
+
+.studio-platform-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+
+.studio-inspector-grid {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) 284px;
+  gap: var(--space-12);
+  align-items: stretch;
+}
+
+.studio-inspector-media {
+  min-height: 0;
+  align-content: start;
+  text-align: center;
+}
+
+.studio-phone {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  aspect-ratio: 9 / 16;
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-panel);
+  overflow: hidden;
+}
+
+.studio-phone .studio-inspector-video {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+
+.studio-inspector-kind {
+  color: var(--color-primary);
+  font: var(--font-mono-overline);
+}
+
+.studio-insp-mid {
+  display: grid;
+  align-content: start;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+.studio-fields-panel,
+.pf-panel {
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-12);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised);
+}
+
+.studio-fields-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.studio-fields {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+}
+
+.studio-field-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+.studio-field-row dt {
+  color: var(--color-text-tertiary);
+  font: var(--font-mono-meta);
+}
+
+.studio-field-row dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--font-meta-strong);
+  overflow-wrap: anywhere;
+}
+
+.pf-list {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-8);
+  font: var(--font-meta);
+}
+
+.pf-glyph { font-weight: 700; }
+.pf-label { color: var(--color-text-primary); }
+
+.pf-detail {
+  color: var(--color-text-tertiary);
+  font: var(--font-mono-meta);
+  text-align: right;
+}
+
+.pf-row[data-status="pass"] .pf-glyph { color: var(--color-success); }
+.pf-row[data-status="warn"] .pf-glyph,
+.pf-row[data-status="warn"] .pf-detail { color: var(--color-warning); }
+.pf-row[data-status="fail"] .pf-glyph,
+.pf-row[data-status="fail"] .pf-detail { color: var(--color-error); }
+
+.pf-panel[data-blocked="true"] {
+  border-color: var(--color-error);
+}
+
+.studio-overline[data-tone="error"] {
+  color: var(--color-error);
+}
+
+.studio-slot-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+
+.studio-blocked-note {
+  color: var(--color-error);
+  font: var(--font-meta-strong);
+}
+
+.studio-queue-state {
+  font: var(--font-mono-meta);
+  color: var(--color-text-tertiary);
+}
+
+.studio-queue-state[data-state="scheduled"],
+.studio-queue-state[data-state="publishing"] { color: var(--color-primary); }
+.studio-queue-state[data-state="review"],
+.studio-queue-state[data-state="missed"] { color: var(--color-warning); }
+.studio-queue-state[data-state="failed"] { color: var(--color-error); }
+.studio-queue-state[data-state="published"],
+.studio-queue-state[data-state="drafted_in_app"] { color: var(--color-success); }
+
+@media (max-width: 1180px) {
+  .studio-inspector-grid {
+    grid-template-columns: 148px minmax(0, 1fr);
+  }
+
+  .pf-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 980px) {
+  .studio-inspector-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

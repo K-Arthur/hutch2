@@ -1,4 +1,7 @@
 use crate::json::{self, Json};
+use crate::provider::effort::{self, CanonicalEffort, EffectiveEffort};
+use crate::provider::multimodal;
+use crate::provider::registry::ModelCapabilities;
 use crate::provider::request::{self, ProviderAnswer};
 use crate::provider::routing::{
     CapabilityNeeds, DEFAULT_MAX_OUTPUT_TOKENS, RouteDecision, RunRequest,
@@ -33,24 +36,40 @@ pub(super) fn parse_request(body: &Json, bot_id: &str) -> Result<ParsedProxyRequ
     request.system = system;
     request.volatile_context = volatile;
     request.difficulty = Difficulty::Standard;
-    request.needs = CapabilityNeeds {
+    request.needs = message_needs(body, messages)?;
+    request.max_tokens = body
+        .get("max_tokens")
+        .and_then(Json::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+        .unwrap_or(DEFAULT_MAX_OUTPUT_TOKENS);
+    request.reasoning_effort = effort::explicit_from_body(body)?.map(CanonicalEffort::label);
+    Ok(ParsedProxyRequest { request, stream })
+}
+
+fn message_needs(body: &Json, messages: &[Json]) -> Result<CapabilityNeeds, String> {
+    let mut images = Vec::new();
+    let mut tool_images = false;
+    for message in messages {
+        let role = message.get("role").and_then(Json::as_str).unwrap_or("");
+        let found = multimodal::message_images(message)?;
+        if !found.is_empty() && matches!(role, "tool" | "function") {
+            tool_images = true;
+        }
+        images.extend(found);
+    }
+    let validated = multimodal::validate_image_batch(&images)?;
+    Ok(CapabilityNeeds {
         tools: body
             .get("tools")
             .and_then(Json::as_array)
             .is_some_and(|items| !items.is_empty()),
         structured_outputs: body.get("response_format").is_some(),
         min_context: None,
-        modality: None,
+        modality: (!validated.is_empty()).then(|| "image".to_string()),
+        tool_images,
         streaming: false,
         persistent: false,
-    };
-    request.max_tokens = body
-        .get("max_tokens")
-        .and_then(Json::as_u64)
-        .and_then(|value| u32::try_from(value).ok())
-        .unwrap_or(DEFAULT_MAX_OUTPUT_TOKENS);
-    request.reasoning_effort = reasoning_effort(body);
-    Ok(ParsedProxyRequest { request, stream })
+    })
 }
 
 fn split_messages(messages: &[Json]) -> (String, Vec<String>) {
@@ -90,24 +109,14 @@ fn message_text(message: &Json) -> String {
     }
 }
 
-fn reasoning_effort(body: &Json) -> Option<String> {
-    body.get("reasoning_effort")
-        .and_then(Json::as_str)
-        .or_else(|| {
-            body.get("reasoning")
-                .and_then(|value| value.get("effort"))
-                .and_then(Json::as_str)
-        })
-        .map(str::to_string)
-}
-
 pub(super) fn upstream_body(
     body: &Json,
     model: &str,
     decision: &RouteDecision,
     stream: bool,
     max_tokens: u32,
-    effort: Option<&str>,
+    effort: Option<&EffectiveEffort>,
+    capabilities: &ModelCapabilities,
 ) -> Result<Json, String> {
     let Json::Object(mut entries) = body.clone() else {
         return Err("proxied request body must be a JSON object".to_string());
@@ -125,9 +134,8 @@ pub(super) fn upstream_body(
             ensure_stream_usage(&mut entries);
         }
     }
-    if let Some(effort) = effort {
-        set_reasoning_effort(&mut entries, effort);
-    }
+    effort::apply_to_entries(&mut entries, effort);
+    effort::apply_parallel_policy(&mut entries, capabilities);
     Ok(Json::Object(entries))
 }
 
@@ -138,15 +146,6 @@ fn ensure_stream_usage(entries: &mut Vec<(String, Json)>) {
     };
     set_entry(&mut options, "include_usage", Json::from(true));
     set_entry(entries, "stream_options", Json::Object(options));
-}
-
-fn set_reasoning_effort(entries: &mut Vec<(String, Json)>, effort: &str) {
-    let mut reasoning = match entries.iter().find(|(key, _)| key == "reasoning") {
-        Some((_, Json::Object(existing))) => existing.clone(),
-        _ => Vec::new(),
-    };
-    set_entry(&mut reasoning, "effort", Json::string(effort));
-    set_entry(entries, "reasoning", Json::Object(reasoning));
 }
 
 fn set_entry(entries: &mut Vec<(String, Json)>, key: &str, value: Json) {

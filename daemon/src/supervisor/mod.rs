@@ -155,6 +155,10 @@ impl Supervisor {
         Arc::clone(&self.private)
     }
 
+    pub fn bridge_registry(&self) -> Arc<crate::agent_bridge::Registry> {
+        Arc::clone(&self.shared.bridge)
+    }
+
     pub fn persistent_registry(&self) -> Arc<crate::persistent::PersistentRegistry> {
         Arc::clone(&self.shared.persistent)
     }

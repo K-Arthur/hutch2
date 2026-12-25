@@ -10,6 +10,8 @@ use serde_json::Value;
 use crate::error::{EngineError, EngineResult};
 use crate::proc::{file_exists_file, run_capture};
 
+pub use crate::probe_timing::{StreamTiming, detect_packet_vfr, probe_stream_timing};
+
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -74,20 +76,30 @@ pub fn probe(ffprobe: &Path, path: &Path) -> EngineResult<ProbeReport> {
         path.display().to_string(),
     ];
     let captured = run_capture(ffprobe, &args, PROBE_TIMEOUT)?;
+    if captured.timed_out {
+        return Err(EngineError::new(
+            "engine_timeout",
+            format!("ffprobe timed out on {}", path.display()),
+        ));
+    }
     if !captured.success() {
         return Err(EngineError::new(
-            "probe_failed",
+            "unsupported_media",
             format!(
-                "ffprobe failed on {}: {}",
+                "corrupt or unsupported media {}: {}",
                 path.display(),
-                captured.tail(400)
+                captured.tail(240)
             ),
         ));
     }
     let value: Value = serde_json::from_str(&captured.stdout).map_err(|error| {
         EngineError::new("probe_failed", format!("invalid ffprobe json: {error}"))
     })?;
-    parse_probe(path, &value)
+    let mut report = parse_probe(path, &value)?;
+    if !report.vfr && report.video.is_some() && detect_packet_vfr(ffprobe, path).unwrap_or(false) {
+        report.vfr = true;
+    }
+    Ok(report)
 }
 
 pub fn parse_probe(path: &Path, value: &Value) -> EngineResult<ProbeReport> {
@@ -261,7 +273,7 @@ pub fn aligned_to_keyframe(keys: &[u64], at_us: u64, tolerance_us: u64) -> bool 
     keys.iter().any(|key| key.abs_diff(at_us) <= tolerance_us)
 }
 
-fn text_field(value: &Value, key: &str) -> Option<String> {
+pub(crate) fn text_field(value: &Value, key: &str) -> Option<String> {
     value
         .get(key)
         .and_then(Value::as_str)
@@ -270,7 +282,7 @@ fn text_field(value: &Value, key: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-fn seconds_to_us(text: &str) -> Option<u64> {
+pub(crate) fn seconds_to_us(text: &str) -> Option<u64> {
     let seconds: f64 = text.trim().parse().ok()?;
     if !seconds.is_finite() || seconds < 0.0 {
         return None;

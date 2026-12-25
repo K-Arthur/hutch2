@@ -153,6 +153,46 @@ crates and adds no third-party crate dependency. Engine binaries are pinned in
 
 Declared total remains 19 third-party dependency names in the tracked workspace.
 
+## Creator Studio and social publishing (Creator Studio Phase 2)
+
+No new third-party crate dependency was added: `daemon/src/studio/` uses the
+workspace JSON/SHA-256/HMAC helpers and the existing curl-backed HTTP transport.
+Protocol references (YouTube Data API v3, Instagram Graph Content Publishing,
+TikTok Content Posting API v2) and the inspected reference repositories
+(`porjo/youtubeuploader` Apache-2.0, `mcpware/instagram-mcp` MIT,
+`mikusnuz/meta-mcp` MIT) are attributed in
+[`daemon/THIRD_PARTY_NOTICES.md`](../daemon/THIRD_PARTY_NOTICES.md); no upstream
+source is vendored or linked.
+
+## Direct dependency license audit (Creator Phase 4)
+
+Verified against `cargo metadata` on 2026-12-24; all 19 declared direct crates
+use permissive licenses compatible with Hutch's Apache-2.0 distribution:
+
+| Crate | Version | SPDX license |
+|---|---|---|
+| `tauri`, `tauri-build` | 2.13.0 / 2.8.0 | Apache-2.0 OR MIT |
+| `serde`, `serde_json` | 1.0.230 / 1.0.157 | MIT OR Apache-2.0 |
+| `crossterm` | 0.29.0 | MIT |
+| `ed25519-dalek` | 2.1.1 | BSD-3-Clause |
+| `getrandom` | 0.3.4 | MIT OR Apache-2.0 |
+| `chacha20poly1305` | 0.10.1 | Apache-2.0 OR MIT |
+| `aes-gcm` | 0.10.3 | Apache-2.0 OR MIT |
+| `p256` | 0.13.2 | Apache-2.0 OR MIT |
+| `hkdf`, `hmac`, `sha2` | 0.12.4 / 0.12.1 / 0.10.9 | MIT OR Apache-2.0 |
+| `base64` | 0.22.1 | MIT OR Apache-2.0 |
+| `earshot` | 2.0.0 | MIT OR Apache-2.0 |
+| `cpal` | 0.18.2 | Apache-2.0 |
+| `rubato` | 5.1.1 | MIT OR Apache-2.0 |
+| `decibri-aec` | 0.2.0 | Apache-2.0 |
+| `sherpa-onnx` | 2.0.4 | Apache-2.0 |
+
+Media engine binaries (FFmpeg `n9.1`, FFprobe, optional whisper.cpp) and the
+OTIO/auto-editor/libass references are pinned and attributed in
+`media/upstream.lock.json`, `media/THIRD_PARTY_NOTICES.md` and
+`media/licenses/`. Voice crates, models and the pinned static archive are in
+`voice/THIRD_PARTY_NOTICES.md` and `voice/licenses/`.
+
 ## Sharing one daemon (`hutch-attach`)
 
 No new third-party dependency name was added. `hutch-attach` reuses the

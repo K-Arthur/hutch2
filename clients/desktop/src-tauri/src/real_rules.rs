@@ -120,6 +120,38 @@ pub fn pass_skill_gate(
     )
 }
 
+/// The assistants Hutch ships (Studio and Planner) and whether each is added.
+pub fn list_ready_made(client: Option<&DaemonClient>) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    let items = client
+        .get("/v1/ready-made", TIMEOUT)
+        .map_err(|error| format!("The ready-made list could not be read: {error}"))?;
+    if !items.is_array() {
+        return Err(
+            "The ready-made list came back in a shape this app does not understand.".to_string(),
+        );
+    }
+    Ok(items)
+}
+
+/// Adds one ready-made assistant. It writes its skills and the assistant, and
+/// allows nothing: each skill is still reviewed through the first-use gate.
+pub fn add_ready_made(client: Option<&DaemonClient>, id: &str) -> Result<Value, String> {
+    let client = client.ok_or_else(|| "The Hutch engine is not connected.".to_string())?;
+    if id.is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        return Err(format!("{id:?} is not a ready-made assistant id."));
+    }
+    client.post(
+        &format!("/v1/ready-made/{id}/add"),
+        Some(&json!({})),
+        TIMEOUT,
+    )
+}
+
 pub fn list_mcp_servers(app_data: &Path) -> Vec<Value> {
     let dir = app_data.join("mcp");
     let Ok(entries) = fs::read_dir(&dir) else {

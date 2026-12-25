@@ -3,6 +3,7 @@
 
 mod finish;
 mod options;
+mod prepare;
 mod submit;
 mod worker;
 

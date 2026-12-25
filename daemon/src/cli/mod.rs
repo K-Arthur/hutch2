@@ -1,4 +1,5 @@
 pub mod bot;
+pub mod bridge;
 pub mod channel;
 pub mod commands;
 pub mod failure;

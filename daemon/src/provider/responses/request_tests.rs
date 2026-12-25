@@ -78,6 +78,49 @@ fn maps_chat_completions_to_responses_and_never_sends_a_variant_suffix() {
 }
 
 #[test]
+fn preserves_tool_result_images_as_input_image_items() {
+    let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    png.extend_from_slice(&13u32.to_be_bytes());
+    png.extend_from_slice(b"IHDR");
+    png.extend_from_slice(&1u32.to_be_bytes());
+    png.extend_from_slice(&1u32.to_be_bytes());
+    png.extend_from_slice(&[8, 2, 0, 0, 0, 0, 0, 0, 0]);
+    let encoded = crate::provider::image::encode_base64(&png);
+    let body = parse(&format!(
+        r#"{{"messages":[{{"role":"system","content":"Be careful."}},{{"role":"tool","tool_call_id":"call-img","content":[{{"type":"text","text":"contact sheet"}},{{"type":"image_url","image_url":{{"url":"data:image/png;base64,{encoded}"}}}}]}}]}}"#
+    ))
+    .expect("json");
+    let chain = ChainStore::new();
+    let prepared = build(
+        &body,
+        "gpt-5.1",
+        &chain,
+        "run-img",
+        &api(),
+        true,
+        true,
+        256,
+        None,
+    )
+    .expect("prepared");
+    let input = prepared
+        .body
+        .get("input")
+        .and_then(Json::as_array)
+        .expect("input");
+    let output = input[0]
+        .get("output")
+        .and_then(Json::as_array)
+        .expect("image output array");
+    assert!(
+        output
+            .iter()
+            .any(|item| item.get("type").and_then(Json::as_str) == Some("input_image")),
+        "{output:?}"
+    );
+}
+
+#[test]
 fn chained_calls_send_only_new_items_and_store_false_is_stateless() {
     let chain = ChainStore::new();
     let first = prepared(&chain, &chat_body(""), "run-1", true);

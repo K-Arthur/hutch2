@@ -3,16 +3,23 @@
 //! All FFmpeg/FFprobe work runs in the separate lazy `hutch-media` host.
 
 pub mod config;
+pub mod edit_plan;
 pub(crate) mod events;
 mod host;
+mod ingest;
 mod jobs;
+mod nle;
 mod ops;
-mod project;
+mod preflight;
+pub(crate) mod project;
+pub mod provenance;
+pub mod qc;
 mod runner;
 mod service;
+pub mod style;
 mod sweep;
 mod tools;
-mod util;
+pub(crate) mod util;
 mod validate;
 
 use std::collections::{HashMap, VecDeque};
@@ -52,6 +59,7 @@ pub struct MediaService {
     pub(crate) global_events: Arc<EventLog>,
     pub(crate) next_job: AtomicU64,
     pub(crate) capabilities: Mutex<Option<Json>>,
+    pub(crate) preflight_cache: Mutex<Option<(std::time::Instant, Json)>>,
     pub(crate) project_lock: Mutex<()>,
     pub(crate) handles: Mutex<Vec<(String, JoinHandle<()>)>>,
     /// Crash-debris sweep runs once per process, on the first render.
@@ -81,6 +89,7 @@ impl MediaService {
             global_events: Arc::new(EventLog::new()),
             next_job: AtomicU64::new(0),
             capabilities: Mutex::new(None),
+            preflight_cache: Mutex::new(None),
             project_lock: Mutex::new(()),
             handles: Mutex::new(Vec::new()),
             swept: std::sync::Once::new(),

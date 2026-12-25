@@ -42,7 +42,7 @@ test("renders Video & Timeline workspace with quick actions, safe zones, and liv
   );
 
   assert.match(html, /Video &amp; timeline studio/);
-  assert.match(html, /Trim silence/);
+  assert.match(html, /Remove silences/);
   assert.match(html, /Generate captions/);
   assert.match(html, /Reframe 9:16/);
   assert.match(html, /Render export/);

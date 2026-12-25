@@ -7,6 +7,7 @@ use hutch_policy::{Action, Decision, PolicyDecision, ReasonCode};
 
 use crate::json::Json;
 use crate::policy::{ActionProposal, ApprovalState, GateOutcome, PolicyGate};
+use crate::provider::multimodal::ContentBlock;
 use crate::store::{EventType, RecordDraft, Source, Store, payload};
 use crate::time::{now_rfc3339, unix_millis};
 
@@ -29,6 +30,7 @@ pub struct ProposedCall {
 
 pub struct ToolExecution {
     pub output: String,
+    pub content: Vec<ContentBlock>,
     pub status: &'static str,
     pub command: Option<String>,
     pub target: Option<String>,
@@ -51,6 +53,7 @@ pub struct CallResult {
     pub approval_id: Option<String>,
     pub receipt: Option<payload::Receipt>,
     pub output: Option<String>,
+    pub content: Vec<ContentBlock>,
     pub executed: bool,
 }
 
@@ -192,6 +195,7 @@ impl ToolHost {
             Ok(execution) => execution,
             Err(error) => ToolExecution {
                 output: error,
+                content: Vec::new(),
                 status: "failed",
                 command: None,
                 target: None,
@@ -199,6 +203,16 @@ impl ToolHost {
             },
         };
         execution.output = self.gate.scrubber().scrub_text(&execution.output);
+        execution.content = execution
+            .content
+            .into_iter()
+            .map(|block| match block {
+                ContentBlock::Text(text) => {
+                    ContentBlock::Text(self.gate.scrubber().scrub_text(&text))
+                }
+                other => other,
+            })
+            .collect();
         let receipt = self.append_execution(call, &execution, approval_id, now)?;
         for (index, item) in execution.costs.iter().enumerate() {
             self.record_root_cost(
@@ -217,6 +231,7 @@ impl ToolHost {
             approval_id: approval_id.map(str::to_string),
             receipt: Some(receipt),
             output: Some(execution.output),
+            content: execution.content,
             executed: execution.status == "completed",
         })
     }
@@ -333,6 +348,7 @@ impl ToolHost {
             approval_id: approval_id.map(str::to_string),
             receipt: Some(receipt),
             output: Some(reason),
+            content: Vec::new(),
             executed: false,
         })
     }

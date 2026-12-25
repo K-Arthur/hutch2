@@ -19,7 +19,7 @@ pub(super) fn draw_queue_pane(
     let mut filter_line = Line::new();
     let label = format!(
         "State [f]: {}   Platform [p]: {}",
-        c.state_filter_name(),
+        c.state_filter_name().replace('_', " "),
         c.platform_filter_name()
     );
     push_span(
@@ -81,13 +81,38 @@ fn draw_queue_body(
         );
     }
     if let Some(sel) = items.get(c.queue_selected) {
-        let mut line = Line::new();
-        let text = format!(
-            "Selected: {} · {} · approval={} · {}",
-            sel.platform, sel.title, sel.approval_state, sel.media_path
+        draw_selected_detail(buffer, sel, x, panel_y + list_h, w);
+    }
+}
+
+/// Two lines under the list: what is selected, then why it failed if it did.
+fn draw_selected_detail(
+    buffer: &mut CellBuffer,
+    sel: &CreatorQueueItem,
+    x: usize,
+    y: usize,
+    w: usize,
+) {
+    let mode = match sel.publish_mode.as_str() {
+        "inbox" => " (inbox draft)",
+        "direct" => " (direct post)",
+        _ => "",
+    };
+    let mut line = Line::new();
+    let text = format!(
+        "Selected: {}{} · {} · approval={} · {}",
+        sel.platform, mode, sel.title, sel.approval_state, sel.media_path
+    );
+    push_span(&mut line, text, Style::new().fg(Role::Warning));
+    draw_line(buffer, x, y, &fit_line(&line, w), w);
+    if !sel.failure.is_empty() {
+        let mut why = Line::new();
+        push_span(
+            &mut why,
+            format!("Why: {}", sel.failure),
+            Style::new().fg(Role::Error),
         );
-        push_span(&mut line, text, Style::new().fg(Role::Warning));
-        draw_line(buffer, x, panel_y + list_h, &fit_line(&line, w), w);
+        draw_line(buffer, x, y + 1, &fit_line(&why, w), w);
     }
 }
 
@@ -250,7 +275,7 @@ pub(super) fn draw_queue_row(
     );
     push_span(
         &mut line,
-        format!("{:<12} ", format!("[{}]", item.state)),
+        format!("{:<14} ", format!("[{}]", state_label(item))),
         Style::new().fg(st_fg).bg(bg).bold(),
     );
     let slot: String = item.scheduled_for.chars().take(16).collect();
@@ -268,12 +293,23 @@ pub(super) fn draw_queue_row(
     draw_line(buffer, x, y, &fit_line(&line, w), w);
 }
 
+/// The state as a person reads it. A TikTok post waiting to go to the inbox
+/// says so; a post sitting in the TikTok inbox is an inbox draft, not published.
+fn state_label(item: &CreatorQueueItem) -> String {
+    match (item.state.as_str(), item.publish_mode.as_str()) {
+        ("drafted_in_app", _) => "inbox draft".to_string(),
+        ("scheduled" | "publishing", "inbox") => format!("{} inbox", item.state),
+        (state, _) => state.to_string(),
+    }
+}
+
 fn short_platform(platform: &str) -> &'static str {
     match platform {
         "youtube_long" => "YT 16:9",
         "youtube_short" => "YT Short",
         "instagram_reel" => "IG Reel",
         "instagram_carousel" => "IG Car.",
+        "instagram_image" => "IG Image",
         "tiktok_video" => "TT Video",
         "tiktok_carousel" => "TT Car.",
         "x_post" => "X Post",

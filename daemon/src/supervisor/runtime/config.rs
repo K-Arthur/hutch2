@@ -7,13 +7,14 @@ pub(crate) fn ensure_config_dir(
     config_dir: &Path,
     app_data: &Path,
     proxy_base: &str,
+    bridge: Option<&Path>,
     log: &LogFile,
 ) -> std::io::Result<bool> {
     fs::create_dir_all(config_dir)?;
     let config_path = config_dir.join("config.toml");
-    let rendered = match crate::provider::zeroclaw::render(app_data, proxy_base) {
+    let rendered = match crate::provider::zeroclaw::render_with(app_data, proxy_base, bridge) {
         Ok(Some(rendered)) => rendered,
-        Ok(None) => crate::provider::zeroclaw::render_seed(proxy_base),
+        Ok(None) => crate::provider::zeroclaw::render_seed_with(proxy_base, bridge),
         Err(error) => {
             return Err(std::io::Error::other(format!(
                 "provider configuration cannot render the ZeroClaw proxy config: {error}"
@@ -45,11 +46,13 @@ mod tests {
         let app_data = root.join("app-data");
         let log = LogFile::open(&root.join("test.log")).expect("log");
         let proxy = "http://127.0.0.1:1234/v1";
-        assert!(ensure_config_dir(&config_dir, &app_data, proxy, &log).expect("first write"));
-        assert!(!ensure_config_dir(&config_dir, &app_data, proxy, &log).expect("unchanged"));
+        assert!(ensure_config_dir(&config_dir, &app_data, proxy, None, &log).expect("first write"));
+        assert!(!ensure_config_dir(&config_dir, &app_data, proxy, None, &log).expect("unchanged"));
         let path = config_dir.join("config.toml");
         std::fs::write(&path, "stale").expect("stale config");
-        assert!(ensure_config_dir(&config_dir, &app_data, proxy, &log).expect("changed content"));
+        assert!(
+            ensure_config_dir(&config_dir, &app_data, proxy, None, &log).expect("changed content")
+        );
         let text = std::fs::read_to_string(&path).expect("config");
         assert!(text.contains(proxy));
         let _ = std::fs::remove_dir_all(&root);

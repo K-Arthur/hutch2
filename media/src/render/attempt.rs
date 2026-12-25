@@ -10,7 +10,7 @@ use std::thread::{self, JoinHandle};
 use serde_json::Value;
 
 use crate::compile::{RenderPlan, RenderSpec};
-use crate::error::{EngineError, EngineResult};
+use crate::error::{EngineError, EngineResult, io_error, is_disk_full_text};
 use crate::verify::{self, VerifyReport};
 
 use super::CancelHandle;
@@ -65,9 +65,10 @@ fn spawn_ffmpeg(
     cancel: &CancelHandle,
 ) -> EngineResult<(Option<ChildStdout>, JoinHandle<String>)> {
     if let Err(error) = fs::create_dir_all(&spec.temp_dir) {
-        return Err(EngineError::new(
+        return Err(io_error(
             "temp_dir_failed",
-            format!("cannot create {}: {error}", spec.temp_dir),
+            format!("cannot create {}", spec.temp_dir),
+            &error,
         ));
     }
     prepare_writes(spec, plan)?;
@@ -128,12 +129,16 @@ fn finish_attempt(
     let success = status.is_some_and(|status| status.success());
     if !success {
         let code = status.and_then(|status| status.code());
+        let detail = events::truncate(&stderr_tail, 1200);
+        if is_disk_full_text(&stderr_tail) {
+            return AttemptResult::Failed(EngineError::new(
+                "disk_full",
+                format!("ffmpeg ran out of disk space: {detail}"),
+            ));
+        }
         return AttemptResult::Failed(EngineError::new(
             "render_failed",
-            format!(
-                "ffmpeg exited with {code:?}: {}",
-                events::truncate(&stderr_tail, 1200)
-            ),
+            format!("ffmpeg exited with {code:?}: {detail}"),
         ));
     }
     if spec.options.verify == Some(false) {
@@ -167,9 +172,10 @@ fn prepare_writes(spec: &RenderSpec, plan: &RenderPlan) -> EngineResult<()> {
             ));
         }
         fs::write(path, content).map_err(|error| {
-            EngineError::new(
+            io_error(
                 "temp_dir_failed",
-                format!("cannot write {}: {error}", path.display()),
+                format!("cannot write {}", path.display()),
+                &error,
             )
         })?;
     }

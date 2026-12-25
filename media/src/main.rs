@@ -5,6 +5,8 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
 
+mod rpc;
+
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -42,6 +44,8 @@ struct VerifyWire {
     path: String,
     #[serde(default)]
     expect: Expect,
+    #[serde(default)]
+    temp_dir: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -197,7 +201,7 @@ fn run_one_shot(command: &str, engine: &Engine, rest: Value) -> EngineResult<Val
                 &engine.ffprobe,
                 Path::new(&wire.path),
                 &wire.expect,
-                None,
+                wire.temp_dir.as_deref().map(Path::new),
             )?;
             to_value(&report)
         }
@@ -207,10 +211,21 @@ fn run_one_shot(command: &str, engine: &Engine, rest: Value) -> EngineResult<Val
             to_value(&result)
         }
         "otio" => run_otio(rest),
-        other => Err(EngineError::new(
-            "unknown_command",
-            format!("unknown hutch-media command {other}"),
-        )),
+        other => {
+            let rpc_engine = rpc::RpcEngine {
+                ffmpeg: engine.ffmpeg.clone(),
+                ffprobe: engine.ffprobe.clone(),
+                relaxed: engine.relaxed,
+                cache_dir: engine.cache_dir.clone(),
+            };
+            if let Some(result) = rpc::dispatch_extended(other, &rpc_engine, rest) {
+                return result;
+            }
+            Err(EngineError::new(
+                "unknown_command",
+                format!("unknown hutch-media command {other}"),
+            ))
+        }
     }
 }
 

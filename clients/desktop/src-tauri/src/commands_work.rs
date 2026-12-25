@@ -24,7 +24,13 @@ pub fn preferences_get(state: State<'_, AppState>) -> Result<Value, String> {
 
 #[tauri::command(async)]
 pub fn preferences_patch(patch: Value, state: State<'_, AppState>) -> Result<Value, String> {
+    let renders_at_once = patch
+        .pointer("/creator/max_parallel_renders")
+        .and_then(Value::as_u64);
     let prefs = preferences::patch_preferences(&state.app_data, &patch)?;
+    if renders_at_once.is_some() {
+        crate::media_limits::write_max_jobs(&state.app_data, prefs.creator.max_parallel_renders)?;
+    }
     serde_json::to_value(prefs).map_err(|e| e.to_string())
 }
 
@@ -96,6 +102,18 @@ pub fn skills_list(state: State<'_, AppState>) -> Result<Value, String> {
 pub fn skill_get(skill_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);
     real_rules::get_skill(client.as_ref(), &skill_id)
+}
+
+#[tauri::command(async)]
+pub fn ready_made_list(state: State<'_, AppState>) -> Result<Value, String> {
+    let client = client_opt(&state);
+    real_rules::list_ready_made(client.as_ref())
+}
+
+#[tauri::command(async)]
+pub fn ready_made_add(id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    let client = client_opt(&state);
+    real_rules::add_ready_made(client.as_ref(), &id)
 }
 
 #[tauri::command(async)]

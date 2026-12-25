@@ -210,12 +210,14 @@ fn open_acp_session(
     occurred_at: &str,
     index: usize,
 ) -> Result<String, SupervisorError> {
+    let slot = open_bridge_slot(shared, run_id, turn);
     let result = request(
         shared,
         "session/new",
         acp::session_new_params("default"),
         shared.config.start_timeout,
     );
+    drop(slot);
     let session = match result {
         Ok(result) => acp::session_id(&result),
         Err(error) => {
@@ -240,6 +242,35 @@ fn open_acp_session(
         fail_run(shared, index, message.clone());
         SupervisorError::Acp { message }
     })
+}
+
+/// Open the single bridge claim window for this run's offered tools.
+fn open_bridge_slot<'a>(
+    shared: &'a Arc<Shared>,
+    run_id: &str,
+    turn: &PromptTurn,
+) -> Option<crate::agent_bridge::SlotGuard<'a>> {
+    shared.config.bridge_command.as_ref()?;
+    let tools = crate::agent_bridge::offered_for_bot(
+        &shared.config.app_data,
+        &shared.store,
+        crate::agent_bridge::catalog(),
+        &turn.bot_id,
+    )
+    .unwrap_or_else(|error| {
+        let message = format!("agent bridge: no tools offered: {error}");
+        shared.log.line("supervisor", &message);
+        Vec::new()
+    });
+    match shared.bridge.open_slot(run_id, &turn.bot_id, tools) {
+        Ok(guard) => Some(guard),
+        Err(error) => {
+            shared
+                .log
+                .line("supervisor", &format!("agent bridge: {error}"));
+            None
+        }
+    }
 }
 
 fn fail_run(shared: &Arc<Shared>, index: usize, message: String) {

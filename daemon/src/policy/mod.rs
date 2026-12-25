@@ -18,7 +18,7 @@ pub mod queue;
 mod rule_audit;
 pub mod rules;
 pub(crate) mod snapshot;
-mod spend;
+pub(crate) mod spend;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};

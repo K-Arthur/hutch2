@@ -4,7 +4,6 @@ import { openChannelModal, openRuleEditModal } from "./settings-modals.js";
 import { bindSubscriptionEvents } from "./settings-subscriptions-bind.js";
 import { bindVoiceSettings } from "./settings-voice-bind.js";
 import { bindPhoneEvents, bindRelayEvents } from "./settings-phone-relay-bind.js";
-import { bindCreatorSettings } from "./settings-creator-bind.js";
 
 function settingsUi(ctx) {
   const ui = (ctx.state.settingsUi ||= {});
@@ -323,7 +322,17 @@ export function bindSettings(main, ctx) {
   bindPreferencesEvents(main, ctx);
   bindRulesAndChannels(main, ctx);
   bindVoiceSettings(main, ctx);
-  bindCreatorSettings(main, ctx);
+  // Creator & Social loads its OAuth flow and modals only when that tab is open.
+  if (main.querySelector("[data-creator-settings]")) {
+    import("./settings-creator-bind.js")
+      .then((module) => module.bindCreatorSettings(main, ctx))
+      .catch((error) => ctx.showError?.(error));
+  }
+  if (main.querySelector("[data-video-editor]")) {
+    import("./settings-video-editor-bind.js")
+      .then((module) => module.bindVideoEditor(main, ctx))
+      .catch((error) => ctx.showError?.(error));
+  }
   bindPhoneEvents(main, ctx);
   bindRelayEvents(main, ctx);
 }

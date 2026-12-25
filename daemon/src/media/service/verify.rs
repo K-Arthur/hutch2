@@ -28,12 +28,18 @@ impl MediaService {
         let workspace = self.workspace_root()?;
         let resolved = resolve_workspace_file(&workspace, &raw, "verify input")?;
         let expect = parse_expect(body)?;
+        let scratch = self.config()?.scratch_root(&self.app_data);
+        let _ = std::fs::create_dir_all(&scratch);
         let fields = vec![
             (
                 "path".to_string(),
                 Json::string(resolved.to_string_lossy().to_string()),
             ),
             ("expect".to_string(), Json::Object(expect)),
+            (
+                "temp_dir".to_string(),
+                Json::string(scratch.to_string_lossy().to_string()),
+            ),
         ];
         let mut result = self.host_call("verify", fields, 60_000)?;
         if let Some(probe) = result.get_mut("probe")

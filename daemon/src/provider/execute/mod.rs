@@ -103,13 +103,17 @@ impl Router {
         let mut request = self.resolve_request(request)?;
         let decision = routing::resolve_route(&config, policy, &self.store, &request)
             .map_err(RouterError::new)?;
-        if super::deepseek::is_deepseek_route(&decision.provider.provider.id, &decision.model.id) {
-            request.reasoning_effort = super::deepseek::direct_effort_value(
-                &decision.provider.provider.id,
-                &decision.model.id,
-                &request,
-            );
+        crate::provider::multimodal::validate_request_blocks(&request).map_err(RouterError::new)?;
+        if request.reasoning_effort.is_none()
+            && let Some(role) = &decision.selected_role
+            && let Some(raw) = &role.route.reasoning_effort
+        {
+            request.reasoning_effort = Some(raw.clone());
         }
+        let effective =
+            super::effort::resolve_effort(&decision.provider.provider, &decision.model, &request)
+                .map_err(RouterError::new)?;
+        request.reasoning_effort = effective.map(|value| value.label);
         let run_id = self.mint_run_id();
         let occurred_at = now_rfc3339();
         self.start_run(&run_id, &decision, &request, &occurred_at)?;

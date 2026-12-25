@@ -30,6 +30,10 @@ pub enum PaletteAction {
     CreatorJobs,
     CreatorQueue,
     CreatorRunWorkflow,
+    CreatorPlan,
+    CreatorCheck,
+    CreatorNle,
+    CreatorHardNo,
     Settings,
     Providers,
     Themes,
@@ -158,6 +162,22 @@ impl App {
             "Creator studio: run workflow".into(),
             PaletteAction::CreatorRunWorkflow,
         ));
+        items.push((
+            "Creator studio: edit plan review".into(),
+            PaletteAction::CreatorPlan,
+        ));
+        items.push((
+            "Creator studio: delivery check".into(),
+            PaletteAction::CreatorCheck,
+        ));
+        items.push((
+            "Creator studio: export NLE timeline (Resolve, Premiere XML, OTIO)".into(),
+            PaletteAction::CreatorNle,
+        ));
+        items.push((
+            "Creator studio: hard-no rules".into(),
+            PaletteAction::CreatorHardNo,
+        ));
     }
 
     fn dynamic_entries(&self) -> Vec<(String, PaletteAction)> {
@@ -216,6 +236,19 @@ impl App {
             PaletteAction::CreatorRunWorkflow => {
                 self.open_creator(Some(crate::work::creator::CreatorPane::Workflows));
                 self.dispatch_creator_run_workflow(None);
+            }
+            PaletteAction::CreatorPlan => {
+                self.open_creator(Some(crate::work::creator::CreatorPane::Plan))
+            }
+            PaletteAction::CreatorCheck => {
+                self.open_creator(Some(crate::work::creator::CreatorPane::Check))
+            }
+            PaletteAction::CreatorNle => {
+                self.open_creator(Some(crate::work::creator::CreatorPane::Plan));
+                self.dispatch_nle_export(None);
+            }
+            PaletteAction::CreatorHardNo => {
+                self.open_creator(Some(crate::work::creator::CreatorPane::Style))
             }
             PaletteAction::Settings => self.open_settings(),
             PaletteAction::Providers => self.open_providers(),

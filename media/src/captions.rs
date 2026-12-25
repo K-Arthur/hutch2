@@ -157,7 +157,12 @@ pub fn to_ass(cues: &[Cue], canvas_width: u32, canvas_height: u32, style: &Capti
     let font_size = style
         .font_size
         .unwrap_or_else(|| (canvas_height / 14).clamp(16, 72));
-    let margin_v = style.margin_v.min(canvas_height.saturating_div(3)).max(4);
+    // Up to two fifths of the canvas: a 1080x1920 caption can sit above the
+    // 672 px Shorts/Reels bottom chrome (a third, 640 px, could not).
+    let margin_v = style
+        .margin_v
+        .min(canvas_height.saturating_mul(2).saturating_div(5))
+        .max(4);
     let font = ass_escape(&style.font);
     let mut out = String::new();
     out.push_str("[Script Info]\nScriptType: v4.00+\n");

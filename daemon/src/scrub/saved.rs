@@ -31,6 +31,8 @@ enum SecretKind {
     ChatGpt,
     Channel,
     Fcm,
+    Platform,
+    VideoGen,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,6 +119,16 @@ impl SecretScrubber {
                 let raw = self.credentials.fcm_credential_resolve(&item.reference)?;
                 collect_json_secret_values(&raw, values)?;
             }
+            SecretKind::Platform => {
+                let raw = self.credentials.platform_tokens_resolve(&item.reference)?;
+                collect_json_secret_values(&raw, values)?;
+            }
+            SecretKind::VideoGen => {
+                if self.credentials.videogen_key_present(&item.reference)? {
+                    let secret = self.credentials.videogen_key_resolve(&item.reference)?;
+                    values.push(secret);
+                }
+            }
         }
         Ok(())
     }
@@ -138,6 +150,8 @@ fn configured_refs(app_data: &Path) -> Result<Vec<SecretRef>, String> {
     }
     collect_channel_refs(app_data, &mut refs)?;
     collect_subscription_refs(app_data, &mut refs)?;
+    collect_platform_refs(app_data, &mut refs)?;
+    collect_videogen_refs(app_data, &mut refs)?;
     let devices = app_data.join("push").join("devices.json");
     if devices.exists() && has_devices(&devices)? {
         push_ref(
@@ -162,6 +176,44 @@ fn collect_channel_refs(app_data: &Path, refs: &mut Vec<SecretRef>) -> Result<()
         push_ref(refs, SecretKind::Channel, &email.password_ref);
         if let Some(reference) = email.smtp_password_ref {
             push_ref(refs, SecretKind::Channel, &reference);
+        }
+    }
+    Ok(())
+}
+
+fn collect_platform_refs(app_data: &Path, refs: &mut Vec<SecretRef>) -> Result<(), String> {
+    let path = app_data.join("studio").join("accounts.json");
+    let Some(value) = read_json_if_exists(&path)? else {
+        return Ok(());
+    };
+    for account in value
+        .get("accounts")
+        .and_then(Json::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(reference) = account.get("token_ref").and_then(Json::as_str) {
+            push_ref(refs, SecretKind::Platform, reference);
+        }
+    }
+    Ok(())
+}
+
+fn collect_videogen_refs(app_data: &Path, refs: &mut Vec<SecretRef>) -> Result<(), String> {
+    let path = app_data
+        .join("studio")
+        .join("videogen")
+        .join("providers.json");
+    let Some(value) = read_json_if_exists(&path)? else {
+        return Ok(());
+    };
+    if let Some(entries) = value.get("providers").and_then(Json::as_object) {
+        for (_adapter, config) in entries {
+            if let Some(reference) = config.get("credential_ref").and_then(Json::as_str)
+                && !reference.is_empty()
+            {
+                push_ref(refs, SecretKind::VideoGen, reference);
+            }
         }
     }
     Ok(())

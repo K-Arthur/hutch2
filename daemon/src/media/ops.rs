@@ -23,6 +23,7 @@ pub fn apply_op(doc: &Json, op: &Json) -> Result<Json, RouteError> {
         "set_audio" => op_set_audio(&mut next, op)?,
         "set_captions" => op_set_captions(&mut next, op)?,
         "set_canvas" => op_set_canvas(&mut next, op)?,
+        "set_markers" => op_set_markers(&mut next, op)?,
         "remove_silence" => op_remove_silence(&mut next, op)?,
         other => {
             return Err(bad_request(
@@ -35,50 +36,97 @@ pub fn apply_op(doc: &Json, op: &Json) -> Result<Json, RouteError> {
 }
 
 fn op_set_reframe(doc: &mut Json, op: &Json) -> Result<(), RouteError> {
-    reject_unknown(op, &["type", "clip_id", "mode", "focus_x", "focus_y"], "op")?;
+    reject_unknown(
+        op,
+        &[
+            "type",
+            "clip_id",
+            "mode",
+            "focus_x",
+            "focus_y",
+            "zoom",
+            "keyframes",
+        ],
+        "op",
+    )?;
     let clip_id = string_field(op, "clip_id", "op")?;
     let mode = optional_string(op, "mode", "op")?;
     let focus_x = op.get("focus_x").cloned();
     let focus_y = op.get("focus_y").cloned();
-    if mode.is_none() && focus_x.is_none() && focus_y.is_none() {
+    let zoom = op.get("zoom").cloned();
+    let keyframes = op.get("keyframes").cloned();
+    if mode.is_none()
+        && focus_x.is_none()
+        && focus_y.is_none()
+        && zoom.is_none()
+        && keyframes.is_none()
+    {
         return Err(bad_request(
             "invalid_operation",
-            "set_reframe needs mode, focus_x or focus_y",
+            "set_reframe needs mode, focus_x, focus_y, zoom or keyframes",
         ));
     }
     let clip = clip_mut(doc, &clip_id).ok_or_else(|| clip_not_found(&clip_id))?;
-    let mut entries: Vec<(String, Json)> = Vec::new();
-    let current_mode = clip
-        .get("reframe")
+    let existing_reframe = clip.get("reframe").cloned();
+    let mut entries = build_reframe_entries(existing_reframe.as_ref(), mode, focus_x, focus_y)?;
+    if let Some(value) = zoom {
+        entries.push(("zoom".to_string(), numeric_or_null(value, "zoom")?));
+    } else if let Some(prev) = existing_reframe
+        .as_ref()
+        .and_then(|value| value.get("zoom"))
+        .cloned()
+        && !matches!(prev, Json::Null)
+    {
+        entries.push(("zoom".to_string(), prev));
+    }
+    if let Some(value) = keyframes {
+        entries.push(("keyframes".to_string(), value));
+    } else if let Some(prev) = existing_reframe
+        .as_ref()
+        .and_then(|value| value.get("keyframes"))
+        .cloned()
+        && !matches!(prev, Json::Null)
+    {
+        entries.push(("keyframes".to_string(), prev));
+    }
+    set(clip, "reframe", Json::Object(entries));
+    Ok(())
+}
+
+fn build_reframe_entries(
+    existing: Option<&Json>,
+    mode: Option<String>,
+    focus_x: Option<Json>,
+    focus_y: Option<Json>,
+) -> Result<Vec<(String, Json)>, RouteError> {
+    let current_mode = existing
         .and_then(|value| value.get("mode"))
         .and_then(Json::as_str)
         .unwrap_or("center")
         .to_string();
-    entries.push((
+    let mut entries = vec![(
         "mode".to_string(),
         Json::string(mode.unwrap_or(current_mode)),
-    ));
-    if let Some(value) = focus_x {
-        entries.push(("focus_x".to_string(), numeric_or_null(value, "focus_x")?));
-    } else if let Some(existing) = clip
-        .get("reframe")
-        .and_then(|value| value.get("focus_x"))
-        .cloned()
-        && !matches!(existing, Json::Null)
-    {
-        entries.push(("focus_x".to_string(), existing));
+    )];
+    for (key, value) in [("focus_x", focus_x), ("focus_y", focus_y)] {
+        if let Some(val) = value {
+            entries.push((key.to_string(), numeric_or_null(val, key)?));
+        } else if let Some(prev) = existing.and_then(|v| v.get(key)).cloned()
+            && !matches!(prev, Json::Null)
+        {
+            entries.push((key.to_string(), prev));
+        }
     }
-    if let Some(value) = focus_y {
-        entries.push(("focus_y".to_string(), numeric_or_null(value, "focus_y")?));
-    } else if let Some(existing) = clip
-        .get("reframe")
-        .and_then(|value| value.get("focus_y"))
-        .cloned()
-        && !matches!(existing, Json::Null)
-    {
-        entries.push(("focus_y".to_string(), existing));
-    }
-    set(clip, "reframe", Json::Object(entries));
+    Ok(entries)
+}
+
+fn op_set_markers(doc: &mut Json, op: &Json) -> Result<(), RouteError> {
+    reject_unknown(op, &["type", "markers"], "op")?;
+    let markers = op
+        .get("markers")
+        .and_then(Json::as_array)
+        .ok_or_else(|| bad_request("invalid_operation", "set_markers needs markers array"))?;
+    set(doc, "markers", Json::Array(markers.to_vec()));
     Ok(())
 }
 

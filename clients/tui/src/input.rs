@@ -6,6 +6,7 @@ use crate::events::{InputEvent, WorkerCommand};
 mod bot_settings;
 mod chat;
 mod creator;
+mod creator_plan;
 mod editing;
 mod engine;
 mod feed_editor;

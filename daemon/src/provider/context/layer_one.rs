@@ -207,21 +207,7 @@ fn cap_or_keep(message: &Json, role: Option<&str>) -> Json {
 }
 
 fn cap_message(message: &Json) -> Json {
-    let text = content_text(message);
-    if text.len() <= MAX_TOOL_OUTPUT_BYTES {
-        return message.clone();
-    }
-    let mut cut = MAX_TOOL_OUTPUT_BYTES;
-    while cut > 0 && !text.is_char_boundary(cut) {
-        cut -= 1;
-    }
-    let marker = format!(
-        "{}\n[truncated: kept={} of {} bytes]",
-        &text[..cut],
-        cut,
-        text.len()
-    );
-    set_content(message, marker)
+    crate::provider::multimodal::cap_message_content(message, MAX_TOOL_OUTPUT_BYTES)
 }
 
 fn collapse_observation(message: &Json) -> Json {
@@ -231,12 +217,19 @@ fn collapse_observation(message: &Json) -> Json {
         .and_then(Json::as_str)
         .unwrap_or("unknown");
     let name = message.get("name").and_then(Json::as_str).unwrap_or("tool");
+    let markers = crate::provider::multimodal::image_markers(message);
+    let images = if markers.is_empty() {
+        String::new()
+    } else {
+        format!(" images=[{}]", markers.join(", "))
+    };
     let line = format!(
-        "[observation collapsed: tool_call_id={} name={} outcome={} bytes={}]",
+        "[observation collapsed: tool_call_id={} name={} outcome={} bytes={}{}]",
         call_id,
         name,
         outcome_word(&text),
-        text.len()
+        text.len(),
+        images
     );
     set_content(message, line)
 }

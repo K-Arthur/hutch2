@@ -46,6 +46,29 @@ pub struct Canvas {
     pub color: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct AssetProvenance {
+    pub synthetic_media: bool,
+    pub provider: String,
+    pub model: String,
+    pub prompt_hash: String,
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub resolution: Option<String>,
+    #[serde(default)]
+    pub draft_job_id: Option<String>,
+    #[serde(default)]
+    pub seed: Option<u64>,
+    #[serde(default)]
+    pub generated_at: Option<String>,
+    #[serde(default)]
+    pub c2pa_present: Option<bool>,
+    #[serde(default)]
+    pub c2pa_sha256: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Asset {
@@ -64,6 +87,10 @@ pub struct Asset {
     pub has_audio: Option<bool>,
     #[serde(default)]
     pub fps: Option<String>,
+    #[serde(default)]
+    pub vfr: Option<bool>,
+    #[serde(default)]
+    pub provenance: Option<AssetProvenance>,
 }
 
 impl Asset {
@@ -107,6 +134,10 @@ pub struct Clip {
     pub gain_db: Option<f64>,
     #[serde(default)]
     pub loudness_target_lufs: Option<f64>,
+    #[serde(default)]
+    pub synthetic_media: Option<bool>,
+    #[serde(default)]
+    pub provenance: Option<AssetProvenance>,
 }
 
 impl Clip {
@@ -129,9 +160,45 @@ impl Clip {
         }
     }
 
+    pub fn zoom(&self) -> f64 {
+        match &self.reframe {
+            Some(reframe) => reframe
+                .zoom
+                .or_else(|| {
+                    reframe
+                        .keyframes
+                        .as_ref()
+                        .and_then(|frames| frames.first().map(|kf| kf.zoom))
+                })
+                .unwrap_or(1.0)
+                .clamp(1.0, 4.0),
+            None => 1.0,
+        }
+    }
+
     pub fn gain_db(&self) -> f64 {
         self.gain_db.unwrap_or(0.0)
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReframeKeyframe {
+    pub at_us: u64,
+    #[serde(default = "default_center_focus")]
+    pub focus_x: f64,
+    #[serde(default = "default_center_focus")]
+    pub focus_y: f64,
+    #[serde(default = "default_zoom")]
+    pub zoom: f64,
+}
+
+fn default_center_focus() -> f64 {
+    0.5
+}
+
+fn default_zoom() -> f64 {
+    1.0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,6 +210,17 @@ pub struct Reframe {
     pub focus_x: Option<f64>,
     #[serde(default)]
     pub focus_y: Option<f64>,
+    #[serde(default)]
+    pub zoom: Option<f64>,
+    #[serde(default)]
+    pub keyframes: Option<Vec<ReframeKeyframe>>,
+}
+
+impl Reframe {
+    pub fn has_zoom_or_keyframes(&self) -> bool {
+        self.zoom.is_some_and(|z| z > 1.001)
+            || self.keyframes.as_ref().is_some_and(|kf| !kf.is_empty())
+    }
 }
 
 fn default_reframe_mode() -> String {
@@ -236,6 +314,69 @@ impl Project {
             }
         }
         duration
+    }
+
+    pub fn has_vfr_asset(&self) -> bool {
+        self.tracks
+            .iter()
+            .filter(|track| track.kind == "video")
+            .flat_map(|track| track.clips.iter())
+            .any(|clip| {
+                self.assets
+                    .get(&clip.asset)
+                    .is_some_and(|asset| asset.vfr == Some(true))
+            })
+    }
+
+    pub fn synthetic_sources(&self) -> Vec<AssetProvenance> {
+        let mut out = Vec::new();
+        for track in &self.tracks {
+            for clip in &track.clips {
+                if let Some(prov) = &clip.provenance
+                    && prov.synthetic_media
+                    && !out.contains(prov)
+                {
+                    out.push(prov.clone());
+                }
+                if let Some(asset) = self.assets.get(&clip.asset)
+                    && let Some(prov) = &asset.provenance
+                    && prov.synthetic_media
+                    && !out.contains(prov)
+                {
+                    out.push(prov.clone());
+                }
+            }
+        }
+        out
+    }
+
+    pub fn contains_synthetic_media(&self) -> bool {
+        if self
+            .metadata
+            .get("synthetic_media")
+            .and_then(Value::as_bool)
+            == Some(true)
+        {
+            return true;
+        }
+        for track in &self.tracks {
+            for clip in &track.clips {
+                if clip.synthetic_media == Some(true)
+                    || clip.provenance.as_ref().is_some_and(|p| p.synthetic_media)
+                {
+                    return true;
+                }
+                if self
+                    .assets
+                    .get(&clip.asset)
+                    .and_then(|a| a.provenance.as_ref())
+                    .is_some_and(|p| p.synthetic_media)
+                {
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     pub fn validates(&self, asset_paths: &BTreeMap<String, String>) -> EngineResult<()> {

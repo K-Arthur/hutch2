@@ -8,6 +8,7 @@ export function bindCreatorVideo(main, ctx) {
   const video = root.querySelector("[data-creator-video]");
   const unlisteners = [];
   let disposed = false;
+  let disposePlan = null;
 
   const onClick = async (event) => {
     const path = event.composedPath();
@@ -26,30 +27,70 @@ export function bindCreatorVideo(main, ctx) {
       await controller.cancelJob(cancelBtn.dataset.creatorCancelJob);
       return;
     }
+    const zoneBtn = path.find((node) => node?.dataset?.creatorSafezone !== undefined);
+    if (zoneBtn) {
+      controller.stage.setZone(zoneBtn.dataset.creatorSafezone);
+      return;
+    }
+    const presetBtn = path.find((node) => node?.dataset?.creatorPreset !== undefined);
+    if (presetBtn) {
+      controller.stage.setPreset(presetBtn.dataset.creatorPreset);
+      return;
+    }
     const actionBtn = path.find((node) => node?.dataset?.creatorAction !== undefined);
     if (actionBtn) {
-      await controller.runAction(actionBtn.dataset.creatorAction);
+      await controller.runAction(actionBtn.dataset.creatorAction, actionBtn);
+      return;
+    }
+    const vgenAction = path.find((node) => node?.dataset?.vgenAction !== undefined);
+    if (vgenAction) {
+      await controller.videogen.handleAction(vgenAction.dataset.vgenAction);
+      return;
+    }
+    const vgenMode = path.find((node) => node?.dataset?.vgenMode !== undefined);
+    if (vgenMode) {
+      await controller.videogen.handleMode(vgenMode.dataset.vgenMode);
+      return;
+    }
+    const vgenPromote = path.find((node) => node?.dataset?.vgenPromoteOpen !== undefined);
+    if (vgenPromote) {
+      controller.videogen.openPromote(vgenPromote.dataset.vgenPromoteOpen);
+      return;
+    }
+    const vgenCancel = path.find((node) => node?.dataset?.vgenCancel !== undefined);
+    if (vgenCancel) {
+      await controller.videogen.cancelJob(vgenCancel.dataset.vgenCancel);
+      return;
+    }
+    const vgenInsert = path.find((node) => node?.dataset?.vgenInsert !== undefined);
+    if (vgenInsert) {
+      await controller.videogen.insertJob(vgenInsert.dataset.vgenInsert);
     }
   };
 
   const onChange = async (event) => {
-    const projSel = event.target?.closest?.("[data-creator-project-select]");
-    if (projSel) {
-      ctx.state.creatorUi = { ...(ctx.state.creatorUi || {}), selectedProjectId: projSel.value };
-      controller.releaseMedia();
-      await ctx.refreshRoute();
+    const vgenField = event.target?.closest?.("[data-vgen-field]");
+    if (vgenField) {
+      controller.videogen.handleField(vgenField.dataset.vgenField, vgenField.value, true);
       return;
     }
-    const zoneSel = event.target?.closest?.("[data-creator-safezone]");
-    if (zoneSel) {
-      ctx.state.creatorUi = { ...(ctx.state.creatorUi || {}), safeZone: zoneSel.value };
-      const overlay = root.querySelector("[data-creator-safe-overlay]");
-      if (overlay) {
-        overlay.hidden = zoneSel.value === "none";
-        overlay.dataset.zone = zoneSel.value;
-        const span = overlay.querySelector("span");
-        if (span) span.textContent = zoneSel.value.replace(/_/g, " ");
-      }
+    const projSel = event.target?.closest?.("[data-creator-project-select]");
+    if (projSel) {
+      ctx.state.creatorUi = { ...(ctx.state.creatorUi || {}), selectedProjectId: projSel.value, selectedFile: "" };
+      controller.releaseMedia();
+      await ctx.refreshRoute();
+    }
+  };
+
+  const onInput = (event) => {
+    const seekBar = event.target?.closest?.("[data-creator-seek]");
+    if (seekBar) {
+      controller.seekTo(seekBar.value);
+      return;
+    }
+    const vgenField = event.target?.closest?.("[data-vgen-field]");
+    if (vgenField) {
+      controller.videogen.handleField(vgenField.dataset.vgenField, vgenField.value, false);
     }
   };
 
@@ -63,6 +104,7 @@ export function bindCreatorVideo(main, ctx) {
     disposed = true;
     root.removeEventListener("click", onClick);
     root.removeEventListener("change", onChange);
+    root.removeEventListener("input", onInput);
     video?.removeEventListener("timeupdate", onTime);
     video?.removeEventListener("loadedmetadata", onTime);
     window.removeEventListener("hashchange", onHashChange);
@@ -75,11 +117,21 @@ export function bindCreatorVideo(main, ctx) {
         // Ignore listener teardown failures on closed windows.
       }
     });
+    disposePlan?.();
     controller.dispose();
   };
 
+  // The plan, delivery check and start flows load after first paint, only here.
+  import("./creator-plan-bind.js")
+    .then((module) => {
+      if (disposed) return;
+      disposePlan = module.bindCreatorPlan(root, ctx, controller);
+    })
+    .catch((error) => ctx.showError?.(error));
+
   root.addEventListener("click", onClick);
   root.addEventListener("change", onChange);
+  root.addEventListener("input", onInput);
   video?.addEventListener("timeupdate", onTime);
   video?.addEventListener("loadedmetadata", onTime);
   window.addEventListener("hashchange", onHashChange);

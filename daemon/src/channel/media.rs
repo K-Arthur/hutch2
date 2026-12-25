@@ -31,6 +31,9 @@ fn dispatch(
     if let Some(result) = simple_route(state, request, stream, rest) {
         return result;
     }
+    if let Some(result) = super::media_assistant::route_extended(state, request, stream, rest) {
+        return result;
+    }
     if let Some(result) = project_route(state, request, stream, rest) {
         return result;
     }
@@ -229,7 +232,7 @@ fn job_verification(state: &Arc<ChannelState>, job_id: &str) -> Result<Json, Rou
     }
 }
 
-fn parse_body(request: &http::Request, allow_empty: bool) -> Result<Json, RouteError> {
+pub(super) fn parse_body(request: &http::Request, allow_empty: bool) -> Result<Json, RouteError> {
     if request.body.is_empty() {
         return if allow_empty {
             Ok(Json::object(vec![]))
@@ -254,7 +257,7 @@ fn parse_body(request: &http::Request, allow_empty: bool) -> Result<Json, RouteE
     Ok(value)
 }
 
-fn finish(
+pub(super) fn finish(
     stream: &mut TcpStream,
     status: u16,
     result: Result<Json, RouteError>,
@@ -270,7 +273,7 @@ fn report(stream: &mut TcpStream, error: RouteError) -> Result<(), String> {
     Ok(())
 }
 
-fn respond(stream: &mut TcpStream, status: u16, value: Json) -> Result<(), String> {
+pub(super) fn respond(stream: &mut TcpStream, status: u16, value: Json) -> Result<(), String> {
     routes::respond(stream, status, &value);
     Ok(())
 }
@@ -284,6 +287,22 @@ fn method_allowed(rest: &[&str]) -> Option<()> {
         rest,
         ["status"]
             | ["capabilities"]
+            | ["preflight"]
+            | ["style-profiles"]
+            | ["style-profiles", "analyze"]
+            | ["style-profiles", _]
+            | ["style-profiles", _, "confirm"]
+            | ["ingest", "normalize-vfr"]
+            | ["ingest", "sync-multicam"]
+            | ["ingest", "match-script"]
+            | ["edit-plans"]
+            | ["edit-plans", _]
+            | ["edit-plans", _, "approve"]
+            | ["edit-plans", _, "revise"]
+            | ["edit-plans", _, "cut-and-render"]
+            | ["delivery-check"]
+            | ["qc", _]
+            | ["qc", _, "resolve"]
             | ["tools"]
             | ["tools", _]
             | ["probe"]
@@ -293,6 +312,7 @@ fn method_allowed(rest: &[&str]) -> Option<()> {
             | ["projects"]
             | ["projects", _]
             | ["projects", _, "otio"]
+            | ["projects", _, "export-nle"]
             | ["projects", _, "ops"]
             | ["projects", _, "undo"]
             | ["projects", _, "render"]

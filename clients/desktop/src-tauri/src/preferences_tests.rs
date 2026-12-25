@@ -83,3 +83,28 @@ fn shortcuts_save_and_reset() {
     assert!(load_shortcuts(&dir).expect("after reset").is_empty());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn video_editor_defaults_test_at_480p_first_with_two_renders_at_once() {
+    let dir = temp_dir("video-editor");
+    let defaults = load_preferences(&dir).expect("defaults");
+    assert!(defaults.creator.draft_first);
+    assert_eq!(defaults.creator.max_parallel_renders, 2);
+    let patched = patch_preferences(
+        &dir,
+        &json!({ "creator": { "draft_first": false, "max_parallel_renders": 4 } }),
+    )
+    .expect("patch");
+    assert!(!patched.creator.draft_first);
+    assert_eq!(patched.creator.max_parallel_renders, 4);
+    assert_eq!(
+        patched.creator.hw_encoding, "auto",
+        "other creator settings are untouched"
+    );
+    for bad in [0, 5, 64] {
+        let err = patch_preferences(&dir, &json!({ "creator": { "max_parallel_renders": bad } }))
+            .expect_err("renders at once must be 1 to 4");
+        assert!(err.contains("invalid max_parallel_renders"), "{err}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -1,19 +1,28 @@
 //! Typed agent tool catalog and execution dispatch.
 
 mod catalog;
+mod catalog_assistant;
 
 use std::sync::Arc;
 
 use crate::json::Json;
-use crate::media::util::{as_object, bad_request, error, reject_unknown, remove, set};
+use crate::media::util::{as_object, bad_request, error, remove, set};
 use crate::media::{MediaService, RouteError};
 
 pub fn list() -> Json {
-    catalog::list()
+    let mut items = match catalog::list() {
+        Json::Array(list) => list,
+        _ => Vec::new(),
+    };
+    items.extend(catalog_assistant::list_assistant_tools());
+    Json::Array(items)
 }
 
 pub fn call(service: &Arc<MediaService>, name: &str, args: &Json) -> Result<Json, RouteError> {
     as_object(args, "tool arguments")?;
+    if let Some(result) = call_assistant(service, name, args) {
+        return result;
+    }
     match name {
         "media_probe" => service.probe(args),
         "media_analyze" => service.analyze(args),
@@ -87,6 +96,7 @@ fn render(service: &Arc<MediaService>, args: &Json, kind: &str) -> Result<Json, 
             "overwrite",
             "options",
             "idempotency_key",
+            "edit_plan_id",
         ],
         name,
     )?;
@@ -110,6 +120,54 @@ fn job_cancel(service: &Arc<MediaService>, args: &Json) -> Result<Json, RouteErr
     reject_unknown(args, &["job_id"], "media_job_cancel")?;
     let (_, snapshot) = service.cancel_job(&string_arg(args, "job_id")?)?;
     Ok(snapshot)
+}
+
+use crate::media::util::reject_unknown;
+
+fn call_assistant(
+    service: &Arc<MediaService>,
+    name: &str,
+    args: &Json,
+) -> Option<Result<Json, RouteError>> {
+    Some(match name {
+        "video_tool_preflight" => {
+            let refresh = args.get("refresh").and_then(Json::as_bool).unwrap_or(false);
+            service.video_tool_preflight(refresh)
+        }
+        "style_profile_get" => {
+            string_arg(args, "profile_id").and_then(|id| service.style_profile_get(&id))
+        }
+        "style_profile_save" => service.style_profile_save(args),
+        "style_profile_confirm" => {
+            string_arg(args, "profile_id").and_then(|id| service.style_profile_confirm(&id))
+        }
+        "style_analyze" => service.style_analyze(args),
+        "media_normalize_vfr" => service.normalize_vfr(args),
+        "media_sync_multicam" => service.sync_multicam(args),
+        "media_match_script" => service.match_script(args),
+        "edit_plan_create" => service.edit_plan_create(args),
+        "edit_plan_get" => {
+            string_arg(args, "edit_plan_id").and_then(|id| service.edit_plan_get(&id))
+        }
+        "edit_plan_approve" => string_arg(args, "edit_plan_id")
+            .and_then(|id| service.edit_plan_approve(&id, &without_key(args, "edit_plan_id"))),
+        "edit_plan_revise" => string_arg(args, "edit_plan_id")
+            .and_then(|id| service.edit_plan_revise(&id, &without_key(args, "edit_plan_id"))),
+        "cut_and_render" => string_arg(args, "edit_plan_id")
+            .and_then(|id| service.cut_and_render(&id, &without_key(args, "edit_plan_id"))),
+        "media_nle_export" => string_arg(args, "project_id")
+            .and_then(|id| service.export_nle(&id, &without_key(args, "project_id"))),
+        "delivery_check" => service.delivery_check(args),
+        "delivery_check_resolve" => string_arg(args, "qc_id")
+            .and_then(|id| service.qc_resolve(&id, &without_key(args, "qc_id"))),
+        _ => return None,
+    })
+}
+
+fn without_key(args: &Json, key: &str) -> Json {
+    let mut next = args.clone();
+    remove(&mut next, key);
+    next
 }
 
 fn string_arg(args: &Json, key: &str) -> Result<String, RouteError> {

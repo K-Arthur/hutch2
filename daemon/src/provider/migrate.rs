@@ -244,7 +244,7 @@ mod tests {
             "empty providers must use the seed config"
         );
         let seed = super::super::zeroclaw::render_seed("http://127.0.0.1:9999/v1");
-        assert!(seed.text.contains("deepseek/deepseek-v4.1-flash-1017"));
+        assert!(seed.text.contains("deepseek/deepseek-v4.1-flash-1214"));
         assert!(seed.text.contains("http://127.0.0.1:9999/v1"));
     }
 

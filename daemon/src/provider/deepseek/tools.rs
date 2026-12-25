@@ -28,48 +28,114 @@ pub fn parse_finish_reason(choice: &Json) -> Option<String> {
 }
 
 pub fn parse_tool_calls(message: &Json) -> Vec<ToolCallInfo> {
-    if let Some(items) = message.get("tool_calls").and_then(Json::as_array) {
-        return items
-            .iter()
-            .map(|item| ToolCallInfo {
-                id: item
-                    .get("id")
-                    .and_then(Json::as_str)
-                    .unwrap_or("")
-                    .to_string(),
-                name: item
-                    .get("function")
-                    .and_then(|function| function.get("name"))
-                    .and_then(Json::as_str)
-                    .unwrap_or("")
-                    .to_string(),
-                arguments: argument_text(item.get("function").and_then(|f| f.get("arguments"))),
-            })
-            .collect();
+    let mut calls: Vec<ToolCallInfo> = raw_tool_calls(message)
+        .into_iter()
+        .filter_map(|item| normalize_call(&item))
+        .collect();
+    if calls.is_empty()
+        && let Some(function) = message.get("function_call")
+    {
+        calls.push(ToolCallInfo {
+            id: message
+                .get("id")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
+            name: function
+                .get("name")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
+            arguments: argument_text(function.get("arguments")),
+        });
     }
-    let Some(function) = message.get("function_call") else {
+    normalize_call_ids(&mut calls);
+    calls
+}
+
+fn raw_tool_calls(message: &Json) -> Vec<Json> {
+    let Some(value) = message.get("tool_calls") else {
         return Vec::new();
     };
-    vec![ToolCallInfo {
-        id: message
+    match value {
+        Json::Array(items) => items.clone(),
+        Json::Object(_) => vec![value.clone()],
+        Json::String(text) => crate::json::parse(text)
+            .map(|parsed| match parsed {
+                Json::Array(items) => items,
+                Json::Object(_) => vec![parsed],
+                _ => Vec::new(),
+            })
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
+fn normalize_call(item: &Json) -> Option<ToolCallInfo> {
+    if let Json::String(text) = item {
+        return crate::json::parse(text)
+            .ok()
+            .as_ref()
+            .and_then(normalize_call);
+    }
+    if item.get("function").is_some() {
+        return Some(ToolCallInfo {
+            id: item
+                .get("id")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
+            name: item
+                .get("function")
+                .and_then(|function| function.get("name"))
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
+            arguments: argument_text(item.get("function").and_then(|f| f.get("arguments"))),
+        });
+    }
+    let name = item
+        .get("name")
+        .and_then(Json::as_str)
+        .unwrap_or("")
+        .to_string();
+    if name.is_empty() {
+        return None;
+    }
+    Some(ToolCallInfo {
+        id: item
             .get("id")
             .and_then(Json::as_str)
             .unwrap_or("")
             .to_string(),
-        name: function
-            .get("name")
-            .and_then(Json::as_str)
-            .unwrap_or("")
-            .to_string(),
-        arguments: argument_text(function.get("arguments")),
-    }]
+        arguments: argument_text(item.get("arguments").or_else(|| item.get("input"))),
+        name,
+    })
+}
+
+fn normalize_call_ids(calls: &mut [ToolCallInfo]) {
+    let mut seen = BTreeSet::new();
+    for (index, call) in calls.iter_mut().enumerate() {
+        let base = if call.id.trim().is_empty() {
+            format!("call_{}", index + 1)
+        } else {
+            call.id.clone()
+        };
+        let mut candidate = base.clone();
+        let mut suffix = 2usize;
+        while !seen.insert(candidate.clone()) {
+            candidate = format!("{base}_{suffix}");
+            suffix += 1;
+        }
+        call.id = candidate;
+    }
 }
 
 pub fn parse_anthropic_tools(content: &Json) -> Vec<ToolCallInfo> {
     let Some(items) = content.as_array() else {
         return Vec::new();
     };
-    items
+    let mut calls: Vec<ToolCallInfo> = items
         .iter()
         .filter(|item| item.get("type").and_then(Json::as_str) == Some("tool_use"))
         .map(|item| ToolCallInfo {
@@ -88,7 +154,9 @@ pub fn parse_anthropic_tools(content: &Json) -> Vec<ToolCallInfo> {
                 .map(Json::to_string)
                 .unwrap_or_else(|| "{}".to_string()),
         })
-        .collect()
+        .collect();
+    normalize_call_ids(&mut calls);
+    calls
 }
 
 pub fn parse_anthropic_reasoning(content: &Json) -> String {

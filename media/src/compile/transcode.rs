@@ -77,6 +77,9 @@ fn transcode_args(
         format!("[{}]", graph.audio_label),
     ]);
     args.extend(encode::video_encoder_args(encoder, &inputs.spec.kind));
+    if inputs.spec.project.has_vfr_asset() {
+        args.extend(["-fps_mode".to_string(), "cfr".to_string()]);
+    }
     args.extend(encode::audio_encoder_args(&inputs.spec.kind));
     args.extend([
         "-map_metadata".to_string(),

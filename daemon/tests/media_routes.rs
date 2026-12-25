@@ -69,6 +69,12 @@ fn status_capabilities_probe_and_tool_catalog() {
     assert_eq!(status, 400, "{escape}");
     let (status, missing) = post_json(harness.port, "/v1/media/probe", r#"{"path":"missing.mp4"}"#);
     assert_eq!(status, 404, "{missing}");
+    harness.test_config(
+        r#"{"probe_error":{"code":"unsupported_media","message":"corrupt or unsupported media","retryable":false}}"#,
+    );
+    let (status, corrupt) = post_json(harness.port, "/v1/media/probe", r#"{"path":"clip_a.mp4"}"#);
+    assert_eq!(status, 422, "{corrupt}");
+    assert_eq!(field_str(&corrupt, "code"), "unsupported_media");
     let (status, _) = post_json(harness.port, "/v1/media/tools/not_a_tool", "{}");
     assert_eq!(status, 404);
 }

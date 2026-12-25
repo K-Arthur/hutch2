@@ -18,6 +18,7 @@ mod watch_runner;
 use crate::json::Json;
 use crate::store::Store;
 
+pub(crate) use clock::{civil_from_days, days_from_civil};
 pub use clock::{format_utc, parse_utc};
 pub use cron::Cron;
 pub use timezone::{LocalMoment, Timezone};

@@ -134,7 +134,7 @@ pub(crate) fn matches(expected: &str, candidate: &str) -> bool {
     difference == 0
 }
 
-fn mint() -> String {
+pub(crate) fn mint() -> String {
     if let Some(token) = from_urandom() {
         return token;
     }

@@ -154,6 +154,8 @@ fn check_insert_fields(clip: &Json) -> Result<(), RouteError> {
         "overlay",
         "gain_db",
         "loudness_target_lufs",
+        "synthetic_media",
+        "provenance",
     ];
     let entries = clip
         .as_object()

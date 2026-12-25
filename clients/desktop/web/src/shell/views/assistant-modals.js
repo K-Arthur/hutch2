@@ -1,4 +1,4 @@
-import { escapeHtml as esc } from "../util.js";
+import { avatar, escapeHtml as esc } from "../util.js";
 import { api } from "../state.js";
 
 const FACES = [
@@ -30,7 +30,7 @@ function facePickerHtml(selectedFace, botName) {
     const active = selectedFace === f.id ? " is-selected" : "";
     const checked = selectedFace === f.id ? "true" : "false";
     return `<button type="button" class="face-pick-btn${active}" role="radio" aria-checked="${checked}" data-pick-face="${esc(f.id)}" aria-label="${esc(f.label)}" title="${esc(f.label)}">
-      <hutch-colony resident="${esc(f.resident)}" name="${esc(botName || f.label)}" size="36"></hutch-colony>
+      ${avatar(f.resident, "idle", "md", true, botName || f.label)}
     </button>`;
   }).join("")}</div>`;
 }
@@ -55,7 +55,7 @@ export function openEditAssistantModal(bot, { onSaved }) {
       </div>
       <div class="modal-body assistant-edit-body">
         <div class="assistant-preview-banner">
-          <hutch-colony resident="${esc(face)}" name="${esc(name || "Hutch")}" size="48"></hutch-colony>
+          ${avatar(residentForFace(face), "idle", "lg", true, name || "Hutch")}
           <div>
             <div class="assistant-preview-name">${esc(name || "Hutch")}</div>
             <div class="assistant-preview-role">${esc(description || "Your workspace assistant")}</div>
@@ -148,7 +148,8 @@ export function openAddAssistantModal({ onCreated, onDescribeInChat }) {
           <strong>Set it up step by step</strong>
           <span>Pick a name, Colony face, starting capabilities, and model limits now.</span>
         </button>
-      </div>`;
+      </div>
+      <div data-ready-made-slot></div>`;
     }
     if (step === 1) {
       return `<label class="modal-field"><span>Assistant name</span>
@@ -172,7 +173,7 @@ export function openAddAssistantModal({ onCreated, onDescribeInChat }) {
       </label>`;
     }
     return `<div class="assistant-preview-banner">
-        <hutch-colony resident="${esc(residentForFace(face))}" name="${esc(name || "Assistant")}" size="48"></hutch-colony>
+        ${avatar(residentForFace(face), "idle", "lg", true, name || "Assistant")}
         <div>
           <div class="assistant-preview-name">${esc(name || "Untitled assistant")}</div>
           <div class="assistant-preview-role">${esc(description || "Custom workspace assistant")}</div>
@@ -207,8 +208,47 @@ export function openAddAssistantModal({ onCreated, onDescribeInChat }) {
     </div>`;
   };
 
+  let reviewing = false;
+  let adding = false;
+  const hydrateReadyMade = async () => {
+    if (!host.querySelector("[data-ready-made-slot]")) return;
+    const mod = await import("./ready-made.js");
+    let html;
+    try {
+      html = mod.readyMadeListHtml(await api.readyMadeList());
+    } catch (err) {
+      html = mod.readyMadeListHtml(null, err?.message || String(err));
+    }
+    const slot = host.querySelector("[data-ready-made-slot]");
+    if (step === 0 && slot) slot.innerHTML = html;
+  };
+  const addReadyMade = async (button) => {
+    if (adding) return;
+    adding = true;
+    const errEl = host.querySelector("[data-wiz-error]");
+    errEl.hidden = true;
+    button.setAttribute("disabled", "");
+    try {
+      const mod = await import("./ready-made.js");
+      const result = await mod.addAndReview(api, button.dataset.readyMadeAdd);
+      if (result.reviews.length) {
+        reviewing = true;
+        await mod.runReviews(host, { name: result.name, reviews: result.reviews, api });
+      }
+      host.remove();
+      onCreated?.({ id: result.botId, name: result.name });
+    } catch (err) {
+      reviewing = false;
+      adding = false;
+      button.removeAttribute("disabled");
+      errEl.hidden = false;
+      errEl.textContent = err?.message || String(err);
+    }
+  };
+
   render();
   document.body.appendChild(host);
+  hydrateReadyMade();
   host.addEventListener("input", (e) => {
     const k = e.target?.dataset?.wizField;
     if (k === "name") name = e.target.value;
@@ -223,7 +263,10 @@ export function openAddAssistantModal({ onCreated, onDescribeInChat }) {
     }
   });
   host.addEventListener("click", async (e) => {
+    if (reviewing) return;
     if (e.target === host || e.target.closest("[data-close-modal]")) { host.remove(); return; }
+    const readyMadeAdd = e.target.closest("[data-ready-made-add]");
+    if (readyMadeAdd) { await addReadyMade(readyMadeAdd); return; }
     const choose = e.target.closest("[data-choose]")?.dataset?.choose;
     if (choose === "describe") {
       host.remove();
@@ -233,7 +276,7 @@ export function openAddAssistantModal({ onCreated, onDescribeInChat }) {
     if (choose === "wizard") { step = 1; render(); return; }
     const faceBtn = e.target.closest("[data-pick-face]");
     if (faceBtn) { face = faceBtn.dataset.pickFace; render(); return; }
-    if (e.target.closest("[data-wiz-back]")) { step = Math.max(0, step - 1); render(); return; }
+    if (e.target.closest("[data-wiz-back]")) { step = Math.max(0, step - 1); render(); hydrateReadyMade(); return; }
     if (e.target.closest("[data-wiz-next]")) {
       if (step === 1 && !name.trim()) {
         const errEl = host.querySelector("[data-wiz-error]");

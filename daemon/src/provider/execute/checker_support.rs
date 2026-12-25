@@ -81,9 +81,11 @@ pub(super) fn checker_decision(
     model: &ModelMetadata,
     routing: &EffectiveRouting,
 ) -> RouteDecision {
+    let capabilities = crate::provider::registry::model_capabilities(&record.provider, model);
     RouteDecision {
         provider: record.clone(),
         model: model.clone(),
+        capabilities,
         rule_id: "intent_checker".to_string(),
         reason: "independent intent checker".to_string(),
         tier: model.tier,
@@ -97,6 +99,8 @@ pub(super) fn checker_decision(
         capability_note: "intent checker".to_string(),
         price_source: model.pricing.source.clone(),
         pinned_note: None,
+        off_peak: crate::provider::off_peak::OffPeakDecision::RunNow,
+        selected_role: None,
     }
 }
 

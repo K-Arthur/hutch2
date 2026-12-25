@@ -77,8 +77,10 @@ pub fn status_for_code(code: &str) -> u16 {
         | "unsupported_reframe_mode"
         | "path_outside_workspace"
         | "output_overwrites_source" => 400,
-        "source_missing" | "unsupported_media" | "project_not_found" => 404,
+        "source_missing" | "project_not_found" => 404,
+        "unsupported_media" | "probe_failed" => 422,
         "output_exists" | "output_dir_missing" => 409,
+        "disk_full" => 507,
         "engine_missing"
         | "ffmpeg_missing"
         | "ffprobe_missing"
@@ -207,5 +209,19 @@ fn tail(text: &str, chars: usize) -> String {
         trimmed.to_string()
     } else {
         trimmed.chars().skip(count - chars).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::status_for_code;
+
+    #[test]
+    fn corrupt_media_private_and_disk_full_map_to_actionable_statuses() {
+        assert_eq!(status_for_code("source_missing"), 404);
+        assert_eq!(status_for_code("unsupported_media"), 422);
+        assert_eq!(status_for_code("probe_failed"), 422);
+        assert_eq!(status_for_code("disk_full"), 507);
+        assert_eq!(status_for_code("engine_timeout"), 504);
     }
 }

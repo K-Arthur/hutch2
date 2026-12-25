@@ -28,10 +28,13 @@ fn push_provider_models(
     };
     for model in &record.models {
         if seen.insert(model.id.clone()) {
+            let capabilities =
+                crate::provider::registry::model_capabilities(&record.provider, model);
             data.push(Json::object(vec![
                 ("id", Json::string(&model.id)),
                 ("object", Json::string("model")),
                 ("owned_by", Json::string(provider_id)),
+                ("capabilities", capabilities.to_json()),
             ]));
         }
     }

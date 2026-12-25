@@ -1,11 +1,13 @@
 use crate::json::Json;
 use crate::policy::config::PolicyFiles;
-use crate::store::Store;
 
-use super::policy_caps::{clamp_max_price, remaining_cap};
-use super::selection::{capability_note, fallback_chain, provider_order, select_candidate};
-use super::store_config::LoadedConfig;
+use super::off_peak::OffPeakDecision;
+use super::policy_caps::clamp_max_price;
+use super::registry::ModelCapabilities;
+use super::roles::SelectedRole;
 use super::types::*;
+
+pub use super::route_resolve::resolve_route;
 
 #[derive(Clone, Debug, Default)]
 pub struct CapabilityNeeds {
@@ -13,6 +15,7 @@ pub struct CapabilityNeeds {
     pub structured_outputs: bool,
     pub min_context: Option<u32>,
     pub modality: Option<String>,
+    pub tool_images: bool,
     pub streaming: bool,
     pub persistent: bool,
 }
@@ -46,6 +49,8 @@ pub struct RunRequest {
     pub skills: String,
     pub private: bool,
     pub volatile_context: Vec<String>,
+    pub attachments: Vec<super::multimodal::ContentBlock>,
+    pub tool_results: Vec<super::multimodal::ToolResultMessage>,
     pub difficulty: Difficulty,
     pub needs: CapabilityNeeds,
     pub user_visible: bool,
@@ -53,6 +58,9 @@ pub struct RunRequest {
     pub variant: Option<String>,
     pub max_tokens: u32,
     pub reasoning_effort: Option<String>,
+    pub role: Option<String>,
+    pub task_class: Option<String>,
+    pub prefer_off_peak: bool,
     pub handoff: Option<crate::bots::handoff::Handoff>,
 }
 
@@ -66,6 +74,8 @@ impl RunRequest {
             skills: String::new(),
             private: false,
             volatile_context: Vec::new(),
+            attachments: Vec::new(),
+            tool_results: Vec::new(),
             difficulty: Difficulty::Standard,
             needs: CapabilityNeeds::default(),
             user_visible: true,
@@ -73,8 +83,33 @@ impl RunRequest {
             variant: None,
             max_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
             reasoning_effort: None,
+            role: None,
+            task_class: None,
+            prefer_off_peak: false,
             handoff: None,
         }
+    }
+
+    /// Effective capability needs including image attachments and image-bearing
+    /// tool results, so routing rejects non-vision endpoints before spend.
+    pub fn effective_needs(&self) -> CapabilityNeeds {
+        let mut needs = self.needs.clone();
+        let attachment_images = self
+            .attachments
+            .iter()
+            .any(|block| matches!(block, super::multimodal::ContentBlock::Image(_)));
+        let tool_images = self
+            .tool_results
+            .iter()
+            .any(super::multimodal::ToolResultMessage::has_images);
+        let vision_role = self.role.as_deref() == Some(super::roles::ROLE_VISION_QC);
+        if attachment_images || tool_images || vision_role {
+            if needs.modality.is_none() {
+                needs.modality = Some("image".to_string());
+            }
+            needs.tool_images |= tool_images;
+        }
+        needs
     }
 }
 
@@ -159,64 +194,9 @@ pub struct RouteDecision {
     pub capability_note: String,
     pub price_source: String,
     pub pinned_note: Option<String>,
-}
-
-pub fn resolve_route(
-    config: &LoadedConfig,
-    policy: &PolicyFiles,
-    store: &Store,
-    request: &RunRequest,
-) -> Result<RouteDecision, String> {
-    require_policy(policy)?;
-    let rule = config
-        .router
-        .difficulty_rules
-        .iter()
-        .find(|rule| rule.difficulty == request.difficulty)
-        .ok_or_else(|| {
-            format!(
-                "no difficulty rule for {} in router.json",
-                request.difficulty.as_str()
-            )
-        })?;
-    let choice = config
-        .router
-        .bots
-        .get(&request.bot_id)
-        .cloned()
-        .unwrap_or_default();
-    let order = provider_order(config);
-    let (provider, model, sticky, reason) =
-        select_candidate(config, &order, rule, &choice, request)?;
-    let variant = choose_variant(&provider, &choice, request)?;
-    let zdr = effective_zdr(&provider, &choice, request)?;
-    let day = crate::time::now_rfc3339();
-    let remaining = remaining_cap(&policy.config.caps, store, day.get(0..10).unwrap_or(&day))?;
-    let routing = effective_routing(&provider, variant.as_deref(), zdr, &model, remaining);
-    let (fallback_chain, fallback_triggers, skipped_fallbacks) =
-        fallback_chain(&provider, &model, request)?;
-    let tier = model.tier;
-    Ok(RouteDecision {
-        price_source: model.pricing.source.clone(),
-        pinned_note: config
-            .router
-            .pinned_notes
-            .get(&provider.provider.id)
-            .cloned(),
-        capability_note: capability_note(&request.needs),
-        provider,
-        model,
-        rule_id: rule.id.clone(),
-        reason,
-        tier,
-        sticky,
-        variant,
-        zdr,
-        routing,
-        fallback_chain,
-        fallback_triggers,
-        skipped_fallbacks,
-    })
+    pub capabilities: ModelCapabilities,
+    pub off_peak: OffPeakDecision,
+    pub selected_role: Option<SelectedRole>,
 }
 
 pub(super) fn require_policy(policy: &PolicyFiles) -> Result<(), String> {
@@ -231,70 +211,6 @@ pub(super) fn require_policy(policy: &PolicyFiles) -> Result<(), String> {
             .as_deref()
             .unwrap_or("no reason recorded")
     ))
-}
-
-fn choose_variant(
-    provider: &ProviderRecord,
-    choice: &BotChoice,
-    request: &RunRequest,
-) -> Result<Option<String>, String> {
-    let variant = request.variant.clone().or_else(|| choice.variant.clone());
-    let Some(variant) = variant else {
-        return Ok(None);
-    };
-    if provider.provider.kind != ProviderKind::OpenRouter {
-        return Err(format!(
-            "provider {} does not support variant {variant}",
-            provider.provider.id
-        ));
-    }
-    let declared = provider
-        .variants
-        .get(&variant)
-        .ok_or_else(|| format!("unknown variant {variant}"))?;
-    if !declared.enabled {
-        return Err(format!(
-            "variant {variant} is disabled for {}",
-            provider.provider.id
-        ));
-    }
-    if variant == ":free" && request.user_visible {
-        return Err(
-            ":free may not be assigned to a user-visible run; its rate limits can stall real work"
-                .to_string(),
-        );
-    }
-    Ok(Some(variant))
-}
-
-fn effective_zdr(
-    provider: &ProviderRecord,
-    choice: &BotChoice,
-    request: &RunRequest,
-) -> Result<bool, String> {
-    let requested = request.zdr || choice.zdr == Some(true);
-    if !requested {
-        return Ok(false);
-    }
-    if !provider.zdr.enabled {
-        return Err(format!(
-            "provider {} does not offer ZDR",
-            provider.provider.id
-        ));
-    }
-    if provider.zdr.enforcement == ZdrEnforcement::PerBot && choice.zdr != Some(true) {
-        return Err(format!(
-            "provider {} enforces ZDR per bot; set zdr true on bot {}",
-            provider.provider.id, request.bot_id
-        ));
-    }
-    if provider.provider.kind != ProviderKind::OpenRouter || provider.zdr.provider_flag.is_none() {
-        return Err(format!(
-            "provider {} cannot honour the ZDR flag",
-            provider.provider.id
-        ));
-    }
-    Ok(true)
 }
 
 pub(super) fn effective_routing(

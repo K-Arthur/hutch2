@@ -51,7 +51,7 @@ pub fn create_main_bot(app_data: &Path, name: Option<&str>) -> Result<(Json, boo
     }
 }
 
-fn stored_workspace(app_data: &Path) -> Result<std::path::PathBuf, SetupError> {
+pub(crate) fn stored_workspace(app_data: &Path) -> Result<std::path::PathBuf, SetupError> {
     let workspace = policy_workspace(app_data).ok_or_else(|| {
         SetupError::conflict(
             "workspace_not_set",

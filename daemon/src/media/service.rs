@@ -85,7 +85,10 @@ impl MediaService {
             ),
             ("engine", capabilities),
             ("engine_error", engine_error),
-            ("config", Json::Object(config_status(&config))),
+            (
+                "config",
+                Json::Object(config_status(&config, &self.app_data)),
+            ),
             ("running", Json::from(inner.running)),
             ("queued", Json::from(inner.queue.len())),
             ("total_jobs", Json::from(inner.jobs.len())),
@@ -162,7 +165,7 @@ impl MediaService {
                 ]),
             ));
         }
-        let temp_root = self.app_data.join("media").join("tmp");
+        let temp_root = config.scratch_root(&self.app_data);
         let _ = std::fs::create_dir_all(&temp_root);
         fields.push((
             "temp_dir".to_string(),
@@ -212,7 +215,10 @@ fn job_counts(inner: &crate::media::Inner) -> Vec<(String, Json)> {
         .collect()
 }
 
-fn config_status(config: &Result<&MediaConfig, RouteError>) -> Vec<(String, Json)> {
+fn config_status(
+    config: &Result<&MediaConfig, RouteError>,
+    app_data: &Path,
+) -> Vec<(String, Json)> {
     let mut entries = Vec::new();
     match config {
         Ok(config) => {
@@ -225,6 +231,10 @@ fn config_status(config: &Result<&MediaConfig, RouteError>) -> Vec<(String, Json
             ));
             entries.push(("hw".to_string(), Json::string(&config.hw)));
             entries.push(("stream_copy".to_string(), Json::string(&config.stream_copy)));
+            entries.push((
+                "scratch_dir".to_string(),
+                Json::string(config.scratch_root(app_data).to_string_lossy()),
+            ));
             entries.push((
                 "whisper_configured".to_string(),
                 Json::from(config.whisper_bin.is_some() && config.whisper_model.is_some()),

@@ -9,7 +9,16 @@ Verifies the full Desktop & TUI Creator Studio backend contract:
 5. Drives Content Calendar lifecycle via `/v1/studio/*`:
    create plan -> add item -> validate (dry run) -> submit -> schedule -> approve
    -> reschedule (resets approval) -> cancel/revert to draft -> export bundle.
-6. Confirms clean daemon shutdown with zero orphaned media processes.
+6. Reads the connect-side contract the Settings and Inspector screens use:
+   per-platform pre-flight checks, publishing defaults, OAuth app list and
+   Instagram staging.
+7. Renders the desktop Calendar, Video Studio and Creator Settings screens from
+   those real responses (`creator_phase3_ui_smoke.mjs`).
+8. Confirms clean daemon shutdown with zero orphaned media processes.
+
+Not covered (needs real provider accounts and a bucket): OAuth sign-in against
+YouTube, Instagram or TikTok, and live S3 / R2 staging. Those are exercised
+against mock providers and recorded transports in the daemon tests.
 """
 from __future__ import annotations
 
@@ -25,6 +34,7 @@ import time
 from http.client import HTTPConnection
 from pathlib import Path
 
+from creator_phase3_connect_checks import exercise_connect_contract, render_desktop_screens
 from voice_smoke_lib import ROOT, TOKEN, http_json, sha256_file, write_fixtures
 
 FFMPEG = shutil.which("ffmpeg") or ""
@@ -37,6 +47,7 @@ def utc(delta_seconds: float = 0.0) -> str:
 
 
 def run_ffmpeg(args: list[str]) -> None:
+    """Run FFmpeg with quiet logs, raising with the stderr tail on failure."""
     if not FFMPEG:
         raise RuntimeError("ffmpeg is not installed")
     res = subprocess.run(
@@ -50,11 +61,12 @@ def run_ffmpeg(args: list[str]) -> None:
 
 
 def make_fixture(workspace: Path) -> Path:
+    """Create the 4 s 16:9 fixture with a mid-clip silence for smoke checks."""
     path = workspace / "sample.mp4"
     run_ffmpeg(
         [
             "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4",
-            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=4",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=4,volume=enable='between(t,1.2,2.0)':volume=0",
             "-ac", "2", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
             "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
             "-c:a", "aac", "-b:a", "96k", "-shortest", str(path),
@@ -64,6 +76,7 @@ def make_fixture(workspace: Path) -> Path:
 
 
 def collect_sse_job(port: int, job_id: str, timeout: float = 60.0) -> tuple[list[dict], dict]:
+    """Read /v1/media/events until the given job reaches a terminal state."""
     events: list[dict] = []
     terminal: dict = {}
     stop = threading.Event()
@@ -106,6 +119,7 @@ def collect_sse_job(port: int, job_id: str, timeout: float = 60.0) -> tuple[list
 
 
 def edit_and_render_with_sse(port: int) -> tuple[dict, str, dict, list[dict]]:
+    """Create a 9:16 project, edit it, render, and verify the SSE stream."""
     status, project, _ = http_json(
         port,
         "POST",
@@ -163,6 +177,7 @@ def edit_and_render_with_sse(port: int) -> tuple[dict, str, dict, list[dict]]:
 
 
 def exercise_studio_lifecycle(port: int, workspace: Path, out_rel: str, probe: dict) -> dict:
+    """Drive plan, approval, reschedule, export, connect and Desktop screen checks."""
     checks: dict[str, bool] = {}
     video = probe["video"]
     media_json = {
@@ -258,10 +273,13 @@ def exercise_studio_lifecycle(port: int, workspace: Path, out_rel: str, probe: d
     if status != 200 or not overview.get("plans"):
         raise RuntimeError(f"overview failed: {status} {overview}")
     checks["overview_read"] = True
+    checks.update(exercise_connect_contract(port, pid, iid))
+    checks.update(render_desktop_screens(port, pid, iid))
     return checks
 
 
 def main() -> int:
+    """Run the real-daemon Phase 3 smoke and write the JSON receipt."""
     out_path = None
     args = sys.argv[1:]
     if "--out" in args:

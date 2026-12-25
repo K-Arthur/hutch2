@@ -14,6 +14,7 @@ SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 VERSION_LITERAL = re.compile(r'"[0-9]+\.[0-9]+\.[0-9]+"')
 VERSION_HOME_FILES = {
     "daemon/src/versions.rs",
+    "clients/tui/src/versions.rs",
     "daemon/src/supervisor/pin.rs",
     "clients/desktop/src-tauri/src/setup.rs",
     "policy/src/lib.rs",
@@ -45,6 +46,7 @@ OWNER_CONSTANTS = {
     "daemon/src/setup/workspace.rs": ("POLICY_CONFIG_VERSION",),
     "daemon/src/setup/router.rs": ("POLICY_CONFIG_VERSION",),
     "clients/desktop/src-tauri/src/setup.rs": ("POLICY_CONFIG_VERSION",),
+    "clients/tui/src/work/creator_style.rs": ("STYLE_PROFILE_SCHEMA_VERSION",),
     "daemon/src/bots/config.rs": ("BOT_CONFIG_VERSION",),
     "daemon/src/watchers/config.rs": ("WATCHER_CONFIG_VERSION",),
     "daemon/src/mcp/config.rs": ("MCP_CONFIG_VERSION",),

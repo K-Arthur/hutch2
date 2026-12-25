@@ -217,7 +217,7 @@ fn process_attempt(
             ))
         }
         AttemptResult::Failed(error) => {
-            if retry_or_fail(&plan, controls, fallbacks) {
+            if error.code != "disk_full" && retry_or_fail(&plan, controls, fallbacks) {
                 attempt::cleanup_failed_outputs(spec, &plan);
                 return None;
             }

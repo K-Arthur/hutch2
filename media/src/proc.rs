@@ -69,6 +69,31 @@ pub struct Captured {
     pub elapsed_ms: u64,
 }
 
+#[derive(Debug, Clone)]
+pub struct BinaryCaptured {
+    pub status: Option<i32>,
+    pub stdout: Vec<u8>,
+    pub stderr: String,
+    pub timed_out: bool,
+    pub elapsed_ms: u64,
+}
+
+impl BinaryCaptured {
+    pub fn success(&self) -> bool {
+        !self.timed_out && self.status == Some(0)
+    }
+
+    pub fn tail(&self, chars: usize) -> String {
+        let trimmed = self.stderr.trim();
+        let count = trimmed.chars().count();
+        if count <= chars {
+            trimmed.to_string()
+        } else {
+            trimmed.chars().skip(count - chars).collect()
+        }
+    }
+}
+
 impl Captured {
     pub fn success(&self) -> bool {
         !self.timed_out && self.status == Some(0)
@@ -91,6 +116,33 @@ impl Captured {
 }
 
 pub fn run_capture(program: &Path, args: &[String], timeout: Duration) -> EngineResult<Captured> {
+    let raw = run_bounded(program, args, timeout, MAX_CAPTURE_BYTES)?;
+    Ok(Captured {
+        status: raw.status,
+        stdout: String::from_utf8_lossy(&raw.stdout).to_string(),
+        stderr: raw.stderr,
+        timed_out: raw.timed_out,
+        elapsed_ms: raw.elapsed_ms,
+    })
+}
+
+/// Run a tool and capture binary stdout with its own size cap, killing the
+/// child if it exceeds `timeout`. Used for PCM pipes where UTF-8 would corrupt.
+pub fn run_capture_bytes(
+    program: &Path,
+    args: &[String],
+    timeout: Duration,
+    max_stdout_bytes: usize,
+) -> EngineResult<BinaryCaptured> {
+    run_bounded(program, args, timeout, max_stdout_bytes as u64)
+}
+
+fn run_bounded(
+    program: &Path,
+    args: &[String],
+    timeout: Duration,
+    max_stdout_bytes: u64,
+) -> EngineResult<BinaryCaptured> {
     let started = Instant::now();
     let mut child = tool_command(program)
         .args(args)
@@ -106,32 +158,12 @@ pub fn run_capture(program: &Path, args: &[String], timeout: Duration) -> Engine
         })?;
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
-    let out_reader = thread::spawn(move || read_bounded(stdout));
-    let err_reader = thread::spawn(move || read_bounded(stderr));
-    let deadline = started + timeout;
-    let mut timed_out = false;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status.code(),
-            Ok(None) => {
-                if Instant::now() >= deadline {
-                    timed_out = true;
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    break None;
-                }
-                thread::sleep(Duration::from_millis(5));
-            }
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-        }
-    };
+    let out_reader = thread::spawn(move || read_bounded_bytes(stdout, max_stdout_bytes));
+    let err_reader = thread::spawn(move || read_bounded_bytes(stderr, MAX_CAPTURE_BYTES));
+    let (status, timed_out) = wait_child(&mut child, started + timeout);
     let stdout = out_reader.join().unwrap_or_default();
-    let stderr = err_reader.join().unwrap_or_default();
-    Ok(Captured {
+    let stderr = String::from_utf8_lossy(&err_reader.join().unwrap_or_default()).to_string();
+    Ok(BinaryCaptured {
         status,
         stdout,
         stderr,
@@ -140,13 +172,32 @@ pub fn run_capture(program: &Path, args: &[String], timeout: Duration) -> Engine
     })
 }
 
-fn read_bounded(handle: Option<impl Read>) -> String {
+fn wait_child(child: &mut std::process::Child, deadline: Instant) -> (Option<i32>, bool) {
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return (status.code(), false),
+            Ok(None) if Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return (None, true);
+            }
+            Ok(None) => thread::sleep(Duration::from_millis(5)),
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return (None, false);
+            }
+        }
+    }
+}
+
+fn read_bounded_bytes(handle: Option<impl Read>, limit: u64) -> Vec<u8> {
     let Some(handle) = handle else {
-        return String::new();
+        return Vec::new();
     };
     let mut bytes = Vec::new();
-    let _ = handle.take(MAX_CAPTURE_BYTES).read_to_end(&mut bytes);
-    String::from_utf8_lossy(&bytes).to_string()
+    let _ = handle.take(limit).read_to_end(&mut bytes);
+    bytes
 }
 
 pub fn run_ok(program: &Path, args: &[String], timeout: Duration) -> EngineResult<Captured> {

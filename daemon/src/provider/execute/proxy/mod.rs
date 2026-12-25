@@ -24,6 +24,44 @@ mod stream;
 use answer::ParsedProxyRequest;
 use context::ContextBody;
 
+fn validate_private_request(
+    request: &mut crate::provider::RunRequest,
+    persistent: bool,
+) -> Result<(), RouterError> {
+    if persistent {
+        return Err(RouterError::new(
+            "private_persistent_not_supported: private runs cannot use Persistent mode",
+        ));
+    }
+    request.private = true;
+    if !request.memory.is_empty() {
+        return Err(RouterError::new(
+            "a private run request carried a memory layer; refusing to send it",
+        ));
+    }
+    Ok(())
+}
+
+fn resolve_proxy_effort(
+    request: &mut crate::provider::RunRequest,
+    decision: &RouteDecision,
+    body: &Json,
+) -> Result<(), RouterError> {
+    let role_effort = decision
+        .selected_role
+        .as_ref()
+        .and_then(|role| role.route.reasoning_effort.as_deref());
+    let resolved = crate::provider::effort::proxy_effort_with_override(
+        &decision.provider.provider,
+        &decision.model,
+        body,
+        role_effort,
+    )
+    .map_err(RouterError::new)?;
+    request.reasoning_effort = resolved.map(|value| value.label);
+    Ok(())
+}
+
 pub struct ProxyResponse {
     pub content_type: &'static str,
     pub body: String,
@@ -116,17 +154,7 @@ impl Router {
         parsed.request.needs.persistent = persistent;
         let private = pinned.is_some();
         if private {
-            if persistent {
-                return Err(RouterError::new(
-                    "private_persistent_not_supported: private runs cannot use Persistent mode",
-                ));
-            }
-            parsed.request.private = true;
-            if !parsed.request.memory.is_empty() {
-                return Err(RouterError::new(
-                    "a private run request carried a memory layer; refusing to send it",
-                ));
-            }
+            validate_private_request(&mut parsed.request, persistent)?;
         }
         let config = self.load()?;
         let policy = self.policy.files();
@@ -148,11 +176,7 @@ impl Router {
                     })
                 })?,
         };
-        if deepseek::is_deepseek_route(&decision.provider.provider.id, &decision.model.id) {
-            parsed.request.reasoning_effort =
-                deepseek::proxy_effort(&decision.provider.provider.id, &decision.model.id, body)
-                    .map(str::to_string);
-        }
+        resolve_proxy_effort(&mut parsed.request, &decision, body)?;
         if pinned.is_none() {
             self.append_proxy_decision(run_id, &decision, &parsed.request)?;
         }

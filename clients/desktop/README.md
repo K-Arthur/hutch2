@@ -220,17 +220,57 @@ dependency (`getrandom` 0.3 is reused). Run
 webview proof; evidence lands in `design/evidence/html-preview.json`. TUI Files
 shows HTML source with the Desktop-only preview note and never executes HTML.
 
-Settings has eleven routed tabs, each with its own heading: General, Appearance
+Settings has twelve routed tabs, each with its own heading: General, Appearance
 (theme, contrast, text size, density, motion and Screen reader applied live),
 Rules (real standing rules with edit and revoke), Connections (provider keys), Channels (the daemon's
 `channels/config.json` schema with secrets in the keychain), Models, Voice,
-Phone, Brief and updates, Data and privacy, and Relay and sharing. Relay and sharing
-renders the S4.2 Desktop 19 state (plan, household devices, what goes through
-the relay) from the daemon's account entitlement, and switches to the Desktop
-19b lapsed state (what stopped, what keeps working, nothing deleted) when the
-subscription or trial is not active. The account entitlement is cached by the
-daemon and refreshed over the loopback channel; the desktop never sells and
-holds no Stripe key or card data.
+Creator & Social, Phone, Brief and updates, Data and privacy, and Relay and
+sharing. Relay and sharing renders the S4.2 Desktop 19 state (plan, household
+devices, what goes through the relay) from the daemon's account entitlement, and
+switches to the Desktop 19b lapsed state (what stopped, what keeps working,
+nothing deleted) when the subscription or trial is not active. The account
+entitlement is cached by the daemon and refreshed over the loopback channel;
+the desktop never sells and holds no Stripe key or card data.
+
+## Video Studio and Creator Studio
+
+The Video Studio (`#/creator`, also Files > Open in Video studio), Content
+calendar (`#/studio`, also Routines > Content calendar) and Creator & Social
+settings views load by dynamic import only, so they add no startup bundle or
+idle requests; the TUI respects the same daemon state.
+
+- **Requirements:** build and run `hutch-media` beside `hutch-daemon`, with
+  FFmpeg/FFprobe `n9.1` pinned (`media/upstream.lock.json`; set
+  `HUTCH_MEDIA_RELAXED_PIN=1` only for a development FFmpeg). Hardware encoders
+  (NVENC/QSV/VAAPI/VideoToolbox) are optional and fall back to CPU after output
+  verification. Configure optional `scratch_dir` (or
+  `HUTCH_MEDIA_SCRATCH_DIR`) when app-data
+  `/tmp` space is small. Optional captions transcription needs a `whisper.cpp`
+  binary/model path in `<app-data>/media/config.json`.
+- **Video Studio:** safe-zone overlays (Off, Shorts, Reels, TikTok, All),
+  caption collision hint, quick actions (Remove silences, Generate captions,
+  Reframe 9:16, Extract thumbnail, Generate B-roll, Undo), export presets
+  (YouTube, Shorts, Reels, TikTok), live SSE render progress with Cancel,
+  decoder/blob/preview-token release when leaving the view, and a thumbnail
+  result card. The workspace video list mirrors Files, and "Open in Video
+  studio" links a file directly.
+- **Content calendar and Post Inspector:** week grid and queue filterable by
+  platform and state, platform-aware inspector with daemon pre-flight badges,
+  Approve & Schedule, Send to TikTok Drafts (default inbox), Export Bundle, Dry
+  Run, Reschedule, Cancel/release slot, and platform settings (YouTube privacy,
+  category, tags, thumbnail; Instagram share-to-feed/cover; TikTok
+  comments/duet/stitch/cover).
+- **Creator & Social settings:** per-platform loopback OAuth connect/cancel/
+  disconnect with token health, write-only client id/secret (secret in the OS
+  keychain), Instagram staging (Export Bundle or S3/R2 access keys in the
+  keychain), TikTok inbox-draft default, missed-schedule behaviour, approval
+  requirement, hardware encoding preference and detected encoder note.
+- **Keybindings:** creator actions are ordinary labelled buttons, links and
+  form controls; there are no creator-specific global key chords. The standard
+  desktop shortcuts still apply: `Mod+4` Routines/content calendar, `Mod+5`
+  Files, `Mod+,` Settings, `Mod+Shift+K` command palette, `Mod+K` search and
+  `Escape` closes an open dialog/modal. Every action is reachable by keyboard
+  focus and announced in screen-reader browse mode.
 
 ## Screen-reader mode (Auto / On / Off)
 

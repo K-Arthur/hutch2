@@ -3,7 +3,11 @@
 use std::collections::BTreeSet;
 
 use crate::json::Json;
-use crate::media::validate::{MAX_CANVAS_DIM, MAX_TIMELINE_US, invalid, reject, valid_id};
+use crate::media::validate::{MAX_TIMELINE_US, invalid, reject, valid_id};
+
+#[path = "clip_extras.rs"]
+mod clip_extras;
+use clip_extras::validate_clip_extras;
 
 pub(super) fn validate_tracks(tracks: &[Json], assets: &Json) -> Result<(), (u16, String, String)> {
     if tracks.len() > 16 {
@@ -120,7 +124,7 @@ fn validate_base_clip(clip: &Json, previous_end: u64) -> Result<u64, (u16, Strin
 fn validate_role(track: &Json, id: &str) -> Result<(), (u16, String, String)> {
     let role = track.get("role").and_then(Json::as_str);
     if let Some(role) = role
-        && !matches!(role, "voice" | "music" | "other")
+        && !matches!(role, "voice" | "music" | "other" | "b_roll")
     {
         return Err(invalid(format!("track {id} has unknown role {role}")));
     }
@@ -276,98 +280,6 @@ fn validate_clip(
     Ok(())
 }
 
-fn validate_clip_extras(
-    clip: &Json,
-    id: &str,
-    kind: &str,
-    _track_id: &str,
-) -> Result<(), (u16, String, String)> {
-    if let Some(reframe) = clip
-        .get("reframe")
-        .filter(|value| !matches!(value, Json::Null))
-    {
-        validate_reframe_json(reframe, id)?;
-    }
-    if let Some(overlay) = clip
-        .get("overlay")
-        .filter(|value| !matches!(value, Json::Null))
-    {
-        validate_overlay_json(overlay, id, kind)?;
-    }
-    validate_clip_audio(clip, id)
-}
-
-fn validate_reframe_json(reframe: &Json, id: &str) -> Result<(), (u16, String, String)> {
-    reject(reframe, &["mode", "focus_x", "focus_y"], "reframe")?;
-    if let Some(mode) = reframe.get("mode").and_then(Json::as_str)
-        && mode != "center"
-    {
-        return Err((
-            400,
-            "unsupported_reframe_mode".to_string(),
-            format!("clip {id} mode {mode} unsupported"),
-        ));
-    }
-    for key in ["focus_x", "focus_y"] {
-        if let Some(value) = reframe.get(key).and_then(Json::as_f64)
-            && !(0.0..=1.0).contains(&value)
-        {
-            return Err(invalid(format!("clip {id} reframe focus out of range")));
-        }
-    }
-    Ok(())
-}
-
-fn validate_overlay_json(
-    overlay: &Json,
-    id: &str,
-    kind: &str,
-) -> Result<(), (u16, String, String)> {
-    if kind != "video" {
-        return Err(invalid(format!("audio clip {id} cannot carry overlay")));
-    }
-    reject(overlay, &["x", "y", "width", "height"], "overlay")?;
-    let width = overlay.get("width").and_then(Json::as_u32);
-    let height = overlay.get("height").and_then(Json::as_u32);
-    if width.is_some() != height.is_some() {
-        return Err(invalid(format!(
-            "clip {id} overlay needs width and height together"
-        )));
-    }
-    for dim in [width, height].into_iter().flatten() {
-        if !(2..=MAX_CANVAS_DIM).contains(&dim) || dim % 2 != 0 {
-            return Err(invalid(format!("clip {id} overlay dimensions invalid")));
-        }
-    }
-    Ok(())
-}
-
-fn validate_clip_audio(clip: &Json, id: &str) -> Result<(), (u16, String, String)> {
-    if let Some(gain) = clip
-        .get("gain_db")
-        .filter(|value| !matches!(value, Json::Null))
-    {
-        let value = gain
-            .as_f64()
-            .ok_or_else(|| invalid("gain_db must be a number"))?;
-        if !value.is_finite() || !(-60.0..=24.0).contains(&value) {
-            return Err(invalid(format!("clip {id} gain_db out of range")));
-        }
-    }
-    if let Some(target) = clip
-        .get("loudness_target_lufs")
-        .filter(|value| !matches!(value, Json::Null))
-    {
-        let value = target
-            .as_f64()
-            .ok_or_else(|| invalid("loudness target must be a number"))?;
-        if !value.is_finite() || !(-60.0..=-5.0).contains(&value) {
-            return Err(invalid(format!("clip {id} loudness target out of range")));
-        }
-    }
-    Ok(())
-}
-
 const TRACK_KEYS: &[&str] = &["id", "kind", "role", "duck", "clips", "cues", "burn"];
 const CLIP_KEYS: &[&str] = &[
     "id",
@@ -380,6 +292,8 @@ const CLIP_KEYS: &[&str] = &[
     "overlay",
     "gain_db",
     "loudness_target_lufs",
+    "synthetic_media",
+    "provenance",
 ];
 const CUE_KEYS: &[&str] = &["id", "start_us", "end_us", "text", "words"];
 const WORD_KEYS: &[&str] = &["text", "start_us", "end_us"];

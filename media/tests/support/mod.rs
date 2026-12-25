@@ -17,6 +17,7 @@ use serde_json::Value;
 
 mod fixtures;
 
+#[allow(unused_imports)]
 pub use fixtures::{Fixtures, fixtures};
 
 pub struct TempDir {
@@ -108,6 +109,8 @@ pub fn video_asset(project_dir: &Path, path: &Path) -> Asset {
         height,
         has_audio: Some(report.audio.is_some()),
         fps,
+        vfr: Some(report.vfr),
+        provenance: None,
     }
 }
 
@@ -138,6 +141,8 @@ pub fn clip(
         overlay: None,
         gain_db: None,
         loudness_target_lufs: None,
+        synthetic_media: None,
+        provenance: None,
     }
 }
 
@@ -246,6 +251,8 @@ pub fn reframe(focus_x: f64, focus_y: f64) -> Reframe {
         mode: "center".to_string(),
         focus_x: Some(focus_x),
         focus_y: Some(focus_y),
+        zoom: None,
+        keyframes: None,
     }
 }
 

@@ -8,11 +8,17 @@ impl App {
         if ctrl || alt {
             return;
         }
+        if self.work.creator.pane.reads_plans() && self.key_creator_plan(key) {
+            return;
+        }
         match key.code {
             KeyCode::Esc => self.leave_creator(),
             KeyCode::Char('1') => self.set_creator_pane(CreatorPane::Jobs),
             KeyCode::Char('2') => self.set_creator_pane(CreatorPane::Queue),
             KeyCode::Char('3') => self.set_creator_pane(CreatorPane::Workflows),
+            KeyCode::Char('4') => self.set_creator_pane(CreatorPane::Plan),
+            KeyCode::Char('5') => self.set_creator_pane(CreatorPane::Check),
+            KeyCode::Char('6') => self.set_creator_pane(CreatorPane::Style),
             KeyCode::Tab => self.cycle_creator_pane(),
             KeyCode::Char('r') => self.dispatch_creator_refresh(),
             KeyCode::Down | KeyCode::Char('j') => self.move_creator_selection(1),
@@ -27,13 +33,13 @@ impl App {
                 self.work.creator.cycle_platform_filter();
             }
             KeyCode::Char('a') if self.work.creator.pane == CreatorPane::Queue => {
-                self.dispatch_creator_approve(true);
+                self.dispatch_creator_approve();
             }
-            KeyCode::Char('d') if self.work.creator.pane == CreatorPane::Queue => {
-                self.dispatch_creator_draft_item();
+            KeyCode::Char('v') if self.work.creator.pane == CreatorPane::Queue => {
+                self.dispatch_creator_preflight();
             }
             KeyCode::Char('x') if self.work.creator.pane == CreatorPane::Queue => {
-                self.dispatch_creator_cancel_draft();
+                self.dispatch_creator_cancel_item();
             }
             KeyCode::Char('e') if self.work.creator.pane == CreatorPane::Queue => {
                 self.dispatch_creator_export_item();
@@ -45,8 +51,12 @@ impl App {
         }
     }
 
-    fn set_creator_pane(&mut self, pane: CreatorPane) {
+    pub(super) fn set_creator_pane(&mut self, pane: CreatorPane) {
         self.work.creator.pane = pane;
+        self.work.creator.plan.land_on_waiting = false;
+        if pane.reads_plans() {
+            self.ensure_creator_plan_data();
+        }
         if pane == CreatorPane::Jobs && self.work.creator.has_active_jobs() {
             self.start_creator_stream_if_needed();
         }
@@ -56,7 +66,10 @@ impl App {
         let next = match self.work.creator.pane {
             CreatorPane::Jobs => CreatorPane::Queue,
             CreatorPane::Queue => CreatorPane::Workflows,
-            CreatorPane::Workflows => CreatorPane::Jobs,
+            CreatorPane::Workflows => CreatorPane::Plan,
+            CreatorPane::Plan => CreatorPane::Check,
+            CreatorPane::Check => CreatorPane::Style,
+            CreatorPane::Style => CreatorPane::Jobs,
         };
         self.set_creator_pane(next);
     }
@@ -77,11 +90,14 @@ impl App {
                 self.work.creator.workflow_selected =
                     step(self.work.creator.workflow_selected, delta, len);
             }
+            CreatorPane::Plan | CreatorPane::Check | CreatorPane::Style => {
+                self.move_creator_plan_selection(delta);
+            }
         }
     }
 }
 
-fn step(current: usize, delta: isize, len: usize) -> usize {
+pub(super) fn step(current: usize, delta: isize, len: usize) -> usize {
     if len == 0 {
         return 0;
     }

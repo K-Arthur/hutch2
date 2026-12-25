@@ -79,7 +79,7 @@ const VENDORS: &[&str] = &[
 
 pub const DIRECTORY: [HostedEntry; 14] = [
     HostedEntry {
-        default_model: Some("deepseek/deepseek-v4.1-flash-1017"),
+        default_model: Some("deepseek/deepseek-v4.1-flash-1214"),
         ..entry(
             "openrouter",
             ProviderKind::OpenRouter,

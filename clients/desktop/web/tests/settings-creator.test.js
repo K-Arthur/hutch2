@@ -30,7 +30,7 @@ test("renders Settings > Creator & Social with token health and safety defaults"
             expiry_state: "reauth_required",
           },
         ],
-        capabilities: { hardware: ["nvenc", "vaapi"] },
+        capabilities: { hardware_candidates: ["nvenc", "vaapi"], cpu_candidates: ["libx264"] },
       },
     },
     {
@@ -42,23 +42,25 @@ test("renders Settings > Creator & Social with token health and safety defaults"
     },
     {},
   );
-  assert.match(html, /Connected social accounts/);
+  assert.match(html, /data-platform-card="youtube"/);
+  assert.match(html, /data-platform-card="instagram"/);
+  assert.match(html, /data-platform-card="tiktok"/);
   assert.match(html, /@hutchstudio/);
-  assert.match(html, /Expiring soon/);
-  assert.match(html, /Reconnect required/);
+  assert.match(html, /Token expiring/);
+  assert.match(html, /Needs reconnect/);
   assert.match(html, /data-creator-account-refresh="acct_yt"/);
   assert.match(html, /data-creator-account-disconnect="acct_tt"/);
   assert.match(html, /data-pref-toggle="creator\.require_approval"/);
   assert.match(html, /data-pref-input="creator\.missed_schedule"/);
   assert.match(html, /data-pref-input="creator\.hw_encoding"/);
-  assert.match(html, /nvenc, vaapi/);
+  assert.match(html, /NVENC \(NVIDIA\), VAAPI/);
 });
 
 test("Settings shell includes Creator & Social tab without leaking secret fields", () => {
   const html = renderSettings({}, {}, "dark", { keychain_service: "hutch" }, {}, "", {
     tab: "creator",
     preferences: { creator: { require_approval: true, missed_schedule: "prompt", hw_encoding: "auto" } },
-    creator: { accounts: [], capabilities: { hardware: [] } },
+    creator: { accounts: [], capabilities: { hardware_candidates: [] } },
   });
   assert.match(html, /href="#\/settings\/creator"/);
   assert.match(html, /Creator &amp; Social/);

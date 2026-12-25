@@ -28,6 +28,26 @@ impl MediaService {
             base
         };
         self.changed.notify_all();
+        if base.get("state").and_then(Json::as_str) == Some("completed")
+            && let Some(output) = base.get("output").and_then(Json::as_str)
+            && let Some(summary) = base.get("summary")
+            && summary
+                .get("contains_synthetic_media")
+                .and_then(Json::as_bool)
+                == Some(true)
+        {
+            let project_id = base.get("project_id").and_then(Json::as_str).unwrap_or("");
+            let sources = summary
+                .get("synthetic_sources")
+                .cloned()
+                .unwrap_or_else(|| Json::Array(Vec::new()));
+            let _ = crate::media::provenance::record_output_provenance(
+                &self.app_data,
+                output,
+                project_id,
+                sources,
+            );
+        }
         let _ = self.publish_job_event(job_id, base.clone());
         self.record_terminal(job_id, &base);
         self.dispatch_next();
@@ -70,6 +90,14 @@ fn terminal_raw_record(base: &Json) -> Json {
                 entries.push((key.clone(), value.clone()));
             }
         }
+    }
+    if let Some(flag) = base
+        .get("summary")
+        .and_then(|s| s.get("contains_synthetic_media"))
+        .and_then(Json::as_bool)
+        && flag
+    {
+        entries.push(("contains_synthetic_media".to_string(), Json::from(true)));
     }
     Json::Object(entries)
 }

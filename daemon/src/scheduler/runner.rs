@@ -35,7 +35,13 @@ pub(crate) fn spawn(state: Arc<ChannelState>) -> JoinHandle<()> {
             if let Err(error) = tick(&state, &now) {
                 eprintln!("hutch scheduler: {error}");
             }
-            state.wait_stop(TICK_INTERVAL);
+            if state.stop.load(Ordering::SeqCst) {
+                break;
+            }
+            let delay = parse_utc(&now)
+                .map(|epoch| state.studio.next_wake_delay(epoch))
+                .unwrap_or(TICK_INTERVAL);
+            state.studio.wait_for_change(delay);
         }
     })
 }
@@ -64,6 +70,11 @@ pub(crate) fn tick(state: &Arc<ChannelState>, now: &str) -> Result<Json, String>
         brief_runner::process(&state.app_data, &store, &mut records, now, now_epoch)?
     {
         events.push(event);
+    }
+    if let Ok(report) = state.studio.process_due(now)
+        && let Some(Json::Array(studio_events)) = report.get("events")
+    {
+        events.extend(studio_events.iter().cloned());
     }
     Ok(Json::object(vec![
         ("evaluated_at", Json::string(now)),

@@ -27,6 +27,9 @@ pub struct SupervisorConfig {
     pub coding_start_timeout: Duration,
     pub coding_turn_timeout: Duration,
     pub coding_teardown_timeout: Duration,
+    /// The command ZeroClaw starts as its MCP server for Hutch's own tools
+    /// (`<command> agent-bridge`). With none, the agent has no Hutch tools.
+    pub bridge_command: Option<PathBuf>,
 }
 
 impl SupervisorConfig {
@@ -51,6 +54,7 @@ impl SupervisorConfig {
             coding_start_timeout: Duration::from_secs(15),
             coding_turn_timeout: Duration::from_secs(3_600),
             coding_teardown_timeout: Duration::from_secs(3),
+            bridge_command: None,
         }
     }
 

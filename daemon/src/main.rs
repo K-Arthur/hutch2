@@ -40,6 +40,7 @@ fn dispatch(command: &str, rest: &[String]) -> Result<(), String> {
         "channel" => cli::channel::run(rest),
         "skills" => cli::skills::run(rest),
         "mcp" => cli::mcp::run(rest),
+        "agent-bridge" => cli::bridge::run(rest),
         "websearch" => cli::websearch::run(rest),
         "status" => cli::commands::status(rest),
         "logs" => cli::commands::logs(rest),
@@ -107,6 +108,10 @@ Commands:
   skills <list|show|gate|run> [...]
       View full skill contents, pass the recorded first-use gate, or run a script
       as a policy-gated tool proposal.
+  agent-bridge
+      Internal. The stdio MCP server ZeroClaw starts so an assistant can use
+      Hutch's own media and Studio tools. It relays to this daemon and holds no
+      daemon token.
   mcp <list|tools|call|config> [...]
       Configure MCP servers with per-server allowlists and call tools through policy.
   websearch --run-id ID --skill ID --query TEXT [--max-results N] [--app-data PATH]

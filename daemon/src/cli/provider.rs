@@ -319,6 +319,7 @@ fn run_request(options: &Options) -> Result<RunRequest, String> {
             })
             .transpose()?,
         modality: options.value("modality").map(str::to_string),
+        tool_images: false,
         streaming: false,
         persistent: false,
     };

@@ -31,3 +31,7 @@ pub const SKILL_CONFIG_VERSION: &str = "1.0.0";
 
 /// Hutch Edit Project (Creator Studio media) document schema version.
 pub const MEDIA_PROJECT_SCHEMA_VERSION: &str = "1.0.0";
+/// Creator Studio content plan / campaign document schema version.
+pub const STUDIO_PLAN_SCHEMA_VERSION: &str = "1.0.0";
+/// Creator Studio generative video job and provider config schema version.
+pub const VIDEOGEN_SCHEMA_VERSION: &str = "1.0.0";

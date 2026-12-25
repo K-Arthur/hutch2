@@ -30,57 +30,68 @@ fn buffer_text(app: &App, w: usize, h: usize) -> String {
     out
 }
 
+fn job(id: &str, output: &str, state: &str, percent: f64, encoder: &str) -> CreatorJob {
+    let running = state == "rendering";
+    CreatorJob {
+        job_id: id.into(),
+        output: output.into(),
+        state: state.into(),
+        percent,
+        fps: if running { 86.4 } else { 0.0 },
+        eta_seconds: if running { 3.0 } else { 0.0 },
+        encoder: encoder.into(),
+        error: String::new(),
+        verified: state == "completed",
+    }
+}
+
+fn post(item_id: &str, platform: &str, state: &str, title: &str, when: &str) -> CreatorQueueItem {
+    CreatorQueueItem {
+        plan_id: "plan_1".into(),
+        campaign: "Launch".into(),
+        item_id: item_id.into(),
+        platform: platform.into(),
+        state: state.into(),
+        approval_state: "pending".into(),
+        title: title.into(),
+        scheduled_for: when.into(),
+        media_path: String::new(),
+        content_hash: String::new(),
+        publish_mode: String::new(),
+        failure: String::new(),
+    }
+}
+
 fn sample_snapshot() -> CreatorSnapshot {
+    let mut scheduled = post(
+        "item_yt",
+        "youtube_short",
+        "scheduled",
+        "Product launch cut",
+        "2026-12-28T17:00:00Z",
+    );
+    scheduled.media_path = "renders/launch-short.mp4".into();
+    scheduled.content_hash = "sha256:abc".into();
     CreatorSnapshot {
         jobs: vec![
-            CreatorJob {
-                job_id: "job_1".into(),
-                output: "renders/launch-short.mp4".into(),
-                state: "rendering".into(),
-                percent: 67.0,
-                fps: 86.4,
-                eta_seconds: 3.0,
-                encoder: "h264_nvenc".into(),
-                error: String::new(),
-                verified: false,
-            },
-            CreatorJob {
-                job_id: "job_2".into(),
-                output: "renders/cut.mp4".into(),
-                state: "completed".into(),
-                percent: 100.0,
-                fps: 0.0,
-                eta_seconds: 0.0,
-                encoder: "copy".into(),
-                error: String::new(),
-                verified: true,
-            },
+            job(
+                "job_1",
+                "renders/launch-short.mp4",
+                "rendering",
+                67.0,
+                "h264_nvenc",
+            ),
+            job("job_2", "renders/cut.mp4", "completed", 100.0, "copy"),
         ],
         queue: vec![
-            CreatorQueueItem {
-                plan_id: "plan_1".into(),
-                campaign: "Launch".into(),
-                item_id: "item_yt".into(),
-                platform: "youtube_short".into(),
-                state: "scheduled".into(),
-                approval_state: "pending".into(),
-                title: "Product launch cut".into(),
-                scheduled_for: "2026-12-28T17:00:00Z".into(),
-                media_path: "renders/launch-short.mp4".into(),
-                content_hash: "sha256:abc".into(),
-            },
-            CreatorQueueItem {
-                plan_id: "plan_1".into(),
-                campaign: "Launch".into(),
-                item_id: "item_ig".into(),
-                platform: "instagram_reel".into(),
-                state: "draft".into(),
-                approval_state: "pending".into(),
-                title: "Behind the build reel".into(),
-                scheduled_for: "2026-12-29T17:00:00Z".into(),
-                media_path: String::new(),
-                content_hash: String::new(),
-            },
+            scheduled,
+            post(
+                "item_ig",
+                "instagram_reel",
+                "draft",
+                "Behind the build reel",
+                "2026-12-29T17:00:00Z",
+            ),
         ],
         workflows: vec![CreatorWorkflow {
             id: "launch_pipeline".into(),
@@ -141,7 +152,11 @@ fn creator_screen_renders_cleanly_at_80x24_and_120x40_and_updates_via_sse() {
     assert!(buffer_text(&app, 120, 40).contains("Launch pipeline"));
 
     let palette = app.palette_entries("creator");
-    assert_eq!(palette.len(), 4);
+    assert_eq!(
+        palette.len(),
+        8,
+        "four original Creator entries plus plan, check, NLE and hard-no"
+    );
 }
 
 #[test]

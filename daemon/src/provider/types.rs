@@ -299,7 +299,7 @@ pub struct ProviderRecord {
 
 impl ProviderRecord {
     pub fn model(&self, id: &str) -> Option<&ModelMetadata> {
-        self.models.iter().find(|model| model.id == id)
+        super::registry::find_model(&self.models, id)
     }
 
     pub fn bot_key(&self, bot_id: &str) -> Option<&BotKey> {

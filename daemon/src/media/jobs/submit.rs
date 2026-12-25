@@ -1,39 +1,25 @@
 //! Render request validation and job submission.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::options::build_options;
+use super::prepare::{JobIdentity, build_job, build_spec, enqueue, prepare_paths, prune_old_jobs};
 use crate::json::Json;
 use crate::media::config::MediaConfig;
-use crate::media::events::EventLog;
-use crate::media::jobs::{JobRecord, is_terminal};
+use crate::media::jobs::JobRecord;
 use crate::media::project;
 use crate::media::sweep;
-use crate::media::util::{
-    bad_request, error, optional_string, reject_unknown, safe_relative_output, string_field,
-};
+use crate::media::util::{bad_request, error, optional_string, reject_unknown, string_field};
 use crate::media::{MediaService, RouteError};
 
-const MAX_JOBS: usize = 256;
-const RENDER_FIELDS: &[&str] = &["kind", "output", "overwrite", "options", "idempotency_key"];
-
-struct JobIdentity {
-    seq: u64,
-    id: String,
-    project_id: String,
-    kind: String,
-    total_us: u64,
-    priority: u8,
-}
-
-struct JobTarget {
-    output_abs: PathBuf,
-    output_rel: String,
-    temp_output: PathBuf,
-    temp_dir: PathBuf,
-    overwrite: bool,
-}
+const RENDER_FIELDS: &[&str] = &[
+    "kind",
+    "output",
+    "overwrite",
+    "options",
+    "idempotency_key",
+    "edit_plan_id",
+];
 
 impl MediaService {
     pub fn submit_render(
@@ -44,9 +30,7 @@ impl MediaService {
     ) -> Result<Json, RouteError> {
         reject_unknown(body, RENDER_FIELDS, "render request")?;
         let key = resolve_idempotency_key(body, header_key)?;
-        if let Some(key) = &key
-            && let Some(existing) = self.existing_idempotent_job(key)
-        {
+        if let Some(existing) = key.as_deref().and_then(|k| self.existing_idempotent_job(k)) {
             return Ok(existing);
         }
         let config = self.config()?.clone();
@@ -57,8 +41,33 @@ impl MediaService {
                 "the hutch-media host binary was not found",
             ));
         }
-        self.sweep_stale_scratch_once();
+        let scratch_root = config.scratch_root(&self.app_data);
+        self.sweep_stale_scratch_once(&scratch_root);
         let (kind, overwrite, options) = parse_render_flags(body, &config)?;
+        let edit_plan_id = optional_string(body, "edit_plan_id", "render request")?;
+        crate::media::edit_plan::check_render_gate(
+            &self.app_data,
+            project_id,
+            &kind,
+            edit_plan_id.as_deref(),
+        )?;
+        let job =
+            self.prepare_render_job(project_id, body, kind, overwrite, options, &scratch_root)?;
+        let (job_id, base) = self.insert_job(job, key, config.max_jobs, config.queue_limit)?;
+        let _ = self.publish_job_event(&job_id, base);
+        self.dispatch_next();
+        self.job_snapshot(&job_id)
+    }
+
+    fn prepare_render_job(
+        &self,
+        project_id: &str,
+        body: &Json,
+        kind: String,
+        overwrite: bool,
+        options: Json,
+        scratch_root: &std::path::Path,
+    ) -> Result<JobRecord, RouteError> {
         let workspace = self.workspace_root()?;
         let doc = project::load_project(&self.app_data, project_id)?;
         ensure_renderable(&doc)?;
@@ -76,30 +85,28 @@ impl MediaService {
             &asset_paths,
             &job_id,
             overwrite,
-            &self.app_data,
+            scratch_root,
             &default_output,
         )?;
         let spec = build_spec(&job_id, doc, asset_paths, &target, &kind, options);
         let priority = if kind == "final" { 1 } else { 0 };
-        let identity = JobIdentity {
-            seq,
-            id: job_id.clone(),
-            project_id: project_id.to_string(),
-            kind,
-            total_us,
-            priority,
-        };
-        let job = build_job(identity, target, spec);
-        let (job_id, base) = self.insert_job(job, key, config.max_jobs, config.queue_limit)?;
-        let _ = self.publish_job_event(&job_id, base);
-        self.dispatch_next();
-        self.job_snapshot(&job_id)
+        Ok(build_job(
+            JobIdentity {
+                seq,
+                id: job_id,
+                project_id: project_id.to_string(),
+                kind,
+                total_us,
+                priority,
+            },
+            target,
+            spec,
+        ))
     }
 
-    /// Remove scratch dirs and temp outputs that a crashed daemon left behind.
-    fn sweep_stale_scratch_once(&self) {
+    fn sweep_stale_scratch_once(&self, scratch_root: &std::path::Path) {
         self.swept.call_once(|| {
-            let removed = sweep::sweep(&self.app_data);
+            let removed = sweep::sweep(scratch_root);
             if removed > 0 {
                 self.log_media(&format!("swept {removed} stale render scratch dir(s)"));
             }
@@ -193,10 +200,9 @@ fn ensure_renderable(doc: &Json) -> Result<(), RouteError> {
         .get("tracks")
         .and_then(Json::as_array)
         .ok_or_else(|| bad_request("invalid_project", "tracks missing"))?;
-    let base = tracks
+    let has_clips = tracks
         .iter()
-        .find(|track| track.get("kind").and_then(Json::as_str) == Some("video"));
-    let has_clips = base
+        .find(|track| track.get("kind").and_then(Json::as_str) == Some("video"))
         .and_then(|track| track.get("clips"))
         .and_then(Json::as_array)
         .is_some_and(|clips| !clips.is_empty());
@@ -224,174 +230,6 @@ fn resolve_asset_paths(workspace: &std::path::Path, doc: &Json) -> Result<Json, 
         ));
     }
     Ok(Json::Object(entries))
-}
-
-fn prepare_paths(
-    body: &Json,
-    workspace: &std::path::Path,
-    asset_paths: &Json,
-    job_id: &str,
-    overwrite: bool,
-    app_data: &std::path::Path,
-    default_output: &str,
-) -> Result<JobTarget, RouteError> {
-    let output_raw = optional_string(body, "output", "render request")?
-        .unwrap_or_else(|| default_output.to_string());
-    let output_abs = safe_relative_output(workspace, &output_raw)?;
-    for (_, source) in asset_paths.as_object().unwrap_or(&[]) {
-        if source
-            .as_str()
-            .is_some_and(|source| std::path::Path::new(source) == output_abs.as_path())
-        {
-            return Err(error(
-                400,
-                "output_overwrites_source",
-                "render output must not overwrite a source asset",
-            ));
-        }
-    }
-    if output_abs.exists() && !overwrite {
-        return Err(error(
-            409,
-            "output_exists",
-            format!("output path already exists: {output_raw}"),
-        ));
-    }
-    let output_rel = relative_output(workspace, &output_abs)?;
-    let parent = output_abs
-        .parent()
-        .ok_or_else(|| error(400, "invalid_output", "output has no parent directory"))?;
-    let temp_output = parent.join(format!(".{job_id}.tmp.mp4"));
-    if temp_output.exists() {
-        return Err(error(
-            409,
-            "output_exists",
-            "temporary output path already exists",
-        ));
-    }
-    let temp_dir = app_data.join("media").join("tmp").join(job_id);
-    if temp_dir.exists() {
-        let _ = std::fs::remove_dir_all(&temp_dir);
-    }
-    Ok(JobTarget {
-        output_abs,
-        output_rel,
-        temp_output,
-        temp_dir,
-        overwrite,
-    })
-}
-
-fn relative_output(
-    workspace: &std::path::Path,
-    output_abs: &std::path::Path,
-) -> Result<String, RouteError> {
-    output_abs
-        .strip_prefix(workspace)
-        .map(|path| path.to_string_lossy().replace('\\', "/"))
-        .map_err(|_| {
-            error(
-                400,
-                "path_outside_workspace",
-                "output resolved outside workspace",
-            )
-        })
-}
-
-fn build_spec(
-    job_id: &str,
-    doc: Json,
-    asset_paths: Json,
-    target: &JobTarget,
-    kind: &str,
-    options: Json,
-) -> Json {
-    Json::object(vec![
-        ("job_id", Json::string(job_id)),
-        ("project", doc),
-        ("asset_paths", asset_paths),
-        (
-            "output_path",
-            Json::string(target.temp_output.to_string_lossy().to_string()),
-        ),
-        (
-            "temp_dir",
-            Json::string(target.temp_dir.to_string_lossy().to_string()),
-        ),
-        ("kind", Json::string(kind)),
-        ("options", options),
-    ])
-}
-
-fn build_job(identity: JobIdentity, target: JobTarget, spec: Json) -> JobRecord {
-    JobRecord {
-        seq: identity.seq,
-        id: identity.id,
-        project_id: identity.project_id,
-        kind: identity.kind,
-        state: "queued".to_string(),
-        progress_us: 0,
-        total_us: identity.total_us,
-        percent: 0.0,
-        fps: None,
-        speed: None,
-        eta_seconds: None,
-        encoder: None,
-        mode: None,
-        fallbacks: Vec::new(),
-        error: None,
-        verification: None,
-        output: None,
-        artifacts: Vec::new(),
-        cancelling: false,
-        created_at: crate::time::now_rfc3339(),
-        started_at: None,
-        ended_at: None,
-        elapsed_ms: None,
-        summary: None,
-        event_cursor: 0,
-        events: Arc::new(EventLog::new()),
-        priority: identity.priority,
-        output_abs: target.output_abs,
-        output_rel: target.output_rel,
-        temp_output: target.temp_output,
-        temp_dir: target.temp_dir,
-        overwrite: target.overwrite,
-        spec,
-        control: None,
-        started_instant: None,
-    }
-}
-
-fn enqueue(inner: &mut crate::media::Inner, job_id: &str, priority: u8) {
-    let jobs = &inner.jobs;
-    let position = inner
-        .queue
-        .iter()
-        .position(|queued| {
-            jobs.get(queued)
-                .map(|job| job.priority > priority)
-                .unwrap_or(false)
-        })
-        .unwrap_or(inner.queue.len());
-    inner.queue.insert(position, job_id.to_string());
-}
-
-fn prune_old_jobs(inner: &mut crate::media::Inner) {
-    if inner.jobs.len() <= MAX_JOBS {
-        return;
-    }
-    let mut terminal: Vec<(u64, String)> = inner
-        .jobs
-        .values()
-        .filter(|job| is_terminal(&job.state))
-        .map(|job| (job.seq, job.id.clone()))
-        .collect();
-    terminal.sort();
-    let excess = inner.jobs.len().saturating_sub(MAX_JOBS);
-    for (_, job_id) in terminal.into_iter().take(excess) {
-        inner.jobs.remove(&job_id);
-    }
 }
 
 fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {

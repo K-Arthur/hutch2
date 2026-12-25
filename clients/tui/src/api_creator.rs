@@ -50,32 +50,30 @@ pub fn fetch_studio_overview(client: &DaemonClient) -> Result<Value, Problem> {
     client.request("GET", "/v1/studio/overview", None, READ_TIMEOUT)
 }
 
-pub fn approve_item(
+/// One state-machine action on a post (`submit`, `schedule`, `approve`, ...).
+pub fn item_action(
     client: &DaemonClient,
     plan_id: &str,
     item_id: &str,
-    approved: bool,
+    action: &str,
+    body: &Value,
 ) -> Result<Value, Problem> {
     let path = format!(
-        "/v1/studio/plans/{}/items/{}/approve",
+        "/v1/studio/plans/{}/items/{}/{}",
         encode_segment(plan_id),
-        encode_segment(item_id)
+        encode_segment(item_id),
+        encode_segment(action)
     );
-    client.request(
-        "POST",
-        &path,
-        Some(&json!({ "approved": approved, "decided_by": "tui" })),
-        WRITE_TIMEOUT,
-    )
+    client.request("POST", &path, Some(body), WRITE_TIMEOUT)
 }
 
-pub fn draft_item(client: &DaemonClient, plan_id: &str, item_id: &str) -> Result<Value, Problem> {
+pub fn preflight(client: &DaemonClient, plan_id: &str, item_id: &str) -> Result<Value, Problem> {
     let path = format!(
-        "/v1/studio/plans/{}/items/{}/draft",
+        "/v1/studio/plans/{}/items/{}/preflight",
         encode_segment(plan_id),
         encode_segment(item_id)
     );
-    client.request("POST", &path, Some(&json!({})), WRITE_TIMEOUT)
+    client.request("GET", &path, None, READ_TIMEOUT)
 }
 
 pub fn delete_item(client: &DaemonClient, plan_id: &str, item_id: &str) -> Result<Value, Problem> {

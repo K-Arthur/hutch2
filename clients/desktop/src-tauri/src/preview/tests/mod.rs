@@ -17,6 +17,7 @@ mod manager;
 mod media_range;
 mod paths;
 mod protocol;
+mod qc_frame;
 mod server;
 mod watch;
 

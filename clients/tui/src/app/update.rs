@@ -94,6 +94,8 @@ impl App {
                 self.apply_creator_media_event(&name, &data);
             }
             AppEvent::CreatorAction(result) => self.apply_creator_action(result),
+            AppEvent::CreatorPlanSnapshot(result) => self.apply_creator_plan_snapshot(result),
+            AppEvent::CreatorPlanOutcome(result) => self.apply_creator_plan_outcome(result),
             _ => {}
         }
     }

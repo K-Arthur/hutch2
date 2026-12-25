@@ -837,13 +837,34 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   Media configuration lives in `<app-data>/media/config.json` (`ffmpeg`,
   `ffprobe`, `whisper_bin`, `whisper_model`, `max_jobs`, `queue_limit`,
   `timeout_ms`, `no_progress_timeout_ms`, `hw`, `stream_copy`, `relaxed_pin`,
-  `nice`). FFmpeg/FFprobe/whisper children run under `nice -n <nice>` (default
-  10, `0` disables, 0..=19) so a render yields to the daemon, IPC and the
-  user's own work; `GET /v1/media/capabilities` reports `child_priority`. The
-  engine inspection (`-version`, `-encoders`, `-hwaccels`, four process
-  spawns) is cached in `<app-data>/media/cache/engine-inspection.json`, keyed on
-  both binaries' path, size, mtime and SHA-256 with a 24 h expiry; the strict
-  pin check always runs on the cached result.
+  `nice`, `scratch_dir`; `HUTCH_MEDIA_SCRATCH_DIR` overrides the default
+  `<app-data>/media/tmp`). FFmpeg/FFprobe/whisper children run under
+  `nice -n <nice>` (default 10, `0` disables, 0..=19) so a render yields to
+  the daemon, IPC and the user's own work; `GET /v1/media/capabilities`
+  reports `child_priority`. The engine inspection (`-version`, `-encoders`,
+  `-hwaccels`, four process spawns) is cached in
+  `<app-data>/media/cache/engine-inspection.json`, keyed on both binaries'
+  path, size, mtime and SHA-256 with a 24 h expiry; the strict pin check always
+  runs on the cached result.
+- **Phase 4 hardening:** corrupt, empty or unsupported media fails as
+  `unsupported_media` (HTTP 422) instead of a server error; packet-level VFR
+  detection marks VFR screen recordings even when nominal frame rates agree and
+  the transcode plan applies `-fps_mode cfr` plus `aresample=async=1000` so
+  audio and burned captions stay aligned; a disk-full scratch or output write
+  fails as `disk_full` (507) without fallback retries and still cleans temp
+  files; sync PCM extraction is timeout-bounded; render scratch and one-shot
+  verify/analysis temps honor `scratch_dir`.
+- **Phase 4 measurements** (release binaries, shared 8-core host, load ~13-20,
+  2026-12-24; receipts in `.agent/results/creator_phase4_*.json`): probe p50
+  412 ms on a 20 s 1080p file including packet VFR scan; lossless trim 1.23 s
+  (`copy`); silence cut render 4.66 s (analyze 1.83 s, timeline op 0.43 s);
+  1080p caption burn 6.03 s CPU; vertical 9:16 captions 5.27 s CPU vs 3.33 s
+  NVENC; 1080p re-encode 5.86 s CPU vs 3.46 s NVENC; `/healthz` p50 0.79 ms
+  idle vs 2.62 ms (p99 11.25 ms) during an active CPU render; cancel reaches
+  terminal in 45.6 ms with no orphan FFmpeg and scratch removed. Desktop warm
+  first-frame median 1.08 s vs 1.14 s pre-Creator baseline (interleaved; idle
+  RSS 572 vs 564 MiB); TUI first frame median 40 ms vs 53 ms baseline, idle
+  0 req/s and 0.0% CPU.
 - `media/` (`hutch-media`) is a separate lazy RPC host binary: each command is
   one JSON request line on stdin and the engine work runs in a child process
   only when requested. `render` keeps stdin open for `{"cmd":"cancel"}` (EOF
@@ -879,6 +900,111 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   journals its owner pid and temp output in `<app-data>/media/tmp/<job>/owner`;
   the first render after a restart removes scratch whose owner is gone
   (`src/media/sweep.rs`), touching only `.{job-id}.tmp.mp4` files.
+
+## Creator Studio (Phase 2)
+
+- `src/studio/` owns local-first content plans and campaigns
+  (`<app-data>/studio/plans/<plan-id>.json`), item lifecycle
+  (`idea → draft → review → scheduled → publishing → published |
+  drafted_in_app | failed`, plus `missed` for confirmation-required overdue
+  slots), per-platform constraint validation (`platform/`), and variant
+  derivation from a single source asset (`plans/derive.rs`, `fit.rs`).
+- **Publishing seam:** `publisher/` defines the `SocialPublisher` trait
+  (`validate_variant`, `publish`, `poll_status`, `refresh_auth`, `revoke`) and
+  stateless direct-REST adapters: YouTube Data API v3 (resumable upload with
+  308 `Range` recovery and `publishAt`), Instagram Graph Content Publishing
+  (container create → poll → publish; Reels and carousels; public-HTTPS staging
+  required), TikTok Content Posting API v2 (`creator_info` preflight, Inbox
+  default, chunked `FILE_UPLOAD`, direct-post explicit privacy, atomic
+  refresh-token rotation), plus built-in `DryRun` and `Export Bundle` adapters.
+  Exit is zero-new-crate; HTTPS uses the existing curl-backed transport.
+- **Safety gate:** publishing requires an approval bound to the current
+  `content_hash` (item id, platform, account, publish mode, media SHA-256,
+  copy, slot, timezone) or a plan's explicit `auto_publish` rule
+  (`platforms` + `max_per_day`); edits invalidate approval and revert to
+  `draft`. Every dispatch persists `publishing` + idempotency key before the
+  adapter runs and reuses the ledger receipt on retry/restart; retryable
+  failures back off exponentially (30 s doubling, max 1 h, 5 attempts;
+  `Retry-After` body hints and response headers respected). Expiring/expired
+  access tokens refresh once before publish; a transient or rate-limited
+  refresh failure leaves the account retryable instead of forcing reconnect,
+  while auth failures mark `reauth_required`.
+- **Timezone/DST:** scheduled timestamps stay UTC; daily workflow slots
+  (`interval_seconds = 86400`) preserve local wall-clock time in the plan
+  timezone across spring-forward/fall-back (nonexistent spring times fall back
+  to elapsed seconds, repeated fall-back times choose the earlier instant), and
+  the `auto_publish.max_per_day` cap resets at local midnight using the item's
+  IANA timezone. Scheduled posts fire once per slot across DST transitions.
+- **Routines scheduling:** `scheduler::tick` calls `StudioService::process_due`
+  and the scheduler loop sleeps on the studio condvar until the next slot
+  (capped by the existing 1 s base tick); no separate polling thread. Missed
+  schedules follow `schedule_policy.missed` (`prompt` default or
+  `grace_window` with `grace_seconds`); stale posts are marked `missed` and
+  wait for reschedule + new approval.
+- **Accounts/secrets:** `SlotFamily::PlatformTokens`
+  (`platform_tokens.{resolve,store,remove,present}`, keychain account slots
+  `keychain:<service>/<platform>/<account_id>`) and `SecretKind::Platform`
+  scrubbing collect token values from `<app-data>/studio/accounts.json` refs.
+  Account records store only `token_ref`, expiry metadata and `reauth_required`;
+  adapter errors are scrubbed before persistence/logging.
+- **Routes (bearer-gated):** `GET /v1/studio/status|overview|platforms|tools|workflows|plans|plans/{id}|accounts`;
+  `POST /v1/studio/plans`, `POST /v1/studio/plans/{id}/items`,
+  `POST /v1/studio/plans/{id}/variants/derive`,
+  `GET/PATCH/DELETE /v1/studio/plans/{id}/items/{item}`,
+  `POST /v1/studio/plans/{id}/items/{item}/{validate|draft|submit|schedule|approve|reschedule|publish|export}`,
+  `POST /v1/studio/tools/{name}`, `POST /v1/studio/workflows/run`,
+  `POST /v1/studio/export`, `POST /v1/studio/accounts`,
+  `DELETE /v1/studio/accounts/{id}`, `POST /v1/studio/accounts/{id}/refresh`.
+- **Connect-side routes (Phase 3, bearer-gated):**
+  `GET /v1/studio/plans/{id}/items/{item}/preflight` returns the per-platform
+  pre-flight report `{blocked, summary{pass,warn,fail}, checks[{id,label,status,detail}]}`
+  that gates Approve in Desktop and TUI;
+  `GET|PUT|DELETE /v1/studio/staging` and `POST /v1/studio/staging/test` manage
+  the Instagram media-staging tier (`export` bundle or your own S3/R2 bucket;
+  the access key is write-only and lives in the OS keychain);
+  `GET|PUT /v1/studio/settings` holds publishing defaults (`tiktok_inbox_default`,
+  on by default); `GET /v1/studio/oauth/apps`, `PUT|DELETE /v1/studio/oauth/apps/{platform}`
+  store your own OAuth client (secret write-only, keychain);
+  `POST /v1/studio/oauth/{platform}/start` begins a loopback PKCE sign-in on
+  `127.0.0.1` and returns the authorize URL, `GET /v1/studio/oauth/attempts/{id}`
+  reports `pending|exchanging|connected|failed|cancelled|expired`,
+  `POST /v1/studio/oauth/attempts/{id}/cancel` ends it, and
+  `POST /v1/studio/accounts/{id}/disconnect` revokes at the provider, then
+  removes the stored tokens and reports the revoke result.
+- **Agent tools (`GET /v1/studio/tools`):** `studio_status`, `studio_platforms`,
+  `studio_plan_{create,list,get,update,delete}`, `studio_item_{add,get,update,validate,draft,submit,schedule,approve,reschedule,publish}`,
+  `studio_variants_derive`, `studio_export_bundle`,
+  `studio_workflow_{list,run}`, `studio_account_{list,connect,remove,refresh}`.
+  Built-in workflow templates: `launch_pipeline`, `shorts_repurpose`,
+  `weekly_calendar`, `export_fallback`.
+- **Desktop:** `Routines > Content calendar` (`#/studio`) renders the week
+  grid, approval card, workflow presets, connected accounts and queue, using
+  the Figma `M · Creator studio` component set (screenshots in
+  `.agent/design/creator-studio-phase2-*.png`). Tauri commands live in
+  `commands_studio.rs`.
+- **Platform settings:** items carry per-platform settings that `PATCH` replaces
+  with the rest of `copy`/`media` (any edit clears approval). YouTube:
+  `copy.privacy`, `copy.category_id`, `copy.tags` (≤500 characters, hashtags are
+  the fallback) and `media.cover_path` (JPG/PNG, ≤2 MiB, measured on disk and set
+  after the upload; a thumbnail failure is recorded in the receipt and never
+  repeats the video upload). Quota errors (`quotaExceeded`, `dailyLimitExceeded`)
+  map to a rate-limited `youtube_quota_exceeded` retry after the next Pacific
+  midnight and never mark the account `reauth_required`. Instagram: platform
+  `instagram_image` (alias `single_image`, exactly one slide), `copy.share_to_feed`
+  (default true), `media.cover_offset_ms` (`thumb_offset`) and
+  `media.cover_public_url` (`cover_url`, wins over the offset). TikTok:
+  `copy.tiktok.allow_comments|allow_duet|allow_stitch` (all off unless true),
+  `media.video_codec` (H.264/H.265/VP8/VP9/AV1) and `media.cover_offset_ms`
+  (`video_cover_timestamp_ms`). New keys join the content hash only when set, so
+  existing approvals stay valid. Desktop edits them in the Platform settings
+  drawer (Figma `Desktop / 26c`).
+- **Smoke:** `python3 scripts/creator_phase2_smoke.py --out .agent/results/creator_phase2_smoke.json`
+  runs a real Phase 1 vertical captioned render, the launch workflow, the
+  approval gate, scheduler dispatch through DryRun, ledger/transcript checks
+  and Export Bundle manifest verification.
+- **Attribution:** protocol references and direct-dependency licenses are
+  recorded in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
+  [docs/dependencies.md](../docs/dependencies.md).
 
 ## Voice host and session service
 

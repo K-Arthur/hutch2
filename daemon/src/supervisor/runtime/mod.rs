@@ -49,6 +49,7 @@ pub(crate) struct Shared {
     pub attribution: Arc<ProxyAttribution>,
     pub proxy: ProxyServer,
     pub persistent: Arc<crate::persistent::PersistentRegistry>,
+    pub bridge: Arc<crate::agent_bridge::Registry>,
 }
 
 impl Shared {
@@ -86,6 +87,7 @@ impl Shared {
             attribution,
             proxy,
             persistent: Arc::new(crate::persistent::PersistentRegistry::new()),
+            bridge: Arc::new(crate::agent_bridge::Registry::new()),
         }
     }
 
@@ -170,6 +172,9 @@ fn sync_terminal_runs(shared: &Arc<Shared>, state: &Tracker) -> Option<String> {
             RunState::Completed => TerminalState::Completed,
             RunState::Starting | RunState::Running => continue,
         };
+        if !shared.persistent.is_persistent(&run.run_id) {
+            shared.bridge.revoke_run(&run.run_id);
+        }
         let record = TerminalRun {
             run_id: run.run_id.clone(),
             state: terminal,

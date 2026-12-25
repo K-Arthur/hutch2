@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::json::Json;
 use crate::provider::capability::ResponsesApi;
 use crate::provider::deepseek;
+use crate::provider::effort;
+use crate::provider::registry;
 use crate::provider::request::AttemptError;
 use crate::provider::responses as adapter;
 use crate::provider::routing::{RouteDecision, output_ceiling};
@@ -45,7 +47,9 @@ impl Attempt<'_> {
         emitted: &Cell<bool>,
         emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<AttemptOutput, AttemptFailure> {
-        let prepared = adapter::request::build(
+        let capabilities =
+            registry::model_capabilities(&self.decision.provider.provider, self.model);
+        let prepared = adapter::request::build_with_parallel(
             self.body,
             &self.model.id,
             &self.router.responses,
@@ -55,6 +59,7 @@ impl Attempt<'_> {
             self.stream,
             self.max_tokens,
             self.effort,
+            Some(capabilities.supports_parallel_tool_calls),
         )
         .map_err(|error| AttemptFailure {
             error: AttemptError::other(error),
@@ -122,10 +127,13 @@ impl Router {
         };
         let provider = &decision.provider.provider;
         let base_tokens = output_ceiling(requested_max_tokens, model.max_output_tokens);
-        let effort = deepseek::proxy_effort(&provider.id, &model.id, body);
-        let max_tokens = effort.map_or(base_tokens, |value| {
-            deepseek::output_ceiling(base_tokens, model.max_output_tokens, value)
-        });
+        let role_effort = decision
+            .selected_role
+            .as_ref()
+            .and_then(|role| role.route.reasoning_effort.as_deref());
+        let resolved = effort::proxy_effort_with_override(provider, model, body, role_effort)
+            .map_err(AttemptError::other)?;
+        let max_tokens = response_max_tokens(provider, model, base_tokens, resolved.as_ref());
         let attempt = Attempt {
             router: self,
             run_id,
@@ -137,7 +145,7 @@ impl Router {
             secret,
             cancel,
             max_tokens,
-            effort,
+            effort: resolved.as_ref().and_then(|value| value.wire_discrete()),
             allow_store: !decision.zdr && model.persistent_store_allowed(),
         };
         self.responses_loop(&attempt, run_id, model, emitted, emit)
@@ -199,6 +207,24 @@ impl Router {
             body: translated,
         })
     }
+}
+
+fn response_max_tokens(
+    provider: &crate::provider::types::ProviderInfo,
+    model: &ModelMetadata,
+    base_tokens: u32,
+    resolved: Option<&effort::EffectiveEffort>,
+) -> u32 {
+    if !deepseek::is_deepseek_route(&provider.id, &model.id) {
+        return base_tokens;
+    }
+    resolved.map_or(base_tokens, |value| {
+        deepseek::output_ceiling(
+            base_tokens,
+            model.max_output_tokens,
+            value.value.headroom_tier(),
+        )
+    })
 }
 
 fn previous_response_missing(message: &str) -> bool {

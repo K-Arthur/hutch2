@@ -18,6 +18,11 @@ pub use loader::{load_skill, load_skills};
 pub use model::{Skill, SkillFile, SkillScript};
 pub use runner::invoke_script;
 
+/// The tool names a SKILL.md declares in its front matter.
+pub fn declared_tools(text: &str) -> Result<Vec<String>, String> {
+    parse::parse_skill_md(text).map(|(front, _)| front.allowed_tools)
+}
+
 pub fn skills_dir(app_data: &Path) -> PathBuf {
     app_data.join("skills")
 }

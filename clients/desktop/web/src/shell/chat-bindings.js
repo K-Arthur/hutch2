@@ -1,6 +1,7 @@
 import { runView } from "./run-view.js";
 import { setupAttachments } from "./attachment-view.js";
 import { bindComposerInteractions } from "./chat-composer-bind.js";
+import { createCardHook } from "./chat-card-hook.js";
 
 const ENGINE_DOWN = new Set([
   "connecting",
@@ -72,6 +73,7 @@ export function bindChat(main, ctx) {
     }
   };
 
+  const cards = createCardHook(main, ctx, { chat, runView });
   runView.bind({
     api: ctx.api,
     chat,
@@ -103,6 +105,7 @@ export function bindChat(main, ctx) {
         else composer.removeAttribute("running");
       }
       if (active) sawActive = true;
+      cards.notify();
       if (!active && composerCtl?.getQueued()) {
         const next = composerCtl.getQueued();
         composerCtl.clearQueued();

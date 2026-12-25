@@ -172,3 +172,35 @@ pub(super) fn resolve_workspace_media(
         relative: resolved.relative,
     })
 }
+
+/// A QC contact sheet: a PNG inside `<app-data>/media/qc`, and nothing else. The
+/// folder itself is the served root, so no request can step out of it.
+pub(super) fn resolve_qc_frame(app_data: &Path, target: &str) -> Result<Entry, PreviewError> {
+    let qc_root =
+        fs::canonicalize(app_data.join("media").join("qc")).map_err(|_| missing_error())?;
+    let candidate = fs::canonicalize(target).map_err(|_| missing_error())?;
+    if !paths::path_inside(&candidate, &qc_root) {
+        return Err(PreviewError::new(
+            "outside_qc",
+            "Only delivery-check frames can open here.",
+        ));
+    }
+    let is_png = candidate
+        .extension()
+        .and_then(|value| value.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("png"));
+    if !is_png {
+        return Err(PreviewError::new(
+            "not_media",
+            "Only QC frame images can open here.",
+        ));
+    }
+    let resolved = paths::resolve_entry(&qc_root, None, &candidate)
+        .map_err(|error| map_path_error(error, false))?;
+    Ok(Entry {
+        workspace_root: qc_root,
+        app_data_root: None,
+        absolute: resolved.absolute,
+        relative: resolved.relative,
+    })
+}

@@ -79,7 +79,9 @@ fn extension_route(
         .or_else(|| super::spend::route(state, request, stream, parts))
         .or_else(|| super::coding::route(state, request, stream, parts))
         .or_else(|| super::voice::route(state, request, stream, parts))
+        .or_else(|| super::ready_made::route(state, request, stream, parts))
         .or_else(|| super::media::route(state, request, stream, parts))
+        .or_else(|| super::studio::route(state, request, stream, parts))
 }
 
 fn runs_route(

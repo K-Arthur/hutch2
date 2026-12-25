@@ -19,6 +19,8 @@ pub fn parse_router_config(value: &Json) -> Result<RouterConfig, String> {
             "intent_checker",
             "context_management",
             "housekeeping",
+            "roles",
+            "off_peak",
         ],
         "router config",
     )?;

@@ -212,6 +212,7 @@ fn execute_script(
     let (output_text, status) = combine_output(&output);
     Ok(ToolExecution {
         output: output_text,
+        content: Vec::new(),
         status,
         command: Some(command.to_string()),
         target: Some(target.to_string()),

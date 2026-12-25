@@ -26,6 +26,7 @@ const CONFIG_KEYS: &[&str] = &[
     "stream_copy",
     "relaxed_pin",
     "nice",
+    "scratch_dir",
 ];
 
 #[derive(Clone, Debug)]
@@ -44,6 +45,8 @@ pub struct MediaConfig {
     pub relaxed_pin: bool,
     /// `nice` increment for FFmpeg/FFprobe/whisper children; 0 disables.
     pub nice: u32,
+    /// Optional render/analysis scratch root; defaults to `<app-data>/media/tmp`.
+    pub scratch_dir: Option<PathBuf>,
     /// Where hosts cache the engine inspection (set by `load`).
     pub cache_dir: Option<PathBuf>,
 }
@@ -65,6 +68,7 @@ impl Default for MediaConfig {
             relaxed_pin: std::env::var("HUTCH_MEDIA_RELAXED_PIN")
                 .is_ok_and(|value| value == "1" || value == "true"),
             nice: DEFAULT_NICE,
+            scratch_dir: env_nonempty("HUTCH_MEDIA_SCRATCH_DIR").map(PathBuf::from),
             cache_dir: None,
         }
     }
@@ -95,6 +99,16 @@ impl MediaConfig {
         apply_limits(&mut config, &value)?;
         apply_modes(&mut config, &value)?;
         Ok(config)
+    }
+
+    /// Configured scratch root, or `<app-data>/media/tmp` when unset. Relative
+    /// values (for example from the environment) resolve under app-data.
+    pub fn scratch_root(&self, app_data: &Path) -> PathBuf {
+        match &self.scratch_dir {
+            Some(path) if path.is_absolute() => path.clone(),
+            Some(path) => app_data.join(path),
+            None => app_data.join("media").join("tmp"),
+        }
     }
 
     pub fn resolve_host_bin(&self, app_data: &Path) -> Option<PathBuf> {
@@ -146,6 +160,18 @@ fn apply_paths(config: &mut MediaConfig, app_data: &Path, value: &Json) -> Resul
     }
     if let Some(value) = optional_string(value, "whisper_model")? {
         config.whisper_model = Some(value);
+    }
+    if let Some(value) = optional_string(value, "scratch_dir")? {
+        let trimmed = value.trim();
+        if trimmed.is_empty() || trimmed.contains('\0') {
+            return Err("media config: scratch_dir must be a non-empty path".to_string());
+        }
+        let path = PathBuf::from(trimmed);
+        config.scratch_dir = Some(if path.is_absolute() {
+            path
+        } else {
+            app_data.join(path)
+        });
     }
     Ok(())
 }
@@ -278,6 +304,30 @@ mod tests {
         assert_eq!(get("nice").and_then(Json::as_u64), Some(10));
         let cache = get("cache_dir").and_then(Json::as_str).unwrap();
         assert!(cache.ends_with("media/cache"), "{cache}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn scratch_dir_is_configurable_and_resolves_under_app_data() {
+        let dir = app_data_with(Some(r#"{"scratch_dir":"render-scratch"}"#));
+        let config = MediaConfig::load(&dir).unwrap();
+        assert_eq!(config.scratch_root(&dir), dir.join("render-scratch"));
+        std::fs::write(
+            dir.join("media").join("config.json"),
+            r#"{"scratch_dir":"/var/tmp/hutch-scratch"}"#,
+        )
+        .unwrap();
+        let absolute = MediaConfig::load(&dir).unwrap();
+        assert_eq!(
+            absolute.scratch_root(&dir),
+            std::path::PathBuf::from("/var/tmp/hutch-scratch")
+        );
+        std::fs::write(
+            dir.join("media").join("config.json"),
+            r#"{"scratch_dir":"   "}"#,
+        )
+        .unwrap();
+        assert!(MediaConfig::load(&dir).unwrap_err().contains("scratch_dir"));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

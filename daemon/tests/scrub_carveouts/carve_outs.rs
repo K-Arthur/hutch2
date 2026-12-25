@@ -110,6 +110,7 @@ fn sensitive_classes_refuse_inside_tool_path_under_permissive_policy() {
                 flag.store(true, Ordering::SeqCst);
                 Ok(ToolExecution {
                     output: "must not run".to_string(),
+                    content: Vec::new(),
                     status: "completed",
                     command: None,
                     target: None,

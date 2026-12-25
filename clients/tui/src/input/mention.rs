@@ -256,7 +256,17 @@ impl App {
             other
                 if matches!(
                     other.split_whitespace().next(),
-                    Some("/studio" | "/creator" | "/render" | "/queue" | "/workflow")
+                    Some(
+                        "/studio"
+                            | "/creator"
+                            | "/render"
+                            | "/queue"
+                            | "/workflow"
+                            | "/plan"
+                            | "/check"
+                            | "/nle"
+                            | "/hardno"
+                    )
                 ) =>
             {
                 self.execute_creator_slash(other);

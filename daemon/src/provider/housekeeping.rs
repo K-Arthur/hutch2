@@ -8,7 +8,9 @@ use crate::json::Json;
 use crate::policy::config::PolicyFiles;
 use crate::store::Store;
 
+use super::off_peak::OffPeakDecision;
 use super::policy_caps::remaining_cap;
+use super::registry;
 use super::routing::{RouteDecision, effective_routing, require_policy};
 use super::selection::{capability_note, provider_order};
 use super::store_config::{LoadedConfig, load_config};
@@ -38,6 +40,7 @@ pub fn resolve_housekeeping_route(
     let routing = effective_routing(provider, None, false, model, remaining);
     let tier = model.tier;
     let price_source = model.pricing.source.clone();
+    let capabilities = registry::model_capabilities(&provider.provider, model);
     Ok(RouteDecision {
         rule_id: format!("housekeeping-{step}"),
         reason: format!(
@@ -57,6 +60,9 @@ pub fn resolve_housekeeping_route(
         capability_note: capability_note(&super::routing::CapabilityNeeds::default()),
         price_source,
         pinned_note: None,
+        capabilities,
+        off_peak: OffPeakDecision::RunNow,
+        selected_role: None,
     })
 }
 

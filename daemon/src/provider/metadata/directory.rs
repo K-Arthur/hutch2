@@ -163,11 +163,14 @@ fn metadata(
     let size = |value: u64, label: &str| {
         u32::try_from(value).map_err(|_| format!("model {} {label} is too large", spec.id))
     };
-    let supported_parameters = if card.tools {
+    let mut supported_parameters = if card.tools {
         vec!["tools".to_string()]
     } else {
         Vec::new()
     };
+    if card.modalities.iter().any(|value| value == "image") {
+        supported_parameters.push("vision".to_string());
+    }
     let tool_formats = rich_tool_formats(provider, &supported_parameters);
     let responses_api =
         crate::provider::capability::live_capability(listed, provider.kind, card.tools, fetched_at);

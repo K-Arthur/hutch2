@@ -58,11 +58,16 @@ fn eligible(inputs: &PlanInputs<'_>) -> Option<CopyTarget> {
     let asset = project.assets.get(&clip.asset).cloned()?;
     if asset.kind != "video"
         || !asset.has_audio()
+        || asset.vfr == Some(true)
         || asset.width != Some(inputs.width)
         || asset.height != Some(inputs.height)
         || clip.gain_db().abs() > 0.001
         || clip.loudness_target_lufs.is_some()
         || clip.overlay.is_some()
+        || clip
+            .reframe
+            .as_ref()
+            .is_some_and(|r| r.has_zoom_or_keyframes())
     {
         return None;
     }

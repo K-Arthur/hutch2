@@ -3,13 +3,14 @@
 
 use serde_json::Value;
 
-pub const STATE_FILTERS: [&str; 7] = [
+pub const STATE_FILTERS: [&str; 8] = [
     "all",
     "idea",
     "draft",
     "review",
     "scheduled",
     "published",
+    "inbox_draft",
     "failed",
 ];
 pub const PLATFORM_FILTERS: [&str; 5] = ["all", "youtube", "instagram", "tiktok", "other"];
@@ -20,6 +21,16 @@ pub enum CreatorPane {
     Jobs,
     Queue,
     Workflows,
+    Plan,
+    Check,
+    Style,
+}
+
+impl CreatorPane {
+    /// Panes 4 to 6 read their data only when opened.
+    pub fn reads_plans(self) -> bool {
+        matches!(self, Self::Plan | Self::Check | Self::Style)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -85,6 +96,10 @@ pub struct CreatorQueueItem {
     pub scheduled_for: String,
     pub media_path: String,
     pub content_hash: String,
+    /// TikTok delivery: `inbox` (draft in the app) or `direct`; empty elsewhere.
+    pub publish_mode: String,
+    /// Why the last publish attempt failed or was missed; empty when it did not.
+    pub failure: String,
 }
 
 impl CreatorQueueItem {
@@ -111,9 +126,25 @@ impl CreatorQueueItem {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string();
+        let failure = value
+            .get("provider")
+            .and_then(|p| p.get("last_error"))
+            .filter(|err| err.is_object())
+            .map(|err| {
+                let code = err.get("code").and_then(Value::as_str).unwrap_or("");
+                let message = err.get("message").and_then(Value::as_str).unwrap_or("");
+                match (code.is_empty(), message.is_empty()) {
+                    (false, false) => format!("{code}: {message}"),
+                    (true, false) => message.to_string(),
+                    _ => code.to_string(),
+                }
+            })
+            .unwrap_or_default();
         Self {
             plan_id: plan_id.to_string(),
             campaign: campaign.to_string(),
+            publish_mode: str_field(value, "publish_mode", ""),
+            failure,
             item_id: str_field(value, "item_id", ""),
             platform: str_field(value, "platform", ""),
             state: str_field(value, "state", "idea"),
@@ -176,6 +207,7 @@ pub struct CreatorView {
     pub workflow_selected: usize,
     pub state_filter: usize,
     pub platform_filter: usize,
+    pub plan: crate::work::creator_flow::PlanView,
 }
 
 impl CreatorView {
@@ -195,6 +227,11 @@ impl CreatorView {
 
     pub fn state_filter_name(&self) -> &'static str {
         STATE_FILTERS[self.state_filter % STATE_FILTERS.len()]
+    }
+
+    /// The selected queue row, after the filters are applied.
+    pub fn selected_item(&self) -> Option<&CreatorQueueItem> {
+        self.filtered_queue().into_iter().nth(self.queue_selected)
     }
 
     pub fn platform_filter_name(&self) -> &'static str {
@@ -217,11 +254,13 @@ impl CreatorView {
         self.queue
             .iter()
             .filter(|item| {
-                let state_ok = sf == "all"
-                    || (sf == "failed" && matches!(item.state.as_str(), "failed" | "missed"))
-                    || (sf == "published"
-                        && matches!(item.state.as_str(), "published" | "drafted_in_app"))
-                    || item.state == sf;
+                let state_ok = match sf {
+                    "all" => true,
+                    "failed" => matches!(item.state.as_str(), "failed" | "missed"),
+                    "scheduled" => matches!(item.state.as_str(), "scheduled" | "publishing"),
+                    "inbox_draft" => item.state == "drafted_in_app",
+                    other => item.state == other,
+                };
                 let plat_ok = pf == "all"
                     || (pf == "other"
                         && !item.platform.starts_with("youtube")

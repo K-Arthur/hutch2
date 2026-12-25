@@ -15,13 +15,14 @@ const OTIO_RATE_FALLBACK: f64 = 30.0;
 pub fn export_project(project: &Project) -> Result<Value, EngineError> {
     let rate = parse_rational(&project.canvas.fps).unwrap_or(OTIO_RATE_FALLBACK);
     let children = export_tracks(project, rate)?;
+    let markers = export_markers(project, rate);
     let stack = json!({
         "OTIO_SCHEMA": "Stack.1",
         "name": "tracks",
         "children": children,
+        "markers": markers,
         "metadata": {},
     });
-    let markers = export_markers(project, rate);
     let outputs: Vec<Value> = project.outputs.iter().map(|output| json!(output)).collect();
     Ok(json!({
         "OTIO_SCHEMA": "Timeline.1",
@@ -122,6 +123,7 @@ fn track_metadata(track: &Track) -> Value {
 }
 
 fn clip_item(clip: &Clip, asset: &Asset, rate: f64) -> Value {
+    let effects = clip_effects(clip, rate);
     json!({
         "OTIO_SCHEMA": "Clip.1",
         "name": clip.id,
@@ -132,8 +134,46 @@ fn clip_item(clip: &Clip, asset: &Asset, rate: f64) -> Value {
             "available_range": time_range(0, asset.duration_us, rate),
             "metadata": {"hutch": asset},
         },
+        "effects": effects,
         "metadata": {"hutch": clip_metadata(clip)},
     })
+}
+
+fn clip_effects(clip: &Clip, rate: f64) -> Vec<Value> {
+    let Some(reframe) = &clip.reframe else {
+        return Vec::new();
+    };
+    if !reframe.has_zoom_or_keyframes() {
+        return Vec::new();
+    }
+    let keyframes: Vec<Value> = reframe
+        .keyframes
+        .as_deref()
+        .unwrap_or(&[])
+        .iter()
+        .map(|kf| {
+            json!({
+                "time": rational_time(kf.at_us, rate),
+                "focus_x": kf.focus_x,
+                "focus_y": kf.focus_y,
+                "zoom": kf.zoom,
+            })
+        })
+        .collect();
+    vec![json!({
+        "OTIO_SCHEMA": "Effect.1",
+        "name": "Punch-in Transform",
+        "effect_name": "Transform",
+        "metadata": {
+            "hutch": {
+                "mode": reframe.mode,
+                "focus_x": reframe.focus_x.unwrap_or(0.5),
+                "focus_y": reframe.focus_y.unwrap_or(0.5),
+                "zoom": reframe.zoom.unwrap_or(1.0),
+                "keyframes": keyframes,
+            }
+        },
+    })]
 }
 
 fn clip_metadata(clip: &Clip) -> Value {

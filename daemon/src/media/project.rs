@@ -216,6 +216,15 @@ pub fn undo_project(
     persist_next(app_data, project_id, &current, restored)
 }
 
+pub(crate) fn save_updated_project(
+    app_data: &Path,
+    project_id: &str,
+    current: &Json,
+    next: Json,
+) -> Result<Json, RouteError> {
+    persist_next(app_data, project_id, current, next)
+}
+
 fn persist_next(
     app_data: &Path,
     project_id: &str,

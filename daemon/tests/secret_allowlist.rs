@@ -79,8 +79,65 @@ fn allowlist_is_the_named_inventory_only() {
             "fcm_credential.resolve",
             "channel_credential.resolve",
             "channel_credential.remove",
+            "platform_tokens.resolve",
+            "platform_tokens.store",
+            "platform_tokens.remove",
+            "platform_tokens.present",
+            "videogen_key.resolve",
+            "videogen_key.store",
+            "videogen_key.remove",
+            "videogen_key.present",
         ]
     );
+}
+
+#[test]
+fn videogen_key_operations_round_trip_and_refuse_unknown_slots() {
+    let store = RecordingStore::default();
+    let reference = "keychain:hutch/videogen/xai";
+    store
+        .videogen_key_store(reference, "xai-secret-key")
+        .expect("store");
+    store.assert_called("videogen_key.store", SecretAction::Store, reference);
+    assert_eq!(
+        store.videogen_key_resolve(reference).expect("resolve"),
+        format!("value:{reference}")
+    );
+    store.assert_called("videogen_key.resolve", SecretAction::Resolve, reference);
+    assert!(store.videogen_key_present(reference).expect("present"));
+    store.assert_called("videogen_key.present", SecretAction::Present, reference);
+    assert!(store.videogen_key_remove(reference).expect("remove"));
+    store.assert_called("videogen_key.remove", SecretAction::Remove, reference);
+    assert!(
+        store
+            .videogen_key_resolve("keychain:hutch/videogen/other")
+            .is_err()
+    );
+    assert!(store.videogen_key_resolve("env:XAI_API_KEY").is_ok());
+    assert!(
+        store
+            .provider_key_resolve("keychain:hutch/videogen/xai")
+            .is_err()
+    );
+}
+
+#[test]
+fn platform_token_operations_round_trip_through_the_named_methods() {
+    let store = RecordingStore::default();
+    let reference = "keychain:hutch/youtube/acct_yt_1";
+    store
+        .platform_tokens_store(reference, "token-json")
+        .expect("store");
+    store.assert_called("platform_tokens.store", SecretAction::Store, reference);
+    assert_eq!(
+        store.platform_tokens_resolve(reference).expect("resolve"),
+        format!("value:{reference}")
+    );
+    store.assert_called("platform_tokens.resolve", SecretAction::Resolve, reference);
+    assert!(store.platform_tokens_present(reference).expect("present"));
+    store.assert_called("platform_tokens.present", SecretAction::Present, reference);
+    assert!(store.platform_tokens_remove(reference).expect("remove"));
+    store.assert_called("platform_tokens.remove", SecretAction::Remove, reference);
 }
 
 #[test]

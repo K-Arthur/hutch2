@@ -137,6 +137,70 @@ pub trait CredentialStore: Send + Sync {
             "channel_credential.remove",
         )
     }
+
+    /// Read one social platform token bundle by its keychain reference.
+    fn platform_tokens_resolve(&self, reference: &str) -> Result<String, String> {
+        resolve_reply(
+            self.invoke("platform_tokens.resolve", reference, None)?,
+            "platform_tokens.resolve",
+        )
+    }
+
+    /// Store one social platform token bundle (JSON text, never logged).
+    fn platform_tokens_store(&self, reference: &str, secret: &str) -> Result<(), String> {
+        store_reply(
+            self.invoke("platform_tokens.store", reference, Some(secret))?,
+            "platform_tokens.store",
+        )
+    }
+
+    /// Remove one social platform token bundle slot.
+    fn platform_tokens_remove(&self, reference: &str) -> Result<bool, String> {
+        remove_reply(
+            self.invoke("platform_tokens.remove", reference, None)?,
+            "platform_tokens.remove",
+        )
+    }
+
+    /// Report whether a platform token slot exists without reading it.
+    fn platform_tokens_present(&self, reference: &str) -> Result<bool, String> {
+        present_reply(
+            self.invoke("platform_tokens.present", reference, None)?,
+            "platform_tokens.present",
+        )
+    }
+
+    /// Read one generative video provider API key.
+    fn videogen_key_resolve(&self, reference: &str) -> Result<String, String> {
+        resolve_reply(
+            self.invoke("videogen_key.resolve", reference, None)?,
+            "videogen_key.resolve",
+        )
+    }
+
+    /// Store one generative video provider API key.
+    fn videogen_key_store(&self, reference: &str, secret: &str) -> Result<(), String> {
+        store_reply(
+            self.invoke("videogen_key.store", reference, Some(secret))?,
+            "videogen_key.store",
+        )
+    }
+
+    /// Remove one generative video provider API key slot.
+    fn videogen_key_remove(&self, reference: &str) -> Result<bool, String> {
+        remove_reply(
+            self.invoke("videogen_key.remove", reference, None)?,
+            "videogen_key.remove",
+        )
+    }
+
+    /// Report whether a generative video provider key slot exists without reading it.
+    fn videogen_key_present(&self, reference: &str) -> Result<bool, String> {
+        present_reply(
+            self.invoke("videogen_key.present", reference, None)?,
+            "videogen_key.present",
+        )
+    }
 }
 
 fn reply_kind(reply: &SecretReply) -> &'static str {
@@ -236,124 +300,4 @@ pub fn keychain_present(reference: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn allowlist_is_the_named_inventory_only() {
-        assert_eq!(
-            allowlist_operations(),
-            vec![
-                "provider_key.resolve",
-                "provider_key.store",
-                "provider_key.remove",
-                "provider_key.present",
-                "plan_key.resolve",
-                "plan_key.store",
-                "plan_key.remove",
-                "chatgpt_tokens.resolve",
-                "chatgpt_tokens.store",
-                "chatgpt_tokens.remove",
-                "fcm_credential.resolve",
-                "channel_credential.resolve",
-                "channel_credential.remove",
-            ]
-        );
-    }
-
-    #[test]
-    fn unknown_operations_and_bad_references_are_refused() {
-        let error = SecretRequest::new("keychain.export", "keychain:hutch/openrouter", None)
-            .expect_err("not listed");
-        assert!(error.contains("not on the allowlist"), "{error}");
-        assert!(
-            SecretRequest::new("provider_key.resolve", "keychain:other/openrouter", None).is_err()
-        );
-        assert!(
-            SecretRequest::new("provider_key.resolve", "keychain:hutch/chatgpt", None).is_err()
-        );
-        assert!(
-            SecretRequest::new("plan_key.store", "keychain:hutch/openrouter", Some("x")).is_err()
-        );
-        assert!(
-            SecretRequest::new(
-                "channel_credential.resolve",
-                "keychain:hutch/email/password",
-                None
-            )
-            .is_ok()
-        );
-    }
-
-    #[test]
-    fn keychain_present_reads_env_without_touching_the_keychain() {
-        assert!(keychain_present("env:HOME"));
-        assert!(!keychain_present("env:HUTCH_MISSING_SETUP_CREDENTIAL"));
-    }
-
-    #[test]
-    fn file_store_round_trips_through_the_allowlisted_seam() {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!(
-            "hutch-system-credentials-{}-{nanos}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).expect("scratch");
-        let credentials = SystemCredentials::file_store(&dir);
-        let reference = format!("keychain:{}/file-test", allowlist_service());
-        assert!(
-            !credentials
-                .provider_key_present(&reference)
-                .expect("present")
-        );
-        credentials
-            .provider_key_store(&reference, "file-secret")
-            .expect("store");
-        assert!(
-            credentials
-                .provider_key_present(&reference)
-                .expect("present")
-        );
-        assert_eq!(
-            credentials
-                .provider_key_resolve(&reference)
-                .expect("resolve"),
-            "file-secret"
-        );
-        assert!(credentials.provider_key_remove(&reference).expect("remove"));
-        assert!(
-            !credentials
-                .provider_key_present(&reference)
-                .expect("present")
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn file_store_present_surfaces_corruption_instead_of_absent() {
-        let nanosecond_dir = std::env::temp_dir().join(format!(
-            "hutch-system-credentials-corrupt-{}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(nanosecond_dir.join("secrets")).expect("dir");
-        std::fs::write(
-            nanosecond_dir.join("secrets/credentials.json"),
-            "{not-json secret-value",
-        )
-        .expect("write");
-        let credentials = SystemCredentials::file_store(&nanosecond_dir);
-        let reference = format!("keychain:{}/file-present", allowlist_service());
-        let error = credentials
-            .provider_key_present(&reference)
-            .expect_err("corrupt file must not look absent");
-        assert!(!error.contains("secret-value"), "{error}");
-        let _ = std::fs::remove_dir_all(&nanosecond_dir);
-    }
-
-    fn allowlist_service() -> String {
-        "hutch".to_string()
-    }
-}
+mod tests;

@@ -44,20 +44,43 @@ const SAMPLE_OVERVIEW = {
   ],
 };
 
-test("renders calendar, state/platform filters, and Post Inspector with all actions", () => {
-  const html = renderStudio(SAMPLE_OVERVIEW, { planId: "plan_1", viewMode: "calendar" });
+const REPORT = {
+  item_id: "item_1",
+  platform: "youtube_short",
+  publish_mode: "dry_run",
+  blocked: false,
+  summary: { pass: 2, warn: 1, fail: 0 },
+  checks: [
+    { id: "duration", label: "Duration", status: "pass", detail: "0:34 · max 3:00" },
+    { id: "aspect", label: "Aspect ratio", status: "pass", detail: "9:16" },
+    { id: "loudness", label: "Loudness", status: "warn", detail: "Not measured" },
+  ],
+};
+
+test("renders calendar, state and platform chips, server pre-flight and the Post Inspector actions", () => {
+  const html = renderStudio(SAMPLE_OVERVIEW, { planId: "plan_1", viewMode: "calendar" }, { preflight: { report: REPORT } });
   assert.match(html, /Content calendar &amp; social queue/);
-  assert.match(html, /data-studio-state-filter="scheduled"/);
-  assert.match(html, /data-studio-platform-filter/);
+  for (const id of ["all", "idea", "draft", "review", "scheduled", "published", "drafted_in_app", "failed"]) {
+    assert.match(html, new RegExp(`data-studio-state-filter="${id}"`), id);
+  }
+  for (const id of ["all", "youtube", "instagram", "tiktok"]) {
+    assert.match(html, new RegExp(`data-studio-platform-chip="${id}"`), id);
+  }
+  assert.match(html, />Inbox draft</);
+  assert.doesNotMatch(html, /<select[^>]*data-studio-platform-filter/);
   assert.match(html, /Approve & Schedule/);
   assert.match(html, /Dry Run/);
   assert.match(html, /Reschedule/);
   assert.match(html, /Export Bundle/);
   assert.match(html, /Cancel slot/);
   assert.match(html, /data-studio-schedule-input/);
-  assert.match(html, /1080×1920 ✓/);
-  assert.match(html, /Duration 0:34 ✓/);
+  assert.match(html, /PRE-FLIGHT · 3 CHECKS · 1 WARN/);
+  assert.match(html, /data-check="duration"/);
+  assert.match(html, /0:34 · max 3:00/);
   assert.match(html, /data-studio-action="load-preview"/);
+  assert.match(html, /UPCOMING QUEUE \(3\)/);
+  assert.match(html, /PUBLISH GATE/);
+  assert.match(html, /TIKTOK DELIVERY/);
 });
 
 test("filters queue view by state and platform", () => {
@@ -83,8 +106,9 @@ test("Post Inspector handles empty state and copy-only items", () => {
       copy: { text: "Thread idea" },
     },
   );
-  assert.match(html, /Copy-only OK/);
+  assert.match(html, /NO MEDIA/);
   assert.match(html, /Cancel draft/);
+  assert.doesNotMatch(html, /PLATFORM FIELDS/);
 });
 
 test("Routines view includes Content calendar tab", () => {

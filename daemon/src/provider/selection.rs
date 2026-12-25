@@ -94,29 +94,40 @@ fn select_from(
     use_tier: bool,
     request: &RunRequest,
 ) -> Result<(ProviderRecord, ModelMetadata), String> {
+    let needs = request.effective_needs();
+    let mut vision_error = None;
     for provider_id in order {
         if provider_filter.is_some_and(|wanted| wanted != provider_id) {
             continue;
         }
         let record = &config.providers[provider_id];
         for model in &record.models {
-            if model_filter.is_some_and(|wanted| wanted != model.id) {
+            let model_matches = model_filter
+                .is_none_or(|wanted| super::registry::model_id_matches(&model.id, wanted));
+            if !model_matches {
                 continue;
             }
             if use_tier && model_filter.is_none() && model.tier != rule.tier {
                 continue;
             }
-            if supports_needs(record, model, &request.needs).is_ok() {
-                return Ok((record.clone(), model.clone()));
+            match supports_needs(record, model, &needs) {
+                Ok(()) => return Ok((record.clone(), model.clone())),
+                Err(error) if error.starts_with("vision_not_supported") => {
+                    vision_error = Some(error);
+                }
+                Err(_) => {}
             }
         }
+    }
+    if let Some(error) = vision_error {
+        return Err(error);
     }
     Err(format!(
         "no declared model satisfies provider pin {:?}, model pin {:?}, tier {}, and {} for bot {}",
         provider_filter,
         model_filter,
         rule.tier.as_str(),
-        capability_note(&request.needs),
+        capability_note(&needs),
         request.bot_id
     ))
 }
@@ -126,6 +137,7 @@ pub fn supports_needs(
     model: &ModelMetadata,
     needs: &CapabilityNeeds,
 ) -> Result<(), String> {
+    let capabilities = super::registry::model_capabilities(&provider.provider, model);
     if needs.tools {
         if !model
             .supported_parameters
@@ -165,13 +177,36 @@ pub fn supports_needs(
             model.id, model.context_length
         ));
     }
-    if let Some(modality) = &needs.modality
-        && !model.modalities.iter().any(|value| value == modality)
-    {
-        return Err(format!("model {} does not declare {modality}", model.id));
-    }
+    check_modality_needs(&capabilities, model, needs)?;
     if needs.persistent {
         persistent_compatible(provider, model)?;
+    }
+    Ok(())
+}
+
+fn check_modality_needs(
+    capabilities: &super::registry::ModelCapabilities,
+    model: &ModelMetadata,
+    needs: &CapabilityNeeds,
+) -> Result<(), String> {
+    if needs.tool_images && !capabilities.supports_tool_image_results {
+        return Err(format!(
+            "vision_not_supported: model {} cannot receive image tool results",
+            model.id
+        ));
+    }
+    let Some(modality) = &needs.modality else {
+        return Ok(());
+    };
+    if modality == "image" {
+        if !capabilities.supports_vision {
+            return Err(format!(
+                "vision_not_supported: model {} does not declare image/vision input",
+                model.id
+            ));
+        }
+    } else if !model.modalities.iter().any(|value| value == modality) {
+        return Err(format!("model {} does not declare {modality}", model.id));
     }
     Ok(())
 }
@@ -217,7 +252,14 @@ pub fn capability_note(needs: &CapabilityNeeds) -> String {
         parts.push(format!("at least {context} context tokens"));
     }
     if let Some(modality) = &needs.modality {
-        parts.push(modality.clone());
+        if modality == "image" {
+            parts.push("vision".to_string());
+        } else {
+            parts.push(modality.clone());
+        }
+    }
+    if needs.tool_images {
+        parts.push("tool image results".to_string());
     }
     if needs.streaming {
         parts.push("streaming".to_string());
@@ -246,21 +288,22 @@ pub(super) fn fallback_chain(
     else {
         return Ok((vec![model.id.clone()], Vec::new(), Vec::new()));
     };
+    let needs = request.effective_needs();
     let mut chain = vec![model.id.clone()];
     let mut skipped = Vec::new();
     for candidate in &fallback.models {
-        if candidate == &model.id || chain.contains(candidate) {
+        if super::registry::model_id_matches(&model.id, candidate) || chain.contains(candidate) {
             continue;
         }
-        let Some(metadata) = provider.model(candidate) else {
+        let Some(metadata) = super::registry::find_model(&provider.models, candidate) else {
             skipped.push(candidate.clone());
             continue;
         };
-        if supports_needs(provider, metadata, &request.needs).is_err() {
+        if supports_needs(provider, metadata, &needs).is_err() {
             skipped.push(candidate.clone());
             continue;
         }
-        chain.push(candidate.clone());
+        chain.push(metadata.id.clone());
     }
     Ok((chain, fallback.triggers.clone(), skipped))
 }

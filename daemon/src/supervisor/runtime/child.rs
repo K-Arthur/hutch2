@@ -75,6 +75,7 @@ fn prepare_config(shared: &Arc<Shared>) -> Result<PathBuf, SupervisorError> {
         &config_dir,
         &shared.config.app_data,
         &shared.proxy_base,
+        shared.config.bridge_command.as_deref(),
         &shared.log,
     ) {
         let message = format!(
@@ -154,6 +155,16 @@ fn spawn_process(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if shared.config.bridge_command.is_some() {
+        // The bridge reads these from its environment, which it inherits from
+        // ZeroClaw. They never go into a file.
+        command
+            .env(
+                crate::agent_bridge::BOOTSTRAP_ENV,
+                shared.bridge.bootstrap(),
+            )
+            .env(crate::agent_bridge::APP_DATA_ENV, &shared.config.app_data);
+    }
     let mut child = command.spawn().map_err(|error| SupervisorError::Spawn {
         binary: binary.to_path_buf(),
         message: error.to_string(),
