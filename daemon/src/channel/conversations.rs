@@ -30,10 +30,8 @@ pub(super) fn route(
     if parts.len() < 2 || parts[0] != "v1" || parts[1] != "conversations" {
         return None;
     }
-    if parts.get(3) == Some(&"participants") {
-        return Some(super::conversation_groups::route(
-            state, request, stream, parts,
-        ));
+    if let Some(done) = super::conversation_handoff::nested(state, request, stream, parts) {
+        return Some(done);
     }
     let method = request.method.as_str();
     Some(match (method, parts.len(), parts.get(3).copied()) {

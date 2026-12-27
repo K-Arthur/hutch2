@@ -448,6 +448,12 @@ message, never an agent's, as the turn's stated intent. When a round-3 reply
 mentions another agent, Hutch posts a `hutch` message saying the hand-offs
 stopped instead of queuing a turn.
 
+A hand-off opens a `job` conversation whose `parent_id` is the source and
+whose `origin` is `{handoff_from: <source id>}`. Its first message is the
+person's task; its turn's run carries the same `conversation:` source ref, so
+policy reads the task as intent, and keeps the `hutch:handoff` unmapped record
+with the declared items. The source gets a `hutch` message naming the job.
+
 ## Change rules
 
 C3 is versioned `1.7.0`. The v1.7 amendment adds the optional `round` and

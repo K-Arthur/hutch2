@@ -158,3 +158,65 @@ fn a_group_lead_hands_off_by_mention_to_another_agents_own_session() {
         "group runs carry the person's message as their origin"
     );
 }
+
+#[test]
+#[ignore = "needs HUTCH_ZEROCLAW_BIN: run with --ignored"]
+fn a_handoff_job_reaches_the_model_with_only_its_declared_item() {
+    use hutch_daemon::json::Json;
+    let h = RealHarness::new("zc-real-handoff");
+    h.create_agent("alpha");
+    h.create_agent("beta");
+    let (_, created) = h.call(
+        "POST",
+        "/v1/conversations",
+        Some("create-handoff-real-1"),
+        r#"{"kind":"dm","agent_id":"alpha","title":"Source"}"#,
+    );
+    let id = created
+        .get("id")
+        .and_then(Json::as_str)
+        .expect("id")
+        .to_string();
+    h.post_message(&id, "post-handoff-real-1", "carry this line please");
+    h.agent_replies(&id, 1);
+    h.post_message(&id, "post-handoff-real-2", "private aside never sent");
+    h.agent_replies(&id, 2);
+    let (_, page) = h.call(
+        "GET",
+        &format!("/v1/conversations/{id}/messages?limit=10"),
+        None,
+        "",
+    );
+    let first = page
+        .get("items")
+        .and_then(Json::as_array)
+        .and_then(|items| items.first())
+        .and_then(|item| item.get("id"))
+        .and_then(Json::as_str)
+        .expect("first message")
+        .to_string();
+    let body =
+        format!(r#"{{"agent_id":"beta","task":"Summarise the item","item_ids":["{first}"]}}"#);
+    let (status, handed) = h.call(
+        "POST",
+        &format!("/v1/conversations/{id}/handoff"),
+        Some("handoff-real-0001"),
+        &body,
+    );
+    assert_eq!(status, 202, "{handed}");
+    let job = handed
+        .get("conversation")
+        .and_then(|job| job.get("id"))
+        .and_then(Json::as_str)
+        .expect("job")
+        .to_string();
+    let replies = h.agent_replies(&job, 1);
+    assert!(
+        replies[0].contains("carry this line please"),
+        "the declared item reached beta's model call: {replies:?}"
+    );
+    let calls = h.model.calls();
+    let last = calls.last().expect("a model call");
+    let seen = last.get("last_user").and_then(Json::as_str).unwrap_or("");
+    assert!(!seen.contains("private aside"), "{seen}");
+}

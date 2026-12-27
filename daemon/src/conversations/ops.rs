@@ -282,7 +282,9 @@ impl Conversations {
     ) -> Result<String, ConversationError> {
         let turn_id = self.mint("turn");
         let mut extras = spec.extras;
-        if meta.kind == "group" {
+        // A group or job turn is checked against the person's own message,
+        // not the other agents' words or handed-over items in its prompt.
+        if meta.kind == "group" || meta.kind == "job" {
             extras.origin_ref = Some(super::mentions::origin_ref(&meta.id, &spec.root_message_id));
         }
         self.append(

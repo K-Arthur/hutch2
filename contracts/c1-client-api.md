@@ -633,8 +633,8 @@ default (`409 session_pool_full` when all are answering).
 
 ## v1.10 amendment (December 28, 2026)
 
-C1 moves to `1.10.0` additively with group conversations, stored as C3 1.7
-records.
+C1 moves to `1.10.0` additively with group conversations and hand-off,
+stored as C3 1.7 records.
 
 - `POST /v1/conversations {kind: "group", lead_agent_id, member_ids,
   mention_rule?, title?}` creates a group of 2 to 8 agents, the lead included
@@ -661,6 +661,17 @@ records.
   waiting turns there are dropped and its running one cancelled. The lead
   cannot leave (`409 lead_cannot_leave`).
 - A participant's `role` follows the current lead.
+- `POST /v1/conversations/{id}/handoff {agent_id, task, item_ids?}` answers
+  `202` with a new `job` conversation (`parent_id` the source), the task
+  message and its turn, and the hand-off view (`from_chat`, `to_bot`, `task`,
+  `items`). Only the declared messages of the source travel, appended to the
+  agent's prompt; an unknown or repeated item answers `400 invalid_handoff`,
+  more than 20 items `400 too_many_items`, items over 64 KiB together
+  `413 handoff_too_large`. The job's turn runs through the engine, the agent's
+  tools and policy like any turn, and policy reads the task as its intent. The
+  source conversation gets a `hutch` message naming the job. `hutch-daemon
+  handoff` now calls this route; its `--chat FILE` form, which called the
+  provider with no tools or policy, is removed.
 
 Channel peers still post only into their own `channel` conversation; a
 Telegram or email group chat with several peers is not a group conversation
@@ -707,7 +718,7 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 `hutch.transcript.export` 1.0.0 document, and the `private_run_not_exportable`,
 `export_too_large` and `scrub_unavailable` problems. The v1.9 amendment adds the
 agent routes and direct, routine and channel conversations; the v1.10 amendment
-adds group conversations and their participant routes. Additive fields may land in `/v1`
+adds group conversations, their participant routes and the hand-off route. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

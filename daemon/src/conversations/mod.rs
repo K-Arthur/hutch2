@@ -10,6 +10,7 @@
 mod dispatch;
 pub mod events;
 mod group;
+mod handoff;
 mod import;
 mod mentions;
 mod now;
@@ -32,6 +33,7 @@ use crate::store::Store;
 use crate::supervisor::SessionOpening;
 
 pub use group::{MAX_GROUP_AGENTS, MAX_ROUNDS};
+pub use handoff::{HandedOff, HandoffRequest, MAX_HANDOFF_ITEMS};
 pub use import::{ImportChat, ImportReport, MAX_IMPORT_CHATS};
 pub use mentions::stated_intent;
 pub use now::PostOutcome;
