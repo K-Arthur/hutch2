@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Phase 0 scripted model: an OpenAI-compatible endpoint for runtime spikes.
+
+The phase 0 spikes test ZeroClaw's session machinery (agents, workspaces,
+session/load, concurrency, cancel), not a model. This server answers
+`/chat/completions` with scripted, deterministic replies so every spike can
+run without a paid provider key, and it records the headers and message
+counts ZeroClaw sends so attribution and history replay can be checked.
+
+It is test harness only and is never shipped or started by Hutch.
+
+Scripts, keyed on the last user message:
+  READ <path>   first call returns a `file_read` call in ZeroClaw's
+                prompt-guided <tool_call> form (the custom provider sends no
+                native tools); the follow up carrying <tool_result> returns
+                "TOOL_RESULT <ok|error> ...".
+  SLOW <n>      streams n words with 0.25 s between them.
+  COUNT         replies "USER_TURNS <n>" with the number of user messages.
+  anything else replies "ACK <first eight words>".
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+SLOW_STEP = 0.25
+
+
+class Recorder:
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.calls: list[dict] = []
+
+    def add(self, entry: dict) -> None:
+        with self.lock:
+            self.calls.append(entry)
+
+    def snapshot(self) -> list[dict]:
+        with self.lock:
+            return list(self.calls)
+
+
+def _text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return " ".join(part.get("text", "") for part in content if isinstance(part, dict))
+    return ""
+
+
+def _last_user(messages: list[dict]) -> str:
+    for message in reversed(messages):
+        if message.get("role") == "user":
+            return _text(message.get("content")).strip()
+    return ""
+
+
+def _script_line(text: str) -> str:
+    """The prompt arrives with persona and memory layers; use its last line."""
+    for line in reversed(text.splitlines()):
+        word = line.strip().split(" ", 1)[0] if line.strip() else ""
+        if word in {"READ", "SLOW", "COUNT"}:
+            return line.strip()
+    return text.strip().splitlines()[-1].strip() if text.strip() else ""
+
+
+def plan(messages: list[dict]) -> dict:
+    """Decide the scripted reply: a word list streamed with a delay."""
+    last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+    results = [_text(m.get("content")) for m in messages[last_user:] if "<tool_result" in _text(m.get("content"))]
+    results += [_text(m.get("content")) for m in messages[last_user + 1:] if m.get("role") == "tool"]
+    if results:
+        body = results[-1]
+        lowered = body.lower()
+        status = "error" if ("not allowed" in lowered or "denied" in lowered or "error" in lowered) else "ok"
+        return {"words": ["TOOL_RESULT", status] + body.split()[:16], "delay": 0.0}
+    line = _script_line(_last_user(messages))
+    head, _, rest = line.partition(" ")
+    if head == "READ":
+        call = json.dumps({"name": "file_read", "arguments": {"path": rest.strip()}})
+        return {"words": [f"<tool_call>{call}</tool_call>"], "delay": 0.0}
+    if head == "SLOW":
+        count = int(rest.strip() or "20")
+        return {"words": [f"w{i}" for i in range(count)], "delay": SLOW_STEP}
+    if head == "COUNT":
+        users = sum(1 for m in messages if m.get("role") == "user")
+        return {"words": ["USER_TURNS", str(users)], "delay": 0.0}
+    return {"words": ["ACK"] + line.split()[:8], "delay": 0.0}
+
+
+def _chunk(delta: dict, finish: str | None) -> bytes:
+    payload = {
+        "id": "chatcmpl-p0",
+        "object": "chat.completion.chunk",
+        "created": int(time.time()),
+        "model": "p0-stub",
+        "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+    }
+    return f"data: {json.dumps(payload)}\n\n".encode()
+
+
+class Handler(BaseHTTPRequestHandler):
+    recorder: Recorder
+
+    def log_message(self, *_args) -> None:  # keep stderr quiet
+        return
+
+    def do_GET(self) -> None:  # noqa: N802
+        if self.path.endswith("/models"):
+            self._json(200, {"object": "list", "data": [{"id": "p0-stub", "object": "model"}]})
+            return
+        self._json(404, {"error": "no route"})
+
+    def do_POST(self) -> None:  # noqa: N802
+        length = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(length) or b"{}")
+        messages = body.get("messages", [])
+        reply = plan(messages)
+        self.recorder.add(
+            {
+                "at": time.monotonic(),
+                "authorization": self.headers.get("Authorization", ""),
+                "agent_header": self.headers.get("X-Hutch-Agent", ""),
+                "messages": len(messages),
+                "user_messages": sum(1 for m in messages if m.get("role") == "user"),
+                "last_user": _script_line(_last_user(messages)),
+                "stream": bool(body.get("stream")),
+                "tools": len(body.get("tools") or []),
+                "roles": [m.get("role") for m in messages[-4:]],
+                "reply": " ".join(reply["words"][:3])[:80],
+            }
+        )
+        if body.get("stream"):
+            self._stream(reply)
+        else:
+            self._complete(reply)
+
+    def _json(self, status: int, payload: dict) -> None:
+        data = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _complete(self, reply: dict) -> None:
+        time.sleep(reply["delay"] * len(reply["words"]))
+        message = {"role": "assistant", "content": " ".join(reply["words"])}
+        finish = "stop"
+        self._json(
+            200,
+            {
+                "id": "chatcmpl-p0",
+                "object": "chat.completion",
+                "model": "p0-stub",
+                "choices": [{"index": 0, "message": message, "finish_reason": finish}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+            },
+        )
+
+    def _stream(self, reply: dict) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        try:
+            for index, word in enumerate(reply["words"]):
+                text = word if index == 0 else " " + word
+                self.wfile.write(_chunk({"content": text}, None))
+                self.wfile.flush()
+                if reply["delay"]:
+                    time.sleep(reply["delay"])
+            self.wfile.write(_chunk({}, "stop"))
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+
+def start(port: int = 0) -> tuple[ThreadingHTTPServer, Recorder]:
+    recorder = Recorder()
+    handler = type("BoundHandler", (Handler,), {"recorder": recorder})
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, recorder
