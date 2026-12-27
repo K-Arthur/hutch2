@@ -1,63 +1,42 @@
-//! Raw HTTP POST helper for loopback Streamable HTTP MCP endpoints.
+//! HTTP POST for MCP endpoints: a raw socket for loopback `http://`, curl
+//! through `http_tls` for `https://`. Both use the address `net_guard` pinned.
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::time::Duration;
 
-use crate::provider::http::{BinaryHttpRequest, HttpTransport, SystemHttp};
+use super::http_tls;
+use super::net_guard::Admitted;
 
 const MAX_HTTP_BYTES: usize = 16 * 1024 * 1024;
 
 type RawResponse = Result<(u16, Vec<(String, String)>, String), String>;
 
 pub(super) fn http_post(
-    url: &str,
+    pin: &Admitted,
     headers: &[(String, String)],
     body: &[u8],
     timeout: Duration,
 ) -> RawResponse {
-    if url.starts_with("http://") {
-        return raw_post(url, headers, body, timeout);
+    if pin.target.origin.scheme == "https" {
+        let body = std::str::from_utf8(body).map_err(|_| "MCP body is not UTF-8".to_string())?;
+        return http_tls::post(pin, headers, body, timeout);
     }
-    let mut request_headers: Vec<(String, String)> = headers.to_vec();
-    request_headers.push(("Content-Length".to_string(), body.len().to_string()));
-    let request = BinaryHttpRequest {
-        method: "POST".to_string(),
-        url: url.to_string(),
-        headers: request_headers,
-        body: body.to_vec(),
-    };
-    let (response, response_headers) = SystemHttp.send_bytes_with_headers(&request)?;
-    Ok((response.status, response_headers, response.body))
+    raw_post(pin, headers, body, timeout)
 }
 
+/// Plain HTTP, admitted only for loopback. Connects to the pinned address, so
+/// the host name is not looked up a second time.
 fn raw_post(
-    url: &str,
+    pin: &Admitted,
     headers: &[(String, String)],
     body: &[u8],
     timeout: Duration,
 ) -> RawResponse {
-    let rest = url.strip_prefix("http://").expect("http url");
-    let (authority, path) = match rest.find('/') {
-        Some(index) => (&rest[..index], &rest[index..]),
-        None => (rest, "/"),
-    };
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((host, port)) if port.chars().all(|c| c.is_ascii_digit()) => (
-            host.to_string(),
-            port.parse()
-                .map_err(|_| "invalid MCP url port".to_string())?,
-        ),
-        _ => (authority.to_string(), 80),
-    };
-    let address = format!("{host}:{port}");
-    let socket = address
-        .to_socket_addrs()
-        .map_err(|error| format!("cannot resolve {address}: {error}"))?
-        .next()
-        .ok_or_else(|| format!("no address for {address}"))?;
-    let mut stream = TcpStream::connect_timeout(&socket, timeout)
-        .map_err(|error| format!("cannot connect to {address}: {error}"))?;
+    let authority = pin.target.origin.authority();
+    let path = &pin.target.path;
+    let mut stream = TcpStream::connect_timeout(&pin.address, timeout)
+        .map_err(|error| format!("cannot connect to {authority}: {error}"))?;
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
     let mut request = format!("POST {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n");

@@ -48,6 +48,7 @@ fn config() -> McpServerConfig {
         permission_tier: None,
         tool_tiers: BTreeMap::new(),
         allow_remote: false,
+        allow_private_network: false,
     }
 }
 

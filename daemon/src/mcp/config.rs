@@ -87,6 +87,9 @@ pub struct McpServerConfig {
     pub permission_tier: Option<PermissionTier>,
     pub tool_tiers: BTreeMap<String, PermissionTier>,
     pub allow_remote: bool,
+    /// Admit private-network addresses (LAN, CGNAT, ULA). Metadata and
+    /// link-local addresses stay refused.
+    pub allow_private_network: bool,
     pub allowlist: Vec<String>,
     pub tool_classes: BTreeMap<String, ActionClass>,
     pub prices: BTreeMap<String, f64>,
@@ -205,6 +208,10 @@ impl McpServerConfig {
                 ),
             ),
             ("allow_remote", Json::from(self.allow_remote)),
+            (
+                "allow_private_network",
+                Json::from(self.allow_private_network),
+            ),
             (
                 "allowlist",
                 Json::Array(self.allowlist.iter().map(Json::string).collect()),

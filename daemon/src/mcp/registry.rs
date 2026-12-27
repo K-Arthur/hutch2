@@ -182,9 +182,9 @@ impl McpRegistry {
                 .or_insert_with(|| format!("Bearer {token}"));
         }
         if config.is_http() {
-            Ok(McpConnection::Http(HttpMcpClient::new(
+            Ok(McpConnection::Http(Box::new(HttpMcpClient::new(
                 config, headers, logs,
-            )?))
+            )?)))
         } else {
             Ok(McpConnection::Stdio(McpClient::spawn_with(
                 config, env, logs,

@@ -152,3 +152,48 @@ fn sse_transport_uses_oauth_ref_and_posts_json_rpc_responses() {
     );
     registry.shutdown();
 }
+#[test]
+fn sse_endpoint_on_another_origin_is_refused_and_gets_no_credentials() {
+    let server = MockHttp::start();
+    let elsewhere = MockHttp::start();
+    let dir = TestDir::new("mcp-http-sse-origin");
+    let app_data = dir.app_data();
+    let workspace = dir.path().join("workspace");
+    std::fs::create_dir_all(&workspace).expect("workspace");
+    let stream_url = format!("/sse?endpoint={}", elsewhere.url("/messages"));
+    let config = format!(
+        r#"{{
+          "schema_version":"1.0.0","name":"ssemove","transport":"sse",
+          "url":"{}","oauth_ref":"keychain:hutch/mcp/move.token",
+          "allowlist":["echo"],"tool_classes":{{"echo":"read"}},
+          "tool_tiers":{{"echo":"auto_allow_read"}},
+          "connect_timeout_s":2.0,"tool_timeout_s":2.0
+        }}"#,
+        server.url(&stream_url)
+    );
+    let registry = registry_for(
+        &app_data,
+        &workspace,
+        config,
+        "keychain:hutch/mcp/move.token",
+        SSE_TOKEN,
+        "ssemove",
+    );
+    let Err(error) = registry.call_tool_raw("ssemove", "echo", Json::object(vec![])) else {
+        panic!("a cross-origin endpoint must fail");
+    };
+    assert!(error.contains("refused"), "{error}");
+    assert!(!error.contains(SSE_TOKEN));
+    assert!(
+        elsewhere.requests().is_empty(),
+        "the other origin was contacted"
+    );
+    assert!(
+        !server
+            .requests()
+            .iter()
+            .any(|request| request.method == "POST"),
+        "nothing may be posted once the endpoint is refused"
+    );
+    registry.shutdown();
+}

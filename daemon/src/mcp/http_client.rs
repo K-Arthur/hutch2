@@ -9,6 +9,7 @@ use super::config::McpServerConfig;
 use super::content::{McpCallResult, ParseOptions, parse_call_result};
 use super::http_raw::http_post;
 use super::logs::LogBuffer;
+use super::net_guard::{Admitted, admit, parse_target};
 use super::protocol::McpTool;
 use super::sse::SseReader;
 
@@ -21,7 +22,7 @@ enum HttpMode {
 
 pub struct HttpMcpClient {
     mode: HttpMode,
-    url: String,
+    pin: Admitted,
     headers: Vec<(String, String)>,
     next_id: u64,
     connect_timeout: Duration,
@@ -29,7 +30,7 @@ pub struct HttpMcpClient {
     logs: std::sync::Arc<LogBuffer>,
     session_id: Option<String>,
     sse: Option<SseReader>,
-    endpoint: Option<String>,
+    endpoint: Option<Admitted>,
 }
 
 impl HttpMcpClient {
@@ -42,6 +43,9 @@ impl HttpMcpClient {
             .url
             .clone()
             .ok_or_else(|| format!("MCP server {} has no url", config.name))?;
+        let target = parse_target(&url).map_err(|e| format!("MCP server {}: {e}", config.name))?;
+        let pin = admit(&target, config.allow_private_network)
+            .map_err(|e| format!("MCP server {}: {e}", config.name))?;
         let mode = if config.transport == "sse" {
             HttpMode::Sse
         } else {
@@ -49,7 +53,7 @@ impl HttpMcpClient {
         };
         Ok(Self {
             mode,
-            url,
+            pin,
             headers: headers.into_iter().collect(),
             next_id: 1,
             connect_timeout: Duration::from_secs_f64(config.connect_timeout_s.max(0.01)),
@@ -163,8 +167,8 @@ impl HttpMcpClient {
         if matches!(self.mode, HttpMode::Sse) {
             return self.sse_request(&message, id, timeout);
         }
-        let url = self.url.clone();
-        let (headers, body) = self.post(&url, &message, timeout, true)?;
+        let pin = self.pin.clone();
+        let (headers, body) = self.post(&pin, &message, timeout, true)?;
         capture_session(&mut self.session_id, &headers);
         if let Some(reply) = parse_response_body(&body, id as i64)? {
             return decode_reply(reply, method);
@@ -194,7 +198,7 @@ impl HttpMcpClient {
     fn ensure_sse(&mut self) -> Result<(), String> {
         if self.sse.is_none() {
             let reader = SseReader::start(
-                self.url.clone(),
+                self.pin.clone(),
                 self.headers.clone(),
                 std::sync::Arc::clone(&self.logs),
             );
@@ -202,19 +206,19 @@ impl HttpMcpClient {
         }
         if self.endpoint.is_none() {
             let reader = self.sse.as_mut().expect("sse reader");
-            let endpoint = reader.endpoint_or_base(self.connect_timeout);
+            let endpoint = reader.wait_endpoint(self.connect_timeout)?;
             self.endpoint = Some(endpoint);
         }
         Ok(())
     }
 
-    fn endpoint_url(&self) -> String {
-        self.endpoint.clone().unwrap_or_else(|| self.url.clone())
+    fn endpoint_url(&self) -> Admitted {
+        self.endpoint.clone().unwrap_or_else(|| self.pin.clone())
     }
 
     fn post(
         &self,
-        url: &str,
+        pin: &Admitted,
         message: &Json,
         timeout: Duration,
         capture: bool,
@@ -231,14 +235,14 @@ impl HttpMcpClient {
             headers.push(("Mcp-Session-Id".to_string(), session.clone()));
         }
         let body = message.to_string();
-        let result = http_post(url, &headers, body.as_bytes(), timeout);
+        let result = http_post(pin, &headers, body.as_bytes(), timeout);
         match result {
             Ok((status, response_headers, response_body)) => {
                 if !(200..=299).contains(&status) {
                     return Err(self.logs.redact(&format!(
                         "MCP HTTP {} for {}: {}",
                         status,
-                        url,
+                        pin.target.origin.display(),
                         truncate(&response_body, 300)
                     )));
                 }

@@ -123,12 +123,20 @@ pub(super) fn check_remote(
     url: &Option<String>,
     allow_remote: bool,
 ) -> Result<(), String> {
-    if let Some(url) = url
-        && !allow_remote
-        && !is_loopback_url(url)
-    {
+    let Some(url) = url else {
+        return Ok(());
+    };
+    if is_loopback_url(url) {
+        return Ok(());
+    }
+    if !allow_remote {
         return Err(format!(
             "MCP server {name}: remote endpoint requires allow_remote=true"
+        ));
+    }
+    if !url.starts_with("https://") {
+        return Err(format!(
+            "MCP server {name}: a remote endpoint must use https"
         ));
     }
     Ok(())
