@@ -2,7 +2,9 @@
 
 pub mod config;
 pub mod handoff;
+pub mod lifecycle;
 pub mod memory;
+pub mod origin;
 pub mod pause;
 pub mod triggers;
 mod view;
@@ -156,6 +158,7 @@ pub fn create_from_json(app_data: &Path, body: &Json) -> Result<Json, BotError> 
             .ok_or_else(|| BotError::invalid("schedule is required"))?,
         triggers: fields.triggers.unwrap_or_default(),
         memory: fields.memory.unwrap_or_default(),
+        origin: Default::default(),
     };
     validate_config(&config).map_err(BotError::invalid)?;
     if bot_path(app_data, &id).exists() {
@@ -196,6 +199,7 @@ pub fn patch_from_json(app_data: &Path, id: &str, body: &Json) -> Result<Json, B
         schedule: fields.schedule.unwrap_or(existing.schedule),
         triggers: fields.triggers.unwrap_or(existing.triggers),
         memory: fields.memory.unwrap_or(existing.memory),
+        origin: existing.origin,
     };
     validate_config(&config).map_err(BotError::invalid)?;
     config::save(app_data, &config).map_err(BotError::invalid)?;

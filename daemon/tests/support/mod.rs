@@ -303,3 +303,38 @@ pub fn kill_child(pid: u32) {
         .expect("run kill");
     assert!(status.success(), "kill -9 {pid} failed");
 }
+
+/// Writes an agent config whose workspace is `workspace` (created if
+/// missing). A general run is refused for an agent with no config or no
+/// workspace, so harnesses that post runs for an agent id create it first,
+/// usually with the policy workspace so path decisions stay the same.
+pub fn write_agent(app_data: &Path, id: &str, workspace: &Path) -> PathBuf {
+    write_agent_with_tools(app_data, id, workspace, &[])
+}
+
+/// As [`write_agent`], granting the named tools.
+pub fn write_agent_with_tools(
+    app_data: &Path,
+    id: &str,
+    workspace: &Path,
+    tools: &[&str],
+) -> PathBuf {
+    use hutch_daemon::bots::config::{BotConfig, MemoryConfig, Schedule, save};
+    let workspace = workspace.to_path_buf();
+    std::fs::create_dir_all(&workspace).expect("agent workspace");
+    let config = BotConfig {
+        id: id.to_string(),
+        name: id.to_string(),
+        face: "robot".to_string(),
+        job_description: format!("test agent {id}"),
+        persona: String::new(),
+        tools: tools.iter().map(|tool| tool.to_string()).collect(),
+        workspace: workspace.to_string_lossy().to_string(),
+        schedule: Schedule::Manual,
+        triggers: Vec::new(),
+        memory: MemoryConfig::default(),
+        origin: Default::default(),
+    };
+    save(app_data, &config).expect("save agent");
+    workspace
+}
