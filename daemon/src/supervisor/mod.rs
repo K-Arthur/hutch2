@@ -133,6 +133,8 @@ impl Supervisor {
             coding_settings,
         ));
         let tracker = Tracker::new(config.max_restarts, installed);
+        let runs = Arc::clone(&attribution);
+        policy.set_agent_runs(Some(Arc::new(move |agent: &str| runs.busy(agent))));
         let shared = Arc::new(runtime::Shared::new(
             config,
             tracker,

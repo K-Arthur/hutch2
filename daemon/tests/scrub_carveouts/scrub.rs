@@ -81,6 +81,7 @@ fn write_default_bot(app_data: &std::path::Path) {
         triggers: Vec::new(),
         memory: hutch_daemon::bots::config::MemoryConfig::default(),
         origin: Default::default(),
+        delegates: Vec::new(),
     };
     hutch_daemon::bots::config::save(app_data, &bot).expect("bot config");
 }

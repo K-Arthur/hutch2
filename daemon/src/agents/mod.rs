@@ -18,7 +18,8 @@ use crate::provider::RouterConfig;
 
 pub use clone::clone_from_json;
 
-/// The agent view: the bot view plus lifecycle state and origin.
+/// The agent view: the bot view plus lifecycle state, origin and the agents
+/// it may delegate to.
 pub fn view(
     app_data: &Path,
     agent_id: &str,
@@ -27,11 +28,19 @@ pub fn view(
     let base = crate::bots::get_view_cached(app_data, agent_id, router)?;
     let lifecycle = lifecycle::read(app_data, agent_id)
         .map_err(|error| BotError::new("internal_error", error))?;
-    let origin = match config::load_optional(app_data, agent_id).map_err(BotError::invalid)? {
-        Some(config) => config.origin,
-        None => Origin::user(),
-    };
-    Ok(with_agent_fields(base, &lifecycle, &origin))
+    let (origin, delegates) =
+        match config::load_optional(app_data, agent_id).map_err(BotError::invalid)? {
+            Some(config) => (config.origin, config.delegates),
+            None => (Origin::user(), Vec::new()),
+        };
+    let base = with_agent_fields(base, &lifecycle, &origin);
+    Ok(append(
+        base,
+        vec![(
+            "delegates",
+            Json::Array(delegates.iter().map(Json::string).collect()),
+        )],
+    ))
 }
 
 /// Agents in id order, the main agent first. `state` filters by lifecycle.

@@ -249,6 +249,20 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   (`src/conversations/handoff.rs`). `hutch-daemon handoff --conversation ID
   --agent ID --task TEXT --item MESSAGE_ID` calls this route; the old `--chat`
   form, which called the provider with no tools or policy, is gone.
+- Delegation (C1 1.10.0, C3 1.7.0, bot config 1.2.0): `delegates` lists up to
+  three agents an agent may hand a sub-task to (`src/bots/delegates.rs`; a
+  delegate is never wider than the agent listing it). The engine config gives
+  such an agent `delegates` in bounded mode and `delegation_policy.mode =
+  "allow"`, every agent `delegate_same_risk_profile = false`, and the runtime
+  profile `max_delegation_depth = 2` (`src/provider/zeroclaw.rs`). Each
+  `delegate` call is decided by the delegation gate
+  (`src/policy/delegation_guard.rs`): on the list, active, not busy elsewhere,
+  not wider, at most three at once, inside the turn, readable. An allowed call
+  binds the delegate's proxy token to the delegating run, so its model calls
+  bill that run and stop with its cancel (`provider/proxy/attribution.rs`).
+  `delegation.started` comes from policy and `delegation.ended` from ingest
+  (`src/channel/ingest/delegation.rs`). Verified on the real engine
+  (`tests/zeroclaw_delegation.rs`).
 
 ## Transcript store (S1.4)
 

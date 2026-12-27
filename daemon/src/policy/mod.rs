@@ -6,6 +6,8 @@ pub mod bridge;
 pub mod carve_out;
 pub mod config;
 mod decide;
+mod delegation_guard;
+pub use delegation_guard::{AgentRuns, MAX_FAN_OUT, delegate_targets};
 mod evaluate;
 mod evaluate_record;
 mod intent;
@@ -51,6 +53,7 @@ pub struct PolicyGate {
     scrub: Arc<SecretScrubber>,
     counter: AtomicU64,
     park_hook: Mutex<Option<proof::ParkHook>>,
+    agent_runs: Mutex<Option<delegation_guard::AgentRuns>>,
 }
 
 pub enum GateOutcome {
@@ -145,6 +148,7 @@ impl PolicyGate {
             scrub,
             counter: AtomicU64::new(1),
             park_hook: Mutex::new(None),
+            agent_runs: Mutex::new(None),
         };
         gate.reconcile(&crate::time::now_rfc3339())?;
         Ok(gate)

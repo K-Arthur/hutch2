@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::json::{self, Json};
 use crate::supervisor::paths;
-use crate::versions::{BOT_CONFIG_LEGACY_VERSIONS, BOT_CONFIG_VERSION};
+use crate::versions::BOT_CONFIG_VERSION;
 
 use super::origin::Origin;
 use super::triggers::{self, EventTrigger};
@@ -36,6 +36,8 @@ pub struct BotConfig {
     pub triggers: Vec<EventTrigger>,
     pub memory: MemoryConfig,
     pub origin: Origin,
+    /// Agents this one may hand a sub-task to (`bots::delegates`).
+    pub delegates: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -185,24 +187,10 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
             "triggers",
             "memory",
             "origin",
+            "delegates",
         ],
     )?;
-    match value.get("schema_version").and_then(Json::as_str) {
-        Some(version) if version == BOT_CONFIG_VERSION => {}
-        // 1.0.0 files have no origin; they load as user agents and are
-        // written back at the current version on their next save.
-        Some(version) if BOT_CONFIG_LEGACY_VERSIONS.contains(&version) => {
-            if value.get("origin").is_some() {
-                return Err(format!("bot config {version} cannot carry an origin"));
-            }
-        }
-        Some(other) => {
-            return Err(format!(
-                "bot config schema_version must be {BOT_CONFIG_VERSION}, got {other}"
-            ));
-        }
-        None => return Err("bot config is missing schema_version".to_string()),
-    }
+    super::config_version::check(value)?;
     let config = BotConfig {
         id: required_string(value, "id")?,
         name: required_string(value, "name")?,
@@ -215,6 +203,7 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
         triggers: triggers::parse_list(value.get("triggers"))?,
         memory: parse_memory(value.get("memory"))?,
         origin: Origin::parse(value.get("origin"))?,
+        delegates: super::delegates::parse_list(value.get("delegates"))?,
     };
     validate_config(&config)?;
     Ok(config)
@@ -243,6 +232,10 @@ pub fn config_to_json(config: &BotConfig) -> Json {
             )]),
         ),
         ("origin", config.origin.to_json()),
+        (
+            "delegates",
+            Json::Array(config.delegates.iter().map(Json::string).collect()),
+        ),
     ])
 }
 
@@ -291,7 +284,7 @@ pub fn validate_config(config: &BotConfig) -> Result<(), String> {
             return Err(format!("bot {} cannot grant memory to itself", config.id));
         }
     }
-    Ok(())
+    super::delegates::validate(config)
 }
 
 fn distinct_count(values: &[String]) -> usize {

@@ -46,10 +46,43 @@ fn respond(shared: &Arc<Shared>, id: &Json, params: Json) -> Result<(), String> 
             }
         }
     };
+    let decision = bind_delegates(shared, &permission, &run_id, decision);
     let response =
         bridge::acp_response(decision, &permission.option_ids, &permission.option_kinds)?;
     send_line(shared, acp::response(id, response));
     Ok(())
+}
+
+/// An allowed `delegate` call: each delegate's model calls bill this run and
+/// stop with it. A delegate that became busy meanwhile turns the allow into a
+/// deny, so its calls never land in two runs.
+fn bind_delegates(
+    shared: &Arc<Shared>,
+    permission: &bridge::AcpPermission,
+    run_id: &str,
+    decision: Decision,
+) -> Decision {
+    if decision != Decision::Allow || permission.tool != "delegate" {
+        return decision;
+    }
+    let parent = shared
+        .attribution
+        .active(run_id)
+        .map(|active| active.bot_id);
+    let (Some(parent), Some(targets)) =
+        (parent, crate::policy::delegate_targets(&permission.summary))
+    else {
+        return Decision::Deny;
+    };
+    for target in targets {
+        if let Err(error) = shared.attribution.bind_delegate(run_id, &parent, &target) {
+            shared
+                .log
+                .line("supervisor", &format!("delegate refused: {error}"));
+            return Decision::Deny;
+        }
+    }
+    decision
 }
 
 /// A bridge tool is gated by the daemon when the call arrives, with the full

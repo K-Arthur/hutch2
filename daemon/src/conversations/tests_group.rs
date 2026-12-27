@@ -27,6 +27,7 @@ fn agent(app_data: &Path, id: &str, name: &str) {
                 shared_with: Vec::new(),
             },
             origin: Origin::user(),
+            delegates: Vec::new(),
         },
     )
     .expect("save");

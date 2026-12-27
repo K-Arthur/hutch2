@@ -633,8 +633,8 @@ default (`409 session_pool_full` when all are answering).
 
 ## v1.10 amendment (December 28, 2026)
 
-C1 moves to `1.10.0` additively with group conversations and hand-off,
-stored as C3 1.7 records.
+C1 moves to `1.10.0` additively with group conversations, hand-off and
+delegation, stored as C3 1.7 records.
 
 - `POST /v1/conversations {kind: "group", lead_agent_id, member_ids,
   mention_rule?, title?}` creates a group of 2 to 8 agents, the lead included
@@ -672,6 +672,27 @@ stored as C3 1.7 records.
   source conversation gets a `hutch` message naming the job. `hutch-daemon
   handoff` now calls this route; its `--chat FILE` form, which called the
   provider with no tools or policy, is removed.
+
+Delegation lets an agent hand a sub-task to another agent inside its own
+turn, with ZeroClaw's `delegate` tool:
+
+- `delegates` on `POST`/`PATCH /v1/agents` (and `/v1/bots`) lists up to 3
+  agents this one may delegate to; the `AgentView` shows it. Each must exist
+  (`400 unknown_delegate`), be active (`409 delegate_archived`) and use no tool
+  the delegating agent cannot (`409 delegate_wider`). A clone starts with none.
+- Every `delegate` call is decided by Hutch's delegation gate, recorded as a
+  `policy.decision` matched to `bot-delegates:<agent>`. It is refused with
+  `denied_barred_class` when the target is not on the list, is archived, is
+  answering another turn, has become wider than the delegating agent since the
+  list was saved, when the call reaches more than 3 agents or more than 3 are
+  already working in the turn, when it asks for background or task-management
+  actions, in a private run, and when the call cannot be read in full.
+- An allowed call runs in ZeroClaw's bounded mode, capped by the delegating
+  agent's own tools and workspace, and its model calls bill the delegating run.
+  It shows as `delegation.started` and `delegation.ended` under that run, not
+  as a new participant. Cancelling the turn cancels the delegate. ZeroClaw caps
+  chains at depth 2; a bounded delegate cannot itself delegate under Hutch's
+  supervised profiles, so in practice a chain stops at one level.
 
 Channel peers still post only into their own `channel` conversation; a
 Telegram or email group chat with several peers is not a group conversation
@@ -718,7 +739,8 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 `hutch.transcript.export` 1.0.0 document, and the `private_run_not_exportable`,
 `export_too_large` and `scrub_unavailable` problems. The v1.9 amendment adds the
 agent routes and direct, routine and channel conversations; the v1.10 amendment
-adds group conversations, their participant routes and the hand-off route. Additive fields may land in `/v1`
+adds group conversations, their participant routes, the hand-off route and
+agent delegation. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

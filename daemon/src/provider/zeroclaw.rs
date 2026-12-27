@@ -30,7 +30,14 @@ struct AgentEntry {
     id: String,
     model: String,
     context_window: Option<u32>,
+    /// Rendered agents this one may delegate to, in bounded mode.
+    delegates: Vec<String>,
 }
+
+/// How deep ZeroClaw lets a delegation chain go. Hutch's supervised risk
+/// profiles keep a bounded delegate from delegating again (it has no one to
+/// ask for approval), so in practice a chain stops at one level.
+const MAX_DELEGATION_DEPTH: u32 = 2;
 
 /// ZeroClaw ignores an environment override for a provider alias that has a
 /// dash, so each agent's provider entry is named by the hex of its id.
@@ -63,13 +70,15 @@ pub fn render_with(
         return Ok(None);
     }
     let config = store_config::load_config(app_data)?;
+    let ids = rendered_agent_ids(app_data)?;
     let mut entries = Vec::new();
-    for agent_id in rendered_agent_ids(app_data)? {
-        let model = selected_model(&config, &agent_id)?;
+    for agent_id in &ids {
+        let model = selected_model(&config, agent_id)?;
         entries.push(AgentEntry {
-            id: agent_id,
+            id: agent_id.clone(),
             model: model.id,
             context_window: Some(model.context_length),
+            delegates: delegates_of(app_data, agent_id, &ids)?,
         });
     }
     Ok(Some(rendered(&entries, proxy_base, bridge)))
@@ -85,14 +94,16 @@ pub fn render_for_engine(
     if let Some(rendered) = render_with(app_data, proxy_base, bridge)? {
         return Ok(rendered);
     }
-    let entries: Vec<AgentEntry> = rendered_agent_ids(app_data)?
-        .into_iter()
-        .map(|id| AgentEntry {
-            id,
+    let ids = rendered_agent_ids(app_data)?;
+    let mut entries = Vec::new();
+    for id in &ids {
+        entries.push(AgentEntry {
+            id: id.clone(),
             model: SEED_MODEL.to_string(),
             context_window: None,
-        })
-        .collect();
+            delegates: delegates_of(app_data, id, &ids)?,
+        });
+    }
     Ok(rendered(&entries, proxy_base, bridge))
 }
 
@@ -105,6 +116,7 @@ pub fn render_seed_with(proxy_base: &str, bridge: Option<&Path>) -> RenderedConf
         id: crate::bots::config::MAIN_BOT_ID.to_string(),
         model: SEED_MODEL.to_string(),
         context_window: None,
+        delegates: Vec::new(),
     }];
     rendered(&entries, proxy_base, bridge)
 }
@@ -122,6 +134,23 @@ fn rendered_agent_ids(app_data: &Path) -> Result<Vec<String>, String> {
         ids.push(bot.id);
     }
     Ok(ids)
+}
+
+/// The agent's delegates that the config also renders; an archived or
+/// missing one is left out so ZeroClaw never sees a dangling alias.
+fn delegates_of(
+    app_data: &Path,
+    agent_id: &str,
+    rendered: &[String],
+) -> Result<Vec<String>, String> {
+    let Some(config) = crate::bots::config::load_optional(app_data, agent_id)? else {
+        return Ok(Vec::new());
+    };
+    Ok(config
+        .delegates
+        .into_iter()
+        .filter(|id| rendered.contains(id))
+        .collect())
 }
 
 fn rendered(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) -> RenderedConfig {
@@ -175,7 +204,9 @@ fn render_text(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) 
     for entry in entries {
         text.push_str(&agent_section(entry, proxy_base, bridge.is_some()));
     }
-    text.push_str("\n[runtime_profiles.default]\n");
+    text.push_str(&format!(
+        "\n[runtime_profiles.default]\nmax_delegation_depth = {MAX_DELEGATION_DEPTH}\n"
+    ));
     if let Some(command) = bridge {
         text.push_str(&bridge_section(command));
     }
@@ -202,9 +233,24 @@ fn agent_section(entry: &AgentEntry, proxy_base: &str, bridge: bool) -> String {
         text.push_str(&format!("mcp_bundles = [\"{BRIDGE_SERVER}\"]\n"));
         text.push_str("acp_enable_mcp = true\n");
     }
+    // Reach comes only from the explicit list: no same-profile peers.
+    text.push_str("delegate_same_risk_profile = false\n");
+    if !entry.delegates.is_empty() {
+        let list: Vec<String> = entry
+            .delegates
+            .iter()
+            .map(|id| format!("{{ agent = \"{}\", mode = \"bounded\" }}", escape(id)))
+            .collect();
+        text.push_str(&format!("delegates = [{}]\n", list.join(", ")));
+    }
     text.push_str(&format!(
         "\n[risk_profiles.{alias}]\nlevel = \"supervised\"\nworkspace_only = true\n"
     ));
+    if !entry.delegates.is_empty() {
+        text.push_str(&format!(
+            "\n[risk_profiles.{alias}.delegation_policy]\nmode = \"allow\"\n"
+        ));
+    }
     text
 }
 

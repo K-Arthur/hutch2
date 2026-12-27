@@ -159,13 +159,20 @@ impl PolicyGate {
             day: context.spend.day,
             by_class: context.spend.by_class.clone(),
         };
-        let (decision, intent_outcome) = if let Some(deny) =
+        let (decision, intent_outcome) = if let Some(decided) =
+            self.delegation_decision(&request, &context, &meta.summary, run_id, now)
+        {
+            (decided, None)
+        } else if let Some(deny) =
             super::proposal_guard::protected_write_decision(self, &request, &context, now)
         {
             (deny, None)
         } else {
             self.checked_decision(run_id, &request, &meta, &context, &snapshot, now)
         };
+        let delegated = (request.action.tool == super::delegation_guard::TOOL
+            && decision.decision == hutch_policy::Decision::Allow)
+            .then(|| decision.clone());
         let outcome = if context.private {
             self.record_private(run_id, &request, &meta, decision, now)?
         } else {
@@ -180,6 +187,15 @@ impl PolicyGate {
         };
         if !context.private {
             self.count_use(run_id, &outcome)?;
+        }
+        if let Some(decision) = delegated {
+            self.record_delegation(
+                run_id,
+                &context,
+                &decision,
+                &meta.source_approval_id,
+                &meta.summary,
+            )?;
         }
         Ok(outcome)
     }

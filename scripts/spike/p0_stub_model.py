@@ -16,6 +16,10 @@ Scripts, keyed on the last user message:
                 "TOOL_RESULT <ok|error> ...".
   SLOW <n>      streams n words with 0.25 s between them.
   COUNT         replies "USER_TURNS <n>" with the number of user messages.
+  DELEGATE <agent> <task>
+                first call returns a `delegate` call for the agent with the
+                task as its prompt; the follow up returns TOOL_RESULT. With
+                <agent> as a,b,c the call asks for those agents in parallel.
   RELAY <id>    replies "PASSING TO @<id>", so an agent in a group mentions
                 another. A line may carry a "<speaker>: " prefix, as group
                 prompts quote messages that way.
@@ -61,7 +65,7 @@ def _last_user(messages: list[dict]) -> str:
     return ""
 
 
-KEYWORDS = {"READ", "SLOW", "COUNT", "RELAY"}
+KEYWORDS = {"READ", "SLOW", "COUNT", "RELAY", "DELEGATE"}
 
 
 def _script_line(text: str) -> str:
@@ -90,6 +94,13 @@ def plan(messages: list[dict]) -> dict:
     head, _, rest = line.partition(" ")
     if head == "READ":
         call = json.dumps({"name": "file_read", "arguments": {"path": rest.strip()}})
+        return {"words": [f"<tool_call>{call}</tool_call>"], "delay": 0.0}
+    if head == "DELEGATE":
+        agent, _, task = rest.strip().partition(" ")
+        arguments = {"agent": agent.split(",")[0], "prompt": task}
+        if "," in agent:
+            arguments["parallel"] = agent.split(",")
+        call = json.dumps({"name": "delegate", "arguments": arguments})
         return {"words": [f"<tool_call>{call}</tool_call>"], "delay": 0.0}
     if head == "SLOW":
         count = int(rest.strip() or "20")

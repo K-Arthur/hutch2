@@ -44,7 +44,7 @@ Every run-scoped event carries:
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
-- `type`: one of the thirty-two event types.
+- `type`: one of the thirty-four run-scoped event types.
 - `occurred_at` and `recorded_at`: source time and store time.
 - `source`: `kind` (`acp`, `zeroclaw_ledger`, `hutch`, `client`, `provider`),
   a source `ref`, and the source sequence or direction when known.
@@ -431,8 +431,8 @@ sum of the runs its turns name.
 
 ## v1.7 additions
 
-C3 moves to `1.7.0` additively for group conversations. `turn.queued` gains
-two optional fields:
+C3 moves to `1.7.0` additively for group conversations, hand-off and
+delegation. `turn.queued` gains two optional fields:
 
 | Field | Meaning |
 |---|---|
@@ -454,10 +454,22 @@ person's task; its turn's run carries the same `conversation:` source ref, so
 policy reads the task as intent, and keeps the `hutch:handoff` unmapped record
 with the declared items. The source gets a `hutch` message naming the job.
 
+Two run-scoped event types record delegation inside a turn:
+
+| Type | Payload (required) | Written when |
+|---|---|---|
+| `delegation.started` | `approval_id`, `parent_agent_id`, `delegate_agent_ids` (1 to 3), `mode` (`bounded`), `depth`, `decision_id` | Policy allows a `delegate` call |
+| `delegation.ended` | `approval_id`, `tool_call_id` (null when closed at run end), `outcome` (`completed`, `failed`, `cancelled`) | The delegate call finishes, or the run ends with it open |
+
+ZeroClaw's approval id is not its tool call id, so `delegation.ended` joins
+the oldest open delegation of the run to the finished `delegate` tool call by
+sequence. A tool result ZeroClaw marks as interrupted ends as `cancelled`.
+
 ## Change rules
 
 C3 is versioned `1.7.0`. The v1.7 amendment adds the optional `round` and
-`root_message_id` on `turn.queued`. The v1.1 amendment is additive: four new event types,
+`root_message_id` on `turn.queued` and the `delegation.started` and
+`delegation.ended` event types. The v1.1 amendment is additive: four new event types,
 three optional approval fields, two optional tool-argument fields and the
 session-scoped unmapped form. The v1.2 amendment adds `standing_rule`,
 `routing.decision`, `routing.fallback`, `routing.fallback_served` and
