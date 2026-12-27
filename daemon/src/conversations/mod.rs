@@ -9,6 +9,7 @@
 
 mod dispatch;
 pub mod events;
+mod import;
 mod now;
 mod ops;
 mod queue;
@@ -24,6 +25,7 @@ use crate::json::Json;
 use crate::store::Store;
 use crate::supervisor::SessionOpening;
 
+pub use import::{ImportChat, ImportReport, MAX_IMPORT_CHATS};
 pub use now::PostOutcome;
 pub(crate) use ops::store_error;
 pub use ops::{CreateRequest, PostRequest, Posted};

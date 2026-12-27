@@ -128,32 +128,7 @@ impl RealHarness {
             vec![provider],
             router_config(&["stub"], rules, Default::default()),
         );
-        let size = std::fs::metadata(&binary).expect("binary").len();
-        let digest = hutch_daemon::sha256::sha256_file(&binary).expect("hash");
-        let pin =
-            hutch_daemon::supervisor::Pin::new("0.9.0", "6c78ba59", size, &digest).expect("pin");
-        let mut settings = hutch_daemon::supervisor::SupervisorConfig::new(app_data.clone());
-        settings.binary = Some(binary);
-        settings.pin = pin;
-        settings.start_timeout = Duration::from_secs(60);
-        settings.health_interval = Duration::from_secs(30);
-        settings.health_timeout = Duration::from_secs(5);
-        settings.credential_store = Some(Arc::new(
-            MemoryCredentials::new().with("env:STUB_MODEL_KEY", "stub-key"),
-        ));
-        let mut supervisor = Supervisor::new(settings).expect("supervisor");
-        supervisor.start().expect("start the real engine");
-        let channel = Channel::start(
-            supervisor,
-            ChannelConfig {
-                port: 0,
-                token: TOKEN.to_string(),
-                provider: "stub".to_string(),
-                model: "p0-stub".to_string(),
-            },
-        )
-        .expect("channel");
-        let port = channel.port();
+        let (channel, port) = launch(&app_data, &binary);
         Self {
             dir,
             app_data,
@@ -161,6 +136,17 @@ impl RealHarness {
             channel: Some(channel),
             port,
         }
+    }
+
+    /// Stops the daemon and starts a new one on the same app data and engine.
+    pub fn restart(&mut self) {
+        if let Some(channel) = self.channel.take() {
+            channel.shutdown();
+            channel.wait();
+        }
+        let (channel, port) = launch(&self.app_data, &real_binary());
+        self.channel = Some(channel);
+        self.port = port;
     }
 
     pub fn call(&self, method: &str, path: &str, key: Option<&str>, body: &str) -> (u16, Json) {
@@ -242,11 +228,78 @@ impl RealHarness {
         }
     }
 
+    pub fn post_message(&self, conversation: &str, key: &str, text: &str) {
+        let body = Json::object(vec![("text", Json::string(text))]).to_string();
+        let path = format!("/v1/conversations/{conversation}/messages");
+        let (status, posted) = self.call("POST", &path, Some(key), &body);
+        assert_eq!(status, 202, "{posted}");
+    }
+
+    /// The agent's messages in a conversation, waiting for `wanted` of them.
+    pub fn agent_replies(&self, conversation: &str, wanted: usize) -> Vec<String> {
+        let deadline = Instant::now() + Duration::from_secs(90);
+        let path = format!("/v1/conversations/{conversation}/messages?limit=200");
+        loop {
+            let (_, page) = self.call("GET", &path, None, "");
+            let replies: Vec<String> = page
+                .get("items")
+                .and_then(Json::as_array)
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter(|item| {
+                            item.get("author")
+                                .and_then(|a| a.get("kind"))
+                                .and_then(Json::as_str)
+                                == Some("agent")
+                        })
+                        .filter_map(|item| {
+                            item.get("text").and_then(Json::as_str).map(str::to_string)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            if replies.len() >= wanted || Instant::now() > deadline {
+                return replies;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
     /// Everything the agent said in a run, joined, from the transcript.
     pub fn agent_text(&self, run_id: &str) -> String {
         let (_, transcript) = self.call("GET", &format!("/v1/runs/{run_id}/transcript"), None, "");
         transcript.to_string()
     }
+}
+
+fn launch(app_data: &Path, binary: &Path) -> (Channel, u16) {
+    let size = std::fs::metadata(binary).expect("binary").len();
+    let digest = hutch_daemon::sha256::sha256_file(binary).expect("hash");
+    let pin = hutch_daemon::supervisor::Pin::new("0.9.0", "6c78ba59", size, &digest).expect("pin");
+    let mut settings = hutch_daemon::supervisor::SupervisorConfig::new(app_data.to_path_buf());
+    settings.binary = Some(binary.to_path_buf());
+    settings.pin = pin;
+    settings.start_timeout = Duration::from_secs(60);
+    settings.health_interval = Duration::from_secs(30);
+    settings.health_timeout = Duration::from_secs(5);
+    settings.credential_store = Some(Arc::new(
+        MemoryCredentials::new().with("env:STUB_MODEL_KEY", "stub-key"),
+    ));
+    let mut supervisor = Supervisor::new(settings).expect("supervisor");
+    supervisor.start().expect("start the real engine");
+    let channel = Channel::start(
+        supervisor,
+        ChannelConfig {
+            port: 0,
+            token: TOKEN.to_string(),
+            provider: "stub".to_string(),
+            model: "p0-stub".to_string(),
+        },
+    )
+    .expect("channel");
+    let port = channel.port();
+    (channel, port)
 }
 
 impl Drop for RealHarness {

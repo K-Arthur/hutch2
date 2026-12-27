@@ -425,7 +425,8 @@ store assigns under its append lock: it starts at 1 with `conversation.created`
 and rises by one for every record of that conversation, so a client can resume
 a conversation stream from the last `conv_seq` it saw. Updates that ZeroClaw
 replays on `session/load` are counted in `replayed` and never stored again.
-Counts and costs stay derived from run records; a conversation's spend is the
+An imported message carries `imported: true` and the time of the run it came
+from. Counts and costs stay derived from run records; a conversation's spend is the
 sum of the runs its turns name.
 
 ## Change rules

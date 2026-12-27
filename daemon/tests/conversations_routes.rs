@@ -181,9 +181,24 @@ fn the_event_stream_resumes_after_a_conv_seq() {
     assert!(resumed.contains("turn.started"), "{resumed}");
 }
 
+fn telegram(message: &str) -> hutch_daemon::channels::Incoming {
+    hutch_daemon::channels::Incoming {
+        channel: "telegram".to_string(),
+        sender: "42".to_string(),
+        conversation_key: "telegram:42:7".to_string(),
+        message_id: "m-1".to_string(),
+        message: message.to_string(),
+        target: hutch_daemon::channels::ChannelTarget {
+            chat_id: "7".to_string(),
+            message_id: "m-1".to_string(),
+            subject: None,
+            references: Vec::new(),
+        },
+    }
+}
+
 #[test]
 fn a_channel_message_during_a_desktop_turn_is_queued_and_answered() {
-    use hutch_daemon::channels::{ChannelTarget, Incoming};
     let h = Harness::new("conv-channel");
     let dm = h.create_dm("create-dm-0006");
     h.post(&dm, "post-hold-0006", "HOLD");
@@ -191,20 +206,7 @@ fn a_channel_message_during_a_desktop_turn_is_queued_and_answered() {
     while h.records("turn.started").is_empty() && std::time::Instant::now() < wait {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    let incoming = Incoming {
-        channel: "telegram".to_string(),
-        sender: "42".to_string(),
-        conversation_key: "telegram:42:7".to_string(),
-        message_id: "m-1".to_string(),
-        message: "check the inbox".to_string(),
-        target: ChannelTarget {
-            chat_id: "7".to_string(),
-            message_id: "m-1".to_string(),
-            subject: None,
-            references: Vec::new(),
-        },
-    };
-    let replies = h.channel().channel_message(incoming);
+    let replies = h.channel().channel_message(telegram("check the inbox"));
     assert_eq!(replies.len(), 1, "{replies:?}");
     assert!(replies[0].contains("queued"), "{replies:?}");
     let (_, page) = h.call("GET", "/v1/conversations?kind=channel", None, "");
@@ -239,4 +241,82 @@ fn a_channel_message_during_a_desktop_turn_is_queued_and_answered() {
         1,
         "the run carries the job chat record"
     );
+}
+
+/// A run started the old way, outside any conversation, waited to its end.
+fn legacy_run(h: &Harness, key: &str, prompt: &str) -> String {
+    let body = Json::object(vec![("prompt", Json::string(prompt))]).to_string();
+    let (status, run) = h.call("POST", "/v1/runs", Some(key), &body);
+    assert_eq!(status, 201, "{run}");
+    let id = text(&run, "id");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !h
+        .records("run.ended")
+        .iter()
+        .any(|r| r.get("run_id").and_then(Json::as_str) == Some(id.as_str()))
+        && std::time::Instant::now() < deadline
+    {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    id
+}
+
+#[test]
+fn desktop_chats_import_once_and_the_next_turn_carries_their_history() {
+    let h = Harness::new("conv-import");
+    let runs = [
+        legacy_run(&h, "legacy-run-0001", "first question"),
+        legacy_run(&h, "legacy-run-0002", "second question"),
+    ];
+    let body = format!(
+        r#"{{"source":"desktop","chats":[{{"id":"local-1","title":"Old chat","assistant_id":"default","linked_run_ids":["{}","{}"]}}]}}"#,
+        runs[0], runs[1]
+    );
+    let (status, report) = h.call(
+        "POST",
+        "/v1/conversations/import",
+        Some("import-0001"),
+        &body,
+    );
+    assert_eq!(status, 200, "{report}");
+    let imported = report
+        .get("imported")
+        .and_then(Json::as_array)
+        .expect("imported");
+    let id = text(&imported[0], "conversation_id");
+    let (_, again) = h.call(
+        "POST",
+        "/v1/conversations/import",
+        Some("import-0002"),
+        &body,
+    );
+    assert_eq!(
+        again
+            .get("already_imported")
+            .and_then(Json::as_array)
+            .map(|a| a.len()),
+        Some(1)
+    );
+    assert_eq!(
+        h.messages(&id),
+        vec![
+            user("first question"),
+            agent("ACK 1"),
+            user("second question"),
+            agent("ACK 1")
+        ]
+    );
+    h.post(&id, "post-after-import", "and now?");
+    let messages = h.wait_replies(&id, 3);
+    assert_eq!(
+        messages.last(),
+        Some(&agent("ACK 1")),
+        "a new session for the imported chat"
+    );
+    let saved = std::fs::read_to_string(h.dir.path().join("sessions.json")).expect("fake sessions");
+    assert!(
+        saved.contains("Earlier in this conversation"),
+        "the new session was seeded: {saved}"
+    );
+    assert!(saved.contains("second question"), "{saved}");
 }

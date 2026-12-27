@@ -605,6 +605,12 @@ six messages sent ahead of the next prompt) when it cannot reload.
   `message.posted` record authored by the agent.
 - `POST /v1/conversations/{id}/cancel` answers `202` with the runs being
   cancelled and the waiting turns dropped; `turn.ended` is terminal.
+- `POST /v1/conversations/import {source, chats}` imports the desktop's
+  `chats.json` or the TUI's run-derived chats once: each chat becomes a direct
+  conversation keyed `import:<source>:<id>`, and its runs become the user's
+  prompt and the agent's final text with the runs' own times. Importing again
+  answers `already_imported`. An imported conversation's next turn opens a new
+  engine session with its last six messages sent ahead.
 - `GET /v1/conversations/{id}/events?after=<conv_seq>` streams the
   conversation's C3 records as server-sent events; streamed text and tool
   calls stay on `/v1/runs/{run_id}/events` for the `run_id` in `turn.started`.

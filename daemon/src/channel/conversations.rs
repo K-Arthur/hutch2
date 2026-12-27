@@ -34,6 +34,11 @@ pub(super) fn route(
     Some(match (method, parts.len(), parts.get(3).copied()) {
         ("GET", 2, _) => list(state, request, stream),
         ("POST", 2, _) => idempotent(state, request, stream, "create", |body| create(state, body)),
+        ("POST", 3, _) if parts[2] == "import" => {
+            idempotent(state, request, stream, "import", |body| {
+                super::conversation_import::import(state, body)
+            })
+        }
         ("GET", 3, _) => answer(
             stream,
             200,
@@ -68,7 +73,7 @@ pub(super) fn route(
     })
 }
 
-type Outcome = Result<(u16, Json), ConversationError>;
+pub(super) type Outcome = Result<(u16, Json), ConversationError>;
 
 fn idempotent(
     state: &Arc<ChannelState>,
@@ -313,7 +318,7 @@ fn page(request: &Request) -> Result<(usize, usize), String> {
     Ok((limit as usize, offset))
 }
 
-fn text(body: &Json, key: &str) -> Result<Option<String>, ConversationError> {
+pub(super) fn text(body: &Json, key: &str) -> Result<Option<String>, ConversationError> {
     match body.get(key) {
         None | Some(Json::Null) => Ok(None),
         Some(Json::String(value)) => Ok(Some(value.clone())),

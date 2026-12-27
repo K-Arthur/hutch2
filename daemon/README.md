@@ -220,8 +220,14 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   a second firing while one waits is skipped (`already_queued`). A message
   while a job waits for an approval is still refused, so a channel reply can
   never be taken as the decision.
+- Import: `POST /v1/conversations/import` turns the desktop's `chats.json` and
+  the TUI's run-derived chats into conversations once (`src/conversations/import.rs`).
+- Budget: at 22,200 records startup p95 is 165 ms, the list 1.2 ms and a post
+  0.5 ms (`docs/performance/2026-12-27-conversations.md`,
+  `scripts/perf/conversations_budget.py`). The real engine answers a follow-up
+  with its full history after a daemon restart (`tests/zeroclaw_real.rs`).
 - Routes: `/v1/conversations`, `/{id}`, `/{id}/messages`, `/{id}/cancel`,
-  `/{id}/events` (C1 1.9.0, `src/channel/conversations.rs`,
+  `/{id}/events`, `/import` (C1 1.9.0, `src/channel/conversations.rs`,
   `src/channel/conversation_events.rs`).
 
 ## Transcript store (S1.4)

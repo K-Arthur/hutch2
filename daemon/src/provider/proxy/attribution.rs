@@ -273,6 +273,32 @@ mod tests {
     }
 
     #[test]
+    fn every_turn_of_a_conversation_carries_its_conversation_id() {
+        let table = ProxyAttribution::new();
+        let tokens = table.rotate_agents(&["alpha".to_string()]).expect("rotate");
+        let token = &tokens[0].1;
+        let mut seen = Vec::new();
+        for (run, conversation) in [
+            ("run-1", "conv-a"),
+            ("run-2", "conv-a"),
+            ("run-3", "conv-b"),
+        ] {
+            table.set_conversation(run, "alpha", conversation);
+            let Lookup::Active(active) = table.resolve(Some(token)) else {
+                panic!("the turn's run is not active");
+            };
+            seen.push((active.run_id.clone(), active.conversation_id.clone()));
+            table.finish(run);
+        }
+        assert_eq!(
+            seen[0].1, seen[1].1,
+            "two turns of one conversation share its id"
+        );
+        assert_ne!(seen[1].1, seen[2].1, "another conversation has another id");
+        assert_eq!(seen[2].1, "conv-b");
+    }
+
+    #[test]
     fn rotation_and_revocation_refuse_old_tokens() {
         let table = ProxyAttribution::new();
         let first = table.rotate_agents(&["alpha".to_string()]).expect("first");
