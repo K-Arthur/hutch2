@@ -1,4 +1,4 @@
-# C1: Client API contract (v1.4)
+# C1: Client API contract (v1.9)
 
 Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
@@ -542,6 +542,41 @@ defaults to `markdown`) returns the same response shape. Problems:
 `export_too_large` over 32 MiB (422) and `scrub_unavailable` (503). Existing
 clients that ignore the new routes remain correct.
 
+## v1.9 amendment (December 27, 2026)
+
+C1 moves to `1.9.0` additively with agents, the first stage of the agents,
+bots and conversations blueprint. An agent is what `/v1/bots` serves: the same
+config files and memory, now rendered as one ZeroClaw agent each, so a run
+opens its session with the agent's alias and its workspace as the file and
+shell boundary.
+
+- `GET /v1/agents` lists agents, the main agent first then by id. Each
+  `AgentView` is the bot view plus `state` (`active` or `archived`),
+  `archived_at` and `origin` (`kind` `user|template|clone|package`, `source`,
+  `version`). `?state=` filters by lifecycle.
+- `POST /v1/agents` takes a `BotCreateRequest`, or `{"template_id": ...}` to
+  add a ready-made template, whose origin records the template version.
+- `PATCH /v1/agents/{agent_id}` with `{"state": "archived"|"active"}` alone
+  archives or restores; any other body edits as `PATCH /v1/bots` does.
+  Archiving withdraws the agent's proxy token and cancels its live turn at
+  once, refuses new runs (`409 agent_archived`), and skips its scheduled and
+  triggered firings (reason `archived`); its config, memory and history stay.
+  The main agent cannot be archived (`409 main_agent_not_archivable`).
+- `POST /v1/agents/{agent_id}/clone` copies the spec under a new `id` with an
+  empty memory file, no memory grants, a new workspace under
+  `agent-workspaces/<id>` unless one is named, and the source's model choice.
+  A clone with a schedule or triggers starts paused.
+- `GET /v1/agent-templates` lists the ready-made catalog with each template's
+  `version`.
+
+`/v1/bots` keeps serving bot views unchanged and now answers with
+`Deprecation: true` and `Link: </v1/agents>; rel="successor-version"`.
+`POST /v1/runs` now refuses an agent id with no config (`404 unknown_bot`), an
+agent whose workspace folder is missing (`409 workspace_missing`) and an agent
+that already has a live run (`409 agent_busy`), instead of running it on the
+main agent's session with no tool scoping. The implicit main agent before
+setup still runs. All mutating agent routes take `Idempotency-Key`.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -557,7 +592,7 @@ clients that ignore the new routes remain correct.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.8.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.9.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

@@ -183,9 +183,24 @@ pub(crate) fn respond(
     content_type: &str,
     body: &[u8],
 ) -> io::Result<()> {
+    respond_with_headers(stream, status, content_type, &[], body)
+}
+
+/// As [`respond`], with extra response headers such as `Deprecation`.
+pub(crate) fn respond_with_headers(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    extra: &[(&str, &str)],
+    body: &[u8],
+) -> io::Result<()> {
+    let extra: String = extra
+        .iter()
+        .map(|(name, value)| format!("{name}: {value}\r\n"))
+        .collect();
     write!(
         stream,
-        "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n",
+        "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n{extra}\r\n",
         status_text(status),
         body.len()
     )?;

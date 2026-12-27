@@ -187,3 +187,34 @@ def start(port: int = 0) -> tuple[ThreadingHTTPServer, Recorder]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, recorder
+
+
+def serve_forever_cli() -> None:
+    """`python3 p0_stub_model.py --serve`: print the port, serve until killed.
+
+    The recorder is written to `--log` as one JSON line per model call, so a
+    test in another language can read what the runtime sent.
+    """
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serve", action="store_true", required=True)
+    parser.add_argument("--log", required=True)
+    args = parser.parse_args()
+    server, recorder = start()
+    original = recorder.add
+
+    def add(entry: dict) -> None:
+        original(entry)
+        with open(args.log, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry) + "\n")
+
+    recorder.add = add  # type: ignore[method-assign]
+    print(server.server_address[1], flush=True)
+    sys.stdin.read()
+    server.shutdown()
+
+
+if __name__ == "__main__":
+    serve_forever_cli()

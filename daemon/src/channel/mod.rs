@@ -2,6 +2,7 @@
 //! live run records. The transcript store is the source of truth; the live
 //! stream only carries records already appended to it.
 mod agent_bridge;
+mod agents;
 mod automation;
 mod bots;
 mod caps;

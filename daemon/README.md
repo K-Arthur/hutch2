@@ -150,6 +150,41 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   `scripts/check_supervisor.py crash` and
   `scripts/check_supervisor.py metrics`.
 
+## Agents (agents, bots and conversations, phase 1)
+
+- Every agent (`bots/<id>.json`, the main agent always) renders its own
+  ZeroClaw block: `[agents.<id>]`, its own provider entry
+  `[providers.models.custom.hutch_<hex of id>]` pointing at the proxy, and its
+  own risk profile with `workspace_only = true`. A run opens its session with
+  `agentAlias = <id>` and the agent's workspace as `cwd`, which ZeroClaw uses
+  as the file and shell jail (`src/provider/zeroclaw.rs`,
+  `src/supervisor/agents.rs`). An agent created after the engine started is
+  loaded by restarting the engine while no other run is live.
+- Proxy authentication: the provider proxy refuses any request whose bearer
+  token Hutch did not mint (`401`). Each agent's token is minted at every engine
+  start and reaches ZeroClaw only through its environment
+  (`ZEROCLAW_providers__models__custom__hutch_<hex>__api_key`); it never enters
+  `config.toml`, a log or the transcript. A coding run gets its own token for
+  its lifetime. Only SHA-256 digests are held (`src/provider/proxy/attribution.rs`).
+  Attribution is keyed by agent, so one agent has at most one live run
+  (`409 agent_busy`); the old daemon-wide slot is gone.
+- A run for an agent id with no config is refused (`404 unknown_bot`) rather
+  than run on the main agent with no tool scoping; a missing workspace folder is
+  `409 workspace_missing`.
+- Lifecycle: `<app-data>/bot-state/<id>.archived.json` marks an archived agent
+  (`src/bots/lifecycle.rs`). Archiving revokes the agent's token, cancels its
+  live turn, drops it from the next engine config and skips its scheduled and
+  triggered firings; memory and history stay. Origin (`user`, `template`,
+  `clone`, `package`) is part of the bot config from schema 1.1.0; 1.0.0 files
+  load as user agents.
+- Routes: `/v1/agents`, `/v1/agents/{id}`, `/v1/agents/{id}/clone`,
+  `/v1/agent-templates` (C1 1.9.0, `src/channel/agents.rs`, `src/agents/`).
+  `/v1/bots` answers with a `Deprecation` header.
+- Evidence against the real pinned binary: `HUTCH_ZEROCLAW_BIN=... cargo test
+  -p hutch-daemon --test zeroclaw_real -- --ignored --test-threads=1`, with the
+  scripted model in `scripts/spike/p0_stub_model.py`. Phase 0 findings are in
+  `docs/spike/P0-agents-sessions.md`.
+
 ## Transcript store (S1.4)
 
 - `src/store/` — the append-only C3 store. One JSON record per line at
