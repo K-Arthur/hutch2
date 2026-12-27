@@ -91,7 +91,8 @@ pub(crate) struct ChannelState {
     pub token: String,
     pub provider: String,
     pub model: String,
-    pub active_run: Mutex<Option<String>>,
+    /// Runs this channel started that may still be live, oldest first.
+    pub live_runs: Mutex<Vec<String>>,
     pub idempotency: Mutex<HashMap<String, String>>,
     pub approval_keys: Mutex<HashMap<String, String>>,
     pub decision_nonces: Mutex<HashMap<String, i128>>,
@@ -142,7 +143,7 @@ impl Channel {
             token: config.token,
             provider: config.provider,
             model: config.model,
-            active_run: Mutex::new(None),
+            live_runs: Mutex::new(Vec::new()),
             idempotency: Mutex::new(HashMap::new()),
             approval_keys: Mutex::new(HashMap::new()),
             decision_nonces: Mutex::new(HashMap::new()),
@@ -238,43 +239,38 @@ impl Channel {
 }
 
 impl ChannelState {
+    /// The oldest live run this channel started, if any. Several runs can be
+    /// live at once, one per agent.
     pub fn active_run(&self) -> Option<String> {
-        let mut active = lock(&self.active_run);
-        let run_id = active.clone()?;
-        if self.private.is_private(&run_id) {
-            if self.private.is_terminal(&run_id) {
-                *active = None;
-                return None;
-            }
-            return Some(run_id);
-        }
-        let terminal = self
-            .store
-            .run(&run_id)
-            .ok()
-            .flatten()
-            .map(|detail| detail.run.terminal)
-            .unwrap_or(true);
-        if terminal {
-            *active = None;
-            return None;
-        }
-        Some(run_id)
+        let mut live = lock(&self.live_runs);
+        live.retain(|run_id| !self.ended_or_unknown(run_id));
+        live.first().cloned()
     }
 
     pub fn set_active(&self, run_id: &str) {
-        *lock(&self.active_run) = Some(run_id.to_string());
+        let mut live = lock(&self.live_runs);
+        if !live.iter().any(|item| item == run_id) {
+            live.push(run_id.to_string());
+        }
     }
 
     pub fn clear_active(&self, run_id: &str) {
-        let mut active = lock(&self.active_run);
-        if active.as_deref() == Some(run_id) {
-            *active = None;
-        }
+        lock(&self.live_runs).retain(|item| item != run_id);
     }
 
     pub(crate) fn scheduler_guard(&self) -> std::sync::MutexGuard<'_, ()> {
         lock(&self.scheduler_lock)
+    }
+
+    fn ended_or_unknown(&self, run_id: &str) -> bool {
+        if self.private.is_private(run_id) {
+            return self.private.is_terminal(run_id);
+        }
+        self.store
+            .run(run_id)
+            .ok()
+            .flatten()
+            .is_none_or(|detail| detail.run.terminal)
     }
 
     pub fn run_terminal(&self, run_id: &str) -> bool {

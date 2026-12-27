@@ -150,16 +150,6 @@ fn dispatch_fired(
             Json::string(run.state),
         );
     }
-    if let Some(active) = state.active_run() {
-        return record_skip(
-            store,
-            records,
-            &fired,
-            "run_active",
-            Json::string(&active),
-            Json::string("active"),
-        );
-    }
     write_attempt(store, records, &fired)?;
     run_attempt(state, store, records, &fired)
 }
@@ -212,7 +202,7 @@ fn record_failure(
     code: &str,
     message: String,
 ) -> Result<Json, String> {
-    let status = if code == "run_active" {
+    let status = if matches!(code, "agent_busy" | "session_pool_full") {
         "skipped"
     } else {
         "failed"

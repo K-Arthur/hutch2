@@ -52,6 +52,7 @@ pub(crate) struct Shared {
     pub bridge: Arc<crate::agent_bridge::Registry>,
     /// Agent ids the running child's config renders and holds tokens for.
     pub rendered_agents: Mutex<Vec<String>>,
+    pub sessions: Mutex<super::sessions::SessionPool>,
 }
 
 impl Shared {
@@ -91,6 +92,7 @@ impl Shared {
             persistent: Arc::new(crate::persistent::PersistentRegistry::new()),
             bridge: Arc::new(crate::agent_bridge::Registry::new()),
             rendered_agents: Mutex::new(Vec::new()),
+            sessions: Mutex::new(Default::default()),
         }
     }
 
@@ -304,6 +306,9 @@ fn deliver(shared: &Arc<Shared>, id: &Json, result: Option<Json>, error: Option<
 }
 
 pub(crate) fn handle_incoming(shared: &Arc<Shared>, line: &str) {
+    if super::sessions::absorb_replay(shared, line) {
+        return;
+    }
     shared.observe_inbound(line);
     match acp::parse_message(line) {
         Ok(AcpMessage::Response { id, result, error }) => deliver(shared, &id, result, error),

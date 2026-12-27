@@ -57,6 +57,7 @@ impl Supervisor {
         self.shared.changed.notify_all();
         finish_private(&self.shared, run_id, state);
         withdraw_for_run(&self.shared, run_id);
+        super::sessions::release_run(&self.shared, run_id);
     }
 }
 
@@ -108,6 +109,7 @@ pub(super) fn complete_run(shared: &Arc<Shared>, run_id: &str, state: RunState) 
     shared.changed.notify_all();
     finish_private(shared, run_id, state);
     withdraw_for_run(shared, run_id);
+    super::sessions::release_run(shared, run_id);
 }
 
 fn finish_private(shared: &Arc<Shared>, run_id: &str, state: RunState) {

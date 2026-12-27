@@ -18,6 +18,7 @@ mod persistent;
 mod pin;
 mod pin_cache;
 mod runtime;
+mod sessions;
 mod settings;
 mod state;
 mod turn;
@@ -28,6 +29,7 @@ pub mod paths;
 pub use coding::{CodingError, CodingLane, CodingSettings, CodingStart};
 pub use install::{InstalledRecord, UpdateReceipt, install_binary, installed_record};
 pub use pin::Pin;
+pub use sessions::{ConversationSession, DEFAULT_POOL_CAP, IDLE_CLOSE, SessionOpening};
 pub use settings::{SupervisorConfig, SupervisorError};
 
 pub type InboundObserver = Arc<dyn Fn(&str) + Send + Sync>;
@@ -52,6 +54,8 @@ pub struct PromptTurn {
     pub origin_channel: Option<String>,
     pub origin_ref: Option<String>,
     pub persistent: Option<crate::persistent::PersistentRun>,
+    /// The conversation this turn answers, so its session is kept and reused.
+    pub conversation: Option<ConversationSession>,
 }
 
 impl PromptTurn {
@@ -68,6 +72,7 @@ impl PromptTurn {
             origin_channel: None,
             origin_ref: None,
             persistent: None,
+            conversation: None,
         }
     }
 

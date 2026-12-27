@@ -247,16 +247,6 @@ fn run_due(
             Json::string(run.state),
         );
     }
-    if let Some(active) = state.active_run() {
-        return record_schedule_skip(
-            store,
-            records,
-            context,
-            "run_active",
-            Json::string(&active),
-            Json::string("active"),
-        );
-    }
     let mut attempt = context.base("starting");
     attempt.push(("attempted_at", Json::string(context.now)));
     let stored = records::append(
@@ -365,7 +355,7 @@ fn record_schedule_error(
     code: &'static str,
     message: String,
 ) -> Result<Option<Json>, String> {
-    if code == "run_active" {
+    if matches!(code, "agent_busy" | "session_pool_full") {
         return record_schedule_skip(
             store,
             records,

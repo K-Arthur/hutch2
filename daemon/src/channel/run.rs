@@ -37,9 +37,6 @@ pub(crate) fn start_run(
     state: &Arc<ChannelState>,
     request: StartRequest<'_>,
 ) -> Result<String, StartError> {
-    if let Some(active) = state.active_run() {
-        return Err((409, "run_active", format!("run {active} is still active")));
-    }
     let persistent = persistent_start(state, &request)?;
     let private = private_start(state, &request)?;
     if private.is_some() && persistent.is_some() {
