@@ -812,6 +812,28 @@ routes keep their shape; the new routes match before the per-skill ones, so
   `409 recovery_needed` until `GET /v1/skills/recovery` and
   `POST /v1/skills/recovery/{op} {action: finish|undo}` settle it.
 
+## v1.14 amendment (December 27, 2026)
+
+C1 moves to `1.14.0` additively with the plugin adapter. ZeroClaw is the
+plugin host; Hutch does not load plugins itself.
+
+- `GET /v1/plugins/host` says whether the engine Hutch runs has ZeroClaw's
+  plugin host: `available`, `reason` (`built_without_plugins`,
+  `engine_not_verified`, `engine_missing`, `probe_failed`), the engine's
+  version and commit, and `required_feature` (`plugins-wasm-cranelift`). The
+  binary is checked against its pin before it is run.
+- `POST /v1/plugins/catalog {registry}` lists a ZeroClaw `registry.json` at an
+  `https` URL the person names. Each package is `unverified`, lists the policy
+  classes it would need (`install` always; a capability Hutch does not know is
+  listed under `unsupported_capabilities`), and says `installable: false` with
+  `blocked_by`. Entries that do not parse are left out and listed in `issues`.
+- `GET /v1/plugins`, `POST /v1/plugins/install`,
+  `POST /v1/plugins/{name}/verify`, `POST /v1/plugins/{name}/update` and
+  `DELETE /v1/plugins/{name}` answer `409 plugin_host_unavailable` while the
+  engine has no plugin host, which is the case for the pinned ZeroClaw 0.9.0,
+  and `501 plugin_install_not_built` on an engine that has one, until Hutch's
+  use of ZeroClaw's plugin commands is built and tested against that build.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -827,7 +849,7 @@ routes keep their shape; the new routes match before the per-skill ones, so
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.13.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.14.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -855,7 +877,7 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 agent routes and direct, routine and channel conversations; the v1.10 amendment
 adds group conversations, their participant routes, the hand-off route and
 agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
-adds MCP server management; the v1.13 amendment adds managed skill installs. Additive fields may land in `/v1`
+adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`
