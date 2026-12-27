@@ -272,7 +272,9 @@ pub fn validate_server_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn load_servers(app_data: &Path) -> Result<Vec<McpServerConfig>, String> {
+pub type ConfigReport = (Vec<McpServerConfig>, Vec<(String, String)>);
+
+fn server_names(app_data: &Path) -> Result<Vec<String>, String> {
     let directory = servers_dir(app_data);
     let entries = match std::fs::read_dir(&directory) {
         Ok(entries) => entries,
@@ -286,13 +288,31 @@ pub fn load_servers(app_data: &Path) -> Result<Vec<McpServerConfig>, String> {
         .filter_map(|path| path.file_stem()?.to_str().map(str::to_string))
         .collect();
     names.sort();
-    let mut servers = Vec::new();
-    for name in names {
-        let server = load_server(app_data, &name)?
-            .ok_or_else(|| format!("MCP server config {name} disappeared"))?;
-        servers.push(server);
+    Ok(names)
+}
+
+/// Every server config, failing on the first one that does not load.
+pub fn load_servers(app_data: &Path) -> Result<Vec<McpServerConfig>, String> {
+    let (servers, broken) = load_servers_report(app_data)?;
+    match broken.into_iter().next() {
+        Some((_, error)) => Err(error),
+        None => Ok(servers),
     }
-    Ok(servers)
+}
+
+/// Every server config that loads, plus `(name, error)` for each that does
+/// not, so one bad file does not hide the others.
+pub fn load_servers_report(app_data: &Path) -> Result<ConfigReport, String> {
+    let mut servers = Vec::new();
+    let mut broken = Vec::new();
+    for name in server_names(app_data)? {
+        match load_server(app_data, &name) {
+            Ok(Some(server)) => servers.push(server),
+            Ok(None) => {}
+            Err(error) => broken.push((name, error)),
+        }
+    }
+    Ok((servers, broken))
 }
 
 pub fn load_server(app_data: &Path, name: &str) -> Result<Option<McpServerConfig>, String> {

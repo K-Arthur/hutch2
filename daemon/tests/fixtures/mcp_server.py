@@ -56,7 +56,9 @@ def main():
                 "tools": [
                     {
                         "name": "lookup",
-                        "description": "Look up a value by key",
+                        "description": os.environ.get(
+                            "FIXTURE_LOOKUP_DESCRIPTION", "Look up a value by key"
+                        ),
                         "inputSchema": {
                             "type": "object",
                             "properties": {"key": {"type": "string"}},

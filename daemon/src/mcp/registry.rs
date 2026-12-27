@@ -64,6 +64,9 @@ impl McpRegistry {
     pub fn workspace(&self) -> &Path {
         &self.workspace
     }
+    pub(super) fn credentials(&self) -> &Arc<dyn CredentialStore> {
+        &self.credentials
+    }
     pub(super) fn slot(&self, name: &str) -> Result<Arc<Slot>, String> {
         let mut slots = self.inner.slots.lock().unwrap_or_else(|p| p.into_inner());
         Ok(Arc::clone(
@@ -80,6 +83,7 @@ impl McpRegistry {
         }
         let config = load_server(&self.app_data, name)?
             .ok_or_else(|| format!("unknown MCP server {name}"))?;
+        super::lifecycle::start_allowed(&self.app_data, name)?;
         let stamp = config_stamp(&self.app_data, name, &config);
         let slot = self.slot(name)?;
         let mut state = slot.lock();
@@ -314,7 +318,7 @@ impl McpRegistry {
 
     /// Invalidate schema caches and close all processes after config changes.
     pub fn reload(&self) -> Result<(), String> {
-        load_servers(&self.app_data)?;
+        super::config::load_servers_report(&self.app_data)?;
         self.close_all();
         let slots: Vec<Arc<Slot>> = {
             let map = self.inner.slots.lock().unwrap_or_else(|p| p.into_inner());

@@ -41,10 +41,14 @@ pub fn offered_tools_via(
         None => None,
     };
     let listed = registry.list_tools(server_name)?;
+    let record = super::lifecycle::load(registry.app_data(), server_name)?;
     let mut offered = Vec::new();
     for mut tool in listed {
         if !config.allows(&tool.name) {
             record_allowlist_refusal(store, None, &config, &tool.name, "tools/list");
+            continue;
+        }
+        if super::lifecycle::tool_blocked(&record, &tool.name).is_some() {
             continue;
         }
         tool.canonical_name = canonical_name(&config.name, &tool.name);
@@ -94,12 +98,7 @@ pub fn call_tool_via(
 ) -> Result<CallResult, String> {
     let config = load_server(registry.app_data(), server_name)?
         .ok_or_else(|| format!("unknown MCP server {server_name}"))?;
-    if !config.allows(tool_name) {
-        record_allowlist_refusal(&store, Some(run_id), &config, tool_name, "tools/call");
-        return Err(format!(
-            "MCP tool {tool_name} on server {server_name} is outside the per-server allowlist"
-        ));
-    }
+    check_callable(&registry, &store, run_id, &config, tool_name)?;
     let detail = store
         .run(run_id)
         .map_err(|error| error.to_string())?
@@ -142,6 +141,31 @@ pub fn call_tool_via(
             class,
         )
     })
+}
+
+/// Refuse a tool outside the allowlist, one the user switched off, or one
+/// parked because it changed since it was reviewed.
+fn check_callable(
+    registry: &McpRegistry,
+    store: &Store,
+    run_id: &str,
+    config: &McpServerConfig,
+    tool_name: &str,
+) -> Result<(), String> {
+    let server_name = config.name.as_str();
+    if !config.allows(tool_name) {
+        record_allowlist_refusal(store, Some(run_id), config, tool_name, "tools/call");
+        return Err(format!(
+            "MCP tool {tool_name} on server {server_name} is outside the per-server allowlist"
+        ));
+    }
+    let record = super::lifecycle::load(registry.app_data(), server_name)?;
+    match super::lifecycle::tool_blocked(&record, tool_name) {
+        Some(reason) => Err(format!(
+            "MCP tool {tool_name} on server {server_name} is {reason}; review it first"
+        )),
+        None => Ok(()),
+    }
 }
 
 fn bot_tool_set(app_data: &Path, bot_id: &str) -> Result<Vec<String>, String> {
