@@ -8,7 +8,6 @@ use crate::supervisor::coding::settings::RunDirs;
 use super::verify::verify_effective;
 
 pub const PROXY_KEY_ENV: &str = "HUTCH_CODING_PROXY_KEY";
-const PROXY_KEY_SENTINEL: &str = "hutch-proxy-placeholder";
 const CONTEXT_LIMIT: i64 = 1_048_576;
 const OUTPUT_LIMIT: i64 = 4_096;
 
@@ -51,10 +50,6 @@ pub fn render(
         path: dirs.config_path.clone(),
         hash,
     })
-}
-
-pub fn proxy_key_sentinel() -> &'static str {
-    PROXY_KEY_SENTINEL
 }
 
 fn config_json(model_id: &str, proxy_base: &str) -> Json {

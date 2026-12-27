@@ -48,6 +48,7 @@ impl Bridge {
     fn new(name: &str) -> Self {
         let dir = TestDir::new(name);
         write_policy(&dir.app_data(), &dir.path().join("workspace"), 30);
+        support::write_agent(&dir.app_data(), "test", &dir.path().join("workspace"));
         let binary = write_fake(dir.path(), "acp", SCRIPT);
         let pin = pin_for(&binary, "0.9.1", name);
         let mut settings = config(dir.app_data(), Some(binary), pin, Duration::from_secs(2));

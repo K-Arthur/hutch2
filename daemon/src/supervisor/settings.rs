@@ -135,6 +135,12 @@ pub enum SupervisorError {
     Coding {
         message: String,
     },
+    /// The agent cannot take a turn now: archived, already busy, or its
+    /// workspace is missing. `code` is the problem code clients see.
+    Agent {
+        code: &'static str,
+        message: String,
+    },
 }
 
 impl fmt::Display for SupervisorError {
@@ -185,6 +191,7 @@ impl fmt::Display for SupervisorError {
             Self::Config(message) => write!(formatter, "invalid supervisor config: {message}"),
             Self::Proxy { message } => formatter.write_str(message),
             Self::Coding { message } => formatter.write_str(message),
+            Self::Agent { message, .. } => formatter.write_str(message),
         }
     }
 }

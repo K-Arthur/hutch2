@@ -160,7 +160,7 @@ pub(crate) fn begin_run_locked(
             shared.run_counter.fetch_add(1, Ordering::SeqCst)
         )
     };
-    shared.attribution.clear();
+    let agent = super::agents::prepare_locked(shared, &turn.bot_id)?;
     let occurred_at = crate::time::now_rfc3339();
     let index = {
         let mut state = lock(&shared.inner);
@@ -172,7 +172,7 @@ pub(crate) fn begin_run_locked(
         persist_locked(shared, &mut state);
         state.runs.len() - 1
     };
-    let session = open_acp_session(shared, &run_id, &turn, &occurred_at, index)?;
+    let session = open_acp_session(shared, &run_id, &turn, &agent, &occurred_at, index)?;
     let record = {
         let mut state = lock(&shared.inner);
         state.run_opened(index, session.clone());
@@ -207,14 +207,15 @@ fn open_acp_session(
     shared: &Arc<Shared>,
     run_id: &str,
     turn: &PromptTurn,
+    agent: &super::agents::AgentSession,
     occurred_at: &str,
     index: usize,
 ) -> Result<String, SupervisorError> {
-    let slot = open_bridge_slot(shared, run_id, turn);
+    let slot = super::agents::open_bridge_slot(shared, run_id, turn);
     let result = request(
         shared,
         "session/new",
-        acp::session_new_params("default"),
+        acp::session_new_params(&agent.alias, agent.cwd.as_deref()),
         shared.config.start_timeout,
     );
     drop(slot);
@@ -242,35 +243,6 @@ fn open_acp_session(
         fail_run(shared, index, message.clone());
         SupervisorError::Acp { message }
     })
-}
-
-/// Open the single bridge claim window for this run's offered tools.
-fn open_bridge_slot<'a>(
-    shared: &'a Arc<Shared>,
-    run_id: &str,
-    turn: &PromptTurn,
-) -> Option<crate::agent_bridge::SlotGuard<'a>> {
-    shared.config.bridge_command.as_ref()?;
-    let tools = crate::agent_bridge::offered_for_bot(
-        &shared.config.app_data,
-        &shared.store,
-        crate::agent_bridge::catalog(),
-        &turn.bot_id,
-    )
-    .unwrap_or_else(|error| {
-        let message = format!("agent bridge: no tools offered: {error}");
-        shared.log.line("supervisor", &message);
-        Vec::new()
-    });
-    match shared.bridge.open_slot(run_id, &turn.bot_id, tools) {
-        Ok(guard) => Some(guard),
-        Err(error) => {
-            shared
-                .log
-                .line("supervisor", &format!("agent bridge: {error}"));
-            None
-        }
-    }
 }
 
 fn fail_run(shared: &Arc<Shared>, index: usize, message: String) {

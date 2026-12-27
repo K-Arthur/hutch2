@@ -96,8 +96,13 @@ pub fn initialize_params() -> Json {
     ])
 }
 
-pub fn session_new_params(agent_alias: &str) -> Json {
-    Json::object(vec![("agentAlias", Json::string(agent_alias))])
+/// `cwd`, when given, is the session's file and shell boundary in ZeroClaw.
+pub fn session_new_params(agent_alias: &str, cwd: Option<&std::path::Path>) -> Json {
+    let mut fields = vec![("agentAlias", Json::string(agent_alias))];
+    if let Some(cwd) = cwd {
+        fields.push(("cwd", Json::string(cwd.to_string_lossy())));
+    }
+    Json::object(fields)
 }
 
 pub fn session_stop_params(session_id: &str) -> Json {

@@ -67,7 +67,7 @@ fn assert_payload(message: &Json, approval_id: &str) {
     let data = fcm_data(message);
     assert_eq!(data_text(data, "kind"), "hutch_approval");
     assert_eq!(data_text(data, "approval_id"), approval_id);
-    assert_eq!(data_text(data, "bot_id"), "test");
+    assert_eq!(data_text(data, "bot_id"), "default");
     assert_eq!(data_text(data, "action_class"), "delete");
     assert!(data_text(data, "summary").contains("rm -f disposable.txt"));
     assert!(!data_text(data, "expires_at").is_empty());

@@ -120,7 +120,20 @@ fn call(fixture: &Fixture) -> (String, Vec<MockRequest>) {
     let request = HttpRequest {
         method: "POST".to_string(),
         url: format!("{}/chat/completions", proxy.base_url()),
-        headers: vec![("Content-Type".to_string(), "application/json".to_string())],
+        headers: vec![
+            ("Content-Type".to_string(), "application/json".to_string()),
+            (
+                "Authorization".to_string(),
+                format!(
+                    "Bearer {}",
+                    attribution
+                        .mint(hutch_daemon::provider::proxy::Principal::Agent(
+                            "default".to_string()
+                        ))
+                        .expect("proxy token")
+                ),
+            ),
+        ],
         body: Some(body.to_string()),
     };
     let response = SystemHttp.send(&request).expect("private proxied call");

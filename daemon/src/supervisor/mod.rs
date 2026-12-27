@@ -7,6 +7,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 mod acp;
+mod agents;
 mod approvals;
 pub mod coding;
 mod health;

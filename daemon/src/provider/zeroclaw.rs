@@ -4,6 +4,7 @@ use super::store_config::{self, LoadedConfig};
 use super::types::*;
 
 const PROXY_FAMILY: &str = "custom";
+/// Kept for callers that report the family and alias of the proxy route.
 const PROXY_ALIAS: &str = "hutch_proxy";
 const SEED_MODEL: &str = "deepseek/deepseek-v4.1-flash-1214";
 const DEFAULT_MAX_TOKENS: u32 = 4096;
@@ -18,6 +19,33 @@ pub struct RenderedConfig {
     pub alias: String,
     pub credential_ref: Option<String>,
     pub env_name: String,
+    /// The agent ids rendered as `[agents.<id>]`, in config order. Each needs
+    /// a proxy token in the child's environment under [`key_env`].
+    pub agents: Vec<String>,
+}
+
+/// One agent as ZeroClaw sees it: its id and the model it names.
+#[derive(Clone, Debug)]
+struct AgentEntry {
+    id: String,
+    model: String,
+    context_window: Option<u32>,
+}
+
+/// ZeroClaw ignores an environment override for a provider alias that has a
+/// dash, so each agent's provider entry is named by the hex of its id.
+pub fn provider_alias(agent_id: &str) -> String {
+    let hex: String = agent_id.bytes().map(|byte| format!("{byte:02x}")).collect();
+    format!("hutch_{hex}")
+}
+
+/// The environment variable that carries an agent's proxy token to ZeroClaw.
+/// The token never enters `config.toml`.
+pub fn key_env(agent_id: &str) -> String {
+    format!(
+        "ZEROCLAW_providers__models__{PROXY_FAMILY}__{}__api_key",
+        provider_alias(agent_id)
+    )
 }
 
 pub fn render(app_data: &Path, proxy_base: &str) -> Result<Option<RenderedConfig>, String> {
@@ -35,8 +63,37 @@ pub fn render_with(
         return Ok(None);
     }
     let config = store_config::load_config(app_data)?;
-    let model = selected_model(&config)?;
-    Ok(Some(rendered_config(&model, proxy_base, bridge)))
+    let mut entries = Vec::new();
+    for agent_id in rendered_agent_ids(app_data)? {
+        let model = selected_model(&config, &agent_id)?;
+        entries.push(AgentEntry {
+            id: agent_id,
+            model: model.id,
+            context_window: Some(model.context_length),
+        });
+    }
+    Ok(Some(rendered(&entries, proxy_base, bridge)))
+}
+
+/// The config the engine starts with: the provider-backed render, or, before
+/// any provider is connected, the seed model for every agent.
+pub fn render_for_engine(
+    app_data: &Path,
+    proxy_base: &str,
+    bridge: Option<&Path>,
+) -> Result<RenderedConfig, String> {
+    if let Some(rendered) = render_with(app_data, proxy_base, bridge)? {
+        return Ok(rendered);
+    }
+    let entries: Vec<AgentEntry> = rendered_agent_ids(app_data)?
+        .into_iter()
+        .map(|id| AgentEntry {
+            id,
+            model: SEED_MODEL.to_string(),
+            context_window: None,
+        })
+        .collect();
+    Ok(rendered(&entries, proxy_base, bridge))
 }
 
 pub fn render_seed(proxy_base: &str) -> RenderedConfig {
@@ -44,38 +101,48 @@ pub fn render_seed(proxy_base: &str) -> RenderedConfig {
 }
 
 pub fn render_seed_with(proxy_base: &str, bridge: Option<&Path>) -> RenderedConfig {
-    let text = render_text(proxy_base, SEED_MODEL, None, bridge);
+    let entries = [AgentEntry {
+        id: crate::bots::config::MAIN_BOT_ID.to_string(),
+        model: SEED_MODEL.to_string(),
+        context_window: None,
+    }];
+    rendered(&entries, proxy_base, bridge)
+}
+
+/// The main agent always, then every configured agent that is not archived.
+/// An archive marker that cannot be read is an error: rendering an agent the
+/// user may have archived would hand it a working token.
+fn rendered_agent_ids(app_data: &Path) -> Result<Vec<String>, String> {
+    let main = crate::bots::config::MAIN_BOT_ID.to_string();
+    let mut ids = vec![main.clone()];
+    for bot in crate::bots::config::list(app_data)? {
+        if bot.id == main || crate::bots::lifecycle::is_archived(app_data, &bot.id)? {
+            continue;
+        }
+        ids.push(bot.id);
+    }
+    Ok(ids)
+}
+
+fn rendered(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) -> RenderedConfig {
     RenderedConfig {
-        text,
+        text: render_text(entries, proxy_base, bridge),
         family: PROXY_FAMILY.to_string(),
         alias: PROXY_ALIAS.to_string(),
         credential_ref: None,
         env_name: String::new(),
+        agents: entries.iter().map(|entry| entry.id.clone()).collect(),
     }
 }
 
-fn rendered_config(
-    model: &ModelMetadata,
-    proxy_base: &str,
-    bridge: Option<&Path>,
-) -> RenderedConfig {
-    let text = render_text(proxy_base, &model.id, Some(model.context_length), bridge);
-    RenderedConfig {
-        text,
-        family: PROXY_FAMILY.to_string(),
-        alias: PROXY_ALIAS.to_string(),
-        credential_ref: None,
-        env_name: String::new(),
-    }
-}
-
-/// Picks the ZeroClaw default model with the shared router selection seam,
-/// falling back to the first declared model when no rule matches.
-fn selected_model(config: &LoadedConfig) -> Result<ModelMetadata, String> {
+/// Picks an agent's ZeroClaw model with the shared router selection seam,
+/// falling back to the first declared model when no rule matches. The proxy
+/// still routes every call; this is the model ZeroClaw names in its request.
+fn selected_model(config: &LoadedConfig, agent_id: &str) -> Result<ModelMetadata, String> {
     let choice = config
         .router
         .bots
-        .get("default")
+        .get(agent_id)
         .cloned()
         .unwrap_or_default();
     let Some(rule) = config
@@ -103,38 +170,41 @@ fn fallback_first(config: &LoadedConfig) -> Result<ModelMetadata, String> {
     Err("provider configuration has no models".to_string())
 }
 
-fn render_text(
-    proxy_base: &str,
-    model: &str,
-    context_window: Option<u32>,
-    bridge: Option<&Path>,
-) -> String {
-    let mut text = String::new();
-    text.push_str("schema_version = 4\n\n[tools]\noptional = [\"*\"]\n\n");
-    text.push_str(&format!(
-        "[providers.models.{PROXY_FAMILY}.{PROXY_ALIAS}]\n"
-    ));
-    text.push_str(&format!("model = \"{}\"\n", escape(model)));
-    if let Some(context_window) = context_window {
+fn render_text(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) -> String {
+    let mut text = String::from("schema_version = 4\n\n[tools]\noptional = [\"*\"]\n");
+    for entry in entries {
+        text.push_str(&agent_section(entry, proxy_base, bridge.is_some()));
+    }
+    text.push_str("\n[runtime_profiles.default]\n");
+    if let Some(command) = bridge {
+        text.push_str(&bridge_section(command));
+    }
+    text
+}
+
+/// One agent: its own provider entry (so its calls carry its own token), its
+/// own risk profile jailed to the workspace Hutch passes as `cwd`, and the
+/// agent block that ties them together.
+fn agent_section(entry: &AgentEntry, proxy_base: &str, bridge: bool) -> String {
+    let alias = provider_alias(&entry.id);
+    let mut text = format!("\n[providers.models.{PROXY_FAMILY}.{alias}]\n");
+    text.push_str(&format!("model = \"{}\"\n", escape(&entry.model)));
+    if let Some(context_window) = entry.context_window {
         text.push_str(&format!("context_window = {context_window}\n"));
     }
     text.push_str(&format!("max_tokens = {DEFAULT_MAX_TOKENS}\n"));
     text.push_str(&format!("uri = \"{}\"\n", escape(proxy_base)));
-    text.push_str("\n[agents.default]\n");
-    text.push_str(&format!(
-        "model_provider = \"{PROXY_FAMILY}.{PROXY_ALIAS}\"\n"
-    ));
-    text.push_str("risk_profile = \"default\"\n");
+    text.push_str(&format!("\n[agents.{}]\n", entry.id));
+    text.push_str(&format!("model_provider = \"{PROXY_FAMILY}.{alias}\"\n"));
+    text.push_str(&format!("risk_profile = \"{alias}\"\n"));
     text.push_str("runtime_profile = \"default\"\n");
-    if bridge.is_some() {
+    if bridge {
         text.push_str(&format!("mcp_bundles = [\"{BRIDGE_SERVER}\"]\n"));
         text.push_str("acp_enable_mcp = true\n");
     }
-    text.push_str("\n[risk_profiles.default]\nlevel = \"supervised\"\n\n");
-    text.push_str("[runtime_profiles.default]\n");
-    if let Some(command) = bridge {
-        text.push_str(&bridge_section(command));
-    }
+    text.push_str(&format!(
+        "\n[risk_profiles.{alias}]\nlevel = \"supervised\"\nworkspace_only = true\n"
+    ));
     text
 }
 

@@ -166,7 +166,16 @@ fn begin(
             "engine_not_ready",
             format!("the engine is {}", daemon.as_str()),
         )),
+        Err(SupervisorError::Agent { code, message }) => Err((agent_status(code), code, message)),
         Err(error) => Err(backend(error.to_string())),
+    }
+}
+
+fn agent_status(code: &str) -> u16 {
+    match code {
+        "unknown_bot" => 404,
+        "agent_config_invalid" | "agent_state_unreadable" => 500,
+        _ => 409,
     }
 }
 

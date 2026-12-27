@@ -102,7 +102,7 @@ fn create(port: u16, prompt: &str, key: &str) -> Json {
         Some(TOKEN),
         &[("Idempotency-Key", key)],
         &format!(
-            "{{\"prompt\":{},\"bot_id\":\"test\"}}",
+            "{{\"prompt\":{},\"bot_id\":\"default\"}}",
             json::Json::string(prompt)
         ),
     );

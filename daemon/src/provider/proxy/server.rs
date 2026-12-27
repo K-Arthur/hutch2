@@ -8,8 +8,8 @@ use std::time::Duration;
 use crate::json::Json;
 use crate::provider::Router;
 
-use super::ProxyAttribution;
 use super::http::{self, Request, Response};
+use super::{Lookup, ProxyAttribution};
 
 struct ServerState {
     router: Arc<Router>,
@@ -75,6 +75,16 @@ fn respond_request(
     stream: &mut TcpStream,
     request: &Request,
 ) -> io::Result<()> {
+    let lookup = state.attribution.resolve(request.bearer.as_deref());
+    if matches!(lookup, Lookup::Unknown) {
+        return http::respond(
+            stream,
+            &Response::error(
+                401,
+                "the provider proxy needs a token Hutch minted for an agent or run",
+            ),
+        );
+    }
     if request.method == "GET" && request.path.ends_with("/models") {
         return respond_models(state, stream);
     }
@@ -87,7 +97,7 @@ fn respond_request(
             ),
         );
     }
-    respond_chat(state, stream, request)
+    respond_chat(state, stream, request, lookup)
 }
 
 fn respond_models(state: &ServerState, stream: &mut TcpStream) -> io::Result<()> {
@@ -97,7 +107,12 @@ fn respond_models(state: &ServerState, stream: &mut TcpStream) -> io::Result<()>
     }
 }
 
-fn respond_chat(state: &ServerState, stream: &mut TcpStream, request: &Request) -> io::Result<()> {
+fn respond_chat(
+    state: &ServerState,
+    stream: &mut TcpStream,
+    request: &Request,
+    lookup: Lookup,
+) -> io::Result<()> {
     let body = match request.json() {
         Ok(body) => body,
         Err(error) => {
@@ -107,12 +122,12 @@ fn respond_chat(state: &ServerState, stream: &mut TcpStream, request: &Request) 
             );
         }
     };
-    let Some(active) = state.attribution.current() else {
+    let Lookup::Active(active) = lookup else {
         return http::respond(
             stream,
             &Response::error(
                 503,
-                "no active ACP run is attributed to this provider request",
+                "no live run is attributed to this agent's provider request",
             ),
         );
     };

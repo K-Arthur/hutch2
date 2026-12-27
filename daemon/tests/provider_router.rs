@@ -317,7 +317,7 @@ fn zeroclaw_config_uses_live_context_and_points_at_the_proxy() {
     let seed = render_seed(proxy);
     assert!(
         seed.text
-            .contains("model_provider = \"custom.hutch_proxy\"")
+            .contains("model_provider = \"custom.hutch_64656661756c74\"")
     );
     assert!(seed.text.contains(&format!("uri = \"{proxy}\"")));
     let server = openrouter_server("Relace");
@@ -347,7 +347,7 @@ fn zeroclaw_config_uses_live_context_and_points_at_the_proxy() {
     assert!(
         rendered
             .text
-            .contains("model_provider = \"custom.hutch_proxy\"")
+            .contains("model_provider = \"custom.hutch_64656661756c74\"")
     );
     assert!(rendered.text.contains(&format!("uri = \"{proxy}\"")));
     assert!(!rendered.text.contains("providers.models.openrouter"));
