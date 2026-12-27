@@ -143,6 +143,10 @@ impl Conversations {
         conversations
     }
 
+    pub fn app_data(&self) -> &std::path::Path {
+        &self.app_data
+    }
+
     pub fn store(&self) -> &Arc<Store> {
         &self.store
     }

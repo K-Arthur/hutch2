@@ -71,6 +71,14 @@ impl Origin {
         }
     }
 
+    pub fn package(id: &str, version: &str) -> Self {
+        Self {
+            kind: OriginKind::Package,
+            source: Some(id.to_string()),
+            version: Some(version.to_string()),
+        }
+    }
+
     pub fn template(id: &str, version: &str) -> Self {
         Self {
             kind: OriginKind::Template,

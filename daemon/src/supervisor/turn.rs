@@ -17,6 +17,17 @@ impl Supervisor {
         self.shared.policy.scrubber()
     }
 
+    /// The credential store this daemon was built with, for keychain work
+    /// outside a run such as signing a bot package.
+    pub fn credentials(&self) -> Arc<dyn crate::provider::CredentialStore> {
+        let config = &self.shared.config;
+        config.credential_store.clone().unwrap_or_else(|| {
+            Arc::new(crate::provider::SystemCredentials::for_app_data(
+                &config.app_data,
+            ))
+        })
+    }
+
     pub fn app_data(&self) -> std::path::PathBuf {
         self.shared.config.app_data.clone()
     }

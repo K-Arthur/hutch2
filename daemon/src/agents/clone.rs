@@ -102,7 +102,7 @@ fn create_body(
 
 /// `<app-data>/agent-workspaces/<id>`, created empty. It must not exist yet,
 /// so a clone never lands in a folder another agent already uses.
-fn new_workspace(app_data: &Path, new_id: &str) -> Result<String, BotError> {
+pub fn new_workspace(app_data: &Path, new_id: &str) -> Result<String, BotError> {
     let path: PathBuf = app_data.join("agent-workspaces").join(new_id);
     if path.exists() {
         return Err(BotError::new(
