@@ -29,6 +29,13 @@ pub fn load_skills_with(
         .collect()
 }
 
+/// Load a skill from a folder outside discovery (a staged install), with the
+/// same checks as an installed one. It is never enabled.
+pub fn load_folder(app_data: &Path, skill_id: &str, dir: &Path) -> Result<Skill, String> {
+    validate_skill_id(skill_id)?;
+    load_disk(app_data, skill_id, SkillSource::AppData, dir, false)
+}
+
 pub fn load_skill(app_data: &Path, skill_id: &str) -> Result<Skill, String> {
     load_from_discovery(&Discovery::new(app_data), skill_id)
 }

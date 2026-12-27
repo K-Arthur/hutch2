@@ -41,6 +41,7 @@ mod setup;
 mod setup_keys;
 mod skills;
 mod skills_actions;
+mod skills_manage;
 mod spend;
 mod sse;
 mod status;
