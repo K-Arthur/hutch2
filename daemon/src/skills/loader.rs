@@ -226,6 +226,7 @@ fn build_skill(
         autonomy_defaults: frontmatter.autonomy_defaults,
         instructions,
         declared_tools: frontmatter.allowed_tools,
+        requested_permissions: frontmatter.permissions,
         web_search,
         scripts,
         files,

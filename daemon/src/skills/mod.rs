@@ -14,6 +14,7 @@ pub mod loader;
 pub mod model;
 mod parse;
 pub mod runner;
+mod script_exec;
 
 use std::path::{Path, PathBuf};
 
