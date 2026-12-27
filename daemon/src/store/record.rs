@@ -44,6 +44,9 @@ pub enum EventType {
     SessionLost,
     DelegationStarted,
     DelegationEnded,
+    BotInstalled,
+    BotUpdated,
+    BotRemoved,
 }
 
 impl EventType {
@@ -89,11 +92,21 @@ impl EventType {
             Self::SessionLost => "session.lost",
             Self::DelegationStarted => "delegation.started",
             Self::DelegationEnded => "delegation.ended",
+            Self::BotInstalled => "bot.installed",
+            Self::BotUpdated => "bot.updated",
+            Self::BotRemoved => "bot.removed",
         }
     }
 
     pub fn is_store_scoped(self) -> bool {
-        matches!(self, Self::StandingRule | Self::Pairing) || self.is_conversation_family()
+        matches!(
+            self,
+            Self::StandingRule
+                | Self::Pairing
+                | Self::BotInstalled
+                | Self::BotUpdated
+                | Self::BotRemoved
+        ) || self.is_conversation_family()
     }
 
     /// The C3 1.6 agent and conversation records, all store-scoped.
