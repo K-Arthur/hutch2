@@ -31,6 +31,7 @@ def text_result(text, is_error=False):
 
 def main():
     log("started %d" % os.getpid())
+    log("env " + ",".join(sorted(os.environ)))
     for line in sys.stdin:
         line = line.strip()
         if not line:

@@ -69,6 +69,8 @@ impl McpClient {
         let mut command = Command::new(&config.command);
         command
             .args(&config.args)
+            .env_clear()
+            .envs(super::stdio_env::base_env())
             .envs(env.iter())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

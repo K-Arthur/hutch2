@@ -11,6 +11,7 @@ pub mod host;
 pub mod http_client;
 mod http_raw;
 mod http_tls;
+pub mod inspect;
 pub mod local;
 pub mod logs;
 pub mod net_guard;
@@ -19,7 +20,9 @@ mod process;
 pub mod protocol;
 pub mod registry;
 mod registry_view;
+mod secret_shape;
 mod sse;
+pub mod stdio_env;
 mod supervision;
 
 pub use config::{
