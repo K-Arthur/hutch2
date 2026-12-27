@@ -255,6 +255,16 @@ fn a_tampered_package_fails_its_signature_and_creates_nothing() {
 }
 
 #[test]
+fn a_package_whose_keys_were_reordered_still_verifies() {
+    let keychain = Keychain::default();
+    let (_source, package, digest) = source(&keychain);
+    let reordered = super::canonical::sorted(&package);
+    assert_ne!(reordered.to_string(), package.to_string());
+    super::verified(&reordered).expect("a reordered file verifies");
+    assert_eq!(super::canonical::digest(&reordered), digest);
+}
+
+#[test]
 fn a_package_cannot_carry_extra_fields_or_hide_permissions() {
     let keychain = Keychain::default();
     let (_source, package, _) = source(&keychain);

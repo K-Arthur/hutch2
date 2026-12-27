@@ -88,7 +88,8 @@ pub fn parse(value: &Json) -> Result<Package, PackageError> {
         raw: value.clone(),
     };
     check_links(&package).map_err(invalid)?;
-    if field(value, "permission_profile")? != &permission_profile(&package.templates) {
+    let stated = super::canonical::sorted(field(value, "permission_profile")?);
+    if stated != super::canonical::sorted(&permission_profile(&package.templates)) {
         return Err(invalid(
             "the stated permission profile does not match what the agents use".to_string(),
         ));

@@ -24,7 +24,9 @@ pub fn digest(package: &Json) -> String {
     crate::sha256::sha256_hex(canonical(package).as_bytes())
 }
 
-fn sorted(value: &Json) -> Json {
+/// The value with every object's keys sorted, for comparing values whose
+/// key order may differ after a JSON round trip.
+pub fn sorted(value: &Json) -> Json {
     match value {
         Json::Object(entries) => {
             let mut items: Vec<(String, Json)> = entries
