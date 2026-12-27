@@ -50,6 +50,14 @@ pub fn preview(app_data: &Path, value: &Json) -> Result<Json, Refused> {
     Ok(inspect(app_data, &config).json)
 }
 
+/// The preview of a saved server, for the review of an imported one.
+pub fn preview_saved(app_data: &Path, name: &str) -> Result<Json, Refused> {
+    let config = load_server(app_data, name)
+        .map_err(|error| Refused::new(400, "invalid_config", error))?
+        .ok_or_else(|| Refused::new(404, "unknown_mcp_server", format!("unknown {name}")))?;
+    Ok(inspect(app_data, &config).json)
+}
+
 /// Write `config` after checking it against the digest the user consented to.
 pub fn add(
     app_data: &Path,
@@ -112,6 +120,54 @@ pub fn consent(app_data: &Path, name: &str, digest: &str) -> Result<Json, Refuse
     Ok(Json::object(vec![
         ("name", Json::string(name)),
         ("state", Json::string("configured")),
+    ]))
+}
+
+/// Replace which tools a server may offer (`allowlist`) and how each is
+/// classed for policy (`tool_classes`). The user's change is their consent to
+/// it, so a consented server's digest follows the new config; an imported
+/// server still needs its review.
+pub fn set_grants(app_data: &Path, name: &str, grants: &Json) -> Result<Json, Refused> {
+    let path = server_path(app_data, name);
+    let text = std::fs::read_to_string(&path)
+        .map_err(|_| Refused::new(404, "unknown_mcp_server", format!("unknown {name}")))?;
+    let mut value = crate::json::parse(&text)
+        .map_err(|e| Refused::new(400, "invalid_config", e.to_string()))?;
+    let Json::Object(entries) = &mut value else {
+        return Err(Refused::new(
+            400,
+            "invalid_config",
+            "config is not an object",
+        ));
+    };
+    for key in ["allowlist", "tool_classes"] {
+        let replacement = grants
+            .get(key)
+            .cloned()
+            .ok_or_else(|| Refused::new(400, "bad_request", format!("{key} is required")))?;
+        entries.retain(|(existing, _)| existing != key);
+        entries.push((key.to_string(), replacement));
+    }
+    let config = parse_config(&value)?;
+    crate::supervisor::paths::write_atomic(&path, &value.to_string())
+        .map_err(|e| Refused::new(500, "write_failed", format!("cannot save config: {e}")))?;
+    let mut record =
+        lifecycle::load(app_data, name).map_err(|e| Refused::new(500, "state_failed", e))?;
+    if record
+        .consent_digest
+        .as_deref()
+        .is_some_and(|d| !d.is_empty())
+    {
+        record.consent_digest = Some(inspect(app_data, &config).digest);
+        lifecycle::save(app_data, name, &record)
+            .map_err(|error| Refused::new(500, "write_failed", error))?;
+    }
+    Ok(Json::object(vec![
+        ("name", Json::string(name)),
+        (
+            "allowlist",
+            grants.get("allowlist").cloned().unwrap_or(Json::Null),
+        ),
     ]))
 }
 

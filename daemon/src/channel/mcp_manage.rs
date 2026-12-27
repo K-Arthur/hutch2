@@ -52,6 +52,13 @@ pub(super) fn route(
             .map(|()| (200, Json::object(vec![("cancelled", Json::from(true))])))
             .map_err(other),
         ("DELETE", ["servers", name]) => remove(state, request, name),
+        ("PUT", ["servers", name, "grants"]) => body(request)
+            .and_then(|b| install::set_grants(app_data, name, &b))
+            .map(|v| (200, v)),
+        ("POST", ["import"]) => body(request).and_then(|b| import(state, &b)),
+        ("GET", ["servers", name, "preview"]) => {
+            install::preview_saved(app_data, name).map(|v| (200, v))
+        }
         _ => return oauth_route(state, request, stream, parts),
     };
     Some(answer(stream, outcome))
@@ -159,6 +166,27 @@ fn add(state: &Arc<ChannelState>, body: &Json) -> Result<(u16, Json), Refused> {
             ("next", Json::string("verify")),
         ]),
     ))
+}
+
+fn import(state: &Arc<ChannelState>, body: &Json) -> Result<(u16, Json), Refused> {
+    let document = body.get("document").cloned().unwrap_or(Json::Null);
+    let plan = mcp::import::plan(&state.app_data, &document);
+    let view = mcp::import::plan_json(&plan);
+    if body.get("dry_run").and_then(Json::as_bool).unwrap_or(true) {
+        return Ok((200, view));
+    }
+    if !plan.errors.is_empty() {
+        return Err(Refused {
+            status: 422,
+            code: "import_has_errors",
+            message: "nothing was imported; fix or remove the listed entries".to_string(),
+            preview: Some(view),
+        });
+    }
+    let credentials = state.mcp.credential_store();
+    mcp::import::commit(&state.app_data, credentials.as_ref(), &plan)
+        .map_err(|e| refused(500, "import_failed", e))?;
+    Ok((201, view))
 }
 
 fn remove(

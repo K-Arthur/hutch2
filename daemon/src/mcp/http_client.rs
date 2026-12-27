@@ -13,8 +13,6 @@ use super::net_guard::{Admitted, admit, parse_target};
 use super::protocol::McpTool;
 use super::sse::SseReader;
 
-const PROTOCOL_VERSION: &str = "2024-11-05";
-
 enum HttpMode {
     Streamable,
     Sse,
@@ -31,6 +29,7 @@ pub struct HttpMcpClient {
     session_id: Option<String>,
     sse: Option<SseReader>,
     endpoint: Option<Admitted>,
+    protocol_header: Option<String>,
 }
 
 impl HttpMcpClient {
@@ -62,6 +61,7 @@ impl HttpMcpClient {
             session_id: None,
             sse: None,
             endpoint: None,
+            protocol_header: None,
         })
     }
 
@@ -70,7 +70,7 @@ impl HttpMcpClient {
             self.ensure_sse()?;
         }
         let params = Json::object(vec![
-            ("protocolVersion", Json::string(PROTOCOL_VERSION)),
+            ("protocolVersion", Json::string(super::version::OFFERED)),
             ("capabilities", Json::object(vec![])),
             (
                 "clientInfo",
@@ -81,6 +81,10 @@ impl HttpMcpClient {
             ),
         ]);
         let result = self.request_with_timeout("initialize", params, self.connect_timeout)?;
+        let version = super::version::negotiated(&result)?;
+        if super::version::wants_header(&version) {
+            self.protocol_header = Some(version);
+        }
         self.notify("notifications/initialized", Json::object(vec![]))?;
         Ok(result)
     }
@@ -233,6 +237,9 @@ impl HttpMcpClient {
         headers.extend(self.headers.iter().cloned());
         if capture && let Some(session) = &self.session_id {
             headers.push(("Mcp-Session-Id".to_string(), session.clone()));
+        }
+        if let Some(version) = &self.protocol_header {
+            headers.push(("MCP-Protocol-Version".to_string(), version.clone()));
         }
         let body = message.to_string();
         let result = http_post(pin, &headers, body.as_bytes(), timeout);

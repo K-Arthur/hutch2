@@ -134,7 +134,7 @@ fn cancel_closes_one_server_and_bad_files_stay_apart(port: u16, app_data: &Path)
     );
 
     let broken = hutch_daemon::mcp::server_path(app_data, "broken");
-    std::fs::write(&broken, "{not json").expect("broken file");
+    std::fs::write(&broken, "[not json").expect("broken file");
     assert_eq!(state_of(port, "broken"), "failed");
     assert_eq!(state_of(port, "notes"), "ready");
 }
@@ -150,4 +150,58 @@ fn stale_digest_is_refused(port: u16, first: &Json) {
         problem.get("code").and_then(Json::as_str),
         Some("consent_mismatch")
     );
+}
+
+#[test]
+fn an_import_is_reviewed_and_granted_before_its_tools_are_offered() {
+    let h = harness::Harness::new("mcp-import", "shell", &Json::object(vec![]), "echo hi", 60);
+    let port = h.port;
+    let log = h.app_data().parent().expect("parent").join("imported.log");
+    let document = json::parse(&format!(
+        r#"{{"mcpServers":{{"imported":{{"command":"python3","args":["{}"],
+            "env":{{"FIXTURE_LOG":"{}"}}}}}}}}"#,
+        fixture().display(),
+        log.display()
+    ))
+    .expect("document");
+    let body = |dry: bool| {
+        Json::object(vec![
+            ("document", document.clone()),
+            ("dry_run", Json::from(dry)),
+        ])
+    };
+    let (status, plan) = call(port, "POST", "/v1/mcp/import", &body(true));
+    assert_eq!(status, 200, "{plan}");
+    assert!(!hutch_daemon::mcp::server_path(h.app_data(), "imported").exists());
+    let (status, _) = call(port, "POST", "/v1/mcp/import", &body(false));
+    assert_eq!(status, 201);
+    assert_eq!(state_of(port, "imported"), "needs_consent");
+    let (status, refused) = call(port, "POST", "/v1/mcp/servers/imported/verify", &Json::Null);
+    assert_eq!(status, 409, "{refused}");
+    assert!(!log.exists(), "an unreviewed import must not start");
+
+    review_grant_and_check(port);
+}
+
+fn review_grant_and_check(port: u16) {
+    let (_, preview) = call(port, "GET", "/v1/mcp/servers/imported/preview", &Json::Null);
+    let digest = preview.get("consent_digest").cloned().expect("digest");
+    let consent = Json::object(vec![("consent_digest", digest)]);
+    let (status, _) = call(port, "POST", "/v1/mcp/servers/imported/consent", &consent);
+    assert_eq!(status, 200);
+    let grants = json::parse(r#"{"allowlist":["lookup"],"tool_classes":{"lookup":"read"}}"#)
+        .expect("grants");
+    let (status, _) = call(port, "PUT", "/v1/mcp/servers/imported/grants", &grants);
+    assert_eq!(status, 200);
+    let (status, checked) = call(port, "POST", "/v1/mcp/servers/imported/verify", &Json::Null);
+    assert_eq!(status, 200, "{checked}");
+    assert_eq!(state_of(port, "imported"), "ready");
+    let (_, tools) = call(port, "GET", "/v1/mcp/servers/imported/tools", &Json::Null);
+    let names: Vec<&str> = tools
+        .as_array()
+        .expect("tools")
+        .iter()
+        .filter_map(|t| t.get("name").and_then(Json::as_str))
+        .collect();
+    assert_eq!(names, vec!["lookup"]);
 }
