@@ -240,6 +240,11 @@ impl Supervisor {
         lifecycle::update_locked(&self.shared, source, pin)
     }
 
+    /// The engine binary, its pin and ZeroClaw's config directory.
+    pub fn engine(&self) -> Result<(PathBuf, Pin, PathBuf), SupervisorError> {
+        runtime::engine(&self.shared)
+    }
+
     pub fn status(&self) -> Status {
         let state = runtime::lock(&self.shared.inner);
         state.status(self.shared.log.path().to_path_buf())

@@ -15,6 +15,7 @@ pub mod mcp;
 pub(crate) mod media;
 pub mod oauth;
 pub mod persistent;
+pub mod plugins;
 pub mod policy;
 pub mod private;
 pub mod proposals;

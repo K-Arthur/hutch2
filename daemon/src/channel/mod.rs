@@ -28,6 +28,7 @@ mod mcp_manage;
 mod media;
 mod media_assistant;
 mod media_stream;
+mod plugins;
 mod private_route;
 mod problem;
 mod proposals;

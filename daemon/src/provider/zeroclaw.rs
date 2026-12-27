@@ -207,6 +207,7 @@ fn render_text(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) 
     text.push_str(&format!(
         "\n[runtime_profiles.default]\nmax_delegation_depth = {MAX_DELEGATION_DEPTH}\n"
     ));
+    text.push_str(crate::plugins::policy::ZEROCLAW_SECTION);
     if let Some(command) = bridge {
         text.push_str(&bridge_section(command));
     }

@@ -15,6 +15,9 @@ pub(super) fn extension_route(
     if parts.len() >= 2 && parts[0] == "v1" && parts[1] == "skills" {
         return super::skills::route(state, request, stream, parts);
     }
+    if parts.len() >= 2 && parts[0] == "v1" && parts[1] == "plugins" {
+        return Some(super::plugins::route(state, request, stream, parts));
+    }
     if parts.len() >= 2 && parts[0] == "v1" && parts[1] == "mcp" {
         return super::mcp::route(state, request, stream, parts);
     }
