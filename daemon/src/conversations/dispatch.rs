@@ -27,6 +27,13 @@ const IDLE_CHECK: Duration = Duration::from_secs(5 * 60);
 /// Earlier messages sent along when a conversation needs a new session.
 const SEED_MESSAGES: usize = 6;
 
+/// What became of a turn the dispatcher tried to start.
+pub(super) enum Launch {
+    Started(String),
+    Waiting { engine_not_ready: bool },
+    Ended(String),
+}
+
 impl Conversations {
     pub(crate) fn wake(&self) {
         *lock(&self.wake) = true;
@@ -98,34 +105,42 @@ impl Conversations {
             let Some(turn) = lock(&self.queue).next_ready(&skip) else {
                 return retry;
             };
-            match self.start_turn(runner.as_ref(), &turn) {
-                Ok(started) => {
-                    let run_id = started.run_id.clone();
-                    if lock(&self.queue).started(turn, started.run_id)
-                        && let Err(error) = runner.cancel(&run_id)
-                    {
-                        eprintln!("hutch conversations: cannot cancel {run_id}: {error}");
-                    }
-                    self.settle_finished();
+            let turn_id = turn.turn_id.clone();
+            if let Launch::Waiting { engine_not_ready } = self.launch(&runner, turn) {
+                retry |= engine_not_ready;
+                skip.push(turn_id);
+            }
+        }
+    }
+
+    /// Starts one turn already taken off the queue.
+    pub(super) fn launch(&self, runner: &Arc<dyn TurnRunner>, turn: QueuedTurn) -> Launch {
+        match self.start_turn(runner.as_ref(), &turn) {
+            Ok(started) => {
+                let run_id = started.run_id.clone();
+                if lock(&self.queue).started(turn, started.run_id)
+                    && let Err(error) = runner.cancel(&run_id)
+                {
+                    eprintln!("hutch conversations: cannot cancel {run_id}: {error}");
                 }
-                Err(error) if error.is_retryable() => {
-                    retry |= error.code == "engine_not_ready";
-                    skip.push(turn.turn_id.clone());
-                    if !lock(&self.queue).restore(turn.clone()) {
-                        self.refuse(
-                            &turn,
-                            &ConversationError::new(
-                                409,
-                                "cancelled",
-                                "cancelled before it started",
-                            ),
-                        );
-                    }
+                self.settle_finished();
+                Launch::Started(run_id)
+            }
+            Err(error) if error.is_retryable() => {
+                if !lock(&self.queue).restore(turn.clone()) {
+                    let cancelled =
+                        ConversationError::new(409, "cancelled", "cancelled before it started");
+                    self.refuse(&turn, &cancelled);
+                    return Launch::Ended(cancelled.message);
                 }
-                Err(error) => {
-                    lock(&self.queue).abandon(&turn);
-                    self.refuse(&turn, &error);
+                Launch::Waiting {
+                    engine_not_ready: error.code == "engine_not_ready",
                 }
+            }
+            Err(error) => {
+                lock(&self.queue).abandon(&turn);
+                self.refuse(&turn, &error);
+                Launch::Ended(error.message)
             }
         }
     }
@@ -363,6 +378,7 @@ fn seed_line(payload: &Json) -> Option<String> {
             author.get("id").and_then(Json::as_str).unwrap_or("")
         ),
         "peer" => "Peer".to_string(),
+        "hutch" => "Hutch".to_string(),
         _ => "User".to_string(),
     };
     let text: String = payload

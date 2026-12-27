@@ -65,6 +65,31 @@ impl Queue {
         Some(turn)
     }
 
+    /// Takes one waiting turn to start now, if its agent is free and no
+    /// earlier turn waits for the same agent.
+    pub fn take(&mut self, turn_id: &str) -> Option<QueuedTurn> {
+        let index = self
+            .waiting
+            .iter()
+            .position(|turn| turn.turn_id == turn_id)?;
+        let agent = self.waiting[index].agent_id.clone();
+        let earlier = self
+            .waiting
+            .iter()
+            .take(index)
+            .any(|turn| turn.agent_id == agent);
+        if earlier || self.agent_busy(&agent) {
+            return None;
+        }
+        let turn = self.waiting.remove(index)?;
+        self.starting.insert(agent, turn.clone());
+        Some(turn)
+    }
+
+    pub fn agent_busy(&self, agent_id: &str) -> bool {
+        self.active.contains_key(agent_id) || self.starting.contains_key(agent_id)
+    }
+
     /// Puts a turn that could not start yet back at its place in line.
     /// Returns false, keeping it out, when its conversation was cancelled.
     pub fn restore(&mut self, turn: QueuedTurn) -> bool {

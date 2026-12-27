@@ -1,18 +1,27 @@
+//! Scheduled and triggered work posts into the agent's routine conversation.
+//! The turn starts at once when the agent is free; when it is answering
+//! something else the firing waits in the queue, up to `ROUTINE_WAIT`, and
+//! runs after it instead of being skipped.
+
 use std::sync::Arc;
 
-use crate::channel::{ChannelState, RunRecordSpec, StartRequest, start_run};
+use crate::channel::ChannelState;
+use crate::conversations::{CreateRequest, PostOutcome, PostRequest, RunRecordSpec, TurnExtras};
 use crate::json::Json;
-use crate::store::{RunView, Store};
 
 use super::records::SCHEDULER_SOURCE;
 
 pub(super) type StartError = (u16, &'static str, String);
 
-pub(super) fn busy_run(store: &Store, bot_id: &str) -> Result<Option<RunView>, String> {
-    let runs = store.runs().map_err(|error| error.to_string())?;
-    Ok(runs
-        .into_iter()
-        .find(|run| run.bot_id == bot_id && !run.terminal))
+/// How long a routine or trigger firing may wait for a busy agent.
+const ROUTINE_WAIT: u64 = 30 * 60;
+
+pub(super) enum BotStart {
+    Started(String),
+    Queued {
+        conversation_id: String,
+        turn_id: String,
+    },
 }
 
 pub(super) fn start_bot_run(
@@ -22,24 +31,72 @@ pub(super) fn start_bot_run(
     origin_ref: String,
     record_reason: &'static str,
     record_raw: Json,
-) -> Result<String, StartError> {
-    start_run(
-        state,
-        StartRequest {
-            prompt,
-            bot_id,
-            origin_channel: None,
+) -> Result<BotStart, StartError> {
+    let refused =
+        |error: crate::conversations::ConversationError| (error.status, error.code, error.message);
+    let conversation_id = state
+        .conversations
+        .keyed(CreateRequest {
+            kind: "routine".to_string(),
+            agent_id: bot_id.to_string(),
+            title: Some(format!("Routines for {bot_id}")),
+            key: Some(format!("routine:{bot_id}")),
+            peer: None,
+        })
+        .map_err(refused)?;
+    let request = PostRequest {
+        author_kind: "hutch",
+        author_id: Some(origin_ref.clone()),
+        text: prompt.to_string(),
+        prompt: None,
+        in_reply_to: None,
+        deadline: crate::time::add_seconds(&crate::time::now_rfc3339(), ROUTINE_WAIT),
+        extras: TurnExtras {
             origin_ref: Some(origin_ref),
-            channel_record: None,
             run_record: Some(RunRecordSpec {
                 source: SCHEDULER_SOURCE,
                 reason: record_reason,
                 raw: record_raw,
             }),
-            private: None,
-            persistent: None,
-            verification: None,
-            conversation: None,
+            ..TurnExtras::default()
         },
-    )
+    };
+    match state
+        .conversations
+        .post_now(&conversation_id, request)
+        .map_err(refused)?
+    {
+        PostOutcome::Started { run_id, .. } => Ok(BotStart::Started(run_id)),
+        PostOutcome::Queued { turn_id, .. } => Ok(BotStart::Queued {
+            conversation_id,
+            turn_id,
+        }),
+        PostOutcome::Ended { detail, .. } => Err((409, "turn_refused", detail)),
+    }
+}
+
+/// A firing already waiting for this agent, so another one for the same
+/// routine is skipped rather than piled up behind a long turn.
+pub(super) fn waiting_turn(
+    state: &Arc<ChannelState>,
+    bot_id: &str,
+) -> Result<Option<String>, String> {
+    let routine = state
+        .store
+        .conversation_by_key(&format!("routine:{bot_id}"))
+        .map_err(|error| error.to_string())?;
+    Ok(routine.and_then(|meta| {
+        meta.open_turns
+            .into_iter()
+            .find(|turn| turn.run_id.is_none())
+            .map(|turn| turn.turn_id)
+    }))
+}
+
+/// The record a queued firing leaves, in place of a run id.
+pub(super) fn queued_entries(conversation_id: &str, turn_id: &str) -> Vec<(&'static str, Json)> {
+    vec![
+        ("conversation_id", Json::string(conversation_id)),
+        ("turn_id", Json::string(turn_id)),
+    ]
 }

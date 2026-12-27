@@ -205,7 +205,6 @@ fn channel_records_project_jobs_and_refusals() {
     let records = vec![message_record];
     let job = records::find_job(&records, "telegram:1:2").expect("job");
     assert_eq!(job.job_chat_id, "job-channel-1");
-    assert_eq!(records::next_job_id(&records), "job-channel-2");
     assert!(records::find_job(&records, "telegram:1:9").is_none());
     assert_eq!(
         records::trim_title("a very long title that gets cut", 10),

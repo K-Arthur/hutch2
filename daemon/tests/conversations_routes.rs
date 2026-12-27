@@ -180,3 +180,63 @@ fn the_event_stream_resumes_after_a_conv_seq() {
     assert!(!resumed.contains("conversation.created"), "{resumed}");
     assert!(resumed.contains("turn.started"), "{resumed}");
 }
+
+#[test]
+fn a_channel_message_during_a_desktop_turn_is_queued_and_answered() {
+    use hutch_daemon::channels::{ChannelTarget, Incoming};
+    let h = Harness::new("conv-channel");
+    let dm = h.create_dm("create-dm-0006");
+    h.post(&dm, "post-hold-0006", "HOLD");
+    let wait = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while h.records("turn.started").is_empty() && std::time::Instant::now() < wait {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let incoming = Incoming {
+        channel: "telegram".to_string(),
+        sender: "42".to_string(),
+        conversation_key: "telegram:42:7".to_string(),
+        message_id: "m-1".to_string(),
+        message: "check the inbox".to_string(),
+        target: ChannelTarget {
+            chat_id: "7".to_string(),
+            message_id: "m-1".to_string(),
+            subject: None,
+            references: Vec::new(),
+        },
+    };
+    let replies = h.channel().channel_message(incoming);
+    assert_eq!(replies.len(), 1, "{replies:?}");
+    assert!(replies[0].contains("queued"), "{replies:?}");
+    let (_, page) = h.call("GET", "/v1/conversations?kind=channel", None, "");
+    let channel = page
+        .get("items")
+        .and_then(Json::as_array)
+        .and_then(|items| items.first())
+        .map(|item| text(item, "id"))
+        .expect("the peer's channel conversation");
+    h.call("POST", &format!("/v1/conversations/{dm}/cancel"), None, "");
+    let messages = h.wait_replies(&channel, 1);
+    assert_eq!(
+        messages,
+        vec![
+            ("peer".to_string(), "check the inbox".to_string()),
+            agent("ACK 1")
+        ]
+    );
+    let channel_records: Vec<Json> = h
+        .records_unmapped("hutch:channel")
+        .into_iter()
+        .filter(|record| {
+            record
+                .get("raw")
+                .and_then(|raw| raw.get("job_chat_id"))
+                .and_then(Json::as_str)
+                == Some(format!("job-{channel}").as_str())
+        })
+        .collect();
+    assert_eq!(
+        channel_records.len(),
+        1,
+        "the run carries the job chat record"
+    );
+}

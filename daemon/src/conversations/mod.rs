@@ -9,6 +9,7 @@
 
 mod dispatch;
 pub mod events;
+mod now;
 mod ops;
 mod queue;
 #[cfg(test)]
@@ -23,6 +24,7 @@ use crate::json::Json;
 use crate::store::Store;
 use crate::supervisor::SessionOpening;
 
+pub use now::PostOutcome;
 pub(crate) use ops::store_error;
 pub use ops::{CreateRequest, PostRequest, Posted};
 pub use queue::MAX_QUEUED;

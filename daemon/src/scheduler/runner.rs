@@ -14,8 +14,11 @@ use super::cron::Cron;
 use super::digest_runner;
 use super::pause_gate;
 use super::records::{self, SCHEDULER_SESSION, SCHEDULER_SOURCE};
-use super::report::{event as report_event, event_with_seq as report_event_with_seq};
-use super::run_bridge;
+use super::report::event as report_event;
+use super::run_bridge::{self, BotStart};
+use super::schedule_outcome::{
+    record_schedule_error, record_schedule_fired, record_schedule_queued, record_schedule_skip,
+};
 use super::timezone::Timezone;
 use super::triggers;
 use super::watch_runner;
@@ -137,8 +140,8 @@ fn process_schedule(
     run_due(state, store, records, &context)
 }
 
-struct ScheduleContext<'a> {
-    bot: &'a BotConfig,
+pub(super) struct ScheduleContext<'a> {
+    pub(super) bot: &'a BotConfig,
     expression: &'a str,
     timezone: &'a str,
     fingerprint: &'a str,
@@ -175,7 +178,7 @@ impl<'a> ScheduleContext<'a> {
         }
     }
 
-    fn base(&self, status: &str) -> Vec<(&'static str, Json)> {
+    pub(super) fn base(&self, status: &str) -> Vec<(&'static str, Json)> {
         vec![
             ("bot_id", Json::string(&self.bot.id)),
             (
@@ -237,14 +240,14 @@ fn run_due(
     if let Some(reason) = pause_gate::skip_reason(&state.app_data, &context.bot.id) {
         return record_schedule_skip(store, records, context, reason, Json::Null, Json::Null);
     }
-    if let Some(run) = run_bridge::busy_run(store, &context.bot.id)? {
+    if let Some(turn_id) = run_bridge::waiting_turn(state, &context.bot.id)? {
         return record_schedule_skip(
             store,
             records,
             context,
-            "bot_busy",
-            Json::string(&run.run_id),
-            Json::string(run.state),
+            "already_queued",
+            Json::Null,
+            Json::string(format!("queued as {turn_id}")),
         );
     }
     let mut attempt = context.base("starting");
@@ -268,7 +271,11 @@ fn run_due(
         "schedule run",
         run_record,
     ) {
-        Ok(run_id) => record_schedule_fired(store, records, context, run_id),
+        Ok(BotStart::Started(run_id)) => record_schedule_fired(store, records, context, run_id),
+        Ok(BotStart::Queued {
+            conversation_id,
+            turn_id,
+        }) => record_schedule_queued(store, records, context, &conversation_id, &turn_id),
         Err((_, code, message)) => record_schedule_error(store, records, context, code, message),
     }
 }
@@ -290,98 +297,4 @@ fn schedule_run_record(context: &ScheduleContext<'_>) -> Json {
         ("fired_at", Json::string(context.now)),
         ("skipped_occurrences", Json::from(context.due.skipped)),
     ])
-}
-
-fn record_schedule_skip(
-    store: &Store,
-    records: &mut Vec<Json>,
-    context: &ScheduleContext<'_>,
-    reason: &str,
-    existing_run_id: Json,
-    existing_run_state: Json,
-) -> Result<Option<Json>, String> {
-    let mut entries = context.base("skipped");
-    entries.push(("reason", Json::string(reason)));
-    entries.push(("existing_run_id", existing_run_id));
-    entries.push(("existing_run_state", existing_run_state));
-    let stored = records::append(
-        store,
-        SCHEDULER_SESSION,
-        SCHEDULER_SOURCE,
-        records::SCHEDULE_SKIPPED,
-        Json::object(entries),
-    )?;
-    let seq = records::store_seq(&stored);
-    records.push(stored);
-    Ok(Some(report_event_with_seq(
-        "schedule",
-        &context.bot.id,
-        "skipped",
-        Some(reason),
-        seq,
-    )))
-}
-
-fn record_schedule_fired(
-    store: &Store,
-    records: &mut Vec<Json>,
-    context: &ScheduleContext<'_>,
-    run_id: String,
-) -> Result<Option<Json>, String> {
-    let mut entries = context.base("fired");
-    entries.push(("run_id", Json::string(&run_id)));
-    let stored = records::append(
-        store,
-        SCHEDULER_SESSION,
-        SCHEDULER_SOURCE,
-        records::SCHEDULE_FIRED,
-        Json::object(entries),
-    )?;
-    let seq = records::store_seq(&stored);
-    records.push(stored);
-    Ok(Some(report_event_with_seq(
-        "schedule",
-        &context.bot.id,
-        "fired",
-        Some(&run_id),
-        seq,
-    )))
-}
-
-fn record_schedule_error(
-    store: &Store,
-    records: &mut Vec<Json>,
-    context: &ScheduleContext<'_>,
-    code: &'static str,
-    message: String,
-) -> Result<Option<Json>, String> {
-    if matches!(code, "agent_busy" | "session_pool_full") {
-        return record_schedule_skip(
-            store,
-            records,
-            context,
-            code,
-            Json::Null,
-            Json::string("active"),
-        );
-    }
-    let mut entries = context.base("failed");
-    entries.push(("reason", Json::string(code)));
-    entries.push(("detail", Json::string(&message)));
-    let stored = records::append(
-        store,
-        SCHEDULER_SESSION,
-        SCHEDULER_SOURCE,
-        records::SCHEDULE_FAILED,
-        Json::object(entries),
-    )?;
-    let seq = records::store_seq(&stored);
-    records.push(stored);
-    Ok(Some(report_event_with_seq(
-        "schedule",
-        &context.bot.id,
-        "failed",
-        Some(&message),
-        seq,
-    )))
 }

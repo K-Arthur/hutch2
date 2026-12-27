@@ -31,7 +31,7 @@ pub(super) const EVENT_TYPES: &[&str] = &[
 
 pub(super) const KINDS: &[&str] = &["dm", "group", "routine", "channel", "job"];
 const MENTION_RULES: &[&str] = &["lead", "mentions_only"];
-const AUTHORS: &[&str] = &["user", "agent", "peer"];
+const AUTHORS: &[&str] = &["user", "agent", "peer", "hutch"];
 const PARTICIPANTS: &[&str] = &["agent", "peer"];
 const ROLES: &[&str] = &["lead", "member", "peer"];
 const TURN_ENDS: &[&str] = &[

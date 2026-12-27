@@ -148,21 +148,6 @@ pub fn find_job(records: &[Json], conversation_key: &str) -> Option<ChannelJob> 
         })
 }
 
-pub fn next_job_id(records: &[Json]) -> String {
-    let existing: HashSet<String> = channel_messages(records)
-        .into_iter()
-        .map(|item| item.job_chat_id)
-        .collect();
-    let mut index = existing.len() + 1;
-    loop {
-        let candidate = format!("job-channel-{index}");
-        if !existing.contains(&candidate) {
-            return candidate;
-        }
-        index += 1;
-    }
-}
-
 pub fn job_runs(records: &[Json], job_chat_id: &str) -> Vec<ChannelRun> {
     channel_messages(records)
         .into_iter()

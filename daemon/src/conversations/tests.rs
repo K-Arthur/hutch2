@@ -122,6 +122,7 @@ fn user(text: &str) -> PostRequest {
         author_kind: "user",
         author_id: None,
         text: text.to_string(),
+        prompt: None,
         in_reply_to: None,
         deadline: None,
         extras: Default::default(),

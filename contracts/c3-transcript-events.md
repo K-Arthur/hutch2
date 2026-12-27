@@ -413,7 +413,7 @@ optional.
 | `conversation.updated` | at least one of `title`, `lead_agent_id`, `mention_rule` | Renamed or re-led |
 | `conversation.archived` | `archived` (false restores) | Archived or restored |
 | `participant.joined`, `participant.left` | `participant {kind, id}`, `role` | An agent or channel peer joins or leaves |
-| `message.posted` | `message_id`, `author {kind, id}`, `content` (text blocks), `mentions`, `in_reply_to`, `run_id` | A user, agent or peer message is stored |
+| `message.posted` | `message_id`, `author {kind, id}` (`user`, `agent`, `peer`, or `hutch` for a routine or trigger), `content` (text blocks), `mentions`, `in_reply_to`, `run_id` | A message is stored |
 | `turn.queued` | `turn_id`, `agent_id`, `message_id`, `deadline` | A message is waiting for an agent |
 | `turn.started` | `turn_id`, `agent_id`, `run_id` | The turn's run started |
 | `turn.ended` | `turn_id`, `agent_id`, `run_id`, `stop_reason` (`end_turn`, `cancelled`, `error`, `refused`, `dropped`, `expired`) | The turn finished or was dropped |

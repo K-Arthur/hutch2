@@ -609,6 +609,16 @@ six messages sent ahead of the next prompt) when it cannot reload.
   conversation's C3 records as server-sent events; streamed text and tool
   calls stay on `/v1/runs/{run_id}/events` for the `run_id` in `turn.started`.
 
+Hutch keeps two kinds of conversation itself. A Telegram or email peer posts
+into its own `channel` conversation (author `peer`), keyed by channel, sender
+and chat; a message that arrives while the main agent is answering something
+else is queued and answered, and the peer is told it was queued. Schedules,
+watchers and triggers post into the agent's `routine` conversation (author
+`hutch`); a firing that comes due while the agent is busy waits up to 30
+minutes and runs after the turn, and the scheduler records `queued` with the
+turn id. A further firing while one is still waiting is skipped with reason
+`already_queued`.
+
 Every mutating conversation route except cancel takes `Idempotency-Key`; a
 replayed key answers with the first response. `POST /v1/runs` no longer
 answers `409 run_active` because another agent is running; runs for different

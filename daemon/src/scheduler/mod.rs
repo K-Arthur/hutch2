@@ -10,6 +10,7 @@ mod records;
 mod report;
 mod run_bridge;
 mod runner;
+mod schedule_outcome;
 mod timezone;
 mod trigger_dispatch;
 mod triggers;

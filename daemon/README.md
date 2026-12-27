@@ -212,6 +212,14 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   arrives before the prompt is sent stops the run instead of reaching an idle
   session (`src/supervisor/turn.rs`). A conversation turn tells the proxy its
   conversation id, so plan-route session headers stay the same across turns.
+- Channels and routines: a Telegram or email message posts into the peer's
+  `channel` conversation (`src/channels/jobs.rs`), and schedules and triggers
+  post into the agent's `routine` conversation (`src/scheduler/run_bridge.rs`).
+  Both start at once when the agent is free and otherwise wait in the queue
+  instead of being refused or skipped; a routine waits at most 30 minutes, and
+  a second firing while one waits is skipped (`already_queued`). A message
+  while a job waits for an approval is still refused, so a channel reply can
+  never be taken as the decision.
 - Routes: `/v1/conversations`, `/{id}`, `/{id}/messages`, `/{id}/cancel`,
   `/{id}/events` (C1 1.9.0, `src/channel/conversations.rs`,
   `src/channel/conversation_events.rs`).

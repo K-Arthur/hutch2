@@ -26,6 +26,8 @@ pub struct PostRequest {
     pub author_kind: &'static str,
     pub author_id: Option<String>,
     pub text: String,
+    /// What the agent is sent, when it differs from the stored text.
+    pub prompt: Option<String>,
     pub in_reply_to: Option<String>,
     pub deadline: Option<String>,
     pub extras: TurnExtras,
@@ -179,6 +181,18 @@ impl Conversations {
     }
 
     pub fn post(&self, id: &str, request: PostRequest) -> Result<Posted, ConversationError> {
+        let posted = self.post_quietly(id, request)?;
+        self.wake();
+        Ok(posted)
+    }
+
+    /// Stores the message and queues its turns without waking the
+    /// dispatcher, so the caller can start a turn itself first.
+    pub(crate) fn post_quietly(
+        &self,
+        id: &str,
+        request: PostRequest,
+    ) -> Result<Posted, ConversationError> {
         let meta = self.get(id)?;
         check_post(&meta, &request)?;
         let targets = meta.agents();
@@ -206,7 +220,6 @@ impl Conversations {
             let turn = self.queue_turn(&meta, agent, &message_id, &request)?;
             turns.push((turn, agent.clone()));
         }
-        self.wake();
         Ok(Posted { message_id, turns })
     }
 
@@ -233,7 +246,10 @@ impl Conversations {
             conversation_id: meta.id.clone(),
             agent_id: agent.to_string(),
             message_id: message_id.to_string(),
-            prompt: request.text.clone(),
+            prompt: request
+                .prompt
+                .clone()
+                .unwrap_or_else(|| request.text.clone()),
             deadline: request.deadline.clone(),
             extras: request.extras.clone(),
         });

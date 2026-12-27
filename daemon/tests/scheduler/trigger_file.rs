@@ -32,9 +32,9 @@ fn file_change_trigger_fires_run_and_parks_same_as_schedule() {
     let approval = pending_approval(&harness, &detail.run.run_id);
     assert_park_ttl(&approval);
     std::fs::write(&watched, "version-three-more-changed").expect("change file again");
-    let skipped = harness.tick("2026-12-15T18:00:02Z");
-    assert_eq!(event_status(&skipped, "trigger"), Some("skipped"));
-    assert_trigger_busy(&harness, &detail.run.run_id);
+    let queued = harness.tick("2026-12-15T18:00:02Z");
+    assert_eq!(event_status(&queued, "trigger"), Some("queued"));
+    assert_trigger_queued(&harness);
     assert_eq!(harness.open_store().runs().expect("runs").len(), 1);
     let quiet = harness.tick("2026-12-15T18:00:03Z");
     assert_eq!(event_status(&quiet, "trigger"), None);
@@ -276,16 +276,13 @@ fn assert_park_ttl(approval: &Json) {
     assert_eq!(add_seconds(requested, 3_600).as_deref(), Some(expires));
 }
 
-fn assert_trigger_busy(harness: &Harness, run_id: &str) {
-    let skipped = trigger_record(harness, "trigger skipped");
-    let raw = skipped.get("raw").expect("raw");
-    assert_eq!(raw.get("reason").and_then(Json::as_str), Some("bot_busy"));
-    assert_eq!(
-        raw.get("existing_run_id").and_then(Json::as_str),
-        Some(run_id)
-    );
-    assert_eq!(
-        raw.get("existing_run_state").and_then(Json::as_str),
-        Some("waiting_approval")
+fn assert_trigger_queued(harness: &Harness) {
+    let queued = trigger_record(harness, "trigger queued");
+    let raw = queued.get("raw").expect("raw");
+    assert_eq!(raw.get("status").and_then(Json::as_str), Some("queued"));
+    assert!(
+        raw.get("detail")
+            .and_then(Json::as_str)
+            .is_some_and(|turn| turn.starts_with("turn-"))
     );
 }

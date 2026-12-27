@@ -175,6 +175,7 @@ fn post(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
             author_kind: "user",
             author_id: None,
             text: text_value,
+            prompt: None,
             in_reply_to: text(body, "in_reply_to")?,
             deadline: None,
             extras: Default::default(),

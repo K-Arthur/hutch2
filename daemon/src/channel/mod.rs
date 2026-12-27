@@ -221,6 +221,12 @@ impl Channel {
         crate::scheduler::email_arrived(&self.state, sender, subject, message_id, now)
     }
 
+    /// Hands one inbound channel message to the job-chat path, as the
+    /// Telegram and email pollers do, and returns the replies they would send.
+    pub fn channel_message(&self, incoming: crate::channels::Incoming) -> Vec<String> {
+        crate::channels::handle_incoming(&self.state, incoming)
+    }
+
     pub fn store(&self) -> Result<Arc<crate::store::Store>, String> {
         Ok(Arc::clone(&self.state.store))
     }

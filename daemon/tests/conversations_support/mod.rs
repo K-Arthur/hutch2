@@ -66,6 +66,19 @@ impl Harness {
         self.launch();
     }
 
+    pub fn channel(&self) -> &Channel {
+        self.channel.as_ref().expect("channel open")
+    }
+
+    pub fn records_unmapped(&self, source: &str) -> Vec<Json> {
+        std::fs::read_to_string(self.app_data().join("transcript/events.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| json::parse(line).ok())
+            .filter(|record| record.get("source").and_then(Json::as_str) == Some(source))
+            .collect()
+    }
+
     pub fn app_data(&self) -> PathBuf {
         self.dir.app_data()
     }
