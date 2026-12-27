@@ -747,6 +747,44 @@ catalog.
 - Mutating routes take `Idempotency-Key`; a replayed key answers the first
   response. `/v1/bot-packages/review` changes nothing and takes none.
 
+## v1.12 amendment (December 27, 2026)
+
+C1 moves to `1.12.0` additively with MCP server management. It also contracts
+`GET /v1/mcp/servers`, which shipped before without a C1 entry. No existing
+route changes shape, except that `POST /v1/mcp/servers/{name}/cancel` now
+closes that server only instead of every server.
+
+- A server has a lifecycle `state`: `configured`, `needs_consent`,
+  `needs_sign_in`, `verifying`, `ready`, `degraded`, `failed` or `disabled`.
+  Saving a config never makes a server `ready`; only
+  `POST /v1/mcp/servers/{name}/verify`, which starts it fresh and runs
+  `initialize` and `tools/list`, does. A config file that does not load is
+  listed as `failed` with `config_error`, and the others still list.
+- `POST /v1/mcp/servers/inspect {config}` answers the preview a person
+  consents to and starts nothing. `POST /v1/mcp/servers {config,
+  consent_digest, replace?}` saves it only when the digest matches the
+  current preview (`409 consent_mismatch` carries the fresh preview in
+  `details.preview`), the preview has no refusals (`422 refused`) and the name
+  is free (`409 mcp_server_exists`).
+- A tool whose name, description or input schema changed since review, or
+  that is new, is parked: not offered and refused on call until
+  `POST /v1/mcp/servers/{name}/tools/{tool}/review {decision}` accepts it,
+  keeps it parked or switches it off. A server with parked tools is
+  `degraded`.
+- `POST /v1/mcp/servers/{name}/oauth/start` begins an OAuth 2.1 sign-in
+  (PKCE S256, `resource`, `iss` check) and answers the browser address and a
+  flow; `GET /v1/mcp/oauth/{flow}` reads it and
+  `POST /v1/mcp/oauth/{flow}/cancel` stops it.
+  `POST /v1/mcp/servers/{name}/disconnect` revokes where offered and removes
+  the tokens.
+- `POST /v1/mcp/import {document, dry_run?}` imports `mcpServers` or VS Code
+  `servers` all or nothing; imported servers start `needs_consent` with an
+  empty allowlist, and `GET /v1/mcp/servers/{name}/preview`,
+  `POST /v1/mcp/servers/{name}/consent` and
+  `PUT /v1/mcp/servers/{name}/grants` finish the review.
+- `POST /v1/mcp/servers/{name}/enable|disable` and
+  `DELETE /v1/mcp/servers/{name}?forget_credentials=` complete the set.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -762,7 +800,7 @@ catalog.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.11.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.12.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -789,7 +827,8 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 `export_too_large` and `scrub_unavailable` problems. The v1.9 amendment adds the
 agent routes and direct, routine and channel conversations; the v1.10 amendment
 adds group conversations, their participant routes, the hand-off route and
-agent delegation. Additive fields may land in `/v1`
+agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
+adds MCP server management. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`
