@@ -74,7 +74,14 @@ def check_records() -> None:
     decision_schema = {"$schema": c2["$schema"], "$defs": c2["$defs"], "$ref": "#/$defs/PolicyDecision"}
     decision_validator = Draft202012Validator(decision_schema)
     validator = Draft202012Validator(c3)
-    for name in ("v1.1-records.jsonl", "v1.2-records.jsonl", "v1.3-records.jsonl", "v1.4-records.jsonl"):
+    for name in (
+        "v1.1-records.jsonl",
+        "v1.2-records.jsonl",
+        "v1.3-records.jsonl",
+        "v1.4-records.jsonl",
+        "v1.5-records.jsonl",
+        "v1.6-records.jsonl",
+    ):
         records = CONTRACTS / "conformance" / name
         count = 0
         for number, line in enumerate(records.read_text(encoding="utf-8").splitlines(), start=1):

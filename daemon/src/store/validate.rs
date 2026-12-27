@@ -11,6 +11,7 @@ mod tests_v1_4;
 mod v1_3;
 mod v1_4;
 mod v1_5;
+mod v1_6;
 
 use money::{validate_cost_record, validate_cost_summary, validate_money, validate_receipt};
 use shape::{
@@ -48,11 +49,13 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
     require_nonempty(event, "event_id", "envelope")?;
     require_schema_version(event, "envelope")?;
     require_integer(event, "store_seq", 1, "envelope")?;
-    require_enum(event, "type", EVENT_TYPES, "envelope")?;
     let event_type = event
         .get("type")
         .and_then(Json::as_str)
         .ok_or_else(|| "envelope: type must be a string".to_string())?;
+    if !v1_6::is_type(event_type) {
+        require_enum(event, "type", EVENT_TYPES, "envelope")?;
+    }
     validate_event_scope(event, event_type)?;
     require_string(event, "occurred_at", "envelope")?;
     require_string(event, "recorded_at", "envelope")?;
@@ -82,6 +85,7 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
         "diff.artifact" => v1_4::validate_diff_artifact(payload),
         "persistent.step" => v1_5::validate_persistent_step(payload),
         "verification.check" => v1_5::validate_verification_check(payload),
+        other if v1_6::is_type(other) => v1_6::validate(other, payload),
         _ => Err("event has no known type".to_string()),
     }
 }
@@ -89,6 +93,9 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
 fn validate_event_scope(event: &Json, event_type: &str) -> Result<(), String> {
     if event_type == "pairing" {
         return validate_pairing_scope(event);
+    }
+    if v1_6::is_type(event_type) {
+        return v1_6::validate_scope(event, event_type);
     }
     if event_type == "standing_rule" {
         let has_run = event.get("run_id").is_some();

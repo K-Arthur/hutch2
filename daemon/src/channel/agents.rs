@@ -15,6 +15,7 @@ use crate::channel::ChannelState;
 use crate::channel::http::Request;
 use crate::channel::problem::Problem;
 use crate::json::Json;
+use crate::store::EventType;
 
 use super::routes::{self, respond, respond_problem};
 
@@ -124,6 +125,7 @@ fn mutate(
         Action::Patch(id) => (200, patch(state, id, &body)),
         Action::Clone(id) => (201, agents::clone_from_json(&state.app_data, id, &body)),
     };
+    let result = result.and_then(|view| record(state, &action, &body, &view).map(|()| view));
     match result {
         Ok(view) => {
             if let Some(id) = view.get("id").and_then(Json::as_str)
@@ -186,6 +188,53 @@ fn patch(state: &Arc<ChannelState>, agent_id: &str, body: &Json) -> Result<Json,
     agents::view(&state.app_data, agent_id, None)
 }
 
+/// Writes the C3 agent record for a change that has already been saved.
+fn record(
+    state: &Arc<ChannelState>,
+    action: &Action<'_>,
+    body: &Json,
+    view: &Json,
+) -> Result<(), BotError> {
+    let id = view.get("id").and_then(Json::as_str).unwrap_or("");
+    let now = crate::time::now_rfc3339();
+    let (event_type, entries) = match action {
+        Action::Create => (
+            EventType::AgentCreated,
+            vec![("origin", view.get("origin").cloned().unwrap_or(Json::Null))],
+        ),
+        Action::Clone(source) => (
+            EventType::AgentCloned,
+            vec![("source_id", Json::string(*source))],
+        ),
+        Action::Patch(_) => match body.get("state").and_then(Json::as_str) {
+            Some(wanted) => (
+                EventType::AgentArchived,
+                vec![("archived", Json::from(wanted == "archived"))],
+            ),
+            None => {
+                let changed = body
+                    .as_object()
+                    .map(|object| object.iter().map(|(key, _)| Json::string(key)).collect())
+                    .unwrap_or_default();
+                (
+                    EventType::AgentUpdated,
+                    vec![("changed", Json::Array(changed))],
+                )
+            }
+        },
+    };
+    state
+        .store
+        .append_agent(event_type, id, &now, entries)
+        .map(|_| ())
+        .map_err(|error| {
+            BotError::new(
+                "transcript_unavailable",
+                format!("the agent was saved but its transcript record failed: {error}"),
+            )
+        })
+}
+
 fn view_of(state: &Arc<ChannelState>, bot_view: &Json) -> Result<Json, BotError> {
     let id = bot_view
         .get("id")
@@ -209,7 +258,7 @@ fn status(code: &str) -> u16 {
         | "router_config_unavailable"
         | "workspace_not_set" => 409,
         "backend_error" => 502,
-        "internal_error" | "ready_made_write_failed" => 500,
+        "internal_error" | "ready_made_write_failed" | "transcript_unavailable" => 500,
         _ => 400,
     }
 }

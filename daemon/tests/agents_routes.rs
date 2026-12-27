@@ -3,7 +3,7 @@ mod agents_routes_support;
 #[path = "support/mod.rs"]
 mod support;
 
-use hutch_daemon::json::Json;
+use hutch_daemon::json::{self, Json};
 
 use agents_routes_support::{Harness, agent_body, raw_call};
 
@@ -52,6 +52,7 @@ fn agents_routes_create_clone_list_and_template_with_bots_deprecated() {
         .filter_map(|v| v.get("id").and_then(Json::as_str))
         .collect();
     assert_eq!(ids, vec!["default", "mail", "mail-two"]);
+    assert_agent_records(&h);
     let (status, _, templates) = h.call("GET", "/v1/agent-templates", None, "");
     assert_eq!(status, 200);
     assert!(templates.as_array().is_some_and(|items| !items.is_empty()));
@@ -209,5 +210,30 @@ fn assert_restore_issues_a_fresh_token(h: &Harness) {
             .and_then(Json::as_u64),
         Some(401),
         "a restored agent gets a fresh token"
+    );
+}
+
+fn assert_agent_records(h: &Harness) {
+    let records =
+        std::fs::read_to_string(h.app_data().join("transcript/events.jsonl")).expect("transcript");
+    let agent_records: Vec<(String, String)> = records
+        .lines()
+        .filter_map(|line| json::parse(line).ok())
+        .filter_map(|record| {
+            let kind = record.get("type").and_then(Json::as_str)?.to_string();
+            let id = record
+                .get("payload")?
+                .get("agent_id")?
+                .as_str()?
+                .to_string();
+            kind.starts_with("agent.").then_some((kind, id))
+        })
+        .collect();
+    assert_eq!(
+        agent_records,
+        vec![
+            ("agent.created".to_string(), "mail".to_string()),
+            ("agent.cloned".to_string(), "mail-two".to_string()),
+        ]
     );
 }

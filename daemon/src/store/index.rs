@@ -203,7 +203,9 @@ fn observe_record(inner: &mut Inner, record: Json) {
     index_scheduler_record(inner, &record);
     inner.run_index.observe(&record);
     inner.spend.observe(&record);
-    inner.records.push_shared(Arc::new(record));
+    let record = Arc::new(record);
+    inner.conversations.observe(&record);
+    inner.records.push_shared(record);
 }
 
 pub(super) fn index_text(inner: &mut Inner, text: &str) -> Result<(), StoreError> {
