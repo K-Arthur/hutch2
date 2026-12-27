@@ -274,4 +274,14 @@ export const api = {
     window.__TAURI__.event.listen("preview-changed", (event) => handler(event.payload)),
   onMediaEvent: (handler) =>
     window.__TAURI__.event.listen("media-event", (event) => handler(event.payload)),
+  abcRequest: (method, path, body = null, key = null) =>
+    invoke("abc_request", { method, path, body, key }),
+  botPackageOpen: () => invoke("bot_package_open"),
+  botPackageSave: (name, pkg) => invoke("bot_package_save", { name, package: pkg }),
+  conversationWatch: (conversationId, after = 0) =>
+    invoke("conversation_watch", { conversationId, after }),
+  conversationUnwatch: () => invoke("conversation_unwatch"),
+  conversationsImportDesktop: () => invoke("conversations_import_desktop"),
+  onConversationEvent: (handler) =>
+    window.__TAURI__.event.listen("conversation-event", (event) => handler(event.payload)),
 };

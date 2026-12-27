@@ -180,6 +180,10 @@ function handleGlobalAction(action, node, deps) {
         navigate(`#/chat/${encodeURIComponent(run.id)}`);
       },
     });
+  } else if (action === "open-new-agent") {
+    import("./abc-bind-agents.js").then((m) => m.openNewAgent({ api, navigate, showError }));
+  } else if (action === "open-new-conversation") {
+    import("./abc-bind-conversation.js").then((m) => m.openNewConversation({ api, navigate, showError, state }));
   } else if (action === "save-feed-instructions") {
     import("./feed-editor-bind.js").then((m) => m.saveFeedInstructions({ api, main: main(), showError }));
   } else if (action === "open-new-routine") {

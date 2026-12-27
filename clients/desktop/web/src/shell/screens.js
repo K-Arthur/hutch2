@@ -31,6 +31,8 @@ async function loadApprovals(api, practice = false, scope = "full", focus = null
 }
 
 export async function loadScreen(route, state, api) {
+  const { ABC_ROUTES, loadAbcScreen } = await import("./abc-screens.js");
+  if (ABC_ROUTES.has(route.name)) return loadAbcScreen(route, api);
   switch (route.name) {
     case "chat": {
       const chat = await api.getChat(route.id);
