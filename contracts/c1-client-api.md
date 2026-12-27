@@ -785,6 +785,33 @@ closes that server only instead of every server.
 - `POST /v1/mcp/servers/{name}/enable|disable` and
   `DELETE /v1/mcp/servers/{name}?forget_credentials=` complete the set.
 
+## v1.13 amendment (December 27, 2026)
+
+C1 moves to `1.13.0` additively with managed skill installs. Existing skill
+routes keep their shape; the new routes match before the per-skill ones, so
+`catalog`, `install`, `managed` and `recovery` are not read as skill ids.
+
+- `POST /v1/skills/catalog {repo, reference?}` lists the folders holding a
+  `SKILL.md` in an `https` git repository at one commit, each marked
+  `unverified`. Nothing is installed or run.
+- `POST /v1/skills/install/stage {repo, reference?, folder}` fetches that
+  folder without a checkout, checks it without running anything and stages
+  it. `422 refused` lists every reason. The `201` review shows the commit,
+  digest, scripts with interpreter and class (every script is at least
+  `execute`), declared tools (offered only if the assistant already has them),
+  `requested_permissions` (granting nothing), `missing_connectors` (never
+  installed), `shadowed_by`, `flags` for text that tries to change the rules,
+  and for an update a file and line `diff`.
+- `POST /v1/skills/install/{stage}/commit {digest}` installs exactly the
+  reviewed files (`409 digest_mismatch` otherwise); a new install starts
+  switched off. A folder Hutch did not install answers `409 not_managed` and
+  is never written or deleted. `DELETE /v1/skills/install/{stage}` drops it.
+- `POST /v1/skills/{skill_id}/update`, `POST /v1/skills/{skill_id}/rollback`
+  and `DELETE /v1/skills/{skill_id}` act only on skills Hutch installed
+  (`GET /v1/skills/managed`). An interrupted change answers
+  `409 recovery_needed` until `GET /v1/skills/recovery` and
+  `POST /v1/skills/recovery/{op} {action: finish|undo}` settle it.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -800,7 +827,7 @@ closes that server only instead of every server.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.12.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.13.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -828,7 +855,7 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 agent routes and direct, routine and channel conversations; the v1.10 amendment
 adds group conversations, their participant routes, the hand-off route and
 agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
-adds MCP server management. Additive fields may land in `/v1`
+adds MCP server management; the v1.13 amendment adds managed skill installs. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

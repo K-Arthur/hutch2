@@ -130,7 +130,10 @@ pub fn load(app_data: &Path) -> Result<BTreeMap<String, Entry>, String> {
 
 pub fn save(app_data: &Path, entries: &BTreeMap<String, Entry>) -> Result<(), String> {
     let value = Json::object(vec![
-        ("schema_version", Json::string("1.0.0")),
+        (
+            "schema_version",
+            Json::string(crate::versions::SKILL_MANAGED_VERSION),
+        ),
         (
             "skills",
             Json::Array(entries.values().map(Entry::to_json).collect()),
