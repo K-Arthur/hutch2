@@ -98,6 +98,11 @@ fn validate_family_slot(
         | SlotFamily::PlatformTokens
         | SlotFamily::VideoGenKey
         | SlotFamily::McpCredential => validate_ext_family(family, provider, slot),
+        SlotFamily::PublisherKey if provider != "publisher" || slot.is_some() => Err(
+            "only the bot package publisher key slot (keychain:hutch/publisher) is allowed"
+                .to_string(),
+        ),
+        SlotFamily::PublisherKey => Ok(()),
     }
 }
 
@@ -176,7 +181,7 @@ fn is_hutch_service(service: &str) -> bool {
 fn is_reserved_provider(provider: &str) -> bool {
     matches!(
         provider,
-        "chatgpt" | "telegram" | "email" | "fcm" | "videogen"
+        "chatgpt" | "telegram" | "email" | "fcm" | "videogen" | "publisher"
     )
 }
 

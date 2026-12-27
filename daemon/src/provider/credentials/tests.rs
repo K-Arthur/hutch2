@@ -30,7 +30,32 @@ fn allowlist_is_the_named_inventory_only() {
             "mcp_credential.store",
             "mcp_credential.remove",
             "mcp_credential.present",
+            "publisher_key.resolve",
+            "publisher_key.store",
+            "publisher_key.present",
         ]
+    );
+}
+
+#[test]
+fn the_publisher_key_has_one_keychain_slot_and_no_env_form() {
+    let service = crate::setup::catalog::keychain_service();
+    let slot = format!("keychain:{service}/publisher");
+    assert!(SecretRequest::new("publisher_key.resolve", &slot, None).is_ok());
+    assert!(SecretRequest::new("publisher_key.store", &slot, Some("00")).is_ok());
+    for refused in [
+        "env:HUTCH_PUBLISHER".to_string(),
+        format!("keychain:{service}/publisher/x"),
+        format!("keychain:{service}/openrouter"),
+    ] {
+        assert!(
+            SecretRequest::new("publisher_key.resolve", &refused, None).is_err(),
+            "{refused}"
+        );
+    }
+    assert!(
+        SecretRequest::new("provider_key.resolve", &slot, None).is_err(),
+        "publisher is reserved"
     );
 }
 

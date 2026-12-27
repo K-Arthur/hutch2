@@ -91,6 +91,9 @@ fn allowlist_is_the_named_inventory_only() {
             "mcp_credential.store",
             "mcp_credential.remove",
             "mcp_credential.present",
+            "publisher_key.resolve",
+            "publisher_key.store",
+            "publisher_key.present",
         ]
     );
 }
