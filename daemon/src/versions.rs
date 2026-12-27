@@ -9,10 +9,11 @@
 //! legacy field transformation belongs in `provider/migrate.rs`.
 
 /// C3 transcript record schema version written for every new record.
-pub const C3_SCHEMA_VERSION: &str = "1.6.0";
+pub const C3_SCHEMA_VERSION: &str = "1.7.0";
 /// Earlier C3 schema versions still accepted on read.
-pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] =
-    &["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"];
+pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &[
+    "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0",
+];
 /// Session transcript export document schema identifier and version.
 pub const EXPORT_SCHEMA: &str = "hutch.transcript.export";
 pub const EXPORT_SCHEMA_VERSION: &str = "1.0.0";

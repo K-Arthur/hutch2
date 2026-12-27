@@ -1,4 +1,4 @@
-# C1: Client API contract (v1.9)
+# C1: Client API contract (v1.10)
 
 Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
@@ -589,8 +589,8 @@ six messages sent ahead of the next prompt) when it cannot reload.
   `limit` and an opaque `cursor`.
 - `POST /v1/conversations` creates a direct conversation (`kind: dm`) with
   `agent_id` (the main agent when omitted) and an optional `title`. Routine
-  and channel conversations are made by Hutch; `group` answers
-  `400 unsupported_kind` until group rounds ship.
+  and channel conversations are made by Hutch; `group` answered
+  `400 unsupported_kind` in 1.9 and is accepted from 1.10.
 - `GET` and `PATCH /v1/conversations/{id}`: `{title}` renames, `{archived}`
   archives or restores. Archiving cancels running turns, drops waiting ones and
   closes the conversation's engine sessions; posting into an archived
@@ -631,6 +631,41 @@ answers `409 run_active` because another agent is running; runs for different
 agents proceed together, and the engine keeps at most four sessions open by
 default (`409 session_pool_full` when all are answering).
 
+## v1.10 amendment (December 28, 2026)
+
+C1 moves to `1.10.0` additively with group conversations, stored as C3 1.7
+records.
+
+- `POST /v1/conversations {kind: "group", lead_agent_id, member_ids,
+  mention_rule?, title?}` creates a group of 2 to 8 agents, the lead included
+  (`400 invalid_roster` otherwise). `mention_rule` is `lead` (default) or
+  `mentions_only`.
+- A message in a group goes to the agents it mentions (`@id` or `@name`, not
+  inside a word or an address); with no mention it goes to the lead, or, under
+  `mentions_only`, to nobody and is shown to each agent on its next turn. The
+  `202` lists the turns it queued, possibly none.
+- An agent's reply that mentions other agents in the group queues a turn for
+  each, in its own engine session, for at most three rounds per person's
+  message; a reply that mentions nobody settles the round. Past the third
+  round Hutch posts a `hutch` message instead. Each group turn's prompt names
+  the group's agents and carries what was said since that agent last spoke.
+- Every group turn is checked by policy against the person's message that
+  started it. An agent's message never stands as intent and never approves an
+  action; approvals stay with the approval routes and the person.
+- `PATCH /v1/conversations/{id}` also takes `{lead_agent_id}` (an agent in
+  the group) or `{mention_rule}`; on a direct conversation they answer
+  `409 not_a_group`.
+- `POST /v1/conversations/{id}/participants {agent_id}` adds an agent (at most
+  8; `409 roster_full`); adding a member again changes nothing.
+  `DELETE /v1/conversations/{id}/participants/{agent_id}` removes one: its
+  waiting turns there are dropped and its running one cancelled. The lead
+  cannot leave (`409 lead_cannot_leave`).
+- A participant's `role` follows the current lead.
+
+Channel peers still post only into their own `channel` conversation; a
+Telegram or email group chat with several peers is not a group conversation
+yet.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -646,7 +681,7 @@ default (`409 session_pool_full` when all are answering).
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.9.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.10.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -670,7 +705,9 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 `GET /v1/runs/{run_id}/export`), the `TranscriptExportRequest`,
 `TranscriptExportSession` and `TranscriptExportResponse` schemas, the
 `hutch.transcript.export` 1.0.0 document, and the `private_run_not_exportable`,
-`export_too_large` and `scrub_unavailable` problems. Additive fields may land in `/v1`
+`export_too_large` and `scrub_unavailable` problems. The v1.9 amendment adds the
+agent routes and direct, routine and channel conversations; the v1.10 amendment
+adds group conversations and their participant routes. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

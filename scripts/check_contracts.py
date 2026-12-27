@@ -81,6 +81,7 @@ def check_records() -> None:
         "v1.4-records.jsonl",
         "v1.5-records.jsonl",
         "v1.6-records.jsonl",
+        "v1.7-records.jsonl",
     ):
         records = CONTRACTS / "conformance" / name
         count = 0

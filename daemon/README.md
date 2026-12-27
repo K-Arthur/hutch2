@@ -229,6 +229,16 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
 - Routes: `/v1/conversations`, `/{id}`, `/{id}/messages`, `/{id}/cancel`,
   `/{id}/events`, `/import` (C1 1.9.0, `src/channel/conversations.rs`,
   `src/channel/conversation_events.rs`).
+- Groups (C1 1.10.0, C3 1.7.0): 2 to 8 agents with a lead and a mention rule
+  (`src/conversations/group.rs`, `src/conversations/mentions.rs`). A message
+  goes to the agents it mentions, else the lead (or nobody under
+  `mentions_only`); an agent's mention hands the next agent a turn for at most
+  three rounds per person's message. Each agent keeps its own engine session;
+  its prompt carries what was said since it last spoke. Every group turn's run
+  starts with the origin `conversation:<id>:<message id>`, and policy reads that
+  person's message as the stated intent (`src/policy/evaluate.rs`), so another
+  agent's words never become intent. `/{id}/participants` adds and removes
+  agents; the lead cannot leave.
 
 ## Transcript store (S1.4)
 

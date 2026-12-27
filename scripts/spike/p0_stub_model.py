@@ -16,6 +16,9 @@ Scripts, keyed on the last user message:
                 "TOOL_RESULT <ok|error> ...".
   SLOW <n>      streams n words with 0.25 s between them.
   COUNT         replies "USER_TURNS <n>" with the number of user messages.
+  RELAY <id>    replies "PASSING TO @<id>", so an agent in a group mentions
+                another. A line may carry a "<speaker>: " prefix, as group
+                prompts quote messages that way.
   anything else replies "ACK <first eight words>".
 """
 
@@ -58,11 +61,17 @@ def _last_user(messages: list[dict]) -> str:
     return ""
 
 
+KEYWORDS = {"READ", "SLOW", "COUNT", "RELAY"}
+
+
 def _script_line(text: str) -> str:
     """The prompt arrives with persona and memory layers; use its last line."""
-    for line in reversed(text.splitlines()):
+    lines = text.splitlines()
+    if lines and lines[-1].partition(": ")[2].split(" ", 1)[0] in KEYWORDS:
+        return lines[-1].partition(": ")[2].strip()
+    for line in reversed(lines):
         word = line.strip().split(" ", 1)[0] if line.strip() else ""
-        if word in {"READ", "SLOW", "COUNT"}:
+        if word in KEYWORDS:
             return line.strip()
     return text.strip().splitlines()[-1].strip() if text.strip() else ""
 
@@ -85,6 +94,8 @@ def plan(messages: list[dict]) -> dict:
     if head == "SLOW":
         count = int(rest.strip() or "20")
         return {"words": [f"w{i}" for i in range(count)], "delay": SLOW_STEP}
+    if head == "RELAY":
+        return {"words": ["PASSING", "TO", "@" + rest.strip()], "delay": 0.0}
     if head == "COUNT":
         users = sum(1 for m in messages if m.get("role") == "user")
         return {"words": ["USER_TURNS", str(users)], "delay": 0.0}

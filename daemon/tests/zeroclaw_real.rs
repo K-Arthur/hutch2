@@ -113,3 +113,48 @@ fn a_conversation_follow_up_reaches_the_model_with_its_history_after_a_restart()
     assert_eq!(transcript.matches("\"session.reopened\"").count(), 1);
     assert_eq!(transcript.matches("\"type\":\"run.ended\"").count(), 3);
 }
+
+#[test]
+#[ignore = "needs HUTCH_ZEROCLAW_BIN: run with --ignored"]
+fn a_group_lead_hands_off_by_mention_to_another_agents_own_session() {
+    use hutch_daemon::json::Json;
+    let h = RealHarness::new("zc-real-group");
+    h.create_agent("alpha");
+    h.create_agent("beta");
+    let (status, created) = h.call(
+        "POST",
+        "/v1/conversations",
+        Some("create-group-real-1"),
+        r#"{"kind":"group","lead_agent_id":"alpha","member_ids":["beta"],"title":"Pair"}"#,
+    );
+    assert_eq!(status, 201, "{created}");
+    let id = created
+        .get("id")
+        .and_then(Json::as_str)
+        .expect("id")
+        .to_string();
+    h.post_message(&id, "post-group-real-1", "RELAY beta");
+    let replies = h.agent_replies(&id, 2);
+    assert_eq!(replies[0], "PASSING TO @beta", "the lead answered first");
+    assert!(
+        replies[1].starts_with("ACK Agent alpha: PASSING TO @beta"),
+        "beta answered the lead's message in its own turn: {replies:?}"
+    );
+    let transcript =
+        std::fs::read_to_string(h.app_data.join("transcript/events.jsonl")).expect("transcript");
+    assert_eq!(
+        transcript.matches("\"type\":\"session.opened\"").count(),
+        2,
+        "each agent opened its own engine session"
+    );
+    for agent in ["alpha", "beta"] {
+        assert!(
+            transcript.contains(&format!("\"bot_id\":\"{agent}\"")),
+            "a run for {agent}"
+        );
+    }
+    assert!(
+        transcript.contains(&format!("\"ref\":\"conversation:{id}:")),
+        "group runs carry the person's message as their origin"
+    );
+}

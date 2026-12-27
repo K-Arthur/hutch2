@@ -9,12 +9,18 @@
 
 mod dispatch;
 pub mod events;
+mod group;
 mod import;
+mod mentions;
 mod now;
 mod ops;
 mod queue;
+mod records;
+mod reply;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_group;
 mod view;
 
 use std::path::PathBuf;
@@ -25,7 +31,9 @@ use crate::json::Json;
 use crate::store::Store;
 use crate::supervisor::SessionOpening;
 
+pub use group::{MAX_GROUP_AGENTS, MAX_ROUNDS};
 pub use import::{ImportChat, ImportReport, MAX_IMPORT_CHATS};
+pub use mentions::stated_intent;
 pub use now::PostOutcome;
 pub(crate) use ops::store_error;
 pub use ops::{CreateRequest, PostRequest, Posted};

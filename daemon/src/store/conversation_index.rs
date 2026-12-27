@@ -58,7 +58,8 @@ impl ConversationMeta {
             .iter()
             .filter(|item| item.kind == "agent")
             .collect();
-        agents.sort_by_key(|item| (item.role != "lead", item.joined_seq));
+        let lead = self.lead_agent_id.as_deref();
+        agents.sort_by_key(|item| (Some(item.id.as_str()) != lead, item.joined_seq));
         agents.into_iter().map(|item| item.id.clone()).collect()
     }
 

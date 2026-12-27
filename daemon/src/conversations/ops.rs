@@ -5,10 +5,12 @@
 use std::sync::atomic::Ordering;
 
 use crate::json::Json;
-use crate::store::{ConversationMeta, EventType, StoreError};
+use crate::store::{ConversationMeta, EventType};
 
 use super::queue::{MAX_QUEUED, QueuedTurn};
-use super::{ConversationError, Conversations, MAX_MESSAGE_BYTES, SOURCE, TurnExtras, lock};
+use super::records::check_post;
+pub(crate) use super::records::{message_entries, store_error, text_content};
+use super::{ConversationError, Conversations, SOURCE, TurnExtras, lock};
 
 #[derive(Clone, Debug)]
 pub struct CreateRequest {
@@ -19,6 +21,18 @@ pub struct CreateRequest {
     /// conversations Hutch finds again by key.
     pub key: Option<String>,
     pub peer: Option<String>,
+    /// A group's agents besides the lead.
+    pub members: Vec<String>,
+    pub mention_rule: Option<String>,
+}
+
+/// What a queued turn sends and records, beyond its agent and message.
+pub(crate) struct TurnSpec {
+    pub prompt: String,
+    pub deadline: Option<String>,
+    pub extras: TurnExtras,
+    pub round: u32,
+    pub root_message_id: String,
 }
 
 #[derive(Clone, Debug)]
@@ -39,7 +53,7 @@ pub struct Posted {
     pub turns: Vec<(String, String)>,
 }
 
-const KINDS: &[&str] = &["dm", "routine", "channel"];
+const KINDS: &[&str] = &["dm", "group", "routine", "channel"];
 
 impl Conversations {
     pub(crate) fn mint(&self, prefix: &str) -> String {
@@ -70,12 +84,31 @@ impl Conversations {
                 format!("kind must be one of {}", KINDS.join(", ")),
             ));
         }
+        if let Some(rule) = request.mention_rule.as_deref() {
+            super::mentions::check_rule(rule)?;
+        }
+        if request.kind == "group" {
+            return self.create_group(&request);
+        }
         self.require_agent(&request.agent_id)?;
         if let Some(key) = request.key.as_deref()
             && let Some(existing) = self.store.conversation_by_key(key).map_err(store_error)?
         {
             return Ok(existing);
         }
+        let id = self.created(&request, "lead")?;
+        if let Some(peer) = request.peer.as_deref() {
+            self.join(&id, "peer", peer, "peer")?;
+        }
+        self.get(&id)
+    }
+
+    /// Records `conversation.created` and the lead joining; returns the id.
+    pub(crate) fn created(
+        &self,
+        request: &CreateRequest,
+        mention_rule: &str,
+    ) -> Result<String, ConversationError> {
         let id = self.mint("conv");
         let title = request
             .title
@@ -92,16 +125,13 @@ impl Conversations {
                 ("kind", Json::string(&request.kind)),
                 ("title", Json::string(title.trim())),
                 ("lead_agent_id", Json::string(&request.agent_id)),
-                ("mention_rule", Json::string("lead")),
+                ("mention_rule", Json::string(mention_rule)),
                 ("parent_id", Json::Null),
                 ("origin", origin),
             ],
         )?;
         self.join(&id, "agent", &request.agent_id, "lead")?;
-        if let Some(peer) = request.peer.as_deref() {
-            self.join(&id, "peer", peer, "peer")?;
-        }
-        self.get(&id)
+        Ok(id)
     }
 
     pub(crate) fn join(
@@ -195,7 +225,17 @@ impl Conversations {
     ) -> Result<Posted, ConversationError> {
         let meta = self.get(id)?;
         check_post(&meta, &request)?;
-        let targets = meta.agents();
+        let group = meta.kind == "group";
+        let mentioned = if group {
+            super::mentions::mentions(&request.text, &self.members(&meta))
+        } else {
+            Vec::new()
+        };
+        let targets = if group {
+            super::mentions::targets(&meta, &mentioned)
+        } else {
+            meta.agents()
+        };
         {
             let queue = lock(&self.queue);
             if let Some(agent) = targets
@@ -213,24 +253,38 @@ impl Conversations {
         self.append(
             EventType::MessagePosted,
             id,
-            message_entries(&message_id, &request),
+            message_entries(&message_id, &request, &mentioned),
         )?;
         let mut turns = Vec::new();
         for agent in &targets {
-            let turn = self.queue_turn(&meta, agent, &message_id, &request)?;
+            let spec = TurnSpec {
+                prompt: request
+                    .prompt
+                    .clone()
+                    .unwrap_or_else(|| request.text.clone()),
+                deadline: request.deadline.clone(),
+                extras: request.extras.clone(),
+                round: 1,
+                root_message_id: message_id.clone(),
+            };
+            let turn = self.queue_turn(&meta, agent, &message_id, spec)?;
             turns.push((turn, agent.clone()));
         }
         Ok(Posted { message_id, turns })
     }
 
-    fn queue_turn(
+    pub(crate) fn queue_turn(
         &self,
         meta: &ConversationMeta,
         agent: &str,
         message_id: &str,
-        request: &PostRequest,
+        spec: TurnSpec,
     ) -> Result<String, ConversationError> {
         let turn_id = self.mint("turn");
+        let mut extras = spec.extras;
+        if meta.kind == "group" {
+            extras.origin_ref = Some(super::mentions::origin_ref(&meta.id, &spec.root_message_id));
+        }
         self.append(
             EventType::TurnQueued,
             &meta.id,
@@ -238,7 +292,9 @@ impl Conversations {
                 ("turn_id", Json::string(&turn_id)),
                 ("agent_id", Json::string(agent)),
                 ("message_id", Json::string(message_id)),
-                ("deadline", Json::from(request.deadline.clone())),
+                ("deadline", Json::from(spec.deadline.clone())),
+                ("round", Json::from(u64::from(spec.round))),
+                ("root_message_id", Json::string(&spec.root_message_id)),
             ],
         )?;
         lock(&self.queue).push(QueuedTurn {
@@ -246,12 +302,11 @@ impl Conversations {
             conversation_id: meta.id.clone(),
             agent_id: agent.to_string(),
             message_id: message_id.to_string(),
-            prompt: request
-                .prompt
-                .clone()
-                .unwrap_or_else(|| request.text.clone()),
-            deadline: request.deadline.clone(),
-            extras: request.extras.clone(),
+            prompt: spec.prompt,
+            deadline: spec.deadline,
+            extras,
+            round: spec.round,
+            root_message_id: spec.root_message_id,
         });
         Ok(turn_id)
     }
@@ -302,7 +357,7 @@ impl Conversations {
             .map(|_| ())
     }
 
-    fn require_agent(&self, agent_id: &str) -> Result<(), ConversationError> {
+    pub(crate) fn require_agent(&self, agent_id: &str) -> Result<(), ConversationError> {
         let archived = crate::bots::lifecycle::is_archived(&self.app_data, agent_id)
             .map_err(|message| ConversationError::new(500, "agent_state_unreadable", message))?;
         if archived {
@@ -323,71 +378,4 @@ impl Conversations {
         }
         Ok(())
     }
-}
-
-fn check_post(meta: &ConversationMeta, request: &PostRequest) -> Result<(), ConversationError> {
-    if meta.archived {
-        return Err(ConversationError::new(
-            409,
-            "conversation_archived",
-            "restore the conversation to post in it",
-        ));
-    }
-    if request.text.trim().is_empty() {
-        return Err(ConversationError::new(
-            400,
-            "empty_message",
-            "a message needs text",
-        ));
-    }
-    if request.text.len() > MAX_MESSAGE_BYTES {
-        return Err(ConversationError::new(
-            413,
-            "message_too_large",
-            format!("a message is at most {MAX_MESSAGE_BYTES} bytes"),
-        ));
-    }
-    if request.author_kind == "peer" {
-        let peer = request.author_id.as_deref().unwrap_or("");
-        let member = meta
-            .participants
-            .iter()
-            .any(|item| item.kind == "peer" && item.id == peer);
-        if !member {
-            return Err(ConversationError::new(
-                403,
-                "peer_not_member",
-                "a peer can post only in its own conversation",
-            ));
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn message_entries<'a>(message_id: &str, request: &PostRequest) -> Vec<(&'a str, Json)> {
-    vec![
-        ("message_id", Json::string(message_id)),
-        (
-            "author",
-            Json::object(vec![
-                ("kind", Json::string(request.author_kind)),
-                ("id", Json::from(request.author_id.clone())),
-            ]),
-        ),
-        ("content", text_content(&request.text)),
-        ("mentions", Json::Array(Vec::new())),
-        ("in_reply_to", Json::from(request.in_reply_to.clone())),
-        ("run_id", Json::Null),
-    ]
-}
-
-pub(crate) fn text_content(text: &str) -> Json {
-    Json::Array(vec![Json::object(vec![
-        ("type", Json::string("text")),
-        ("text", Json::string(text)),
-    ])])
-}
-
-pub(crate) fn store_error(error: StoreError) -> ConversationError {
-    ConversationError::new(500, "transcript_unavailable", error.to_string())
 }

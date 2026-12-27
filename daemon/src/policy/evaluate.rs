@@ -114,12 +114,7 @@ impl PolicyGate {
         } else {
             self.bot_scope(&run.bot_id, &files)?
         };
-        let stated_intent = intent::stated_intent(
-            &self.app_data,
-            &run.bot_id,
-            &run.prompt,
-            origin_ref.as_deref(),
-        );
+        let stated_intent = self.run_intent(&run.bot_id, &run.prompt, origin_ref.as_deref());
         let channel = intent::channel_origin(&records, run_id);
         Ok(RunContext {
             session_id: run.session_id,
@@ -138,6 +133,16 @@ impl PolicyGate {
             channel,
             files,
         })
+    }
+
+    /// A group turn's prompt holds other agents' words; its intent is the
+    /// person's message that started the turn, and nothing an agent wrote.
+    fn run_intent(&self, bot_id: &str, prompt: &str, origin_ref: Option<&str>) -> String {
+        match origin_ref.and_then(|origin| crate::conversations::stated_intent(&self.store, origin))
+        {
+            Some(intent) => intent,
+            None => intent::stated_intent(&self.app_data, bot_id, prompt, origin_ref),
+        }
     }
 
     fn evaluate_action_with(

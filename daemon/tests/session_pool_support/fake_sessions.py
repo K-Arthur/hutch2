@@ -6,10 +6,13 @@ restart and can be reopened with session/load, which replays each saved turn
 as a user and an agent update before its response, as ZeroClaw does. At most
 ten sessions may be open; session/close frees one. Every request is logged to
 calls.jsonl. A prompt of HOLD waits for session/cancel; any other prompt is
-answered "ACK <n>" where n counts the session's turns, history included.
+answered "ACK <n>" where n counts the session's turns, history included,
+followed by " @<id>" for each "RELAY:<id>" in the prompt, so a test can make
+an agent in a group mention another.
 """
 import json
 import os
+import re
 import sys
 import threading
 
@@ -57,6 +60,8 @@ def answer(rid, sid, text):
     store = load_store()
     turns = store.setdefault(sid, {"agent": "", "turns": []})["turns"]
     reply = "ACK %d" % (len(turns) + 1)
+    for target in re.findall(r"RELAY:([A-Za-z0-9_-]+)", text):
+        reply += " @" + target
     turns.append([text, reply])
     save_store(store)
     update(sid, {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": reply}})
