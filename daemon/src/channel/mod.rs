@@ -5,6 +5,7 @@ mod agent_bridge;
 mod agents;
 mod attach;
 mod automation;
+mod bot_packages;
 mod bots;
 mod caps;
 mod coding;

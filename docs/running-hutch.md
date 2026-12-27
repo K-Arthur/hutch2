@@ -94,7 +94,13 @@ The data folder is `HUTCH_APP_DATA` if set; otherwise:
 
 Inside it: `installed.json` and `bin/` (the installed engine), `state/`
 (`channel-token`, `supervisor.json`), `logs/zeroclaw.log`, and
-`secrets/credentials.json` when you use the file credential store. Some screens
+`secrets/credentials.json` when you use the file credential store. Agents made
+by cloning or by installing a bot package get their own folder under
+`agent-workspaces/`, and installed packages are listed in `bot-packages/`. A
+bot package file you export is signed with a publisher key kept in your OS
+keychain (or the file credential store); back the keychain up if you want to
+publish updates to a package later, since an update must carry the same key.
+Some screens
 in the apps (for example Files) read this folder directly, so always point the
 apps at the same folder as the daemon they use.
 

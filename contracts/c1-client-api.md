@@ -631,7 +631,7 @@ answers `409 run_active` because another agent is running; runs for different
 agents proceed together, and the engine keeps at most four sessions open by
 default (`409 session_pool_full` when all are answering).
 
-## v1.10 amendment (December 28, 2026)
+## v1.10 amendment (December 27, 2026)
 
 C1 moves to `1.10.0` additively with group conversations, hand-off and
 delegation, stored as C3 1.7 records.
@@ -698,6 +698,55 @@ Channel peers still post only into their own `channel` conversation; a
 Telegram or email group chat with several peers is not a group conversation
 yet.
 
+## v1.11 amendment (December 27, 2026)
+
+C1 moves to `1.11.0` additively with bot packages, stored as C3 1.8 records.
+A bot package is a signed `hutch.bot-package` file holding up to 8 agent
+templates, an entry conversation preset (`dm` or `group`, lead, members,
+mention rule, opening message), the permission profile those templates imply
+and skill references. Sharing means passing the file on; there is no hosted
+catalog.
+
+- `POST /v1/bot-packages/export {id, name, version, agent_ids, entry,
+  skills?}` signs the named agents and preset with the user's Ed25519
+  publisher key, made in the OS keychain on first use, and answers the file
+  and its `digest`. Only the spec travels: name, face, job, persona, tools,
+  schedule, and delegates within the export. Memory, memory grants,
+  workspace paths, triggers, model choice, credentials, transcripts and rules
+  never do. An agent whose text holds a saved secret answers
+  `422 package_contains_secret`.
+- `POST /v1/bot-packages/review {package}` verifies the signature and the
+  file and answers what installing it would do, with nothing created: the
+  `action` (`install`, `update`, `already_installed`, `older_version`,
+  `publisher_changed`), the publisher key, its fingerprint and whether it is
+  the user's own, each agent with the id it would get, the entry preset, the
+  permission profile, `permission_words` (the same in plain sentences),
+  `missing_skills` and `conflicts`. A file whose signature fails answers
+  `422 invalid_signature`; one with an unknown key, a repeated key, a
+  permission profile its agents do not imply, a delegate wider than its
+  parent or an entry naming an agent it does not hold answers
+  `422 invalid_package`; one over 256 KiB answers `413 package_too_large`.
+- `POST /v1/bot-packages {package, digest}` installs the file the review
+  showed. A digest that no longer matches answers `409 digest_mismatch`.
+  Each template becomes agent `<package id>-<template id>` with a new empty
+  workspace under app data, empty memory, no triggers, the default model and
+  origin `package`; a scheduled agent is added paused. The entry conversation
+  is created and the opening message posted as a `hutch` message, never as a
+  person's turn. Installing never changes policy: every agent's actions go
+  through the person's own rules and approvals. The first install trusts the
+  publisher key for that package id; another key answers
+  `409 publisher_changed`.
+- A newer version from the same key answers `202 update_offered` and changes
+  no agent. `POST /v1/bot-packages/{id}/update` accepts it: existing agents
+  take the new spec and keep their workspace, memory, triggers and model, new
+  templates become agents, and agents whose template is gone are archived and
+  stopped. `GET /v1/bot-packages` lists installed packages with
+  `update_available`.
+- `DELETE /v1/bot-packages/{id}` archives and stops the package's agents and
+  archives its entry conversation.
+- Mutating routes take `Idempotency-Key`; a replayed key answers the first
+  response. `/v1/bot-packages/review` changes nothing and takes none.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -713,7 +762,7 @@ yet.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.10.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.11.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

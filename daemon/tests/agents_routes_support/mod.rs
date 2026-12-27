@@ -88,11 +88,26 @@ pub struct Harness {
 
 impl Harness {
     pub fn new(name: &str) -> Self {
+        Self::build(name, false)
+    }
+
+    /// A harness whose secrets go to a permissioned file under its own app
+    /// data, never the OS keychain, for tests that store a secret.
+    pub fn with_file_secrets(name: &str) -> Self {
+        Self::build(name, true)
+    }
+
+    fn build(name: &str, file_secrets: bool) -> Self {
         let dir = TestDir::new(name);
         support::write_policy(&dir.app_data(), &dir.path().join("workspace"), 60);
         let fake = write_fake(dir.path(), "acp", AGENT_ACP);
         let pin = pin_for(&fake, "0.9.0", name);
-        let settings = config(dir.app_data(), Some(fake), pin, Duration::from_secs(2));
+        let mut settings = config(dir.app_data(), Some(fake), pin, Duration::from_secs(2));
+        if file_secrets {
+            settings.credential_store = Some(std::sync::Arc::new(
+                hutch_daemon::provider::SystemCredentials::file_store(&dir.app_data()),
+            ));
+        }
         let mut supervisor = Supervisor::new(settings).expect("supervisor");
         supervisor.start().expect("start");
         let channel = Channel::start(
