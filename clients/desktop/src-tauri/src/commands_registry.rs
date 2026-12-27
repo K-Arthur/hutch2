@@ -5,6 +5,12 @@ macro_rules! hutch_invoke_handler {
     () => {
         tauri::generate_handler![
             commands::daemon_status,
+            commands_abc::abc_request,
+            commands_abc::bot_package_open,
+            commands_abc::bot_package_save,
+            commands_abc::conversation_watch,
+            commands_abc::conversation_unwatch,
+            commands_abc::conversations_import_desktop,
             commands_account::account_view,
             commands_account::account_refresh,
             commands::get_app_info,
