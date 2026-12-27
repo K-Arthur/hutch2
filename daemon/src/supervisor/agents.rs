@@ -14,6 +14,8 @@ use std::sync::Arc;
 use super::runtime::{Shared, lock, persist_locked, spawn_child_locked};
 use super::{PromptTurn, SupervisorError};
 
+const BUSY_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
 #[derive(Clone, Debug)]
 pub(crate) struct AgentSession {
     pub alias: String,
@@ -37,7 +39,7 @@ pub(crate) fn prepare_locked(
             message: format!("agent {bot_id} is archived; restore it to start a run"),
         });
     }
-    if let Some(run_id) = shared.attribution.busy(bot_id) {
+    if let Some(run_id) = wait_not_busy(shared, bot_id) {
         return Err(SupervisorError::Agent {
             code: "agent_busy",
             message: format!("agent {bot_id} is still answering in run {run_id}"),
@@ -61,6 +63,26 @@ pub(crate) fn prepare_locked(
         alias: bot_id.to_string(),
         cwd,
     })
+}
+
+/// A run's transcript can record its end a moment before the supervisor
+/// finishes the run and releases its attribution, so a client that starts the
+/// next turn as soon as it sees the end waits briefly instead of being told
+/// the agent is busy. Returns the run still holding the agent, if any.
+fn wait_not_busy(shared: &Arc<Shared>, bot_id: &str) -> Option<String> {
+    let deadline = std::time::Instant::now() + BUSY_GRACE;
+    let mut state = lock(&shared.inner);
+    loop {
+        let run_id = shared.attribution.busy(bot_id)?;
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() {
+            return Some(run_id);
+        }
+        state = match shared.changed.wait_timeout(state, remaining) {
+            Ok((guard, _)) => guard,
+            Err(poisoned) => poisoned.into_inner().0,
+        };
+    }
 }
 
 /// The agent's workspace, which must exist. The seed main agent, before setup
