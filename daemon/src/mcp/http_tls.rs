@@ -67,14 +67,17 @@ fn spawn(config: &str, extra: &[&str]) -> Result<Child, String> {
     Ok(child)
 }
 
-pub(super) fn post(
+pub(super) fn request(
     pin: &Admitted,
+    method: &str,
     headers: &[(String, String)],
-    body: &str,
+    body: Option<&str>,
     timeout: Duration,
 ) -> Result<Response, String> {
-    let mut text = config(pin, "POST", headers, timeout);
-    text.push_str(&format!("data-binary = \"{}\"\n", escape(body)));
+    let mut text = config(pin, method, headers, timeout);
+    if let Some(body) = body {
+        text.push_str(&format!("data-binary = \"{}\"\n", escape(body)));
+    }
     let child = spawn(&text, &[])?;
     let output = child
         .wait_with_output()

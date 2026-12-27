@@ -84,6 +84,8 @@ pub struct McpServerConfig {
     pub env_refs: BTreeMap<String, String>,
     pub header_refs: BTreeMap<String, String>,
     pub oauth_ref: Option<String>,
+    /// Client id for a sign-in server that offers no dynamic registration.
+    pub oauth_client_id: Option<String>,
     pub permission_tier: Option<PermissionTier>,
     pub tool_tiers: BTreeMap<String, PermissionTier>,
     pub allow_remote: bool,
@@ -207,6 +209,7 @@ impl McpServerConfig {
                         .collect(),
                 ),
             ),
+            ("oauth_client_id", Json::from(self.oauth_client_id.clone())),
             ("allow_remote", Json::from(self.allow_remote)),
             (
                 "allow_private_network",

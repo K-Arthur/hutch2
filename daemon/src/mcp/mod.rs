@@ -17,6 +17,7 @@ pub mod lifecycle;
 pub mod local;
 pub mod logs;
 pub mod net_guard;
+pub mod oauth;
 pub mod presets;
 mod process;
 pub mod protocol;

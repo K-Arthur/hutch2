@@ -1,4 +1,4 @@
-//! HTTP POST for MCP endpoints: a raw socket for loopback `http://`, curl
+//! HTTP requests for MCP endpoints and their OAuth servers: a raw socket for loopback `http://`, curl
 //! through `http_tls` for `https://`. Both use the address `net_guard` pinned.
 
 use std::io::{Read, Write};
@@ -18,19 +18,36 @@ pub(super) fn http_post(
     body: &[u8],
     timeout: Duration,
 ) -> RawResponse {
+    http_request(pin, "POST", headers, Some(body), timeout)
+}
+
+/// One request to an admitted target; `body` is sent with a length when given.
+pub(super) fn http_request(
+    pin: &Admitted,
+    method: &str,
+    headers: &[(String, String)],
+    body: Option<&[u8]>,
+    timeout: Duration,
+) -> RawResponse {
     if pin.target.origin.scheme == "https" {
-        let body = std::str::from_utf8(body).map_err(|_| "MCP body is not UTF-8".to_string())?;
-        return http_tls::post(pin, headers, body, timeout);
+        let body = match body {
+            Some(bytes) => {
+                Some(std::str::from_utf8(bytes).map_err(|_| "MCP body is not UTF-8".to_string())?)
+            }
+            None => None,
+        };
+        return http_tls::request(pin, method, headers, body, timeout);
     }
-    raw_post(pin, headers, body, timeout)
+    raw_request(pin, method, headers, body, timeout)
 }
 
 /// Plain HTTP, admitted only for loopback. Connects to the pinned address, so
 /// the host name is not looked up a second time.
-fn raw_post(
+fn raw_request(
     pin: &Admitted,
+    method: &str,
     headers: &[(String, String)],
-    body: &[u8],
+    body: Option<&[u8]>,
     timeout: Duration,
 ) -> RawResponse {
     let authority = pin.target.origin.authority();
@@ -39,11 +56,16 @@ fn raw_post(
         .map_err(|error| format!("cannot connect to {authority}: {error}"))?;
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
-    let mut request = format!("POST {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n");
+    let mut request =
+        format!("{method} {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n");
     for (name, value) in headers {
         request.push_str(&format!("{name}: {value}\r\n"));
     }
-    request.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
+    let body = body.unwrap_or_default();
+    if method != "GET" || !body.is_empty() {
+        request.push_str(&format!("Content-Length: {}\r\n", body.len()));
+    }
+    request.push_str("\r\n");
     stream
         .write_all(request.as_bytes())
         .and_then(|_| stream.write_all(body))

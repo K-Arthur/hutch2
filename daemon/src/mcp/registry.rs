@@ -144,6 +144,15 @@ impl McpRegistry {
         std::thread::spawn(move || reaper_loop(inner, slot));
     }
     fn redactor_for(&self, config: &McpServerConfig) -> Result<Redactor, String> {
+        // Refresh a due sign-in first, so the redactor knows the new token.
+        if let Some(reference) = &config.oauth_ref {
+            super::oauth::tokens::fresh_access_token(
+                self.credentials.as_ref(),
+                &self.app_data,
+                &config.name,
+                reference,
+            )?;
+        }
         let mut secrets = Vec::new();
         for reference in config.credential_refs() {
             let value = self.credentials.mcp_credential_resolve(&reference)?;
@@ -177,10 +186,19 @@ impl McpRegistry {
             headers.insert(name.clone(), value);
         }
         if let Some(reference) = &config.oauth_ref {
-            let token = self
-                .credentials
-                .mcp_credential_resolve(reference)
-                .map_err(|error| format!("MCP server {} oauth: {error}", config.name))?;
+            let managed = super::oauth::tokens::fresh_access_token(
+                self.credentials.as_ref(),
+                &self.app_data,
+                &config.name,
+                reference,
+            )?;
+            let token = match managed {
+                Some(token) => token,
+                None => self
+                    .credentials
+                    .mcp_credential_resolve(reference)
+                    .map_err(|error| format!("MCP server {} oauth: {error}", config.name))?,
+            };
             headers
                 .entry("Authorization".to_string())
                 .or_insert_with(|| format!("Bearer {token}"));

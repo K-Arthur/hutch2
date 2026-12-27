@@ -1,5 +1,6 @@
 //! `/v1/mcp/servers/*` management routes: preview, consent-checked install,
-//! the real check, tool review, switching off, removal and per-server cancel.
+//! the real check, tool review, switching off, removal, per-server cancel and
+//! OAuth sign-in (start, progress, cancel, sign out).
 //! None of them reports a server as connected; only `verify` can make it
 //! `ready`.
 
@@ -7,6 +8,7 @@ use std::net::TcpStream;
 use std::sync::Arc;
 
 use crate::json::Json;
+use crate::mcp;
 use crate::mcp::install::{self, Refused};
 
 use super::http::Request;
@@ -50,22 +52,49 @@ pub(super) fn route(
             .map(|()| (200, Json::object(vec![("cancelled", Json::from(true))])))
             .map_err(other),
         ("DELETE", ["servers", name]) => remove(state, request, name),
+        _ => return oauth_route(state, request, stream, parts),
+    };
+    Some(answer(stream, outcome))
+}
+
+fn oauth_route(
+    state: &Arc<ChannelState>,
+    request: &Request,
+    stream: &mut TcpStream,
+    parts: &[&str],
+) -> Option<Result<(), String>> {
+    let mcp = &state.mcp;
+    let outcome: Result<(u16, Json), Refused> = match (request.method.as_str(), &parts[2..]) {
+        ("POST", ["servers", name, "oauth", "start"]) => mcp::oauth::start(mcp, name)
+            .map(|v| (200, v))
+            .map_err(sign_in),
+        ("GET", ["oauth", flow]) => mcp::oauth::status(flow)
+            .map(|v| (200, v))
+            .ok_or_else(|| refused(404, "unknown_flow", format!("no sign-in {flow}"))),
+        ("POST", ["oauth", flow, "cancel"]) => match mcp::oauth::cancel(flow) {
+            true => Ok((200, Json::object(vec![("cancelled", Json::from(true))]))),
+            false => Err(refused(404, "unknown_flow", format!("no sign-in {flow}"))),
+        },
+        ("POST", ["servers", name, "disconnect"]) => mcp::oauth::disconnect(mcp, name)
+            .map(|v| (200, v))
+            .map_err(other),
         _ => return None,
     };
-    Some(match outcome {
-        Ok((status, view)) => {
-            routes::respond(stream, status, &view);
-            Ok(())
-        }
+    Some(answer(stream, outcome))
+}
+
+fn answer(stream: &mut TcpStream, outcome: Result<(u16, Json), Refused>) -> Result<(), String> {
+    match outcome {
+        Ok((status, view)) => routes::respond(stream, status, &view),
         Err(refused) => {
             let mut problem = Problem::new(refused.code, refused.message);
             if let Some(preview) = refused.preview {
                 problem = problem.with_details(Json::object(vec![("preview", preview)]));
             }
             routes::respond_problem(stream, refused.status, problem);
-            Ok(())
         }
-    })
+    }
+    Ok(())
 }
 
 fn body(request: &Request) -> Result<Json, Refused> {
@@ -91,6 +120,16 @@ fn other(message: String) -> Refused {
         refused(404, "unknown_mcp_server", message)
     } else {
         refused(400, "mcp_request_failed", message)
+    }
+}
+
+fn sign_in(message: String) -> Refused {
+    if message.starts_with("unknown MCP server") {
+        refused(404, "unknown_mcp_server", message)
+    } else if message.contains("no oauth_ref") || message.contains("needs a client id") {
+        refused(400, "sign_in_not_configured", message)
+    } else {
+        refused(502, "sign_in_discovery_failed", message)
     }
 }
 

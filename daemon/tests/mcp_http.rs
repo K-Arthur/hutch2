@@ -197,3 +197,36 @@ fn sse_endpoint_on_another_origin_is_refused_and_gets_no_credentials() {
     );
     registry.shutdown();
 }
+#[test]
+fn sign_in_fails_closed_when_the_server_publishes_no_oauth_metadata() {
+    let server = MockHttp::start();
+    let dir = TestDir::new("mcp-http-oauth-none");
+    let app_data = dir.app_data();
+    let workspace = dir.path().join("workspace");
+    std::fs::create_dir_all(&workspace).expect("workspace");
+    let config = format!(
+        r#"{{"schema_version":"1.0.0","name":"nometa","transport":"streamable_http",
+            "url":"{}","oauth_ref":"keychain:hutch/mcp/nometa.token"}}"#,
+        server.url("/mcp")
+    );
+    let registry = Arc::new(registry_for(
+        &app_data,
+        &workspace,
+        config,
+        "keychain:hutch/mcp/unused.token",
+        "unused",
+        "nometa",
+    ));
+    let error = hutch_daemon::mcp::oauth::start(&registry, "nometa").expect_err("no metadata");
+    assert!(error.contains("does not publish OAuth metadata"), "{error}");
+    assert!(
+        server
+            .requests()
+            .iter()
+            .any(|r| r.path == "/.well-known/oauth-protected-resource/mcp"),
+        "the path-aware well-known location is tried first"
+    );
+    let status = registry.status().expect("status").to_string();
+    assert!(status.contains("\"state\":\"needs_sign_in\""), "{status}");
+    registry.shutdown();
+}
