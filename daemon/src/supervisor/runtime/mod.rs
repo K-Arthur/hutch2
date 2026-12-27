@@ -53,6 +53,9 @@ pub(crate) struct Shared {
     /// Agent ids the running child's config renders and holds tokens for.
     pub rendered_agents: Mutex<Vec<String>>,
     pub sessions: Mutex<super::sessions::SessionPool>,
+    /// Prompt state per run, so a cancel that arrives before the prompt is
+    /// sent stops the run instead of reaching an idle session.
+    pub prompts: Mutex<super::turn::PromptGate>,
 }
 
 impl Shared {
@@ -93,6 +96,7 @@ impl Shared {
             bridge: Arc::new(crate::agent_bridge::Registry::new()),
             rendered_agents: Mutex::new(Vec::new()),
             sessions: Mutex::new(Default::default()),
+            prompts: Mutex::new(Default::default()),
         }
     }
 
@@ -261,6 +265,19 @@ pub(crate) fn request(
     params: Json,
     timeout: std::time::Duration,
 ) -> Result<Json, AcpError> {
+    let pending = submit(shared, method, params)?;
+    await_reply(shared, pending, timeout)
+}
+
+pub(crate) type PendingReply = (u64, std::sync::mpsc::Receiver<Result<Json, AcpError>>);
+
+/// Queues a request for the child and returns its pending reply. The line is
+/// written in submission order, so a later notification follows it.
+pub(crate) fn submit(
+    shared: &Arc<Shared>,
+    method: &str,
+    params: Json,
+) -> Result<PendingReply, AcpError> {
     let id = shared
         .next_id
         .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -278,6 +295,14 @@ pub(crate) fn request(
         lock(&shared.pending).remove(&id);
         return Err(AcpError::Disconnected);
     }
+    Ok((id, receiver))
+}
+
+pub(crate) fn await_reply(
+    shared: &Arc<Shared>,
+    (id, receiver): PendingReply,
+    timeout: std::time::Duration,
+) -> Result<Json, AcpError> {
     match receiver.recv_timeout(timeout) {
         Ok(outcome) => outcome,
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {

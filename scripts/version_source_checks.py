@@ -71,7 +71,7 @@ def rust_constants(
     arrays = {
         match.group(1): re.findall(r'"([^"]*)"', match.group(2))
         for match in re.finditer(
-            r"pub const (\w+): &\[&str\] = &\[(.*?)\];", text, re.S
+            r"pub const (\w+): &\[&str\] =\s*&\[(.*?)\];", text, re.S
         )
     }
     return strings, arrays

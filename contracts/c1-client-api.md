@@ -577,6 +577,44 @@ that already has a live run (`409 agent_busy`), instead of running it on the
 main agent's session with no tool scoping. The implicit main agent before
 setup still runs. All mutating agent routes take `Idempotency-Key`.
 
+### Conversations (same amendment)
+
+A conversation is a persistent thread stored as C3 1.6 records. Each agent in
+it keeps its own ZeroClaw session, reused while live, reopened with
+`session/load` after an idle close or a restart, and replaced (with the last
+six messages sent ahead of the next prompt) when it cannot reload.
+
+- `GET /v1/conversations` lists conversations, newest activity first, with
+  `kind`, `agent_id`, `archived` (`false` by default, `true` or `all`),
+  `limit` and an opaque `cursor`.
+- `POST /v1/conversations` creates a direct conversation (`kind: dm`) with
+  `agent_id` (the main agent when omitted) and an optional `title`. Routine
+  and channel conversations are made by Hutch; `group` answers
+  `400 unsupported_kind` until group rounds ship.
+- `GET` and `PATCH /v1/conversations/{id}`: `{title}` renames, `{archived}`
+  archives or restores. Archiving cancels running turns, drops waiting ones and
+  closes the conversation's engine sessions; posting into an archived
+  conversation answers `409 conversation_archived`.
+- `GET /v1/conversations/{id}/messages?after=<conv_seq>&limit=` pages
+  messages oldest first; `next_after` resumes.
+- `POST /v1/conversations/{id}/messages {text, in_reply_to?}` answers `202`
+  with the message id and one queued turn per answering agent. An agent
+  answers one turn at a time across all conversations; a message for a busy
+  agent waits (up to 20 per agent per conversation, then `429 queue_full`).
+  Text is at most 32 KiB (`413 message_too_large`). The agent's answer is a
+  `message.posted` record authored by the agent.
+- `POST /v1/conversations/{id}/cancel` answers `202` with the runs being
+  cancelled and the waiting turns dropped; `turn.ended` is terminal.
+- `GET /v1/conversations/{id}/events?after=<conv_seq>` streams the
+  conversation's C3 records as server-sent events; streamed text and tool
+  calls stay on `/v1/runs/{run_id}/events` for the `run_id` in `turn.started`.
+
+Every mutating conversation route except cancel takes `Idempotency-Key`; a
+replayed key answers with the first response. `POST /v1/runs` no longer
+answers `409 run_active` because another agent is running; runs for different
+agents proceed together, and the engine keeps at most four sessions open by
+default (`409 session_pool_full` when all are answering).
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |

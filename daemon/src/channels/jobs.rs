@@ -138,6 +138,7 @@ fn start_or_steer(
             private: None,
             persistent: None,
             verification: None,
+            conversation: None,
         },
     ) {
         Ok(_) => Ok(vec![acknowledgement(existing, &title)]),

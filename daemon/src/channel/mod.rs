@@ -3,10 +3,14 @@
 //! stream only carries records already appended to it.
 mod agent_bridge;
 mod agents;
+mod attach;
 mod automation;
 mod bots;
 mod caps;
 mod coding;
+mod conversation_events;
+mod conversation_runner;
+mod conversations;
 mod create;
 mod export;
 mod feed;
@@ -47,9 +51,8 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
 
 pub(crate) use run::{PrivateRequest, RunRecordSpec, StartRequest, start_run};
 
@@ -75,6 +78,7 @@ pub struct Channel {
     server: Option<JoinHandle<()>>,
     hub: Option<JoinHandle<()>>,
     scheduler: Option<JoinHandle<()>>,
+    conversations: Option<JoinHandle<()>>,
     workers: Vec<JoinHandle<()>>,
 }
 
@@ -113,6 +117,7 @@ pub(crate) struct ChannelState {
     pub agent_gate: Arc<crate::policy::PolicyGate>,
     pub skills_sessions: Arc<Mutex<HashMap<String, crate::skills::SkillSession>>>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
+    pub conversations: Arc<crate::conversations::Conversations>,
     pub stop: AtomicBool,
 }
 
@@ -130,6 +135,7 @@ impl Channel {
         let addr = listener.local_addr()?;
         let port = addr.port();
         crate::agent_bridge::publish_address(&app_data, port)?;
+        let store_handle = Arc::clone(&store);
         let state = Arc::new(ChannelState {
             supervisor: Arc::new(Mutex::new(supervisor)),
             store,
@@ -161,11 +167,25 @@ impl Channel {
             agent_gate,
             skills_sessions: Arc::new(Mutex::new(HashMap::new())),
             mcp: Arc::clone(&services.mcp),
+            conversations: crate::conversations::Conversations::new(
+                Arc::clone(&store_handle),
+                app_data.to_path_buf(),
+            ),
             stop: AtomicBool::new(false),
         });
-        attach_voice(&state);
-        spawn_account_refresh(&state);
-        let workers = crate::channels::spawn(Arc::clone(&state), &app_data)?;
+        Self::launch(state, listener, addr, &hub)
+    }
+
+    fn launch(
+        state: Arc<ChannelState>,
+        listener: std::net::TcpListener,
+        addr: SocketAddr,
+        hub: &Arc<hub::Hub>,
+    ) -> io::Result<Self> {
+        attach::attach_voice(&state);
+        attach::spawn_account_refresh(&state);
+        let conversation_thread = attach::start_conversations(&state)?;
+        let workers = crate::channels::spawn(Arc::clone(&state), &state.app_data)?;
         let hub_thread = hub.start();
         let server_thread = server::spawn(Arc::clone(&state), listener);
         Ok(Self {
@@ -174,6 +194,7 @@ impl Channel {
             server: Some(server_thread),
             hub: Some(hub_thread),
             scheduler: None,
+            conversations: Some(conversation_thread),
             workers,
         })
     }
@@ -224,6 +245,10 @@ impl Channel {
         self.state.media.shutdown();
         self.state.hub.stop();
         if let Some(handle) = self.hub.take() {
+            let _ = handle.join();
+        }
+        self.state.conversations.stop();
+        if let Some(handle) = self.conversations.take() {
             let _ = handle.join();
         }
         for handle in self.workers.drain(..) {
@@ -292,6 +317,7 @@ impl ChannelState {
         self.hub.stop();
         self.private.wake();
         self.studio.notify_changed();
+        self.conversations.stop();
         self.wake_accept();
     }
 
@@ -317,76 +343,6 @@ fn build_ingest(
     (hub, ingest)
 }
 
-fn attach_voice(state: &Arc<ChannelState>) {
-    let store = &state.store;
-    let ingest = &state.ingest;
-    state.voice.attach_runs(Arc::new(voice::ChannelVoiceRuns {
-        state: Arc::downgrade(state),
-    }));
-    let weak_text = Arc::downgrade(&state.voice);
-    let weak_ended = weak_text.clone();
-    ingest.set_voice_observer(Some(ingest::IngestVoiceObserver {
-        text: Arc::new(move |run_id, text| {
-            if let Some(service) = weak_text.upgrade() {
-                service.on_assistant_text(run_id, text);
-            }
-        }),
-        ended: Arc::new(move |run_id| {
-            if let Some(service) = weak_ended.upgrade() {
-                service.on_run_ended(run_id);
-            }
-        }),
-    }));
-    let weak_store = Arc::downgrade(&state.voice);
-    store.on_append(Arc::new(move |record| {
-        if record.get("type").and_then(crate::json::Json::as_str) == Some("run.ended")
-            && let Some(run_id) = record.get("run_id").and_then(crate::json::Json::as_str)
-            && let Some(service) = weak_store.upgrade()
-        {
-            let failure = voice::extract_run_failure(record);
-            service.on_run_ended_with_error(
-                run_id,
-                failure
-                    .as_ref()
-                    .map(|(code, msg)| (code.as_str(), msg.as_str())),
-            );
-        }
-    }));
-}
-
-fn spawn_account_refresh(state: &Arc<ChannelState>) {
-    let weak: Weak<ChannelState> = Arc::downgrade(state);
-    let _ = std::thread::Builder::new()
-        .name("hutch-account-refresh".to_string())
-        .spawn(move || {
-            loop {
-                for _ in 0..crate::account::REFRESH_INTERVAL_SECONDS {
-                    let Some(strong) = weak.upgrade() else {
-                        return;
-                    };
-                    if strong.stop.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    drop(strong);
-                    std::thread::sleep(Duration::from_secs(1));
-                }
-                let Some(strong) = weak.upgrade() else {
-                    return;
-                };
-                if strong.stop.load(Ordering::SeqCst) {
-                    return;
-                }
-                let push = {
-                    let supervisor = lock(&strong.supervisor);
-                    supervisor.push()
-                };
-                if matches!(push.account().current_link(), Ok(Some(_))) {
-                    let _ = push.refresh_account();
-                }
-                drop(strong);
-            }
-        });
-}
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     match mutex.lock() {
         Ok(guard) => guard,

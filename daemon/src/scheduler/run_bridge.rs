@@ -39,6 +39,7 @@ pub(super) fn start_bot_run(
             private: None,
             persistent: None,
             verification: None,
+            conversation: None,
         },
     )
 }

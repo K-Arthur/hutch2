@@ -202,7 +202,14 @@ fn bind_run(shared: &Arc<Shared>, run_id: &str, turn: &PromptTurn, session: Stri
         shared.attribution.set_with_mode(run_id, &turn.bot_id, true);
         return;
     }
-    shared.attribution.set(run_id, &turn.bot_id);
+    match &turn.conversation {
+        Some(conversation) => {
+            shared
+                .attribution
+                .set_conversation(run_id, &turn.bot_id, &conversation.conversation_id)
+        }
+        None => shared.attribution.set(run_id, &turn.bot_id),
+    }
 }
 
 fn open_acp_session(

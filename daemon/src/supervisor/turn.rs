@@ -64,6 +64,15 @@ impl Supervisor {
 pub(super) const TURN_TIMEOUT: Duration = Duration::from_secs(3_600);
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Which runs have had their prompt sent and which were cancelled before
+/// it was. The prompt and the cancel are each submitted under this lock, so a
+/// cancel always reaches the engine after the prompt it cancels.
+#[derive(Default)]
+pub(crate) struct PromptGate {
+    sent: std::collections::HashSet<String>,
+    cancelled: std::collections::HashSet<String>,
+}
+
 pub(crate) fn start(
     shared: Arc<Shared>,
     run_id: &str,
@@ -74,14 +83,28 @@ pub(crate) fn start(
     let prompt = prompt.to_string();
     std::thread::spawn(move || {
         if let Some(plan) = shared.persistent.plan(&run_id) {
-            super::persistent::run(shared, run_id, session, prompt, plan);
+            lock(&shared.prompts).sent.insert(run_id.clone());
+            super::persistent::run(Arc::clone(&shared), run_id.clone(), session, prompt, plan);
+            lock(&shared.prompts).sent.remove(&run_id);
             return;
         }
         let params = Json::object(vec![
             ("sessionId", Json::string(&session)),
             ("prompt", Json::string(&prompt)),
         ]);
-        let result = runtime::request(&shared, "session/prompt", params, TURN_TIMEOUT);
+        let pending = {
+            let mut gate = lock(&shared.prompts);
+            if gate.cancelled.remove(&run_id) {
+                drop(gate);
+                complete_run(&shared, &run_id, RunState::Cancelled);
+                return;
+            }
+            gate.sent.insert(run_id.clone());
+            runtime::submit(&shared, "session/prompt", params)
+        };
+        let result =
+            pending.and_then(|pending| runtime::await_reply(&shared, pending, TURN_TIMEOUT));
+        lock(&shared.prompts).sent.remove(&run_id);
         let state = match &result {
             Ok(value) => finish_state(value.get("stopReason").and_then(Json::as_str)),
             Err(error) => {
@@ -137,7 +160,21 @@ fn withdraw_for_run(shared: &Arc<Shared>, run_id: &str) {
 pub(crate) fn cancel(shared: &Arc<Shared>, run_id: &str) -> Result<(), SupervisorError> {
     let session = session_for(shared, run_id)?;
     let params = Json::object(vec![("sessionId", Json::string(&session))]);
-    runtime::request(shared, "session/cancel", params, CANCEL_TIMEOUT)
+    let pending = {
+        let mut gate = lock(&shared.prompts);
+        if !gate.sent.contains(run_id) {
+            let live = lock(&shared.inner)
+                .live_runs()
+                .any(|run| run.run_id == run_id);
+            if live {
+                gate.cancelled.insert(run_id.to_string());
+            }
+            return Ok(());
+        }
+        runtime::submit(shared, "session/cancel", params)
+    };
+    pending
+        .and_then(|pending| runtime::await_reply(shared, pending, CANCEL_TIMEOUT))
         .map(|_| ())
         .map_err(|error| SupervisorError::Acp {
             message: error.to_string(),
