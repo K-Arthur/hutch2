@@ -2,8 +2,9 @@
 //! routes (C1 1.11.0).
 //!
 //! The webview asks for one route at a time. Only GET, POST, PATCH and
-//! DELETE under `/v1/agents`, `/v1/agent-templates`, `/v1/conversations`
-//! and `/v1/bot-packages` pass, and a path with anything but plain URL
+//! DELETE under `/v1/agents`, `/v1/agent-templates`, `/v1/conversations`,
+//! `/v1/bot-packages` and `/v1/computer`, PUT on `/v1/agents/{id}/computer`
+//! and GET on `/v1/runs/{id}/screen` pass, and a path with anything but plain URL
 //! characters is refused, so the page cannot reach another route or inject
 //! a header. The daemon still authorizes every call. A conversation's event
 //! stream is read here and forwarded as `conversation-event`.
@@ -26,6 +27,7 @@ const PREFIXES: &[&str] = &[
     "/v1/agent-templates",
     "/v1/conversations",
     "/v1/bot-packages",
+    "/v1/computer",
 ];
 /// The largest bot package file the app reads, matching the daemon's limit.
 const MAX_PACKAGE_BYTES: u64 = 256 * 1024;
@@ -47,17 +49,29 @@ fn problem(code: &str, message: &str) -> Value {
 
 /// Whether the webview may send this request.
 pub fn allowed(method: &str, path: &str) -> bool {
-    let method_ok = matches!(method, "GET" | "POST" | "PATCH" | "DELETE");
+    let route = path.split('?').next().unwrap_or("");
+    let method_ok = matches!(method, "GET" | "POST" | "PATCH" | "DELETE")
+        || (method == "PUT" && is_agent_computer(route));
     let clean = path
         .bytes()
         .all(|byte| byte.is_ascii_alphanumeric() || b"/-_.~?=&%:@".contains(&byte))
         && !path.contains("..");
-    let route = path.split('?').next().unwrap_or("");
     let prefixed = PREFIXES
         .iter()
-        .any(|prefix| route == *prefix || route.starts_with(&format!("{prefix}/")));
+        .any(|prefix| route == *prefix || route.starts_with(&format!("{prefix}/")))
+        || (method == "GET" && is_run_screen(route));
     let stream = route.ends_with("/events");
     method_ok && clean && prefixed && !stream
+}
+
+/// `/v1/agents/{id}/computer`, the one route the page may PUT.
+fn is_agent_computer(route: &str) -> bool {
+    matches!(route.split('/').collect::<Vec<_>>().as_slice(), ["", "v1", "agents", id, "computer"] if !id.is_empty())
+}
+
+/// `/v1/runs/{id}/screen`, the one run route the page may read.
+fn is_run_screen(route: &str) -> bool {
+    matches!(route.split('/').collect::<Vec<_>>().as_slice(), ["", "v1", "runs", id, "screen"] if !id.is_empty())
 }
 
 #[tauri::command(async)]
@@ -276,5 +290,26 @@ mod tests {
         assert!(!allowed("GET", "/v1/agents/a\r\nX-Evil: 1"));
         assert!(!allowed("GET", "/v1/agents/a b"));
         assert!(!allowed("GET", "/v1/conversations/conv-1/events"));
+    }
+
+    #[test]
+    fn the_computer_use_routes_pass_and_nothing_else_of_runs() {
+        assert!(allowed("GET", "/v1/computer/diagnostics"));
+        assert!(allowed("POST", "/v1/computer/diagnostics/refresh"));
+        assert!(allowed("GET", "/v1/computer/sessions"));
+        assert!(allowed("POST", "/v1/computer/sessions/research/stop"));
+        assert!(allowed("GET", "/v1/agents/research/computer"));
+        assert!(allowed("PUT", "/v1/agents/research/computer"));
+        assert!(allowed(
+            "POST",
+            "/v1/agents/research/computer/profile/clear"
+        ));
+        assert!(allowed("GET", "/v1/runs/run-1/screen"));
+        assert!(!allowed("POST", "/v1/runs/run-1/screen"));
+        assert!(!allowed("POST", "/v1/runs/run-1/cancel"));
+        assert!(!allowed("GET", "/v1/runs/run-1/transcript"));
+        assert!(!allowed("GET", "/v1/runs/a/b/screen"));
+        assert!(!allowed("PUT", "/v1/agents/research"));
+        assert!(!allowed("PUT", "/v1/computer/sessions"));
     }
 }

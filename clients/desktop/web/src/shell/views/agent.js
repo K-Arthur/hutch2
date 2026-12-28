@@ -11,6 +11,7 @@ export const TABS = [
   ["tools", "Tools"],
   ["workspace", "Workspace and memory"],
   ["delegation", "Delegation"],
+  ["computer", "Computer access"],
 ];
 
 function row(label, value) {
@@ -88,9 +89,16 @@ function delegation(agent, agents, editable) {
   </form>`;
 }
 
-function tabBody(tab, agent, agents) {
-  const editable = agent.state !== "archived" && agent.configured !== false;
+/** Whether the person can change this agent. */
+export function agentEditable(agent) {
+  return agent.state !== "archived" && agent.configured !== false;
+}
+
+function tabBody(tab, agent, agents, computer) {
+  const editable = agentEditable(agent);
   switch (tab) {
+    case "computer":
+      return computer || '<p class="abc-note">Reading computer access…</p>';
     case "instructions":
       return instructions(agent, editable);
     case "tools":
@@ -119,7 +127,7 @@ function header(agent) {
     <div class="abc-actions">${actions}</div></header>`;
 }
 
-export function renderAgent(agent, agents, tab = "overview", error = null) {
+export function renderAgent(agent, agents, tab = "overview", error = null, computer = "") {
   const current = TABS.some(([id]) => id === tab) ? tab : "overview";
   const tabs = TABS.map(([id, label]) => `<a role="tab" class="abc-tab" href="#/agents/${esc(agent.id)}?tab=${id}" aria-selected="${id === current}"${id === current ? ' aria-current="page"' : ""}>${esc(label)}</a>`).join("");
   const archived = agent.state === "archived"
@@ -130,6 +138,6 @@ export function renderAgent(agent, agents, tab = "overview", error = null) {
     <p><a class="row-action" href="#/agents">All agents</a></p>
     ${header(agent)}${archived}${failure}
     <nav class="abc-tabs" role="tablist" aria-label="Agent sections">${tabs}</nav>
-    <section class="abc-tab-body" role="tabpanel">${tabBody(current, agent, agents)}</section>
+    <section class="abc-tab-body" role="tabpanel">${tabBody(current, agent, agents, computer)}</section>
   </div>`;
 }

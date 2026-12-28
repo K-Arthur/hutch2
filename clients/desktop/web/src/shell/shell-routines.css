@@ -286,3 +286,74 @@
   align-items: center;
   gap: var(--space-4);
 }
+
+/* Computer use (Figma AG, AH). */
+.computer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  white-space: nowrap;
+}
+
+.computer-levels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.computer-level {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-12);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-10);
+}
+
+.computer-level[aria-current="true"] {
+  border-color: var(--color-line-strong);
+}
+
+.computer-level[data-unavailable="true"] {
+  opacity: 0.6;
+}
+
+.computer-sites,
+.computer-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-10);
+}
+
+.computer-site,
+.computer-step {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.computer-site {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.computer-step {
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.computer-site:first-child,
+.computer-step:first-child {
+  border-top: 0;
+}
+
+.computer-screen {
+  display: grid;
+  gap: var(--space-12);
+  margin-bottom: var(--space-24);
+}
