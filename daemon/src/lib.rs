@@ -13,6 +13,7 @@ pub mod instance;
 pub mod json;
 pub mod mcp;
 pub(crate) mod media;
+pub mod oauth;
 pub mod persistent;
 pub mod policy;
 pub mod private;

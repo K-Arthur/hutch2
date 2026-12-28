@@ -24,6 +24,7 @@ mod hub;
 mod ingest;
 mod leases;
 mod mcp;
+mod mcp_manage;
 mod media;
 mod media_assistant;
 mod media_stream;

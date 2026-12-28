@@ -1,7 +1,8 @@
 //! The loopback redirect receiver. It binds 127.0.0.1 only, serves exactly one
 //! path, accepts a reply only when `state` matches (constant-time) and hands
-//! back the authorization code. Anything else is answered and ignored so a
-//! stray request cannot end the sign-in.
+//! back the authorization code (and the RFC 9207 `iss` value when sent).
+//! Anything else is answered and ignored so a stray request cannot end the
+//! sign-in. Shared by Studio publishing accounts and MCP connectors.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
@@ -11,6 +12,14 @@ use std::time::{Duration, Instant};
 use crate::subscription::encoding::parse_query;
 
 pub const CALLBACK_PATH: &str = "/callback";
+
+/// A state-matched authorization reply.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Callback {
+    pub code: String,
+    /// The `iss` parameter (RFC 9207), when the server sent one.
+    pub iss: Option<String>,
+}
 
 /// Why the wait ended without a code.
 #[derive(Debug, PartialEq, Eq)]
@@ -37,6 +46,16 @@ pub fn wait_for_code(
     deadline: Instant,
     cancel: &AtomicBool,
 ) -> Result<String, Stop> {
+    wait_for_reply(listener, state, deadline, cancel).map(|reply| reply.code)
+}
+
+/// Like `wait_for_code`, keeping the reply's `iss` for issuer checks.
+pub fn wait_for_reply(
+    listener: &TcpListener,
+    state: &str,
+    deadline: Instant,
+    cancel: &AtomicBool,
+) -> Result<Callback, Stop> {
     listener
         .set_nonblocking(true)
         .map_err(|err| Stop::Unavailable(err.to_string()))?;
@@ -66,7 +85,7 @@ struct Reply {
     status: u16,
     title: &'static str,
     text: &'static str,
-    outcome: Option<Result<String, Stop>>,
+    outcome: Option<Result<Callback, Stop>>,
 }
 
 fn refuse(status: u16, title: &'static str, text: &'static str) -> Reply {
@@ -78,7 +97,7 @@ fn refuse(status: u16, title: &'static str, text: &'static str) -> Reply {
     }
 }
 
-fn handle(mut stream: TcpStream, state: &str) -> Option<Result<String, Stop>> {
+fn handle(mut stream: TcpStream, state: &str) -> Option<Result<Callback, Stop>> {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let reply = match read_target(&stream) {
@@ -134,7 +153,10 @@ fn answer(target: &str, state: &str) -> Reply {
         status: 200,
         title: "Return to Hutch",
         text: "Hutch received the approval and is finishing the connection. You can close this tab.",
-        outcome: Some(Ok(code.to_string())),
+        outcome: Some(Ok(Callback {
+            code: code.to_string(),
+            iss: take("iss").map(str::to_string),
+        })),
     }
 }
 
@@ -261,5 +283,21 @@ mod tests {
         assert!(address.ip().is_loopback());
         let clash = bind(Some(address.port())).expect_err("port already taken");
         assert!(clash.contains(&address.port().to_string()), "{clash}");
+    }
+
+    #[test]
+    fn the_reply_keeps_the_issuer_for_mix_up_checks() {
+        let listener = bind(None).expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let handle = std::thread::spawn(move || {
+            let cancel = AtomicBool::new(false);
+            let deadline = Instant::now() + Duration::from_secs(10);
+            wait_for_reply(&listener, "s1", deadline, &cancel)
+        });
+        let target = "/callback?code=c1&state=s1&iss=https%3A%2F%2Fauth.example.com";
+        assert!(get(port, target).starts_with("HTTP/1.1 200"));
+        let reply = handle.join().expect("join").expect("reply");
+        assert_eq!(reply.code, "c1");
+        assert_eq!(reply.iss.as_deref(), Some("https://auth.example.com"));
     }
 }
