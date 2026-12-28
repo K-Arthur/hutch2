@@ -812,6 +812,43 @@ routes keep their shape; the new routes match before the per-skill ones, so
   `409 recovery_needed` until `GET /v1/skills/recovery` and
   `POST /v1/skills/recovery/{op} {action: finish|undo}` settle it.
 
+## v1.14 amendment (December 28, 2026)
+
+C1 moves to `1.14.0` additively with plugins, signed sources and the source
+list. ZeroClaw is the plugin host; Hutch does not load plugins itself.
+
+- `GET /v1/plugins/host` says whether the engine Hutch runs has ZeroClaw's
+  plugin host: `available`, `reason` (`built_without_plugins`,
+  `engine_not_verified`, `engine_missing`, `probe_failed`), the engine's
+  version and commit, and `required_feature` (`plugins-wasm-cranelift`). The
+  binary is checked against its pin before it is run. The official v0.9.0
+  release binary has the host; the S0.1 source build does not.
+- `POST /v1/plugins/catalog {registry}` lists a ZeroClaw `registry.json` at an
+  `https` URL the person names. Each package shows `trust` (`unverified`:
+  the signature is checked by ZeroClaw at install), the policy classes it
+  needs (`install` always), `unsupported_capabilities`, `installable`,
+  `blocked_by` and the `digest` to approve it with. Entries that do not parse
+  are left out and listed in `issues`.
+- `POST /v1/plugins/install {registry, name, version, digest}` installs the
+  entry through ZeroClaw if it still matches `digest` (`409 digest_mismatch`).
+  ZeroClaw refuses an unsigned, untrusted or altered package
+  (`422 plugin_refused` with its reason). `GET /v1/plugins`,
+  `POST /v1/plugins/{name}/verify` and `DELETE /v1/plugins/{name}` list,
+  load-check and remove. Installed plugins stay off for the agent
+  (`enabled_for_agent: false`). All of these answer `409
+  plugin_host_unavailable` without a host and `409 plugin_config_not_ready`
+  until ZeroClaw's config holds Hutch's closed plugin settings.
+  `POST /v1/plugins/{name}/update` answers `501 plugin_update_not_built`.
+- `GET`, `POST {publisher_key, label}` and `DELETE /v1/plugins/trust/{key}`
+  keep the Ed25519 public keys written into ZeroClaw's
+  `trusted_publisher_keys` under `signature_mode = "strict"`.
+- `GET`, `POST {principal, public_key}` and
+  `DELETE /v1/skills/trust/{principal}` keep the `ssh-ed25519` public keys
+  whose signed commits make a skill source `trust: signed` with `signed_by`
+  in the catalog and the review.
+- `GET /v1/extensions/sources` lists known sources; only the signed Hutch
+  catalog is `default_on`.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -827,7 +864,7 @@ routes keep their shape; the new routes match before the per-skill ones, so
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.13.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.14.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -855,7 +892,7 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 agent routes and direct, routine and channel conversations; the v1.10 amendment
 adds group conversations, their participant routes, the hand-off route and
 agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
-adds MCP server management; the v1.13 amendment adds managed skill installs. Additive fields may land in `/v1`
+adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

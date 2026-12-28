@@ -22,7 +22,8 @@ pub mod model;
 mod parse;
 pub mod review;
 pub mod runner;
-mod script_exec;
+pub(crate) mod script_exec;
+pub mod signers;
 pub mod source;
 
 use std::path::{Path, PathBuf};

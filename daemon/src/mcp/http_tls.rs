@@ -114,6 +114,12 @@ pub(super) fn split_head(bytes: &[u8]) -> Result<Head<'_>, String> {
         if (100..200).contains(&status) {
             continue;
         }
+        // Through an HTTPS proxy curl prints the tunnel's own head (`200
+        // Connection established`, no fields) before the server's.
+        let tunnel = (200..300).contains(&status) && head.lines().count() == 1;
+        if tunnel && rest.starts_with(b"HTTP/") {
+            continue;
+        }
         let headers = lines
             .filter_map(|line| line.split_once(':'))
             .map(|(name, value)| (name.trim().to_string(), value.trim().to_string()))
@@ -191,6 +197,18 @@ mod tests {
         assert!(text.contains("proto = \"=https\""));
         assert!(text.contains("max-redirs = 0"));
         assert!(text.contains("header = \"Authorization: Bearer s\\\"x\""));
+    }
+
+    #[test]
+    fn split_head_skips_a_proxy_tunnel_head() {
+        let bytes = b"HTTP/1.1 200 Connection established\r\n\r\nHTTP/2 200\r\ncontent-type: text/plain\r\n\r\n{\"plugins\":[]}";
+        let (status, headers, rest) = split_head(bytes).unwrap();
+        assert_eq!(status, 200);
+        assert_eq!(
+            headers,
+            vec![("content-type".to_string(), "text/plain".to_string())]
+        );
+        assert_eq!(rest, b"{\"plugins\":[]}");
     }
 
     #[test]
