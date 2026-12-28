@@ -178,11 +178,21 @@ impl RealHarness {
 
     /// Creates an agent with its own workspace holding `secret.txt`.
     pub fn create_agent(&self, id: &str) -> PathBuf {
+        self.create_agent_with_tools(id, &["file_read"])
+    }
+
+    /// Creates an agent with these tools and its own workspace.
+    pub fn create_agent_with_tools(&self, id: &str, tools: &[&str]) -> PathBuf {
+        let tools = tools
+            .iter()
+            .map(|tool| format!("\"{tool}\""))
+            .collect::<Vec<_>>()
+            .join(",");
         let workspace = self.dir.path().join(format!("ws-{id}"));
         std::fs::create_dir_all(&workspace).expect("workspace");
         std::fs::write(workspace.join("secret.txt"), format!("secret of {id}\n")).expect("secret");
         let body = format!(
-            r#"{{"id":"{id}","name":"{id}","face":"robot","job_description":"{id} work","persona":"Be brief.","tools":["file_read"],"workspace":"{}","schedule":{{"kind":"manual"}}}}"#,
+            r#"{{"id":"{id}","name":"{id}","face":"robot","job_description":"{id} work","persona":"Be brief.","tools":[{tools}],"workspace":"{}","schedule":{{"kind":"manual"}}}}"#,
             workspace.display()
         );
         let (status, view) = self.call(

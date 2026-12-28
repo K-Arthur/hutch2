@@ -12,6 +12,32 @@ const BRIDGE_SERVER: &str = crate::agent_bridge::SERVER_NAME;
 /// Longer than the longest time Hutch parks a call for the person's decision.
 const BRIDGE_TOOL_TIMEOUT_SECS: u32 = 900;
 
+/// The only ZeroClaw built-ins Hutch adds to the eleven core tools that
+/// `optional = []` keeps. `ask_user` must stay: ZeroClaw builds its approval
+/// back-channel from that tool's channel handle, so without it every call
+/// that needs approval is refused inside ZeroClaw and never reaches Hutch's
+/// gate (zeroclaw-runtime tools/mod.rs:3623, agent.rs:5124; seen on the real
+/// engine). `delegate` is listed only when an agent has delegates. ZeroClaw's
+/// own scheduler, browser and screenshot tools are never offered: Hutch's
+/// routines and computer use run through Hutch's routes and bridge, where the
+/// gate sees every call.
+const OFFERED_BUILTINS: &[&str] = &["ask_user", "delegate"];
+
+/// Core tools ZeroClaw may run without asking: reads inside the workspace or
+/// the agent's own memory. Every risk profile names this list, so ZeroClaw's
+/// default list (which approves `web_fetch`, `web_search_tool` and
+/// `browser_open` on its own) never applies.
+const LOCAL_READS: &[&str] = &[
+    "file_read",
+    "glob_search",
+    "content_search",
+    "memory_recall",
+];
+
+/// Tools that always come to Hutch's gate, even after an "allow always"
+/// answer inside a session: anything that reaches the network.
+const ALWAYS_ASK: &[&str] = &["web_fetch", "web_search_tool", "browser_open"];
+
 #[derive(Clone, Debug)]
 pub struct RenderedConfig {
     pub text: String,
@@ -200,7 +226,14 @@ fn fallback_first(config: &LoadedConfig) -> Result<ModelMetadata, String> {
 }
 
 fn render_text(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) -> String {
-    let mut text = String::from("schema_version = 4\n\n[tools]\noptional = [\"*\"]\n");
+    let mut text = String::from("schema_version = 4\n\n[tools]\n");
+    let delegation = entries.iter().any(|entry| !entry.delegates.is_empty());
+    let offered: Vec<&str> = OFFERED_BUILTINS
+        .iter()
+        .copied()
+        .filter(|name| *name != "delegate" || delegation)
+        .collect();
+    text.push_str(&format!("optional = {}\n", toml_list(&offered)));
     for entry in entries {
         text.push_str(&agent_section(entry, proxy_base, bridge.is_some()));
     }
@@ -247,6 +280,8 @@ fn agent_section(entry: &AgentEntry, proxy_base: &str, bridge: bool) -> String {
     text.push_str(&format!(
         "\n[risk_profiles.{alias}]\nlevel = \"supervised\"\nworkspace_only = true\n"
     ));
+    text.push_str(&format!("auto_approve = {}\n", toml_list(LOCAL_READS)));
+    text.push_str(&format!("always_ask = {}\n", toml_list(ALWAYS_ASK)));
     if !entry.delegates.is_empty() {
         text.push_str(&format!(
             "\n[risk_profiles.{alias}.delegation_policy]\nmode = \"allow\"\n"
@@ -273,6 +308,15 @@ fn bridge_section(command: &Path) -> String {
     text
 }
 
+fn toml_list(names: &[&str]) -> String {
+    let quoted: Vec<String> = names.iter().map(|name| format!("\"{name}\"")).collect();
+    format!("[{}]", quoted.join(", "))
+}
+
 fn escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
 }
+
+#[cfg(test)]
+#[path = "zeroclaw_tools_tests.rs"]
+mod tools_tests;
