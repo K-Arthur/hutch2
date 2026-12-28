@@ -881,6 +881,36 @@ these routes, and ZeroClaw's own scheduler tools are not offered to agents.
   `routine retry scheduled`, `routine finished`, `routine changed`, and
   `routine run` on the run itself.
 
+## v1.16 amendment (December 28, 2026)
+
+C1 moves to `1.16.0` additively with webhook tokens of their own.
+
+- `POST /hooks/{path}` is the one route reached without the daemon's bearer
+  token. The caller sends the trigger's own token in `X-Hutch-Hook-Token`;
+  it fires only the triggers that token was issued for. Checks, in order: a
+  token anywhere in the query (`400 token_in_query`); 30 calls a minute per
+  path (`429 rate_limited`, `details.retry_after_seconds`); a body of at most
+  64 KB (`413 payload_too_large`); the token (`401 hook_token_required` or
+  `invalid_hook_token`, the same answer for a path no trigger uses); a
+  `private: true` body (`400`). An `Idempotency-Key` seen on an accepted
+  delivery to the same path in the last 24 hours answers
+  `200 {duplicate: true}` and starts nothing. A delivery that fires answers
+  `202`.
+- The event reaches the agent inside an `<untrusted-event>` wrapper that
+  tells it not to follow instructions in it; the run's stated intent for the
+  gate stays the agent's job description.
+- `POST /v1/hooks/token {bot_id, path}` issues or replaces a trigger's token
+  and returns it once; Hutch keeps only its SHA-256 digest
+  (`<app-data>/hooks/tokens.json`, mode 0600). `DELETE
+  /v1/hooks/token?bot_id=&path=` revokes it. `GET /v1/hooks` lists webhook
+  triggers with `token_set` and their last delivery; `GET
+  /v1/hooks/deliveries` lists deliveries. Neither ever shows a token.
+- `POST /v1/triggers/webhook/{path}` with the bearer token still works for
+  one release and answers `deprecated: true`; each use is recorded as a
+  delivery with `route: bearer`.
+- New scheduler record reason (C3 `unmapped`, source `hutch:scheduler`):
+  `webhook delivery`.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -896,7 +926,7 @@ these routes, and ZeroClaw's own scheduler tools are not offered to agents.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.15.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.16.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

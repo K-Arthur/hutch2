@@ -18,6 +18,8 @@ mod conversations;
 mod create;
 mod export;
 mod feed;
+mod hooks;
+mod hooks_inbound;
 mod housekeeping;
 mod http;
 mod hub;
@@ -114,6 +116,8 @@ pub(crate) struct ChannelState {
     pub push_keys: Mutex<HashMap<String, String>>,
     pub rule_keys: Mutex<HashMap<String, String>>,
     pub bot_keys: Mutex<HashMap<String, String>>,
+    /// Per-path rate limit for inbound webhooks (`/hooks/<path>`).
+    pub(crate) hook_limits: crate::hooks::limits::Limiter,
     pub cap_writes: Mutex<HashMap<String, crate::json::Json>>,
     pub subscriptions: crate::subscription::flow::SignInFlow,
     pub voice: Arc<crate::voice::VoiceService>,
@@ -167,6 +171,7 @@ impl Channel {
             push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
+            hook_limits: crate::hooks::limits::Limiter::default(),
             cap_writes: Mutex::new(HashMap::new()),
             subscriptions: crate::subscription::flow::SignInFlow::new(),
             voice: Arc::clone(&services.voice),
