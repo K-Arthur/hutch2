@@ -49,6 +49,7 @@ OWNER_CONSTANTS = {
     "clients/tui/src/work/creator_style.rs": ("STYLE_PROFILE_SCHEMA_VERSION",),
     "daemon/src/bots/config.rs": ("BOT_CONFIG_VERSION",),
     "daemon/src/watchers/config.rs": ("WATCHER_CONFIG_VERSION",),
+    "daemon/src/routines/model.rs": ("ROUTINE_CONFIG_VERSION",),
     "daemon/src/mcp/config.rs": ("MCP_CONFIG_VERSION",),
     "daemon/src/skills/parse.rs": ("SKILL_CONFIG_VERSION",),
 }
@@ -123,6 +124,7 @@ def check_rust_constants(
             "C4_CONTRACT_VERSION",
             "BOT_CONFIG_VERSION",
             "WATCHER_CONFIG_VERSION",
+            "ROUTINE_CONFIG_VERSION",
             "MCP_CONFIG_VERSION",
             "SKILL_CONFIG_VERSION",
         ),

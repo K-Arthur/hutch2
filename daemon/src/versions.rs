@@ -35,6 +35,8 @@ pub const READY_MADE_TEMPLATE_VERSION: &str = "1.0.0";
 pub const BOT_PACKAGE_FORMAT_VERSION: &str = "1.0.0";
 /// Internal watchers config schema version.
 pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
+/// Routine definition file schema version (`<app-data>/routines/*.json`).
+pub const ROUTINE_CONFIG_VERSION: &str = "1.0.0";
 /// Internal MCP server config schema version.
 pub const MCP_CONFIG_VERSION: &str = "1.0.0";
 /// Internal skills config schema version.
