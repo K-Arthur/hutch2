@@ -232,6 +232,12 @@ pub fn routine_toggle(
 }
 
 #[tauri::command(async)]
+pub fn routine_run(routine_id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    let client = client_opt(&state);
+    crate::real_routine_files::run_routine(client.as_ref(), &state.app_data, &routine_id)
+}
+
+#[tauri::command(async)]
 pub fn memory_save(
     memory_id: String,
     content: String,
