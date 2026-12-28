@@ -228,6 +228,18 @@ fn finish_private_runs(shared: &Arc<Shared>, state: &Tracker) {
     }
 }
 
+/// The engine binary, its pin and the config directory ZeroClaw reads, for
+/// probes that run the same binary the supervisor starts.
+pub(crate) fn engine(shared: &Arc<Shared>) -> Result<(PathBuf, Pin, PathBuf), SupervisorError> {
+    let (binary, pin) = resolve_binary(shared)?;
+    let config_dir = shared
+        .config
+        .config_dir
+        .clone()
+        .unwrap_or_else(|| crate::supervisor::paths::config_dir(&shared.config.app_data));
+    Ok((binary, pin, config_dir))
+}
+
 fn resolve_binary(shared: &Arc<Shared>) -> Result<(PathBuf, Pin), SupervisorError> {
     if let Some(binary) = &shared.config.binary {
         return Ok((binary.clone(), shared.config.pin.clone()));

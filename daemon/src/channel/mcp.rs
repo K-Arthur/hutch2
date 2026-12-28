@@ -1,5 +1,6 @@
 //! `/v1/mcp/*` routes: status, tool listing/calls through the lazy registry,
-//! scrubbed logs, config reload and curated preset installation.
+//! scrubbed logs, config reload and curated preset installation. Server
+//! management (install, verify, review, removal, cancel) is in `mcp_manage`.
 
 use std::net::TcpStream;
 use std::sync::Arc;
@@ -20,6 +21,9 @@ pub(super) fn route(
     if parts.len() < 3 || parts[0] != "v1" || parts[1] != "mcp" {
         return None;
     }
+    if let Some(handled) = super::mcp_manage::route(state, request, stream, parts) {
+        return Some(handled);
+    }
     Some(match (request.method.as_str(), &parts[2..]) {
         ("GET", ["servers"]) => status(state, stream),
         ("GET", ["presets"]) => {
@@ -33,15 +37,6 @@ pub(super) fn route(
         ("GET", ["servers", name, "tools"]) => tools(state, name, request, stream),
         ("POST", ["servers", name, "call"]) => call(state, name, request, stream),
         ("GET", ["servers", name, "logs"]) => logs(state, name, stream),
-        ("POST", ["servers", _name, "cancel"]) => {
-            state.mcp.close_all();
-            routes::respond(
-                stream,
-                200,
-                &Json::object(vec![("cancelled", Json::from(true))]),
-            );
-            Ok(())
-        }
         (_, _) => fail(
             stream,
             404,

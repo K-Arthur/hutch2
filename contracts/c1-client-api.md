@@ -747,6 +747,108 @@ catalog.
 - Mutating routes take `Idempotency-Key`; a replayed key answers the first
   response. `/v1/bot-packages/review` changes nothing and takes none.
 
+## v1.12 amendment (December 27, 2026)
+
+C1 moves to `1.12.0` additively with MCP server management. It also contracts
+`GET /v1/mcp/servers`, which shipped before without a C1 entry. No existing
+route changes shape, except that `POST /v1/mcp/servers/{name}/cancel` now
+closes that server only instead of every server.
+
+- A server has a lifecycle `state`: `configured`, `needs_consent`,
+  `needs_sign_in`, `verifying`, `ready`, `degraded`, `failed` or `disabled`.
+  Saving a config never makes a server `ready`; only
+  `POST /v1/mcp/servers/{name}/verify`, which starts it fresh and runs
+  `initialize` and `tools/list`, does. A config file that does not load is
+  listed as `failed` with `config_error`, and the others still list.
+- `POST /v1/mcp/servers/inspect {config}` answers the preview a person
+  consents to and starts nothing. `POST /v1/mcp/servers {config,
+  consent_digest, replace?}` saves it only when the digest matches the
+  current preview (`409 consent_mismatch` carries the fresh preview in
+  `details.preview`), the preview has no refusals (`422 refused`) and the name
+  is free (`409 mcp_server_exists`).
+- A tool whose name, description or input schema changed since review, or
+  that is new, is parked: not offered and refused on call until
+  `POST /v1/mcp/servers/{name}/tools/{tool}/review {decision}` accepts it,
+  keeps it parked or switches it off. A server with parked tools is
+  `degraded`.
+- `POST /v1/mcp/servers/{name}/oauth/start` begins an OAuth 2.1 sign-in
+  (PKCE S256, `resource`, `iss` check) and answers the browser address and a
+  flow; `GET /v1/mcp/oauth/{flow}` reads it and
+  `POST /v1/mcp/oauth/{flow}/cancel` stops it.
+  `POST /v1/mcp/servers/{name}/disconnect` revokes where offered and removes
+  the tokens.
+- `POST /v1/mcp/import {document, dry_run?}` imports `mcpServers` or VS Code
+  `servers` all or nothing; imported servers start `needs_consent` with an
+  empty allowlist, and `GET /v1/mcp/servers/{name}/preview`,
+  `POST /v1/mcp/servers/{name}/consent` and
+  `PUT /v1/mcp/servers/{name}/grants` finish the review.
+- `POST /v1/mcp/servers/{name}/enable|disable` and
+  `DELETE /v1/mcp/servers/{name}?forget_credentials=` complete the set.
+
+## v1.13 amendment (December 27, 2026)
+
+C1 moves to `1.13.0` additively with managed skill installs. Existing skill
+routes keep their shape; the new routes match before the per-skill ones, so
+`catalog`, `install`, `managed` and `recovery` are not read as skill ids.
+
+- `POST /v1/skills/catalog {repo, reference?}` lists the folders holding a
+  `SKILL.md` in an `https` git repository at one commit, each marked
+  `unverified`. Nothing is installed or run.
+- `POST /v1/skills/install/stage {repo, reference?, folder}` fetches that
+  folder without a checkout, checks it without running anything and stages
+  it. `422 refused` lists every reason. The `201` review shows the commit,
+  digest, scripts with interpreter and class (every script is at least
+  `execute`), declared tools (offered only if the assistant already has them),
+  `requested_permissions` (granting nothing), `missing_connectors` (never
+  installed), `shadowed_by`, `flags` for text that tries to change the rules,
+  and for an update a file and line `diff`.
+- `POST /v1/skills/install/{stage}/commit {digest}` installs exactly the
+  reviewed files (`409 digest_mismatch` otherwise); a new install starts
+  switched off. A folder Hutch did not install answers `409 not_managed` and
+  is never written or deleted. `DELETE /v1/skills/install/{stage}` drops it.
+- `POST /v1/skills/{skill_id}/update`, `POST /v1/skills/{skill_id}/rollback`
+  and `DELETE /v1/skills/{skill_id}` act only on skills Hutch installed
+  (`GET /v1/skills/managed`). An interrupted change answers
+  `409 recovery_needed` until `GET /v1/skills/recovery` and
+  `POST /v1/skills/recovery/{op} {action: finish|undo}` settle it.
+
+## v1.14 amendment (December 28, 2026)
+
+C1 moves to `1.14.0` additively with plugins, signed sources and the source
+list. ZeroClaw is the plugin host; Hutch does not load plugins itself.
+
+- `GET /v1/plugins/host` says whether the engine Hutch runs has ZeroClaw's
+  plugin host: `available`, `reason` (`built_without_plugins`,
+  `engine_not_verified`, `engine_missing`, `probe_failed`), the engine's
+  version and commit, and `required_feature` (`plugins-wasm-cranelift`). The
+  binary is checked against its pin before it is run. The official v0.9.0
+  release binary has the host; the S0.1 source build does not.
+- `POST /v1/plugins/catalog {registry}` lists a ZeroClaw `registry.json` at an
+  `https` URL the person names. Each package shows `trust` (`unverified`:
+  the signature is checked by ZeroClaw at install), the policy classes it
+  needs (`install` always), `unsupported_capabilities`, `installable`,
+  `blocked_by` and the `digest` to approve it with. Entries that do not parse
+  are left out and listed in `issues`.
+- `POST /v1/plugins/install {registry, name, version, digest}` installs the
+  entry through ZeroClaw if it still matches `digest` (`409 digest_mismatch`).
+  ZeroClaw refuses an unsigned, untrusted or altered package
+  (`422 plugin_refused` with its reason). `GET /v1/plugins`,
+  `POST /v1/plugins/{name}/verify` and `DELETE /v1/plugins/{name}` list,
+  load-check and remove. Installed plugins stay off for the agent
+  (`enabled_for_agent: false`). All of these answer `409
+  plugin_host_unavailable` without a host and `409 plugin_config_not_ready`
+  until ZeroClaw's config holds Hutch's closed plugin settings.
+  `POST /v1/plugins/{name}/update` answers `501 plugin_update_not_built`.
+- `GET`, `POST {publisher_key, label}` and `DELETE /v1/plugins/trust/{key}`
+  keep the Ed25519 public keys written into ZeroClaw's
+  `trusted_publisher_keys` under `signature_mode = "strict"`.
+- `GET`, `POST {principal, public_key}` and
+  `DELETE /v1/skills/trust/{principal}` keep the `ssh-ed25519` public keys
+  whose signed commits make a skill source `trust: signed` with `signed_by`
+  in the catalog and the review.
+- `GET /v1/extensions/sources` lists known sources; only the signed Hutch
+  catalog is `default_on`.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -762,7 +864,7 @@ catalog.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.11.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.14.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -789,7 +891,8 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 `export_too_large` and `scrub_unavailable` problems. The v1.9 amendment adds the
 agent routes and direct, routine and channel conversations; the v1.10 amendment
 adds group conversations, their participant routes, the hand-off route and
-agent delegation. Additive fields may land in `/v1`
+agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
+adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

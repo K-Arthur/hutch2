@@ -158,7 +158,7 @@ fn handle(
             body: request.body.clone(),
         });
     if request.method == "GET" && request.path.starts_with("/sse") {
-        handle_sse_get(stream, sse_streams);
+        handle_sse_get(stream, sse_streams, &request.path);
         return;
     }
     let parsed = json::parse(request.body.trim()).ok();
@@ -193,7 +193,13 @@ fn handle(
     let _ = stream.flush();
 }
 
-fn handle_sse_get(mut stream: TcpStream, sse_streams: Arc<Mutex<Vec<TcpStream>>>) {
+/// `GET /sse?endpoint=<value>` announces `<value>` as the message endpoint, so
+/// a test can make the server point the client somewhere else.
+fn handle_sse_get(mut stream: TcpStream, sse_streams: Arc<Mutex<Vec<TcpStream>>>, path: &str) {
+    let endpoint = path
+        .split_once("?endpoint=")
+        .map(|(_, value)| value.to_string())
+        .unwrap_or_else(|| "/messages".to_string());
     let head =
         "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: keep-alive\r\n\r\n";
     let _ = stream.write_all(head.as_bytes());
@@ -203,7 +209,8 @@ fn handle_sse_get(mut stream: TcpStream, sse_streams: Arc<Mutex<Vec<TcpStream>>>
         .unwrap_or_else(|p| p.into_inner())
         .push(stream);
     if let Ok(mut writer) = writer {
-        let _ = writer.write_all(b"event: endpoint\ndata: /messages\r\n\r\n");
+        let event = format!("event: endpoint\ndata: {endpoint}\r\n\r\n");
+        let _ = writer.write_all(event.as_bytes());
         let _ = writer.flush();
     }
 }

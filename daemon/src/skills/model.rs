@@ -41,6 +41,8 @@ pub struct Skill {
     pub autonomy_defaults: Option<Json>,
     pub instructions: String,
     pub declared_tools: Vec<String>,
+    /// What the skill asks for (`permissions`); informational, grants nothing.
+    pub requested_permissions: Vec<String>,
     pub web_search: bool,
     pub scripts: Vec<SkillScript>,
     pub files: Vec<SkillFile>,

@@ -128,6 +128,7 @@ pub fn build_scripts(
     };
     let mut scripts = Vec::new();
     for entry in entries {
+        let interpreter = allowed_interpreter(skill_id, &entry)?;
         if !files.iter().any(|file| file == &entry.path) {
             return Err(format!(
                 "skill {skill_id}: script {} is missing at {}",
@@ -140,8 +141,8 @@ pub fn build_scripts(
         scripts.push(SkillScript {
             name: entry.name,
             path: entry.path,
-            class: entry.class,
-            interpreter: entry.interpreter,
+            class: class_floor(entry.class),
+            interpreter: Some(interpreter),
             description: entry.description,
             tool_name,
         });
@@ -156,6 +157,41 @@ pub fn build_scripts(
         }
     }
     Ok(scripts)
+}
+
+/// Interpreters a skill script may name; each is looked up on `PATH`.
+pub const INTERPRETERS: &[&str] = &["python3", "python", "node", "sh", "bash", "ruby", "perl"];
+
+/// Running a script is running code, so a skill cannot declare it a read or
+/// a write: every script is at least `execute`. Classes the policy treats as
+/// stricter (send, pay, sign) are kept.
+pub fn class_floor(declared: ActionClass) -> ActionClass {
+    match declared {
+        ActionClass::Send | ActionClass::Pay | ActionClass::Sign => declared,
+        _ => ActionClass::Execute,
+    }
+}
+
+fn allowed_interpreter(skill_id: &str, entry: &Entry) -> Result<String, String> {
+    let chosen = entry
+        .interpreter
+        .clone()
+        .or_else(|| infer_interpreter(&entry.path))
+        .ok_or_else(|| {
+            format!(
+                "skill {skill_id}: script {} needs an interpreter ({})",
+                entry.name,
+                INTERPRETERS.join(", ")
+            )
+        })?;
+    if !INTERPRETERS.contains(&chosen.as_str()) {
+        return Err(format!(
+            "skill {skill_id}: script {} names interpreter {chosen:?}; allowed are {}",
+            entry.name,
+            INTERPRETERS.join(", ")
+        ));
+    }
+    Ok(chosen)
 }
 
 struct Entry {

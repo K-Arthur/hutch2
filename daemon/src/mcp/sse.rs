@@ -1,20 +1,22 @@
 //! Minimal SSE MCP reader: background GET stream parsing `endpoint` and JSON
 //! `data:` events. Loopback HTTP uses a raw socket with short read timeouts so
-//! shutdown is prompt; HTTPS falls back to the existing streaming transport.
+//! shutdown is prompt; HTTPS streams through `http_tls`. Both connect to the
+//! address `net_guard` pinned, and an `endpoint` event that leaves the
+//! configured origin is refused rather than followed.
 
 use std::collections::VecDeque;
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::json::{self, Json};
-use crate::provider::http::{HttpRequest, HttpTransport, SystemHttp};
-
+use super::http_tls;
 use super::logs::LogBuffer;
+use super::net_guard::{Admitted, same_origin_endpoint};
+use crate::json::{self, Json};
 
 pub(super) enum SseEvent {
     Endpoint(String),
@@ -23,8 +25,8 @@ pub(super) enum SseEvent {
 }
 
 pub(super) struct SseReader {
-    base_url: String,
-    endpoint: Option<String>,
+    base: Admitted,
+    endpoint: Option<Admitted>,
     pending: VecDeque<Json>,
     receiver: Receiver<SseEvent>,
     stop: Arc<AtomicBool>,
@@ -34,25 +36,29 @@ pub(super) struct SseReader {
 }
 
 impl SseReader {
-    pub(super) fn start(url: String, headers: Vec<(String, String)>, logs: Arc<LogBuffer>) -> Self {
+    pub(super) fn start(
+        base: Admitted,
+        headers: Vec<(String, String)>,
+        logs: Arc<LogBuffer>,
+    ) -> Self {
         let (sender, receiver) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        let raw_http = url.starts_with("http://");
+        let raw_http = base.target.origin.scheme == "http";
         let thread = {
-            let url = url.clone();
+            let pin = base.clone();
             let stop = Arc::clone(&stop);
             let logs = Arc::clone(&logs);
             Some(std::thread::spawn(move || {
                 if raw_http {
-                    raw_sse_loop(&url, &headers, &logs, &sender, &stop);
+                    raw_sse_loop(&pin, &headers, &logs, &sender, &stop);
                 } else {
-                    https_sse_loop(&url, &headers, &logs, &sender, &stop);
+                    https_sse_loop(&pin, &headers, &logs, &sender, &stop);
                 }
                 let _ = sender.send(SseEvent::Closed("SSE stream closed".to_string()));
             }))
         };
         Self {
-            base_url: url,
+            base,
             endpoint: None,
             pending: VecDeque::new(),
             receiver,
@@ -63,7 +69,7 @@ impl SseReader {
         }
     }
 
-    pub(super) fn wait_endpoint(&mut self, timeout: Duration) -> Result<String, String> {
+    pub(super) fn wait_endpoint(&mut self, timeout: Duration) -> Result<Admitted, String> {
         if let Some(endpoint) = &self.endpoint {
             return Ok(endpoint.clone());
         }
@@ -75,7 +81,7 @@ impl SseReader {
             }
             match self.receiver.recv_timeout(remaining) {
                 Ok(SseEvent::Endpoint(value)) => {
-                    let resolved = resolve_endpoint(&self.base_url, &value);
+                    let resolved = self.resolve(&value)?;
                     self.endpoint = Some(resolved.clone());
                     return Ok(resolved);
                 }
@@ -121,7 +127,7 @@ impl SseReader {
                     }
                 }
                 Ok(SseEvent::Endpoint(value)) => {
-                    self.endpoint = Some(resolve_endpoint(&self.base_url, &value));
+                    self.endpoint = Some(self.resolve(&value)?);
                 }
                 Ok(SseEvent::Closed(reason)) => {
                     return Err(self.logs.redact(&reason));
@@ -136,10 +142,16 @@ impl SseReader {
         }
     }
 
-    pub(super) fn endpoint_or_base(&mut self, timeout: Duration) -> String {
-        match self.wait_endpoint(timeout) {
-            Ok(endpoint) => endpoint,
-            Err(_) => self.base_url.clone(),
+    fn resolve(&self, endpoint: &str) -> Result<Admitted, String> {
+        match same_origin_endpoint(&self.base.target, endpoint) {
+            Ok(target) => Ok(Admitted {
+                target,
+                address: self.base.address,
+            }),
+            Err(error) => {
+                self.logs.push(&format!("[mcp] {error}"));
+                Err(error)
+            }
         }
     }
 }
@@ -159,59 +171,25 @@ fn matches_id(message: &Json, expected_id: i64) -> bool {
     message.get("id").and_then(Json::as_i64) == Some(expected_id)
 }
 
-fn resolve_endpoint(base: &str, endpoint: &str) -> String {
-    if endpoint.starts_with("http://") || endpoint.starts_with("https://") {
-        return endpoint.to_string();
-    }
-    let (scheme, rest) = base.split_once("://").unwrap_or(("http", base));
-    let authority = rest.split('/').next().unwrap_or(rest);
-    if endpoint.starts_with('/') {
-        format!("{scheme}://{authority}{endpoint}")
-    } else {
-        let base_dir = match rest.rfind('/') {
-            Some(index) => &rest[..=index],
-            None => "/",
-        };
-        format!("{scheme}://{authority}{base_dir}{endpoint}")
-    }
-}
-
 fn raw_sse_loop(
-    url: &str,
+    pin: &Admitted,
     headers: &[(String, String)],
     logs: &Arc<LogBuffer>,
     sender: &mpsc::Sender<SseEvent>,
     stop: &Arc<AtomicBool>,
 ) {
-    let Some(mut stream) = open_sse_stream(url, headers, logs) else {
+    let Some(mut stream) = open_sse_stream(pin, headers, logs) else {
         return;
     };
     pump_sse(&mut stream, logs, sender, stop);
 }
 
 fn open_sse_stream(
-    url: &str,
+    pin: &Admitted,
     headers: &[(String, String)],
     logs: &Arc<LogBuffer>,
 ) -> Option<TcpStream> {
-    let parsed = match parse_http_url(url) {
-        Ok(parsed) => parsed,
-        Err(error) => {
-            logs.push(&format!("[mcp] SSE url: {error}"));
-            return None;
-        }
-    };
-    let address = format!("{}:{}", parsed.host, parsed.port);
-    let Ok(socket) = address
-        .to_socket_addrs()
-        .ok()
-        .and_then(|mut it| it.next())
-        .ok_or(())
-    else {
-        logs.push("[mcp] SSE host did not resolve");
-        return None;
-    };
-    let mut stream = match TcpStream::connect_timeout(&socket, Duration::from_secs(5)) {
+    let mut stream = match TcpStream::connect_timeout(&pin.address, Duration::from_secs(5)) {
         Ok(stream) => stream,
         Err(error) => {
             logs.push(&format!("[mcp] SSE connect failed: {error}"));
@@ -221,7 +199,8 @@ fn open_sse_stream(
     let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
     let mut request = format!(
         "GET {} HTTP/1.1\r\nHost: {}\r\nAccept: text/event-stream\r\nConnection: close\r\n",
-        parsed.path, parsed.host
+        pin.target.path,
+        pin.target.origin.authority()
     );
     for (name, value) in headers {
         request.push_str(&format!("{name}: {value}\r\n"));
@@ -331,36 +310,8 @@ fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
-struct ParsedUrl {
-    host: String,
-    port: u16,
-    path: String,
-}
-
-fn parse_http_url(url: &str) -> Result<ParsedUrl, String> {
-    let rest = url
-        .strip_prefix("http://")
-        .ok_or_else(|| "raw SSE supports http:// loopback only".to_string())?;
-    let (authority, path) = match rest.find('/') {
-        Some(index) => (&rest[..index], &rest[index..]),
-        None => (rest, "/"),
-    };
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((host, port)) if port.chars().all(|ch| ch.is_ascii_digit()) => (
-            host.to_string(),
-            port.parse().map_err(|_| "invalid SSE port".to_string())?,
-        ),
-        _ => (authority.to_string(), 80),
-    };
-    Ok(ParsedUrl {
-        host,
-        port,
-        path: path.to_string(),
-    })
-}
-
 fn https_sse_loop(
-    url: &str,
+    pin: &Admitted,
     headers: &[(String, String)],
     logs: &Arc<LogBuffer>,
     sender: &mpsc::Sender<SseEvent>,
@@ -368,29 +319,14 @@ fn https_sse_loop(
 ) {
     let mut request_headers = vec![("Accept".to_string(), "text/event-stream".to_string())];
     request_headers.extend(headers.iter().cloned());
-    let request = HttpRequest {
-        method: "GET".to_string(),
-        url: url.to_string(),
-        headers: request_headers,
-        body: None,
-    };
     let mut pending = String::new();
-    let state = Mutex::new(SseState::default());
-    let result = SystemHttp.send_stream(&request, &mut |status, chunk| {
-        if let Some(code) = status
-            && code != 200
-        {
-            logs.push(&format!("[mcp] SSE GET returned HTTP {code}"));
-        }
-        if stop.load(Ordering::SeqCst) {
-            return;
-        }
+    let mut state = SseState::default();
+    let result = http_tls::stream_get(pin, &request_headers, stop, &mut |chunk| {
         pending.push_str(&String::from_utf8_lossy(chunk));
         while let Some(index) = pending.find('\n') {
             let line = pending[..index].trim_end_matches('\r').to_string();
             pending.drain(..=index);
-            let mut guard = state.lock().unwrap_or_else(|p| p.into_inner());
-            dispatch_sse_line(&line, &mut guard, logs, sender);
+            dispatch_sse_line(&line, &mut state, logs, sender);
         }
     });
     if let Err(error) = result {

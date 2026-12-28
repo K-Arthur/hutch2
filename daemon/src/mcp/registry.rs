@@ -64,6 +64,9 @@ impl McpRegistry {
     pub fn workspace(&self) -> &Path {
         &self.workspace
     }
+    pub(super) fn credentials(&self) -> &Arc<dyn CredentialStore> {
+        &self.credentials
+    }
     pub(super) fn slot(&self, name: &str) -> Result<Arc<Slot>, String> {
         let mut slots = self.inner.slots.lock().unwrap_or_else(|p| p.into_inner());
         Ok(Arc::clone(
@@ -80,6 +83,7 @@ impl McpRegistry {
         }
         let config = load_server(&self.app_data, name)?
             .ok_or_else(|| format!("unknown MCP server {name}"))?;
+        super::lifecycle::start_allowed(&self.app_data, name)?;
         let stamp = config_stamp(&self.app_data, name, &config);
         let slot = self.slot(name)?;
         let mut state = slot.lock();
@@ -140,6 +144,15 @@ impl McpRegistry {
         std::thread::spawn(move || reaper_loop(inner, slot));
     }
     fn redactor_for(&self, config: &McpServerConfig) -> Result<Redactor, String> {
+        // Refresh a due sign-in first, so the redactor knows the new token.
+        if let Some(reference) = &config.oauth_ref {
+            super::oauth::tokens::fresh_access_token(
+                self.credentials.as_ref(),
+                &self.app_data,
+                &config.name,
+                reference,
+            )?;
+        }
         let mut secrets = Vec::new();
         for reference in config.credential_refs() {
             let value = self.credentials.mcp_credential_resolve(&reference)?;
@@ -173,18 +186,27 @@ impl McpRegistry {
             headers.insert(name.clone(), value);
         }
         if let Some(reference) = &config.oauth_ref {
-            let token = self
-                .credentials
-                .mcp_credential_resolve(reference)
-                .map_err(|error| format!("MCP server {} oauth: {error}", config.name))?;
+            let managed = super::oauth::tokens::fresh_access_token(
+                self.credentials.as_ref(),
+                &self.app_data,
+                &config.name,
+                reference,
+            )?;
+            let token = match managed {
+                Some(token) => token,
+                None => self
+                    .credentials
+                    .mcp_credential_resolve(reference)
+                    .map_err(|error| format!("MCP server {} oauth: {error}", config.name))?,
+            };
             headers
                 .entry("Authorization".to_string())
                 .or_insert_with(|| format!("Bearer {token}"));
         }
         if config.is_http() {
-            Ok(McpConnection::Http(HttpMcpClient::new(
+            Ok(McpConnection::Http(Box::new(HttpMcpClient::new(
                 config, headers, logs,
-            )?))
+            )?)))
         } else {
             Ok(McpConnection::Stdio(McpClient::spawn_with(
                 config, env, logs,
@@ -314,7 +336,7 @@ impl McpRegistry {
 
     /// Invalidate schema caches and close all processes after config changes.
     pub fn reload(&self) -> Result<(), String> {
-        load_servers(&self.app_data)?;
+        super::config::load_servers_report(&self.app_data)?;
         self.close_all();
         let slots: Vec<Arc<Slot>> = {
             let map = self.inner.slots.lock().unwrap_or_else(|p| p.into_inner());
