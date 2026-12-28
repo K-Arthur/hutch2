@@ -1,7 +1,3 @@
-use std::io::Read;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
-
 pub const PRESENCE_FRAME_MS: u64 = 120;
 pub const CURSOR_BLINK_MS: u64 = 530;
 pub const APPROVAL_PULSE_CYCLE_MS: u64 = 400;
@@ -58,7 +54,12 @@ fn os_reduced_motion() -> bool {
     false
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn command_output(program: &str, args: &[&str]) -> Option<String> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
     let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
