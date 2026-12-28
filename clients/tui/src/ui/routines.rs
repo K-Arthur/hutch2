@@ -6,11 +6,12 @@ use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::t5_common::{draw_header, keep_visible};
 use crate::work::routines::{RoutineKind, RoutineOutcome, RoutineView};
 
-const HINTS: [(&str, &str); 5] = [
+const HINTS: [(&str, &str); 6] = [
     ("j/k", "move"),
     ("enter", "open run or bot"),
     ("p", "pause / resume"),
     ("r", "run routine once"),
+    ("h", "history"),
     ("esc", "back"),
 ];
 

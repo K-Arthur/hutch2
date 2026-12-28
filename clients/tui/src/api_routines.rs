@@ -56,6 +56,11 @@ pub fn run_routine_now(client: &DaemonClient, id: &str, key: &str) -> Result<Val
     client.post_keyed(&path, None, WRITE_TIMEOUT, key)
 }
 
+pub fn fetch_routine_history(client: &DaemonClient, id: &str) -> Result<Value, Problem> {
+    let path = checked_path(id, "/runs")?;
+    client.get(&path, QUERY_TIMEOUT)
+}
+
 #[cfg(test)]
 mod tests {
     use super::checked_path;

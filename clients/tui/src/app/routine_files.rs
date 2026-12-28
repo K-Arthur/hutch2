@@ -8,7 +8,8 @@ use crate::api_work::change_key;
 use crate::app::App;
 use crate::events::WorkerCommand;
 use crate::model::Problem;
-use crate::work::routines::{RoutineFile, RoutineView, file_id};
+use crate::work::Overlay;
+use crate::work::routines::{RoutineFile, RoutineView, file_id, history_lines};
 
 impl App {
     pub(crate) fn apply_routine_files(&mut self, result: Result<Vec<RoutineFile>, Problem>) {
@@ -77,6 +78,47 @@ impl App {
             },
             format!("starting one run of {id}"),
         );
+    }
+
+    /// `h` on the Routines screen: the selected routine file's firings.
+    pub fn open_routine_history(&mut self) {
+        let Some(row) = self.work.routines.get(self.work.routines_selected).cloned() else {
+            self.set_notice("no routine selected");
+            return;
+        };
+        let Some(id) = file_id(&row).map(str::to_string) else {
+            self.set_notice("this row's last firing is shown above; enter opens its run");
+            return;
+        };
+        self.send_routine_command(
+            WorkerCommand::FetchRoutineHistory { id: id.clone() },
+            format!("reading the history of {id}"),
+        );
+    }
+
+    pub(crate) fn apply_routine_history(&mut self, id: &str, result: Result<Value, Problem>) {
+        match result {
+            Ok(firings) => {
+                let name = self
+                    .work
+                    .routine_files
+                    .iter()
+                    .find(|file| file.id == id)
+                    .map(|file| file.name.clone())
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or_else(|| id.to_string());
+                self.notice = None;
+                self.overlay = Overlay::Source {
+                    title: format!("History · {name}"),
+                    lines: history_lines(&firings),
+                    scroll: 0,
+                };
+            }
+            Err(problem) => {
+                self.set_notice(format!("history of {id} unavailable: {}", problem.text()));
+            }
+        }
+        self.dirty = true;
     }
 
     fn send_routine_command(&mut self, command: WorkerCommand, notice: String) {

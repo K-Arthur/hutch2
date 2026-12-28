@@ -33,6 +33,12 @@ pub(super) fn handle(
             let result = api_routines::run_routine_now(client, id, key);
             changed(client, tx, id, "run", result);
         }
+        WorkerCommand::FetchRoutineHistory { id } => {
+            let _ = tx.send(AppEvent::RoutineHistory {
+                id: id.clone(),
+                result: api_routines::fetch_routine_history(client, id),
+            });
+        }
         _ => return false,
     }
     true
