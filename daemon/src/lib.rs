@@ -9,6 +9,7 @@ pub mod channels;
 pub mod conversations;
 pub mod exports;
 pub mod feed;
+pub mod hooks;
 pub mod instance;
 pub mod json;
 pub mod mcp;
