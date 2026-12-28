@@ -225,6 +225,13 @@ export function bindRoutines(main, ctx) {
       }
       return;
     }
+    const edit = path.find((n) => n?.dataset?.editRoutine);
+    if (edit) {
+      try {
+        await openNewRoutineModal(ctx.state.assistants, { routineId: edit.dataset.editRoutine, onCreated: () => ctx.refreshRoute() });
+      } catch (err) { ctx.showError(err); }
+      return;
+    }
     const run = path.find((n) => n?.dataset?.runRoutine);
     if (run) {
       try {

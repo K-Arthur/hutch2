@@ -121,3 +121,47 @@
 .routines-view[data-filter="failing"] .routine-row:not(.routine-head):not([data-failing="true"]) {
   display: none;
 }
+
+/* Routine editor (Figma AI03). */
+.routine-edit-link {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-align: start;
+}
+
+.routine-edit-link:hover {
+  text-decoration: underline;
+}
+
+.routine-edit-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.routine-edit-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-12);
+}
+
+.routine-next-runs {
+  margin: 0;
+  padding: var(--space-12);
+  border-radius: var(--radius-10);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font: var(--font-mono-data);
+  white-space: pre-wrap;
+}
+
+.routine-edit-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+}
