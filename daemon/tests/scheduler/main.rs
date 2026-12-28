@@ -1,6 +1,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod computer;
 mod harness;
 mod helpers;
 mod hooks;
