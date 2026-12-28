@@ -1,6 +1,7 @@
 //! Plugin routes on an engine without ZeroClaw's plugin host: the host check
 //! says so, every step that needs the host answers 409
-//! `plugin_host_unavailable`, and a registry must be named and https.
+//! `plugin_host_unavailable`, a registry must be named and https, and the
+//! trust list takes only well-formed public keys.
 
 #[path = "support/mod.rs"]
 mod support;
@@ -48,6 +49,23 @@ fn without_a_plugin_host_nothing_installs() {
             "{method} {path}"
         );
     }
+
+    let (status, keys) = call(port, "GET", "/v1/plugins/trust", "");
+    assert_eq!((status, keys.to_string()), (200, "[]".to_string()));
+    let key = "ab".repeat(32);
+    let add = format!(r#"{{"publisher_key":"{key}","label":"test key"}}"#);
+    let (status, keys) = call(port, "POST", "/v1/plugins/trust", &add);
+    assert_eq!(status, 200, "{keys}");
+    assert!(keys.to_string().contains(&key));
+    let (status, _) = call(
+        port,
+        "POST",
+        "/v1/plugins/trust",
+        r#"{"publisher_key":"nope"}"#,
+    );
+    assert_eq!(status, 400);
+    let (status, keys) = call(port, "DELETE", &format!("/v1/plugins/trust/{key}"), "");
+    assert_eq!((status, keys.to_string()), (200, "[]".to_string()));
 
     let (status, _) = call(port, "POST", "/v1/plugins/catalog", "{}");
     assert_eq!(status, 400);

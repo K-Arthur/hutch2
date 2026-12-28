@@ -135,8 +135,9 @@ pub fn entry_json(entry: &Entry, host: &HostStatus) -> Json {
     } else if !supported {
         Json::string("unsupported_capability")
     } else {
-        Json::string("plugin_install_not_built")
+        Json::Null
     };
+    let installable = host.available && supported;
     let needs: Vec<String> = classes.iter().map(|c| c.as_str().to_string()).collect();
     Json::object(vec![
         ("name", Json::string(&entry.name)),
@@ -150,14 +151,15 @@ pub fn entry_json(entry: &Entry, host: &HostStatus) -> Json {
         ("trust", Json::string("unverified")),
         ("needs", strings(&needs)),
         ("unsupported_capabilities", strings(&unsupported)),
-        ("installable", Json::Bool(false)),
+        ("installable", Json::Bool(installable)),
+        ("digest", Json::string(super::ops::digest(entry))),
         ("blocked_by", blocked_by),
     ])
 }
 
-/// Fetches and lists a registry. The URL goes through `net_guard` like any
-/// remote address: https, no private or metadata addresses, no redirects.
-pub fn browse(registry_url: &str, host: &HostStatus) -> Result<Json, String> {
+/// Fetches a registry. The URL goes through `net_guard` like any remote
+/// address: https, no private or metadata addresses, no redirects.
+pub fn fetch(registry_url: &str) -> Result<(Vec<Entry>, Vec<String>), String> {
     let target = crate::mcp::net_guard::parse_target(registry_url)?;
     if target.origin.scheme != "https" {
         return Err("the registry URL must be https".to_string());
@@ -166,7 +168,21 @@ pub fn browse(registry_url: &str, host: &HostStatus) -> Result<Json, String> {
     if reply.status != 200 {
         return Err(format!("the registry answered HTTP {}", reply.status));
     }
-    let (entries, issues) = parse(&reply.json)?;
+    parse(&reply.json)
+}
+
+/// The entry for exactly `name` and `version`, read from the registry now.
+pub fn find(registry_url: &str, name: &str, version: &str) -> Result<Option<Entry>, String> {
+    let (entries, _) = fetch(registry_url)?;
+    Ok(entries
+        .into_iter()
+        .find(|entry| entry.name == name && entry.version == version))
+}
+
+/// Lists a registry with what each package needs and whether it can be
+/// installed now.
+pub fn browse(registry_url: &str, host: &HostStatus) -> Result<Json, String> {
+    let (entries, issues) = fetch(registry_url)?;
     Ok(Json::object(vec![
         ("registry", Json::string(registry_url)),
         ("host", host.to_json()),
