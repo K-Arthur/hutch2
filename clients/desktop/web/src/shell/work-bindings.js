@@ -232,6 +232,14 @@ export function bindRoutines(main, ctx) {
       } catch (err) { ctx.showError(err); }
       return;
     }
+    const hook = path.find((n) => n?.dataset?.webhookBot);
+    if (hook) {
+      try {
+        const { openWebhookPanel } = await import("./views/routine-webhook.js");
+        await openWebhookPanel({ botId: hook.dataset.webhookBot, path: hook.dataset.webhookPath, assistantName: hook.dataset.webhookName, api: ctx.api });
+      } catch (err) { ctx.showError(err); }
+      return;
+    }
     const run = path.find((n) => n?.dataset?.runRoutine);
     if (run) {
       try {

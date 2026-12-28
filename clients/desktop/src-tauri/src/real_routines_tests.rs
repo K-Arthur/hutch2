@@ -62,6 +62,15 @@ fn an_assistants_schedule_and_triggers_follow_its_pause() {
     let rows = list_with(json!([assistant("mail", false)]), "a-running");
     assert_eq!(row(&rows, "bot-cron-mail")["enabled"], true);
     assert_eq!(row(&rows, "bot-trigger-mail-0")["status"], "Active");
+    assert_eq!(
+        row(&rows, "bot-trigger-mail-0")["hook_path"],
+        "/x",
+        "a webhook row names its path"
+    );
+    assert_eq!(
+        row(&rows, "bot-trigger-mail-0")["schedule"],
+        "When something posts to /hooks/x"
+    );
     let rows = list_with(json!([routine(false, cron())]), "r-scope");
     assert_eq!(row(&rows, "routine-1")["toggle_scope"], "routine");
 }

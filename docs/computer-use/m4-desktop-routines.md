@@ -1,4 +1,4 @@
-# M4: the desktop Routines list, editor and history
+# M4: the desktop Routines list, editor, history and webhooks
 
 Figma: desktop section AI, screens AI01 (list), AI03 (editor) and AJ01 (Hutch not running).
 
@@ -108,7 +108,45 @@ is left out rather than guessed.
 Editing an "every N" routine now keeps its saved start time when the interval
 is unchanged, so saving an edit does not move when it fires.
 
+## Webhook triggers (Figma AI05)
+
+An assistant's webhook trigger shows in the list as "When something posts to
+/hooks/<path>". Its name opens a side panel built from `GET /v1/hooks` and
+`GET /v1/hooks/deliveries?path=…&limit=20`:
+
+- the address to call, with Copy;
+- whether the trigger has a token. Without one every call is refused.
+  "Make a token" sends `POST /v1/hooks/token` with a new Idempotency-Key for
+  each press. The answer's token is shown once in the panel with a Copy
+  button and a "Copy the token now" warning; the app keeps it nowhere, and
+  it is gone when the panel closes. A replayed press does not show it again.
+- "Rotate token" and "Remove token" each need a second press, which says what
+  happens: the old token stops working at once, or calls are refused until a
+  new token is made. Remove sends `DELETE /v1/hooks/token?bot_id=…&path=…`.
+- how to call it (token in the `X-Hutch-Hook-Token` header only, an
+  Idempotency-Key makes a repeat a no-op, JSON up to 64 KB);
+- that it is local only: the relay does not carry webhooks;
+- the last 20 deliveries, newest first: when, whether a key was sent, the
+  size, and what came of it (Accepted; Duplicate, ignored; Too large;
+  Refused: wrong token or no token; Assistant could not start). Token changes
+  made from the app are listed too. Bodies are never shown.
+
+Assistant ids and trigger paths are checked before anything is sent, and are
+percent-encoded in queries.
+
+Checked in the real desktop app against a real daemon: a token made from the
+panel and copied from it let a real call in (202, and the assistant's run
+started); the same Idempotency-Key again was a duplicate; a wrong token and
+no token were refused (401); a 70 KB body was refused (413); each showed in
+the panel's list. Remove made the daemon report no token.
+
+The design's Idempotency-Key column shows the caller's key; the daemon keeps
+only a digest of it, so the panel says "with key" or "no key". The design's
+"Remove webhook" removes the trigger from the assistant; this panel removes
+only the token, because the trigger itself is part of the assistant's
+settings.
+
 ## Not in this part
 
-The editor's lower half (AI04: several steps, retries, failure alert, where results go, missed runs) and conditions, webhook trigger tokens (AI05), the failure alert (AI07), the "Waiting for you" filter (it needs the
+The editor's lower half (AI04: several steps, retries, failure alert, where results go, missed runs) and conditions, the failure alert (AI07), the "Waiting for you" filter (it needs the
 approvals a routine run is waiting on), and the computer-use screens (AG, AH).

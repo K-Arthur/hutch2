@@ -78,9 +78,7 @@ function routineRow(item, byId, now) {
     <span class="routine-who" role="cell">
       ${assistantFace(bot, "sm")}
       <span class="routine-main">
-        <span class="routine-name">${item.source === "routine_file" && item.can_change
-          ? `<button type="button" class="routine-edit-link" data-edit-routine="${esc(item.routine_id)}" aria-label="Edit ${esc(item.name)}">${esc(item.name)}</button>`
-          : esc(item.name || item.title)} ${failing}</span>
+        <span class="routine-name">${nameCell(item)} ${failing}</span>
         <span class="routine-schedule">${esc(who)}${item.source === "routine_file" ? "" : ` · ${esc(item.schedule || item.cron || "")}`}</span>
         ${scopeNote}
       </span>
@@ -90,6 +88,16 @@ function routineRow(item, byId, now) {
     <span class="routine-last" role="cell">${resultCell(item, now)}</span>
     <span class="routine-on" role="cell">${runNow}${toggleCell(item, who, shared, checked)}</span>
   </div>`;
+}
+
+function nameCell(item) {
+  if (item.source === "routine_file" && item.can_change) {
+    return `<button type="button" class="routine-edit-link" data-edit-routine="${esc(item.routine_id)}" aria-label="Edit ${esc(item.name)}">${esc(item.name)}</button>`;
+  }
+  if (item.source === "trigger" && item.hook_path) {
+    return `<button type="button" class="routine-edit-link" data-webhook-bot="${esc(item.assistant_id)}" data-webhook-path="${esc(item.hook_path)}" data-webhook-name="${esc(item.assistant_name)}" aria-label="Webhook trigger of ${esc(item.assistant_name)}">${esc(item.name || item.title)}</button>`;
+  }
+  return esc(item.name || item.title);
 }
 
 function filterChip(id, label, count, current) {
