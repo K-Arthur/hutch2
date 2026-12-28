@@ -3,6 +3,8 @@ mod support;
 
 mod harness;
 mod helpers;
+mod routines;
+mod routines_retry;
 mod schedule_completed_digest;
 mod schedule_park;
 mod schedule_pause;

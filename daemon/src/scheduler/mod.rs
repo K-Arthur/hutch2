@@ -8,6 +8,10 @@ mod pause_gate;
 mod posix;
 mod records;
 mod report;
+mod routine_history;
+mod routine_records;
+mod routine_runner;
+mod routine_settle;
 mod run_bridge;
 mod runner;
 mod schedule_outcome;
@@ -24,6 +28,10 @@ pub use clock::{format_utc, parse_utc};
 pub use cron::Cron;
 pub use timezone::{LocalMoment, Timezone};
 
+pub(crate) use routine_history::{assistant_firings, firings as routine_firings};
+pub(crate) use routine_runner::{
+    record_change as record_routine_change, run_now as run_routine_now,
+};
 pub(crate) use runner::{spawn, tick};
 pub(crate) use triggers::{email_arrived, webhook_received};
 

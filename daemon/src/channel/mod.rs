@@ -35,6 +35,8 @@ mod proposals;
 mod provider;
 mod ready_made;
 mod routes;
+mod routines;
+mod routines_view;
 mod run;
 mod server;
 mod services;
