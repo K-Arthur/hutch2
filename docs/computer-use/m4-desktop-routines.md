@@ -1,6 +1,6 @@
-# M4: the desktop Routines list
+# M4: the desktop Routines list and editor
 
-Figma: desktop section AI, screen AI01 (list) and AJ01 (Hutch not running).
+Figma: desktop section AI, screens AI01 (list), AI03 (editor) and AJ01 (Hutch not running).
 
 ## What it shows
 
@@ -56,8 +56,42 @@ results are not known while Hutch is stopped, and the rows say so.
   Paused filter hid the rest; with the daemon stopped the same three rows
   read from disk as Read only.
 
+## The editor (Figma AI03)
+
+`+ New routine` (on the screen and in the title bar) and a routine file's name
+open the editor:
+
+| Section | Fields |
+| --- | --- |
+| Who and what | Name, agent, what to do |
+| When | On a schedule (Every day, Weekdays, Weekly with its day, or Custom cron; the time; the time zone, this computer's by default), Every (a number of minutes, hours or days), Once (a date and time), or Only when you run it |
+| Next three runs | from `POST /v1/routines/preview`, shown in the routine's own time zone once the name and what to do are filled in; the daemon's refusal is shown in their place |
+| Start within 5 minutes | `stagger_seconds` 300 or 0 |
+
+Save keeps a routine on or off as it was; a new routine is saved off. Turn on
+is offered while the routine is off and saves it on, because turning a
+routine on is the person's own step. A new routine's id comes from its name
+(`Weekly report` becomes `weekly-report`, with `-2` and so on when taken). An
+edit reads the file again and sends it back whole with the editor's fields
+changed, so retries, overlap, missed runs and the created time stay as they
+were; the list's derived fields are never sent. The desktop calls
+`GET /v1/routines/{id}`, `POST /v1/routines/preview`, `POST /v1/routines`
+and `PUT /v1/routines/{id}`, each with an Idempotency-Key, and refuses ids
+that are not plain routine ids before any call.
+
+The older New routine dialog, which made a `routine-*` assistant with a cron
+schedule, is replaced by this editor. Routines made that way still list and
+pause as before.
+
+One limit seen while checking it: the desktop shows times with the web view's
+own time-zone data, and the daemon fires them with the system's
+(`/usr/share/zoneinfo`). When the two disagree the times read wrong by the
+difference. Here, tzdata 2026f has Alberta (`America/Edmonton`) on UTC−6 all
+year from November 2026, while the web view still used UTC−7, so a 09:00
+Edmonton routine read as 08:00. `America/Cambridge_Bay` agreed in both.
+
 ## Not in this part
 
-The routine editor (AI03, AI04), webhook trigger tokens (AI05), history
+The editor's lower half (AI04: several steps, retries, failure alert, where results go, missed runs) and conditions, webhook trigger tokens (AI05), history
 (AI06), the failure alert (AI07), the "Waiting for you" filter (it needs the
 approvals a routine run is waiting on), and the computer-use screens (AG, AH).
