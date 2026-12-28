@@ -29,6 +29,8 @@ mod media;
 mod media_assistant;
 mod media_stream;
 mod plugins;
+#[cfg(any(target_os = "windows", test))]
+mod presence_windows;
 mod private_route;
 mod problem;
 mod proposals;
