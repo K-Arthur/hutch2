@@ -370,7 +370,15 @@ calls a daemon route; nothing is kept only in the terminal.
 - **Assistants (2):** `m` message the selected agent (opens or makes its
   direct conversation), `t` add from a template, `d` duplicate with its own
   workspace, `x` archive after a yes (never the main agent), `v` archived
-  agents with `r` restore, `p` bot packages.
+  agents with `r` restore, `p` bot packages, `e` the agent's instructions.
+- **Agent instructions (`e` on the roster, design 66 and 67):** the editor
+  reads the agent fresh from `GET /v1/agents/{id}`, then edits its job line,
+  its instructions (a multi-line editor) and up to 3 delegates; `tab` moves
+  between them. `ctrl+s` sends one keyed `PATCH /v1/agents/{id}` with only
+  the fields that changed. A delegate with tools the agent lacks, a fourth
+  delegate or the agent itself cannot be picked, and the daemon's own refusal
+  (for example an archived delegate) shows on the screen with the edits kept.
+  `esc` with unsaved edits asks once before discarding them.
 - **Conversations (go to `o`):** direct, group and job conversations from
   `/v1/conversations`, filtered with `f` and `/`. `n` new direct, `g` new
   group (pick two or more; the first picked leads), `a` archived, `i` brings
@@ -394,7 +402,7 @@ calls a daemon route; nothing is kept only in the terminal.
 
 `tests/abc_screens.rs` covers the keys, routes and frames headlessly.
 `tests/abc_real.rs` (ignored) drives the same screens against a real daemon on
-ZeroClaw: start `cargo test -p hutch-daemon --test desktop_e2e_host -- --ignored`
+ZeroClaw (including an instructions edit read back fresh): start `cargo test -p hutch-daemon --test desktop_e2e_host -- --ignored`
 with `HUTCH_ZEROCLAW_BIN` and `HUTCH_E2E_HOST_FILE` set, then run
 `cargo test -p hutch-tui --test abc_real -- --ignored` with the same
 `HUTCH_E2E_HOST_FILE`, and touch `<file>.done` when it ends.

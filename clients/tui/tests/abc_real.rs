@@ -140,6 +140,63 @@ fn roster_part(app: &mut App, rx: &Receiver<AppEvent>) {
     });
 }
 
+fn loaded(app: &App) -> bool {
+    app.work
+        .abc
+        .editor
+        .as_ref()
+        .is_some_and(|editor| editor.original.is_some())
+}
+
+fn instructions_part(app: &mut App, rx: &Receiver<AppEvent>) {
+    app.open_assistants(None);
+    pump(app, rx, "the roster", |app| {
+        app.bots.iter().any(|bot| bot.id == "alpha")
+    });
+    select_bot(app, "alpha");
+    press(app, KeyCode::Char('e'));
+    pump(app, rx, "alpha's instructions", loaded);
+    app.handle_input(InputEvent::Key(KeyEvent::new(
+        KeyCode::End,
+        KeyModifiers::CONTROL,
+    )));
+    press(app, KeyCode::Enter);
+    type_text(app, "Answer in one line.");
+    press(app, KeyCode::Tab);
+    let at = {
+        let editor = app.work.abc.editor.as_ref().unwrap();
+        let choices = editor.choices(&app.work.abc.agents);
+        choices
+            .iter()
+            .position(|choice| choice.id == "beta")
+            .expect("beta")
+    };
+    app.work.abc.editor.as_mut().unwrap().selected = at;
+    press(app, KeyCode::Char(' '));
+    app.handle_input(InputEvent::Key(KeyEvent::new(
+        KeyCode::Char('s'),
+        KeyModifiers::CONTROL,
+    )));
+    pump(app, rx, "the save", |app| {
+        notice_has(app, "saved") || notice_has(app, "refused")
+    });
+    assert!(app.work.abc.editor.is_none(), "{:?}", app.work.abc.editor);
+    press(app, KeyCode::Char('e'));
+    pump(app, rx, "alpha read again", loaded);
+    let editor = app.work.abc.editor.as_ref().unwrap();
+    assert!(
+        editor.persona.content.ends_with("\nAnswer in one line."),
+        "{:?}",
+        editor.persona.content
+    );
+    assert_eq!(editor.delegates, ["beta"]);
+    eprintln!(
+        "instructions after a save and a fresh read:\n{}",
+        ui::render(app, 120, 40).lines().join("\n")
+    );
+    press(app, KeyCode::Esc);
+}
+
 fn group_part(app: &mut App, rx: &Receiver<AppEvent>) {
     app.open_conversations();
     pump(app, rx, "the list", |app| {
@@ -291,6 +348,7 @@ fn direct_part(app: &mut App, rx: &Receiver<AppEvent>) {
 fn agents_bots_and_conversations_work_end_to_end_in_the_terminal() {
     let (mut app, rx, dir) = connect();
     roster_part(&mut app, &rx);
+    instructions_part(&mut app, &rx);
     group_part(&mut app, &rx);
     handoff_part(&mut app, &rx);
     package_part(&mut app, &rx, &dir);
