@@ -9,7 +9,7 @@ TUI section 12). It ships in milestones, one slice per pull request.
 | --- | --- | --- |
 | M0 Gate hardening | Every ZeroClaw tool call that needs approval reaches Hutch's gate; ZeroClaw's own scheduler, browser and screenshot tools are never offered | [m0-gate.md](m0-gate.md) |
 | M1 Routine core | Routines on the existing scheduler records, with retries that never repeat a side effect | [m1-routines.md](m1-routines.md) |
-| M2 Trigger hardening | Per-trigger webhook tokens, idempotency, size and rate limits | planned |
+| M2 Trigger hardening | Per-trigger webhook tokens in a header, idempotency, size and rate limits, events marked as outside data | [m2-hooks.md](m2-hooks.md) |
 | M3 Browser use | Browser use at isolation level 0 through Hutch's bridge | planned |
 | M4 Clients | Desktop and TUI screens from the Figma designs | planned |
 
