@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
 use crate::model::Problem;
-use crate::work::routines::RoutineFile;
+use crate::work::routines::{HookView, RoutineFile};
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(3);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -59,6 +59,37 @@ pub fn run_routine_now(client: &DaemonClient, id: &str, key: &str) -> Result<Val
 pub fn fetch_routine_history(client: &DaemonClient, id: &str) -> Result<Value, Problem> {
     let path = checked_path(id, "/runs")?;
     client.get(&path, QUERY_TIMEOUT)
+}
+
+pub fn fetch_hooks(client: &DaemonClient) -> Result<Vec<HookView>, Problem> {
+    let value = client.get("/v1/hooks", QUERY_TIMEOUT)?;
+    serde_json::from_value(value)
+        .map_err(|error| Problem::new(0, "invalid_payload", error.to_string()))
+}
+
+/// Makes a token for one webhook trigger, or replaces its token. The answer
+/// holds the token once; nothing here keeps it.
+pub fn issue_hook_token(
+    client: &DaemonClient,
+    bot_id: &str,
+    path: &str,
+    key: &str,
+) -> Result<Value, Problem> {
+    let body = json!({ "bot_id": bot_id, "path": path });
+    client.post_keyed("/v1/hooks/token", Some(&body), WRITE_TIMEOUT, key)
+}
+
+pub fn revoke_hook_token(
+    client: &DaemonClient,
+    bot_id: &str,
+    path: &str,
+) -> Result<Value, Problem> {
+    let target = format!(
+        "/v1/hooks/token?bot_id={}&path={}",
+        crate::api::encode_query(bot_id),
+        crate::api::encode_query(path)
+    );
+    client.request("DELETE", &target, None, WRITE_TIMEOUT)
 }
 
 #[cfg(test)]

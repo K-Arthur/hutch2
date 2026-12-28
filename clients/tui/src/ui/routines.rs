@@ -6,12 +6,13 @@ use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::t5_common::{draw_header, keep_visible};
 use crate::work::routines::{RoutineKind, RoutineOutcome, RoutineView};
 
-const HINTS: [(&str, &str); 6] = [
+const HINTS: [(&str, &str); 7] = [
     ("j/k", "move"),
     ("enter", "open run or bot"),
     ("p", "pause / resume"),
     ("r", "run routine once"),
     ("h", "history"),
+    ("w/x", "webhook token"),
     ("esc", "back"),
 ];
 
@@ -202,6 +203,10 @@ fn build_lines(app: &App, width: usize) -> Built {
         let selected = index == app.work.routines_selected;
         let start = built.lines.len();
         push_routine(&mut built.lines, routine, selected, app.unicode, width);
+        if let Some(path) = &routine.hook_path {
+            let label = token_label(app, &routine.bot_id, path);
+            push_field(&mut built.lines, "token", &label, width, selected);
+        }
         built.lines.push(Line::new());
         let end = built.lines.len().saturating_sub(1);
         built.ranges.push((start, end));
@@ -266,6 +271,20 @@ fn push_routine(
     };
     push_field(lines, "last", &last, width, selected);
     push_routine_state(lines, routine, width, selected);
+}
+
+fn token_label(app: &App, bot_id: &str, path: &str) -> String {
+    let Some(list) = app.work.hooks.as_deref() else {
+        return "not loaded yet".to_string();
+    };
+    match crate::work::routines::hooks::find(list, bot_id, path) {
+        Some(hook) if hook.token_set => format!(
+            "set · send it in X-Hutch-Hook-Token to POST {} · w replaces · x removes",
+            hook.inbound_path
+        ),
+        Some(_) => "none · callers use the old bearer route · w makes one".to_string(),
+        None => "the daemon does not list this trigger".to_string(),
+    }
 }
 
 fn paused_word(routine: &RoutineView) -> &'static str {

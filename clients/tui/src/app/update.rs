@@ -102,6 +102,9 @@ impl App {
                 self.apply_routine_changed(&id, &verb, result)
             }
             AppEvent::RoutineHistory { id, result } => self.apply_routine_history(&id, result),
+            AppEvent::Hooks(result) => self.apply_hooks(result),
+            AppEvent::HookTokenIssued(result) => self.apply_hook_token_issued(result),
+            AppEvent::HookTokenRevoked(result) => self.apply_hook_token_revoked(result),
             _ => {}
         }
     }
