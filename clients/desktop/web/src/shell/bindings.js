@@ -249,7 +249,25 @@ export async function bindScreen(ctx) {
   cleanupCreator();
   const main = document.getElementById("shell-main");
   if (!main) return;
+  if (ctx.route.name !== "conversation") {
+    (await import("./abc-bind-conversation.js")).stopWatching(ctx.api);
+  }
   switch (ctx.route.name) {
+    case "agents":
+      (await import("./abc-bind-agents.js")).bindAgents(main, ctx);
+      break;
+    case "agent":
+      (await import("./abc-bind-agents.js")).bindAgent(main, ctx);
+      break;
+    case "conversations":
+      (await import("./abc-bind-conversation.js")).bindConversations(main, ctx);
+      break;
+    case "conversation":
+      (await import("./abc-bind-conversation.js")).bindConversation(main, ctx);
+      break;
+    case "bots":
+      (await import("./abc-bind-bots.js")).bindBots(main, ctx);
+      break;
     case "chat":
       bindChat(main, ctx);
       break;

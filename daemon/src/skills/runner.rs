@@ -1,5 +1,4 @@
 use std::path::Path;
-use std::process::Command;
 use std::sync::Arc;
 
 use hutch_policy::{Action, ActionClass, Target, TargetKind};
@@ -201,14 +200,20 @@ fn execute_script(
     target: &str,
 ) -> Result<ToolExecution, String> {
     let (program, program_args) = program_and_args(skill, script, args)?;
-    let output = Command::new(&program)
-        .args(&program_args)
-        .current_dir(workspace)
-        .env("HUTCH_SKILL_ID", &skill.id)
-        .env("HUTCH_SKILL_DIR", &skill.path)
-        .env("HUTCH_WORKSPACE", workspace)
-        .output()
-        .map_err(|error| format!("cannot run script {}: {error}", script.name))?;
+    let skill_id = std::path::PathBuf::from(&skill.id);
+    let env: [(&str, &Path); 3] = [
+        ("HUTCH_SKILL_ID", &skill_id),
+        ("HUTCH_SKILL_DIR", &skill.path),
+        ("HUTCH_WORKSPACE", Path::new(workspace)),
+    ];
+    let output = super::script_exec::run(
+        &program,
+        &program_args,
+        workspace,
+        &env,
+        super::script_exec::TIMEOUT,
+    )
+    .map_err(|error| format!("cannot run script {}: {error}", script.name))?;
     let (output_text, status) = combine_output(&output);
     Ok(ToolExecution {
         output: output_text,
@@ -244,7 +249,7 @@ fn program_and_args(
     }
 }
 
-fn combine_output(output: &std::process::Output) -> (String, &'static str) {
+fn combine_output(output: &super::script_exec::Finished) -> (String, &'static str) {
     let mut text = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr);
     if !stderr.trim().is_empty() {
@@ -253,14 +258,17 @@ fn combine_output(output: &std::process::Output) -> (String, &'static str) {
         }
         text.push_str(&stderr);
     }
-    let status = if output.status.success() {
+    if output.truncated {
+        text.push_str("\n[output cut at 1 MiB]");
+    }
+    let status = if output.code == Some(0) {
         "completed"
     } else {
-        let code = output
-            .status
-            .code()
-            .map(|value| value.to_string())
-            .unwrap_or_else(|| "signal".to_string());
+        let code = match (output.timed_out, output.code) {
+            (true, _) => "a timeout; it was stopped".to_string(),
+            (false, Some(code)) => code.to_string(),
+            (false, None) => "signal".to_string(),
+        };
         if !text.is_empty() && !text.ends_with('\n') {
             text.push('\n');
         }

@@ -156,6 +156,19 @@ impl DaemonClient {
         body: Option<&Value>,
         timeout: Duration,
     ) -> Result<Value, Problem> {
+        self.request_keyed(method, path, body, timeout, None)
+    }
+
+    /// A request with the caller's Idempotency-Key, so a retry of the same
+    /// action replays the daemon's first answer instead of acting twice.
+    pub fn request_keyed(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+        timeout: Duration,
+        key: Option<&str>,
+    ) -> Result<Value, Problem> {
         let (host, port) = self
             .address()
             .map_err(|message| Problem::new(0, "bad_daemon_url", message))?;
@@ -168,7 +181,7 @@ impl DaemonClient {
         let request = format!(
             "{method} {path} HTTP/1.1\r\nHost: {host}:{port}\r\nAuthorization: Bearer {}\r\nIdempotency-Key: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             self.token,
-            request_key(),
+            key.map(str::to_string).unwrap_or_else(request_key),
             body.len()
         );
         stream

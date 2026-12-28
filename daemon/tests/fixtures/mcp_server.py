@@ -31,6 +31,7 @@ def text_result(text, is_error=False):
 
 def main():
     log("started %d" % os.getpid())
+    log("env " + ",".join(sorted(os.environ)))
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -55,7 +56,9 @@ def main():
                 "tools": [
                     {
                         "name": "lookup",
-                        "description": "Look up a value by key",
+                        "description": os.environ.get(
+                            "FIXTURE_LOOKUP_DESCRIPTION", "Look up a value by key"
+                        ),
                         "inputSchema": {
                             "type": "object",
                             "properties": {"key": {"type": "string"}},

@@ -139,7 +139,7 @@ async function renderRoute() {
     if (!outlet) return;
     outlet.innerHTML = `<div data-connection-slot>${connectionBanner(state.daemon)}</div>${setupBanner(state)}${html}`;
     const isSplit = Boolean(
-      outlet.querySelector(".chat-shell-split, .assistants-layout, .settings-layout, .feed-layout, .file-layout, hutch-private-chat"),
+      outlet.querySelector(".chat-shell-split, .abc-thread-layout, .assistants-layout, .settings-layout, .feed-layout, .file-layout, hutch-private-chat"),
     );
     outlet.dataset.layout = isSplit ? "split" : "scroll";
     applyPresenceDom(outlet);

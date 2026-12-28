@@ -1,70 +1,71 @@
-//! Raw HTTP POST helper for loopback Streamable HTTP MCP endpoints.
+//! HTTP requests for MCP endpoints and their OAuth servers: a raw socket for loopback `http://`, curl
+//! through `http_tls` for `https://`. Both use the address `net_guard` pinned.
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::time::Duration;
 
-use crate::provider::http::{BinaryHttpRequest, HttpTransport, SystemHttp};
+use super::http_tls;
+use super::net_guard::Admitted;
 
 const MAX_HTTP_BYTES: usize = 16 * 1024 * 1024;
 
 type RawResponse = Result<(u16, Vec<(String, String)>, String), String>;
 
 pub(super) fn http_post(
-    url: &str,
+    pin: &Admitted,
     headers: &[(String, String)],
     body: &[u8],
     timeout: Duration,
 ) -> RawResponse {
-    if url.starts_with("http://") {
-        return raw_post(url, headers, body, timeout);
-    }
-    let mut request_headers: Vec<(String, String)> = headers.to_vec();
-    request_headers.push(("Content-Length".to_string(), body.len().to_string()));
-    let request = BinaryHttpRequest {
-        method: "POST".to_string(),
-        url: url.to_string(),
-        headers: request_headers,
-        body: body.to_vec(),
-    };
-    let (response, response_headers) = SystemHttp.send_bytes_with_headers(&request)?;
-    Ok((response.status, response_headers, response.body))
+    http_request(pin, "POST", headers, Some(body), timeout)
 }
 
-fn raw_post(
-    url: &str,
+/// One request to an admitted target; `body` is sent with a length when given.
+pub(super) fn http_request(
+    pin: &Admitted,
+    method: &str,
     headers: &[(String, String)],
-    body: &[u8],
+    body: Option<&[u8]>,
     timeout: Duration,
 ) -> RawResponse {
-    let rest = url.strip_prefix("http://").expect("http url");
-    let (authority, path) = match rest.find('/') {
-        Some(index) => (&rest[..index], &rest[index..]),
-        None => (rest, "/"),
-    };
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((host, port)) if port.chars().all(|c| c.is_ascii_digit()) => (
-            host.to_string(),
-            port.parse()
-                .map_err(|_| "invalid MCP url port".to_string())?,
-        ),
-        _ => (authority.to_string(), 80),
-    };
-    let address = format!("{host}:{port}");
-    let socket = address
-        .to_socket_addrs()
-        .map_err(|error| format!("cannot resolve {address}: {error}"))?
-        .next()
-        .ok_or_else(|| format!("no address for {address}"))?;
-    let mut stream = TcpStream::connect_timeout(&socket, timeout)
-        .map_err(|error| format!("cannot connect to {address}: {error}"))?;
+    if pin.target.origin.scheme == "https" {
+        let body = match body {
+            Some(bytes) => {
+                Some(std::str::from_utf8(bytes).map_err(|_| "MCP body is not UTF-8".to_string())?)
+            }
+            None => None,
+        };
+        return http_tls::request(pin, method, headers, body, timeout);
+    }
+    raw_request(pin, method, headers, body, timeout)
+}
+
+/// Plain HTTP, admitted only for loopback. Connects to the pinned address, so
+/// the host name is not looked up a second time.
+fn raw_request(
+    pin: &Admitted,
+    method: &str,
+    headers: &[(String, String)],
+    body: Option<&[u8]>,
+    timeout: Duration,
+) -> RawResponse {
+    let authority = pin.target.origin.authority();
+    let path = &pin.target.path;
+    let mut stream = TcpStream::connect_timeout(&pin.address, timeout)
+        .map_err(|error| format!("cannot connect to {authority}: {error}"))?;
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
-    let mut request = format!("POST {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n");
+    let mut request =
+        format!("{method} {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n");
     for (name, value) in headers {
         request.push_str(&format!("{name}: {value}\r\n"));
     }
-    request.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
+    let body = body.unwrap_or_default();
+    if method != "GET" || !body.is_empty() {
+        request.push_str(&format!("Content-Length: {}\r\n", body.len()));
+    }
+    request.push_str("\r\n");
     stream
         .write_all(request.as_bytes())
         .and_then(|_| stream.write_all(body))

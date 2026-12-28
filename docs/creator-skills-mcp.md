@@ -80,7 +80,10 @@ Presets are metadata, not running processes. Optional fields extend schema
 `1.0.0`:
 
 - `transport`: `stdio` | `streamable_http` | `sse`; HTTP transports require
-  `url` (loopback by default; non-loopback requires `allow_remote: true`).
+  `url` (loopback by default; non-loopback requires `allow_remote: true` and
+  `https`; private-network addresses also need `allow_private_network: true`).
+  Admission, pinning and the rest of the connector lifecycle are in
+  [extensions/connectors.md](extensions/connectors.md).
 - `source` / `version` / `sha256` / `license` / `preset` metadata pins.
 - `launch: "on_demand"`, `idle_timeout_s` (120 default), `connect_timeout_s`
   (10), `tool_timeout_s` (30), `max_output_bytes` (1 MiB).
@@ -101,7 +104,7 @@ the first tool/schema request (single-flight inside the slot lock), caches
 `tools/list` keyed by the config file digest, runs one condvar reaper thread per
 active server (no polling, no thread when idle), and idle-reaps after
 `idle_timeout_s` while retaining schema cache and scrubbed log tail. Timeout,
-run cancel (`close_all`), daemon shutdown and `Drop` close the connection and
+per-server cancel (`close_server`), daemon shutdown and `Drop` close the connection and
 kill the stdio process group. Schemas/status are available at
 `GET /v1/mcp/servers`, `GET /v1/mcp/servers/{name}/tools`, and
 `GET /v1/mcp/servers/{name}/logs`.

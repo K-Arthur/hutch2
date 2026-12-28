@@ -14,8 +14,6 @@ use super::content::{McpCallResult, ParseOptions, parse_call_result};
 use super::logs::{LogBuffer, Redactor};
 use super::process::{duration_secs, spawn_reader, spawn_stderr_reader, wait_or_kill};
 
-const PROTOCOL_VERSION: &str = "2024-11-05";
-
 #[derive(Clone)]
 pub struct McpTool {
     pub name: String,
@@ -69,6 +67,8 @@ impl McpClient {
         let mut command = Command::new(&config.command);
         command
             .args(&config.args)
+            .env_clear()
+            .envs(super::stdio_env::base_env())
             .envs(env.iter())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -124,7 +124,7 @@ impl McpClient {
 
     pub fn initialize(&mut self) -> Result<Json, String> {
         let params = Json::object(vec![
-            ("protocolVersion", Json::string(PROTOCOL_VERSION)),
+            ("protocolVersion", Json::string(super::version::OFFERED)),
             ("capabilities", Json::object(vec![])),
             (
                 "clientInfo",
@@ -135,6 +135,7 @@ impl McpClient {
             ),
         ]);
         let result = self.request_with_timeout("initialize", params, self.connect_timeout)?;
+        super::version::negotiated(&result)?;
         self.notify("notifications/initialized", Json::object(vec![]))?;
         Ok(result)
     }

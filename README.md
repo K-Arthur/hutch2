@@ -110,8 +110,11 @@ Hutch today.
   `alsa-lib-devel`), `pkg-config`, and a C++ toolchain for the pinned
   `sherpa-onnx` static library archive (set `SHERPA_ONNX_ARCHIVE_DIR` for
   offline reproducible builds).
-- A pinned ZeroClaw 0.9.0 binary (commit `6c78ba5…`, 49,444,960 bytes, SHA-256
-  `665ea13…`) for agent runs. `hutch-daemon install` verifies its size and hash.
+- ZeroClaw 0.9.0 (commit `6c78ba5…`) for agent runs: the official release
+  binary for your target, which `hutch-daemon install --release` downloads and
+  checks against the hashes in `daemon/src/supervisor/release.rs` (it needs
+  `curl` and `tar`). The S0.1 source build (49,444,960 bytes, SHA-256
+  `665ea13…`, no plugin host) still installs with `--source`.
 - For Video Studio / Creator Studio media: FFmpeg `n9.1` and FFprobe on
   `PATH` (or set `HUTCH_FFMPEG_BIN` / `HUTCH_FFPROBE_BIN`; the pinned build
   hashes live in `media/upstream.lock.json`, and `HUTCH_MEDIA_RELAXED_PIN=1`
@@ -128,12 +131,15 @@ Build the binaries and install the pinned engine into app-data once:
 
 ```sh
 cargo build --release -p hutch-daemon -p hutch-media -p hutch-voice -p hutch-desktop --bins
-cargo run -p hutch-daemon --release -- install --source "$(command -v zeroclaw)"
+cargo run -p hutch-daemon --release -- install --release
 ```
 
 The build produces `hutch-daemon`, `hutch-media`, `hutch-voice`, `hutch-desktop` and
-`hutch-practice-acp` under `target/release/`. `--source` must point at the pinned ZeroClaw binary;
-the command above uses the one on `PATH`.
+`hutch-practice-acp` under `target/release/`. `install --release` fetches ZeroClaw's
+official v0.9.0 release for this target and refuses it unless the archive and the
+binary match the pinned SHA-256. To install a binary you already have, use
+`install --source PATH`: with no pin flags Hutch picks the release pin or the S0.1
+source-build pin by the file's size and then checks its full SHA-256.
 
 > **New to running Hutch?** Follow [docs/running-hutch.md](docs/running-hutch.md):
 > one page for the terminal app, the desktop app, or both on one daemon, with

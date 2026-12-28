@@ -353,6 +353,58 @@ under Auto/On/Off and env overrides.
   (harnessed by `.agent/voice_phase2_e2e.py`). Upstream notices live in
   [voice/THIRD_PARTY_NOTICES.md](../../voice/THIRD_PARTY_NOTICES.md).
 
+## Agents, bots and conversations
+
+The sidebar's Agents, Bots and Conversations screens implement Figma sections
+P to W of the Desktop app page and talk to the daemon's C1 1.11 routes. The
+older Assistants screens stay reachable at `#/assistants` for the settings
+they still carry (caps, rules, memory files).
+
+- Agents (`#/agents`, `web/src/shell/views/agents.js`, `agent.js`): the
+  directory with filters and templates, an empty state, and one agent's
+  overview, instructions, tools, workspace and memory, and delegation tabs.
+  New agent, Duplicate (empty memory, new folder, a scheduled copy starts
+  paused) and Archive or Restore call `/v1/agents`.
+- Conversations (`#/conversations`, `conversations.js`, `conversation.js`):
+  the index with kind and archived filters, New conversation (direct or a
+  group with a lead and mention rule), the thread with live records, who is
+  answering or waiting, Stop all, the @mention list, a group's members panel
+  (add, remove, make lead, mention rule), Hand off a job with the messages
+  you tick, and archive. "Bring in earlier chats" imports `chats.json` once
+  through `/v1/conversations/import`.
+- Bots (`#/bots`, `bots.js`): installed packages, Install from file with the
+  review dialog that lists every permission in plain words, accepting an
+  offered update, Remove, and New bot, which exports a signed file and saves
+  it where you choose.
+
+`src-tauri/src/commands_abc.rs` is the bridge: `abc_request` passes only GET,
+POST, PATCH and DELETE under `/v1/agents`, `/v1/agent-templates`,
+`/v1/conversations` and `/v1/bot-packages`, refuses any path with characters
+outside plain URL ones (no header injection, no `..`) and the event streams,
+and forwards the caller's Idempotency-Key so a retried action replays the
+daemon's first answer. `conversation_watch` reads one conversation's SSE and
+emits `conversation-event`, resuming from the last `conv_seq` after a drop;
+the thread applies records by `conv_seq`, so a repeat changes nothing. The
+daemon authorizes every call itself. Package files are read up to 256 KiB.
+
+Deviations from the designs: the new sidebar icons in Figma section P are not
+in the token pipeline yet, so the sidebar uses the existing `users`, `tag`
+and `message` icons; bot drafts (R01), testing a bot in a throwaway profile
+(R04), folders and pins (S01) and the notify setting (T04) have no daemon
+support and are not shown; per-tier permission rows in the install review
+(R06) show the daemon's plain-sentence profile instead, because tiers come
+from the person's own policy, not from the package.
+
+End-to-end selftest on the real engine: start
+`HUTCH_ZEROCLAW_BIN=… HUTCH_E2E_HOST_FILE=/tmp/e2e.json cargo test -p
+hutch-daemon --test desktop_e2e_host -- --ignored`, then run
+`hutch-desktop --selftest abc` with `HUTCH_DAEMON_URL`,
+`HUTCH_CHANNEL_TOKEN`, `HUTCH_APP_DATA` and `HUTCH_SELFTEST_WORKSPACE` from
+that file (under `xvfb-run` when headless), and `touch /tmp/e2e.json.done`.
+It creates, edits, delegates, duplicates and archives agents through the
+screens, starts a group and gets both agents' replies live in the thread,
+and reviews and installs an exported bot after a tampered copy is refused.
+
 ## Per-surface detail (S2.3 to S2.11)
 
 The run view, receipts and replay, spend, presence, approvals, morning brief,

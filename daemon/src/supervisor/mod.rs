@@ -17,6 +17,7 @@ mod logs;
 mod persistent;
 mod pin;
 mod pin_cache;
+pub mod release;
 mod runtime;
 mod sessions;
 mod settings;
@@ -238,6 +239,11 @@ impl Supervisor {
     pub fn update(&mut self, source: &Path, pin: &Pin) -> Result<UpdateReceipt, SupervisorError> {
         let _guard = runtime::lock(&self.shared.operation);
         lifecycle::update_locked(&self.shared, source, pin)
+    }
+
+    /// The engine binary, its pin and ZeroClaw's config directory.
+    pub fn engine(&self) -> Result<(PathBuf, Pin, PathBuf), SupervisorError> {
+        runtime::engine(&self.shared)
     }
 
     pub fn status(&self) -> Status {

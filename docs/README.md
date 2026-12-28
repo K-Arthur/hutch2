@@ -28,6 +28,9 @@ edit them here. Dated performance baselines live in
   ChatGPT sign-in and credential storage.
 - [tui/TUI-KEYBOARD-AND-INTERACTION.md](tui/TUI-KEYBOARD-AND-INTERACTION.md) —
   shipped keyboard map.
+- [extensions/README.md](extensions/README.md) — connectors, integrations,
+  skills and plugins: how each is added, checked and removed, the security
+  boundaries, and each phase's verification report.
 
 The push-only relay forwarder (S4.1) lives in [`../relay/`](../relay/) with its
 protocol and runbook in [relay/README.md](../relay/README.md) and the build

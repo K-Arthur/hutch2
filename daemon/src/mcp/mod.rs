@@ -10,15 +10,26 @@ pub mod content;
 pub mod host;
 pub mod http_client;
 mod http_raw;
+mod http_tls;
+pub mod import;
+pub mod inspect;
+pub mod install;
+pub mod lifecycle;
 pub mod local;
 pub mod logs;
+pub mod net_guard;
+pub mod oauth;
 pub mod presets;
 mod process;
 pub mod protocol;
 pub mod registry;
+mod registry_ops;
 mod registry_view;
+mod secret_shape;
 mod sse;
+pub mod stdio_env;
 mod supervision;
+pub mod version;
 
 pub use config::{
     ContentPolicy, McpServerConfig, PermissionTier, load_server, load_servers, server_path,

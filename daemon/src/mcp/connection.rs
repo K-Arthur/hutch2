@@ -6,7 +6,7 @@ use super::protocol::{McpClient, McpTool};
 
 pub enum McpConnection {
     Stdio(McpClient),
-    Http(HttpMcpClient),
+    Http(Box<HttpMcpClient>),
 }
 
 impl McpConnection {

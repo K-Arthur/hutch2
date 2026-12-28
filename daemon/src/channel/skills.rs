@@ -17,6 +17,9 @@ pub(super) fn route(
     if parts.len() < 2 || parts[0] != "v1" || parts[1] != "skills" {
         return None;
     }
+    if let Some(handled) = super::skills_manage::route(state, request, stream, parts) {
+        return Some(handled);
+    }
     Some(match (request.method.as_str(), parts.len()) {
         ("GET", 2) => list(state, stream),
         ("POST", 3) if parts[2] == "reload" => super::skills_actions::reload(state, stream),
@@ -55,7 +58,7 @@ pub(super) fn route(
     })
 }
 
-fn app_data(state: &Arc<ChannelState>) -> Result<PathBuf, Problem> {
+pub(super) fn app_data(state: &Arc<ChannelState>) -> Result<PathBuf, Problem> {
     let store = routes::store(state).map_err(|message| Problem::new("store_error", message))?;
     store
         .path()

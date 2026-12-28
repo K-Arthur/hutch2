@@ -47,7 +47,9 @@ fn config() -> McpServerConfig {
         oauth_ref: None,
         permission_tier: None,
         tool_tiers: BTreeMap::new(),
+        oauth_client_id: None,
         allow_remote: false,
+        allow_private_network: false,
     }
 }
 
