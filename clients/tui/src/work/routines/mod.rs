@@ -1,4 +1,5 @@
 mod digest;
+pub mod editor;
 mod files;
 mod history;
 pub mod hooks;
@@ -7,6 +8,7 @@ mod view;
 mod watchers;
 
 pub use digest::{DigestView, parse_digest};
+pub use editor::RoutineEdit;
 pub use files::{RoutineFile, file_id, file_rows};
 pub use history::history_lines;
 pub use hooks::HookView;

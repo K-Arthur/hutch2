@@ -84,6 +84,7 @@ pub enum Overlay {
         scroll: usize,
     },
     RuleEdit(RuleEdit),
+    RoutineEdit(crate::work::routines::RoutineEdit),
     RunRecord {
         run_id: String,
         scroll: usize,

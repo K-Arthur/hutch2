@@ -32,8 +32,42 @@ fn checked_path(id: &str, suffix: &str) -> Result<String, Problem> {
 
 pub fn fetch_routine_files(client: &DaemonClient) -> Result<Vec<RoutineFile>, Problem> {
     let value = client.get("/v1/routines", QUERY_TIMEOUT)?;
-    serde_json::from_value(value)
+    let items = match value {
+        Value::Array(items) => items,
+        _ => {
+            return Err(Problem::new(
+                0,
+                "invalid_payload",
+                "expected a list of routines",
+            ));
+        }
+    };
+    items
+        .into_iter()
+        .map(RoutineFile::from_value)
+        .collect::<Result<_, _>>()
         .map_err(|error| Problem::new(0, "invalid_payload", error.to_string()))
+}
+
+pub fn preview_routine(client: &DaemonClient, body: &Value) -> Result<Value, Problem> {
+    client.post("/v1/routines/preview", Some(body), QUERY_TIMEOUT)
+}
+
+/// POST a new routine, or PUT an existing one in full.
+pub fn save_routine(
+    client: &DaemonClient,
+    id: &str,
+    create: bool,
+    body: &Value,
+    key: &str,
+) -> Result<Value, Problem> {
+    if create {
+        checked_path(id, "")?;
+        client.post_keyed("/v1/routines", Some(body), WRITE_TIMEOUT, key)
+    } else {
+        let path = checked_path(id, "")?;
+        client.put_keyed(&path, Some(body), WRITE_TIMEOUT, key)
+    }
 }
 
 pub fn set_routine_enabled(

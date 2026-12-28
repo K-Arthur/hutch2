@@ -103,6 +103,8 @@ impl App {
             }
             AppEvent::RoutineHistory { id, result } => self.apply_routine_history(&id, result),
             AppEvent::Hooks(result) => self.apply_hooks(result),
+            AppEvent::RoutineSaved(result) => self.apply_routine_saved(result),
+            AppEvent::RoutinePreview(result) => self.apply_routine_preview(result),
             AppEvent::HookTokenIssued(result) => self.apply_hook_token_issued(result),
             AppEvent::HookTokenRevoked(result) => self.apply_hook_token_revoked(result),
             _ => {}

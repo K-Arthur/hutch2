@@ -31,6 +31,18 @@ pub struct RoutineFile {
     pub next_fire_at: Option<String>,
     #[serde(default)]
     pub last_firing: Option<Value>,
+    /// The whole entry as the daemon sent it, so an edit keeps the fields
+    /// the editor does not show.
+    #[serde(skip)]
+    pub raw: Value,
+}
+
+impl RoutineFile {
+    pub fn from_value(value: Value) -> Result<Self, serde_json::Error> {
+        let mut file: Self = serde_json::from_value(value.clone())?;
+        file.raw = value;
+        Ok(file)
+    }
 }
 
 /// The id the daemon knows a row by, when the row is a routine file.
