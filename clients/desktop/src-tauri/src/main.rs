@@ -78,6 +78,7 @@ mod spend;
 mod starter;
 mod status;
 mod tasks;
+mod telegram_pair;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};

@@ -157,6 +157,7 @@ macro_rules! hutch_invoke_handler {
             commands_work::memory_open,
             commands_work::channels_list,
             commands_work::channel_save,
+            commands_work::telegram_find_sender,
             commands_work::models_catalog,
             commands_work::create_pasted_attachment,
             commands_studio::studio_view,

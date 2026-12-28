@@ -129,13 +129,14 @@ pub fn onboarding_starter() -> Value {
     crate::starter::describe()
 }
 
-/// Opens one of the two sites the quick start sends people to. Only these
+/// Opens one of the sites the guided setups send people to. Only these
 /// fixed addresses can be opened, never one passed in.
 #[tauri::command(async)]
 pub fn onboarding_open_site(site: String) -> Result<Value, String> {
     let url = match site.as_str() {
         "ollama" => "https://ollama.com/download",
         "groq" => "https://console.groq.com/keys",
+        "botfather" => "https://t.me/BotFather",
         other => return Err(format!("no site called {other} can be opened here")),
     };
     platform::open_url(url)?;
