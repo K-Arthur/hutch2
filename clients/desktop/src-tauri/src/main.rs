@@ -58,6 +58,7 @@ mod real_chats_user;
 mod real_chats_views;
 mod real_feed;
 mod real_memory;
+mod real_routine_edit;
 mod real_routine_files;
 mod real_routines;
 mod real_rules;
