@@ -57,3 +57,9 @@ export function activeStepDone(step, status) {
       return false;
   }
 }
+
+// The quick start (one choice, then Hutch sets itself up) is the default for
+// anyone not yet connected; "Set things up myself" switches to the steps.
+export function quickStartApplies(status, ui) {
+  return !ui?.advanced && !status?.connected && status?.state !== "complete";
+}

@@ -3,6 +3,8 @@ import { forwardFormAction } from "./button-submit.js";
 
 const styles = `
   :host { display: inline-block; }
+  :host([block]) { display: block; }
+  :host([block]) .btn { width: 100%; }
   .btn {
     display: inline-flex;
     align-items: center;

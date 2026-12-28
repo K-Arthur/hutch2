@@ -477,6 +477,25 @@ python3 clients/desktop/tools/check_render_counts.py
 python3 clients/desktop/tools/measure_shell_assets.py
 ```
 
+## Quick start and ready-made tasks
+
+A person who isn't connected yet opens on the quick start (Figma section AL),
+not the step-by-step setup. They pick one of four starting points and press
+Start; Hutch then makes the default Hutch folder and sets it as the workspace
+(`onboarding_use_default_workspace`), looks for Ollama, downloads the starter
+model that suits the computer's memory (`onboarding_starter`: Qwen3 4B from
+7 GiB of memory up, otherwise Qwen3 1.7B, and the smaller one when memory
+can't be read, which the screen says), connects it with the same tested call
+as the full setup, completes setup and sends the chosen task in the main chat.
+Without Ollama it offers ollama.com, a free Groq key (tested before it counts)
+or the full setup's paid services. "Set things up myself" opens the full
+setup, which the selftests use.
+
+Empty chats show the six ready-made tasks (`shell/ready-made-tasks.js`). Each
+is an ordinary prompt sent through the normal chat path, so the usual
+approvals apply; "Make the long thing short" only fills the composer, and "A
+chat that keeps nothing" opens the private chat.
+
 ## Bundles and icons
 
 `src-tauri/tauri.conf.json` lists the icons the Linux, macOS and Windows bundlers
