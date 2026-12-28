@@ -128,12 +128,19 @@ pub fn fetch(asset: &ReleaseAsset, work: &Path) -> Result<PathBuf, String> {
     if !status.success() {
         return Err(format!("download of {url} failed ({status})"));
     }
-    check_archive(asset, &archive)?;
+    unpack(asset, &archive, &dir)
+}
+
+/// Checks `archive` against the pinned archive hash, then takes out only the
+/// engine binary into `dir` and returns its path. `tar` reads both the
+/// `.tar.gz` and the Windows `.zip` (bsdtar ships with Windows 10 and later).
+pub fn unpack(asset: &ReleaseAsset, archive: &Path, dir: &Path) -> Result<PathBuf, String> {
+    check_archive(asset, archive)?;
     let status = Command::new("tar")
         .arg("-xf")
-        .arg(&archive)
+        .arg(archive)
         .arg("-C")
-        .arg(&dir)
+        .arg(dir)
         .arg(asset.binary)
         .stdin(Stdio::null())
         .status()
@@ -143,6 +150,34 @@ pub fn fetch(asset: &ReleaseAsset, work: &Path) -> Result<PathBuf, String> {
         return Err(format!("{} has no {}", asset.archive, asset.binary));
     }
     Ok(binary)
+}
+
+/// An installer ships the engine as ZeroClaw's own release archive, because
+/// packaging tools rewrite loose binaries (the AppImage builder patches every
+/// ELF file it finds) and that would break the pinned hash. When `source` is
+/// this target's pinned archive, it is checked and unpacked into a fresh
+/// folder under `work`, and that folder is returned for the caller to remove
+/// after installing. Any other `source` is used as it is.
+pub fn binary_from_source(
+    source: &Path,
+    work: &Path,
+) -> Result<(PathBuf, Option<PathBuf>), String> {
+    let Some(asset) = host_asset() else {
+        return Ok((source.to_path_buf(), None));
+    };
+    if source.file_name().and_then(|name| name.to_str()) != Some(asset.archive) {
+        return Ok((source.to_path_buf(), None));
+    }
+    let dir = work.join(format!(".unpack-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    match unpack(asset, source, &dir) {
+        Ok(binary) => Ok((binary, Some(dir))),
+        Err(error) => {
+            let _ = fs::remove_dir_all(&dir);
+            Err(error)
+        }
+    }
 }
 
 /// The archive must match the pinned hash before anything in it is read.
@@ -172,6 +207,29 @@ mod tests {
             assert!(asset.size > 0);
         }
         assert!(host_asset().is_some(), "no release for {}", host_target());
+    }
+
+    #[test]
+    fn a_plain_binary_source_is_used_as_it_is() {
+        let work = std::env::temp_dir().join(format!("hutch-src-{}", std::process::id()));
+        let source = work.join("zeroclaw");
+        let (binary, cleanup) = binary_from_source(&source, &work).unwrap();
+        assert_eq!(binary, source);
+        assert_eq!(cleanup, None);
+    }
+
+    #[test]
+    fn a_pinned_archive_with_the_wrong_hash_is_refused_and_leaves_nothing() {
+        let work = std::env::temp_dir().join(format!("hutch-unpack-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&work);
+        fs::create_dir_all(&work).unwrap();
+        let archive = work.join(host_asset().unwrap().archive);
+        fs::write(&archive, b"not the release").unwrap();
+        let error = binary_from_source(&archive, &work).unwrap_err();
+        assert!(error.contains("SHA-256"), "{error}");
+        let left: Vec<_> = fs::read_dir(&work).unwrap().collect();
+        assert_eq!(left.len(), 1, "only the archive itself remains");
+        let _ = fs::remove_dir_all(&work);
     }
 
     #[test]
