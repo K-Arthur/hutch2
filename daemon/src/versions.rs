@@ -9,10 +9,10 @@
 //! legacy field transformation belongs in `provider/migrate.rs`.
 
 /// C3 transcript record schema version written for every new record.
-pub const C3_SCHEMA_VERSION: &str = "1.7.0";
+pub const C3_SCHEMA_VERSION: &str = "1.8.0";
 /// Earlier C3 schema versions still accepted on read.
 pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &[
-    "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0",
+    "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0",
 ];
 /// Session transcript export document schema identifier and version.
 pub const EXPORT_SCHEMA: &str = "hutch.transcript.export";
@@ -31,6 +31,8 @@ pub const BOT_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
 /// Version of the shipped ready-made agent templates; an agent made from
 /// one records it as its origin version. Bump when a template's spec changes.
 pub const READY_MADE_TEMPLATE_VERSION: &str = "1.0.0";
+/// Signed bot package file format version (`hutch.bot-package`).
+pub const BOT_PACKAGE_FORMAT_VERSION: &str = "1.0.0";
 /// Internal watchers config schema version.
 pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
 /// Internal MCP server config schema version.

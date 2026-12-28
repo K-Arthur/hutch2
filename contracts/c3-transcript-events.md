@@ -24,8 +24,8 @@ The event types are fixed: `run.started`, `tool.proposed`, `approval.requested`,
 v1.6 additions. Adding an event type, or a required field to
 one, is a contract change. Migrations are additive: a new field is optional
 with a documented default, and a reader must ignore fields it does not know.
-`1.0.0` through `1.6.0` records remain valid; new writers write
-`schema_version: 1.7.0`.
+`1.0.0` through `1.7.0` records remain valid; new writers write
+`schema_version: 1.8.0`.
 
 ## Why JSON Schema
 
@@ -39,8 +39,8 @@ event or one explicit unmapped record.
 Every run-scoped event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0` through `1.6.0` on earlier records and `1.7.0` on
-  new records; a reader accepts all eight.
+- `schema_version`: `1.0.0` through `1.7.0` on earlier records and `1.8.0` on
+  new records; a reader accepts all nine.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
@@ -465,9 +465,28 @@ ZeroClaw's approval id is not its tool call id, so `delegation.ended` joins
 the oldest open delegation of the run to the finished `delegate` tool call by
 sequence. A tool result ZeroClaw marks as interrupted ends as `cancelled`.
 
+## v1.8 additions
+
+C3 moves to `1.8.0` additively for bot packages. Three store-scoped event
+types, written by `bot_packages`, record what is installed; they never carry
+`run_id` or `run_seq`.
+
+| Type | Payload (required) | Written when |
+|---|---|---|
+| `bot.installed` | `package_id`, `version`, `agent_ids`, `publisher_key`, `digest`, `conversation_id` | A reviewed, signed package was installed and its agents and entry conversation created |
+| `bot.updated` | `package_id`, `version`, `agent_ids`, `from_version`, `digest`, `state` (`offered`, `applied`) | A newer version from the same publisher key arrived (`offered`), or the person accepted it (`applied`) |
+| `bot.removed` | `package_id`, `version`, `agent_ids` | The person removed the package; its agents were archived and its entry conversation archived |
+
+`digest` is the SHA-256 of the package's signed bytes, the value the person
+saw in review. Each agent a package creates also gets its own `agent.created`
+record with `origin.kind` `package`, and an applied update writes
+`agent.updated` for each agent whose spec changed. Package files themselves
+are not stored in the transcript.
+
 ## Change rules
 
-C3 is versioned `1.7.0`. The v1.7 amendment adds the optional `round` and
+C3 is versioned `1.8.0`. The v1.8 amendment adds the `bot.installed`,
+`bot.updated` and `bot.removed` event types. The v1.7 amendment adds the optional `round` and
 `root_message_id` on `turn.queued` and the `delegation.started` and
 `delegation.ended` event types. The v1.1 amendment is additive: four new event types,
 three optional approval fields, two optional tool-argument fields and the

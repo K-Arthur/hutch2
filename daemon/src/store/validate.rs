@@ -13,6 +13,7 @@ mod v1_4;
 mod v1_5;
 mod v1_6;
 mod v1_7;
+mod v1_8;
 
 use money::{validate_cost_record, validate_cost_summary, validate_money, validate_receipt};
 use shape::{
@@ -56,7 +57,7 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
         .get("type")
         .and_then(Json::as_str)
         .ok_or_else(|| "envelope: type must be a string".to_string())?;
-    if !v1_6::is_type(event_type) {
+    if !v1_6::is_type(event_type) && !v1_8::is_bot_type(event_type) {
         require_enum(event, "type", EVENT_TYPES, "envelope")?;
     }
     validate_event_scope(event, event_type)?;
@@ -89,6 +90,7 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
         "persistent.step" => v1_5::validate_persistent_step(payload),
         "verification.check" => v1_5::validate_verification_check(payload),
         "delegation.started" | "delegation.ended" => v1_7::validate_delegation(event_type, payload),
+        other if v1_8::is_bot_type(other) => v1_8::validate_bot(other, payload),
         other if v1_6::is_type(other) => v1_6::validate(other, payload),
         _ => Err("event has no known type".to_string()),
     }
@@ -98,7 +100,7 @@ fn validate_event_scope(event: &Json, event_type: &str) -> Result<(), String> {
     if event_type == "pairing" {
         return validate_pairing_scope(event);
     }
-    if v1_6::is_type(event_type) {
+    if v1_6::is_type(event_type) || v1_8::is_bot_type(event_type) {
         return v1_6::validate_scope(event, event_type);
     }
     if event_type == "standing_rule" {

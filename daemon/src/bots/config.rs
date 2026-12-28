@@ -302,7 +302,7 @@ pub(super) fn required_string(value: &Json, key: &str) -> Result<String, String>
         .ok_or_else(|| format!("bot config: {key} must be a string"))
 }
 
-pub(super) fn parse_tools(value: Option<&Json>) -> Result<Vec<String>, String> {
+pub(crate) fn parse_tools(value: Option<&Json>) -> Result<Vec<String>, String> {
     let items = value
         .and_then(Json::as_array)
         .ok_or_else(|| "bot config: tools must be an array".to_string())?;
@@ -316,7 +316,7 @@ pub(super) fn parse_tools(value: Option<&Json>) -> Result<Vec<String>, String> {
         .collect()
 }
 
-pub(super) fn parse_schedule(value: Option<&Json>) -> Result<Schedule, String> {
+pub(crate) fn parse_schedule(value: Option<&Json>) -> Result<Schedule, String> {
     let schedule = value.ok_or_else(|| "bot config: schedule is required".to_string())?;
     let object = schedule
         .as_object()

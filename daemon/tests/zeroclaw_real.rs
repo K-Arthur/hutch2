@@ -220,3 +220,50 @@ fn a_handoff_job_reaches_the_model_with_only_its_declared_item() {
     let seen = last.get("last_user").and_then(Json::as_str).unwrap_or("");
     assert!(!seen.contains("private aside"), "{seen}");
 }
+
+#[test]
+#[ignore = "needs HUTCH_ZEROCLAW_BIN: run with --ignored"]
+fn an_installed_bot_package_answers_in_its_entry_group() {
+    use hutch_daemon::json::Json;
+    let h = RealHarness::new("zc-real-package");
+    h.create_agent("alpha");
+    h.create_agent("beta");
+    let export = r#"{"id":"desk","name":"Desk","version":"1.0.0","agent_ids":["alpha","beta"],"entry":{"kind":"group","title":"Desk","lead":"alpha","members":["beta"],"mention_rule":"lead"}}"#;
+    let (status, out) = h.call(
+        "POST",
+        "/v1/bot-packages/export",
+        Some("export-real-1"),
+        export,
+    );
+    assert_eq!(status, 200, "{out}");
+    let package = out.get("package").cloned().expect("package");
+    let digest = out.get("digest").and_then(Json::as_str).expect("digest");
+    let body = format!(r#"{{"package":{package},"digest":"{digest}"}}"#);
+    let (status, installed) = h.call("POST", "/v1/bot-packages", Some("install-real-1"), &body);
+    assert_eq!(status, 201, "{installed}");
+    let conversation = installed
+        .get("package")
+        .and_then(|item| item.get("conversation_id"))
+        .and_then(Json::as_str)
+        .expect("entry conversation")
+        .to_string();
+    h.post_message(&conversation, "post-package-real-1", "RELAY desk-beta");
+    let replies = h.agent_replies(&conversation, 2);
+    assert_eq!(
+        replies[0], "PASSING TO @desk-beta",
+        "the installed lead answered"
+    );
+    assert!(
+        replies[1].starts_with("ACK"),
+        "the installed member answered: {replies:?}"
+    );
+    let transcript =
+        std::fs::read_to_string(h.app_data.join("transcript/events.jsonl")).expect("transcript");
+    assert!(transcript.contains("\"type\":\"bot.installed\""));
+    for agent in ["desk-alpha", "desk-beta"] {
+        assert!(
+            transcript.contains(&format!("\"bot_id\":\"{agent}\"")),
+            "a run for {agent}"
+        );
+    }
+}

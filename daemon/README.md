@@ -656,10 +656,48 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
 - Evidence: `cargo test -p hutch-daemon --test coding_lane` (failing check
   feedback/fix path, self-review facts, and no-command plain statement).
 
+## Bot packages (agents, bots and conversations, phase 4)
+
+- `src/bot_packages/` exports, reviews, installs, updates and removes signed
+  `hutch.bot-package` 1.0.0 files (C1 1.11.0, C3 1.8.0). A package holds up to
+  8 agent templates, an entry conversation preset, the permission profile the
+  templates imply, skill references and an Ed25519 signature over the file's
+  canonical bytes (`canonical.rs`: no `signature`, keys sorted, compact).
+- The publisher key is 32 random bytes kept only at
+  `keychain:<service>/publisher` through the `publisher_key.*` allowlist
+  operations (`signing.rs`); it is made on the first export and never written
+  to a file, log or package.
+- `format.rs` parses strictly: every object rejects unknown and repeated
+  keys, so memory, credentials, workspace paths, triggers, model choice,
+  transcripts or rules cannot ride along, and the stated permission profile
+  must equal what the templates imply. A delegate is never wider than its
+  parent and a `skill.<id>` tool must name a listed skill. Files over 256 KiB
+  are refused.
+- Review (`review.rs`) verifies the signature and reports the action
+  (`install`, `update`, `already_installed`, `older_version`,
+  `publisher_changed`), the publisher fingerprint, each agent's new id, the
+  entry preset, the permission profile in plain sentences, missing skills and
+  id conflicts. Install (`install.rs`) takes the review's digest and creates
+  nothing for a file that fails its signature or no longer matches it.
+  Agents are `<package>-<template>` with new empty workspaces under
+  `agent-workspaces/`, empty memory, no triggers and the default model;
+  scheduled ones start paused; delegates are linked once all exist
+  (`agents.rs`). The entry conversation's opening message is a `hutch`
+  message. A failed install removes the agents it made.
+- The first install trusts the publisher key per package id; a newer version
+  from that key is only offered (`<app-data>/bot-packages/<id>.pending.json`,
+  `bot.updated` `offered`) until `POST /v1/bot-packages/{id}/update` applies
+  it. Removing archives and stops the agents and archives the conversation.
+  `registry.rs` keeps one file per installed package; the transcript keeps
+  the history. Routes: `src/channel/bot_packages.rs`.
+- Evidence: `cargo test -p hutch-daemon --lib bot_packages`,
+  `--test bot_packages_routes`, and on the real engine
+  `--test zeroclaw_real an_installed_bot_package -- --ignored`.
+
 ## Secret operation allowlist (item 9)
 
 - `provider/credentials.rs` is the daemon's one credential seam. It exposes a
-  named allowlist of 13 operations (`provider_key.resolve/store/remove/present`,
+  named allowlist of operations, among them (`provider_key.resolve/store/remove/present`,
   `plan_key.resolve/store/remove`, `chatgpt_tokens.resolve/store/remove`,
   `fcm_credential.resolve`, `channel_credential.resolve/remove`) and no raw
   reference read/write/delete method. `SecretRequest::new` refuses any operation
@@ -671,7 +709,8 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   refused; plan keys are only `keychain:<service>/opencode-go|commandcode`;
   ChatGPT tokens only `keychain:<service>/chatgpt`; FCM only `env:<NAME>` or
   `keychain:<service>/fcm`; channel credentials only `env:<NAME>` or
-  `keychain:<service>/telegram|email[/<slot>]`.
+  `keychain:<service>/telegram|email[/<slot>]`; the bot package publisher key
+  only `keychain:<service>/publisher` (`publisher_key.resolve/store/present`).
 - `provider/credentials/backend.rs` is the only code that runs `secret-tool`
   (lookup/store/clear/presence) or reads `env:` values. The old direct
   `secret-tool clear` in `channels/config.rs` and the direct `keychain_present`

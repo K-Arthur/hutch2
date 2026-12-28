@@ -16,7 +16,7 @@ use crate::bots::origin::Origin;
 use crate::json::Json;
 use crate::provider::RouterConfig;
 
-pub use clone::clone_from_json;
+pub use clone::{clone_from_json, new_workspace};
 
 /// The agent view: the bot view plus lifecycle state, origin and the agents
 /// it may delegate to.

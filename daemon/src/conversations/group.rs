@@ -212,7 +212,7 @@ impl Conversations {
         if turn.round >= MAX_ROUNDS {
             return self.note(
                 &meta.id,
-                message_id,
+                Some(message_id),
                 &format!(
                     "Hutch stopped the hand-offs here: the agents took {MAX_ROUNDS} turns for this message. Mention an agent to carry on."
                 ),
@@ -236,7 +236,14 @@ impl Conversations {
         Ok(())
     }
 
-    fn note(&self, id: &str, in_reply_to: &str, text: &str) -> Result<(), ConversationError> {
+    /// A message from Hutch itself: never a user turn, so it starts no run and
+    /// approves nothing.
+    pub(crate) fn note(
+        &self,
+        id: &str,
+        in_reply_to: Option<&str>,
+        text: &str,
+    ) -> Result<(), ConversationError> {
         let message_id = self.mint("msg");
         self.append(
             EventType::MessagePosted,
@@ -249,7 +256,7 @@ impl Conversations {
                 ),
                 ("content", text_content(text)),
                 ("mentions", Json::Array(Vec::new())),
-                ("in_reply_to", Json::string(in_reply_to)),
+                ("in_reply_to", Json::from(in_reply_to.map(str::to_string))),
                 ("run_id", Json::Null),
             ],
         )

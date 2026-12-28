@@ -85,6 +85,27 @@ impl Store {
         ))
     }
 
+    /// A store-scoped `bot.*` record for one installed bot package.
+    pub fn append_bot_package(
+        &self,
+        event_type: EventType,
+        occurred_at: &str,
+        payload: Json,
+    ) -> Result<Json, StoreError> {
+        if !event_type.as_str().starts_with("bot.") {
+            return Err(StoreError::Invalid(format!(
+                "{} is not a bot package record",
+                event_type.as_str()
+            )));
+        }
+        self.append(RecordDraft::store_scoped(
+            event_type,
+            occurred_at,
+            Source::hutch("hutch:bot-packages"),
+            payload,
+        ))
+    }
+
     /// Every conversation, newest activity first.
     pub fn conversations(&self) -> Result<Vec<ConversationMeta>, StoreError> {
         let mut inner = self.lock();
