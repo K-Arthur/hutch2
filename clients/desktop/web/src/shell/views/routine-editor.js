@@ -163,6 +163,10 @@ export function renderEditor(f, assistants, preview = { lines: [], error: "" }) 
   const next = `<div data-routine-preview aria-live="polite">${previewHtml(preview)}</div>`;
   return `<div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-label="${f.routine_id ? "Edit routine" : "New routine"}">
     <div class="modal-head"><h2 class="modal-title">${esc(f.routine_id ? f.name || "Routine" : "New routine")}</h2>
+      ${f.routine_id ? `<div class="studio-tabs" role="tablist" aria-label="Routine">
+        <button type="button" class="studio-tab is-current" role="tab" aria-selected="true" data-routine-tab="edit">Edit</button>
+        <button type="button" class="studio-tab" role="tab" aria-selected="false" data-routine-tab="history">History</button>
+      </div>` : ""}
       <span class="routine-status">${f.enabled ? "On" : "Draft · not on"}</span>
       <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button></div>
     <form class="modal-body" data-routine-editor>
@@ -236,6 +240,22 @@ export function openRoutineEditor({ routine = null, assistants = [], api, onSave
       errEl.textContent = err?.message || String(err);
     }
   };
+  const showTab = async (which) => {
+    if (which === "edit") { draw(); refreshPreview(); return; }
+    const body = host.querySelector("[data-routine-editor]");
+    for (const t of host.querySelectorAll("[data-routine-tab]")) {
+      const on = t.dataset.routineTab === which;
+      t.classList.toggle("is-current", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+    }
+    body.innerHTML = '<p class="modal-note" role="status">Reading the history…</p>';
+    try {
+      const { renderHistory } = await import("./routine-history.js");
+      body.innerHTML = renderHistory(await api.routineHistory(`file:${fields.routine_id}`));
+    } catch (err) {
+      body.innerHTML = `<p class="modal-error">${esc(err?.message || String(err))}</p>`;
+    }
+  };
   draw();
   document.body.appendChild(host);
   refreshPreview();
@@ -248,6 +268,8 @@ export function openRoutineEditor({ routine = null, assistants = [], api, onSave
   });
   host.addEventListener("click", (event) => {
     if (event.target === host || event.target.closest("[data-close-modal]")) { host.remove(); return; }
+    const tab = event.target.closest("[data-routine-tab]");
+    if (tab) { showTab(tab.dataset.routineTab); return; }
     const form = host.querySelector("[data-routine-editor]");
     const pick = event.target.closest("[data-edit-when], [data-edit-preset]");
     if (pick) {

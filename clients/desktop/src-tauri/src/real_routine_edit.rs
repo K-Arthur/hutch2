@@ -92,12 +92,7 @@ fn body(form: &Value, base: Option<&Value>, id: &str) -> Value {
     object.insert("id".into(), json!(id));
     object.insert("name".into(), json!(text(form, "name")));
     object.insert("agent".into(), json!(text(form, "agent")));
-    object.insert(
-        "schedule".into(),
-        form.get("schedule")
-            .cloned()
-            .unwrap_or(json!({"kind": "manual"})),
-    );
+    object.insert("schedule".into(), schedule(form, base));
     object.insert(
         "stagger_seconds".into(),
         json!(
@@ -114,6 +109,26 @@ fn body(form: &Value, base: Option<&Value>, id: &str) -> Value {
     let was_on = base.and_then(|b| b.get("enabled")).and_then(Value::as_bool) == Some(true);
     object.insert("enabled".into(), json!(turn_on || was_on));
     Value::Object(object)
+}
+
+/// The form's schedule. An `every` schedule keeps the saved one's start, so
+/// an edit does not move when it fires unless the interval changes.
+fn schedule(form: &Value, base: Option<&Value>) -> Value {
+    let mut schedule = form
+        .get("schedule")
+        .cloned()
+        .unwrap_or(json!({"kind": "manual"}));
+    let saved = base.and_then(|b| b.get("schedule"));
+    let same_every = schedule.get("kind") == Some(&json!("every"))
+        && saved.and_then(|s| s.get("kind")) == Some(&json!("every"))
+        && saved.and_then(|s| s.get("seconds")) == schedule.get("seconds");
+    if same_every
+        && schedule.get("starts_at").is_none()
+        && let Some(start) = saved.and_then(|s| s.get("starts_at"))
+    {
+        schedule["starts_at"] = start.clone();
+    }
+    schedule
 }
 
 fn existing_id(form: &Value) -> Result<Option<String>, String> {

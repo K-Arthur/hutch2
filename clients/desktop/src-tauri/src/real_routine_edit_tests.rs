@@ -135,3 +135,28 @@ fn ids_are_made_from_names() {
     assert_eq!(id_from_name("!!!"), "routine");
     assert_eq!(id_from_name(&"x".repeat(80)).len(), 60);
 }
+
+#[test]
+fn an_every_schedule_keeps_its_start_unless_the_interval_changes() {
+    let mut every = form(Some("order-page-check"), false);
+    every["schedule"] = json!({"kind": "every", "seconds": 900});
+    let (client, server) = mock::serve(vec![
+        (200, saved_file().to_string()),
+        (200, saved_file().to_string()),
+    ]);
+    save(&client, &every).expect("save");
+    let sent = body(&server.join().expect("server")[1]);
+    assert_eq!(
+        sent["schedule"],
+        json!({"kind": "every", "seconds": 900, "starts_at": "2026-12-28T10:00:00Z"})
+    );
+
+    every["schedule"] = json!({"kind": "every", "seconds": 1800});
+    let (client, server) = mock::serve(vec![
+        (200, saved_file().to_string()),
+        (200, saved_file().to_string()),
+    ]);
+    save(&client, &every).expect("save");
+    let sent = body(&server.join().expect("server")[1]);
+    assert_eq!(sent["schedule"], json!({"kind": "every", "seconds": 1800}));
+}

@@ -165,3 +165,35 @@
   color: var(--color-text-secondary);
   font: var(--font-meta);
 }
+
+/* Routine history (Figma AI06). */
+.routine-history-row {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 0.6fr);
+}
+
+.routine-history-note {
+  grid-column: 1 / -1;
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.routine-history-note[data-tone="warn"] {
+  color: var(--color-warning);
+}
+
+.routine-history-counts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin: var(--space-12) 0 0;
+}
+
+.routine-history-counts dt {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.routine-history-counts dd {
+  margin: 0;
+  font: var(--font-mono-data);
+}

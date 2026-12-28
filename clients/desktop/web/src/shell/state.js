@@ -69,6 +69,7 @@ export const api = {
   routineGet: (routineId) => invoke("routine_get", { routineId }),
   routinePreview: (form) => invoke("routine_preview", { form }),
   routineSave: (form) => invoke("routine_save", { form }),
+  routineHistory: (routineId) => invoke("routine_history", { routineId }),
   studioView: () => invoke("studio_view"),
   studioPlanCreate: (payload) => invoke("studio_plan_create", { payload }),
   studioItemAdd: (planId, payload) => invoke("studio_item_add", { planId, payload }),

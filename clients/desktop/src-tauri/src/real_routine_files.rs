@@ -36,7 +36,7 @@ fn plain_id(id: &str) -> bool {
 }
 
 /// The routine id behind a row id, when it is one this app will send.
-fn routine_id(row_id: &str) -> Result<&str, String> {
+pub(crate) fn routine_id(row_id: &str) -> Result<&str, String> {
     row_id
         .strip_prefix(ROW_PREFIX)
         .filter(|id| plain_id(id))

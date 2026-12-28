@@ -60,6 +60,7 @@ mod real_feed;
 mod real_memory;
 mod real_routine_edit;
 mod real_routine_files;
+mod real_routine_history;
 mod real_routines;
 mod real_rules;
 mod real_search;
