@@ -1,5 +1,6 @@
 pub mod account;
 pub mod agent_bridge;
+pub mod agents;
 pub mod bots;
 pub mod brief;
 pub mod channel;

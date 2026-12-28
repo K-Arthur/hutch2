@@ -10,6 +10,8 @@ const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
 pub(super) struct Request {
     pub method: String,
     pub path: String,
+    /// The bearer token from `Authorization: Bearer <token>`, if any.
+    pub bearer: Option<String>,
     pub body: Vec<u8>,
 }
 
@@ -74,7 +76,23 @@ pub(super) fn read_request(reader: &mut BufReader<TcpStream>) -> io::Result<Opti
         .to_string();
     let headers = read_headers(reader)?;
     let body = read_body(reader, &headers)?;
-    Ok(Some(Request { method, path, body }))
+    let bearer = bearer_token(&headers);
+    Ok(Some(Request {
+        method,
+        path,
+        bearer,
+        body,
+    }))
+}
+
+fn bearer_token(headers: &[(String, String)]) -> Option<String> {
+    let (_, value) = headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))?;
+    let (scheme, token) = value.split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then(|| token.trim().to_string())
 }
 
 fn read_headers(reader: &mut BufReader<TcpStream>) -> io::Result<Vec<(String, String)>> {

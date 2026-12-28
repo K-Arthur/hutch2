@@ -38,6 +38,7 @@ fn bot(id: &str, tools: &[&str]) -> BotConfig {
         schedule: Schedule::Manual,
         triggers: Vec::new(),
         memory: MemoryConfig::default(),
+        origin: Default::default(),
     }
 }
 fn write_policy(app_data: &Path, skill_root: &Path) {

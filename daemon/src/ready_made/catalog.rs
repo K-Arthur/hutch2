@@ -12,6 +12,9 @@ pub struct ShippedSkill {
 
 pub struct Template {
     pub id: &'static str,
+    /// Bumped whenever the template's spec changes, so an agent made from it
+    /// records which version it was made from.
+    pub version: &'static str,
     pub name: &'static str,
     pub face: &'static str,
     pub summary: &'static str,
@@ -46,6 +49,7 @@ static CONTENT_PLAN: ShippedSkill = ShippedSkill {
 
 static STUDIO: Template = Template {
     id: "studio",
+    version: crate::versions::READY_MADE_TEMPLATE_VERSION,
     name: "Studio",
     face: "triangle",
     summary: "Cuts, captions and checks your videos",
@@ -59,6 +63,7 @@ static STUDIO: Template = Template {
 
 static PLANNER: Template = Template {
     id: "planner",
+    version: crate::versions::READY_MADE_TEMPLATE_VERSION,
     name: "Planner",
     face: "pebble",
     summary: "Plans what to post and when, drafts the posts",

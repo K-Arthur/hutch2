@@ -197,6 +197,7 @@ fn write_providers(app_data: &Path, server_url: &str) {
 }
 
 pub fn write_bot_config(app_data: &Path, id: &str, job_description: &str) {
+    std::fs::create_dir_all(app_data.join("workspace")).expect("agent workspace");
     let directory = app_data.join("bots");
     std::fs::create_dir_all(&directory).expect("bots dir");
     let config = Json::object(vec![

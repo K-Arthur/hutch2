@@ -50,6 +50,8 @@ pub(crate) struct Shared {
     pub proxy: ProxyServer,
     pub persistent: Arc<crate::persistent::PersistentRegistry>,
     pub bridge: Arc<crate::agent_bridge::Registry>,
+    /// Agent ids the running child's config renders and holds tokens for.
+    pub rendered_agents: Mutex<Vec<String>>,
 }
 
 impl Shared {
@@ -88,6 +90,7 @@ impl Shared {
             proxy,
             persistent: Arc::new(crate::persistent::PersistentRegistry::new()),
             bridge: Arc::new(crate::agent_bridge::Registry::new()),
+            rendered_agents: Mutex::new(Vec::new()),
         }
     }
 
@@ -141,11 +144,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
-    if shared.attribution.current().is_some()
-        && state.active_run().is_none_or(|run| run.state.is_terminal())
-    {
-        shared.attribution.clear();
-    }
+    release_finished_attribution(shared, state);
     state.state_error = sync_terminal_runs(shared, state);
     finish_private_runs(shared, state);
     let text = state
@@ -156,6 +155,20 @@ pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
         let message = format!("cannot write supervisor state: {error}");
         eprintln!("hutch supervisor: {message}");
         state.state_error = Some(message);
+    }
+}
+
+/// Drops proxy attribution for agent runs that ended or that this tracker no
+/// longer knows, so a late model call is never billed to a finished run.
+fn release_finished_attribution(shared: &Arc<Shared>, state: &Tracker) {
+    for run_id in shared.attribution.agent_runs() {
+        let live = state
+            .runs
+            .iter()
+            .any(|run| run.run_id == run_id && !run.state.is_terminal());
+        if !live {
+            shared.attribution.finish(&run_id);
+        }
     }
 }
 

@@ -2,8 +2,9 @@ use std::path::{Path, PathBuf};
 
 use crate::json::{self, Json};
 use crate::supervisor::paths;
-use crate::versions::BOT_CONFIG_VERSION;
+use crate::versions::{BOT_CONFIG_LEGACY_VERSIONS, BOT_CONFIG_VERSION};
 
+use super::origin::Origin;
 use super::triggers::{self, EventTrigger};
 
 pub const MAIN_BOT_ID: &str = "default";
@@ -34,6 +35,7 @@ pub struct BotConfig {
     pub schedule: Schedule,
     pub triggers: Vec<EventTrigger>,
     pub memory: MemoryConfig,
+    pub origin: Origin,
 }
 
 #[derive(Clone, Debug)]
@@ -43,14 +45,14 @@ pub struct BotError {
 }
 
 impl BotError {
-    pub(super) fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
         }
     }
 
-    pub(super) fn invalid(message: impl Into<String>) -> Self {
+    pub(crate) fn invalid(message: impl Into<String>) -> Self {
         Self::new("invalid_bot", message)
     }
 }
@@ -61,6 +63,33 @@ pub fn bots_dir(app_data: &Path) -> PathBuf {
 
 pub fn bot_path(app_data: &Path, bot_id: &str) -> PathBuf {
     bots_dir(app_data).join(format!("{bot_id}.json"))
+}
+
+/// The agent's workspace folder: relative paths resolve under app data. It
+/// must already exist as a directory; Hutch never creates it silently, since
+/// it becomes the agent's file and shell boundary.
+pub fn workspace_dir(app_data: &Path, config: &BotConfig) -> Result<PathBuf, String> {
+    let path = Path::new(&config.workspace);
+    let joined = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        app_data.join(path)
+    };
+    let canonical = std::fs::canonicalize(&joined).map_err(|error| {
+        format!(
+            "workspace {} of agent {} is not accessible: {error}",
+            joined.display(),
+            config.id
+        )
+    })?;
+    if !canonical.is_dir() {
+        return Err(format!(
+            "workspace {} of agent {} is not a directory",
+            canonical.display(),
+            config.id
+        ));
+    }
+    Ok(canonical)
 }
 
 pub fn validate_bot_id(bot_id: &str) -> Result<(), String> {
@@ -155,10 +184,18 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
             "schedule",
             "triggers",
             "memory",
+            "origin",
         ],
     )?;
     match value.get("schema_version").and_then(Json::as_str) {
-        Some(BOT_CONFIG_VERSION) => {}
+        Some(version) if version == BOT_CONFIG_VERSION => {}
+        // 1.0.0 files have no origin; they load as user agents and are
+        // written back at the current version on their next save.
+        Some(version) if BOT_CONFIG_LEGACY_VERSIONS.contains(&version) => {
+            if value.get("origin").is_some() {
+                return Err(format!("bot config {version} cannot carry an origin"));
+            }
+        }
         Some(other) => {
             return Err(format!(
                 "bot config schema_version must be {BOT_CONFIG_VERSION}, got {other}"
@@ -177,6 +214,7 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
         schedule: parse_schedule(value.get("schedule"))?,
         triggers: triggers::parse_list(value.get("triggers"))?,
         memory: parse_memory(value.get("memory"))?,
+        origin: Origin::parse(value.get("origin"))?,
     };
     validate_config(&config)?;
     Ok(config)
@@ -204,6 +242,7 @@ pub fn config_to_json(config: &BotConfig) -> Json {
                 Json::Array(config.memory.shared_with.iter().map(Json::string).collect()),
             )]),
         ),
+        ("origin", config.origin.to_json()),
     ])
 }
 
@@ -328,7 +367,7 @@ pub(super) fn parse_memory(value: Option<&Json>) -> Result<MemoryConfig, String>
     Ok(MemoryConfig { shared_with })
 }
 
-pub(super) fn schedule_json(schedule: &Schedule) -> Json {
+pub(crate) fn schedule_json(schedule: &Schedule) -> Json {
     match schedule {
         Schedule::Manual => Json::object(vec![("kind", Json::string("manual"))]),
         Schedule::Cron {
@@ -342,7 +381,7 @@ pub(super) fn schedule_json(schedule: &Schedule) -> Json {
     }
 }
 
-pub(super) fn reject_unknown(object: &[(String, Json)], allowed: &[&str]) -> Result<(), String> {
+pub(crate) fn reject_unknown(object: &[(String, Json)], allowed: &[&str]) -> Result<(), String> {
     for (key, _) in object {
         if !allowed.contains(&key.as_str()) {
             return Err(format!("unknown field {key}"));
