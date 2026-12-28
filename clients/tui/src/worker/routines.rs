@@ -1,0 +1,63 @@
+//! Worker side of the Routines screen: the bots, the digest and the routine
+//! files on refresh, and the two changes the screen can ask for.
+
+use std::sync::mpsc::Sender;
+
+use crate::api;
+use crate::api_routines;
+use crate::channel::DaemonClient;
+use crate::events::{AppEvent, WorkerCommand};
+
+pub(super) fn handle(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    command: &WorkerCommand,
+) -> bool {
+    match command {
+        WorkerCommand::RefreshRoutines => {
+            let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
+            let _ = tx.send(AppEvent::Digest(api::fetch_digest(client)));
+            refresh_files(client, tx);
+        }
+        WorkerCommand::SetRoutineEnabled { id, enabled, key } => {
+            let result = api_routines::set_routine_enabled(client, id, *enabled, key);
+            changed(
+                client,
+                tx,
+                id,
+                if *enabled { "turn on" } else { "turn off" },
+                result,
+            );
+        }
+        WorkerCommand::RunRoutineNow { id, key } => {
+            let result = api_routines::run_routine_now(client, id, key);
+            changed(client, tx, id, "run", result);
+        }
+        _ => return false,
+    }
+    true
+}
+
+fn refresh_files(client: &DaemonClient, tx: &Sender<AppEvent>) {
+    let _ = tx.send(AppEvent::RoutineFiles(api_routines::fetch_routine_files(
+        client,
+    )));
+}
+
+fn changed(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    id: &str,
+    verb: &str,
+    result: Result<serde_json::Value, crate::model::Problem>,
+) {
+    let ok = result.is_ok();
+    let _ = tx.send(AppEvent::RoutineChanged {
+        id: id.to_string(),
+        verb: verb.to_string(),
+        result,
+    });
+    if ok {
+        refresh_files(client, tx);
+    }
+}

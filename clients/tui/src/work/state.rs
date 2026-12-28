@@ -216,6 +216,7 @@ pub struct T5Work {
     pub routines: Vec<RoutineView>,
     pub routines_selected: usize,
     pub routines_watchers: WatchersView,
+    pub routine_files: Vec<crate::work::routines::RoutineFile>,
     pub digest: Option<DigestView>,
     pub digest_error: Option<String>,
     pub digest_not_ready: Option<String>,

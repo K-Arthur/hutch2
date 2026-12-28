@@ -4,12 +4,13 @@ use crate::theme::Role;
 use crate::ui::chrome::{reserve_footer, screen_frame};
 use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::t5_common::{draw_header, keep_visible};
-use crate::work::routines::{RoutineOutcome, RoutineView};
+use crate::work::routines::{RoutineKind, RoutineOutcome, RoutineView};
 
-const HINTS: [(&str, &str); 4] = [
+const HINTS: [(&str, &str); 5] = [
     ("j/k", "move"),
     ("enter", "open run or bot"),
     ("p", "pause / resume"),
+    ("r", "run routine once"),
     ("esc", "back"),
 ];
 
@@ -29,7 +30,7 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
         inner_w,
         "Routines",
         "pauses stop schedules and triggers on that assistant",
-        "Schedules and event triggers from /v1/bots, scheduler records and /v1/digest. A routine is a standing instruction, not a standing approval; barred classes still park every time.",
+        "Routine files from /v1/routines, schedules and event triggers from /v1/bots, scheduler records and /v1/digest. A routine is a standing instruction, not a standing approval; barred classes still park every time.",
     );
     let mut y = frame.y + header_h + 1;
     if y >= content_bottom || inner_w < 20 {
@@ -239,7 +240,7 @@ fn push_routine(
             routine.bot_name,
             routine.kind.label(),
             if routine.paused {
-                "paused"
+                paused_word(routine)
             } else {
                 status_word
             }
@@ -249,7 +250,7 @@ fn push_routine(
     push_wrapped(lines, &title, width, selected);
     push_field(lines, "cadence", &routine.cadence, width, selected);
     let next = if routine.paused {
-        "paused".to_string()
+        paused_word(routine).to_string()
     } else if let Some(error) = &routine.next_error {
         format!("unknown ({error})")
     } else if routine.next_label.trim().is_empty() {
@@ -266,8 +267,22 @@ fn push_routine(
     push_routine_state(lines, routine, width, selected);
 }
 
+fn paused_word(routine: &RoutineView) -> &'static str {
+    if routine.kind == RoutineKind::Routine {
+        "off"
+    } else {
+        "paused"
+    }
+}
+
 fn push_routine_state(lines: &mut Vec<Line>, routine: &RoutineView, width: usize, selected: bool) {
-    let mode = if routine.paused {
+    let mode = if routine.kind == RoutineKind::Routine {
+        if routine.paused {
+            "off · space turns this routine on · r runs it once now".to_string()
+        } else {
+            "on · space turns this routine off · r runs it once now".to_string()
+        }
+    } else if routine.paused {
         format!(
             "paused · {} · p resumes this assistant",
             routine
@@ -295,6 +310,8 @@ fn outcome_summary(outcome: Option<&RoutineOutcome>, unicode: bool) -> (char, &'
         (Some("armed"), false) => ('.', "armed", Role::Secondary),
         (Some("attempt"), true) => ('\u{25d0}', "attempting", Role::Primary),
         (Some("attempt"), false) => ('~', "attempting", Role::Primary),
+        (Some("starting" | "queued" | "retrying"), true) => ('\u{25d0}', "pending", Role::Primary),
+        (Some("starting" | "queued" | "retrying"), false) => ('~', "pending", Role::Primary),
         (_, true) => ('\u{25cb}', "not run yet", Role::Secondary),
         (_, false) => ('.', "not run yet", Role::Secondary),
     }

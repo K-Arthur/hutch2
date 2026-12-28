@@ -265,6 +265,7 @@ impl App {
             KeyCode::PageUp => self.routines_move(-5),
             KeyCode::Enter | KeyCode::Char('o') => self.open_routine_target(),
             KeyCode::Char('p') | KeyCode::Char(' ') => self.toggle_routine_pause(),
+            KeyCode::Char('r') => self.run_selected_routine(),
             KeyCode::Char('n') => self.set_notice(
                 "blocked: creating a routine writes bot config, which this screen does not do in this build",
             ),
