@@ -10,8 +10,13 @@ use serde_json::Value;
 use crate::model::Problem;
 
 pub mod api;
+mod app;
 pub mod compose;
+mod conversation_keys;
 pub mod dialog;
+mod dialog_keys;
+mod events;
+mod keys;
 pub mod model;
 pub mod state;
 pub mod stream;
