@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use crate::json::Json;
 use crate::supervisor::{DaemonState, Failure, Status};
 
@@ -95,7 +93,7 @@ fn failure_json(failure: &Failure) -> Json {
 
 #[cfg(target_os = "linux")]
 fn pid_alive(pid: u32) -> bool {
-    Path::new("/proc").join(pid.to_string()).exists()
+    std::path::Path::new("/proc").join(pid.to_string()).exists()
 }
 
 #[cfg(any(target_os = "macos", target_os = "freebsd"))]
@@ -109,16 +107,7 @@ fn pid_alive(pid: u32) -> bool {
 
 #[cfg(target_os = "windows")]
 fn pid_alive(pid: u32) -> bool {
-    let output = std::process::Command::new("tasklist")
-        .args(["/FI", &format!("PID eq {pid}"), "/NH"])
-        .output();
-    output
-        .ok()
-        .map(|result| {
-            let text = String::from_utf8_lossy(&result.stdout);
-            text.contains(&pid.to_string()) && !text.contains("No tasks")
-        })
-        .unwrap_or(false)
+    super::watch::presence_of(pid) == super::watch::Presence::Alive
 }
 
 #[cfg(not(any(

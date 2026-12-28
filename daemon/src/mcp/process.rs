@@ -95,18 +95,31 @@ pub(super) fn wait_or_kill(child: &mut Child) -> bool {
 }
 
 fn kill_process_tree(child: &mut Child) {
-    let pid = child.id();
-    #[cfg(unix)]
-    {
-        let _ = Command::new("kill")
-            .args(["-s", "KILL", "--", &format!("-{pid}")])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-    }
+    let mut command = tree_kill_command(child.id());
+    let _ = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
     let _ = child.kill();
     let _ = child.wait();
+}
+
+/// The command that ends a server and everything it started. On Unix the
+/// server leads its own process group, so the group is signalled. Windows has
+/// no groups to signal, and `Child::kill` ends only the server itself (an
+/// `npx` server leaves its `node` child running), so `taskkill /T` walks the
+/// tree instead.
+fn tree_kill_command(pid: u32) -> Command {
+    if cfg!(windows) {
+        let mut command = Command::new("taskkill");
+        command.args(["/PID", &pid.to_string(), "/T", "/F"]);
+        command
+    } else {
+        let mut command = Command::new("kill");
+        command.args(["-s", "KILL", "--", &format!("-{pid}")]);
+        command
+    }
 }
 
 #[cfg(all(test, target_os = "linux"))]
@@ -137,5 +150,26 @@ mod group_tests {
             stat.is_empty() || stat.contains(") Z ")
         });
         assert!(gone, "process {grandchild} survived");
+    }
+}
+
+#[cfg(test)]
+mod tree_kill_tests {
+    use super::tree_kill_command;
+
+    #[test]
+    fn the_tree_kill_names_the_whole_tree_on_each_platform() {
+        let command = tree_kill_command(4120);
+        let args: Vec<String> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        if cfg!(windows) {
+            assert_eq!(command.get_program(), "taskkill");
+            assert_eq!(args, ["/PID", "4120", "/T", "/F"]);
+        } else {
+            assert_eq!(command.get_program(), "kill");
+            assert_eq!(args, ["-s", "KILL", "--", "-4120"]);
+        }
     }
 }
