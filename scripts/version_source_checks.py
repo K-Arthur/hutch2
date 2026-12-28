@@ -50,6 +50,7 @@ OWNER_CONSTANTS = {
     "daemon/src/bots/config.rs": ("BOT_CONFIG_VERSION",),
     "daemon/src/watchers/config.rs": ("WATCHER_CONFIG_VERSION",),
     "daemon/src/routines/model.rs": ("ROUTINE_CONFIG_VERSION",),
+    "daemon/src/computer/backend.rs": ("COMPUTER_BACKEND_VERSION",),
     "daemon/src/mcp/config.rs": ("MCP_CONFIG_VERSION",),
     "daemon/src/skills/parse.rs": ("SKILL_CONFIG_VERSION",),
 }
@@ -125,6 +126,7 @@ def check_rust_constants(
             "BOT_CONFIG_VERSION",
             "WATCHER_CONFIG_VERSION",
             "ROUTINE_CONFIG_VERSION",
+            "COMPUTER_BACKEND_VERSION",
             "MCP_CONFIG_VERSION",
             "SKILL_CONFIG_VERSION",
         ),

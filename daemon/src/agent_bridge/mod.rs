@@ -61,6 +61,7 @@ pub fn catalog() -> &'static [BridgeTool] {
     CATALOG.get_or_init(|| {
         let mut tools = parse_catalog(&crate::media::catalog(), &crate::studio::tool_catalog());
         tools.extend(skill_tools());
+        tools.extend(crate::computer::catalog::tools());
         tools
     })
 }

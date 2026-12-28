@@ -39,6 +39,7 @@ fn dispatch(command: &str, rest: &[String]) -> Result<(), String> {
         "handoff" => cli::handoff::run(rest),
         "channel" => cli::channel::run(rest),
         "skills" => cli::skills::run(rest),
+        "computer" => cli::computer::run(rest),
         "mcp" => cli::mcp::run(rest),
         "mcp-local" => cli::mcp_local::run(rest),
         "agent-bridge" => cli::bridge::run(rest),
@@ -120,6 +121,8 @@ Commands:
       Built-in zero-auth dry-run / export-bundle stdio MCP server.
   websearch --run-id ID --skill ID --query TEXT [--max-results N] [--app-data PATH]
       Run OpenRouter's openrouter:web_search server tool through policy and spend.
+  computer install --source PATH --chrome PATH [--app-data PATH] | computer status
+      Install or check the pinned browser backend for browser use.
   status [--app-data PATH] [--json]
       Print the supervisor state file.
   logs [--app-data PATH] [--lines N]

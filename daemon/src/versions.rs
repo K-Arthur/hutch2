@@ -39,6 +39,11 @@ pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
 pub const ROUTINE_CONFIG_VERSION: &str = "1.0.0";
 /// Webhook token digests file schema version (`<app-data>/hooks/tokens.json`).
 pub const HOOK_TOKENS_VERSION: &str = "1.0.0";
+/// Browser backend record schema version (`<app-data>/computer/backend.json`).
+pub const COMPUTER_BACKEND_VERSION: &str = "1.0.0";
+/// The agent-browser release browser use runs, pinned by SHA-256 in
+/// `computer/backend.rs`.
+pub const AGENT_BROWSER_VERSION: &str = "0.45.1";
 /// Internal MCP server config schema version.
 pub const MCP_CONFIG_VERSION: &str = "1.0.0";
 /// Internal skills config schema version.

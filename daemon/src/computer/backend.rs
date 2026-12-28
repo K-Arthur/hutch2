@@ -1,0 +1,217 @@
+//! The browser backend Hutch runs: one pinned agent-browser binary and one
+//! Chrome, copied into Hutch's data folder by `hutch-daemon computer install`
+//! and hash-checked every time a session starts, the way the ZeroClaw pin is.
+
+use std::path::{Path, PathBuf};
+
+use crate::json::{self, Json};
+use crate::sha256::sha256_file;
+use crate::versions::COMPUTER_BACKEND_VERSION;
+
+/// agent-browser builds Hutch accepts, by platform: the upstream npm release
+/// of that version (`@agent-browser/cli-<platform>`), whose binary is the
+/// project's own GitHub release build.
+pub struct Pin {
+    pub version: &'static str,
+    pub platform: &'static str,
+    pub sha256: &'static str,
+}
+
+pub const PINS: &[Pin] = &[Pin {
+    version: crate::versions::AGENT_BROWSER_VERSION,
+    platform: "linux-x64-gnu",
+    sha256: "02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603",
+}];
+
+pub fn platform() -> &'static str {
+    if cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    )) {
+        "linux-x64-gnu"
+    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        "linux-arm64-gnu"
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        "darwin-arm64"
+    } else if cfg!(target_os = "macos") {
+        "darwin-x64"
+    } else if cfg!(target_os = "windows") {
+        "win32-x64-msvc"
+    } else {
+        "unknown"
+    }
+}
+
+pub fn pin() -> Result<&'static Pin, String> {
+    PINS.iter()
+        .find(|pin| pin.platform == platform())
+        .ok_or_else(|| {
+            format!(
+                "browser use has no pinned agent-browser build for {} yet",
+                platform()
+            )
+        })
+}
+
+pub fn computer_dir(app_data: &Path) -> PathBuf {
+    app_data.join("computer")
+}
+
+fn record_path(app_data: &Path) -> PathBuf {
+    computer_dir(app_data).join("backend.json")
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Backend {
+    pub agent_browser: PathBuf,
+    pub chrome: PathBuf,
+    pub chrome_sha256: String,
+    pub chrome_size: u64,
+}
+
+/// Chrome's size and modification time, a quick check that it is the file
+/// that was installed. The full SHA-256 is checked by `verify_chrome`.
+fn chrome_stamp(path: &Path) -> Result<(u64, u64), String> {
+    let meta = std::fs::metadata(path)
+        .map_err(|error| format!("Chrome at {} cannot be read: {error}", path.display()))?;
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|age| age.as_secs())
+        .unwrap_or(0);
+    Ok((meta.len(), modified))
+}
+
+/// The installed backend, checked: agent-browser hashes to the pin, and
+/// Chrome has the size and modification time it had when it was installed.
+/// Chrome is a 300 MB file, so its full SHA-256 is checked by `verify_chrome`
+/// once per daemon start rather than for every session.
+pub fn load(app_data: &Path) -> Result<Backend, String> {
+    let pin = pin()?;
+    let path = record_path(app_data);
+    let text = std::fs::read_to_string(&path).map_err(|_| {
+        "browser use is not installed; run `hutch-daemon computer install`".to_string()
+    })?;
+    let record = json::parse(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    let field = |name: &str| {
+        record
+            .get(name)
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    if field("schema_version") != COMPUTER_BACKEND_VERSION {
+        return Err(format!("{} has an unknown schema version", path.display()));
+    }
+    let number = |name: &str| record.get(name).and_then(Json::as_u64).unwrap_or(0);
+    let backend = Backend {
+        agent_browser: PathBuf::from(field("agent_browser")),
+        chrome: PathBuf::from(field("chrome")),
+        chrome_sha256: field("chrome_sha256"),
+        chrome_size: number("chrome_size"),
+    };
+    check_hash(&backend.agent_browser, pin.sha256, "agent-browser")?;
+    let stamp = chrome_stamp(&backend.chrome)?;
+    if stamp != (backend.chrome_size, number("chrome_modified")) {
+        return Err(format!(
+            "Chrome at {} changed since it was installed; reinstall browser use",
+            backend.chrome.display()
+        ));
+    }
+    Ok(backend)
+}
+
+/// The full check of Chrome against the SHA-256 recorded at install.
+pub fn verify_chrome(backend: &Backend) -> Result<(), String> {
+    check_hash(&backend.chrome, &backend.chrome_sha256, "Chrome")
+}
+
+fn check_hash(path: &Path, expected: &str, what: &str) -> Result<(), String> {
+    let actual = sha256_file(path)
+        .map_err(|error| format!("{what} at {} cannot be read: {error}", path.display()))?;
+    if actual != expected {
+        return Err(format!(
+            "{what} at {} does not match the installed build (sha256 {actual}); reinstall browser use",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+/// Copies agent-browser into the data folder after checking it against the
+/// pin, and records Chrome's path and hash. Chrome stays where it is: it is a
+/// folder of files, not one binary.
+pub fn install(app_data: &Path, source: &Path, chrome: &Path) -> Result<Backend, String> {
+    let pin = pin()?;
+    check_hash(source, pin.sha256, "agent-browser")?;
+    let chrome = std::fs::canonicalize(chrome)
+        .map_err(|error| format!("Chrome at {} cannot be read: {error}", chrome.display()))?;
+    let chrome_sha256 = sha256_file(&chrome).map_err(|error| error.to_string())?;
+    let (chrome_size, chrome_modified) = chrome_stamp(&chrome)?;
+    let bin = computer_dir(app_data).join("bin");
+    std::fs::create_dir_all(&bin).map_err(|error| error.to_string())?;
+    let target = bin.join(format!("agent-browser-{}", pin.version));
+    std::fs::copy(source, &target)
+        .map_err(|error| format!("cannot copy agent-browser: {error}"))?;
+    set_mode(&target, 0o755)?;
+    check_hash(&target, pin.sha256, "agent-browser")?;
+    let record = Json::object(vec![
+        ("schema_version", Json::string(COMPUTER_BACKEND_VERSION)),
+        ("agent_browser_version", Json::string(pin.version)),
+        ("agent_browser", Json::string(target.to_string_lossy())),
+        ("chrome", Json::string(chrome.to_string_lossy())),
+        ("chrome_sha256", Json::string(&chrome_sha256)),
+        ("chrome_size", Json::from(chrome_size)),
+        ("chrome_modified", Json::from(chrome_modified)),
+    ]);
+    crate::supervisor::paths::write_atomic(&record_path(app_data), &format!("{record}\n"))
+        .map_err(|error| format!("cannot record the browser backend: {error}"))?;
+    load(app_data)
+}
+
+pub fn set_mode(path: &Path, mode: u32) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+            .map_err(|error| format!("cannot set the mode of {}: {error}", path.display()))?;
+    }
+    #[cfg(not(unix))]
+    let _ = (path, mode);
+    Ok(())
+}
+
+/// A private folder: created if missing, mode 0700.
+pub fn private_dir(path: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(path)
+        .map_err(|error| format!("cannot create {}: {error}", path.display()))?;
+    set_mode(path, 0o700)?;
+    Ok(path.to_path_buf())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_binary_that_is_not_the_pinned_build_is_never_installed() {
+        let dir = std::env::temp_dir().join(format!("hutch-computer-pin-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let fake = dir.join("agent-browser");
+        std::fs::write(&fake, b"not the pinned build").expect("fake");
+        let refused = install(&dir, &fake, &fake).expect_err("refused");
+        assert!(
+            refused.contains("does not match") || refused.contains("no pinned"),
+            "{refused}"
+        );
+        assert!(!dir.join("computer/backend.json").exists());
+        let missing = load(&dir).expect_err("not installed");
+        assert!(
+            missing.contains("not installed") || missing.contains("no pinned"),
+            "{missing}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

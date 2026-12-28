@@ -6,6 +6,7 @@ pub mod bots;
 pub mod brief;
 pub mod channel;
 pub mod channels;
+pub mod computer;
 pub mod conversations;
 pub mod exports;
 pub mod feed;
