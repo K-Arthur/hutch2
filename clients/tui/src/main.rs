@@ -120,6 +120,7 @@ fn apply_screen_override(app: &mut App, screen: Screen) {
         Screen::Settings => app.open_settings(),
         Screen::Providers => app.open_providers(),
         Screen::Themes => app.open_themes(),
+        Screen::Computer => app.open_computer(),
         other => {
             app.screen = other;
             app.focus = Focus::Composer;
@@ -146,7 +147,7 @@ fn print_help() {
     println!("  hutch-tui --version | --help");
     println!();
     println!("Screens: start, first-run, chat, activity, feed, routines, files,");
-    println!("         settings, providers, themes");
+    println!("         settings, providers, themes, computer");
     println!();
     println!("Channel: the TUI starts hutch-daemon serve --port 0 and attaches on");
     println!("         loopback HTTP; HUTCH_DAEMON_URL + HUTCH_CHANNEL_TOKEN attach");
@@ -189,6 +190,7 @@ fn parse_args(args: &[String]) -> (PathBuf, Option<Screen>) {
                     "settings" => Some(Screen::Settings),
                     "providers" => Some(Screen::Providers),
                     "themes" => Some(Screen::Themes),
+                    "computer" => Some(Screen::Computer),
                     _ => screen,
                 };
                 index += 2;

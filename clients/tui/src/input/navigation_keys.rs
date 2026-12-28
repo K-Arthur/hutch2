@@ -167,7 +167,7 @@ impl App {
                 self.set_notice("provider metadata reloaded from the router records");
             }
             KeyCode::Tab => self.switch_settings_tab(3),
-            KeyCode::Char(digit @ '1'..='5') => {
+            KeyCode::Char(digit @ '1'..='6') => {
                 self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
             }
             _ => {}

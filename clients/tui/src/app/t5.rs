@@ -18,6 +18,7 @@ impl App {
             Screen::Settings
                 | Screen::Providers
                 | Screen::Themes
+                | Screen::Computer
                 | Screen::Routines
                 | Screen::Files
                 | Screen::Feed
@@ -37,6 +38,7 @@ impl App {
                 self.work.activity_focus = crate::work::ActivityPane::Rules;
                 self.focus = Focus::RulesList;
             }
+            6 => self.open_computer(),
             _ => {}
         }
     }

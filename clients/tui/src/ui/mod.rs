@@ -8,6 +8,7 @@ pub mod chrome;
 pub mod coding;
 pub mod components;
 pub mod composer;
+pub mod computer;
 pub mod conversation;
 pub mod creator;
 mod creator_plan;
@@ -90,6 +91,7 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::Feed => feed::render(&mut buffer, app, width, height),
         Screen::PrivateChat => private::render(&mut buffer, app, width, height),
         Screen::BotSettings => bot_settings::render(&mut buffer, app, width, height),
+        Screen::Computer => computer::render(&mut buffer, app, width, height),
     }
     overlays::render(&mut buffer, app, width, height);
     buffer

@@ -119,6 +119,7 @@ impl App {
     pub fn tick_motion(&mut self, now_ms: u64) {
         let before = self.motion_time_ms;
         self.motion_time_ms = now_ms;
+        self.computer_recheck(now_ms);
         if !self.deferred_stream.is_empty()
             && self
                 .deferred_stream_since

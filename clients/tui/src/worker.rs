@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
+mod computer;
 mod creator;
 mod creator_plan;
 mod export;
@@ -58,6 +59,7 @@ fn handled_early(
         || creator::handle(client, tx, work, command)
         || creator_plan::handle(client, tx, command)
         || routines::handle(client, tx, command)
+        || computer::handle(client, tx, command)
 }
 
 fn handle_command(

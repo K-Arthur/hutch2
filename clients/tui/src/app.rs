@@ -47,6 +47,7 @@ pub enum Screen {
     Feed,
     PrivateChat,
     BotSettings,
+    Computer,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -362,6 +363,7 @@ impl App {
 mod actions;
 pub(crate) mod bot_settings;
 mod composer;
+pub(crate) mod computer;
 mod creator;
 mod creator_check;
 mod creator_plan;

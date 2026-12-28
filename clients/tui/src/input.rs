@@ -105,6 +105,7 @@ impl App {
             Screen::Feed => self.key_feed(key, ctrl, alt),
             Screen::PrivateChat => self.key_private(key, ctrl, alt, shift),
             Screen::BotSettings => self.key_bot_settings(key, ctrl, alt),
+            Screen::Computer => self.key_computer(key),
         }
         self.dirty = true;
     }
