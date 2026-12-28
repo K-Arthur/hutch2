@@ -925,7 +925,9 @@ offers none of them.
   `POST /v1/computer/sessions/{agent_id}/stop` closes one.
 - `GET /v1/agents/{agent_id}/computer` reads an assistant's computer access:
   `browser`, `desktop` (always false in this version), `level` 0, its
-  profile folder, and the sites the policy allows. `PUT` with
+  profile folder, and the sites the policy allows, or `policy_unavailable`
+  with the reason when the policy cannot be read (then every site is
+  refused). `PUT` with
   `{browser: bool}` grants or removes the six `hutch.computer_*` tools;
   `{desktop: true}` answers `422 desktop_not_available`.
   `POST .../computer/profile/clear` deletes the profile (`409 browser_open`

@@ -99,10 +99,12 @@ fn has_browser(tools: &[String]) -> bool {
 }
 
 /// The sites the policy lets any assistant's browser open, and whether each
-/// runs without asking. A site not on the list is refused.
-fn allowed_sites(state: &Arc<ChannelState>) -> Json {
+/// runs without asking, or why the policy cannot be read (then the gate
+/// refuses every site). A site not on the list is refused.
+fn allowed_sites(state: &Arc<ChannelState>) -> (Json, Json) {
     let files = PolicyFiles::load(&state.app_data);
-    Json::Array(
+    let unavailable = Json::from(files.config.unavailable_reason.clone());
+    let sites = Json::Array(
         files
             .config
             .allowlists
@@ -117,17 +119,20 @@ fn allowed_sites(state: &Arc<ChannelState>) -> Json {
                 ])
             })
             .collect(),
-    )
+    );
+    (sites, unavailable)
 }
 
 fn view(state: &Arc<ChannelState>, agent: &str, tools: &[String]) -> Json {
+    let (sites, unavailable) = allowed_sites(state);
     Json::object(vec![
         ("agent_id", Json::string(agent)),
         ("browser", Json::from(has_browser(tools))),
         ("desktop", Json::from(false)),
         ("level", Json::from(0u64)),
         ("profile", state.computer.profile(agent)),
-        ("allowed_sites", allowed_sites(state)),
+        ("allowed_sites", sites),
+        ("policy_unavailable", unavailable),
         ("outside_list", Json::string("refused")),
     ])
 }

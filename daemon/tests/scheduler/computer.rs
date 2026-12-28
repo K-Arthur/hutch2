@@ -64,6 +64,8 @@ fn an_assistants_computer_access_is_its_browser_tools() {
     );
     assert_eq!(access.get("desktop").and_then(Json::as_bool), Some(false));
     assert_eq!(access.get("level").and_then(Json::as_u64), Some(0));
+    assert_eq!(access.get("policy_unavailable"), Some(&Json::Null), "{access}");
+    assert!(access.get("allowed_sites").and_then(Json::as_array).is_some());
     assert_eq!(
         access
             .get("profile")

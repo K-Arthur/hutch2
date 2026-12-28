@@ -12,7 +12,7 @@ browser nor stop or clear one.
 | `POST /v1/computer/diagnostics/refresh` | Checks Chrome's full hash again in the background and answers the rows as they stand. |
 | `GET /v1/computer/sessions` | The assistants' browsers open now: the assistant, the run holding it, whether a step is running, idle time and page address. |
 | `POST /v1/computer/sessions/{agent}/stop` | Closes that assistant's browser. A run that acts again gets a fresh browser. |
-| `GET /v1/agents/{agent}/computer` | The assistant's computer access: browser on or off, desktop (always off here), level 0, its profile folder (exists, size, open) and the sites the policy allows. |
+| `GET /v1/agents/{agent}/computer` | The assistant's computer access: browser on or off, desktop (always off here), level 0, its profile folder (exists, size, open) and the sites the policy allows, or why the policy cannot be read (then every site is refused). |
 | `PUT /v1/agents/{agent}/computer` | `{browser: bool}` adds or removes the six `hutch.computer_*` tools in the assistant's tools and keeps the others. `{desktop: true}` answers `422 desktop_not_available`. Needs an Idempotency-Key. |
 | `POST /v1/agents/{agent}/computer/profile/clear` | Deletes the profile and home folders, which signs the assistant's browser out of every site. Refused with `409 browser_open` while the browser is open. Needs an Idempotency-Key. |
 | `GET /v1/runs/{run}/screen` | The run's browser rows in order: each step with what Hutch judged it to be and what came of it (`done`, `failed`, `refused`, `waiting`, `running`), steps refused before the gate (a secret field, a ref Hutch never saw), and the browser starting and closing. A private run answers no rows. Level 0 takes no pictures, so every row is text. |
