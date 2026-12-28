@@ -50,6 +50,7 @@ pub enum Screen {
     Conversations,
     Conversation,
     BotPackages,
+    AgentInstructions,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

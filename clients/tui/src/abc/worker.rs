@@ -77,6 +77,7 @@ pub fn handle(
                 AbcCommand::CreateAgent { .. }
                     | AbcCommand::CloneAgent { .. }
                     | AbcCommand::SetAgentState { .. }
+                    | AbcCommand::SaveAgent { .. }
                     | AbcCommand::Install { .. }
                     | AbcCommand::AcceptUpdate { .. }
                     | AbcCommand::RemovePackage { .. }
@@ -113,6 +114,10 @@ fn run(client: &DaemonClient, command: AbcCommand) -> AbcEvent {
             },
             result: api::set_agent_state(client, &id, &state, &key),
         },
+        AbcCommand::LoadAgent { id } => AbcEvent::AgentLoaded(api::agent(client, &id)),
+        AbcCommand::SaveAgent { id, body, key } => {
+            AbcEvent::AgentSaved(api::patch_agent(client, &id, &body, &key))
+        }
         command => run_conversation(client, command),
     }
 }

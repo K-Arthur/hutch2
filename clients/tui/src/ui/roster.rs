@@ -18,8 +18,9 @@ const HINTS: [(&str, &str); 6] = [
 ];
 
 /// The agent lifecycle keys, on their own row above the footer.
-const LIFECYCLE: [(&str, &str); 6] = [
+const LIFECYCLE: [(&str, &str); 7] = [
     ("m", "message"),
+    ("e", "instructions"),
     ("t", "template"),
     ("d", "duplicate"),
     ("x", "archive"),

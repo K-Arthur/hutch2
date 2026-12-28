@@ -112,6 +112,8 @@ pub struct AbcState {
     pub conversation_back: Option<Screen>,
     /// The conversation being loaded, by id or `direct:<agent>`.
     pub opening: Option<String>,
+    /// The agent whose job, instructions and delegates are being edited.
+    pub editor: Option<super::editor::AgentEditor>,
 }
 
 impl AbcState {

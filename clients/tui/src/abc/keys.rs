@@ -35,6 +35,10 @@ impl App {
             Some(Dialog::Form(_)) => true,
             Some(Dialog::Pick(pick)) => pick.typing,
             Some(_) => false,
+            None if self.screen == Screen::AgentInstructions => abc
+                .editor
+                .as_ref()
+                .is_some_and(|editor| editor.part != super::editor::EditorPart::Delegates),
             None => {
                 (self.screen == Screen::Conversation
                     && abc
@@ -47,6 +51,13 @@ impl App {
     }
 
     pub fn abc_paste(&mut self, text: &str) -> bool {
+        if self.screen == Screen::AgentInstructions {
+            if let Some(editor) = self.work.abc.editor.as_mut() {
+                super::editor_keys::paste_into(editor, text);
+                self.dirty = true;
+            }
+            return true;
+        }
         let text = text.replace(['\r', '\n'], " ");
         let typing = self.abc_typing();
         match self.work.abc.dialog.as_mut() {
@@ -104,6 +115,7 @@ impl App {
                 self.abc_send(AbcCommand::RefreshAgents { archived: true });
             }
             (KeyCode::Char('m'), Some(bot)) => self.open_direct_with(&bot.id),
+            (KeyCode::Char('e'), Some(bot)) => self.open_agent_editor(&bot.id),
             (KeyCode::Char('p'), _) => self.open_packages(),
             _ => return false,
         }

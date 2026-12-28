@@ -77,6 +77,17 @@ pub fn draw_action_rows(
     row + 1
 }
 
+/// A GO TO row is lit for its own screen and the screens reached from it.
+fn go_to_active(current: Screen, row: Screen) -> bool {
+    current == row
+        || (row == Screen::Assistants
+            && matches!(
+                current,
+                Screen::BotSettings | Screen::BotPackages | Screen::AgentInstructions
+            ))
+        || (row == Screen::Conversations && current == Screen::Conversation)
+}
+
 pub fn draw_go_to(
     buffer: &mut CellBuffer,
     app: &App,
@@ -89,10 +100,7 @@ pub fn draw_go_to(
         return row;
     }
     for (screen, label, badge, warn) in go_to_items(app) {
-        let active = app.screen == screen
-            || (screen == Screen::Assistants
-                && matches!(app.screen, Screen::BotSettings | Screen::BotPackages))
-            || (screen == Screen::Conversations && app.screen == Screen::Conversation);
+        let active = go_to_active(app.screen, screen);
         let row_bg = if active {
             Role::Selection
         } else {

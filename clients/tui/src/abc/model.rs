@@ -26,6 +26,9 @@ pub struct AgentRow {
     pub face: String,
     #[serde(default)]
     pub job_description: String,
+    /// `null` for the main agent before it has a config file.
+    #[serde(default)]
+    pub persona: Option<String>,
     #[serde(default)]
     pub state: String,
     #[serde(default)]

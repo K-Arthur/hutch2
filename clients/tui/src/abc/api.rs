@@ -72,6 +72,21 @@ pub fn set_agent_state(
     decode(client.patch_keyed(&path, Some(&body), WRITE, key)?)
 }
 
+pub fn agent(client: &DaemonClient, id: &str) -> Result<AgentRow, Problem> {
+    decode(client.get(&format!("/v1/agents/{}", encode(id)), READ)?)
+}
+
+/// Saves an agent's edited fields; the body holds only what changed.
+pub fn patch_agent(
+    client: &DaemonClient,
+    id: &str,
+    body: &Value,
+    key: &str,
+) -> Result<AgentRow, Problem> {
+    let path = format!("/v1/agents/{}", encode(id));
+    decode(client.patch_keyed(&path, Some(body), WRITE, key)?)
+}
+
 pub fn conversations(client: &DaemonClient, query: &str) -> Result<ConversationPage, Problem> {
     decode(client.get(&format!("/v1/conversations?{query}"), READ)?)
 }

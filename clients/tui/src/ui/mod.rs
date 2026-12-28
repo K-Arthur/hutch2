@@ -1,5 +1,6 @@
 pub mod abc_common;
 pub mod abc_dialog;
+mod abc_editor;
 pub mod abc_list;
 pub mod abc_packages;
 pub mod abc_thread;
@@ -102,6 +103,7 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::Conversations => abc_list::render(&mut buffer, app, width, height),
         Screen::Conversation => abc_thread::render(&mut buffer, app, width, height),
         Screen::BotPackages => abc_packages::render(&mut buffer, app, width, height),
+        Screen::AgentInstructions => abc_editor::render(&mut buffer, app, width, height),
     }
     if matches!(
         app.screen,

@@ -111,6 +111,7 @@ impl App {
             Screen::Conversations => self.key_conversations(key),
             Screen::Conversation => self.key_conversation(key, ctrl, alt),
             Screen::BotPackages => self.key_packages(key),
+            Screen::AgentInstructions => self.key_agent_editor(key),
         }
         self.dirty = true;
     }

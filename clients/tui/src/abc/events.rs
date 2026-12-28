@@ -32,6 +32,8 @@ impl App {
                 }
                 Err(problem) => self.abc_refused(&problem),
             },
+            AbcEvent::AgentLoaded(result) => self.abc_agent_loaded(result),
+            AbcEvent::AgentSaved(result) => self.abc_agent_saved(result),
             AbcEvent::Conversations(result) => {
                 self.work.abc.conversations_loading = false;
                 match result {

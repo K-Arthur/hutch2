@@ -159,8 +159,20 @@ pub const ASSISTANTS: &[KeyEntry] = &[
     entry("x", "archive the selected agent"),
     entry("v", "archived agents; r restores"),
     entry("m", "message the agent in a direct conversation"),
+    entry("e", "edit the agent's job, instructions and delegates"),
     entry("p", "bot packages"),
     entry("esc", "back"),
+];
+
+const INSTRUCTIONS: &[KeyEntry] = &[
+    entry("tab", "job, instructions, delegates"),
+    entry(
+        "enter",
+        "new line in the instructions; saves on the job line",
+    ),
+    entry("space", "pick or drop a delegate (up to 3)"),
+    entry("ctrl+s", "save what changed"),
+    entry("esc", "close; twice when there are unsaved edits"),
 ];
 
 /// Help for the agents, conversations and bot-package screens.
@@ -170,6 +182,7 @@ pub fn abc_section(screen: crate::app::Screen) -> Option<(&'static str, &'static
         Screen::Conversations => Some(("Conversations", CONVERSATIONS)),
         Screen::Conversation => Some(("Conversation", CONVERSATION)),
         Screen::BotPackages => Some(("Bot packages", PACKAGES)),
+        Screen::AgentInstructions => Some(("Agent instructions", INSTRUCTIONS)),
         _ => None,
     }
 }

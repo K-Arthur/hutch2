@@ -15,6 +15,8 @@ pub mod compose;
 mod conversation_keys;
 pub mod dialog;
 mod dialog_keys;
+pub mod editor;
+mod editor_keys;
 mod events;
 mod keys;
 pub mod model;
@@ -47,6 +49,14 @@ pub enum AbcCommand {
     SetAgentState {
         id: String,
         state: String,
+        key: String,
+    },
+    LoadAgent {
+        id: String,
+    },
+    SaveAgent {
+        id: String,
+        body: Value,
         key: String,
     },
     RefreshConversations {
@@ -136,6 +146,8 @@ pub enum AbcEvent {
         what: &'static str,
         result: Result<AgentRow, Problem>,
     },
+    AgentLoaded(Result<AgentRow, Problem>),
+    AgentSaved(Result<AgentRow, Problem>),
     Conversations(Result<ConversationPage, Problem>),
     Created(Result<Conversation, Problem>),
     Opened {
