@@ -22,6 +22,11 @@ Scripts, keyed on the last user message:
                 first call returns a `delegate` call for the agent with the
                 task as its prompt; the follow up returns TOOL_RESULT. With
                 <agent> as a,b,c the call asks for those agents in parallel.
+  BROWSE <url> [<button label>]
+                one browser tool call per turn through Hutch's bridge:
+                hutch__computer_open, then hutch__computer_snapshot, then
+                (with a label) hutch__computer_click on the button with that
+                label in the snapshot; then TOOL_RESULT as for READ.
   RELAY <id>    replies "PASSING TO @<id>", so an agent in a group mentions
                 another. A line may carry a "<speaker>: " prefix, as group
                 prompts quote messages that way.
@@ -68,7 +73,7 @@ def _last_user(messages: list[dict]) -> str:
     return ""
 
 
-KEYWORDS = {"READ", "FETCH", "SLOW", "COUNT", "RELAY", "DELEGATE"}
+KEYWORDS = {"READ", "FETCH", "SLOW", "COUNT", "RELAY", "DELEGATE", "BROWSE"}
 TOOL_LINE = re.compile(r"^- \*\*([A-Za-z0-9_.:-]+)\*\*:", re.MULTILINE)
 
 
@@ -98,6 +103,9 @@ def plan(messages: list[dict]) -> dict:
     last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
     results = [_text(m.get("content")) for m in messages[last_user:] if "<tool_result" in _text(m.get("content"))]
     results += [_text(m.get("content")) for m in messages[last_user + 1:] if m.get("role") == "tool"]
+    browse = _browse_turn(messages)
+    if browse is not None:
+        return browse
     if results:
         body = results[-1]
         lowered = body.lower()
@@ -127,6 +135,37 @@ def plan(messages: list[dict]) -> dict:
         users = sum(1 for m in messages if m.get("role") == "user")
         return {"words": ["USER_TURNS", str(users)], "delay": 0.0}
     return {"words": ["ACK"] + line.split()[:8], "delay": 0.0}
+
+
+def _browse_turn(messages: list[dict]) -> dict | None:
+    """BROWSE spans several tool results, which come back as user messages, so
+    the script line is the last user message that is not a tool result."""
+    asked = [i for i, m in enumerate(messages)
+             if m.get("role") == "user" and "<tool_result" not in _text(m.get("content"))]
+    if not asked:
+        return None
+    line = _script_line(_text(messages[asked[-1]].get("content")))
+    if not line.startswith("BROWSE "):
+        return None
+    results = [_text(m.get("content")) for m in messages[asked[-1] + 1:]
+               if m.get("role") == "tool" or "<tool_result" in _text(m.get("content"))]
+    return _browse(line, results)
+
+
+def _browse(line: str, results: list[str]) -> dict | None:
+    """The next browser step for BROWSE, or None once the steps are done."""
+    _, url, label = (line.split(" ", 2) + ["", ""])[:3]
+    step = len(results)
+    if step == 0:
+        call = {"name": "hutch__computer_open", "arguments": {"url": url}}
+    elif step == 1:
+        call = {"name": "hutch__computer_snapshot", "arguments": {}}
+    elif step == 2 and label:
+        found = re.search(r'button [\\"]*' + re.escape(label) + r'[\\"]* \[ref=(e[0-9]+)', results[-1])
+        call = {"name": "hutch__computer_click", "arguments": {"ref": found.group(1) if found else "e0"}}
+    else:
+        return None
+    return {"words": [f"<tool_call>{json.dumps(call)}</tool_call>"], "delay": 0.0}
 
 
 def _chunk(delta: dict, finish: str | None) -> bytes:
