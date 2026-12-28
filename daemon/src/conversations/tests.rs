@@ -9,9 +9,11 @@ use super::{ConversationError, Conversations, TurnRunner, TurnStart, TurnStarted
 type Started = (String, String, Option<String>, Option<String>);
 
 #[derive(Default)]
-struct FakeRunner {
+pub(super) struct FakeRunner {
     store: Mutex<Option<Arc<Store>>>,
-    started: Mutex<Vec<Started>>,
+    pub(super) started: Mutex<Vec<Started>>,
+    /// Each started turn's prompt and run origin.
+    pub(super) prompts: Mutex<Vec<(String, Option<String>)>>,
     cancelled: Mutex<Vec<String>>,
     refuse: Mutex<Option<&'static str>>,
     closed: Mutex<Vec<String>>,
@@ -45,6 +47,10 @@ impl TurnRunner for FakeRunner {
                 occurred_at: crate::time::now_rfc3339(),
             })
             .expect("run start");
+        self.prompts
+            .lock()
+            .expect("prompts")
+            .push((turn.prompt.clone(), turn.extras.origin_ref.clone()));
         started.push((run_id.clone(), turn.agent_id, turn.known_session, turn.seed));
         Ok(TurnStarted {
             run_id,
@@ -75,14 +81,14 @@ impl TurnRunner for FakeRunner {
     fn close_idle_sessions(&self) {}
 }
 
-struct Setup {
-    _dir: std::path::PathBuf,
-    store: Arc<Store>,
-    runner: Arc<FakeRunner>,
-    conversations: Arc<Conversations>,
+pub(super) struct Setup {
+    pub(super) _dir: std::path::PathBuf,
+    pub(super) store: Arc<Store>,
+    pub(super) runner: Arc<FakeRunner>,
+    pub(super) conversations: Arc<Conversations>,
 }
 
-fn setup(name: &str) -> Setup {
+pub(super) fn setup(name: &str) -> Setup {
     let dir = std::env::temp_dir().join(format!(
         "hutch-conv-{name}-{}-{}",
         std::process::id(),
@@ -112,12 +118,14 @@ fn dm(setup: &Setup) -> String {
             title: Some("Plans".to_string()),
             key: None,
             peer: None,
+            members: Vec::new(),
+            mention_rule: None,
         })
         .expect("create")
         .id
 }
 
-fn user(text: &str) -> PostRequest {
+pub(super) fn user(text: &str) -> PostRequest {
     PostRequest {
         author_kind: "user",
         author_id: None,
@@ -129,7 +137,7 @@ fn user(text: &str) -> PostRequest {
     }
 }
 
-fn end(store: &Store, run_id: &str, content: &str) {
+pub(super) fn end(store: &Store, run_id: &str, content: &str) {
     let now = crate::time::now_rfc3339();
     let payload = crate::store::payload::run_ended(
         "end_turn",
@@ -150,7 +158,7 @@ fn end(store: &Store, run_id: &str, content: &str) {
         .expect("run ended");
 }
 
-fn messages(setup: &Setup, id: &str) -> Vec<(String, String)> {
+pub(super) fn messages(setup: &Setup, id: &str) -> Vec<(String, String)> {
     setup
         .store
         .conversation_events(id, 0, 100)

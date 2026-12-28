@@ -8,33 +8,20 @@ pub fn conversation_json(meta: &ConversationMeta) -> Json {
         .participants
         .iter()
         .map(|item| {
+            // The lead can change after joining, so the role follows it.
+            let role = match item.kind.as_str() {
+                "agent" if meta.lead_agent_id.as_deref() == Some(item.id.as_str()) => "lead",
+                "agent" => "member",
+                _ => item.role.as_str(),
+            };
             Json::object(vec![
                 ("kind", Json::string(&item.kind)),
                 ("id", Json::string(&item.id)),
-                ("role", Json::string(&item.role)),
+                ("role", Json::string(role)),
             ])
         })
         .collect();
-    let turns = meta
-        .open_turns
-        .iter()
-        .map(|turn| {
-            Json::object(vec![
-                ("turn_id", Json::string(&turn.turn_id)),
-                ("agent_id", Json::string(&turn.agent_id)),
-                ("message_id", Json::string(&turn.message_id)),
-                ("run_id", Json::from(turn.run_id.clone())),
-                (
-                    "state",
-                    Json::string(if turn.run_id.is_some() {
-                        "running"
-                    } else {
-                        "queued"
-                    }),
-                ),
-            ])
-        })
-        .collect();
+    let turns = meta.open_turns.iter().map(open_turn_json).collect();
     Json::object(vec![
         ("id", Json::string(&meta.id)),
         ("kind", Json::string(&meta.kind)),
@@ -59,6 +46,21 @@ pub fn conversation_json(meta: &ConversationMeta) -> Json {
     ])
 }
 
+fn open_turn_json(turn: &crate::store::OpenTurn) -> Json {
+    let state = if turn.run_id.is_some() {
+        "running"
+    } else {
+        "queued"
+    };
+    Json::object(vec![
+        ("turn_id", Json::string(&turn.turn_id)),
+        ("agent_id", Json::string(&turn.agent_id)),
+        ("message_id", Json::string(&turn.message_id)),
+        ("run_id", Json::from(turn.run_id.clone())),
+        ("state", Json::string(state)),
+    ])
+}
+
 /// A `message.posted` record as a C1 message.
 pub fn message_json(record: &Json) -> Option<Json> {
     if record.get("type").and_then(Json::as_str) != Some("message.posted") {
@@ -75,9 +77,9 @@ pub fn message_json(record: &Json) -> Option<Json> {
     Some(message)
 }
 
-fn message_payload_json(payload: &Json) -> Json {
-    let field = |key: &str| payload.get(key).cloned().unwrap_or(Json::Null);
-    let text: String = payload
+/// The text blocks of a `message.posted` payload, joined.
+pub(crate) fn text_of(payload: &Json) -> String {
+    payload
         .get("content")
         .and_then(Json::as_array)
         .map(|blocks| {
@@ -86,7 +88,12 @@ fn message_payload_json(payload: &Json) -> Json {
                 .filter_map(|block| block.get("text").and_then(Json::as_str))
                 .collect()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+fn message_payload_json(payload: &Json) -> Json {
+    let field = |key: &str| payload.get(key).cloned().unwrap_or(Json::Null);
+    let text = text_of(payload);
     Json::object(vec![
         ("id", field("message_id")),
         ("conv_seq", field("conv_seq")),

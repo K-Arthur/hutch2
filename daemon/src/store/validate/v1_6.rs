@@ -154,7 +154,15 @@ fn validate_turn(context: &str, payload: &Json) -> Result<(), String> {
     match context {
         "turn.queued" => {
             require_nonempty(payload, "message_id", context)?;
-            require_nullable_string(payload, "deadline", context)
+            require_nullable_string(payload, "deadline", context)?;
+            // 1.7.0: a group turn's round and the person's message behind it.
+            if payload.get("round").is_some() {
+                require_integer(payload, "round", 1, context)?;
+            }
+            if payload.get("root_message_id").is_some() {
+                require_nonempty(payload, "root_message_id", context)?;
+            }
+            Ok(())
         }
         "turn.started" => require_nonempty(payload, "run_id", context),
         _ => {
@@ -240,6 +248,20 @@ mod tests {
             let record = json::parse(line).expect("record json");
             validate_event(&record).expect("v1.6 record");
         }
+    }
+
+    #[test]
+    fn accepts_the_v17_group_records_and_refuses_a_zero_round() {
+        let records = include_str!("../../../../contracts/conformance/v1.7-records.jsonl");
+        for line in records.lines().filter(|line| !line.trim().is_empty()) {
+            let record = json::parse(line).expect("record json");
+            validate_event(&record).expect("v1.7 record");
+        }
+        let zero = event(
+            "turn.queued",
+            r#"{"conversation_id":"conv-1","conv_seq":3,"turn_id":"turn-1","agent_id":"a","message_id":"msg-1","deadline":null,"round":0,"root_message_id":"msg-1"}"#,
+        );
+        assert!(validate_event(&zero).is_err());
     }
 
     #[test]

@@ -30,6 +30,9 @@ pub(super) fn route(
     if parts.len() < 2 || parts[0] != "v1" || parts[1] != "conversations" {
         return None;
     }
+    if let Some(done) = super::conversation_handoff::nested(state, request, stream, parts) {
+        return Some(done);
+    }
     let method = request.method.as_str();
     Some(match (method, parts.len(), parts.get(3).copied()) {
         ("GET", 2, _) => list(state, request, stream),
@@ -75,7 +78,7 @@ pub(super) fn route(
 
 pub(super) type Outcome = Result<(u16, Json), ConversationError>;
 
-fn idempotent(
+pub(super) fn idempotent(
     state: &Arc<ChannelState>,
     request: &Request,
     stream: &mut TcpStream,
@@ -124,21 +127,33 @@ fn idempotent(
 
 fn create(state: &Arc<ChannelState>, body: &Json) -> Outcome {
     let kind = body.get("kind").and_then(Json::as_str).unwrap_or("dm");
-    if kind != "dm" {
+    if kind != "dm" && kind != "group" {
         return Err(ConversationError::new(
             400,
             "unsupported_kind",
-            "clients create dm conversations; routine and channel conversations are made by Hutch",
+            "clients create dm and group conversations; routine and channel conversations are made by Hutch",
         ));
     }
-    let agent_id =
-        text(body, "agent_id")?.unwrap_or_else(|| crate::bots::config::MAIN_BOT_ID.to_string());
+    let agent_id = match kind {
+        "group" => text(body, "lead_agent_id")?.ok_or_else(|| {
+            ConversationError::new(400, "lead_required", "a group needs lead_agent_id")
+        })?,
+        _ => {
+            text(body, "agent_id")?.unwrap_or_else(|| crate::bots::config::MAIN_BOT_ID.to_string())
+        }
+    };
+    let members = match kind {
+        "group" => super::conversation_groups::member_ids(body)?,
+        _ => Vec::new(),
+    };
     let meta = state.conversations.create(CreateRequest {
         kind: kind.to_string(),
         agent_id,
         title: text(body, "title")?,
         key: None,
         peer: None,
+        members,
+        mention_rule: text(body, "mention_rule")?,
     })?;
     Ok((201, conversation_json(&meta)))
 }
@@ -149,18 +164,22 @@ fn patch(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
         return Err(ConversationError::new(
             400,
             "invalid_patch",
-            "change one of title or archived at a time",
+            "change one of title, archived, lead_agent_id or mention_rule at a time",
         ));
     }
     let meta = if let Some(title) = text(body, "title")? {
         state.conversations.rename(id, &title)?
     } else if let Some(archived) = body.get("archived").and_then(Json::as_bool) {
         state.conversations.set_archived(id, archived)?
+    } else if let Some(lead) = text(body, "lead_agent_id")? {
+        state.conversations.set_lead(id, &lead)?
+    } else if let Some(rule) = text(body, "mention_rule")? {
+        state.conversations.set_mention_rule(id, &rule)?
     } else {
         return Err(ConversationError::new(
             400,
             "invalid_patch",
-            "title must be a string or archived a boolean",
+            "title, lead_agent_id and mention_rule are strings and archived a boolean",
         ));
     };
     Ok((200, conversation_json(&meta)))
@@ -330,7 +349,7 @@ pub(super) fn text(body: &Json, key: &str) -> Result<Option<String>, Conversatio
     }
 }
 
-fn answer(
+pub(super) fn answer(
     stream: &mut TcpStream,
     status: u16,
     outcome: Result<Json, ConversationError>,

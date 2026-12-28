@@ -86,6 +86,8 @@ impl Conversations {
             title: Some(chat.title.clone()),
             key: Some(key),
             peer: None,
+            members: Vec::new(),
+            mention_rule: None,
         })?;
         for run_id in &chat.run_ids {
             self.import_run(&meta.id, &chat.agent_id, run_id)?;

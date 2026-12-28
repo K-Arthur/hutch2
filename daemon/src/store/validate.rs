@@ -12,6 +12,7 @@ mod v1_3;
 mod v1_4;
 mod v1_5;
 mod v1_6;
+mod v1_7;
 
 use money::{validate_cost_record, validate_cost_summary, validate_money, validate_receipt};
 use shape::{
@@ -43,6 +44,8 @@ const EVENT_TYPES: &[&str] = &[
     "diff.artifact",
     "persistent.step",
     "verification.check",
+    "delegation.started",
+    "delegation.ended",
 ];
 
 pub fn validate_event(event: &Json) -> Result<(), String> {
@@ -85,6 +88,7 @@ pub fn validate_event(event: &Json) -> Result<(), String> {
         "diff.artifact" => v1_4::validate_diff_artifact(payload),
         "persistent.step" => v1_5::validate_persistent_step(payload),
         "verification.check" => v1_5::validate_verification_check(payload),
+        "delegation.started" | "delegation.ended" => v1_7::validate_delegation(event_type, payload),
         other if v1_6::is_type(other) => v1_6::validate(other, payload),
         _ => Err("event has no known type".to_string()),
     }

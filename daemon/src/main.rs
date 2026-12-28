@@ -101,8 +101,9 @@ Commands:
       stored-key validation, and key/login removal.
   memory <show|write> [...]
       Show a bot's memory files or record a run's memory write as transcript events.
-  handoff --chat FILE --bot ID --task TEXT --item ID [...]
-      Run a job-chat hand-off carrying only its declared items and show what passed.
+  handoff --conversation ID --agent ID --task TEXT [--item MESSAGE_ID ...]
+      Hand work to an agent in a job conversation through the running daemon,
+      carrying only the named messages.
   channel <status|pair|add|remove> [...]
       Configure Telegram and email as request surfaces (secrets stay in the OS keychain).
   skills <list|show|gate|run> [...]

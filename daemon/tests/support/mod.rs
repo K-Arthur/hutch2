@@ -334,6 +334,7 @@ pub fn write_agent_with_tools(
         triggers: Vec::new(),
         memory: MemoryConfig::default(),
         origin: Default::default(),
+        delegates: Vec::new(),
     };
     save(app_data, &config).expect("save agent");
     workspace

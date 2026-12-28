@@ -39,6 +39,7 @@ fn bot(id: &str, tools: &[&str]) -> BotConfig {
         triggers: Vec::new(),
         memory: MemoryConfig::default(),
         origin: Default::default(),
+        delegates: Vec::new(),
     }
 }
 fn write_policy(app_data: &Path, skill_root: &Path) {

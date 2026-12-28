@@ -9,10 +9,11 @@
 //! legacy field transformation belongs in `provider/migrate.rs`.
 
 /// C3 transcript record schema version written for every new record.
-pub const C3_SCHEMA_VERSION: &str = "1.6.0";
+pub const C3_SCHEMA_VERSION: &str = "1.7.0";
 /// Earlier C3 schema versions still accepted on read.
-pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] =
-    &["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"];
+pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &[
+    "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0",
+];
 /// Session transcript export document schema identifier and version.
 pub const EXPORT_SCHEMA: &str = "hutch.transcript.export";
 pub const EXPORT_SCHEMA_VERSION: &str = "1.0.0";
@@ -21,10 +22,12 @@ pub const C4_CONTRACT_VERSION: &str = "1.2.0";
 /// Earlier C4 contract versions migrated to `C4_CONTRACT_VERSION` on load.
 pub const C4_LEGACY_CONTRACT_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
 
-/// Internal bot config schema version. 1.1.0 adds the agent's origin.
-pub const BOT_CONFIG_VERSION: &str = "1.1.0";
-/// Earlier bot config versions still read; they load with a user origin.
-pub const BOT_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0"];
+/// Internal bot config schema version. 1.1.0 adds the agent's origin and
+/// 1.2.0 the agents it may delegate to.
+pub const BOT_CONFIG_VERSION: &str = "1.2.0";
+/// Earlier bot config versions still read; 1.0.0 loads with a user origin
+/// and both load with no delegates.
+pub const BOT_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
 /// Version of the shipped ready-made agent templates; an agent made from
 /// one records it as its origin version. Bump when a template's spec changes.
 pub const READY_MADE_TEMPLATE_VERSION: &str = "1.0.0";

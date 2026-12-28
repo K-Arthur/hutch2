@@ -113,3 +113,110 @@ fn a_conversation_follow_up_reaches_the_model_with_its_history_after_a_restart()
     assert_eq!(transcript.matches("\"session.reopened\"").count(), 1);
     assert_eq!(transcript.matches("\"type\":\"run.ended\"").count(), 3);
 }
+
+#[test]
+#[ignore = "needs HUTCH_ZEROCLAW_BIN: run with --ignored"]
+fn a_group_lead_hands_off_by_mention_to_another_agents_own_session() {
+    use hutch_daemon::json::Json;
+    let h = RealHarness::new("zc-real-group");
+    h.create_agent("alpha");
+    h.create_agent("beta");
+    let (status, created) = h.call(
+        "POST",
+        "/v1/conversations",
+        Some("create-group-real-1"),
+        r#"{"kind":"group","lead_agent_id":"alpha","member_ids":["beta"],"title":"Pair"}"#,
+    );
+    assert_eq!(status, 201, "{created}");
+    let id = created
+        .get("id")
+        .and_then(Json::as_str)
+        .expect("id")
+        .to_string();
+    h.post_message(&id, "post-group-real-1", "RELAY beta");
+    let replies = h.agent_replies(&id, 2);
+    assert_eq!(replies[0], "PASSING TO @beta", "the lead answered first");
+    assert!(
+        replies[1].starts_with("ACK Agent alpha: PASSING TO @beta"),
+        "beta answered the lead's message in its own turn: {replies:?}"
+    );
+    let transcript =
+        std::fs::read_to_string(h.app_data.join("transcript/events.jsonl")).expect("transcript");
+    assert_eq!(
+        transcript.matches("\"type\":\"session.opened\"").count(),
+        2,
+        "each agent opened its own engine session"
+    );
+    for agent in ["alpha", "beta"] {
+        assert!(
+            transcript.contains(&format!("\"bot_id\":\"{agent}\"")),
+            "a run for {agent}"
+        );
+    }
+    assert!(
+        transcript.contains(&format!("\"ref\":\"conversation:{id}:")),
+        "group runs carry the person's message as their origin"
+    );
+}
+
+#[test]
+#[ignore = "needs HUTCH_ZEROCLAW_BIN: run with --ignored"]
+fn a_handoff_job_reaches_the_model_with_only_its_declared_item() {
+    use hutch_daemon::json::Json;
+    let h = RealHarness::new("zc-real-handoff");
+    h.create_agent("alpha");
+    h.create_agent("beta");
+    let (_, created) = h.call(
+        "POST",
+        "/v1/conversations",
+        Some("create-handoff-real-1"),
+        r#"{"kind":"dm","agent_id":"alpha","title":"Source"}"#,
+    );
+    let id = created
+        .get("id")
+        .and_then(Json::as_str)
+        .expect("id")
+        .to_string();
+    h.post_message(&id, "post-handoff-real-1", "carry this line please");
+    h.agent_replies(&id, 1);
+    h.post_message(&id, "post-handoff-real-2", "private aside never sent");
+    h.agent_replies(&id, 2);
+    let (_, page) = h.call(
+        "GET",
+        &format!("/v1/conversations/{id}/messages?limit=10"),
+        None,
+        "",
+    );
+    let first = page
+        .get("items")
+        .and_then(Json::as_array)
+        .and_then(|items| items.first())
+        .and_then(|item| item.get("id"))
+        .and_then(Json::as_str)
+        .expect("first message")
+        .to_string();
+    let body =
+        format!(r#"{{"agent_id":"beta","task":"Summarise the item","item_ids":["{first}"]}}"#);
+    let (status, handed) = h.call(
+        "POST",
+        &format!("/v1/conversations/{id}/handoff"),
+        Some("handoff-real-0001"),
+        &body,
+    );
+    assert_eq!(status, 202, "{handed}");
+    let job = handed
+        .get("conversation")
+        .and_then(|job| job.get("id"))
+        .and_then(Json::as_str)
+        .expect("job")
+        .to_string();
+    let replies = h.agent_replies(&job, 1);
+    assert!(
+        replies[0].contains("carry this line please"),
+        "the declared item reached beta's model call: {replies:?}"
+    );
+    let calls = h.model.calls();
+    let last = calls.last().expect("a model call");
+    let seen = last.get("last_user").and_then(Json::as_str).unwrap_or("");
+    assert!(!seen.contains("private aside"), "{seen}");
+}

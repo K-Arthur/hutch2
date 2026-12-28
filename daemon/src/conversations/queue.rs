@@ -22,6 +22,11 @@ pub(crate) struct QueuedTurn {
     pub prompt: String,
     pub deadline: Option<String>,
     pub extras: TurnExtras,
+    /// 1 for a turn a person's message asked for; each agent-to-agent hop
+    /// in a group adds one, up to `group::MAX_ROUNDS`.
+    pub round: u32,
+    /// The person's message that started this chain of turns.
+    pub root_message_id: String,
 }
 
 #[derive(Clone, Debug)]
@@ -150,10 +155,20 @@ impl Queue {
 
     /// Removes every waiting turn of a conversation, as on cancel or archive.
     pub fn drain_conversation(&mut self, conversation_id: &str) -> Vec<QueuedTurn> {
-        let (dropped, kept): (Vec<_>, Vec<_>) = self
-            .waiting
-            .drain(..)
-            .partition(|turn| turn.conversation_id == conversation_id);
+        self.drain_where(|turn| turn.conversation_id == conversation_id)
+    }
+
+    /// Removes the waiting turns of one agent in one conversation, as when
+    /// the agent leaves a group.
+    pub fn drain_agent(&mut self, conversation_id: &str, agent_id: &str) -> Vec<QueuedTurn> {
+        self.drain_where(|turn| {
+            turn.conversation_id == conversation_id && turn.agent_id == agent_id
+        })
+    }
+
+    fn drain_where(&mut self, matches: impl Fn(&QueuedTurn) -> bool) -> Vec<QueuedTurn> {
+        let (dropped, kept): (Vec<_>, Vec<_>) =
+            self.waiting.drain(..).partition(|turn| matches(turn));
         self.waiting = kept.into();
         dropped
     }
@@ -180,6 +195,8 @@ mod tests {
             prompt: "hi".to_string(),
             deadline: None,
             extras: TurnExtras::default(),
+            round: 1,
+            root_message_id: format!("msg-{id}"),
         }
     }
 
@@ -230,6 +247,8 @@ mod tests {
         let mut queue = Queue::default();
         queue.push(turn("turn-1", "conv-a", "mail"));
         queue.push(turn("turn-2", "conv-b", "mail"));
+        queue.push(turn("turn-3", "conv-a", "notes"));
+        assert_eq!(queue.drain_agent("conv-a", "notes").len(), 1);
         let dropped = queue.drain_conversation("conv-a");
         assert_eq!(dropped.len(), 1);
         assert_eq!(queue.waiting_for("conv-b", "mail"), 1);

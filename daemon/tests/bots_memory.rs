@@ -32,6 +32,7 @@ fn bot(id: &str, persona: &str, tools: &[&str], shared: &[&str]) -> BotConfig {
             shared_with: shared.iter().map(|id| id.to_string()).collect(),
         },
         origin: Default::default(),
+        delegates: Vec::new(),
     }
 }
 

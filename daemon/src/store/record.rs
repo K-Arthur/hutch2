@@ -42,6 +42,8 @@ pub enum EventType {
     SessionOpened,
     SessionReopened,
     SessionLost,
+    DelegationStarted,
+    DelegationEnded,
 }
 
 impl EventType {
@@ -85,6 +87,8 @@ impl EventType {
             Self::SessionOpened => "session.opened",
             Self::SessionReopened => "session.reopened",
             Self::SessionLost => "session.lost",
+            Self::DelegationStarted => "delegation.started",
+            Self::DelegationEnded => "delegation.ended",
         }
     }
 

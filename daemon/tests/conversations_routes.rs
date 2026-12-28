@@ -163,6 +163,22 @@ fn conversations_list_rename_archive_and_refuse_posts_while_archived() {
     );
     assert_eq!(
         (status, text(&group, "code").as_str()),
+        (400, "lead_required"),
+        "a group needs its lead"
+    );
+}
+
+#[test]
+fn clients_cannot_create_routine_conversations() {
+    let h = Harness::new("conv-kinds");
+    let (status, routine) = h.call(
+        "POST",
+        "/v1/conversations",
+        Some("create-routine-1"),
+        r#"{"kind":"routine"}"#,
+    );
+    assert_eq!(
+        (status, text(&routine, "code").as_str()),
         (400, "unsupported_kind")
     );
 }

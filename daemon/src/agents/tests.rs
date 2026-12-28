@@ -32,6 +32,7 @@ fn agent(app_data: &Path, id: &str, schedule: Schedule, shared: &[&str]) {
                 shared_with: shared.iter().map(|id| id.to_string()).collect(),
             },
             origin: Origin::user(),
+            delegates: Vec::new(),
         },
     )
     .expect("save");

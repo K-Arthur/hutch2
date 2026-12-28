@@ -125,6 +125,8 @@ fn start_or_steer(
             title: Some(title.clone()),
             key: Some(format!("chan:{}", incoming.conversation_key)),
             peer: Some(peer.clone()),
+            members: Vec::new(),
+            mention_rule: None,
         })
         .map_err(|error| error.message)?;
     let job_id = match &job {

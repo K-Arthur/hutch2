@@ -1,6 +1,6 @@
-# C3: Transcript event contract (v1.6)
+# C3: Transcript event contract (v1.7)
 
-Status: v1.6, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
+Status: v1.7, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
 Owner: Lane A. Consumers: transcript store (S1.4), policy engine, approvals
 service, clients, spend rollups.
 
@@ -24,8 +24,8 @@ The event types are fixed: `run.started`, `tool.proposed`, `approval.requested`,
 v1.6 additions. Adding an event type, or a required field to
 one, is a contract change. Migrations are additive: a new field is optional
 with a documented default, and a reader must ignore fields it does not know.
-`1.0.0` through `1.5.0` records remain valid; new writers write
-`schema_version: 1.6.0`.
+`1.0.0` through `1.6.0` records remain valid; new writers write
+`schema_version: 1.7.0`.
 
 ## Why JSON Schema
 
@@ -39,12 +39,12 @@ event or one explicit unmapped record.
 Every run-scoped event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0` through `1.5.0` on earlier records and `1.6.0` on
-  new records; a reader accepts all seven.
+- `schema_version`: `1.0.0` through `1.6.0` on earlier records and `1.7.0` on
+  new records; a reader accepts all eight.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
-- `type`: one of the thirty-two event types.
+- `type`: one of the thirty-four run-scoped event types.
 - `occurred_at` and `recorded_at`: source time and store time.
 - `source`: `kind` (`acp`, `zeroclaw_ledger`, `hutch`, `client`, `provider`),
   a source `ref`, and the source sequence or direction when known.
@@ -429,9 +429,47 @@ An imported message carries `imported: true` and the time of the run it came
 from. Counts and costs stay derived from run records; a conversation's spend is the
 sum of the runs its turns name.
 
+## v1.7 additions
+
+C3 moves to `1.7.0` additively for group conversations, hand-off and
+delegation. `turn.queued` gains two optional fields:
+
+| Field | Meaning |
+|---|---|
+| `round` | 1 for a turn a person's message asked for; each agent-to-agent hand-off in a group adds one. Hutch queues no turn past round 3. |
+| `root_message_id` | The person's message that started this chain of turns |
+
+In a group, `message.posted.mentions` lists the agents a message mentions as
+`@id` or `@name`. A person's message goes to the mentioned agents, otherwise to
+the lead when `mention_rule` is `lead`, and to nobody when it is
+`mentions_only`. A group turn's `run.started` carries the source ref
+`conversation:<conversation_id>:<root_message_id>`, and policy reads that
+message, never an agent's, as the turn's stated intent. When a round-3 reply
+mentions another agent, Hutch posts a `hutch` message saying the hand-offs
+stopped instead of queuing a turn.
+
+A hand-off opens a `job` conversation whose `parent_id` is the source and
+whose `origin` is `{handoff_from: <source id>}`. Its first message is the
+person's task; its turn's run carries the same `conversation:` source ref, so
+policy reads the task as intent, and keeps the `hutch:handoff` unmapped record
+with the declared items. The source gets a `hutch` message naming the job.
+
+Two run-scoped event types record delegation inside a turn:
+
+| Type | Payload (required) | Written when |
+|---|---|---|
+| `delegation.started` | `approval_id`, `parent_agent_id`, `delegate_agent_ids` (1 to 3), `mode` (`bounded`), `depth`, `decision_id` | Policy allows a `delegate` call |
+| `delegation.ended` | `approval_id`, `tool_call_id` (null when closed at run end), `outcome` (`completed`, `failed`, `cancelled`) | The delegate call finishes, or the run ends with it open |
+
+ZeroClaw's approval id is not its tool call id, so `delegation.ended` joins
+the oldest open delegation of the run to the finished `delegate` tool call by
+sequence. A tool result ZeroClaw marks as interrupted ends as `cancelled`.
+
 ## Change rules
 
-C3 is versioned `1.6.0`. The v1.1 amendment is additive: four new event types,
+C3 is versioned `1.7.0`. The v1.7 amendment adds the optional `round` and
+`root_message_id` on `turn.queued` and the `delegation.started` and
+`delegation.ended` event types. The v1.1 amendment is additive: four new event types,
 three optional approval fields, two optional tool-argument fields and the
 session-scoped unmapped form. The v1.2 amendment adds `standing_rule`,
 `routing.decision`, `routing.fallback`, `routing.fallback_served` and

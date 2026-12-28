@@ -256,7 +256,9 @@ fn status(code: &str) -> u16 {
         | "workspace_exists"
         | "main_agent_not_archivable"
         | "router_config_unavailable"
-        | "workspace_not_set" => 409,
+        | "workspace_not_set"
+        | "delegate_archived"
+        | "delegate_wider" => 409,
         "backend_error" => 502,
         "internal_error" | "ready_made_write_failed" | "transcript_unavailable" => 500,
         _ => 400,

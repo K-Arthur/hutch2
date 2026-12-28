@@ -175,7 +175,7 @@ fn idempotency_key(request: &Request) -> Option<String> {
 fn status(code: &str) -> u16 {
     match code {
         "unknown_bot" => 404,
-        "bot_exists" | "router_config_unavailable" => 409,
+        "bot_exists" | "router_config_unavailable" | "delegate_archived" | "delegate_wider" => 409,
         "internal_error" => 500,
         _ => 400,
     }

@@ -56,9 +56,10 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   refuses to start rather than run unprotected. Only `serve`, `probe` and
   `update` take it (`update` also refuses if `supervisor.json` names a live
   process, which catches a daemon from a build that predates the lock). These do
-  not: `install`, and the subcommands that open the transcript (`handoff`,
-  `mcp`, `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`,
-  `websearch`, and the readers `runs`, `run`, `rollups`). The store re-reads the
+  not: `install`, and the subcommands that open the transcript (`mcp`,
+  `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`, `websearch`,
+  and the readers `runs`, `run`, `rollups`). `handoff` asks the running daemon
+  instead. The store re-reads the
   end of the transcript before each append, but two processes writing at once
   has not been tested, so do not run the writing ones while a daemon serves the
   folder, and never run `install` then. A daemon killed with `kill -9` leaves no
@@ -229,6 +230,39 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
 - Routes: `/v1/conversations`, `/{id}`, `/{id}/messages`, `/{id}/cancel`,
   `/{id}/events`, `/import` (C1 1.9.0, `src/channel/conversations.rs`,
   `src/channel/conversation_events.rs`).
+- Groups (C1 1.10.0, C3 1.7.0): 2 to 8 agents with a lead and a mention rule
+  (`src/conversations/group.rs`, `src/conversations/mentions.rs`). A message
+  goes to the agents it mentions, else the lead (or nobody under
+  `mentions_only`); an agent's mention hands the next agent a turn for at most
+  three rounds per person's message. Each agent keeps its own engine session;
+  its prompt carries what was said since it last spoke. Every group turn's run
+  starts with the origin `conversation:<id>:<message id>`, and policy reads that
+  person's message as the stated intent (`src/policy/evaluate.rs`), so another
+  agent's words never become intent. `/{id}/participants` adds and removes
+  agents; the lead cannot leave.
+- Hand-off (C1 1.10.0): `POST /v1/conversations/{id}/handoff {agent_id, task,
+  item_ids}` opens a `job` conversation (`parent_id` the source) and posts the
+  task as the person's message, with only the declared messages appended to
+  the agent's prompt (`Handoff::resolve` rules, at most 20 items and 64 KiB).
+  The job turn runs through the engine, tools and policy like any turn; its
+  stated intent is the task, and its run keeps the `hutch:handoff` record
+  (`src/conversations/handoff.rs`). `hutch-daemon handoff --conversation ID
+  --agent ID --task TEXT --item MESSAGE_ID` calls this route; the old `--chat`
+  form, which called the provider with no tools or policy, is gone.
+- Delegation (C1 1.10.0, C3 1.7.0, bot config 1.2.0): `delegates` lists up to
+  three agents an agent may hand a sub-task to (`src/bots/delegates.rs`; a
+  delegate is never wider than the agent listing it). The engine config gives
+  such an agent `delegates` in bounded mode and `delegation_policy.mode =
+  "allow"`, every agent `delegate_same_risk_profile = false`, and the runtime
+  profile `max_delegation_depth = 2` (`src/provider/zeroclaw.rs`). Each
+  `delegate` call is decided by the delegation gate
+  (`src/policy/delegation_guard.rs`): on the list, active, not busy elsewhere,
+  not wider, at most three at once, inside the turn, readable. An allowed call
+  binds the delegate's proxy token to the delegating run, so its model calls
+  bill that run and stop with its cancel (`provider/proxy/attribution.rs`).
+  `delegation.started` comes from policy and `delegation.ended` from ingest
+  (`src/channel/ingest/delegation.rs`). Verified on the real engine
+  (`tests/zeroclaw_delegation.rs`).
 
 ## Transcript store (S1.4)
 

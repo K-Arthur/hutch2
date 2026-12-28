@@ -42,6 +42,8 @@ pub(super) fn start_bot_run(
             title: Some(format!("Routines for {bot_id}")),
             key: Some(format!("routine:{bot_id}")),
             peer: None,
+            members: Vec::new(),
+            mention_rule: None,
         })
         .map_err(refused)?;
     let request = PostRequest {

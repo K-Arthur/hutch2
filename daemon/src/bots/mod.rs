@@ -1,6 +1,8 @@
 //! Named bots: configuration, private memory files, and job-chat hand-offs.
 
 pub mod config;
+mod config_version;
+pub mod delegates;
 pub mod handoff;
 pub mod lifecycle;
 pub mod memory;
@@ -108,6 +110,7 @@ struct Fields {
     memory: Option<MemoryConfig>,
     model: Option<ModelEdit>,
     paused: Option<bool>,
+    delegates: Option<Vec<String>>,
 }
 
 impl Fields {
@@ -124,6 +127,7 @@ impl Fields {
             && self.triggers.is_none()
             && self.memory.is_none()
             && self.model.is_none()
+            && self.delegates.is_none()
     }
 }
 
@@ -159,8 +163,10 @@ pub fn create_from_json(app_data: &Path, body: &Json) -> Result<Json, BotError> 
         triggers: fields.triggers.unwrap_or_default(),
         memory: fields.memory.unwrap_or_default(),
         origin: Default::default(),
+        delegates: fields.delegates.unwrap_or_default(),
     };
     validate_config(&config).map_err(BotError::invalid)?;
+    delegates::check(app_data, &config)?;
     if bot_path(app_data, &id).exists() {
         return Err(BotError::new(
             "bot_exists",
@@ -200,8 +206,10 @@ pub fn patch_from_json(app_data: &Path, id: &str, body: &Json) -> Result<Json, B
         triggers: fields.triggers.unwrap_or(existing.triggers),
         memory: fields.memory.unwrap_or(existing.memory),
         origin: existing.origin,
+        delegates: fields.delegates.unwrap_or(existing.delegates),
     };
     validate_config(&config).map_err(BotError::invalid)?;
+    delegates::check(app_data, &config)?;
     config::save(app_data, &config).map_err(BotError::invalid)?;
     finish_router(app_data, router)?;
     if let Some(paused) = fields.paused {
@@ -240,6 +248,7 @@ fn reject_body(body: &Json, create: bool) -> Result<(), BotError> {
         "triggers",
         "memory",
         "model",
+        "delegates",
     ];
     if create {
         allowed.push("id");
@@ -282,6 +291,13 @@ fn parse_fields(body: &Json) -> Result<Fields, BotError> {
         Some(Json::Null) => Some(ModelEdit::Remove),
         Some(value) => Some(ModelEdit::Set(value.clone())),
     };
+    let delegates = match body.get("delegates") {
+        None => None,
+        Some(value) => Some(
+            parse_tools(Some(value))
+                .map_err(|_| BotError::invalid("delegates must be an array of agent ids"))?,
+        ),
+    };
     let paused = match body.get("paused") {
         None => None,
         Some(Json::Bool(flag)) => Some(*flag),
@@ -299,6 +315,7 @@ fn parse_fields(body: &Json) -> Result<Fields, BotError> {
         memory,
         model,
         paused,
+        delegates,
     })
 }
 
