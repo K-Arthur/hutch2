@@ -14,6 +14,7 @@ const FLAGS: &[&str] = &[
     "background",
     "zdr",
     "force",
+    "release",
 ];
 
 pub struct Options {
