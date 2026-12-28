@@ -50,6 +50,28 @@ fn without_a_plugin_host_nothing_installs() {
         );
     }
 
+    sources_and_trust(port);
+
+    let (status, _) = call(port, "POST", "/v1/plugins/catalog", "{}");
+    assert_eq!(status, 400);
+    let plain = r#"{"registry":"http://93.184.216.34/registry.json"}"#;
+    let (status, refused) = call(port, "POST", "/v1/plugins/catalog", plain);
+    assert_eq!(status, 502, "{refused}");
+    assert!(refused.to_string().contains("https"), "{refused}");
+}
+
+fn sources_and_trust(port: u16) {
+    let (status, sources) = call(port, "GET", "/v1/extensions/sources", "");
+    assert_eq!(status, 200, "{sources}");
+    let on: Vec<&str> = sources
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s.get("default_on").and_then(Json::as_bool) == Some(true))
+        .filter_map(|s| s.get("id").and_then(Json::as_str))
+        .collect();
+    assert_eq!(on, ["hutch"]);
+
     let (status, keys) = call(port, "GET", "/v1/plugins/trust", "");
     assert_eq!((status, keys.to_string()), (200, "[]".to_string()));
     let key = "ab".repeat(32);
@@ -66,11 +88,4 @@ fn without_a_plugin_host_nothing_installs() {
     assert_eq!(status, 400);
     let (status, keys) = call(port, "DELETE", &format!("/v1/plugins/trust/{key}"), "");
     assert_eq!((status, keys.to_string()), (200, "[]".to_string()));
-
-    let (status, _) = call(port, "POST", "/v1/plugins/catalog", "{}");
-    assert_eq!(status, 400);
-    let plain = r#"{"registry":"http://93.184.216.34/registry.json"}"#;
-    let (status, refused) = call(port, "POST", "/v1/plugins/catalog", plain);
-    assert_eq!(status, 502, "{refused}");
-    assert!(refused.to_string().contains("https"), "{refused}");
 }
