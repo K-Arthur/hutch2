@@ -1,6 +1,6 @@
-# C1: Client API contract (v1.4)
+# C1: Client API contract (v1.8)
 
-Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
+Status: v1.8, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
 
 ## What this contract is
