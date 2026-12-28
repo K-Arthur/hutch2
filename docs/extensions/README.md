@@ -8,6 +8,7 @@ to AE (Desktop app page).
 |---|---|---|---|---|
 | Connector | An MCP server: local command or remote endpoint | `daemon/src/mcp/` | [connectors.md](connectors.md) | [phase 2 report](phase2-verification.md) |
 | Integration | A remote connector that signs in with OAuth | `daemon/src/mcp/oauth/`, `daemon/src/oauth/` | [connectors.md](connectors.md#sign-in-oauth) | [phase 2 report](phase2-verification.md) |
+| Skill | An Agent Skills folder installed from a pinned git commit | `daemon/src/skills/` | [skills.md](skills.md) | [phase 3 report](phase3-verification.md) |
 
 Each report separates regression tests (run by `scripts/check.sh`) from
 acceptance tests against real services, and marks what was not run as

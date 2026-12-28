@@ -19,6 +19,9 @@ pub struct Frontmatter {
     pub autonomy_defaults: Option<Json>,
     pub when_to_use: Option<String>,
     pub version: Option<String>,
+    /// `permissions` as zeroclaw-skills writes it. Shown at review; it grants
+    /// nothing, because tools come from the assistant's own grants.
+    pub permissions: Vec<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -27,10 +30,13 @@ enum ListTarget {
     Triggers,
     RequiredMcps,
     PreferredCapabilities,
+    Permissions,
 }
 
 pub fn parse_skill_md(text: &str) -> Result<(Frontmatter, String), String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let folded = fold_block_scalars(text);
+    let text = folded.as_str();
     let mut frontmatter = Frontmatter::default();
     if !text.starts_with("---") {
         return Ok((frontmatter, text.trim().to_string()));
@@ -145,6 +151,12 @@ fn parse_key_value(
             }
             frontmatter.preferred_capabilities = split_list(value);
         }
+        "permissions" => {
+            if value.is_empty() {
+                return Ok(Some(ListTarget::Permissions));
+            }
+            frontmatter.permissions = split_list(value);
+        }
         "autonomy_defaults" | "autonomy-defaults" if !value.is_empty() => {
             let parsed = json::parse(value)
                 .map_err(|error| format!("SKILL.md autonomy_defaults: {error}"))?;
@@ -167,7 +179,52 @@ fn push_list(frontmatter: &mut Frontmatter, target: ListTarget, item: String) {
         ListTarget::Triggers => frontmatter.triggers.push(item),
         ListTarget::RequiredMcps => frontmatter.required_mcps.push(item),
         ListTarget::PreferredCapabilities => frontmatter.preferred_capabilities.push(item),
+        ListTarget::Permissions => frontmatter.permissions.push(item),
     }
+}
+
+const BLOCK_MARKS: &[&str] = &[">", ">-", ">+", "|", "|-", "|+"];
+
+/// Rewrite YAML block scalars in the frontmatter (`description: >-` followed
+/// by indented lines, as zeroclaw-skills and many Agent Skills write it) onto
+/// one line, so the line parser reads the text instead of the marker.
+/// Multi-line values are read as one line, joined with spaces.
+fn fold_block_scalars(text: &str) -> String {
+    if !text.starts_with("---") {
+        return text.to_string();
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut lines = text.lines().peekable();
+    let mut in_front = false;
+    while let Some(line) = lines.next() {
+        if line.trim() == "---" {
+            in_front = out.is_empty();
+            out.push(line.to_string());
+            if !in_front {
+                out.extend(lines.map(str::to_string));
+                break;
+            }
+            continue;
+        }
+        let block = line.split_once(':').filter(|(key, value)| {
+            !key.starts_with([' ', '\t']) && BLOCK_MARKS.contains(&value.trim())
+        });
+        let Some((key, _)) = block.filter(|_| in_front) else {
+            out.push(line.to_string());
+            continue;
+        };
+        let mut parts = Vec::new();
+        while let Some(next) = lines.peek() {
+            if !(next.trim().is_empty() || next.starts_with([' ', '\t'])) {
+                break;
+            }
+            parts.push(next.trim().to_string());
+            lines.next();
+        }
+        let joined: Vec<String> = parts.into_iter().filter(|p| !p.is_empty()).collect();
+        out.push(format!("{key}: {}", joined.join(" ")));
+    }
+    out.join("\n")
 }
 
 fn split_list(value: &str) -> Vec<String> {
@@ -211,4 +268,22 @@ fn scalar_json(value: &str, field: &str) -> Result<Json, String> {
         return json::parse(value).map_err(|error| format!("SKILL.md {field}: {error}"));
     }
     Ok(Json::String(value.to_string()))
+}
+
+#[cfg(test)]
+mod block_tests {
+    use super::*;
+
+    #[test]
+    fn folded_descriptions_and_permissions_are_read() {
+        let text = "---\nname: sql-executor\ndescription: >-\n  Write and execute SQL\n  from requests.\nversion: \"0.1.0\"\npermissions:\n  - shell_exec\n---\n\n# Body\nkey: >\n";
+        let (front, body) = parse_skill_md(text).unwrap();
+        assert_eq!(
+            front.description.as_deref(),
+            Some("Write and execute SQL from requests.")
+        );
+        assert_eq!(front.version.as_deref(), Some("0.1.0"));
+        assert_eq!(front.permissions, vec!["shell_exec"]);
+        assert_eq!(body, "# Body\nkey: >");
+    }
 }

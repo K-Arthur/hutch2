@@ -2,18 +2,28 @@
 //! activation/reference reads, first-use gate and policy-gated script tools.
 
 pub mod activation;
+pub mod audit;
+pub mod browse;
 pub mod builtin;
 pub mod catalog;
+pub mod diff;
 pub mod discovery;
 pub mod draft;
 pub mod frontmatter;
 pub mod gate;
+pub mod install;
+pub mod journal;
 pub mod layer;
 pub mod limits;
 pub mod loader;
+pub mod managed;
+pub mod managed_ops;
 pub mod model;
 mod parse;
+pub mod review;
 pub mod runner;
+mod script_exec;
+pub mod source;
 
 use std::path::{Path, PathBuf};
 

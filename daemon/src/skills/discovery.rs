@@ -98,8 +98,11 @@ impl Discovery {
                 }
             };
             for entry in entries.flatten() {
+                // A name that cannot be a skill id (`.hutch`, where managed
+                // installs keep their staging and history) is not a skill.
                 if entry.path().is_dir()
                     && let Some(name) = entry.file_name().to_str()
+                    && validate_skill_id(name).is_ok()
                 {
                     ids.insert(name.to_string());
                 }
