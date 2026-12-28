@@ -96,7 +96,7 @@ export function renderRulesTab(rules, filter = "all") {
 }
 
 function channelHint(enabled, hasCredential, target, targetLabel) {
-  if (!enabled) return "Off — nothing is being polled.";
+  if (!enabled) return "Off. Hutch isn't listening here.";
   if (!hasCredential) return "Needs a credential stored in the OS keychain.";
   return target ? `${targetLabel} ${escapeHtml(target)} · credential in the OS keychain` : "Credential in the OS keychain.";
 }
@@ -132,7 +132,7 @@ export function renderChannelsTab(channels) {
           <div><hutch-button size="sm" variant="secondary" data-channel-open="email">${em.enabled ? "Manage" : "Configure email"}</hutch-button></div>
         </div>
       </div>
-      <p class="settings-hint">Channel changes are read by the daemon worker at startup; restart Hutch after saving.</p>
+      <p class="settings-hint">Hutch picks up changes here the next time it starts.</p>
     </hutch-panel>
     <hutch-panel>
       <span slot="header" class="panel-title">What a channel can do</span>

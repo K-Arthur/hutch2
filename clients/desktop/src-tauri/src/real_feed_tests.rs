@@ -92,7 +92,7 @@ fn without_a_daemon_the_feed_says_so() {
         view["instructions_error"]
             .as_str()
             .unwrap()
-            .contains("not connected")
+            .contains("isn't running")
     );
 }
 

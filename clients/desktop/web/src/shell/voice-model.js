@@ -25,7 +25,7 @@ const ERROR_GUIDANCE = {
     "The voice host stopped unexpectedly. End voice and start again.",
   voice_start_timeout: "Voice took too long to start. Check your audio devices and try again.",
   voice_session_active: "Another voice session is already active. End it before starting a new one.",
-  channel_unavailable: "The Hutch daemon is not connected. Retry the connection and try again.",
+  channel_unavailable: "Hutch isn't running. Press Retry, then try again.",
   voice_cancel_timeout: "Hutch could not stop the previous reply in time. End voice and start again.",
   voice_stream_closed: "The live voice connection closed. End voice and start again.",
 };

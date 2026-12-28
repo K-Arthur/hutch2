@@ -26,7 +26,7 @@ function chatData(connection, state) {
     daemon: {
       connection,
       state,
-      word: connection === "connected" ? "Hutch is running" : "Daemon connection failed",
+      word: connection === "connected" ? "Hutch is running" : "Hutch couldn't start",
       detail: "The live daemon service stopped answering: cannot connect. Choose Retry to reconnect.",
       channel: connection === "connected",
     },
@@ -57,7 +57,7 @@ test("connection banner is absent only when connected and offers Retry otherwise
 test("an unreachable daemon renders a connection panel and disables the composer", () => {
   const html = renderChat(chatData("error", "error"));
   assert.match(html, /data-connection-panel="error"/);
-  assert.match(html, /Daemon connection failed/);
+  assert.match(html, /Hutch couldn(&#39;|')t start/);
   assert.match(html, /data-action="daemon-retry"/);
   assert.match(html, /<hutch-composer[^>]*disabled/);
   assert.equal(html.includes("stopped deliberately"), false);

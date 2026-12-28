@@ -94,7 +94,7 @@ test("cards are grouped into Needs you and New for you with counts", () => {
   assert.doesNotMatch(onlyNew, /NEEDS YOU ·/);
 });
 
-const NOT_CONNECTED = "The Hutch daemon service is not connected. Choose Retry to start it.";
+const NOT_CONNECTED = "Hutch's background service isn't running. Choose Retry to start it.";
 
 test("an instructions error is shown plainly, not as a first run, an empty list or a quiet feed", () => {
   const html = renderFeed({
@@ -104,7 +104,7 @@ test("an instructions error is shown plainly, not as a first run, an empty list 
     interests: [],
     cards: [],
   });
-  assert.match(html, /role="alert"[^>]*>[^<]*not connected/);
+  assert.match(html, /role="alert"[^>]*>[^<]*isn(&#39;|')t running/);
   assert.match(html, /Can.t load your instructions/);
   assert.doesNotMatch(html, /No feed instructions yet/);
   assert.doesNotMatch(html, /The feed is quiet/);

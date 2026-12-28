@@ -56,16 +56,16 @@ function renderMessage(message, chat, chats, daemon) {
 function connectionPanel(daemon, connection) {
   const copy =
     connection === "connecting"
-      ? "Hutch is starting the local daemon service. This screen updates as soon as it answers."
+      ? "Hutch is starting in the background. This screen updates as soon as it's ready."
       : connection === "disconnected"
-        ? "The Hutch daemon service is not connected, so chats cannot send work to the engine. Your chats and files on this computer are safe."
-        : "Hutch could not connect to the local daemon service. Fix the problem below, then retry.";
+        ? "Hutch's background service isn't running, so chats can't start work. Your chats and files on this computer are safe."
+        : "Hutch's background service couldn't be reached. Fix the problem below, then try again.";
   const title =
     connection === "connecting"
-      ? "Connecting to the daemon"
+      ? "Starting Hutch"
       : connection === "error"
-        ? "Daemon connection failed"
-        : "Daemon disconnected";
+        ? "Hutch couldn't start"
+        : "Hutch stopped answering";
   const action =
     connection === "connecting"
       ? `<button class="row-action" type="button" disabled>Connecting…</button>`
@@ -160,7 +160,7 @@ function composerHtml(chat, daemon, down, busy, uiState) {
   const capLabel = capLabelFor(caps);
   const placeholder = down
     ? daemon?.connection && daemon.connection !== "connected"
-      ? "The daemon is not connected. Retry the connection to keep going."
+      ? "Hutch isn't running. Press Retry to keep going."
       : "The engine is stopped. Restart it to keep going."
     : chat.summary.kind === "main"
       ? "Ask Hutch anything, or hand it a job"
@@ -187,10 +187,10 @@ function updateChatComposer(root, data, daemon) {
     composer.getAttribute("assistant") || data?.chat?.assistant?.name || "Hutch";
   const placeholder = down
     ? daemon?.connection && daemon.connection !== "connected"
-      ? "The daemon is not connected. Retry the connection to keep going."
+      ? "Hutch isn't running. Press Retry to keep going."
       : "The engine is stopped. Restart it to keep going."
     : needsSetup
-      ? "Finish setup to connect a provider"
+      ? "Finish getting Hutch ready to start"
       : mainChat
         ? "Ask Hutch anything, or hand it a job"
         : `Ask ${assistantName} for something, or reply…`;

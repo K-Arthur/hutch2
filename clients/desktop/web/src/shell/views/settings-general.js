@@ -93,7 +93,7 @@ export function renderGeneralTab(prefs, shortcutsCount, info, daemon) {
     ${panel("Shortcuts", shortcuts)}
     <p class="settings-tab-note">Language follows your computer: English. Appearance and behaviour choices stay on this computer.</p>
     ${panel("Setup", `<div class="limit-row"><span>State</span><span data-setup-setting-state>${escapeHtml(setupWord)}</span></div>
-      <div class="limit-row"><span>Provider</span><span>${escapeHtml(onboarding.provider || "not connected")}</span></div>
+      <div class="limit-row"><span>AI service</span><span>${escapeHtml(onboarding.provider || "not connected")}</span></div>
       <div class="limit-row"><span>Workspace</span><span class="mono">${escapeHtml(onboarding.workspace || "not chosen")}</span></div>
       <div class="setting-row">
         <div class="setting-copy">

@@ -11,7 +11,7 @@ function engineControl(daemon) {
   const connection =
     daemon?.connection || (daemon?.channel === false ? "disconnected" : "connected");
   if (connection === "connecting") {
-    return `<button class="menu-item" type="button" disabled>Connecting to daemon…</button>`;
+    return `<button class="menu-item" type="button" disabled>Starting Hutch…</button>`;
   }
   if (connection !== "connected") {
     return `<button class="menu-item" type="button" data-action="daemon-retry">Retry daemon connection</button>`;

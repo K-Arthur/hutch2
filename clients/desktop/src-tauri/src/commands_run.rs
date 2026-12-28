@@ -53,20 +53,20 @@ pub fn daemon_view(state: &AppState) -> Value {
     if state.connecting.load(Ordering::SeqCst) {
         return connection_view(
             "connecting",
-            "Connecting to daemon",
-            "Starting the local Hutch daemon service…",
+            "Starting Hutch",
+            "Hutch is starting in the background…",
         );
     }
     connection_view(
         "disconnected",
-        "Daemon disconnected",
-        "The local Hutch daemon service is not connected. Choose Retry to start it.",
+        "Hutch stopped answering",
+        "Hutch's background service isn't running. Choose Retry to start it.",
     )
 }
 fn connection_error_view(error: String) -> Value {
     let mut view = connection_view(
         "error",
-        "Daemon connection failed",
+        "Hutch couldn't start",
         &format!("{error} Choose Retry to try again."),
     );
     if let Some(map) = view.as_object_mut() {
@@ -283,7 +283,7 @@ pub(crate) fn client(state: &AppState) -> Result<DaemonClient, String> {
         .map_err(|error| format!("the channel is unavailable: {error}"))?
         .clone()
         .ok_or_else(|| {
-            "The Hutch daemon service is not connected. Choose Retry to start it.".to_string()
+            "Hutch's background service isn't running. Choose Retry to start it.".to_string()
         })
 }
 
