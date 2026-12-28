@@ -236,8 +236,8 @@ def assert_store(app_data: Path, details: dict) -> None:
     check(len(decided) == 1 and payload(decided[0]).get("decision") == "approve_once",
           "delete approval records one approve_once decision")
     requests = of_type(delete_events, "approval.requested")
-    check(len(requests) == 1 and requests[0].get("schema_version") == "1.2.0",
-          "delete approval.requested is schema 1.2.0")
+    check(len(requests) == 1 and requests[0].get("schema_version") == "1.8.0",
+          "delete approval.requested is schema 1.8.0")
     check(payload(requests[0]).get("policy_reason") == "park_new_consequential_action",
           "delete approval carries policy_reason in the store")
     check(of_type(delete_events, "policy.decision"), "delete run carries its policy.decision record")
