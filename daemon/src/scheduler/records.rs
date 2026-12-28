@@ -12,12 +12,14 @@ pub const DIGEST_SESSION: &str = "digest";
 pub const SCHEDULE_ARMED: &str = "schedule armed";
 pub const SCHEDULE_ATTEMPT: &str = "schedule attempt";
 pub const SCHEDULE_FIRED: &str = "schedule fired";
+pub const SCHEDULE_QUEUED: &str = "schedule queued";
 pub const SCHEDULE_SKIPPED: &str = "schedule skipped";
 pub const SCHEDULE_FAILED: &str = "schedule failed";
 pub const SCHEDULE_INTERRUPTED: &str = "schedule interrupted";
 pub const TRIGGER_ARMED: &str = "trigger armed";
 pub const TRIGGER_ATTEMPT: &str = "trigger attempt";
 pub const TRIGGER_FIRED: &str = "trigger fired";
+pub const TRIGGER_QUEUED: &str = "trigger queued";
 pub const TRIGGER_SKIPPED: &str = "trigger skipped";
 pub const TRIGGER_FAILED: &str = "trigger failed";
 pub const TRIGGER_INTERRUPTED: &str = "trigger interrupted";
@@ -92,8 +94,10 @@ pub fn schedule_cursor(records: &[Json], bot_id: &str, fingerprint: &str) -> Opt
         let reason = record.get("reason").and_then(Json::as_str).unwrap_or("");
         let stamp = match reason {
             SCHEDULE_ARMED => raw.get("armed_at").and_then(Json::as_str),
-            SCHEDULE_ATTEMPT | SCHEDULE_FIRED | SCHEDULE_SKIPPED | SCHEDULE_FAILED
-            | SCHEDULE_INTERRUPTED => raw.get("scheduled_for").and_then(Json::as_str),
+            SCHEDULE_ATTEMPT | SCHEDULE_FIRED | SCHEDULE_QUEUED | SCHEDULE_SKIPPED
+            | SCHEDULE_FAILED | SCHEDULE_INTERRUPTED => {
+                raw.get("scheduled_for").and_then(Json::as_str)
+            }
             _ => None,
         };
         if let Some(stamp) = stamp.and_then(|value| parse_utc(value).ok()) {
@@ -260,10 +264,12 @@ fn outcomes(records: &[Json]) -> std::collections::HashSet<String> {
         let outcome = matches!(
             reason,
             SCHEDULE_FIRED
+                | SCHEDULE_QUEUED
                 | SCHEDULE_SKIPPED
                 | SCHEDULE_FAILED
                 | SCHEDULE_INTERRUPTED
                 | TRIGGER_FIRED
+                | TRIGGER_QUEUED
                 | TRIGGER_SKIPPED
                 | TRIGGER_FAILED
                 | TRIGGER_INTERRUPTED

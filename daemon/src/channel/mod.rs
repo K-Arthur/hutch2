@@ -3,10 +3,15 @@
 //! stream only carries records already appended to it.
 mod agent_bridge;
 mod agents;
+mod attach;
 mod automation;
 mod bots;
 mod caps;
 mod coding;
+mod conversation_events;
+mod conversation_import;
+mod conversation_runner;
+mod conversations;
 mod create;
 mod export;
 mod feed;
@@ -47,9 +52,8 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
 
 pub(crate) use run::{PrivateRequest, RunRecordSpec, StartRequest, start_run};
 
@@ -75,6 +79,7 @@ pub struct Channel {
     server: Option<JoinHandle<()>>,
     hub: Option<JoinHandle<()>>,
     scheduler: Option<JoinHandle<()>>,
+    conversations: Option<JoinHandle<()>>,
     workers: Vec<JoinHandle<()>>,
 }
 
@@ -91,7 +96,8 @@ pub(crate) struct ChannelState {
     pub token: String,
     pub provider: String,
     pub model: String,
-    pub active_run: Mutex<Option<String>>,
+    /// Runs this channel started that may still be live, oldest first.
+    pub live_runs: Mutex<Vec<String>>,
     pub idempotency: Mutex<HashMap<String, String>>,
     pub approval_keys: Mutex<HashMap<String, String>>,
     pub decision_nonces: Mutex<HashMap<String, i128>>,
@@ -112,6 +118,7 @@ pub(crate) struct ChannelState {
     pub agent_gate: Arc<crate::policy::PolicyGate>,
     pub skills_sessions: Arc<Mutex<HashMap<String, crate::skills::SkillSession>>>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
+    pub conversations: Arc<crate::conversations::Conversations>,
     pub stop: AtomicBool,
 }
 
@@ -129,6 +136,7 @@ impl Channel {
         let addr = listener.local_addr()?;
         let port = addr.port();
         crate::agent_bridge::publish_address(&app_data, port)?;
+        let store_handle = Arc::clone(&store);
         let state = Arc::new(ChannelState {
             supervisor: Arc::new(Mutex::new(supervisor)),
             store,
@@ -142,7 +150,7 @@ impl Channel {
             token: config.token,
             provider: config.provider,
             model: config.model,
-            active_run: Mutex::new(None),
+            live_runs: Mutex::new(Vec::new()),
             idempotency: Mutex::new(HashMap::new()),
             approval_keys: Mutex::new(HashMap::new()),
             decision_nonces: Mutex::new(HashMap::new()),
@@ -160,11 +168,25 @@ impl Channel {
             agent_gate,
             skills_sessions: Arc::new(Mutex::new(HashMap::new())),
             mcp: Arc::clone(&services.mcp),
+            conversations: crate::conversations::Conversations::new(
+                Arc::clone(&store_handle),
+                app_data.to_path_buf(),
+            ),
             stop: AtomicBool::new(false),
         });
-        attach_voice(&state);
-        spawn_account_refresh(&state);
-        let workers = crate::channels::spawn(Arc::clone(&state), &app_data)?;
+        Self::launch(state, listener, addr, &hub)
+    }
+
+    fn launch(
+        state: Arc<ChannelState>,
+        listener: std::net::TcpListener,
+        addr: SocketAddr,
+        hub: &Arc<hub::Hub>,
+    ) -> io::Result<Self> {
+        attach::attach_voice(&state);
+        attach::spawn_account_refresh(&state);
+        let conversation_thread = attach::start_conversations(&state)?;
+        let workers = crate::channels::spawn(Arc::clone(&state), &state.app_data)?;
         let hub_thread = hub.start();
         let server_thread = server::spawn(Arc::clone(&state), listener);
         Ok(Self {
@@ -173,6 +195,7 @@ impl Channel {
             server: Some(server_thread),
             hub: Some(hub_thread),
             scheduler: None,
+            conversations: Some(conversation_thread),
             workers,
         })
     }
@@ -197,6 +220,12 @@ impl Channel {
         now: &str,
     ) -> Result<crate::json::Json, String> {
         crate::scheduler::email_arrived(&self.state, sender, subject, message_id, now)
+    }
+
+    /// Hands one inbound channel message to the job-chat path, as the
+    /// Telegram and email pollers do, and returns the replies they would send.
+    pub fn channel_message(&self, incoming: crate::channels::Incoming) -> Vec<String> {
+        crate::channels::handle_incoming(&self.state, incoming)
     }
 
     pub fn store(&self) -> Result<Arc<crate::store::Store>, String> {
@@ -225,6 +254,10 @@ impl Channel {
         if let Some(handle) = self.hub.take() {
             let _ = handle.join();
         }
+        self.state.conversations.stop();
+        if let Some(handle) = self.conversations.take() {
+            let _ = handle.join();
+        }
         for handle in self.workers.drain(..) {
             let _ = handle.join();
         }
@@ -238,43 +271,38 @@ impl Channel {
 }
 
 impl ChannelState {
+    /// The oldest live run this channel started, if any. Several runs can be
+    /// live at once, one per agent.
     pub fn active_run(&self) -> Option<String> {
-        let mut active = lock(&self.active_run);
-        let run_id = active.clone()?;
-        if self.private.is_private(&run_id) {
-            if self.private.is_terminal(&run_id) {
-                *active = None;
-                return None;
-            }
-            return Some(run_id);
-        }
-        let terminal = self
-            .store
-            .run(&run_id)
-            .ok()
-            .flatten()
-            .map(|detail| detail.run.terminal)
-            .unwrap_or(true);
-        if terminal {
-            *active = None;
-            return None;
-        }
-        Some(run_id)
+        let mut live = lock(&self.live_runs);
+        live.retain(|run_id| !self.ended_or_unknown(run_id));
+        live.first().cloned()
     }
 
     pub fn set_active(&self, run_id: &str) {
-        *lock(&self.active_run) = Some(run_id.to_string());
+        let mut live = lock(&self.live_runs);
+        if !live.iter().any(|item| item == run_id) {
+            live.push(run_id.to_string());
+        }
     }
 
     pub fn clear_active(&self, run_id: &str) {
-        let mut active = lock(&self.active_run);
-        if active.as_deref() == Some(run_id) {
-            *active = None;
-        }
+        lock(&self.live_runs).retain(|item| item != run_id);
     }
 
     pub(crate) fn scheduler_guard(&self) -> std::sync::MutexGuard<'_, ()> {
         lock(&self.scheduler_lock)
+    }
+
+    fn ended_or_unknown(&self, run_id: &str) -> bool {
+        if self.private.is_private(run_id) {
+            return self.private.is_terminal(run_id);
+        }
+        self.store
+            .run(run_id)
+            .ok()
+            .flatten()
+            .is_none_or(|detail| detail.run.terminal)
     }
 
     pub fn run_terminal(&self, run_id: &str) -> bool {
@@ -296,6 +324,7 @@ impl ChannelState {
         self.hub.stop();
         self.private.wake();
         self.studio.notify_changed();
+        self.conversations.stop();
         self.wake_accept();
     }
 
@@ -321,76 +350,6 @@ fn build_ingest(
     (hub, ingest)
 }
 
-fn attach_voice(state: &Arc<ChannelState>) {
-    let store = &state.store;
-    let ingest = &state.ingest;
-    state.voice.attach_runs(Arc::new(voice::ChannelVoiceRuns {
-        state: Arc::downgrade(state),
-    }));
-    let weak_text = Arc::downgrade(&state.voice);
-    let weak_ended = weak_text.clone();
-    ingest.set_voice_observer(Some(ingest::IngestVoiceObserver {
-        text: Arc::new(move |run_id, text| {
-            if let Some(service) = weak_text.upgrade() {
-                service.on_assistant_text(run_id, text);
-            }
-        }),
-        ended: Arc::new(move |run_id| {
-            if let Some(service) = weak_ended.upgrade() {
-                service.on_run_ended(run_id);
-            }
-        }),
-    }));
-    let weak_store = Arc::downgrade(&state.voice);
-    store.on_append(Arc::new(move |record| {
-        if record.get("type").and_then(crate::json::Json::as_str) == Some("run.ended")
-            && let Some(run_id) = record.get("run_id").and_then(crate::json::Json::as_str)
-            && let Some(service) = weak_store.upgrade()
-        {
-            let failure = voice::extract_run_failure(record);
-            service.on_run_ended_with_error(
-                run_id,
-                failure
-                    .as_ref()
-                    .map(|(code, msg)| (code.as_str(), msg.as_str())),
-            );
-        }
-    }));
-}
-
-fn spawn_account_refresh(state: &Arc<ChannelState>) {
-    let weak: Weak<ChannelState> = Arc::downgrade(state);
-    let _ = std::thread::Builder::new()
-        .name("hutch-account-refresh".to_string())
-        .spawn(move || {
-            loop {
-                for _ in 0..crate::account::REFRESH_INTERVAL_SECONDS {
-                    let Some(strong) = weak.upgrade() else {
-                        return;
-                    };
-                    if strong.stop.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    drop(strong);
-                    std::thread::sleep(Duration::from_secs(1));
-                }
-                let Some(strong) = weak.upgrade() else {
-                    return;
-                };
-                if strong.stop.load(Ordering::SeqCst) {
-                    return;
-                }
-                let push = {
-                    let supervisor = lock(&strong.supervisor);
-                    supervisor.push()
-                };
-                if matches!(push.account().current_link(), Ok(Some(_))) {
-                    let _ = push.refresh_account();
-                }
-                drop(strong);
-            }
-        });
-}
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     match mutex.lock() {
         Ok(guard) => guard,

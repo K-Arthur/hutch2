@@ -119,6 +119,8 @@ pub struct RunRecord {
     pub ended_at: Option<String>,
     pub detail: Option<String>,
     pub private: bool,
+    /// How the run's session was opened, reused or reloaded.
+    pub opening: Option<crate::supervisor::SessionOpening>,
 }
 
 #[derive(Clone, Debug)]

@@ -21,7 +21,6 @@ pub(crate) struct Tracker {
     pub pid: Option<u32>,
     pub failure: Option<Failure>,
     pub runs: Vec<RunRecord>,
-    pub active_run: Option<usize>,
     pub start_to_ready_ms: Option<u64>,
     pub last_restart_to_ready_ms: Option<u64>,
     pub restart_count: u32,
@@ -38,7 +37,6 @@ impl Tracker {
             pid: None,
             failure: None,
             runs: Vec::new(),
-            active_run: None,
             start_to_ready_ms: None,
             last_restart_to_ready_ms: None,
             restart_count: 0,
@@ -80,7 +78,7 @@ impl Tracker {
         self.intended = IntendedState::Stopped;
         self.daemon = DaemonState::Stopping;
         self.failure = None;
-        self.cancel_active_run("stopped by user");
+        self.cancel_live_runs("stopped by user");
     }
 
     pub fn mark_stopped(&mut self) {
@@ -88,7 +86,7 @@ impl Tracker {
         self.daemon = DaemonState::Stopped;
         self.pid = None;
         self.failure = None;
-        self.cancel_active_run("stopped by user");
+        self.cancel_live_runs("stopped by user");
     }
 
     pub fn begin_run(&mut self, run_id: String) -> RunRecord {
@@ -108,17 +106,23 @@ impl Tracker {
             ended_at: None,
             detail: None,
             private,
+            opening: None,
         };
         self.runs.push(record.clone());
-        self.active_run = Some(self.runs.len() - 1);
         record
     }
 
-    pub fn run_opened(&mut self, index: usize, session_id: String) {
+    pub fn run_opened(
+        &mut self,
+        index: usize,
+        session_id: String,
+        opening: crate::supervisor::SessionOpening,
+    ) {
         if let Some(run) = self.runs.get_mut(index)
             && !run.state.is_terminal()
         {
             run.session_id = Some(session_id);
+            run.opening = Some(opening);
             run.state = RunState::Running;
         }
     }
@@ -130,9 +134,6 @@ impl Tracker {
             run.state = RunState::Failed;
             run.ended_at = Some(now_rfc3339());
             run.detail = Some(detail);
-        }
-        if self.active_run == Some(index) {
-            self.active_run = None;
         }
     }
 
@@ -146,13 +147,16 @@ impl Tracker {
             run.state = state;
             run.ended_at = Some(now_rfc3339());
         }
-        if self.active_run == Some(index) {
-            self.active_run = None;
-        }
     }
 
+    /// The newest run that has not ended. Several runs can be live at once,
+    /// one per agent; this is the one status reports as `active_run`.
     pub fn active_run(&self) -> Option<&RunRecord> {
-        self.active_run.and_then(|index| self.runs.get(index))
+        self.runs.iter().rev().find(|run| !run.state.is_terminal())
+    }
+
+    pub fn live_runs(&self) -> impl Iterator<Item = &RunRecord> {
+        self.runs.iter().filter(|run| !run.state.is_terminal())
     }
 
     pub fn health_failed(&mut self, message: String, log_tail: Vec<String>) -> bool {
@@ -165,7 +169,7 @@ impl Tracker {
             log_tail,
             at: now_rfc3339(),
         });
-        self.interrupt_active_run("health check failed");
+        self.finish_live_runs(RunState::Interrupted, "health check failed");
         if self.restart_count >= self.max_restarts {
             self.daemon = DaemonState::Failed;
             return false;
@@ -197,7 +201,7 @@ impl Tracker {
                 at: now_rfc3339(),
             });
         }
-        self.interrupt_active_run("daemon exited unexpectedly");
+        self.finish_live_runs(RunState::Interrupted, "daemon exited unexpectedly");
         if was_starting || !allow_restart || self.restart_count >= self.max_restarts {
             self.daemon = DaemonState::Failed;
             return ExitDecision { restart: false };
@@ -224,26 +228,17 @@ impl Tracker {
         }
     }
 
-    fn interrupt_active_run(&mut self, detail: &str) {
-        self.finish_active_run(RunState::Interrupted, detail);
+    fn cancel_live_runs(&mut self, detail: &str) {
+        self.finish_live_runs(RunState::Cancelled, detail);
     }
 
-    fn cancel_active_run(&mut self, detail: &str) {
-        self.finish_active_run(RunState::Cancelled, detail);
-    }
-
-    fn finish_active_run(&mut self, state: RunState, detail: &str) {
-        let Some(index) = self.active_run else {
-            return;
-        };
-        if let Some(run) = self.runs.get_mut(index)
-            && !run.state.is_terminal()
-        {
+    fn finish_live_runs(&mut self, state: RunState, detail: &str) {
+        let ended_at = now_rfc3339();
+        for run in self.runs.iter_mut().filter(|run| !run.state.is_terminal()) {
             run.state = state;
-            run.ended_at = Some(now_rfc3339());
+            run.ended_at = Some(ended_at.clone());
             run.detail = Some(detail.to_string());
         }
-        self.active_run = None;
     }
 }
 
@@ -281,6 +276,27 @@ mod tests {
         assert_eq!(tracker.daemon, DaemonState::Stopped);
         assert!(tracker.failure.is_none());
         assert_eq!(tracker.runs[0].state, RunState::Cancelled);
+    }
+
+    #[test]
+    fn several_runs_can_be_live_and_all_end_on_exit() {
+        let mut tracker = Tracker::new(2, None);
+        tracker.request_start();
+        tracker.mark_ready(10, false);
+        tracker.begin_run("run-1".to_string());
+        tracker.begin_run("run-2".to_string());
+        assert_eq!(tracker.live_runs().count(), 2);
+        tracker.run_finished("run-2", RunState::Completed);
+        assert_eq!(
+            tracker.active_run().map(|run| run.run_id.as_str()),
+            Some("run-1")
+        );
+        tracker.begin_run("run-3".to_string());
+        tracker.record_exit(exit(None, Some(9)), true);
+        assert_eq!(tracker.live_runs().count(), 0);
+        assert_eq!(tracker.runs[0].state, RunState::Interrupted);
+        assert_eq!(tracker.runs[1].state, RunState::Completed);
+        assert_eq!(tracker.runs[2].state, RunState::Interrupted);
     }
 
     #[test]

@@ -6,6 +6,7 @@ mod helpers;
 mod schedule_completed_digest;
 mod schedule_park;
 mod schedule_pause;
+mod schedule_queue;
 mod schedule_restart;
 mod schedule_run;
 mod trigger_file;

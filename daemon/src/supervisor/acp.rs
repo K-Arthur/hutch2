@@ -105,6 +105,19 @@ pub fn session_new_params(agent_alias: &str, cwd: Option<&std::path::Path>) -> J
     Json::object(fields)
 }
 
+/// `session/load` reopens a saved session; ZeroClaw replays its history
+/// before the response.
+pub fn session_load_params(session_id: &str, cwd: Option<&std::path::Path>) -> Json {
+    let mut fields = vec![
+        ("sessionId", Json::string(session_id)),
+        ("mcpServers", Json::Array(Vec::new())),
+    ];
+    if let Some(cwd) = cwd {
+        fields.push(("cwd", Json::string(cwd.to_string_lossy())));
+    }
+    Json::object(fields)
+}
+
 pub fn session_stop_params(session_id: &str) -> Json {
     Json::object(vec![("sessionId", Json::string(session_id))])
 }

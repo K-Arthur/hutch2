@@ -75,3 +75,41 @@ fn archiving_a_running_agent_cancels_its_turn() {
     let (status, refused) = h.call("POST", "/v1/runs", Some("run-alpha-after"), body);
     assert_eq!(status, 409, "{refused}");
 }
+
+#[test]
+#[ignore = "needs HUTCH_ZEROCLAW_BIN: run with --ignored"]
+fn a_conversation_follow_up_reaches_the_model_with_its_history_after_a_restart() {
+    use hutch_daemon::json::Json;
+    let mut h = RealHarness::new("zc-real-conversation");
+    h.create_agent("alpha");
+    let (status, created) = h.call(
+        "POST",
+        "/v1/conversations",
+        Some("create-conv-real-1"),
+        r#"{"kind":"dm","agent_id":"alpha","title":"Counting"}"#,
+    );
+    assert_eq!(status, 201, "{created}");
+    let id = created
+        .get("id")
+        .and_then(Json::as_str)
+        .expect("id")
+        .to_string();
+    h.post_message(&id, "post-real-count-1", "COUNT");
+    assert_eq!(h.agent_replies(&id, 1), vec!["USER_TURNS 1"]);
+    h.post_message(&id, "post-real-count-2", "COUNT");
+    assert_eq!(
+        h.agent_replies(&id, 2),
+        vec!["USER_TURNS 1", "USER_TURNS 2"]
+    );
+    h.restart();
+    h.post_message(&id, "post-real-count-3", "COUNT");
+    assert_eq!(
+        h.agent_replies(&id, 3),
+        vec!["USER_TURNS 1", "USER_TURNS 2", "USER_TURNS 3"],
+        "the reopened session carried both earlier turns to the model"
+    );
+    let transcript =
+        std::fs::read_to_string(h.app_data.join("transcript/events.jsonl")).expect("transcript");
+    assert_eq!(transcript.matches("\"session.reopened\"").count(), 1);
+    assert_eq!(transcript.matches("\"type\":\"run.ended\"").count(), 3);
+}

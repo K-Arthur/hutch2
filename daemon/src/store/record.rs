@@ -26,6 +26,22 @@ pub enum EventType {
     DiffArtifact,
     PersistentStep,
     VerificationCheck,
+    AgentCreated,
+    AgentUpdated,
+    AgentArchived,
+    AgentCloned,
+    ConversationCreated,
+    ConversationUpdated,
+    ConversationArchived,
+    ParticipantJoined,
+    ParticipantLeft,
+    MessagePosted,
+    TurnQueued,
+    TurnStarted,
+    TurnEnded,
+    SessionOpened,
+    SessionReopened,
+    SessionLost,
 }
 
 impl EventType {
@@ -53,11 +69,50 @@ impl EventType {
             Self::DiffArtifact => "diff.artifact",
             Self::PersistentStep => "persistent.step",
             Self::VerificationCheck => "verification.check",
+            Self::AgentCreated => "agent.created",
+            Self::AgentUpdated => "agent.updated",
+            Self::AgentArchived => "agent.archived",
+            Self::AgentCloned => "agent.cloned",
+            Self::ConversationCreated => "conversation.created",
+            Self::ConversationUpdated => "conversation.updated",
+            Self::ConversationArchived => "conversation.archived",
+            Self::ParticipantJoined => "participant.joined",
+            Self::ParticipantLeft => "participant.left",
+            Self::MessagePosted => "message.posted",
+            Self::TurnQueued => "turn.queued",
+            Self::TurnStarted => "turn.started",
+            Self::TurnEnded => "turn.ended",
+            Self::SessionOpened => "session.opened",
+            Self::SessionReopened => "session.reopened",
+            Self::SessionLost => "session.lost",
         }
     }
 
     pub fn is_store_scoped(self) -> bool {
-        matches!(self, Self::StandingRule | Self::Pairing)
+        matches!(self, Self::StandingRule | Self::Pairing) || self.is_conversation_family()
+    }
+
+    /// The C3 1.6 agent and conversation records, all store-scoped.
+    pub fn is_conversation_family(self) -> bool {
+        matches!(
+            self,
+            Self::AgentCreated
+                | Self::AgentUpdated
+                | Self::AgentArchived
+                | Self::AgentCloned
+                | Self::ConversationCreated
+                | Self::ConversationUpdated
+                | Self::ConversationArchived
+                | Self::ParticipantJoined
+                | Self::ParticipantLeft
+                | Self::MessagePosted
+                | Self::TurnQueued
+                | Self::TurnStarted
+                | Self::TurnEnded
+                | Self::SessionOpened
+                | Self::SessionReopened
+                | Self::SessionLost
+        )
     }
 }
 

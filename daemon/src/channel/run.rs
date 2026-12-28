@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::json::Json;
 use crate::persistent::{PersistentRun, VerificationPlan};
 use crate::provider::{CapabilityNeeds, Difficulty, RunRequest, routing};
-use crate::supervisor::{PromptTurn, RunRecord, RunState, SupervisorError};
+use crate::supervisor::{ConversationSession, PromptTurn, RunRecord, RunState, SupervisorError};
 
 use super::ChannelState;
 use super::routes::supervisor;
@@ -18,6 +18,15 @@ pub(crate) struct StartRequest<'a> {
     pub private: Option<PrivateRequest>,
     pub persistent: Option<bool>,
     pub verification: Option<VerificationPlan>,
+    /// Set for a conversation turn: its session is kept and reused, and
+    /// `seed` goes ahead of the prompt when a new session had to open.
+    pub conversation: Option<ConversationTurn>,
+}
+
+pub(crate) struct ConversationTurn {
+    pub conversation_id: String,
+    pub known_session: Option<String>,
+    pub seed: Option<String>,
 }
 
 pub(crate) struct PrivateRequest {
@@ -37,8 +46,22 @@ pub(crate) fn start_run(
     state: &Arc<ChannelState>,
     request: StartRequest<'_>,
 ) -> Result<String, StartError> {
-    if let Some(active) = state.active_run() {
-        return Err((409, "run_active", format!("run {active} is still active")));
+    start_run_record(state, request).map(|run| run.run_id)
+}
+
+/// As `start_run`, returning the run with how its session was opened.
+pub(crate) fn start_run_record(
+    state: &Arc<ChannelState>,
+    request: StartRequest<'_>,
+) -> Result<RunRecord, StartError> {
+    if request.conversation.is_some()
+        && (request.private.is_some() || request.persistent == Some(true))
+    {
+        return Err((
+            400,
+            "private_not_supported",
+            "a conversation turn cannot be private or Persistent".to_string(),
+        ));
     }
     let persistent = persistent_start(state, &request)?;
     let private = private_start(state, &request)?;
@@ -60,15 +83,33 @@ pub(crate) fn start_run(
     };
     state.ingest.register(&run.run_id, &session);
     state.set_active(&run.run_id);
+    let prompt = seeded_prompt(&request, &run);
     let started = {
         let supervisor = supervisor(state).map_err(backend)?;
-        supervisor.prompt(&run.run_id, request.prompt)
+        supervisor.prompt(&run.run_id, &prompt)
     };
     if let Err(error) = started {
         state.clear_active(&run.run_id);
         return Err(fail_run(state, &run.run_id, error.to_string()));
     }
-    Ok(run.run_id)
+    Ok(run)
+}
+
+/// A conversation that already has history but needed a new engine session
+/// sends its last messages ahead of the new one, so the agent keeps context.
+fn seeded_prompt(request: &StartRequest<'_>, run: &RunRecord) -> String {
+    let fresh = run
+        .opening
+        .as_ref()
+        .is_some_and(|opening| opening.method == "new");
+    match request
+        .conversation
+        .as_ref()
+        .and_then(|turn| turn.seed.as_deref())
+    {
+        Some(seed) if fresh => format!("{seed}{}", request.prompt),
+        _ => request.prompt.to_string(),
+    }
 }
 
 fn record_origins(
@@ -158,6 +199,13 @@ fn begin(
     turn.origin_channel = request.origin_channel.map(str::to_string);
     turn.origin_ref = request.origin_ref.clone();
     turn.persistent = persistent;
+    turn.conversation = request
+        .conversation
+        .as_ref()
+        .map(|item| ConversationSession {
+            conversation_id: item.conversation_id.clone(),
+            known_session: item.known_session.clone(),
+        });
     let mut supervisor = supervisor(state).map_err(backend)?;
     match supervisor.begin_run(turn) {
         Ok(run) => Ok(run),

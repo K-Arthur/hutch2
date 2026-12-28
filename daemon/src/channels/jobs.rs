@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use crate::bots::config::MAIN_BOT_ID;
-use crate::channel::{ChannelState, StartRequest, start_run};
+use crate::channel::ChannelState;
+use crate::conversations::{CreateRequest, PostOutcome, PostRequest, TurnExtras};
 use crate::json::Json;
 use crate::store::Store;
 
@@ -44,13 +45,12 @@ fn process(state: &Arc<ChannelState>, incoming: &Incoming) -> Result<Vec<String>
             &pending,
         );
     }
-    if let Some(active) = state.active_run() {
-        return refuse_busy(
+    if !pending.is_empty() {
+        return refuse_waiting(
             &store,
             incoming,
             job.as_ref().map(|j| j.job_chat_id.as_str()),
             &pending,
-            &active,
         );
     }
     start_or_steer(state, &store, &records, incoming, job)
@@ -82,31 +82,28 @@ fn refuse_approval(
     Ok(vec![identity::REFUSAL_APPROVAL.to_string()])
 }
 
-fn refuse_busy(
+/// A message that arrives while its job waits for an approval is refused, so
+/// a channel reply can never be taken as the decision.
+fn refuse_waiting(
     store: &Store,
     incoming: &Incoming,
     job_chat_id: Option<&str>,
     pending: &[records::PendingApproval],
-    active: &str,
 ) -> Result<Vec<String>, String> {
-    let (reply, reason, run_id) = if pending.is_empty() {
-        (
-            identity::REFUSAL_BUSY,
-            "channel busy refused",
-            active.to_string(),
-        )
-    } else {
-        (
-            identity::REFUSAL_WAITING,
-            "channel message while approval pending",
-            pending[0].run_id.clone(),
-        )
-    };
-    let raw = refusal_record(incoming, job_chat_id, reply);
-    records::record_refusal(store, Some(&run_id), &incoming.channel, reason, raw)?;
-    Ok(vec![reply.to_string()])
+    let raw = refusal_record(incoming, job_chat_id, identity::REFUSAL_WAITING);
+    records::record_refusal(
+        store,
+        Some(&pending[0].run_id),
+        &incoming.channel,
+        "channel message while approval pending",
+        raw,
+    )?;
+    Ok(vec![identity::REFUSAL_WAITING.to_string()])
 }
 
+/// Posts the message into the peer's channel conversation. The turn starts
+/// at once when the main agent is free, and otherwise waits for it instead
+/// of being refused; the reply goes back to the channel when its run ends.
 fn start_or_steer(
     state: &Arc<ChannelState>,
     store: &Store,
@@ -115,51 +112,75 @@ fn start_or_steer(
     job: Option<records::ChannelJob>,
 ) -> Result<Vec<String>, String> {
     let existing = job.is_some();
-    let job_id = match &job {
-        Some(item) => item.job_chat_id.clone(),
-        None => records::next_job_id(records),
-    };
     let title = match &job {
         Some(item) => item.title.clone(),
         None => records::trim_title(&incoming.message, 64),
     };
-    let prompt = build_prompt(records, &job_id, existing, &incoming.message);
+    let peer = format!("{}:{}", incoming.channel, incoming.sender);
+    let conversation = state
+        .conversations
+        .keyed(CreateRequest {
+            kind: "channel".to_string(),
+            agent_id: MAIN_BOT_ID.to_string(),
+            title: Some(title.clone()),
+            key: Some(format!("chan:{}", incoming.conversation_key)),
+            peer: Some(peer.clone()),
+        })
+        .map_err(|error| error.message)?;
+    let job_id = match &job {
+        Some(item) => item.job_chat_id.clone(),
+        None => format!("job-{conversation}"),
+    };
+    let first_turn = state
+        .conversations
+        .get(&conversation)
+        .map(|meta| meta.message_count == 0)
+        .unwrap_or(true);
     let action = if existing { "steer" } else { "start" };
-    let raw = channel_message_record(incoming, &job_id, &title, action);
-    match start_run(
-        state,
-        StartRequest {
-            prompt: &prompt,
-            bot_id: MAIN_BOT_ID,
-            origin_channel: Some(&incoming.channel),
-            origin_ref: None,
-            channel_record: Some(raw),
-            run_record: None,
-            private: None,
-            persistent: None,
-            verification: None,
+    let request = PostRequest {
+        author_kind: "peer",
+        author_id: Some(peer),
+        text: incoming.message.clone(),
+        prompt: (existing && first_turn)
+            .then(|| build_prompt(records, &job_id, true, &incoming.message)),
+        in_reply_to: None,
+        deadline: None,
+        extras: TurnExtras {
+            origin_channel: Some(incoming.channel.clone()),
+            channel_record: Some(channel_message_record(incoming, &job_id, &title, action)),
+            ..TurnExtras::default()
         },
-    ) {
-        Ok(_) => Ok(vec![acknowledgement(existing, &title)]),
-        Err((409, "run_active", _)) => {
-            let raw = refusal_record(incoming, Some(&job_id), identity::REFUSAL_BUSY);
-            records::record_refusal(store, None, &incoming.channel, "channel busy refused", raw)?;
-            Ok(vec![identity::REFUSAL_BUSY.to_string()])
+    };
+    match state.conversations.post_now(&conversation, request) {
+        Ok(PostOutcome::Started { .. }) => Ok(vec![acknowledgement(existing, &title)]),
+        Ok(PostOutcome::Queued { .. }) => Ok(vec![format!(
+            "Hutch queued this for the job chat: {title}. It starts when the current task finishes."
+        )]),
+        Ok(PostOutcome::Ended { detail, .. }) => {
+            failed(store, incoming, 409, "turn_refused", &detail)
         }
-        Err((status, code, message)) => {
-            let raw = failure_record(incoming, status, code, &message);
-            records::record_refusal(
-                store,
-                None,
-                &incoming.channel,
-                "channel message failed",
-                raw,
-            )?;
-            Ok(vec![format!(
-                "Hutch could not start the job chat: {message}"
-            )])
-        }
+        Err(error) => failed(store, incoming, error.status, error.code, &error.message),
     }
+}
+
+fn failed(
+    store: &Store,
+    incoming: &Incoming,
+    status: u16,
+    code: &str,
+    message: &str,
+) -> Result<Vec<String>, String> {
+    let raw = failure_record(incoming, status, code, message);
+    records::record_refusal(
+        store,
+        None,
+        &incoming.channel,
+        "channel message failed",
+        raw,
+    )?;
+    Ok(vec![format!(
+        "Hutch could not start the job chat: {message}"
+    )])
 }
 
 fn record_failed(

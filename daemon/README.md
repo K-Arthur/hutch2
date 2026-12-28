@@ -185,6 +185,51 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   scripted model in `scripts/spike/p0_stub_model.py`. Phase 0 findings are in
   `docs/spike/P0-agents-sessions.md`.
 
+## Conversations (agents, bots and conversations, phase 2)
+
+- Storage: conversations are C3 1.6 store-scoped records (`conversation.*`,
+  `participant.*`, `message.posted`, `turn.*`, `session.*`); the store assigns
+  `conv_seq` per conversation and keeps an in-memory projection rebuilt at open
+  (`src/store/conversations.rs`, `src/store/conversation_index.rs`). Agent
+  changes through `/v1/agents` write `agent.*` records.
+- `src/conversations/` decides who answers and when, never how: a posted
+  message queues one turn per answering agent; the dispatcher thread starts a
+  turn as an ordinary run (through `src/channel/conversation_runner.rs`) when
+  its agent is free, and turns the run's `run.ended` into the agent's reply and
+  `turn.ended`. An agent answers one turn at a time across conversations
+  (attribution is per agent); 20 turns may wait per agent per conversation.
+  Turns an earlier daemon left open are ended at start (`dropped` or `error`).
+- Sessions: `src/supervisor/sessions.rs` reuses a conversation's live
+  ZeroClaw session, reopens a saved one with `session/load` after an idle close
+  or restart (replayed `session/update`s are counted and dropped before ingest),
+  replaces one that cannot reload and seeds the new session with the last six
+  messages. One-turn runs close their session at the end. At most four sessions
+  are open by default (`set_session_cap`, up to ZeroClaw's 10); the least
+  recently used idle one is closed to make room. Conversation sessions idle for
+  15 minutes close within 20.
+- Runs: the tracker holds every live run, so `POST /v1/runs` and the scheduler
+  no longer refuse with `409 run_active` while another agent runs. A cancel that
+  arrives before the prompt is sent stops the run instead of reaching an idle
+  session (`src/supervisor/turn.rs`). A conversation turn tells the proxy its
+  conversation id, so plan-route session headers stay the same across turns.
+- Channels and routines: a Telegram or email message posts into the peer's
+  `channel` conversation (`src/channels/jobs.rs`), and schedules and triggers
+  post into the agent's `routine` conversation (`src/scheduler/run_bridge.rs`).
+  Both start at once when the agent is free and otherwise wait in the queue
+  instead of being refused or skipped; a routine waits at most 30 minutes, and
+  a second firing while one waits is skipped (`already_queued`). A message
+  while a job waits for an approval is still refused, so a channel reply can
+  never be taken as the decision.
+- Import: `POST /v1/conversations/import` turns the desktop's `chats.json` and
+  the TUI's run-derived chats into conversations once (`src/conversations/import.rs`).
+- Budget: at 22,200 records startup p95 is 165 ms, the list 1.2 ms and a post
+  0.5 ms (`docs/performance/2026-12-27-conversations.md`,
+  `scripts/perf/conversations_budget.py`). The real engine answers a follow-up
+  with its full history after a daemon restart (`tests/zeroclaw_real.rs`).
+- Routes: `/v1/conversations`, `/{id}`, `/{id}/messages`, `/{id}/cancel`,
+  `/{id}/events`, `/import` (C1 1.9.0, `src/channel/conversations.rs`,
+  `src/channel/conversation_events.rs`).
+
 ## Transcript store (S1.4)
 
 - `src/store/` — the append-only C3 store. One JSON record per line at

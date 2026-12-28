@@ -1,6 +1,6 @@
-# C3: Transcript event contract (v1.5)
+# C3: Transcript event contract (v1.6)
 
-Status: v1.5, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
+Status: v1.6, additive amendment of the Phase 1 v1 pack. Machine shape: [c3-transcript-events.json](./c3-transcript-events.json).
 Owner: Lane A. Consumers: transcript store (S1.4), policy engine, approvals
 service, clients, spend rollups.
 
@@ -19,12 +19,13 @@ The event types are fixed: `run.started`, `tool.proposed`, `approval.requested`,
 `routing.fallback_served` and `cache.measurement`, and the v1.3 additions
 `memory.write`, `handoff`, `skill.gate`, `mcp.refusal`, `channel.message`,
 `schedule`, `trigger`, `digest`, `brief`, `watcher`, `diff.artifact`,
-`context.condense` and `pairing`, and the v1.5 additions `persistent.step` and
-`verification.check`. Adding an event type, or a required field to
+`context.condense` and `pairing`, the v1.5 additions `persistent.step` and
+`verification.check`, and the v1.6 agent and conversation records listed under
+v1.6 additions. Adding an event type, or a required field to
 one, is a contract change. Migrations are additive: a new field is optional
 with a documented default, and a reader must ignore fields it does not know.
-`1.0.0`, `1.1.0`, `1.2.0`, `1.3.0` and `1.4.0` records remain valid; new writers
-write `schema_version: 1.5.0`.
+`1.0.0` through `1.5.0` records remain valid; new writers write
+`schema_version: 1.6.0`.
 
 ## Why JSON Schema
 
@@ -38,8 +39,8 @@ event or one explicit unmapped record.
 Every run-scoped event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0`, `1.1.0`, `1.2.0`, `1.3.0` or `1.4.0` on earlier
-  records and `1.5.0` on new records; a reader accepts all six.
+- `schema_version`: `1.0.0` through `1.5.0` on earlier records and `1.6.0` on
+  new records; a reader accepts all seven.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
 - `session_id`: the backend session, when one exists.
@@ -396,9 +397,41 @@ and `persistent` (chain, state_chaining, store, verification_plan summary),
 turn and verification attempt. `schema_version` accepts `1.0.0` through
 `1.5.0`; earlier records remain valid.
 
+## v1.6 additions
+
+C3 moves to `1.6.0` additively with sixteen store-scoped event types for agents
+and conversations. They never carry `run_id` or `run_seq`; `session_id` is
+optional.
+
+| Type | Payload (required) | Written when |
+|---|---|---|
+| `agent.created` | `agent_id`, `origin` | An agent is created through `/v1/agents` |
+| `agent.updated` | `agent_id`, `changed` (field names) | An agent's spec is edited |
+| `agent.archived` | `agent_id`, `archived` (false restores) | An agent is archived or restored |
+| `agent.cloned` | `agent_id`, `source_id` | An agent is cloned |
+| `conversation.created` | `kind` (`dm`, `group`, `routine`, `channel`, `job`), `title`, `lead_agent_id`, `mention_rule` (`lead`, `mentions_only`), `parent_id`, optional `origin` | A conversation starts |
+| `conversation.updated` | at least one of `title`, `lead_agent_id`, `mention_rule` | Renamed or re-led |
+| `conversation.archived` | `archived` (false restores) | Archived or restored |
+| `participant.joined`, `participant.left` | `participant {kind, id}`, `role` | An agent or channel peer joins or leaves |
+| `message.posted` | `message_id`, `author {kind, id}` (`user`, `agent`, `peer`, or `hutch` for a routine or trigger), `content` (text blocks), `mentions`, `in_reply_to`, `run_id` | A message is stored |
+| `turn.queued` | `turn_id`, `agent_id`, `message_id`, `deadline` | A message is waiting for an agent |
+| `turn.started` | `turn_id`, `agent_id`, `run_id` | The turn's run started |
+| `turn.ended` | `turn_id`, `agent_id`, `run_id`, `stop_reason` (`end_turn`, `cancelled`, `error`, `refused`, `dropped`, `expired`) | The turn finished or was dropped |
+| `session.opened`, `session.reopened` | `agent_id`, `acp_session_id`, `method` (`new`, `load`), `replayed` | A ZeroClaw session was opened or reopened |
+| `session.lost` | `agent_id`, `acp_session_id`, `reason` | A session could not be reopened |
+
+Every conversation record carries `conversation_id` and `conv_seq`, which the
+store assigns under its append lock: it starts at 1 with `conversation.created`
+and rises by one for every record of that conversation, so a client can resume
+a conversation stream from the last `conv_seq` it saw. Updates that ZeroClaw
+replays on `session/load` are counted in `replayed` and never stored again.
+An imported message carries `imported: true` and the time of the run it came
+from. Counts and costs stay derived from run records; a conversation's spend is the
+sum of the runs its turns name.
+
 ## Change rules
 
-C3 is versioned `1.5.0`. The v1.1 amendment is additive: four new event types,
+C3 is versioned `1.6.0`. The v1.1 amendment is additive: four new event types,
 three optional approval fields, two optional tool-argument fields and the
 session-scoped unmapped form. The v1.2 amendment adds `standing_rule`,
 `routing.decision`, `routing.fallback`, `routing.fallback_served` and

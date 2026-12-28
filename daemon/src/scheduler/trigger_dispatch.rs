@@ -9,7 +9,7 @@ use crate::watchers::WatchWake;
 
 use super::pause_gate;
 use super::records::{self, SCHEDULER_SESSION, SCHEDULER_SOURCE};
-use super::run_bridge;
+use super::run_bridge::{self, BotStart};
 
 pub(super) struct PendingEvent<'a> {
     pub bot: &'a BotConfig,
@@ -140,24 +140,14 @@ fn dispatch_fired(
     if let Some(reason) = pause_gate::skip_reason(&state.app_data, &fired.bot.id) {
         return record_skip(store, records, &fired, reason, Json::Null, Json::Null);
     }
-    if let Some(run) = run_bridge::busy_run(store, &fired.bot.id)? {
+    if let Some(turn_id) = run_bridge::waiting_turn(state, &fired.bot.id)? {
         return record_skip(
             store,
             records,
             &fired,
-            "bot_busy",
-            Json::string(&run.run_id),
-            Json::string(run.state),
-        );
-    }
-    if let Some(active) = state.active_run() {
-        return record_skip(
-            store,
-            records,
-            &fired,
-            "run_active",
-            Json::string(&active),
-            Json::string("active"),
+            "already_queued",
+            Json::Null,
+            Json::string(format!("queued as {turn_id}")),
         );
     }
     write_attempt(store, records, &fired)?;
@@ -200,7 +190,12 @@ fn run_attempt(
         "trigger run",
         run_record,
     ) {
-        Ok(run_id) => record_outcome(store, records, fired, "fired", None, None, Some(&run_id)),
+        Ok(BotStart::Started(run_id)) => {
+            record_outcome(store, records, fired, "fired", None, None, Some(&run_id))
+        }
+        Ok(BotStart::Queued { turn_id, .. }) => {
+            record_outcome(store, records, fired, "queued", None, Some(&turn_id), None)
+        }
         Err((_, code, message)) => record_failure(store, records, fired, code, message),
     }
 }
@@ -212,16 +207,11 @@ fn record_failure(
     code: &str,
     message: String,
 ) -> Result<Json, String> {
-    let status = if code == "run_active" {
-        "skipped"
-    } else {
-        "failed"
-    };
     record_outcome(
         store,
         records,
         fired,
-        status,
+        "failed",
         Some(code),
         Some(&message),
         None,
@@ -282,6 +272,7 @@ fn record_outcome(
     }
     let record_reason = match status {
         "fired" => records::TRIGGER_FIRED,
+        "queued" => records::TRIGGER_QUEUED,
         "skipped" => records::TRIGGER_SKIPPED,
         _ => records::TRIGGER_FAILED,
     };

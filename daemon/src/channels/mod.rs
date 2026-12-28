@@ -25,6 +25,12 @@ pub use config::{
     ChannelsConfig, EmailSettings, TelegramSettings, clear_credential, load_config,
     resolve_credential, save_config,
 };
+pub use jobs::Incoming;
+pub use records::ChannelTarget;
+
+pub(crate) fn handle_incoming(state: &Arc<ChannelState>, incoming: Incoming) -> Vec<String> {
+    jobs::handle_incoming(state, incoming)
+}
 
 pub(crate) fn spawn(state: Arc<ChannelState>, app_data: &Path) -> io::Result<Vec<JoinHandle<()>>> {
     let config = load_config(app_data).map_err(io::Error::other)?;

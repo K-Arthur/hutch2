@@ -94,17 +94,20 @@ fn respond_bridge(
 
 fn run_for(shared: &Arc<Shared>, session_id: Option<&str>) -> Result<String, String> {
     let state = lock(&shared.inner);
-    if let Some(session) = session_id
-        && let Some(run) = state
-            .runs
-            .iter()
-            .rev()
-            .find(|run| run.session_id.as_deref() == Some(session) && !run.state.is_terminal())
-    {
-        return Ok(run.run_id.clone());
+    if let Some(session) = session_id {
+        return state
+            .live_runs()
+            .filter(|run| run.session_id.as_deref() == Some(session))
+            .last()
+            .map(|run| run.run_id.clone())
+            .ok_or_else(|| format!("no live run owns session {session}"));
     }
-    state
-        .active_run()
-        .map(|run| run.run_id.clone())
-        .ok_or_else(|| "no active run matches the permission request".to_string())
+    let mut live = state.live_runs();
+    match (live.next(), live.next()) {
+        (Some(run), None) => Ok(run.run_id.clone()),
+        (None, _) => Err("no active run matches the permission request".to_string()),
+        (Some(_), Some(_)) => Err(
+            "a permission request without a session cannot name one of several runs".to_string(),
+        ),
+    }
 }

@@ -39,7 +39,7 @@ fn scheduled_run_parks_and_digest_matches_store_then_busy_skips() {
     assert_parked_schedule(&harness, &detail, &approval);
     let spent = append_budget(&harness, &detail.run.run_id, &format_utc(run_epoch + 10));
     let busy = harness.tick(&format_utc(busy_epoch));
-    assert_eq!(event_status(&busy, "schedule"), Some("skipped"));
+    assert_eq!(event_status(&busy, "schedule"), Some("queued"));
     let digest_tick = harness.tick(&format_utc(digest_epoch));
     assert_eq!(event_status(&digest_tick, "digest"), Some("produced"));
     assert_eq!(event_status(&digest_tick, "schedule"), Some("skipped"));
@@ -253,10 +253,18 @@ fn check_busy_skip(harness: &Harness, run_id: &str) {
     assert!(!skipped.is_empty());
     assert!(skipped.iter().all(|record| {
         let raw = record.get("raw").expect("raw");
-        raw.get("reason").and_then(Json::as_str) == Some("bot_busy")
-            && raw.get("existing_run_id").and_then(Json::as_str) == Some(run_id)
-            && raw.get("existing_run_state").and_then(Json::as_str) == Some("waiting_approval")
+        raw.get("reason").and_then(Json::as_str) == Some("already_queued")
     }));
+    let queued = harness
+        .open_store()
+        .records()
+        .expect("records")
+        .into_iter()
+        .find(|record| record.get("reason").and_then(Json::as_str) == Some("schedule queued"))
+        .expect("the busy firing waits for the parked run");
+    let raw = queued.get("raw").expect("raw");
+    assert!(raw.get("turn_id").and_then(Json::as_str).is_some());
+    assert!(harness.open_store().run(run_id).expect("run").is_some());
     let records = harness.open_store().records().expect("records");
     let started = records
         .iter()
