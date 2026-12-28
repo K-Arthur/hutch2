@@ -9,9 +9,48 @@ the chat.
 
 Hutch is open source under the Apache-2.0 licence. See [LICENSE](LICENSE).
 
-## Status
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+![Status: in development](https://img.shields.io/badge/status-in%20development-yellow.svg)
 
-Hutch is in active development and has no public release or installers yet.
+## What Hutch does today
+
+- **Acts, with permission.** Hutch works through tasks on your machine and
+  parks anything consequential (sending, paying, deleting, signing) for your
+  approval. Those four are never covered by a standing rule.
+- **Runs locally.** A daemon on your computer holds the transcript, the
+  policy and the memory. Private chats save nothing but their cost.
+- **Works in two clients.** A desktop app (Tauri) and a terminal app with the
+  same surfaces: Feed, Activity, Assistants, Routines and Files.
+- **Uses the models you choose.** Your own API keys, a supported coding plan,
+  or a local model through Ollama or LM Studio. If a chat uses a cloud model,
+  Hutch names the provider that can see it.
+- **Edits video and plans posts.** A local Video Studio (trims, silence cuts,
+  captions, 9:16 reframing) and a Creator Studio that plans content, checks
+  platform constraints and publishes only through its approval gate.
+- **Talks, locally.** Voice Mode with on-device speech models; spoken words
+  never approve actions.
+- **Extends by skills and connections.** Progressive-disclosure Skills and a
+  supervised MCP runtime with permission tiers and secret redaction.
+
+## What is not ready yet
+
+- No public release and no installers. Building from source is the only way
+  to run Hutch today.
+- The phone companion is started, not finished: pairing, push and signed
+  approvals work; the full mobile shell is next.
+- Accounts and Relay + Sync are built against Stripe test mode, not live
+  billing.
+
+## Try it
+
+Building from source is the only route today. Follow
+[docs/running-hutch.md](docs/running-hutch.md) for the one-page version, or
+the reference sections below: [Prerequisites](#prerequisites),
+[Build and install the pinned engine](#build-and-install-the-pinned-engine),
+then run the daemon, the desktop app or the TUI.
+
+## Built and merged, in detail
+
 What is built and merged today:
 
 - The local daemon: supervision, run lifecycle, transcript store, policy
@@ -68,6 +107,13 @@ What is built and merged today:
 The build order and every slice card live in [BUILD-PLAN.md](BUILD-PLAN.md).
 The product direction lives in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md).
 Both are working documents, kept in the open on purpose.
+
+This repository also carries its own working documents in the open: the
+build order and every slice card in [BUILD-PLAN.md](BUILD-PLAN.md), the
+product direction in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md), and the
+per-slice state-back notes beside the code. They are the project's real
+planning record, kept public on purpose rather than summarised after the
+fact. Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Layout
 

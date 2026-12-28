@@ -1,0 +1,37 @@
+# Hutch
+
+> Hutch is a local-first AI assistant that runs on your own computer. It can act for you, and it asks before anything consequential: sending, paying, deleting and signing are never covered by a standing rule. Private chats save nothing but their cost. Your data stays on your device unless you choose a cloud model, and then Hutch tells you plainly which provider sees the chat. Hutch is open source under the Apache-2.0 licence. It is in active development: there is no public release or installer yet, and building from source is the only way to run it.
+
+## Start here
+
+- [README](https://github.com/K-Arthur/hutch2/blob/main/README.md): what Hutch is, what works today, what is not ready yet, and the full reference.
+- [Running Hutch](https://github.com/K-Arthur/hutch2/blob/main/docs/running-hutch.md): the one-page guide to running the terminal app, the desktop app, or both on one daemon.
+- [Changelog](https://github.com/K-Arthur/hutch2/blob/main/CHANGELOG.md): recorded changes.
+
+## How it is put together
+
+- A local daemon holds supervision, the run lifecycle, the transcript store, policy (allow, deny, or park for approval), approvals, memory, skills and MCP hosting, routines and watchers, and private run mode.
+- Two clients, a desktop app (Tauri) and a terminal app, share the same surfaces: Feed, Activity, Assistants, Routines and Files. Clients never call a provider or a tool directly; everything goes through the daemon's client API.
+- A policy layer decides what may proceed, what is refused, and what parks for a person's approval, with reason codes.
+- A provider router connects the models the user chooses: their own API keys, a supported coding plan, or a local model through Ollama or LM Studio.
+- A local Video Studio edits video (trims, silence cuts, captions, 9:16 reframing) and a Creator Studio plans posts and publishes only through an approval gate.
+- Voice Mode runs locally with on-device speech models; spoken words never approve actions.
+- The phone companion is started: QR pairing, push, and Ed25519-signed phone approvals work; the full mobile shell is not built yet. A push-only relay forwarder carries content-free wake messages; direct connections carry the data path.
+- Accounts and Relay + Sync subscriptions are built against Stripe test mode, not live billing.
+
+## Documentation
+
+- [Providers](https://github.com/K-Arthur/hutch2/blob/main/docs/providers/README.md): API keys, plan keys and local models.
+- [Subscriptions](https://github.com/K-Arthur/hutch2/blob/main/docs/subscriptions/README.md): plan connections.
+- [Skills and MCP](https://github.com/K-Arthur/hutch2/blob/main/docs/creator-skills-mcp.md): progressive-disclosure skills and the supervised MCP runtime, its permission tiers and presets.
+- [Intent checker](https://github.com/K-Arthur/hutch2/blob/main/docs/intent-checker.md): how Hutch checks that a consequential action matches what was asked.
+- [Dependencies](https://github.com/K-Arthur/hutch2/blob/main/docs/dependencies.md): the approved third-party dependency list.
+- [Daemon reference](https://github.com/K-Arthur/hutch2/blob/main/daemon/README.md): the client API and extension routes.
+- [Contracts](https://github.com/K-Arthur/hutch2/blob/main/contracts/README.md): the C1 to C5 contracts between the parts.
+
+## Project
+
+- [Contributing](https://github.com/K-Arthur/hutch2/blob/main/CONTRIBUTING.md)
+- [Security policy](https://github.com/K-Arthur/hutch2/blob/main/SECURITY.md)
+- [Build plan](https://github.com/K-Arthur/hutch2/blob/main/BUILD-PLAN.md): the build order and every slice card, kept public on purpose.
+- [Licence](https://github.com/K-Arthur/hutch2/blob/main/LICENSE): Apache-2.0.
