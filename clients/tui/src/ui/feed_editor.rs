@@ -6,6 +6,7 @@ use crate::ui::text::chips_line;
 use crate::work::state::FeedEditorField;
 
 mod parts;
+pub(crate) use parts::draw_content;
 use parts::{draw_narrow_body, draw_wide_body};
 
 #[allow(clippy::too_many_arguments)]

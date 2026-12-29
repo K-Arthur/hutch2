@@ -1,8 +1,8 @@
 # Extensions — Architecture Decision Record (connectors, integrations, plugins, skills)
 
-- **Status:** Proposed, 2026-12-27. Extends [AUTONOMOUS_CREATOR_ADR.md](AUTONOMOUS_CREATOR_ADR.md) sections 3 and 4.
+- **Status:** Accepted, 2026-12-28 (proposed 2026-12-27; the open questions are decided in section 8). Extends [AUTONOMOUS_CREATOR_ADR.md](AUTONOMOUS_CREATOR_ADR.md) sections 3 and 4.
 - **Baseline read:** `main` at `87d4d14` plus the agents, bots and conversations stack (PRs #108 to #113, top `agent/abc-p5-desktop` at `1b0c61c`).
-- **Engine pin:** ZeroClaw 0.9.0, commit `6c78ba59bce6a3d5079cf0c0310488770e264ad4`, 49,444,960 bytes, built from source with default features (`daemon/src/supervisor/pin.rs`, `docs/spike/S0.1-install.md`).
+- **Engine pin:** ZeroClaw 0.9.0, commit `6c78ba59bce6a3d5079cf0c0310488770e264ad4`, the official release binary per target (`daemon/src/supervisor/release.rs`; 77,982,920 bytes for x86_64 Linux GNU). The S0.1 source build (49,444,960 bytes, default features, no plugin host) stays pinned so an engine installed from it still verifies.
 - **Design:** Hutch Design Foundation Figma file, page 02 Desktop app, sections Y to AE. AE03 maps each screen to the routes below.
 
 ## 1. Context
@@ -62,7 +62,7 @@ Defects and gaps found while reading the tree, each with its file:
 
 Connectors and skills need nothing new from ZeroClaw. The bridge already offers Hutch tools to ZeroClaw sessions. Rendered config must keep ZeroClaw from loading skills of its own; which keys achieve that at the pin is checked in the skills phase.
 
-Plugins need a new pin: rebuild `6c78ba59` with `--features plugins-wasm-cranelift`, or adopt the official v0.9.0 `dist` binary (77,969,256 bytes for x86_64 Linux GNU, SHA256SUMS and SLSA L2 provenance), then update `pin.rs` and repeat the S0.2 ritual. The WIT contract stays `zeroclaw:plugin@0.1.0`, which is not frozen, so every plugin is checked with `plugin list --verify` after any pin change.
+Plugins needed a new pin. Decision 3 in section 8 adopts the official v0.9.0 release binary (same commit, built by upstream with `plugins-wasm-cranelift`; 77,982,920 bytes for x86_64 Linux GNU; `SHA256SUMS` with a GitHub attestation). The WIT contract stays `zeroclaw:plugin@0.1.0`, which is not frozen, so every plugin is checked with `plugin list --verify` after any pin change.
 
 ## 5. Security boundaries
 
@@ -82,7 +82,8 @@ C1 gains these extension routes (the Figma AE03 board lists which screen uses ea
 | --- | --- |
 | Connectors | `POST /v1/mcp/servers/inspect`, `POST /v1/mcp/servers`, `POST /v1/mcp/import`, `POST /v1/mcp/servers/{name}/verify`, `POST /v1/mcp/servers/{name}/oauth/start`, `GET /v1/mcp/oauth/{flow}`, `POST /v1/mcp/oauth/{flow}/cancel`, `POST /v1/mcp/servers/{name}/disconnect`, `DELETE /v1/mcp/servers/{name}`, `GET` and `PUT /v1/mcp/servers/{name}/grants`, `POST /v1/mcp/servers/{name}/tools/{tool}/review`; `POST …/cancel` closes only that server |
 | Skills | `GET /v1/skills/catalog`, `POST /v1/skills/install/stage`, `POST /v1/skills/install/{stage}/commit`, `DELETE /v1/skills/install/{stage}`, `GET` and `POST /v1/skills/{id}/update`, `POST /v1/skills/{id}/rollback`, `DELETE /v1/skills/{id}`, `GET /v1/skills/recovery`, `POST /v1/skills/recovery/{op}` |
-| Plugins | `GET /v1/plugins/host`, `GET /v1/plugins`, `GET /v1/plugins/catalog`, `POST /v1/plugins/verify`; install, enable and update answer `409 plugin_host_unavailable` while the host is absent |
+| Plugins | `GET /v1/plugins/host`, `POST /v1/plugins/catalog`, `GET /v1/plugins`, `POST /v1/plugins/install`, `POST /v1/plugins/{name}/verify`, `DELETE /v1/plugins/{name}`, `GET`, `POST` and `DELETE /v1/plugins/trust`; these answer `409 plugin_host_unavailable` while the host is absent, and update answers `501` until it is built |
+| Sources and trust | `GET /v1/extensions/sources`; `GET`, `POST` and `DELETE /v1/skills/trust` for the SSH keys whose signed commits mark a skill source `signed` |
 
 Every existing route keeps its shape; new status fields are additive. Docs gain `docs/extensions/` pages for the connector lifecycle, OAuth, security boundaries, config schema, skills lifecycle and plugins, plus one verification report per phase that keeps regression tests apart from live acceptance tests.
 
@@ -92,12 +93,17 @@ Every existing route keeps its shape; new status fields are additive. Docs gain 
 | --- | --- | --- |
 | 2, connectors and integrations | Decisions 2 to 5, the bridge `Mcp` origin, the SSE origin fix, cleared environments, per-server cancel, per-file config failure | Regression suite green; live acceptance list in its report, each item run or marked NOT VERIFIED |
 | 3, skills | Decision 6, the script class floor, the hash check at use, shadowing and dependency reports | A real install, update, roll back and interrupted-install recovery from a pinned commit of `zeroclaw-skills` |
-| 4, plugins | Decision 7: capability report of the pinned binary, the adapter, verification, honest unavailable routes | A signed package verifies and an unsigned or tampered one is refused; runtime acceptance waits for a new pin |
+| 4, plugins | Decision 7: capability report of the pinned binary, the adapter, verification, honest unavailable routes; then section 8 decision 3 (release pin) and decision 4 (trust lists) | A signed package verifies and an unsigned or tampered one is refused, on the release binary |
 | 5, clients | Desktop and TUI screens from Figma sections Y to AE | Kevin's design approval |
 
-## 8. Open questions
+## 8. Decisions on the open questions
 
-1. Should Extensions be a top-level navigation item (as designed) or live under Settings?
-2. Which upstream catalogs are on by default: only Hutch's, or also `zeroclaw-skills` and ClawHub marked "not verified"?
-3. Plugins: rebuild the pinned 0.9.0 with `plugins-wasm-cranelift`, adopt the official `dist` binary, or wait for a later pin?
-4. Who holds the Hutch catalog signing key, and where is it kept?
+Kevin asked on 2026-12-28 for the most sound long-term choice on each. These are those choices and why.
+
+1. **Extensions is a top-level navigation item**, as designed in Figma sections Y to AE. Connecting a service, adding a skill or a plugin changes what the assistant can reach, so its review, consent and status screens need to be one step away and visible, not inside Settings. Settings keeps only defaults (catalog sources, trusted keys). No frontend is built in phases 2 to 4.
+2. **Only Hutch's own catalog is on by default, and only once it is published and signed.** Outside sources (`zeroclaw-skills`, ZeroClaw's plugin registry) are offered, off by default, and marked `unverified`; ClawHub is listed as not supported until a zip reader is approved. A default-on outside source would put content Hutch cannot vouch for in front of every user. `GET /v1/extensions/sources` lists these; a catalog call still takes the source the person picks.
+3. **Adopt ZeroClaw's official v0.9.0 release binary**, pinned per target, instead of rebuilding locally or waiting. It is the same commit, so no WIT or source change; upstream builds it with `plugins-wasm-cranelift`, runs a plugin from every archive that carries the host before it publishes, and attests `SHA256SUMS`. A local rebuild gives a binary nobody else can reproduce or pin, and waiting leaves plugins blocked. `hutch-daemon install --release` downloads the archive for the host target, checks it against the hash compiled into Hutch before opening it, takes out only the engine, and installs it with the usual binary check. The binary's name now carries its hash, because the release and the source build share a commit.
+4. **Kevin holds the signing keys, offline, on his own machine; Hutch holds only public keys.** No private key is in the repository, a pull request, CI, the daemon or any Claude session. There are two keys because the two formats differ:
+   - **Plugins:** an Ed25519 key (PKCS#8) that signs plugin manifests the way ZeroClaw verifies them (`publisher_key`, `signature`, signed `wasm_sha256`). Kevin adds the public key with `POST /v1/plugins/trust`; Hutch writes it into ZeroClaw's `trusted_publisher_keys` under `signature_mode = "strict"`. An upstream package becomes part of the Hutch catalog only after Kevin reviews it and signs its manifest.
+   - **Skills:** an SSH Ed25519 key that signs the commits of the Hutch catalog repository (git `gpg.format=ssh`). Kevin adds the public key with `POST /v1/skills/trust`; a source whose fetched commit verifies against it shows `trust: signed` and `signed_by`.
+   Generating the keys, keeping them (a password manager or a hardware key, with an offline backup) and signing are steps on Kevin's machine, written down in `docs/extensions/signing.md`. A lost or exposed key is replaced by removing its public half from the trust lists and adding a new one.

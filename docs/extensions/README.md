@@ -11,6 +11,8 @@ to AE (Desktop app page).
 | Skill | An Agent Skills folder installed from a pinned git commit | `daemon/src/skills/` | [skills.md](skills.md) | [phase 3 report](phase3-verification.md) |
 | Plugin | A WebAssembly component that ZeroClaw's plugin host runs | `daemon/src/plugins/` | [plugins.md](plugins.md) | [phase 4 report](phase4-verification.md) |
 
+Signing keys and who holds them: [signing.md](signing.md).
+
 Each report separates regression tests (run by `scripts/check.sh`) from
 acceptance tests against real services, and marks what was not run as
 NOT VERIFIED with the reason.

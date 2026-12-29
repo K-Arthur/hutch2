@@ -100,7 +100,9 @@ pub fn stage_fetched(
         history: Vec::new(),
     };
     let flags = audit_flags(&files);
-    let review = super::review::build(app_data, &skill, &record, stage, &flags, &files);
+    let mut review = super::review::build(app_data, &skill, &record, stage, &flags, &files);
+    let signer = super::signers::verify(app_data, fetched);
+    super::signers::mark(&mut review, signer.as_deref());
     crate::supervisor::paths::write_atomic(&work.join("stage.json"), &record.to_json().to_string())
         .map_err(|e| Refused::new(500, "write_failed", e.to_string()))?;
     Ok(review)
