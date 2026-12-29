@@ -10,7 +10,9 @@
 //! hash pin. The runtime check in `src/pin.rs` is the real security gate;
 //! this only chooses which test tier runs.
 
+#[cfg(target_os = "linux")]
 use std::path::PathBuf;
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 fn main() {
