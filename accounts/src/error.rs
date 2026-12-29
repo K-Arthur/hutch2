@@ -41,6 +41,14 @@ impl ApiError {
         Self::new(500, "internal_error", message)
     }
 
+    pub fn too_many() -> Self {
+        Self::new(
+            429,
+            "too_many_attempts",
+            "too many attempts; try again later",
+        )
+    }
+
     pub fn to_json(&self) -> String {
         serde_json::json!({"error": {"code": self.code, "message": self.message}}).to_string()
     }

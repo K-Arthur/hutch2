@@ -1,15 +1,17 @@
-//! Sign-up, sign-in and session refresh operations. Passwords are verified with
-//! Argon2id; unknown emails pay the same verification cost; throttling uses a
-//! normalized email hash so no account-enumeration signal is added here.
+//! Sign-in, session refresh and sign-out operations. Passwords are verified
+//! with Argon2id; unknown emails pay the same verification cost; failures are
+//! generic and throttled per normalized email hash (and client key behind a
+//! trusted proxy).
 
 use crate::auth::cookies::ACCESS_COOKIE;
 use crate::auth::model::SessionRecord;
-use crate::auth::password::{dummy_verify, hash_password, validate_password, verify_password};
-use crate::auth::session::{self, Issued, Rotation};
-use crate::auth::{audit, mail, throttle, tokens};
+use crate::auth::password::{dummy_verify, verify_password};
+use crate::auth::session::{self, Issued};
+use crate::auth::{mfa, throttle};
 use crate::error::ApiError;
+use crate::http::Request;
 use crate::server::AccountService;
-use crate::store::{Account, StoreData, new_account_with_password};
+use crate::store::{Account, StoreData};
 
 pub struct SessionCookies {
     pub access: String,
@@ -29,11 +31,17 @@ impl From<Issued> for SessionCookies {
     }
 }
 
-pub struct Signup {
-    pub account_id: String,
-    pub email: String,
-    pub cookies: Option<SessionCookies>,
-    pub verification_sent: bool,
+pub enum SigninOutcome {
+    Session(Box<SessionCookies>),
+    MfaRequired { challenge: String, expires_at: u64 },
+}
+
+pub enum RefreshOutcome {
+    Refreshed(Box<SessionCookies>),
+    /// Concurrent refresh already rotated the tokens; keep the session.
+    Stale,
+    /// Invalid or replayed refresh token; cookies should be cleared.
+    Invalid,
 }
 
 pub fn normalize_account_email(email: &str) -> Result<String, ApiError> {
@@ -49,6 +57,8 @@ pub fn normalize_account_email(email: &str) -> Result<String, ApiError> {
         || domain.is_empty()
         || domain.contains('@')
         || !domain.contains('.')
+        || domain.starts_with('.')
+        || domain.ends_with('.')
     {
         return Err(ApiError::bad_request("a valid email address is required"));
     }
@@ -81,186 +91,120 @@ pub(super) fn find_by_id_mut<'a>(
         .find(|account| account.id == account_id)
 }
 
-pub fn signup(
-    service: &AccountService,
-    request: &crate::http::Request,
-    email: &str,
-    password: &str,
-    label: &str,
-) -> Result<Signup, ApiError> {
-    let email = normalize_account_email(email)?;
-    validate_password(password)?;
-    if service.auth.require_email_verification && !service.auth.mail_configured() {
-        return Err(ApiError::new(
-            503,
-            "mail_unavailable",
-            "email verification is required but email delivery is not configured",
-        ));
-    }
-    let hash = hash_password(password)?;
-    let now = service.now();
-    let created = create_account(service, &email, hash, now)?;
-    let verification_sent = if service.auth.mail_configured() {
-        match send_verification_mail(service, request, &created.id, &email, now) {
-            Ok(()) => true,
-            Err(error) if service.auth.require_email_verification => return Err(error),
-            Err(_) => false,
-        }
-    } else {
-        false
-    };
-    let cookies = if service.auth.require_email_verification {
-        None
-    } else {
-        Some(issue_session(service, &created.id, label, now)?)
-    };
-    Ok(Signup {
-        account_id: created.id.clone(),
-        email,
-        cookies,
-        verification_sent,
-    })
-}
-
-fn create_account(
-    service: &AccountService,
-    email: &str,
-    password_hash: String,
-    now: u64,
-) -> Result<Account, ApiError> {
-    let mut created = None;
-    service.store.with(|data| {
-        if find_by_email(data, email).is_some() {
-            return Err(ApiError::conflict(
-                "email_taken",
-                "an account with this email already exists; sign in instead",
-            ));
-        }
-        let (account, _legacy_token) = new_account_with_password(email, Some(password_hash), now)?;
-        let account_id = account.id.clone();
-        data.accounts.push(account.clone());
-        audit::record(&mut data.auth, now, "signup", Some(&account_id), "ok", None);
-        created = Some(account);
-        Ok(())
-    })?;
-    created.ok_or_else(|| ApiError::internal("the account could not be created"))
-}
-
-pub(super) fn send_verification_mail(
-    service: &AccountService,
-    request: &crate::http::Request,
-    account_id: &str,
-    email: &str,
-    now: u64,
-) -> Result<(), ApiError> {
-    if !service.auth.mail_configured() {
-        return Err(ApiError::new(
-            503,
-            "mail_unavailable",
-            "email delivery is not configured on this service",
-        ));
-    }
-    let raw = service.store.with(|data| {
-        tokens::issue_token(&mut data.auth, tokens::KIND_VERIFY, account_id, email, now)
-    })?;
-    let link = service
-        .auth
-        .link_url(request, &format!("/verify?token={raw}"));
-    let body = format!(
-        "Confirm your Hutch account email by opening this link:\n\n{link}\n\nThis link expires in 24 hours and works once."
-    );
-    let sent = mail::send_mail(&service.auth, email, "Verify your Hutch email", &body);
-    service.store.with(|data| {
-        audit::record(
-            &mut data.auth,
-            now,
-            "email_verification_sent",
-            Some(account_id),
-            if sent.is_ok() { "ok" } else { "failed" },
-            None,
-        );
-        Ok(())
-    })?;
-    sent
-}
-
 pub fn signin(
     service: &AccountService,
+    request: &Request,
     email: &str,
     password: &str,
     label: &str,
-) -> Result<SessionCookies, ApiError> {
+) -> Result<SigninOutcome, ApiError> {
     let email = throttle::normalize_email(email);
-    let key = throttle::throttle_key(&email);
+    let email_key = throttle::throttle_key(&email);
+    let client_key = throttle::client_key(request, service.auth.trusted_proxy);
     let now = service.now();
-    let locked = service
-        .store
-        .read(|data| throttle::lock_remaining(&data.auth, &key, now))?;
-    if locked > 0 {
-        return Err(ApiError::new(
-            429,
-            "too_many_attempts",
-            "too many sign-in attempts; try again later",
-        ));
-    }
+    ensure_not_locked(service, &email_key, client_key.as_deref(), now)?;
     let candidate = service.store.read(|data| {
-        find_by_email(data, &email).map(|account| {
-            (
-                account.id.clone(),
-                account.email.clone(),
-                account.password_hash.clone(),
-                account.email_verified,
-            )
+        find_by_email(data, &email).map(|account| Candidate {
+            id: account.id.clone(),
+            password_hash: account.password_hash.clone(),
+            email_verified: account.email_verified,
+            mfa_enabled: data
+                .auth
+                .mfa
+                .get(&account.id)
+                .is_some_and(|record| record.confirmed),
         })
     })?;
-    let verified = verify_candidate(&candidate, password);
-    if !verified {
-        record_failed_signin(service, &key, &candidate, now)?;
+    if !verify_candidate(&candidate, password) {
+        record_failed_signin(
+            service,
+            &email_key,
+            client_key.as_deref(),
+            candidate.as_ref(),
+            now,
+        )?;
         return Err(ApiError::unauthorized("the email or password is incorrect"));
     }
-    let (account_id, _, _, email_verified) = candidate.expect("verified candidate");
-    if service.auth.require_email_verification && !email_verified {
+    let candidate = candidate.expect("verified candidate");
+    if service.auth.require_email_verification && !candidate.email_verified {
+        record_audit(
+            service,
+            now,
+            "signin",
+            Some(&candidate.id),
+            "denied",
+            Some("unverified"),
+        )?;
         return Err(ApiError::forbidden(
             "email_verification_required",
             "verify your email address before signing in",
         ));
     }
-    service.store.with(|data| {
-        throttle::clear_failures(&mut data.auth, &key);
-        audit::record(&mut data.auth, now, "signin", Some(&account_id), "ok", None);
-        Ok(())
-    })?;
-    let issued = session::create(&service.store, &account_id, label, now)?;
-    Ok(issued.into())
+    clear_throttle(service, &email_key, client_key.as_deref())?;
+    if candidate.mfa_enabled {
+        return start_mfa_challenge(service, &candidate.id, label, now);
+    }
+    let issued = session::create(&service.store, &candidate.id, label, now)?;
+    record_audit(service, now, "signin", Some(&candidate.id), "ok", None)?;
+    Ok(SigninOutcome::Session(Box::new(issued.into())))
 }
 
-fn verify_candidate(
-    candidate: &Option<(String, String, Option<String>, bool)>,
-    password: &str,
-) -> bool {
+struct Candidate {
+    id: String,
+    password_hash: Option<String>,
+    email_verified: bool,
+    mfa_enabled: bool,
+}
+
+fn verify_candidate(candidate: &Option<Candidate>, password: &str) -> bool {
     match candidate {
-        Some((_, _, Some(hash), _)) => verify_password(hash, password),
-        _ => {
+        Some(candidate) => match &candidate.password_hash {
+            Some(hash) => verify_password(hash, password),
+            None => {
+                dummy_verify(password);
+                false
+            }
+        },
+        None => {
             dummy_verify(password);
             false
         }
     }
 }
 
-fn record_failed_signin(
+fn ensure_not_locked(
     service: &AccountService,
-    key: &str,
-    candidate: &Option<(String, String, Option<String>, bool)>,
+    email_key: &str,
+    client_key: Option<&str>,
     now: u64,
 ) -> Result<(), ApiError> {
-    let account_id = candidate.as_ref().map(|(id, _, _, _)| id.clone());
+    let locked = service.store.read(|data| {
+        throttle::lock_remaining(&data.auth, email_key, now) > 0
+            || client_key.is_some_and(|key| throttle::lock_remaining(&data.auth, key, now) > 0)
+    })?;
+    if locked {
+        return Err(ApiError::too_many());
+    }
+    Ok(())
+}
+
+fn record_failed_signin(
+    service: &AccountService,
+    email_key: &str,
+    client_key: Option<&str>,
+    candidate: Option<&Candidate>,
+    now: u64,
+) -> Result<(), ApiError> {
     service.store.with(|data| {
-        let locked_until = throttle::record_failure(&mut data.auth, key, now);
-        audit::record(
+        let locked_until = throttle::record_failure(&mut data.auth, email_key, now);
+        if let Some(key) = client_key {
+            throttle::record_failure(&mut data.auth, key, now);
+        }
+        crate::auth::audit::record(
             &mut data.auth,
             now,
             "signin",
-            account_id.as_deref(),
+            candidate.map(|candidate| candidate.id.as_str()),
             "denied",
             Some(if locked_until > now {
                 "locked"
@@ -272,23 +216,53 @@ fn record_failed_signin(
     })
 }
 
-pub fn refresh(service: &AccountService, raw_refresh: &str) -> Result<SessionCookies, ApiError> {
-    let now = service.now();
-    match session::rotate(&service.store, raw_refresh, now)? {
-        Rotation::Rotated(issued) => Ok((*issued).into()),
-        Rotation::ReuseRevoked | Rotation::Invalid => Err(ApiError::unauthorized(
-            "the session is invalid or has expired; sign in again",
-        )),
-    }
+fn clear_throttle(
+    service: &AccountService,
+    email_key: &str,
+    client_key: Option<&str>,
+) -> Result<(), ApiError> {
+    service.store.with(|data| {
+        throttle::clear_failures(&mut data.auth, email_key);
+        if let Some(key) = client_key {
+            throttle::clear_failures(&mut data.auth, key);
+        }
+        Ok(())
+    })
 }
 
-pub fn issue_session(
+fn start_mfa_challenge(
     service: &AccountService,
     account_id: &str,
     label: &str,
     now: u64,
-) -> Result<SessionCookies, ApiError> {
-    Ok(session::create(&service.store, account_id, label, now)?.into())
+) -> Result<SigninOutcome, ApiError> {
+    let (challenge, expires_at) = service.store.with(|data| {
+        let (raw, record) = mfa::create_challenge(&mut data.auth, account_id, label, now)?;
+        crate::auth::audit::record(
+            &mut data.auth,
+            now,
+            "signin",
+            Some(account_id),
+            "mfa_pending",
+            None,
+        );
+        Ok((raw, record.expires_at))
+    })?;
+    Ok(SigninOutcome::MfaRequired {
+        challenge,
+        expires_at,
+    })
+}
+
+pub fn refresh(service: &AccountService, raw_refresh: &str) -> Result<RefreshOutcome, ApiError> {
+    let now = service.now();
+    match session::rotate(&service.store, raw_refresh, now)? {
+        session::Rotation::Rotated(issued) => {
+            Ok(RefreshOutcome::Refreshed(Box::new((*issued).into())))
+        }
+        session::Rotation::Stale => Ok(RefreshOutcome::Stale),
+        session::Rotation::ReuseRevoked | session::Rotation::Invalid => Ok(RefreshOutcome::Invalid),
+    }
 }
 
 pub fn signout(
@@ -298,25 +272,45 @@ pub fn signout(
 ) -> Result<(), ApiError> {
     let now = service.now();
     let removed = session::revoke_by_id(&service.store, account_id, session_id)?;
-    service.store.with(|data| {
-        audit::record(
-            &mut data.auth,
-            now,
-            "signout",
-            Some(account_id),
-            if removed { "ok" } else { "not_found" },
-            None,
-        );
-        Ok(())
-    })
+    record_audit(
+        service,
+        now,
+        "signout",
+        Some(account_id),
+        if removed { "ok" } else { "not_found" },
+        None,
+    )
 }
 
 pub fn session_from_access_request(
     service: &AccountService,
-    request: &crate::http::Request,
+    request: &Request,
 ) -> Result<Option<SessionRecord>, ApiError> {
     let Some(token) = crate::auth::cookies::cookie_value(request, ACCESS_COOKIE) else {
         return Ok(None);
     };
     session::find_by_access(&service.store, &token, service.now())
+}
+
+pub fn record_audit(
+    service: &AccountService,
+    now: u64,
+    event: &str,
+    account_id: Option<&str>,
+    outcome: &str,
+    detail: Option<&str>,
+) -> Result<(), ApiError> {
+    service.store.with(|data| {
+        crate::auth::audit::record(&mut data.auth, now, event, account_id, outcome, detail);
+        Ok(())
+    })
+}
+
+/// Generic response used by sign-up and reset requests so callers cannot tell
+/// whether an email is registered.
+pub fn generic_accepted() -> serde_json::Value {
+    serde_json::json!({
+        "status": "accepted",
+        "message": "If that address can be used, check your email for the next step."
+    })
 }

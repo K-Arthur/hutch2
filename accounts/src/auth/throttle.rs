@@ -1,13 +1,13 @@
-//! Progressive sign-in throttling keyed by normalized email hash. Unknown
-//! addresses are tracked the same way as registered ones so lockout timing
-//! does not reveal whether an account exists. State is persisted in the
-//! accounts store and bounded in size.
+//! Progressive throttling keyed by normalized email hash (and, behind a
+//! trusted proxy, client address hash). Unknown addresses are tracked the same
+//! way as registered ones so lockout timing does not reveal whether an account
+//! exists. State is persisted in the shared accounts store and bounded.
 
 use crate::auth::model::{AuthStore, LoginAttempt};
+use crate::http::Request;
 
 const PRUNE_AFTER_SECONDS: u64 = 24 * 60 * 60;
 const MAX_TRACKED: usize = 10_000;
-const MAX_RETENTION: u64 = 60 * 60;
 
 pub fn normalize_email(email: &str) -> String {
     email.trim().to_lowercase()
@@ -15,6 +15,35 @@ pub fn normalize_email(email: &str) -> String {
 
 pub fn throttle_key(email: &str) -> String {
     crate::store::sha256_hex(normalize_email(email).as_bytes())
+}
+
+/// Namespace a one-time-token or MFA key so independent flows do not clear
+/// each other's failure counters.
+pub fn scoped_key(scope: &str, value: &str) -> String {
+    format!("{scope}:{}", crate::store::sha256_hex(value.as_bytes()))
+}
+
+/// Client address key for distributed login throttling. Forwarded headers are
+/// only consulted when the operator explicitly marks the service as running
+/// behind a trusted proxy; otherwise every loopback caller shares no IP key.
+pub fn client_key(request: &Request, trusted_proxy: bool) -> Option<String> {
+    if !trusted_proxy {
+        return None;
+    }
+    let value = request.header("x-forwarded-for")?;
+    let candidate = value
+        .split(',')
+        .map(str::trim)
+        .rfind(|part| !part.is_empty())?;
+    if candidate.is_empty()
+        || candidate.len() > 64
+        || candidate
+            .chars()
+            .any(|ch| ch.is_control() || ch.is_whitespace())
+    {
+        return None;
+    }
+    Some(scoped_key("ip", candidate))
 }
 
 pub fn lock_remaining(auth: &AuthStore, key: &str, now: u64) -> u64 {
@@ -62,10 +91,8 @@ pub fn lock_seconds(failures: u32) -> u64 {
 /// Drop stale entries and cap the map so unauthenticated probing cannot grow
 /// the accounts file without bound.
 fn prune(auth: &mut AuthStore, now: u64) {
-    auth.login_attempts.retain(|_, attempt| {
-        now.saturating_sub(attempt.last_failure_at) <= PRUNE_AFTER_SECONDS
-            && attempt.locked_until.saturating_sub(now) <= MAX_RETENTION
-    });
+    auth.login_attempts
+        .retain(|_, attempt| now.saturating_sub(attempt.last_failure_at) <= PRUNE_AFTER_SECONDS);
     if auth.login_attempts.len() < MAX_TRACKED {
         return;
     }
