@@ -1,5 +1,3 @@
-use serde_json::Value;
-
 use crate::model::{
     BotView, CapsView, ConnectResult, DaemonStatus, Problem, ProviderKeys, RunDetail, RunSummary,
     SetupView, SpendSummary, WorkspaceResult,
@@ -8,7 +6,7 @@ use crate::work::approval::ApprovalView;
 use crate::work::feed::FeedInstructionsView;
 use crate::work::private::PrivateModelView;
 use crate::work::rules::StandingRule;
-
+use serde_json::Value;
 #[derive(Debug, Clone)]
 pub enum InputEvent {
     Key(crossterm::event::KeyEvent),
@@ -16,7 +14,6 @@ pub enum InputEvent {
     Paste(String),
     Resize(u16, u16),
 }
-
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum WorkerCommand {
@@ -87,6 +84,11 @@ pub enum WorkerCommand {
     StopBrowser {
         bot_id: String,
     },
+    TakeoverBrowser(String),
+    HandbackBrowser(String),
+    PauseBrowser(String),
+    ResumeBrowser(String),
+    FetchComputerScreen(String),
     StartDaemon,
     StopDaemon,
     RestartDaemon,
@@ -281,7 +283,6 @@ pub enum WorkerCommand {
     Abc(crate::abc::AbcCommand),
     Stop,
 }
-
 #[allow(clippy::large_enum_variant)]
 pub enum AppEvent {
     Input(InputEvent),
@@ -337,6 +338,7 @@ pub enum AppEvent {
         verb: String,
         result: Result<Value, Problem>,
     },
+    ComputerScreen(Result<Value, Problem>),
     FeedInstructions(Result<FeedInstructionsView, Problem>),
     FeedInstructionsSaved(Result<FeedInstructionsView, Problem>),
     FeedInstructionsRestored(Result<FeedInstructionsView, Problem>),

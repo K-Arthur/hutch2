@@ -165,7 +165,12 @@ pub(super) fn on_page(page: &Page) -> Result<super::page::WebUrl, String> {
 pub(super) fn element<'a>(page: &'a Page, reference: &str) -> Result<&'a Element, String> {
     let key = reference.trim().trim_start_matches('@');
     page.refs.get(key).ok_or_else(|| {
-        format!("{reference} is not on the last snapshot; take computer_snapshot first")
+        if page.taken_over {
+            "the person had control of this browser, so the page may have changed; take computer_snapshot again"
+                .to_string()
+        } else {
+            format!("{reference} is not on the last snapshot; take computer_snapshot first")
+        }
     })
 }
 

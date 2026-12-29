@@ -2,6 +2,7 @@
 mod support;
 
 mod computer;
+mod computer_sessions;
 mod computer_sites;
 mod harness;
 mod helpers;

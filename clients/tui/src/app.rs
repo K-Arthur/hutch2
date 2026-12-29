@@ -48,12 +48,12 @@ pub enum Screen {
     PrivateChat,
     BotSettings,
     Computer,
+    ComputerLive,
     Conversations,
     Conversation,
     BotPackages,
     AgentInstructions,
 }
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Focus {
     Composer,

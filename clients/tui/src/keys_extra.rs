@@ -118,8 +118,18 @@ pub const COMPUTER: &[KeyEntry] = &[
     entry("a", "show the next agent's access"),
     entry("space", "turn this agent's browser on or off"),
     entry("s", "stop the first browser open now"),
+    entry("enter", "open the live session"),
     entry("1-6 / tab", "switch settings tabs"),
     entry("esc", "back"),
+];
+
+pub const COMPUTER_LIVE: &[KeyEntry] = &[
+    entry("s", "stop the first browser open now"),
+    entry("t", "take over the first browser open now"),
+    entry("h", "hand back the browser you control"),
+    entry("space / p", "pause or resume the first browser"),
+    entry("r", "read sessions and the run timeline again"),
+    entry("esc", "back to Settings · Computer use"),
 ];
 
 pub const CONVERSATIONS: &[KeyEntry] = &[

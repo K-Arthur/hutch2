@@ -330,4 +330,8 @@ export const api = {
   conversationsImportDesktop: () => invoke("conversations_import_desktop"),
   onConversationEvent: (handler) =>
     window.__TAURI__.event.listen("conversation-event", (event) => handler(event.payload)),
+  computerWatch: (agentId) => invoke("computer_watch", { agentId }),
+  computerUnwatch: () => invoke("computer_unwatch"),
+  onComputerEvent: (handler) =>
+    window.__TAURI__.event.listen("computer-event", (event) => handler(event.payload)),
 };

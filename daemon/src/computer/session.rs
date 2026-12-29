@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::backend::{self, Backend};
+use super::control::Control;
 use super::mcp_client::{self, McpClient};
 use super::page::{Page, read_snapshot};
 use super::proxy::BrowserProxy;
@@ -29,6 +30,9 @@ pub struct Session {
     pub lease: Option<String>,
     pub last_used: Instant,
     pub page: Page,
+    /// Who has control. Shared with the routes and live view so they never
+    /// wait on a browser step to read or change it.
+    pub control: Arc<Control>,
     /// A step stalled; this browser is stopped and started fresh.
     pub broken: bool,
     bot_id: String,
@@ -93,14 +97,20 @@ fn browser_command(
         // The browser helper must not call the outside world on its own.
         .env("AGENT_BROWSER_NO_VERSION_CHECK", "1")
         .env("AGENT_BROWSER_MAX_OUTPUT", "200000")
-        .env(
-            "AGENT_BROWSER_IDLE_TIMEOUT_MS",
-            IDLE.as_millis().to_string(),
-        )
+        // Hutch's own reaper closes idle agent-controlled browsers; the
+        // helper must not close a browser the person is using.
+        .env("AGENT_BROWSER_IDLE_TIMEOUT_MS", "0")
+        // Small loopback frames for the live panel; only while a panel is open.
+        .env("AGENT_BROWSER_STREAM_QUALITY", "50")
+        .env("AGENT_BROWSER_STREAM_MAX_WIDTH", "640")
+        .env("AGENT_BROWSER_STREAM_MAX_HEIGHT", "400")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::from(log));
-    let mut args = vec!["--webrtc-ip-handling-policy=disable_non_proxied_udp"];
+    let mut args = vec![
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--remote-debugging-address=127.0.0.1",
+    ];
     if running_as_root() {
         // Chrome refuses its sandbox under root; a normal desktop user keeps it.
         args.push("--no-sandbox");
@@ -115,13 +125,14 @@ impl Session {
         backend: &Backend,
         bot_id: &str,
         closing: Arc<Mutex<HashSet<String>>>,
+        control: Arc<Control>,
     ) -> Result<Self, String> {
         crate::bots::config::validate_bot_id(bot_id)
             .map_err(|error| format!("invalid assistant id: {error}"))?;
         let root = backend::computer_dir(app_data);
         let profile = backend::private_dir(&root.join("profiles").join(bot_id))?;
         let home = backend::private_dir(&root.join("homes").join(bot_id))?;
-        let sockets = backend::private_dir(&root.join("run"))?;
+        let sockets = backend::socket_dir(app_data, bot_id)?;
         let logs = backend::private_dir(&root.join("logs"))?;
         // A browser left by a Hutch that stopped without closing it.
         reap::stop_leftover(&sockets, bot_id, &backend.agent_browser);
@@ -138,6 +149,7 @@ impl Session {
             lease: None,
             last_used: Instant::now(),
             page: Page::default(),
+            control,
             broken: false,
             bot_id: bot_id.to_string(),
             sockets,
@@ -183,6 +195,7 @@ impl Session {
             self.page.refs.clear();
         }
         self.page.url = Some(url.clone());
+        self.control.set_url(Some(url.clone()));
         Ok(url)
     }
 

@@ -1083,9 +1083,36 @@ lists, and a site on neither list stays refused.
   carries `allowed_domains`; the agent bridge offers no route to edit it, so
   only the person can change the list.
 
+## v1.22 amendment (December 29, 2026)
+
+C1 moves to `1.22.0` additively with browser take-over and the live panel.
+Every route is behind the daemon's bearer token; the agent bridge offers
+none of them.
+
+- `GET /v1/computer/sessions` items gain `state`: `agent_controlled`,
+  `paused` or `take_over`.
+- `POST /v1/computer/sessions/{agent_id}/takeover` moves the browser to the
+  person; the agent's waiting calls pause in the daemon without a browser
+  step (not stalled). `.../handback` refreshes the address, clears refs and
+  marks the next snapshot untrusted. `.../pause` and `.../resume` pause or
+  resume the agent. Repeating the current state returns the same view;
+  invalid controller moves answer 409; a missing browser answers 404
+  `no_browser`.
+- `POST .../input` forwards one validated `input_mouse`, `input_keyboard` or
+  `input_insert_text` event only while `state` is `take_over` (409
+  `not_taken_over` otherwise, 400 `invalid_input` for stream control messages
+  or out-of-range values).
+- `GET .../live` is an SSE stream while a panel is open: initial `state`,
+  then state changes, loopback `frame`, `status`, `url` and `tabs` messages.
+  Frames are never stored and the browser helper's screencast stops when the
+  last viewer leaves unless the person has control.
+- Controller changes are appended to the leased run as unmapped records
+  (`source: hutch:computer`, `reason: computer.session.state`); the panel
+  opens from the run's event stream without polling.
+
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.21.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.22.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

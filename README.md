@@ -81,6 +81,12 @@ What is built and merged today:
   [docs/approvals.md](docs/approvals.md) for configuration, Telegram setup,
   security rules, readiness and tests.
 
+- **Browser take-over and live panel:** an assistant's browser can be paused,
+  taken over in a live panel beside the chat (frames and input stay on
+  loopback; nothing is stored), and handed back; the run waits without
+  counting as stalled and the agent's next snapshot sees the changed page.
+  See [docs/computer-use/browser-takeover.md](docs/computer-use/browser-takeover.md).
+
 The build order and every slice card live in [BUILD-PLAN.md](BUILD-PLAN.md).
 The product direction lives in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md).
 Both are working documents, kept in the open on purpose.

@@ -1,0 +1,215 @@
+/* Browser live panel and take-over banner beside a chat (Figma AH01, AH04). */
+
+.computer-slot {
+  flex: none;
+  width: 376px;
+  min-height: 0;
+  padding: var(--space-16) var(--space-12) var(--space-16) var(--space-16);
+  border-left: var(--border-width) solid var(--color-line);
+  background: var(--color-surface-sidebar);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.computer-slot[hidden],
+.computer-banner-slot:empty {
+  display: none;
+}
+
+.computer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: var(--space-12);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-10);
+  background: var(--color-surface-panel);
+}
+
+.computer-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.computer-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  font: var(--font-title-item);
+  color: var(--color-text-primary);
+}
+
+.computer-preview {
+  display: flex;
+  flex-direction: column;
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-sunken);
+  overflow: hidden;
+}
+
+.computer-preview.is-controllable {
+  border-color: var(--color-focus);
+}
+
+.computer-preview:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.computer-browser-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 26px;
+  padding: var(--space-6) var(--space-10);
+  background: var(--color-surface-raised);
+  border-bottom: var(--border-width) solid var(--color-line);
+}
+
+.computer-window-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-text-tertiary);
+}
+
+.computer-address {
+  margin-left: var(--space-6);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--font-mono-meta);
+  color: var(--color-text-secondary);
+}
+
+.computer-viewport {
+  display: grid;
+  place-items: center;
+  min-height: 168px;
+  background: var(--color-surface-sunken);
+}
+
+.computer-frame {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  touch-action: none;
+}
+
+.computer-frame[hidden],
+.computer-frame-empty[hidden],
+.computer-input-hint[hidden],
+.computer-note[hidden],
+[data-computer-error][hidden] {
+  display: none;
+}
+
+.computer-frame-empty {
+  margin: 0;
+  padding: var(--space-24) var(--space-16);
+  text-align: center;
+  font: var(--font-meta);
+  color: var(--color-text-tertiary);
+}
+
+.computer-action {
+  margin: 0;
+  font: var(--font-body-small);
+  color: var(--color-text-primary);
+}
+
+.computer-meta {
+  margin: 0;
+  font: var(--font-mono-meta);
+  color: var(--color-text-tertiary);
+}
+
+.computer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.computer-input-hint,
+.computer-note {
+  margin: 0;
+  font: var(--font-meta);
+  color: var(--color-text-tertiary);
+}
+
+.computer-note {
+  padding: 0 var(--space-2);
+}
+
+.computer-banner-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.computer-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border: var(--border-width) solid var(--color-warning-line);
+  border-radius: var(--radius-10);
+  background: var(--color-warning-wash);
+}
+
+.computer-banner-icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--color-warning);
+}
+
+.computer-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.computer-banner-copy strong {
+  font: var(--font-title-item);
+  color: var(--color-text-primary);
+}
+
+.computer-banner-copy p {
+  margin: 0;
+  font: var(--font-body-small);
+  color: var(--color-text-secondary);
+}
+
+.computer-banner [data-computer-control] {
+  flex: none;
+}
+
+.computer-topbar-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-left: auto;
+  padding: 0 var(--space-12);
+  font: var(--font-label-small);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .computer-slot {
+    width: 320px;
+    padding: var(--space-12);
+  }
+  .computer-banner {
+    flex-wrap: wrap;
+  }
+}

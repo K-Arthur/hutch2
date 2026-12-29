@@ -28,10 +28,23 @@ fn fixture(name: &str) -> Fixture {
     );
     std::fs::write(app_data.join("policy/policy.json"), policy).expect("policy file");
     support::write_agent_with_tools(&app_data, "bot-1", &workspace, &["hutch.computer_click"]);
+    allow_local_site(&app_data);
     Fixture {
         _dir: dir,
         app_data,
     }
+}
+
+/// An assistant needs its own allowed site before a browser action reaches
+/// the policy's park path.
+fn allow_local_site(app_data: &Path) {
+    let site = Json::object(vec![
+        ("value", Json::string("127.0.0.1")),
+        ("include_subdomains", Json::from(false)),
+        ("added_at", Json::string("2026-12-20T00:00:00Z")),
+    ]);
+    let patch = Json::object(vec![("allowed_domains", Json::Array(vec![site]))]);
+    hutch_daemon::bots::patch_from_json(app_data, "bot-1", &patch).expect("agent site");
 }
 
 fn store_of(app_data: &Path) -> Arc<Store> {
@@ -216,6 +229,7 @@ fn computer_upload_and_download_never_offer_a_standing_rule_or_allow_run() {
             &workspace,
             &["hutch.computer_upload", "hutch.computer_download"],
         );
+        allow_local_site(&fixture.app_data);
         let store = store_of(&fixture.app_data);
         start_computer_run(&store);
         let gate = PolicyGate::open(&fixture.app_data, Arc::clone(&store)).expect("gate");

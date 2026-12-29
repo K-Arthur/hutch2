@@ -14,4 +14,9 @@ pub struct ComputerView {
     /// When a check that was still running was read, so it is read again
     /// three seconds later; `None` once no check is running.
     pub checking_since_ms: Option<u64>,
+    /// Screen 65: the first open browser's run timeline from
+    /// `GET /v1/runs/{id}/screen`, and when the live screen was last read.
+    pub live_screen: Option<Value>,
+    pub live_error: Option<String>,
+    pub live_since_ms: Option<u64>,
 }

@@ -120,6 +120,7 @@ impl App {
                 self.apply_computer_changed(&verb, result)
             }
             AppEvent::ApprovalPicture(id, result) => self.picture(id, result),
+            AppEvent::ComputerScreen(result) => self.apply_computer_screen(result),
             _ => {}
         }
     }

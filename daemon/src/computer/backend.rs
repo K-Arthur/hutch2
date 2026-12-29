@@ -235,6 +235,43 @@ pub fn forget_chrome(path: &Path) {
     locked(chrome_cache()).remove(path);
 }
 
+/// agent-browser refuses a session socket path longer than this many bytes.
+const MAX_SOCKET_PATH: usize = 103;
+
+fn socket_path_len(dir: &Path, bot_id: &str) -> usize {
+    dir.join(format!("{bot_id}.sock")).as_os_str().len()
+}
+
+/// Where one browser session's Unix socket files live. The app-data folder is
+/// preferred; when its path plus the assistant id would exceed agent-browser's
+/// socket limit, a short private folder in the runtime directory (or temp) is
+/// used so a deep data folder does not stop browser use.
+pub(super) fn socket_dir(app_data: &Path, bot_id: &str) -> Result<PathBuf, String> {
+    let preferred = computer_dir(app_data).join("run");
+    if socket_path_len(&preferred, bot_id) <= MAX_SOCKET_PATH {
+        return private_dir(&preferred);
+    }
+    let hash = crate::sha256::sha256_hex(format!("{}:{bot_id}", app_data.display()).as_bytes());
+    let name = format!("hutch-b-{}", &hash[..12]);
+    let mut roots = Vec::new();
+    if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|path| !path.as_os_str().is_empty())
+    {
+        roots.push(runtime);
+    }
+    roots.push(std::env::temp_dir());
+    for root in roots {
+        let candidate = root.join(&name);
+        if socket_path_len(&candidate, bot_id) <= MAX_SOCKET_PATH {
+            return private_dir(&candidate);
+        }
+    }
+    Err(format!(
+        "no socket folder is short enough for assistant {bot_id}; set XDG_RUNTIME_DIR or shorten the data folder"
+    ))
+}
+
 /// A private folder: created if missing, mode 0700. A symbolic link where a
 /// plain directory belongs is refused, so a planted link cannot redirect a
 /// profile, log or download outside Hutch's data folder.
@@ -276,6 +313,22 @@ mod tests {
         assert!(
             missing.contains("not installed") || missing.contains("no pinned"),
             "{missing}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_deep_data_folder_still_gets_a_short_socket_path() {
+        let long = std::env::temp_dir().join(format!(
+            "hutch-deep-{}-{}",
+            std::process::id(),
+            "a".repeat(120)
+        ));
+        let dir = socket_dir(&long, "shopper").expect("short socket dir");
+        assert!(
+            socket_path_len(&dir, "shopper") <= MAX_SOCKET_PATH,
+            "{}",
+            dir.display()
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

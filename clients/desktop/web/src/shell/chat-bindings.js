@@ -6,6 +6,7 @@ import { setupAttachments } from "./attachment-view.js";
 import { bindComposerInteractions } from "./chat-composer-bind.js";
 import { createCardHook } from "./chat-card-hook.js";
 import { createMailCardHook } from "./mail-card-hook.js";
+import { bindComputerPanel } from "./computer-panel-bind.js";
 
 const ENGINE_DOWN = new Set([
   "connecting",
@@ -80,6 +81,11 @@ export function bindChat(main, ctx) {
 
   const cards = createCardHook(main, ctx, { chat, runView });
   const mailCards = createMailCardHook(main, ctx, { chat, runView });
+  const computerPanel = bindComputerPanel(main, ctx, {
+    agentId: ctx.data?.computer?.agentId || chat.summary.assistant_id || targetBot?.id,
+    agentName: ctx.data?.computer?.agentName || chat.assistant?.name || targetBot?.name || "Agent",
+    session: ctx.data?.computer?.session || null,
+  });
   runView.bind({
     api: ctx.api,
     chat,
@@ -113,6 +119,7 @@ export function bindChat(main, ctx) {
       if (active) sawActive = true;
       cards.notify();
       mailCards.notify();
+      computerPanel.sync(runView.records);
       if (!active && composerCtl?.getQueued()) {
         const next = composerCtl.getQueued();
         composerCtl.clearQueued();
@@ -231,6 +238,7 @@ export function bindChat(main, ctx) {
     if (stop) return runView.cancel();
     const retry = path.find((item) => item?.dataset?.action === "retry-run");
     if (retry) return sendPrompt(retry.dataset.prompt || "");
+    if (path.some((item) => item?.dataset?.computerControl)) return;
     const prop = path.find((item) => item?.dataset?.proposalDecide);
     if (prop) return handleDecision(prop.dataset.approvalId, prop.dataset.proposalDecide);
     const diffAct = path.find((item) => item?.dataset?.diffAction);
@@ -249,4 +257,5 @@ export function bindChat(main, ctx) {
       navigator.clipboard?.writeText(body).catch(() => {});
     }
   });
+  return () => computerPanel.dispose();
 }
