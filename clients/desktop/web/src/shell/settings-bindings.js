@@ -3,6 +3,7 @@ import { applyAppearance } from "./appearance.js";
 import { openChannelModal, openRuleEditModal } from "./settings-modals.js";
 import { bindSubscriptionEvents } from "./settings-subscriptions-bind.js";
 import { bindVoiceSettings } from "./settings-voice-bind.js";
+import { bindMailSettings } from "./settings-email-bind.js";
 import { bindPhoneEvents, bindRelayEvents } from "./settings-phone-relay-bind.js";
 
 function settingsUi(ctx) {
@@ -343,6 +344,7 @@ export function bindSettings(main, ctx) {
       .then((module) => module.bindVault(main, ctx))
       .catch((error) => ctx.showError?.(error));
   }
+  bindMailSettings(main, ctx);
   bindPhoneEvents(main, ctx);
   bindRelayEvents(main, ctx);
 }

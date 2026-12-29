@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::agent_bridge::{self, BridgeTool, Context, Origin, Runner};
 use crate::json::Json;
+use crate::mail::MailService;
 use crate::media::MediaService;
 use crate::policy::PolicyGate;
 use crate::studio::StudioService;
@@ -20,6 +21,7 @@ pub(super) const PATH: &str = "/v1/agent-bridge/rpc";
 struct Services {
     media: Arc<MediaService>,
     studio: Arc<StudioService>,
+    mail: Arc<MailService>,
     app_data: std::path::PathBuf,
     store: Arc<crate::store::Store>,
     sessions: Arc<std::sync::Mutex<std::collections::HashMap<String, crate::skills::SkillSession>>>,
@@ -44,6 +46,7 @@ impl Runner for Services {
             Origin::Media => self.media.call_tool(&tool.name, arguments),
             Origin::Studio => self.studio.call_tool(&tool.name, arguments),
             Origin::Skills => self.run_skill(run_id, &tool.name, arguments),
+            Origin::Mail => crate::mail::tools::call(&self.mail, run_id, &tool.name, arguments),
             Origin::Computer => {
                 let bot_id = self.run_bot(run_id)?;
                 let workspace = self.workspace();
@@ -213,6 +216,7 @@ pub(super) fn serve(
     let services = Services {
         media: Arc::clone(&state.media),
         studio: Arc::clone(&state.studio),
+        mail: Arc::clone(&state.mail),
         app_data: state.app_data.clone(),
         store: Arc::clone(&state.store),
         sessions: Arc::clone(&state.skills_sessions),

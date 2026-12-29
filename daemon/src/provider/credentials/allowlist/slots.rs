@@ -63,6 +63,9 @@ pub(super) fn validate_reference(
             .to_string()
     })?;
     let parts: Vec<&str> = rest.split('/').collect();
+    if parts.len() == 4 && family == SlotFamily::MailCredential {
+        return mail_keychain_slot(&parts, family);
+    }
     if parts.len() < 2 || parts.len() > 3 || parts.iter().any(|part| part.is_empty()) {
         return Err(
             "the keychain reference needs a service, a provider and at most one slot".to_string(),
@@ -84,6 +87,22 @@ pub(super) fn validate_reference(
     })
 }
 
+fn mail_keychain_slot(parts: &[&str], family: SlotFamily) -> Result<SecretSlot, String> {
+    if !is_hutch_service(parts[0]) {
+        return Err(format!(
+            "keychain service {} is not Hutch's configured service",
+            parts[0]
+        ));
+    }
+    let bot = format!("{}/{}", parts[2], parts[3]);
+    validate_family_slot(family, parts[1], Some(&bot))?;
+    Ok(SecretSlot::Keychain {
+        service: parts[0].to_string(),
+        provider: parts[1].to_string(),
+        bot: Some(bot),
+    })
+}
+
 fn family_allows_env(family: SlotFamily) -> bool {
     matches!(
         family,
@@ -101,7 +120,9 @@ fn validate_family_slot(
     slot: Option<&str>,
 ) -> Result<(), String> {
     validate_segment("provider", provider)?;
-    if let Some(slot) = slot {
+    if let Some(slot) = slot
+        && family != SlotFamily::MailCredential
+    {
         validate_segment("slot", slot)?;
     }
     match family {
@@ -118,6 +139,7 @@ fn validate_family_slot(
                 .to_string(),
         ),
         SlotFamily::PublisherKey => Ok(()),
+        SlotFamily::MailCredential => validate_mail_slot(provider, slot),
     }
 }
 
@@ -176,6 +198,26 @@ fn validate_mcp_slot(provider: &str, slot: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_mail_slot(provider: &str, slot: Option<&str>) -> Result<(), String> {
+    if provider != "mail" {
+        return Err(
+            "only mail credential slots (keychain:hutch/mail/<account>/<kind>) are allowed"
+                .to_string(),
+        );
+    }
+    let Some(slot) = slot else {
+        return Err("a mail credential reference needs an account and kind".to_string());
+    };
+    let Some((account, kind)) = slot.split_once('/') else {
+        return Err("a mail credential reference needs <account>/<kind>".to_string());
+    };
+    validate_segment("mail account", account)?;
+    if !matches!(kind, "oauth" | "password" | "smtp" | "app") {
+        return Err("mail credential kind must be oauth, password, smtp or app".to_string());
+    }
+    Ok(())
+}
+
 fn validate_platform_slot(provider: &str, slot: Option<&str>) -> Result<(), String> {
     if !matches!(
         provider,
@@ -196,7 +238,7 @@ fn is_hutch_service(service: &str) -> bool {
 fn is_reserved_provider(provider: &str) -> bool {
     matches!(
         provider,
-        "chatgpt" | "telegram" | "email" | "fcm" | "videogen" | "publisher"
+        "chatgpt" | "telegram" | "email" | "fcm" | "videogen" | "publisher" | "mail"
     )
 }
 

@@ -111,6 +111,10 @@ pub(super) fn send_thread(
     if action.class != ActionClass::Send {
         return None;
     }
+    // Mail sends always park for a person; never inherit a thread/channel rule.
+    if matches!(action.tool.as_str(), "mail.send" | "hutch.mail_send") {
+        return None;
+    }
     if let Some(channel) = channel {
         return Some(Thread {
             id: channel.thread_id.clone(),

@@ -154,7 +154,7 @@ impl PolicyGate {
         }
     }
 
-    fn evaluate_action_with(
+    pub(super) fn evaluate_action_with(
         &self,
         run_id: &str,
         action: Action,

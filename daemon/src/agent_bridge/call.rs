@@ -36,10 +36,9 @@ pub(super) struct CallContext<'a> {
 }
 
 pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
-    let prompt = match ctx.store.run(&ctx.grant.run_id) {
-        Ok(Some(detail)) if !detail.run.terminal => detail.run.prompt,
-        Ok(_) => return refused("this run has ended, so its tools are closed"),
-        Err(error) => return refused(&format!("the run could not be read: {error}")),
+    let prompt = match open_prompt(ctx) {
+        Ok(prompt) => prompt,
+        Err(reason) => return refused(&reason),
     };
     let judged = match ctx
         .runner
@@ -51,19 +50,26 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
     };
     let host = ToolHost::new(Arc::clone(ctx.store), Arc::clone(ctx.gate));
     let name = action_tool(&ctx.tool.name);
+    let arguments = match expanded_arguments(ctx) {
+        Ok(value) => value,
+        Err(reason) => return refused(&reason),
+    };
     let (action, summary) = match &judged {
         Some(judged) => (
             judged_action(judged, &name, &prompt),
             judged.summary.clone(),
         ),
-        None => (build_action(ctx, &name, &prompt), summary(ctx)),
+        None => (
+            build_action(ctx, &name, &prompt, &arguments),
+            summary(ctx, &arguments),
+        ),
     };
     let call = ProposedCall {
         run_id: ctx.grant.run_id.clone(),
         tool_call_id: host.mint_call_id("bridge"),
         tool_name: name.clone(),
         source_ref: SOURCE_REF.to_string(),
-        raw_input: raw_input(ctx, &name, action.class, &summary),
+        raw_input: raw_input(ctx, &name, action.class, &summary, &arguments),
         action,
         summary,
         receipt_target: format!("hutch:{}", ctx.tool.name),
@@ -78,7 +84,7 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
             }
             None => Ok(()),
         },
-        || run_tool(ctx, receipt_target),
+        || run_tool(ctx, receipt_target, &arguments),
     );
     match result {
         Ok(done) => Outcome {
@@ -90,8 +96,30 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
     }
 }
 
-fn run_tool(ctx: &CallContext<'_>, receipt_target: String) -> Result<ToolExecution, String> {
-    match ctx.runner.run(&ctx.grant.run_id, ctx.tool, &ctx.arguments) {
+fn open_prompt(ctx: &CallContext<'_>) -> Result<String, String> {
+    match ctx.store.run(&ctx.grant.run_id) {
+        Ok(Some(detail)) if !detail.run.terminal => Ok(detail.run.prompt),
+        Ok(_) => Err("this run has ended, so its tools are closed".to_string()),
+        Err(error) => Err(format!("the run could not be read: {error}")),
+    }
+}
+
+fn expanded_arguments(ctx: &CallContext<'_>) -> Result<Json, String> {
+    match ctx.tool.origin {
+        Origin::Mail => {
+            crate::mail::tools::expand_arguments(ctx.app_data, &ctx.tool.name, &ctx.arguments)
+                .map_err(|error| format!("{}: {}", error.code, error.message))
+        }
+        _ => Ok(ctx.arguments.clone()),
+    }
+}
+
+fn run_tool(
+    ctx: &CallContext<'_>,
+    receipt_target: String,
+    arguments: &Json,
+) -> Result<ToolExecution, String> {
+    match ctx.runner.run(&ctx.grant.run_id, ctx.tool, arguments) {
         Ok(value) => {
             let content = crate::provider::multimodal::result_artifact_blocks(ctx.app_data, &value);
             Ok(ToolExecution {
@@ -114,12 +142,15 @@ fn run_tool(ctx: &CallContext<'_>, receipt_target: String) -> Result<ToolExecuti
     }
 }
 
-fn build_action(ctx: &CallContext<'_>, name: &str, prompt: &str) -> Action {
+fn build_action(ctx: &CallContext<'_>, name: &str, prompt: &str, arguments: &Json) -> Action {
     let workspace = ctx.gate.files().workspace.to_string_lossy().to_string();
-    let value = if ctx.tool.origin == Origin::Skills {
+    if ctx.tool.origin == Origin::Mail && ctx.tool.name == "mail_send" {
+        return mail_send_action(ctx, name, prompt, arguments);
+    }
+    let value = if matches!(ctx.tool.origin, Origin::Skills | Origin::Mail) {
         workspace.clone()
     } else {
-        path_argument(&ctx.arguments).unwrap_or(workspace)
+        path_argument(arguments).unwrap_or(workspace)
     };
     Action {
         class: ctx.tool.class,
@@ -130,11 +161,55 @@ fn build_action(ctx: &CallContext<'_>, name: &str, prompt: &str) -> Action {
             display: Some(format!("Hutch tool {}", ctx.tool.name)),
         },
         intent: prompt.to_string(),
-        content_summary: Some(summary(ctx)),
+        content_summary: Some(summary(ctx, arguments)),
         recipients: Vec::new(),
         attachments: Vec::new(),
         amount: None,
         reversible: matches!(ctx.tool.class, ActionClass::Read | ActionClass::Write),
+    }
+}
+
+fn mail_send_action(ctx: &CallContext<'_>, name: &str, prompt: &str, arguments: &Json) -> Action {
+    let mut recipients = crate::mail::util::arr_strings(arguments, "to");
+    recipients.extend(crate::mail::util::arr_strings(arguments, "cc"));
+    recipients.extend(crate::mail::util::arr_strings(arguments, "bcc"));
+    let attachments = arguments
+        .get("attachments")
+        .and_then(Json::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| hutch_policy::Attachment {
+                    name: crate::mail::util::str_field(item, "name").to_string(),
+                    size_bytes: item.get("size_bytes").and_then(Json::as_u64).unwrap_or(0),
+                    content_type: None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let review = arguments
+        .get("review")
+        .and_then(Json::as_str)
+        .map(str::to_string)
+        .unwrap_or_else(|| summary(ctx, arguments));
+    Action {
+        class: ActionClass::Send,
+        tool: name.to_string(),
+        target: Target {
+            kind: TargetKind::Recipient,
+            value: if recipients.is_empty() {
+                "no recipients".to_string()
+            } else {
+                recipients.join(", ")
+            },
+            display: Some("Email draft".to_string()),
+        },
+        intent: prompt.to_string(),
+        content_summary: Some(review),
+        recipients,
+        attachments,
+        amount: None,
+        reversible: false,
     }
 }
 
@@ -153,11 +228,17 @@ fn path_argument(arguments: &Json) -> Option<String> {
         })
 }
 
-fn raw_input(ctx: &CallContext<'_>, name: &str, class: ActionClass, summary: &str) -> Json {
+fn raw_input(
+    ctx: &CallContext<'_>,
+    name: &str,
+    class: ActionClass,
+    summary: &str,
+    arguments: &Json,
+) -> Json {
     Json::object(vec![
         ("tool", Json::string(name)),
         ("class", Json::string(class.as_str())),
-        ("arguments", ctx.arguments.clone()),
+        ("arguments", arguments.clone()),
         (
             "card",
             Json::object(vec![
@@ -208,9 +289,16 @@ fn refused_before_gate(ctx: &CallContext<'_>, reason: &str) -> Outcome {
     refused(reason)
 }
 
-fn summary(ctx: &CallContext<'_>) -> String {
+fn summary(ctx: &CallContext<'_>, arguments: &Json) -> String {
+    if ctx.tool.origin == Origin::Mail
+        && ctx.tool.name == "mail_send"
+        && let Some(text) = arguments.get("summary").and_then(Json::as_str)
+        && !text.is_empty()
+    {
+        return text.chars().take(240).collect();
+    }
     let mut parts = Vec::new();
-    if let Some(fields) = ctx.arguments.as_object() {
+    if let Some(fields) = arguments.as_object() {
         for (key, value) in fields.iter().take(3) {
             if let Some(text) = value.as_str() {
                 parts.push(format!("{key}={text}"));

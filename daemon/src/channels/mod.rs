@@ -2,13 +2,13 @@
 //! as request surfaces over Hutch's existing run, policy and approval path.
 
 mod approval_prompt;
-mod compose;
+pub(crate) mod compose;
 pub mod config;
 mod email;
 mod identity;
 mod jobs;
 mod mail;
-mod mime;
+pub(crate) mod mime;
 mod prompts;
 mod records;
 mod state;

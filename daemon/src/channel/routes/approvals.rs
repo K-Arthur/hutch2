@@ -185,6 +185,7 @@ fn apply_decision(
                 .lock()
                 .map_err(|error| error.to_string())?
                 .insert(key, approval_id.to_string());
+            crate::mail::send::on_approval_decided(std::sync::Arc::clone(&state.mail), &approval);
             respond(stream, 200, &approval.to_json());
             Ok(())
         }

@@ -40,6 +40,7 @@ enum SlotFamily {
     VideoGenKey,
     McpCredential,
     PublisherKey,
+    MailCredential,
 }
 
 impl SlotFamily {
@@ -54,6 +55,7 @@ impl SlotFamily {
             Self::VideoGenKey => "videogen_key",
             Self::McpCredential => "mcp_credential",
             Self::PublisherKey => "publisher_key",
+            Self::MailCredential => "mail_credential",
         }
     }
 }
@@ -77,7 +79,7 @@ const fn op(name: &'static str, action: SecretAction, family: SlotFamily) -> Ope
     }
 }
 
-const OPERATIONS: [OperationSpec; 28] = [
+const OPERATIONS: [OperationSpec; 32] = [
     op(
         "provider_key.resolve",
         SecretAction::Resolve,
@@ -209,6 +211,26 @@ const OPERATIONS: [OperationSpec; 28] = [
         "publisher_key.present",
         SecretAction::Present,
         SlotFamily::PublisherKey,
+    ),
+    op(
+        "mail_credential.resolve",
+        SecretAction::Resolve,
+        SlotFamily::MailCredential,
+    ),
+    op(
+        "mail_credential.store",
+        SecretAction::Store,
+        SlotFamily::MailCredential,
+    ),
+    op(
+        "mail_credential.remove",
+        SecretAction::Remove,
+        SlotFamily::MailCredential,
+    ),
+    op(
+        "mail_credential.present",
+        SecretAction::Present,
+        SlotFamily::MailCredential,
     ),
 ];
 

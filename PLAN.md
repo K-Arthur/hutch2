@@ -1,5 +1,7 @@
 # PLAN
 
+- [x] EMAIL_ACCOUNTS — Email connections and email-management capabilities (Gmail, Microsoft 365, IMAP/SMTP, OAuth, drafts, approval-gated send, actions, agent tools, Desktop/TUI approvals)
+- [x] EMAIL_AUDIT — Production verification and hardening audit of the email integration (live provider checks BLOCKED: no configured accounts or credentials; no emails sent or real mailboxes changed)
 - [x] IDENTITY_AUTH — Hardened identity/authentication/sessions follow-up: TOTP MFA + single-use recovery codes, verified email change, account deletion, reauthentication matrix, session/device management, refresh grace + replay, cross-instance shared store, hardened UI/headers, 62 tests + 34-check real-binary smoke; WebAuthn/OIDC deferred, external SMTP blocked
 - [x] CODING_WORKSPACE — Hutch Coding Workspace: OpenCode + Command Code native ACP integration, policy/approvals, workspaces/Git/checks, durable sessions, Desktop Code screens and real engine proofs
 - [x] CU_QA_AUDIT — Independent adversarial QA of computer use and automation: real browser/engine/scheduler validation, egress proxy and threat-model fixes, real-environment measurements and limits
