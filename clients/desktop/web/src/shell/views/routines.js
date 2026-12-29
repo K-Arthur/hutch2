@@ -78,7 +78,9 @@ function routineRow(item, byId, now) {
     <span class="routine-who" role="cell">
       ${assistantFace(bot, "sm")}
       <span class="routine-main">
-        <span class="routine-name">${esc(item.name || item.title)} ${failing}</span>
+        <span class="routine-name">${item.source === "routine_file" && item.can_change
+          ? `<button type="button" class="routine-edit-link" data-edit-routine="${esc(item.routine_id)}" aria-label="Edit ${esc(item.name)}">${esc(item.name)}</button>`
+          : esc(item.name || item.title)} ${failing}</span>
         <span class="routine-schedule">${esc(who)}${item.source === "routine_file" ? "" : ` · ${esc(item.schedule || item.cron || "")}`}</span>
         ${scopeNote}
       </span>
@@ -141,89 +143,10 @@ export function renderRoutines(list, assistants = [], now = new Date()) {
   </div>`;
 }
 
-const CRON_PRESETS = [
-  { label: "Weekdays 9:00 AM", cron: "0 9 * * 1-5" },
-  { label: "Every morning 8:00 AM", cron: "0 8 * * *" },
-  { label: "Monday 8:30 AM", cron: "30 8 * * 1" },
-  { label: "Hourly", cron: "0 * * * *" },
-];
-
-export function openNewRoutineModal(assistants = [], { onCreated }) {
-  document.getElementById("routine-modal-host")?.remove();
-  const host = document.createElement("div");
-  host.id = "routine-modal-host";
-  host.className = "modal-backdrop";
-  const bots = Array.isArray(assistants) && assistants.length ? assistants : [{ id: "default", name: "Hutch" }];
-  const botOpts = bots.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("");
-  const presetBtns = CRON_PRESETS.map((p) => `<button type="button" class="modal-chip-btn" data-preset-cron="${esc(p.cron)}" data-preset-label="${esc(p.label)}">${esc(p.label)}</button>`).join("");
-
-  host.innerHTML = `<div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-label="New routine">
-    <div class="modal-head">
-      <h2 class="modal-title">New routine</h2>
-      <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
-    </div>
-    <form class="modal-body" data-routine-form>
-      <label class="modal-field"><span>Routine name</span>
-        <input type="text" name="name" required placeholder="e.g. Morning inbox digest">
-      </label>
-      <label class="modal-field"><span>Assistant</span>
-        <select name="assistant_id">${botOpts}</select>
-      </label>
-      <div class="modal-field">
-        <span>Schedule presets</span>
-        <div class="modal-chip-row">${presetBtns}</div>
-      </div>
-      <p class="modal-note">Times use this computer's timezone.</p>
-      <label class="modal-field"><span>Cron schedule (5 fields)</span>
-        <input type="text" name="cron" value="0 9 * * 1-5" required placeholder="0 9 * * 1-5">
-      </label>
-      <label class="modal-field"><span>Human label (optional)</span>
-        <input type="text" name="schedule" value="Weekdays 9:00 AM" placeholder="Weekdays 9:00 AM">
-      </label>
-      <label class="modal-field"><span>What to do</span>
-        <textarea name="prompt" rows="3" placeholder="Check for urgent updates and post a summary to Activity"></textarea>
-      </label>
-      <p class="modal-error" data-routine-error hidden></p>
-      <div class="modal-foot">
-        <hutch-button size="sm" variant="ghost" data-close-modal>Cancel</hutch-button>
-        <hutch-button size="sm" variant="primary" data-submit-routine>Create routine</hutch-button>
-      </div>
-    </form>
-  </div>`;
-
-  document.body.appendChild(host);
-  host.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") { event.preventDefault(); host.remove(); }
-  });
-  const form = host.querySelector("[data-routine-form]");
-  const errEl = host.querySelector("[data-routine-error]");
-
-  host.addEventListener("click", async (e) => {
-    if (e.target === host || e.target.closest("[data-close-modal]")) { host.remove(); return; }
-    const preset = e.target.closest("[data-preset-cron]");
-    if (preset) {
-      form.elements.cron.value = preset.dataset.presetCron;
-      form.elements.schedule.value = preset.dataset.presetLabel;
-      return;
-    }
-    if (e.target.closest("[data-submit-routine]")) {
-      const fd = new FormData(form);
-      try {
-        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-        const created = await api.routineCreate({
-          name: String(fd.get("name") || "").trim(),
-          assistant_id: String(fd.get("assistant_id") || "default"),
-          cron: String(fd.get("cron") || "").trim(),
-          schedule: String(fd.get("schedule") || "").trim(),
-          timezone,
-          prompt: String(fd.get("prompt") || "").trim(),
-        });
-        host.remove();
-        onCreated?.(created);
-      } catch (err) {
-        errEl.hidden = false;
-        errEl.textContent = err?.message || String(err);
-      }
-    }
-  });
+/** Opens the routine editor (Figma AI03): a new routine, or `routineId`'s
+ * saved file read fresh from the daemon. */
+export async function openNewRoutineModal(assistants = [], { onCreated, routineId = null } = {}) {
+  const { openRoutineEditor } = await import("./routine-editor.js");
+  const routine = routineId ? await api.routineGet(routineId) : null;
+  openRoutineEditor({ routine, assistants, api, onSaved: onCreated });
 }

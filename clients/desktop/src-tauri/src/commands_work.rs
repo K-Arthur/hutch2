@@ -237,6 +237,27 @@ pub fn routine_run(routine_id: String, state: State<'_, AppState>) -> Result<Val
     crate::real_routine_files::run_routine(client.as_ref(), &state.app_data, &routine_id)
 }
 
+fn routine_client(state: &State<'_, AppState>) -> Result<crate::channel::DaemonClient, String> {
+    client_opt(state).ok_or_else(|| {
+        "The Hutch engine is stopped. Start the engine to change a routine.".to_string()
+    })
+}
+
+#[tauri::command(async)]
+pub fn routine_get(routine_id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    crate::real_routine_edit::get(&routine_client(&state)?, &routine_id)
+}
+
+#[tauri::command(async)]
+pub fn routine_preview(form: Value, state: State<'_, AppState>) -> Result<Value, String> {
+    crate::real_routine_edit::preview(&routine_client(&state)?, &form)
+}
+
+#[tauri::command(async)]
+pub fn routine_save(form: Value, state: State<'_, AppState>) -> Result<Value, String> {
+    crate::real_routine_edit::save(&routine_client(&state)?, &form)
+}
+
 #[tauri::command(async)]
 pub fn memory_save(
     memory_id: String,
