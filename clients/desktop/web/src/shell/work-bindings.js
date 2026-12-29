@@ -217,6 +217,22 @@ export function bindRoutines(main, ctx) {
       openNewRoutineModal(ctx.state.assistants, { onCreated: () => ctx.refreshRoute() });
       return;
     }
+    const filter = path.find((n) => n?.dataset?.routineFilter);
+    if (filter) {
+      view.dataset.filter = filter.dataset.routineFilter;
+      for (const chip of view.querySelectorAll("[data-routine-filter]")) {
+        chip.setAttribute("aria-pressed", chip === filter ? "true" : "false");
+      }
+      return;
+    }
+    const run = path.find((n) => n?.dataset?.runRoutine);
+    if (run) {
+      try {
+        await ctx.api.routineRun(run.dataset.runRoutine);
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError(err); }
+      return;
+    }
     const toggle = path.find((n) => n?.dataset?.toggleRoutine && !n.disabled);
     if (toggle) {
       const enabled = toggle.dataset.enabled !== "true";

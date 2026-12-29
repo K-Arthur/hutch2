@@ -1,0 +1,123 @@
+/* Routines screen (Figma AI01): table columns, last result, filters. */
+
+.routine-head {
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+  text-transform: uppercase;
+}
+
+.routine-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.routine-when,
+.routine-next {
+  font: var(--font-meta);
+}
+
+.routine-on {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+.routine-result,
+.routine-result-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.routine-result-head {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-4);
+  font: var(--font-meta);
+}
+
+.routine-dot {
+  display: inline-block;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-full);
+  background: var(--color-text-tertiary);
+}
+
+.routine-dot[data-tone="ok"] {
+  background: var(--color-success);
+}
+
+.routine-dot[data-tone="warn"] {
+  background: var(--color-warning);
+}
+
+.routine-dot[data-tone="bad"] {
+  background: var(--color-error);
+}
+
+.routine-flag[data-tone="bad"] {
+  background: var(--color-error-wash);
+  color: var(--color-error);
+}
+
+.routine-flag {
+  white-space: nowrap;
+  border-radius: var(--radius-full);
+  padding: 0 var(--space-8);
+  font: var(--font-meta);
+}
+
+.routine-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-block: var(--space-12);
+}
+
+.routine-filter {
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  padding: var(--space-4) var(--space-12);
+  font: var(--font-meta);
+  cursor: pointer;
+}
+
+.routine-filter[aria-pressed="true"] {
+  color: var(--color-text-primary);
+  border-color: var(--color-text-tertiary);
+}
+
+.routine-filter:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.routine-filter-count {
+  color: var(--color-text-tertiary);
+}
+
+.routine-zone {
+  margin-inline-start: auto;
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.routine-notice,
+.routine-hint {
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+  margin-block: var(--space-12);
+}
+
+.routines-view[data-filter="on"] .routine-row:not(.routine-head):not([data-on="true"]),
+.routines-view[data-filter="paused"] .routine-row:not(.routine-head):not([data-on="false"]),
+.routines-view[data-filter="failing"] .routine-row:not(.routine-head):not([data-failing="true"]) {
+  display: none;
+}

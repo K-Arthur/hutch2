@@ -65,6 +65,7 @@ export const api = {
   routines: () => invoke("list_routines"),
   routineCreate: (payload) => invoke("routine_create", { payload }),
   routineToggle: (routineId, enabled) => invoke("routine_toggle", { routineId, enabled }),
+  routineRun: (routineId) => invoke("routine_run", { routineId }),
   studioView: () => invoke("studio_view"),
   studioPlanCreate: (payload) => invoke("studio_plan_create", { payload }),
   studioItemAdd: (planId, payload) => invoke("studio_item_add", { planId, payload }),

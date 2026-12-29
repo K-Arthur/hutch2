@@ -150,6 +150,7 @@ macro_rules! hutch_invoke_handler {
             commands_work::feed_dismiss,
             commands_work::routine_create,
             commands_work::routine_toggle,
+            commands_work::routine_run,
             commands_work::memory_save,
             commands_work::memory_open,
             commands_work::channels_list,
