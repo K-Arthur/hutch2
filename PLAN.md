@@ -1,6 +1,7 @@
 # PLAN
 
 - [x] IDENTITY_AUTH — Hardened identity/authentication/sessions follow-up: TOTP MFA + single-use recovery codes, verified email change, account deletion, reauthentication matrix, session/device management, refresh grace + replay, cross-instance shared store, hardened UI/headers, 62 tests + 34-check real-binary smoke; WebAuthn/OIDC deferred, external SMTP blocked
+- [x] CODING_WORKSPACE — Hutch Coding Workspace: OpenCode + Command Code native ACP integration, policy/approvals, workspaces/Git/checks, durable sessions, Desktop Code screens and real engine proofs
 - [x] CU_QA_AUDIT — Independent adversarial QA of computer use and automation: real browser/engine/scheduler validation, egress proxy and threat-model fixes, real-environment measurements and limits
 - [x] CU_M3_BREADTH — Browser use: history, scroll, select, wait, tabs, upload, download and approval revalidation
 - [x] AUTO_PHASE2 — Autonomous Agent Pivot Phase 2: First-Class Skills Runtime & Curated GitHub MCP Integration

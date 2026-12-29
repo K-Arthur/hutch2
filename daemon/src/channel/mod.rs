@@ -9,6 +9,7 @@ mod bot_packages;
 mod bots;
 mod caps;
 mod coding;
+mod coding_workspace;
 mod computer;
 mod conversation_body;
 mod conversation_events;
@@ -142,6 +143,7 @@ pub(crate) struct ChannelState {
     pub computer: Arc<crate::computer::Computer>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
+    pub coding: coding_workspace::CodingRoute,
     pub stop: AtomicBool,
     pub vault: Result<Arc<crate::vault::Vault>, String>,
 }
@@ -158,12 +160,10 @@ impl Channel {
         let services = services::build_services(&app_data, &policy, &store);
         let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
         let addr = listener.local_addr()?;
-        let port = addr.port();
-        crate::agent_bridge::publish_address(&app_data, port)?;
-        let store_handle = Arc::clone(&store);
+        crate::agent_bridge::publish_address(&app_data, addr.port())?;
         let state = Arc::new(ChannelState {
+            coding: coding_workspace::CodingRoute::new(supervisor.coding_workspace()),
             supervisor: Arc::new(Mutex::new(supervisor)),
-            store,
             policy,
             config_cache: crate::provider::config_cache::ConfigCache::default(),
             ingest,
@@ -196,13 +196,14 @@ impl Channel {
             skills_sessions: Arc::new(Mutex::new(HashMap::new())),
             computer: Arc::new(crate::computer::Computer::new(
                 app_data.to_path_buf(),
-                Arc::clone(&store_handle),
+                Arc::clone(&store),
             )),
             mcp: Arc::clone(&services.mcp),
             conversations: crate::conversations::Conversations::new(
-                Arc::clone(&store_handle),
+                Arc::clone(&store),
                 app_data.to_path_buf(),
             ),
+            store,
             stop: AtomicBool::new(false),
             vault: services.vault,
         });

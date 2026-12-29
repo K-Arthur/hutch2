@@ -101,7 +101,7 @@ pub(super) fn runs_transcript(
     Ok(())
 }
 
-pub(super) fn runs_events(
+pub(crate) fn runs_events(
     state: &Arc<ChannelState>,
     request: &http::Request,
     run_id: &str,

@@ -293,6 +293,42 @@ v1.4 adds optional `checks` and `self_review` fields to `DiffArtifact` and the
 matching `coding_checks` C3 payload variant, covering the shipped lint/test gate
 and self-review records.
 
+
+### Coding workspace engines, workspaces and sessions
+
+C1 1.18.0 adds the coding workspace routes beside the legacy `/v1/coding/runs`
+compatibility surface. Engines (`opencode`, `command_code`) are operator-installed
+ACP binaries, never C4 providers. `GET /v1/coding/engines` reports install,
+authentication mode availability, cached real handshake capabilities and active
+pool processes; `POST /v1/coding/engines/{engine}/probe` runs a real
+`initialize` + `session/new` handshake in an isolated probe directory without a
+model call.
+
+`POST /v1/coding/workspaces` registers an existing writable directory, returns
+Git branch/status and trust state, and adds a policy path allowlist plus a
+conservative development-command allowlist (all consequential commands still
+park through PolicyGate). Trust is explicit per workspace and defaults false;
+`POST .../trust` toggles it. `POST .../worktrees` creates a local worktree with
+argv `git worktree add` on a validated branch name and never resets, cleans or
+switches the user's checkout. `GET .../changes` returns bounded real `git diff`
+output with untracked files rendered as additions; `POST .../commit` starts a
+policy-gated commit run and never pushes.
+
+`POST /v1/coding/sessions` creates an engine session after capability
+negotiation (`session/new`, model/effort/mode validated against advertised
+options). Sessions persist metadata in `coding/sessions.json` and mirror each
+change as a session-scoped `hutch:coding` unmapped C3 record; status, title,
+counts and cost are computed from the transcript store. `POST .../resume`
+restores the engine session via `session/load` (replay notifications dropped),
+`POST .../messages` starts a run and streams real engine events on the ordinary
+`/v1/runs/{run_id}/events` route, `POST .../cancel` sends `session/cancel`,
+`POST .../mode` switches build/plan, `GET .../changes` adds a conflict guard
+against outside edits, and `GET/POST .../checks` runs `.hutch/checks.json`
+commands as argv arrays gated command by command through PolicyGate on a trusted
+workspace. Every engine `session/request_permission` is normalised by the
+engine adapter, fails closed on unknown shapes, enforces workspace/secret/
+destructive-command blocks, and parks through `/v1/approvals`.
+
 ### Scheduler, triggers, digest, brief and watchers
 
 `GET /v1/digest` returns the latest morning digest (`404 digest_not_ready`
@@ -968,7 +1004,7 @@ offers none of them.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.17.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.18.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

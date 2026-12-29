@@ -242,3 +242,14 @@ person installs with `hutch-daemon computer install`; Hutch ships neither.
   permissioned file store as the Windows default (S2.7 follow-up 5). It pulls in
   `windows-sys` and `byteorder` on Windows only; nothing changes on Linux or
   macOS.
+
+## Coding engines (operator-installed, not bundled)
+
+OpenCode 2.6.7 (MIT) and Command Code 1.100.3 (proprietary, `UNLICENSED`) are
+external operator-installed coding engines detected by the daemon
+(`HUTCH_OPENCODE_BIN`, `HUTCH_COMMAND_CODE_BIN`). Hutch neither bundles,
+vendors, copies nor redistributes either binary, and adds no ACP SDK or other
+new Cargo dependency for the coding workspace; the ACP client is hand-written
+JSON-RPC over stdio. Authentication credentials stay in the existing
+allowlisted keychain plan-key slots (`keychain:<service>/commandcode`,
+`keychain:<service>/opencode-go`) or the engine's own user login folder.

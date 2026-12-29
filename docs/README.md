@@ -38,6 +38,7 @@ edit them here. Dated performance baselines live in
   edge-case matrix, adversarial review and verification matrix.
 - [tui/TUI-KEYBOARD-AND-INTERACTION.md](tui/TUI-KEYBOARD-AND-INTERACTION.md) —
   shipped keyboard map.
+- [coding-workspace.md](coding-workspace.md) — OpenCode and Command Code coding workspace: architecture, authentication, setup, policy/approvals, routes, troubleshooting and verification.
 - [approvals.md](approvals.md) — approval lifecycle and ACP adapter, Telegram
   one-time inline approvals and authorization, desktop approval screens,
   security semantics, troubleshooting and verification commands.

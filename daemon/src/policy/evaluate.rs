@@ -59,6 +59,21 @@ impl PolicyGate {
         self.evaluate_action_with(run_id, action, meta, context, now)
     }
 
+    /// Evaluates a coding engine action in an explicit workspace.
+    pub fn evaluate_coding_action(
+        &self,
+        run_id: &str,
+        workspace: &std::path::Path,
+        proposal: &ActionProposal,
+        now: &str,
+    ) -> Result<GateOutcome, String> {
+        let mut context = self.context(run_id, now, true)?;
+        context.workspace = workspace.to_string_lossy().to_string();
+        context.allowed_tools = None;
+        let meta = proposal_meta(proposal);
+        self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
+    }
+
     pub fn evaluate_action(
         &self,
         run_id: &str,
@@ -70,13 +85,7 @@ impl PolicyGate {
         } else {
             self.context(run_id, now, true)?
         };
-        let meta = ProposalMeta {
-            summary: proposal.summary.clone(),
-            summary_truncated: proposal.summary_truncated,
-            source_approval_id: proposal.source_approval_id.clone(),
-            correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
-            command: None,
-        };
+        let meta = proposal_meta(proposal);
         self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
     }
 
@@ -369,6 +378,16 @@ pub(super) fn command_for(
         hutch_policy::TargetKind::Command | hutch_policy::TargetKind::Url
     )
     .then(|| request.action.target.value.clone())
+}
+
+fn proposal_meta(proposal: &ActionProposal) -> ProposalMeta {
+    ProposalMeta {
+        summary: proposal.summary.clone(),
+        summary_truncated: proposal.summary_truncated,
+        source_approval_id: proposal.source_approval_id.clone(),
+        correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
+        command: None,
+    }
 }
 
 fn resolve_workspace(app_data: &Path, workspace: &str) -> String {

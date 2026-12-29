@@ -34,6 +34,7 @@ const NAV = [
   ["conversations", "message", "Conversations", "#/conversations"],
   ["routines", "clock", "Routines", "#/routines"],
   ["files", "folder", "Files", "#/files"],
+  ["code", "terminal", "Code", "#/code"],
 ];
 
 export function updateSidebarPresenceBadge(root, count, folded) {
@@ -181,6 +182,10 @@ function topbarContextActions(route, data) {
   if (route.name === "routines") {
     return `<button class="row-action" type="button" data-action="open-new-routine">New routine</button>`;
   }
+  if (route.name === "code") {
+    return `<button class="row-action" type="button" data-action="coding-choose-folder">Add folder</button>
+      <a class="row-action primary" href="#/code/new">New session</a>`;
+  }
   if (route.name === "file" && data?.file?.file) {
     return `<div class="topbar-file-actions" data-file-actions>
       <button class="row-action" type="button" data-action="open-file-folder" data-file-id="${escapeHtml(data.file.file.id)}">Open in folder</button>
@@ -219,6 +224,9 @@ export function renderTopbar(state) {
     title = "Feed instructions";
   } else if (route.name === "runs" || route.name === "run") {
     title = "Receipts";
+  } else if (route.name === "code" || route.name.startsWith("code-")) {
+    const labels = { code: "Code", "code-new": "New coding session", "code-engines": "Coding engines", "code-sessions": "Sessions & workspaces", "code-session": "Coding session" };
+    title = labels[route.name] || "Code";
   } else if (route.name === "addons") {
     title = `Assistants <span class="crumb-sep">/</span> Add-ons`;
   } else if (route.name === "assistant") {
