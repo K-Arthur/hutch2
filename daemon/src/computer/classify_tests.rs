@@ -26,6 +26,8 @@ fn page() -> Page {
         ("e8", "button", "Delete account", None, false),
         ("e9", "button", "Sign the lease", None, false),
         ("e10", "button", "Signal settings", None, false),
+        ("e11", "textbox", "API key", None, false),
+        ("e12", "textbox", "Recovery code", None, false),
     ] {
         page.refs.insert(
             key.to_string(),
@@ -75,13 +77,22 @@ fn a_link_is_judged_against_where_it_goes() {
     let link = click(&page(), "e3").expect("click");
     assert_eq!(link.class, ActionClass::Network);
     assert_eq!(link.target, "https://help.example.org/start");
+    assert_eq!(
+        link.sentence, "Click \u{201c}Help\u{201d} on help.example.org",
+        "the approval sentence names the destination host"
+    );
+    assert_eq!(
+        link.target_url.as_deref(),
+        Some("https://help.example.org/start"),
+        "the approval target URL matches the run grant host"
+    );
 }
 
 #[test]
 fn secret_fields_are_never_typed_into() {
     let page = page();
     assert!(fill(&page, "e4", "me@example.com").is_ok());
-    for reference in ["e5", "e6"] {
+    for reference in ["e5", "e6", "e11", "e12"] {
         let refused = fill(&page, reference, "1234").expect_err("refused");
         assert!(refused.contains("person types those"), "{refused}");
     }
@@ -98,10 +109,20 @@ fn a_page_whose_fields_could_not_be_checked_takes_no_typing() {
 #[test]
 fn enter_is_a_send_and_nothing_acts_without_a_page_or_a_known_ref() {
     let page = page();
-    assert_eq!(
-        press(&page, "Enter").expect("press").class,
-        ActionClass::Send
-    );
+    for key in [
+        "Enter",
+        "Return",
+        "NumpadEnter",
+        "Control+ENTER",
+        "Space",
+        "Shift+Space",
+    ] {
+        assert_eq!(
+            press(&page, key).expect("press").class,
+            ActionClass::Send,
+            "{key}"
+        );
+    }
     assert_eq!(
         press(&page, "Tab").expect("press").class,
         ActionClass::Network

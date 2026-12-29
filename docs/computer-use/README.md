@@ -15,6 +15,7 @@ TUI section 12). It ships in milestones, one slice per pull request.
 | M5 Computer use routes | What the computer use screens read and change: diagnostics, browsers open now, each assistant's computer access and profile, a run's browser steps | [m5-computer-routes.md](m5-computer-routes.md); desktop screens: [m5-desktop-computer.md](m5-desktop-computer.md); terminal screen: [m5-tui-computer.md](m5-tui-computer.md) |
 | QA audit (2026-12-28) | Independent adversarial QA on the real browser, engine, scheduler and local filesystem; security fixes, performance measurements and the remaining limits | [qa-2026-12-28.md](qa-2026-12-28.md) |
 | M6 Computer approvals | Kind `computer` approvals with the redacted page picture and typed target, `allow_run` run grants, desktop AH02/AH03 in the HITL approvals screens, terminal 64, phone AJ04/AJ05; uploads/downloads on the same path across all 14 browser tools | [m6-computer-approvals.md](m6-computer-approvals.md) |
+| QA audit (2026-12-29) | Second independent adversarial review on `origin/main` (`30f8137`, plus PR #157 approval merge audit at `3f48980`): real browser/engine/scheduler rerun, real-browser secret-field/key/scoping tests and fixes, approval-picture redaction hardening (shadow/iframe/MutationObserver fail-closed verification), link target correction, screenshot SHA-256 read check, grant/TUI hardening, performance measurements, blocked desktop/Wayland limits | [qa-2026-12-29.md](qa-2026-12-29.md) |
 
 Rules that hold for every milestone:
 

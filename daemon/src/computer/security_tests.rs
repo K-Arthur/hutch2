@@ -82,6 +82,44 @@ fn fill_text_and_press_keys_are_bounded_and_enter_variants_send() {
 }
 
 #[test]
+fn press_refuses_text_and_clipboard_chords_and_accepts_navigation_keys() {
+    let dir = std::env::temp_dir();
+    let ctx = context(&dir);
+    for key in [
+        "1",
+        "a",
+        "KeyA",
+        "!",
+        "Control+v",
+        "Control+c",
+        "Control+x",
+        "Meta+V",
+        "Control+Shift+A",
+    ] {
+        let arguments = Json::object(vec![("key", Json::string(key))]);
+        assert!(parse_key(&arguments).is_err(), "{key} was accepted");
+        assert!(
+            call(&page(), catalog::PRESS, &arguments, &ctx).is_err(),
+            "{key} reached the gate"
+        );
+    }
+    for key in [
+        "Shift+Tab",
+        "Control+Tab",
+        "ArrowDown",
+        "PageUp",
+        "Home",
+        "Escape",
+        "F5",
+        "Control+Enter",
+        "Shift+Space",
+    ] {
+        let arguments = Json::object(vec![("key", Json::string(key))]);
+        assert!(parse_key(&arguments).is_ok(), "{key} was refused");
+    }
+}
+
+#[test]
 fn an_unmatched_or_unlabeled_protected_field_blocks_every_fill() {
     let refs =
         parsed(r#"{"e1":{"name":"Name","role":"textbox"},"e2":{"name":"Email","role":"textbox"}}"#);

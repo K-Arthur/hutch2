@@ -267,7 +267,10 @@ fn computer_payload(png: &[u8]) -> Json {
             "screenshot",
             Json::object(vec![
                 ("artifact_id", Json::string("shot-1-1")),
-                ("sha256", Json::string("a".repeat(64))),
+                (
+                    "sha256",
+                    Json::string(hutch_daemon::sha256::sha256_hex(png)),
+                ),
                 ("bytes", Json::from(png.len() as u64)),
                 ("width", Json::from(1280u64)),
                 ("height", Json::from(720u64)),

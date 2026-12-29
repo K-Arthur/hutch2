@@ -67,6 +67,22 @@ pub(super) const SECRET_FIELDS: &[&str] = &[
     "cvc",
     "otp",
     "2fa",
+    "secret",
+    "secret key",
+    "api key",
+    "access key",
+    "private key",
+    "token",
+    "auth token",
+    "bearer token",
+    "recovery code",
+    "backup code",
+    "seed phrase",
+    "ssn",
+    "social security",
+    "iban",
+    "routing number",
+    "account number",
 ];
 
 /// What Hutch may read for a call: the policy workspace for uploads and the
@@ -211,19 +227,23 @@ pub fn click(page: &Page, reference: &str) -> Result<Classified, String> {
     let current = on_page(page)?;
     let element = element(page, reference)?;
     let summary = format!("click {} \"{}\"", element.role, element.name);
-    let sentence = format!("Click \u{201c}{}\u{201d} on {}", element.name, current.host);
     if element.role == "link"
         && let Some(destination) = element.url.as_deref()
         && let Ok(destination) = web_url(destination)
     {
+        let sentence = format!(
+            "Click \u{201c}{}\u{201d} on {}",
+            element.name, destination.host
+        );
         let judged = classified(
             class_of_control(element),
             &destination.url,
             &destination.host,
             summary,
         );
-        return Ok(with_element(judged, element, &current.url, sentence));
+        return Ok(with_element(judged, element, &destination.url, sentence));
     }
+    let sentence = format!("Click \u{201c}{}\u{201d} on {}", element.name, current.host);
     let judged = classified(
         class_of_control(element),
         &current.url,
@@ -270,7 +290,12 @@ pub fn press(page: &Page, key: &str) -> Result<Classified, String> {
     let lowered = key.to_ascii_lowercase();
     let submits = lowered
         .split(|ch: char| !ch.is_ascii_alphanumeric())
-        .any(|part| matches!(part, "enter" | "return" | "numpadenter"));
+        .any(|part| {
+            matches!(
+                part,
+                "enter" | "return" | "numpadenter" | "space" | "spacebar"
+            )
+        });
     let class = if submits {
         ActionClass::Send
     } else {

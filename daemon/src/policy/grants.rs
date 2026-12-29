@@ -83,7 +83,10 @@ pub(crate) fn decision_for(
     if context.private || !request.action.tool.starts_with("hutch.computer_") {
         return None;
     }
-    if grant.run_id != request.context.run_id || grant.action_class != request.action.class.as_str()
+    if grant.run_id != request.context.run_id
+        || grant.action_class != "network"
+        || request.action.class.as_str() != "network"
+        || grant.action_class != request.action.class.as_str()
     {
         return None;
     }

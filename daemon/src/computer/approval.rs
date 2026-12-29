@@ -79,14 +79,15 @@ impl Computer {
         }
     }
 
-    /// Reads a stored picture for the approval route; expiry is checked
-    /// against the approval's own metadata.
+    /// Reads a stored picture for the approval route; expiry and SHA-256 are
+    /// checked against the approval's own metadata.
     pub fn read_screenshot(
         &self,
         artifact_id: &str,
         expires_at: &str,
+        sha256: &str,
         now: &str,
     ) -> Option<Vec<u8>> {
-        screenshots::read(&self.app_data, artifact_id, expires_at, now)
+        screenshots::read(&self.app_data, artifact_id, expires_at, sha256, now)
     }
 }

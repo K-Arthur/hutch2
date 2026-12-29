@@ -38,16 +38,27 @@ Only when an approval actually parks, the run is not private, and that
 assistant already has a live browser session with a page on the run's lease:
 
 1. agent-browser `eval` runs an overlay script: every password, card-number,
-   card-security-code, card-expiry and one-time-code field is covered by a
-   black box labelled `Password hidden`, and the target element gets a
-   blue outline. All page strings (target name, role) are JSON string
-   literals, never pasted into script source; U+2028/U+2029 are escaped.
-2. agent-browser `screenshot` writes a PNG to the reserved artifact path.
-3. agent-browser `eval` removes the overlay again, whether or not the
-   screenshot succeeded.
-4. Hutch validates the PNG signature, IHDR dimensions (0 < side <= 8192),
-   non-empty bytes under 8 MiB, hashes the file, sets mode 0600, and stores
-   `expires_at = now + 7 days`.
+   card-security-code, card-expiry and one-time-code field (in the document,
+   open shadow roots and same-origin frames) is covered by a black box
+   labelled `Password hidden`, and the target element gets a blue outline.
+   All page strings (target name, role) are JSON string literals, never
+   pasted into script source; U+2028/U+2029 are escaped. The script reads
+   through native DOM methods and getters and fails closed when the page
+   replaced them, contains a frame it cannot inspect, or is too large; no
+   picture is kept in that case.
+2. The overlay is verified before the screenshot (expected redaction and
+   outline counts, attached to the document, fixed position and expected
+   computed colour).
+3. agent-browser `screenshot` writes a PNG to a newly reserved artifact path
+   (an existing path/symlink is refused).
+4. The overlay is verified again after the screenshot, then removed through
+   native DOM calls, whether or not the screenshot succeeded. A page that
+   removed or restyled the overlay yields no picture.
+5. Hutch validates the file is a regular file, its PNG signature and IHDR
+   dimensions (0 < side <= 8192), non-empty bytes under 8 MiB, hashes it,
+   sets mode 0600, and stores `expires_at = now + 7 days`. Reading a picture
+   requires the bytes to match that recorded SHA-256 and still be a regular
+   file.
 
 If any of this fails the approval still parks with the typed target, sentence
 and target box, and `screenshot: null`; nothing about the failure is silent in
@@ -74,16 +85,20 @@ is not offered at all. Choosing `allow_run`:
 - records the client decision and override as usual, with no standing rule
   created (`standing_rule_id` is null);
 - creates an in-memory grant keyed to that run, assistant and domain
-  (host of the approval's target URL);
+  (host of the approval's target URL; for a link click this is the link's
+  destination, which is also the host shown in the approval sentence/target);
 - lets later clicks/fills/presses on the same host in the same run pass
-  without parking, as `allow` with `allowed_by_allowlist`;
-- ends when the run ends (reconciled/withered) or when
-  `POST /v1/computer/grants/{run_id}/end` is called; nothing survives a
-  daemon restart.
+  without parking, as `allow` with `allowed_by_allowlist` (only a `network`
+  grant ever matches; the gate checks the class as well as the host/run);
+- ends when the run ends (terminal runs are pruned before grants are listed),
+  when the run is withdrawn, or when `POST /v1/computer/grants/{run_id}/end`
+  is called; nothing survives a daemon restart.
 
 A grant never widens a barred class: Pay, Sign and Delete stay refused at the
 tool path. Sends still park: `allow_run` is only offered when the action class
-is network. Private runs never get computer payloads or grants.
+is network, and the gate refuses `allow_run` from a phone-origin decision as
+well as the mobile client refusing to send it. Private runs never get
+computer payloads or grants.
 
 ## Screens
 
@@ -98,8 +113,9 @@ is network. Private runs never get computer payloads or grants.
   `allow_run`.
 - **Terminal 64:** words only — sentence, target, site, what was on the page
   as text, and keys `a` allow once, `s` this site/this run, `d` deny,
-  `v` open picture. `v` fetches the PNG and opens it in the system image
-  viewer; the terminal itself never draws it.
+  `v` open picture. `v` fetches the PNG into a private (0700 directory, 0600
+  file on Unix) temp file and opens it in the system image viewer; the
+  terminal itself never draws it.
 - **Phone AJ04/AJ05:** shows the redacted picture, target and sentence; it
   never offers `allow_run` and says "Allow on this site for this run is on
   the computer only."

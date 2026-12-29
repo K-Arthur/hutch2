@@ -41,7 +41,7 @@ An assistant gets a tool only when `bot.tools` grants it as
 | `computer_snapshot` | `agent_browser_snapshot` | Read on the page shown now |
 | `computer_click {ref}` | `agent_browser_click` | a link: Network on the link's address; anything else: the class of its label (below), Network otherwise |
 | `computer_fill {ref, text}` | `agent_browser_fill` | Network; refused before the gate for a secret field; text is at most 10,000 characters |
-| `computer_press {key}` | `agent_browser_press` | Enter, Return and NumpadEnter (also with modifiers, any case) are Send; other keys Network; key at most 64 characters, no control characters |
+| `computer_press {key}` | `agent_browser_press` | Enter, Return, NumpadEnter, Space and Spacebar (also with modifiers, any case) are Send; other allowed navigation/editing/function keys are Network; key at most 64 characters, no control characters. Printable text keys and clipboard chords (`Control+v` etc.) are refused before the gate, so text must use `computer_fill`, which refuses secret fields |
 | `computer_back` / `computer_forward` / `computer_reload` | `agent_browser_back` / `_forward` / `_reload` | Network on the current page |
 | `computer_scroll {direction?, amount?, ref?}` | `agent_browser_scroll` | Network on the current page; an optional `ref` must be on the last snapshot |
 | `computer_select {ref, values, by?}` | `agent_browser_select` | Network on the current page; secret or unchecked fields are refused like fill |
@@ -100,9 +100,14 @@ redirects and WebSocket tunnels:
 
 After every snapshot Hutch runs one fixed script of its own (never one a
 model wrote) that lists the page's password, card and one-time-code inputs.
-`computer_fill` is refused on those fields, on any field whose name is a
-secret word (password, passcode, PIN, verification code, card number, CVV
-and the like), and on every field of a page whose check did not answer. If a
+The script reads through native `Document`/`DocumentFragment` methods and
+prototype getters, walks open shadow roots and same-origin frames, and fails
+closed when a page replaced those built-ins, contains a frame it cannot
+inspect, or is too large to check safely. `computer_fill` is refused on those
+fields, on any field whose name is a secret word (password, passcode, PIN,
+verification code, card number, CVV, secret/API/private key, token, recovery
+or backup code, seed phrase, SSN, IBAN, routing/account number and the
+like), and on every field of a page whose check did not answer. If a
 protected input has no label Hutch can match to a snapshot ref (an unlabeled
 password box, say), every field on that page is treated as protected rather
 than guessing which ref it is. Typing a secret stays the person's step.
@@ -207,6 +212,11 @@ skipping it.
   time from the real browser.
 - `computer_real` (ignored; also needs `HUTCH_ZEROCLAW_BIN`) covers the real
   engine with the same policy and proxy.
+- `daemon/tests/qa_adversarial` (ignored; same binaries): printable characters
+  and clipboard chords refused on `press`, Space parks a focused destructive
+  button as Send, card fields in open shadow roots, same-origin iframes and
+  pages that replace `querySelectorAll` are refused, and two assistants do not
+  share cookies.
 - `daemon/tests/scrub_carveouts` checks that a parked call whose target
   changed while it waited is refused before its executor runs.
 - `daemon/tests/computer_real.rs` (ignored; also needs `HUTCH_ZEROCLAW_BIN`): on the pinned

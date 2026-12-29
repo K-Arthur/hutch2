@@ -71,8 +71,18 @@ fn next_id() -> String {
 /// agent-browser writes the screenshot to this path, then `register` checks it.
 pub fn reserve(app_data: &Path) -> Result<(String, PathBuf), String> {
     let root = backend::private_dir(&dir(app_data))?;
-    let id = next_id();
-    Ok((id.clone(), root.join(format!("{id}.png"))))
+    for _ in 0..8 {
+        let id = next_id();
+        let path = root.join(format!("{id}.png"));
+        match std::fs::symlink_metadata(&path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok((id, path));
+            }
+            Ok(_) => continue,
+            Err(error) => return Err(format!("cannot reserve a screenshot path: {error}")),
+        }
+    }
+    Err("cannot reserve a new screenshot path".to_string())
 }
 
 pub fn path_of(app_data: &Path, artifact_id: &str) -> Option<PathBuf> {
@@ -91,6 +101,11 @@ pub fn register(
         .ok_or_else(|| "the screenshot artifact id is malformed".to_string())?;
     if expected != path {
         return Err("the screenshot path is outside the computer store".to_string());
+    }
+    let meta = std::fs::symlink_metadata(path)
+        .map_err(|error| format!("cannot inspect screenshot: {error}"))?;
+    if !meta.file_type().is_file() {
+        return Err("the screenshot is not a regular file".to_string());
     }
     let bytes = std::fs::read(path).map_err(|error| format!("cannot read screenshot: {error}"))?;
     if bytes.is_empty() || bytes.len() > MAX_BYTES {
@@ -113,16 +128,33 @@ pub fn register(
     })
 }
 
-/// Reads one screenshot if its artifact exists and its approval expiry has not
-/// passed. An expired or missing file answers `None`.
-pub fn read(app_data: &Path, artifact_id: &str, expires_at: &str, now: &str) -> Option<Vec<u8>> {
+/// Reads one screenshot if its artifact exists, is a regular file, matches the
+/// SHA-256 recorded on the approval, and its expiry has not passed. Anything
+/// else answers `None`.
+pub fn read(
+    app_data: &Path,
+    artifact_id: &str,
+    expires_at: &str,
+    expected_sha256: &str,
+    now: &str,
+) -> Option<Vec<u8>> {
     let path = path_of(app_data, artifact_id)?;
+    let meta = std::fs::symlink_metadata(&path).ok()?;
+    if !meta.file_type().is_file() {
+        return None;
+    }
     if is_expired(expires_at, now) {
         let _ = std::fs::remove_file(&path);
         return None;
     }
+    if meta.len() > MAX_BYTES as u64 {
+        return None;
+    }
     let bytes = std::fs::read(&path).ok()?;
-    (bytes.len() <= MAX_BYTES).then_some(bytes)
+    if bytes.len() > MAX_BYTES || expected_sha256.is_empty() {
+        return None;
+    }
+    (sha256_hex(&bytes) == expected_sha256).then_some(bytes)
 }
 
 /// Removes screenshots older than seven days; called when the computer service
@@ -209,9 +241,36 @@ mod tests {
             let mode = std::fs::metadata(&path).expect("meta").permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
         }
-        let bytes = read(&root, &id, &meta.expires_at, "2026-12-28T13:00:00Z").expect("read");
+        let bytes = read(
+            &root,
+            &id,
+            &meta.expires_at,
+            &meta.sha256,
+            "2026-12-28T13:00:00Z",
+        )
+        .expect("read");
         assert_eq!(bytes, png);
-        assert!(read(&root, &id, &meta.expires_at, "2027-01-05T00:00:00Z").is_none());
+        assert!(
+            read(
+                &root,
+                &id,
+                &meta.expires_at,
+                &"b".repeat(64),
+                "2026-12-28T13:00:00Z"
+            )
+            .is_none(),
+            "a changed file is not served"
+        );
+        assert!(
+            read(
+                &root,
+                &id,
+                &meta.expires_at,
+                &meta.sha256,
+                "2027-01-05T00:00:00Z"
+            )
+            .is_none()
+        );
         assert!(!path.exists(), "expired files are removed");
         let _ = std::fs::remove_dir_all(root);
     }

@@ -14,6 +14,7 @@ use super::mcp_client::{self, McpClient};
 use super::page::{Page, read_snapshot};
 use super::proxy::BrowserProxy;
 use super::reap;
+use super::scripts::{CLEANUP_OVERLAY, PROTECTED_FIELDS, VERIFY_OVERLAY};
 use crate::json::Json;
 
 pub const IDLE: Duration = Duration::from_secs(300);
@@ -23,10 +24,6 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 /// agent-browser's own limit for one step, inside `CALL_TIMEOUT`, so a stuck
 /// step comes back as an error rather than a silent wait.
 const STEP_LIMIT_MS: u64 = 40_000;
-/// Fields the page itself marks as secret: password, card and one-time code
-/// inputs. Hutch's own script, never one a model wrote.
-const PROTECTED_FIELDS: &str = r#"(() => Array.from(document.querySelectorAll('input[type=password],input[autocomplete~="cc-number"],input[autocomplete~="cc-csc"],input[autocomplete~="cc-exp"],input[autocomplete="one-time-code"],input[autocomplete="current-password"],input[autocomplete="new-password"]')).map(e => ((e.labels && e.labels[0]) ? e.labels[0].innerText : '') || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.name || ''))()"#;
-
 pub struct Session {
     client: McpClient,
     pub lease: Option<String>,
@@ -220,29 +217,31 @@ impl Session {
     }
 
     /// Takes the redacted approval picture for the target element into `path`.
-    /// The overlay is removed again whether the screenshot succeeds or not;
-    /// any failure removes nothing here, the caller owns the file.
+    /// The overlay is checked before and after the screenshot (a page that
+    /// removes or restyles it yields no picture), and removed again whether
+    /// the screenshot succeeds or not; the caller owns the file.
     pub fn capture_preview(
         &mut self,
         path: &Path,
         role: &str,
         name: &str,
     ) -> Result<Option<(f64, f64, f64, f64)>, String> {
-        let script = super::preview::overlay_script(role, name);
+        let script = super::scripts::overlay_script(role, name);
         let evaluated = self.tool(
             "agent_browser_eval",
             Json::object(vec![("script", Json::string(script))]),
         );
-        let rect = match evaluated {
-            Ok(result) => {
-                let data = mcp_client::data(&result).cloned().unwrap_or(Json::Null);
-                rect_of(data.get("result").and_then(|value| value.get("box")))
-            }
+        let state = match evaluated.and_then(|result| overlay_state(&result)) {
+            Ok(state) => state,
             Err(error) => {
                 let _ = self.cleanup_overlay();
                 return Err(error);
             }
         };
+        if let Err(error) = self.verify_overlay(&state) {
+            let _ = self.cleanup_overlay();
+            return Err(error);
+        }
         let shot = self.tool(
             "agent_browser_screenshot",
             Json::object(vec![
@@ -250,19 +249,33 @@ impl Session {
                 ("format", Json::string("png")),
             ]),
         );
+        let verified = self.verify_overlay(&state);
         let cleaned = self.cleanup_overlay();
-        shot?;
         cleaned?;
-        Ok(rect)
+        verified?;
+        shot?;
+        Ok(state.rect)
+    }
+
+    fn verify_overlay(&mut self, expected: &OverlayState) -> Result<(), String> {
+        let result = self.tool(
+            "agent_browser_eval",
+            Json::object(vec![("script", Json::string(VERIFY_OVERLAY))]),
+        )?;
+        let (redacted, outlined) = overlay_counts(&result)?;
+        if redacted != expected.redacted || outlined != expected.outlined {
+            return Err(format!(
+                "the page changed the approval overlay ({} of {} secret boxes, {} of {} outlines)",
+                redacted, expected.redacted, outlined, expected.outlined
+            ));
+        }
+        Ok(())
     }
 
     fn cleanup_overlay(&mut self) -> Result<(), String> {
         self.tool(
             "agent_browser_eval",
-            Json::object(vec![(
-                "script",
-                Json::string(super::preview::CLEANUP_SCRIPT),
-            )]),
+            Json::object(vec![("script", Json::string(CLEANUP_OVERLAY))]),
         )
         .map(|_| ())
     }
@@ -302,6 +315,44 @@ impl Drop for Session {
     fn drop(&mut self) {
         self.close();
     }
+}
+
+struct OverlayState {
+    rect: Option<(f64, f64, f64, f64)>,
+    redacted: u64,
+    outlined: u64,
+}
+
+fn overlay_result(result: &Json) -> Result<&Json, String> {
+    mcp_client::data(result)
+        .and_then(|data| data.get("result"))
+        .ok_or_else(|| "the page did not answer about the approval overlay".to_string())
+}
+
+fn overlay_state(result: &Json) -> Result<OverlayState, String> {
+    let value = overlay_result(result)?;
+    let count = |key: &str| {
+        value
+            .get(key)
+            .and_then(Json::as_u64)
+            .ok_or_else(|| format!("the approval overlay did not report {key}"))
+    };
+    Ok(OverlayState {
+        rect: rect_of(value.get("box")),
+        redacted: count("redacted")?,
+        outlined: count("outlined")?,
+    })
+}
+
+fn overlay_counts(result: &Json) -> Result<(u64, u64), String> {
+    let value = overlay_result(result)?;
+    let count = |key: &str| {
+        value
+            .get(key)
+            .and_then(Json::as_u64)
+            .ok_or_else(|| format!("the overlay check did not report {key}"))
+    };
+    Ok((count("redacted")?, count("outlined")?))
 }
 
 fn rect_of(value: Option<&Json>) -> Option<(f64, f64, f64, f64)> {

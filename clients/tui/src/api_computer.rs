@@ -95,13 +95,27 @@ pub fn open_approval_picture(client: &DaemonClient, approval_id: &str) -> Result
     let dir = std::env::temp_dir().join("hutch-tui-pictures");
     std::fs::create_dir_all(&dir)
         .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+    private_mode(&dir, 0o700)?;
     let file = crate::ui::approval::computer::picture_path(&dir, approval_id)
         .ok_or_else(|| Problem::new(400, "invalid_approval_id", "malformed approval id"))?;
     std::fs::write(&file, &bytes)
         .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+    private_mode(&file, 0o600)?;
     crate::ui::approval::computer::open_in_viewer(&file)
         .map_err(|message| Problem::new(0, "viewer_unavailable", message))?;
     Ok(file.display().to_string())
+}
+
+#[cfg(unix)]
+fn private_mode(path: &std::path::Path, mode: u32) -> Result<(), Problem> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+        .map_err(|error| Problem::new(0, "io_error", error.to_string()))
+}
+
+#[cfg(not(unix))]
+fn private_mode(_path: &std::path::Path, _mode: u32) -> Result<(), Problem> {
+    Ok(())
 }
 
 #[cfg(test)]
