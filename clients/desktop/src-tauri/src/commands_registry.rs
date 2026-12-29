@@ -154,6 +154,7 @@ macro_rules! hutch_invoke_handler {
             commands_work::routine_get,
             commands_work::routine_preview,
             commands_work::routine_save,
+            commands_work::routine_history,
             commands_work::memory_save,
             commands_work::memory_open,
             commands_work::channels_list,

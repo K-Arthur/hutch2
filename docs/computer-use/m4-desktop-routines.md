@@ -1,4 +1,4 @@
-# M4: the desktop Routines list and editor
+# M4: the desktop Routines list, editor and history
 
 Figma: desktop section AI, screens AI01 (list), AI03 (editor) and AJ01 (Hutch not running).
 
@@ -90,8 +90,25 @@ difference. Here, tzdata 2026f has Alberta (`America/Edmonton`) on UTC−6 all
 year from November 2026, while the web view still used UTC−7, so a 09:00
 Edmonton routine read as 08:00. `America/Cambridge_Bay` agreed in both.
 
+## History (Figma AI06)
+
+A saved routine's editor has an Edit and a History tab. History reads
+`GET /v1/routines/{id}/runs?limit=100` and shows one row per firing: when it was
+(in this computer's time zone), what started it (Schedule, or You · Run now),
+what came of it in the same words as the list's last result, and the newest
+attempt as "n of max", the max from the routine's `retry.max_attempts`. A row
+also shows the attempt's error code, or why it was skipped. A run whose result
+is unknown after an attempt that may have acted says "It may have gone through,
+so Hutch will not try it again by itself." Under the table, the last 30 days
+are counted: runs, succeeded, failed, result unknown and skipped.
+
+The Figma design has a "Took" column; the daemon records no run length, so it
+is left out rather than guessed.
+
+Editing an "every N" routine now keeps its saved start time when the interval
+is unchanged, so saving an edit does not move when it fires.
+
 ## Not in this part
 
-The editor's lower half (AI04: several steps, retries, failure alert, where results go, missed runs) and conditions, webhook trigger tokens (AI05), history
-(AI06), the failure alert (AI07), the "Waiting for you" filter (it needs the
+The editor's lower half (AI04: several steps, retries, failure alert, where results go, missed runs) and conditions, webhook trigger tokens (AI05), the failure alert (AI07), the "Waiting for you" filter (it needs the
 approvals a routine run is waiting on), and the computer-use screens (AG, AH).
