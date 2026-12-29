@@ -237,6 +237,7 @@ pub enum WorkerCommand {
         id: Option<String>,
         path: Option<String>,
     },
+    Abc(crate::abc::AbcCommand),
     Stop,
 }
 
@@ -339,4 +340,5 @@ pub enum AppEvent {
         verb: String,
         result: Result<Value, Problem>,
     },
+    Abc(crate::abc::AbcEvent),
 }

@@ -11,14 +11,39 @@ use super::options::Options;
 
 pub fn install(args: &[String]) -> Result<(), String> {
     let options = Options::parse(args)?;
+    if options.flag("release") {
+        return install_release(&options);
+    }
     let source = options
         .value("source")
-        .ok_or("--source is required for install")?;
+        .ok_or("--source or --release is required for install")?;
     let pin = options.pin()?;
     let app_data = options.app_data()?;
     let record =
         install_binary(&app_data, Path::new(source), &pin).map_err(|error| error.to_string())?;
     print_value(options.flag("json"), &record_json(&record));
+    Ok(())
+}
+
+/// Downloads ZeroClaw's official release for this target, checks the archive
+/// and the binary against the pins compiled into Hutch, and installs it.
+fn install_release(options: &Options) -> Result<(), String> {
+    use hutch_daemon::supervisor::release;
+    let asset = release::host_asset().ok_or_else(|| {
+        format!(
+            "ZeroClaw publishes no release for {}; install a source build with --source",
+            release::host_target()
+        )
+    })?;
+    let app_data = options.app_data()?;
+    let work = app_data.join("bin");
+    let binary = release::fetch(asset, &work)?;
+    let pin = hutch_daemon::supervisor::Pin::release(asset);
+    let result = install_binary(&app_data, &binary, &pin).map_err(|error| error.to_string());
+    if let Some(dir) = binary.parent() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    print_value(options.flag("json"), &record_json(&result?));
     Ok(())
 }
 
