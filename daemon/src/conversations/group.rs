@@ -15,7 +15,7 @@ use crate::store::{ConversationMeta, EventType};
 
 use super::mentions::{Member, check_rule};
 use super::ops::{CreateRequest, text_content};
-use super::queue::QueuedTurn;
+use super::queue::{MAX_QUEUED, QueuedTurn};
 use super::reply::seed_line;
 use super::{ConversationError, Conversations, lock};
 
@@ -218,7 +218,12 @@ impl Conversations {
                 ),
             );
         }
+        let mut skipped = false;
         for agent in next {
+            if lock(&self.queue).waiting_for(&meta.id, agent) >= MAX_QUEUED {
+                skipped = true;
+                continue;
+            }
             self.queue_turn(
                 &meta,
                 agent,
@@ -230,6 +235,15 @@ impl Conversations {
                     round: turn.round + 1,
                     root_message_id: turn.root_message_id.clone(),
                 },
+            )?;
+        }
+        if skipped {
+            self.note(
+                &meta.id,
+                Some(message_id),
+                &format!(
+                    "Hutch stopped the hand-offs here: an agent already has {MAX_QUEUED} messages waiting."
+                ),
             )?;
         }
         self.wake();

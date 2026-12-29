@@ -6,6 +6,7 @@ import { abcClient, newKey, problemText } from "./abc-api.js";
 import { openDialog } from "./abc-dialog.js";
 import { renderConversationRows, newConversationForm } from "./views/conversations.js";
 import { renderMessage, renderTurns } from "./views/conversation.js";
+import { escapeHtml as esc } from "../util.js";
 import { bindMentions } from "./abc-mentions.js";
 
 let unlisten = null;
@@ -28,17 +29,43 @@ export function bindConversations(main, ctx) {
   let kind = "all";
   let archived = false;
   let query = "";
+  const moreSlot = main.querySelector("[data-conversation-more]");
+  const showMore = (next) => {
+    if (!moreSlot) return;
+    moreSlot.innerHTML = next
+      ? `<hutch-button kind="secondary" size="sm" data-action="conversations-more" data-cursor="${esc(next)}">Load more</hutch-button>`
+      : "";
+  };
+  const visible = (items) =>
+    (items || []).filter((item) => !query || `${item.title} ${item.last_message?.text || ""}`.toLowerCase().includes(query));
   const refresh = async () => {
     const params = new URLSearchParams({ limit: "50", archived: archived ? "true" : "false" });
     if (kind !== "all") params.set("kind", kind);
     try {
       const page = await client.conversations(params.toString());
-      const items = (page.items || []).filter((item) => !query || `${item.title} ${item.last_message?.text || ""}`.toLowerCase().includes(query));
-      if (list) list.innerHTML = renderConversationRows(items, ctx.data.agents || []);
+      if (list) list.innerHTML = renderConversationRows(visible(page.items), ctx.data.agents || []);
+      showMore(page.next_cursor);
     } catch (error) {
       ctx.showError(fail(error));
     }
   };
+  main.addEventListener("click", async (event) => {
+    const button = event.composedPath().find((item) => item?.dataset?.action === "conversations-more");
+    if (!button || !list) return;
+    const params = new URLSearchParams({
+      limit: "50",
+      archived: archived ? "true" : "false",
+      cursor: button.dataset.cursor || "",
+    });
+    if (kind !== "all") params.set("kind", kind);
+    try {
+      const page = await client.conversations(params.toString());
+      list.insertAdjacentHTML("beforeend", renderConversationRows(visible(page.items), ctx.data.agents || []));
+      showMore(page.next_cursor);
+    } catch (error) {
+      ctx.showError(fail(error));
+    }
+  });
   main.querySelectorAll("[data-conversation-kind]").forEach((button) => button.addEventListener("click", () => {
     kind = button.dataset.conversationKind;
     main.querySelectorAll("[data-conversation-kind]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
@@ -142,7 +169,14 @@ function watch(view, ctx, client) {
       return;
     }
     if (note) note.textContent = "";
-    if (applyRecord(view, event.data, ctx)) refreshTurns(view, ctx, client);
+    if (applyRecord(view, event.data, ctx)) {
+      const type = event.data?.type || "";
+      if (type.startsWith("participant.") || type === "conversation.updated" || type === "conversation.archived") {
+        ctx.refreshRoute();
+      } else {
+        refreshTurns(view, ctx, client);
+      }
+    }
   }).then((stop) => { unlisten = stop; });
   ctx.api.conversationWatch(view.id, view.seq).catch((error) => ctx.showError(fail(error)));
 }

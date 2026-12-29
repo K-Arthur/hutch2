@@ -18,9 +18,16 @@ impl Conversations {
         ended: &Json,
     ) -> Result<(), ConversationError> {
         let turn = &active.turn;
+        let stop_reason = match ended.get("stop_reason").and_then(Json::as_str) {
+            Some("end_turn") => "end_turn",
+            Some("cancelled") => "cancelled",
+            _ => "error",
+        };
         let content = ended.get("content").and_then(Json::as_str).unwrap_or("");
         let mut reply = None;
-        if !content.trim().is_empty() {
+        // A cancelled or failed turn is not an answer: ZeroClaw may return
+        // internal text such as "[turn cancelled via client]" in its content.
+        if stop_reason == "end_turn" && !content.trim().is_empty() {
             let meta = self.get(&turn.conversation_id)?;
             let mentioned = if meta.kind == "group" {
                 super::mentions::mentions(content, &self.members(&meta))
@@ -51,18 +58,10 @@ impl Conversations {
             )?;
             reply = Some((message_id, mentioned));
         }
-        let stop_reason = match ended.get("stop_reason").and_then(Json::as_str) {
-            Some("end_turn") => "end_turn",
-            Some("cancelled") => "cancelled",
-            _ => "error",
-        };
         self.end_turn(turn, Some(&active.run_id), stop_reason, None)?;
         match reply {
-            // A cancelled or failed turn hands nothing on.
-            Some((message_id, mentioned)) if stop_reason == "end_turn" => {
-                self.follow_up(turn, &message_id, content, &mentioned)
-            }
-            _ => Ok(()),
+            Some((message_id, mentioned)) => self.follow_up(turn, &message_id, content, &mentioned),
+            None => Ok(()),
         }
     }
 

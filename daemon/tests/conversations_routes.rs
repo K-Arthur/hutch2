@@ -336,3 +336,48 @@ fn desktop_chats_import_once_and_the_next_turn_carries_their_history() {
     );
     assert!(saved.contains("second question"), "{saved}");
 }
+
+#[test]
+fn a_daemon_restart_marks_the_live_run_interrupted_and_ends_its_turn() {
+    let mut h = Harness::new("conv-interrupted");
+    let id = h.create_dm("create-dm-interrupted");
+    let (status, posted) = h.post(&id, "post-hold-interrupted", "HOLD");
+    assert_eq!(status, 202, "{posted}");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while h.records("turn.started").is_empty() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let started = h.records("turn.started");
+    let run_id = started
+        .first()
+        .and_then(|record| record.get("payload"))
+        .and_then(|payload| payload.get("run_id"))
+        .and_then(Json::as_str)
+        .expect("run id")
+        .to_string();
+    h.crash_restart();
+    let (status, run) = h.call("GET", &format!("/v1/runs/{run_id}"), None, "");
+    assert_eq!(status, 200, "{run}");
+    assert_eq!(
+        run.get("state").and_then(Json::as_str),
+        Some("interrupted"),
+        "{run}"
+    );
+    let ended = h.records("turn.ended");
+    assert_eq!(
+        ended
+            .first()
+            .and_then(|record| record.get("payload"))
+            .and_then(|payload| payload.get("stop_reason"))
+            .and_then(Json::as_str),
+        Some("error"),
+        "{ended:?}"
+    );
+    let (_, view) = h.call("GET", &format!("/v1/conversations/{id}"), None, "");
+    assert!(
+        view.get("open_turns")
+            .and_then(Json::as_array)
+            .is_some_and(<[Json]>::is_empty),
+        "{view}"
+    );
+}

@@ -22,7 +22,7 @@ pub(crate) fn spawn_child_locked(
     restarted: bool,
 ) -> Result<StartReceipt, SupervisorError> {
     let (binary, pin) = prepare_binary(shared)?;
-    let (config_dir, agents) = prepare_config(shared)?;
+    let (config_dir, agents, config_text) = prepare_config(shared)?;
     {
         let mut state = lock(&shared.inner);
         state.daemon = DaemonState::Starting;
@@ -38,6 +38,7 @@ pub(crate) fn spawn_child_locked(
         }
     };
     *lock(&shared.rendered_agents) = agents;
+    *lock(&shared.rendered_config) = config_text;
     {
         let mut state = lock(&shared.inner);
         state.pid = Some(current.pid);
@@ -66,7 +67,7 @@ fn prepare_binary(shared: &Arc<Shared>) -> Result<(PathBuf, Pin), SupervisorErro
     Ok((binary, pin))
 }
 
-fn prepare_config(shared: &Arc<Shared>) -> Result<(PathBuf, Vec<String>), SupervisorError> {
+fn prepare_config(shared: &Arc<Shared>) -> Result<(PathBuf, Vec<String>, String), SupervisorError> {
     let config_dir = shared
         .config
         .config_dir
@@ -79,7 +80,7 @@ fn prepare_config(shared: &Arc<Shared>) -> Result<(PathBuf, Vec<String>), Superv
         shared.config.bridge_command.as_deref(),
         &shared.log,
     ) {
-        Ok((_, agents)) => Ok((config_dir, agents)),
+        Ok((_, agents, text)) => Ok((config_dir, agents, text)),
         Err(error) => {
             let message = format!(
                 "cannot prepare ZeroClaw config at {}: {error}",

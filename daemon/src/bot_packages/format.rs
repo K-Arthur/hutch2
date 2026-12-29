@@ -80,6 +80,10 @@ pub fn parse(value: &Json) -> Result<Package, PackageError> {
             "a package names at most {MAX_SKILLS} skills"
         )));
     }
+    for skill in &skills {
+        crate::skills::validate_skill_id(skill)
+            .map_err(|_| invalid("skills must be a list of skill ids".to_string()))?;
+    }
     let package = Package {
         manifest,
         templates,
@@ -87,7 +91,7 @@ pub fn parse(value: &Json) -> Result<Package, PackageError> {
         skills,
         raw: value.clone(),
     };
-    check_links(&package).map_err(invalid)?;
+    super::links::check_links(&package).map_err(invalid)?;
     let stated = super::canonical::sorted(field(value, "permission_profile")?);
     if stated != super::canonical::sorted(&permission_profile(&package.templates)) {
         return Err(invalid(
@@ -280,63 +284,17 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
     if entry.mention_rule != "lead" && entry.mention_rule != "mentions_only" {
         return Err("entry.mention_rule must be lead or mentions_only".to_string());
     }
+    if entry.title.len() > 200 {
+        return Err("entry.title must be 1 to 200 bytes".to_string());
+    }
     Ok(entry)
 }
 
-/// Delegates and the entry name agents of this package; a delegate is never
-/// wider than the agent that lists it; a dm has one agent and a group 2 to 8.
-fn check_links(package: &Package) -> Result<(), String> {
-    for template in &package.templates {
-        if let Some(skill) = template
-            .tools
-            .iter()
-            .filter_map(|tool| tool.strip_prefix("skill."))
-            .find(|skill| !package.skills.iter().any(|listed| listed == skill))
-        {
-            return Err(format!(
-                "{} uses skill {skill}, which skills does not list",
-                template.template_id
-            ));
-        }
-        if template.delegates.len() > crate::bots::delegates::MAX_DELEGATES {
-            return Err(format!("{} lists too many delegates", template.template_id));
-        }
-        for target in &template.delegates {
-            let delegate = package
-                .template(target)
-                .filter(|delegate| delegate.template_id != template.template_id)
-                .ok_or_else(|| {
-                    format!(
-                        "{} delegates to unknown agent {target}",
-                        template.template_id
-                    )
-                })?;
-            if let Some(tool) = delegate
-                .tools
-                .iter()
-                .find(|tool| !template.tools.contains(tool))
-            {
-                return Err(format!(
-                    "{target} can use {tool}, which {} cannot",
-                    template.template_id
-                ));
-            }
-        }
-    }
-    let entry = &package.entry;
-    let mut roster = vec![entry.lead.clone()];
-    roster.extend(entry.members.iter().cloned());
-    if roster.iter().any(|id| package.template(id).is_none()) {
-        return Err("the entry names an agent the package does not hold".to_string());
-    }
-    let size = roster.len();
-    match entry.kind.as_str() {
-        "dm" if size != 1 => Err("a dm entry has one agent and no members".to_string()),
-        "group" if !(2..=crate::conversations::MAX_GROUP_AGENTS).contains(&size) => {
-            Err("a group entry has 2 to 8 agents".to_string())
-        }
-        _ => Ok(()),
-    }
+/// The skill id a `skill.<id>` or `skill.<id>.<script>` tool names.
+pub fn skill_id_of_tool(tool: &str) -> Option<&str> {
+    let rest = tool.strip_prefix("skill.")?;
+    let id = rest.split('.').next().unwrap_or("");
+    (!id.is_empty()).then_some(id)
 }
 
 /// `MAJOR.MINOR.PATCH` as numbers, for comparing an update with what is
