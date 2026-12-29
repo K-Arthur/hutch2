@@ -50,6 +50,8 @@ pub fn approval() -> Approval {
         policy_reason: None,
         decision_id: None,
         intent_flag: None,
+        kind: None,
+        computer: None,
         run_seq: 1,
         store_seq: 1,
     }

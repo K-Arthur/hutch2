@@ -247,7 +247,14 @@ pub fn build_card(
         policy = Some(view);
         policy_trace = Some(trace);
     }
-    let batching = classify_batching(&approval.action.class, policy.as_ref(), batch_setting);
+    let mut batching = classify_batching(&approval.action.class, policy.as_ref(), batch_setting);
+    if approval.is_computer() {
+        batching = BatchingView {
+            low_risk: false,
+            batched: false,
+            reason: "a computer approval shows the page and is never batched".to_string(),
+        };
+    }
     let evidence = detail
         .map(|detail| evidence_for(approval, detail))
         .unwrap_or_default();

@@ -118,3 +118,27 @@ pub(super) fn text_at(value: &serde_json::Value, pointer: &str) -> String {
         .unwrap_or("")
         .to_string()
 }
+
+/// Standard base64 for the picture data URI sent to the phone webview.
+pub(super) fn base64_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let first = chunk[0];
+        let second = chunk.get(1).copied().unwrap_or(0);
+        let third = chunk.get(2).copied().unwrap_or(0);
+        out.push(ALPHABET[(first >> 2) as usize] as char);
+        out.push(ALPHABET[(((first & 0x03) << 4) | (second >> 4)) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            ALPHABET[(((second & 0x0f) << 2) | (third >> 6)) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ALPHABET[(third & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}

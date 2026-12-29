@@ -8,6 +8,7 @@ mod recommend;
 mod records;
 mod regret;
 mod settings;
+mod shot;
 mod view;
 mod what;
 mod why;
@@ -73,7 +74,10 @@ pub fn approval_decide(
     practice: Option<bool>,
     state: State<'_, AppState>,
 ) -> Value {
-    if !matches!(decision.as_str(), "approve_once" | "approve_class" | "deny") {
+    if !matches!(
+        decision.as_str(),
+        "approve_once" | "approve_class" | "allow_run" | "deny"
+    ) {
         return json!({
             "ok": false,
             "error": {

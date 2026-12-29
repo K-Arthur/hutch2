@@ -8,7 +8,7 @@ use hutch_policy::{
 
 use crate::json::Json;
 
-use super::{ActionProposal, GateOutcome, PolicyGate, bridge, config::PolicyFiles, intent, spend};
+use super::{GateOutcome, PolicyGate, bridge, config::PolicyFiles, intent, spend};
 
 pub(super) struct RunContext {
     pub(super) session_id: Option<String>,
@@ -34,6 +34,8 @@ pub(super) struct ProposalMeta {
     pub(super) source_approval_id: String,
     pub(super) correlated_tool_call_id: Option<String>,
     pub(super) command: Option<String>,
+    pub(super) kind: Option<String>,
+    pub(super) computer: Option<Json>,
 }
 
 impl PolicyGate {
@@ -55,29 +57,10 @@ impl PolicyGate {
             source_approval_id: permission.source_approval_id.clone(),
             correlated_tool_call_id: None,
             command: None,
+            kind: None,
+            computer: None,
         };
-        self.evaluate_action_with(run_id, action, meta, context, now)
-    }
-
-    pub fn evaluate_action(
-        &self,
-        run_id: &str,
-        proposal: &ActionProposal,
-        now: &str,
-    ) -> Result<GateOutcome, String> {
-        let context = if self.private.is_private(run_id) {
-            self.private_context(run_id, now, true)?
-        } else {
-            self.context(run_id, now, true)?
-        };
-        let meta = ProposalMeta {
-            summary: proposal.summary.clone(),
-            summary_truncated: proposal.summary_truncated,
-            source_approval_id: proposal.source_approval_id.clone(),
-            correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
-            command: None,
-        };
-        self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
+        self.evaluate_action_with(run_id, action, meta, context, now, || None)
     }
 
     pub(super) fn context(
@@ -145,31 +128,32 @@ impl PolicyGate {
         }
     }
 
-    fn evaluate_action_with(
+    pub(super) fn evaluate_action_with<F>(
         &self,
         run_id: &str,
         action: Action,
-        meta: ProposalMeta,
+        mut meta: ProposalMeta,
         context: RunContext,
         now: &str,
-    ) -> Result<GateOutcome, String> {
+        prepare: F,
+    ) -> Result<GateOutcome, String>
+    where
+        F: FnOnce() -> Option<Json>,
+    {
         let request = self.policy_request(run_id, action, &context, now);
         let snapshot = SpendSnapshot {
             run: context.spend.run,
             day: context.spend.day,
             by_class: context.spend.by_class.clone(),
         };
-        let (decision, intent_outcome) = if let Some(decided) =
-            self.delegation_decision(&request, &context, &meta.summary, run_id, now)
+        let (decision, intent_outcome) =
+            self.decide_for(run_id, &request, &meta, &context, &snapshot, now);
+        if decision.decision == hutch_policy::Decision::Park
+            && meta.kind.is_some()
+            && !context.private
         {
-            (decided, None)
-        } else if let Some(deny) =
-            super::proposal_guard::protected_write_decision(self, &request, &context, now)
-        {
-            (deny, None)
-        } else {
-            self.checked_decision(run_id, &request, &meta, &context, &snapshot, now)
-        };
+            meta.computer = prepare();
+        }
         let delegated = (request.action.tool == super::delegation_guard::TOOL
             && decision.decision == hutch_policy::Decision::Allow)
             .then(|| decision.clone());
@@ -198,6 +182,33 @@ impl PolicyGate {
             )?;
         }
         Ok(outcome)
+    }
+
+    fn decide_for(
+        &self,
+        run_id: &str,
+        request: &hutch_policy::PolicyRequest,
+        meta: &ProposalMeta,
+        context: &RunContext,
+        snapshot: &SpendSnapshot,
+        now: &str,
+    ) -> (PolicyDecision, Option<intent::IntentOutcome>) {
+        if let Some(granted) =
+            super::grants::decision_for(self.run_grant(run_id), request, context, now)
+        {
+            return (granted, None);
+        }
+        if let Some(decided) =
+            self.delegation_decision(request, context, &meta.summary, run_id, now)
+        {
+            return (decided, None);
+        }
+        if let Some(deny) =
+            super::proposal_guard::protected_write_decision(self, request, context, now)
+        {
+            return (deny, None);
+        }
+        self.checked_decision(run_id, request, meta, context, snapshot, now)
     }
 
     pub(super) fn policy_request(

@@ -99,6 +99,21 @@ impl ToolHost {
     where
         F: FnOnce() -> Result<ToolExecution, String>,
     {
+        self.run_previewed(call, executor, || None)
+    }
+
+    /// As `run`, with a preparation closure called only if the gate parks the
+    /// action and never for a private run. Used for computer approval payloads.
+    pub fn run_previewed<F, P>(
+        &self,
+        call: &ProposedCall,
+        executor: F,
+        prepare: P,
+    ) -> Result<CallResult, String>
+    where
+        F: FnOnce() -> Result<ToolExecution, String>,
+        P: FnOnce() -> Option<Json>,
+    {
         let now = now_rfc3339();
         self.record_proposal(call, &now)?;
         if let Some(reason) = crate::policy::carve_out::sensitive_class_refusal(call.action.class) {
@@ -118,7 +133,9 @@ impl ToolHost {
             source_approval_id: call.tool_call_id.clone(),
             correlated_tool_call_id: Some(call.tool_call_id.clone()),
         };
-        let outcome = self.gate.evaluate_action(&call.run_id, &proposal, &now)?;
+        let outcome =
+            self.gate
+                .evaluate_action_previewed(&call.run_id, &proposal, &now, prepare)?;
         let mut executor = Some(executor);
         match outcome {
             GateOutcome::Immediate(decision) if decision.decision == Decision::Allow => {

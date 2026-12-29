@@ -14,6 +14,13 @@ pub struct Classified {
     pub display: String,
     pub summary: String,
     pub reversible: bool,
+    /// A readable sentence for the approval card, never page text.
+    pub sentence: String,
+    /// The element's role and name for a computer approval target.
+    pub target_role: Option<String>,
+    pub target_name: Option<String>,
+    /// The page address shown on the approval target.
+    pub target_url: Option<String>,
 }
 
 /// Words on a control that make a click that class. Checked in this order, so
@@ -112,27 +119,48 @@ fn classified(class: ActionClass, url: &str, host: &str, summary: String) -> Cla
         display: format!("page on {host}"),
         summary: summary.chars().take(120).collect(),
         reversible: matches!(class, ActionClass::Read),
+        sentence: summary.chars().take(160).collect(),
+        target_role: None,
+        target_name: None,
+        target_url: Some(url.to_string()),
     }
+}
+
+fn with_element(
+    mut judged: Classified,
+    element: &Element,
+    url: &str,
+    sentence: String,
+) -> Classified {
+    judged.target_role = Some(element.role.clone());
+    judged.target_name = Some(element.name.clone());
+    judged.target_url = Some(url.to_string());
+    judged.sentence = sentence.chars().take(160).collect();
+    judged
 }
 
 pub fn open(url: &str) -> Result<Classified, String> {
     let url = web_url(url)?;
-    Ok(classified(
+    let mut judged = classified(
         ActionClass::Network,
         &url.url,
         &url.host,
         format!("open {}", url.url),
-    ))
+    );
+    judged.sentence = format!("Open {}", url.url);
+    Ok(judged)
 }
 
 pub fn snapshot(page: &Page) -> Result<Classified, String> {
     let url = on_page(page)?;
-    Ok(classified(
+    let mut judged = classified(
         ActionClass::Read,
         &url.url,
         &url.host,
         format!("read the page on {}", url.host),
-    ))
+    );
+    judged.sentence = format!("Read the page on {}", url.host);
+    Ok(judged)
 }
 
 /// A click on a link goes where the link goes; a click on anything else acts
@@ -141,23 +169,26 @@ pub fn click(page: &Page, reference: &str) -> Result<Classified, String> {
     let current = on_page(page)?;
     let element = element(page, reference)?;
     let summary = format!("click {} \"{}\"", element.role, element.name);
+    let sentence = format!("Click \u{201c}{}\u{201d} on {}", element.name, current.host);
     if element.role == "link"
         && let Some(destination) = element.url.as_deref()
         && let Ok(destination) = web_url(destination)
     {
-        return Ok(classified(
+        let judged = classified(
             class_of_control(element),
             &destination.url,
             &destination.host,
             summary,
-        ));
+        );
+        return Ok(with_element(judged, element, &current.url, sentence));
     }
-    Ok(classified(
+    let judged = classified(
         class_of_control(element),
         &current.url,
         &current.host,
         summary,
-    ))
+    );
+    Ok(with_element(judged, element, &current.url, sentence))
 }
 
 pub fn fill(page: &Page, reference: &str, text: &str) -> Result<Classified, String> {
@@ -180,12 +211,14 @@ pub fn fill(page: &Page, reference: &str, text: &str) -> Result<Classified, Stri
         text.chars().count(),
         element.name
     );
-    Ok(classified(
-        ActionClass::Network,
-        &current.url,
-        &current.host,
-        summary,
-    ))
+    let sentence = format!(
+        "Type {} characters into \u{201c}{}\u{201d} on {}",
+        text.chars().count(),
+        element.name,
+        current.host
+    );
+    let judged = classified(ActionClass::Network, &current.url, &current.host, summary);
+    Ok(with_element(judged, element, &current.url, sentence))
 }
 
 /// Enter can submit a form, so it is classed as a send; other keys act on
@@ -198,22 +231,21 @@ pub fn press(page: &Page, key: &str) -> Result<Classified, String> {
     } else {
         ActionClass::Network
     };
-    Ok(classified(
-        class,
-        &current.url,
-        &current.host,
-        format!("press {key}"),
-    ))
+    let mut judged = classified(class, &current.url, &current.host, format!("press {key}"));
+    judged.sentence = format!("Press {key} on {}", current.host);
+    Ok(judged)
 }
 
 pub fn back(page: &Page) -> Result<Classified, String> {
     let current = on_page(page)?;
-    Ok(classified(
+    let mut judged = classified(
         ActionClass::Network,
         &current.url,
         &current.host,
         "go back".to_string(),
-    ))
+    );
+    judged.sentence = format!("Go back on {}", current.host);
+    Ok(judged)
 }
 
 #[cfg(test)]

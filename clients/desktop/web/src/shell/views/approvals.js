@@ -103,6 +103,30 @@ function practiceBanner(practice) {
   </section>`;
 }
 
+function grantsPanel(grants) {
+  const list = Array.isArray(grants) ? grants : [];
+  const rows = list.map((grant) => `<div class="setting-row" data-computer-grant="${escapeHtml(grant.run_id)}">
+      <div class="setting-copy"><span class="setting-name">${escapeHtml(grant.bot_id)} · ${escapeHtml(grant.domain)}</span>
+        <span class="setting-note">Click and type until this run finishes</span></div>
+      <hutch-button kind="secondary" size="sm" data-grant-end="${escapeHtml(grant.run_id)}">End</hutch-button>
+    </div>`).join("");
+  return `<hutch-panel data-computer-grants>
+    <span slot="header" class="panel-title">Allowed for a run</span>
+    <span class="setting-note">${list.length} active</span>
+    ${rows || '<p class="empty">No site is allowed for a run.</p>'}
+  </hutch-panel>`;
+}
+
+function neverPanel() {
+  return `<hutch-panel data-computer-never>
+    <span slot="header" class="panel-title">Never allowed</span>
+    <div class="setting-row"><div class="setting-copy"><span class="setting-name">Pay, sign, delete</span>
+      <span class="setting-note">Take over finishes them in the agent’s browser. Taking over is not in this version.</span></div></div>
+    <div class="setting-row"><div class="setting-copy"><span class="setting-name">Password fields</span>
+      <span class="setting-note">Agents never read or type them, and screenshots black them out.</span></div></div>
+  </hutch-panel>`;
+}
+
 export function renderApprovals(view, route, notices, error = "", practice = false) {
   if (error || !view?.available) {
     const message = error || "The approvals inbox could not read the store.";
@@ -125,6 +149,12 @@ export function renderApprovals(view, route, notices, error = "", practice = fal
       : "Every parked action with what it is, why it parked, what it costs so far, what happens if approved, and Hutch's recommendation from the policy record.",
     icon("shield", "sm"),
   );
+  const hasComputer = pending.some((card) => card.kind === "computer")
+    || settled.some((card) => card.kind === "computer")
+    || (Array.isArray(view.grants) && view.grants.length > 0);
+  const computerRail = hasComputer && !practice
+    ? `${grantsPanel(view.grants)}${neverPanel()}`
+    : "";
   const pendingHtml = pending.length
     ? section("Waiting on you", pending, notices, focusId, practice)
     : `<section class="approval-section" aria-label="Waiting on you">
@@ -145,6 +175,7 @@ export function renderApprovals(view, route, notices, error = "", practice = fal
     <div class="approvals-layout">
       <div class="approvals-main">${pendingHtml}${settledHtml}</div>
       <aside class="approvals-rail" aria-label="${practice ? "Practice approval" : "Approval settings and regret"}">
+        ${computerRail}
         ${practice ? practicePanel(view) : settingPanel(view.settings)}
         ${practice ? "" : regretPanel(view.regret)}
       </aside>

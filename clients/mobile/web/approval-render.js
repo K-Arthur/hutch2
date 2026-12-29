@@ -22,9 +22,27 @@
     return { name: M.botName(state.bots, botId), face: M.botFace(state.bots, botId) };
   }
 
+  function computerPreview(approval) {
+    const computer = approval.computer || {};
+    const target = computer.target || {};
+    const shot = computer.screenshot?.data_uri;
+    const preview = shot
+      ? `<div class="approval-computer-preview"><img src="${esc(shot)}" alt="${esc(AM.computerAlt(approval))}"></div>`
+      : `<div class="approval-computer-preview none"><span>${approval.private ? "Private run · no image kept" : "No picture was kept for this step."}</span></div>`;
+    const element = target.role && target.name ? `${target.role} “${target.name}”`
+      : target.role || (target.name ? `“${target.name}”` : "");
+    const line = [element, target.url || approval.target?.value || ""].filter(Boolean).join(" · ");
+    return `<div class="approval-computer-preview-wrap">${preview}` +
+      `<div class="approval-computer-copy"><strong data-computer-sentence>${esc(computer.sentence || approval.summary || "A browser step is waiting")}</strong>` +
+      `${line ? `<span data-computer-target>${esc(line)}</span>` : ""}</div></div>`;
+  }
+
   function renderDetail(approval) {
     if (AM.isPractice(approval)) {
       return `<div class="approval-card"><div class="approval-letter"><p>${esc(approval.summary || "Practice approval")}</p></div></div>`;
+    }
+    if (AM.isComputer(approval)) {
+      return `<div class="approval-card" data-approval-computer>${computerPreview(approval)}</div>`;
     }
     const target = approval.target || {};
     const rows = [];
@@ -102,8 +120,16 @@
       `<div class="approval-body">${renderDetail(approval)}${renderFacts(approval)}` +
       `${renderNotes(approval)}${notice}${waiting}</div>` +
       `<div class="approval-actions">${renderOptions(approval, busy)}` +
+      `${phoneComputerNote(approval)}` +
       `<button class="approval-link" type="button" data-action="${run && !AM.isPractice(approval) ? "approval-open-job" : "close-approval"}">` +
       `${esc(linkLabel)}</button></div></section>`;
+  }
+
+  function phoneComputerNote(approval) {
+    const offered = Array.isArray(approval.options)
+      && approval.options.some((option) => (option && option.decision === "allow_run"));
+    if (!AM.isComputer(approval) || !offered) return "";
+    return `<p class="approval-computer-note" data-computer-note>Allow on this site for this run is on the computer only.</p>`;
   }
 
   function renderReceipt(state, approval) {

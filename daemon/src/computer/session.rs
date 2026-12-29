@@ -146,6 +146,54 @@ impl Session {
         Ok(text)
     }
 
+    /// Takes the redacted approval picture for the target element into `path`.
+    /// The overlay is removed again whether the screenshot succeeds or not;
+    /// any failure removes nothing here, the caller owns the file.
+    pub fn capture_preview(
+        &mut self,
+        path: &Path,
+        role: &str,
+        name: &str,
+    ) -> Result<Option<(f64, f64, f64, f64)>, String> {
+        let script = super::preview::overlay_script(role, name);
+        let evaluated = self.tool(
+            "agent_browser_eval",
+            Json::object(vec![("script", Json::string(script))]),
+        );
+        let rect = match evaluated {
+            Ok(result) => {
+                let data = mcp_client::data(&result).cloned().unwrap_or(Json::Null);
+                rect_of(data.get("result").and_then(|value| value.get("box")))
+            }
+            Err(error) => {
+                let _ = self.cleanup_overlay();
+                return Err(error);
+            }
+        };
+        let shot = self.tool(
+            "agent_browser_screenshot",
+            Json::object(vec![
+                ("path", Json::string(path.to_string_lossy().to_string())),
+                ("format", Json::string("png")),
+            ]),
+        );
+        let cleaned = self.cleanup_overlay();
+        shot?;
+        cleaned?;
+        Ok(rect)
+    }
+
+    fn cleanup_overlay(&mut self) -> Result<(), String> {
+        self.tool(
+            "agent_browser_eval",
+            Json::object(vec![(
+                "script",
+                Json::string(super::preview::CLEANUP_SCRIPT),
+            )]),
+        )
+        .map(|_| ())
+    }
+
     /// The labels of the page's secret fields. An error here leaves the page
     /// unchecked, and classify.rs then refuses every fill on it.
     fn protected_fields(&mut self) -> Result<Vec<String>, String> {
@@ -181,6 +229,13 @@ impl Drop for Session {
     fn drop(&mut self) {
         self.close();
     }
+}
+
+fn rect_of(value: Option<&Json>) -> Option<(f64, f64, f64, f64)> {
+    let value = value?;
+    let field = |key: &str| value.get(key).and_then(Json::as_f64);
+    let rect = (field("x")?, field("y")?, field("width")?, field("height")?);
+    (rect.2 > 0.0 && rect.3 > 0.0 && rect.0.is_finite() && rect.1.is_finite()).then_some(rect)
 }
 
 fn with_step_limit(arguments: Json, millis: u64) -> Json {

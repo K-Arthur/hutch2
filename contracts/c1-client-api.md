@@ -964,9 +964,31 @@ offers none of them.
 | Streaming is bursty with arbitrary boundaries | SSE with per-run `seq`, `after` cursor, terminal content |
 | Cost is Hutch-computed, with generation id and endpoint | Budget entries carry both plus token counts and pricing state |
 
+## v1.18 amendment (December 28, 2026)
+
+C1 moves to `1.18.0` additively for computer use approvals with a page picture.
+
+- `Approval` gains optional nullable `kind` (`"computer"`) and optional
+  nullable `computer`: `sentence`, `class`, `actor`, the person's `intent`, a
+  typed `target` `{role, name, url}`, optional element `box` and optional
+  `screenshot` metadata (`artifact_id`, `sha256`, `bytes`, `width`, `height`,
+  `mime: "image/png"`, `expires_at`, `redacted: true`). Ordinary approvals keep
+  `kind: null` and `computer: null`.
+- `GET /v1/approvals/{approval_id}/screenshot` returns the redacted PNG bytes
+  for a computer approval from this computer's `computer/screenshots/` store.
+  The picture is kept seven days, never synced or exported, never taken in a
+  private run, and answers `404 screenshot_not_found` when absent or expired.
+- `approval` options and `ApprovalDecisionRequest` accept `allow_run` for a
+  computer approval: the person allows click and type steps on that one site
+  for that run only. It creates no standing rule, ends with the run, and is
+  never offered for send, pay, sign or delete.
+- `GET /v1/computer/grants` lists active run-scoped site grants and
+  `POST /v1/computer/grants/{run_id}/end` ends one. None of the new routes is
+  offered to an assistant.
+
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.17.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.18.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

@@ -117,6 +117,16 @@ impl App {
         self.dirty = true;
     }
 
+    pub(crate) fn picture(&mut self, approval_id: String, result: Result<String, Problem>) {
+        match result {
+            Ok(path) => self.set_notice(format!("opened the redacted picture: {path}")),
+            Err(problem) => self.set_notice(format!(
+                "picture unavailable for {approval_id}: {}",
+                problem.text()
+            )),
+        }
+    }
+
     pub(crate) fn apply_computer_changed(&mut self, verb: &str, result: Result<Value, Problem>) {
         match result {
             Ok(body) if body.get("stopped").and_then(Value::as_bool) == Some(false) => {

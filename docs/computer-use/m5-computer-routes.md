@@ -24,9 +24,10 @@ browser nor stop or clear one.
 - **Sites:** the allowed sites are the policy's domain allowlist, the same
   list for every assistant, and a site not on it is refused (not asked
   about). Editing that list stays where it is today, in the policy file.
-- **Take over and hand back, and approvals of kind `computer` with a picture
-  of what will be clicked:** not built. A Send step parks in Approvals like
-  any other call, and Pay, Sign and Delete are refused at the tool path.
+- **Take over and hand back:** not built. Computer approvals with a redacted
+  picture, `allow_run` grants and the desktop/terminal/phone screens arrived
+  in M6 ([m6-computer-approvals.md](m6-computer-approvals.md)); a Send step
+  still parks, and Pay, Sign and Delete are refused at the tool path.
 - **Pictures:** none are taken at level 0, so the Screen rows have no
   thumbnails and there is nothing to delete.
 

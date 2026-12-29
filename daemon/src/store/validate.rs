@@ -1,5 +1,6 @@
 use crate::json::Json;
 
+mod computer;
 mod money;
 mod routing;
 mod shape;
@@ -247,13 +248,14 @@ fn validate_approval_requested(payload: &Json) -> Result<(), String> {
     require_enum_array(
         payload,
         "options",
-        &["approve_once", "approve_class", "deny"],
+        &["approve_once", "approve_class", "allow_run", "deny"],
         context,
     )?;
     require_string(payload, "expires_at", context)?;
     optional_nullable_string(payload, "policy_reason", context)?;
     optional_nullable_string(payload, "decision_id", context)?;
     optional_nullable_string(payload, "requested_at", context)?;
+    computer::validate_approval_computer(payload, context)?;
     Ok(())
 }
 
@@ -305,7 +307,7 @@ fn validate_approval_decided(payload: &Json) -> Result<(), String> {
     require_enum(
         payload,
         "decision",
-        &["approve_once", "approve_class", "deny"],
+        &["approve_once", "approve_class", "allow_run", "deny"],
         context,
     )?;
     require_string(payload, "option_id", context)?;

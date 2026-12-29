@@ -48,7 +48,10 @@ pub fn build_card(approval: &Value, detail: &Value, settings: &Settings) -> Resu
         policy_reason,
         run_started,
     );
+    let (kind, computer, batching) = computer_parts(approval, payload, assessed.batching, settings);
     let interpretation = json!({
+        "kind": kind,
+        "computer": computer,
         "options": options,
         "run_state": detail.get("run").and_then(|run| run.get("state")).cloned().unwrap_or(Value::Null),
         "settled_reason": batching::settled_reason(assessed.state_record.as_ref()),
@@ -57,13 +60,43 @@ pub fn build_card(approval: &Value, detail: &Value, settings: &Settings) -> Resu
         "cost": cost.to_json(),
         "consequence": assessed.consequence,
         "recommendation": assessed.recommendation,
-        "batching": assessed.batching,
+        "batching": batching,
         "trace": assessed.trace,
     });
     if let (Some(target), Some(source)) = (card.as_object_mut(), interpretation.as_object()) {
         target.extend(source.clone());
     }
     Ok(card)
+}
+
+fn computer_parts(
+    approval: &Value,
+    payload: &Value,
+    batching: Value,
+    settings: &Settings,
+) -> (Value, Value, Value) {
+    let kind = approval
+        .get("kind")
+        .or_else(|| payload.get("kind"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    let computer = approval
+        .get("computer")
+        .or_else(|| payload.get("computer"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    let batching = if kind.as_str() == Some("computer") {
+        json!({
+            "low_risk": false,
+            "batched": false,
+            "text": "Interrupts now — shows the page",
+            "reason": "a computer approval shows the picture and is never batched",
+            "setting": settings.batch_low_risk,
+        })
+    } else {
+        batching
+    };
+    (kind, computer, batching)
 }
 
 fn state_of(approval: &Value) -> &str {

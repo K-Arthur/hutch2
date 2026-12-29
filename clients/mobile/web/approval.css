@@ -275,3 +275,22 @@
 .confirm-progress { display: flex; align-items: center; justify-content: center; gap: 5px; height: 8px; }
 .confirm-progress span { width: 6px; height: 6px; border-radius: var(--radius-chip); background: var(--color-primary); }
 .confirm-progress span.active { width: 20px; }
+
+.approval-computer-preview-wrap { display: grid; gap: 10px; padding: 10px; }
+.approval-computer-preview {
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-ground);
+  overflow: hidden;
+}
+.approval-computer-preview img { display: block; width: 100%; height: auto; }
+.approval-computer-preview.none {
+  min-height: 78px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+}
+.approval-computer-copy { display: grid; gap: 4px; padding: 0 2px; }
+.approval-computer-copy strong { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.approval-computer-copy span { color: var(--color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.approval-computer-note { color: var(--color-text-tertiary); font-size: 12px; line-height: 1.4; text-align: center; }

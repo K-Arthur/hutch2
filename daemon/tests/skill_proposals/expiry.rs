@@ -57,6 +57,8 @@ fn seed_expired_proposal(store: &Store, now: &str) {
         action_tool: "proposal.skill.create",
         target_kind: "path",
         target_value: "skills/expired-skill",
+        kind: None,
+        computer: None,
         command: Some("skill draft: expired-skill"),
         summary: "Propose new skill expired-skill",
         summary_truncated: false,

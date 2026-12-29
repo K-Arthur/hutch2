@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::channel::DaemonClient;
 
-use super::{card, compact, regret, settings};
+use super::{card, compact, regret, settings, shot};
 
 const APPROVALS_TIMEOUT: Duration = Duration::from_secs(10);
 const DETAIL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -25,7 +25,11 @@ pub fn build_view(
     };
     let settings = settings::load(app_data)?;
     let details = fetch_details(client, &list, focus);
-    let (cards, skipped) = build_cards(&list, &details, &settings);
+    let (mut cards, skipped) = build_cards(&list, &details, &settings);
+    shot::attach(client, &mut cards);
+    let grants = client
+        .get_cached("/v1/computer/grants", DETAIL_TIMEOUT)
+        .unwrap_or(Value::Array(Vec::new()));
     let regret = regret::compute(&list, rules.as_ref(), now_secs());
     let brief_ids: Vec<Value> = cards
         .iter()
@@ -42,6 +46,7 @@ pub fn build_view(
         "available": true,
         "source": "transcript_store",
         "cards": cards,
+        "grants": grants,
         "skipped": skipped,
         "pending": pending,
         "settled": settled,

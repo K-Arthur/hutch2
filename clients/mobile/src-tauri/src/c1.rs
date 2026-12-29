@@ -112,6 +112,11 @@ impl Api {
         )
     }
 
+    /// Fetch the redacted PNG of a computer approval from the paired computer.
+    pub fn approval_screenshot(&self, approval_id: &str) -> Result<Vec<u8>, ApiError> {
+        super::c1_picture::approval_screenshot(&self.base_url, &self.token, approval_id)
+    }
+
     /// Send one prompt as a new run via `POST /v1/runs`.
     pub fn send_message(&self, bot_id: &str, prompt: &str) -> Result<Value, ApiError> {
         let key = daemon_client::new_idempotency_key("mobile-send");
@@ -205,7 +210,7 @@ pub fn interpret(response: Response) -> Result<Value, ApiError> {
     })
 }
 
-fn invalid(message: &str) -> ApiError {
+pub(crate) fn invalid(message: &str) -> ApiError {
     ApiError::Problem {
         status: 0,
         code: "invalid_request".to_string(),

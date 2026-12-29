@@ -9,9 +9,11 @@ use crate::work::run::short_id;
 use crate::work::time::{now_secs, short_time};
 
 mod batch;
+pub mod computer;
 mod record;
 
 pub use batch::batch_lines;
+pub use computer::computer_lines;
 pub use record::record_lines;
 
 pub fn approval_lines(app: &App, approval_id: &str, width: usize) -> (Vec<Line>, Role) {
@@ -27,6 +29,9 @@ pub fn approval_lines(app: &App, approval_id: &str, width: usize) -> (Vec<Line>,
     };
     let now = now_secs();
     let border = border_role(&card);
+    if card.approval.is_computer() {
+        return (computer_lines(app, &card, width, now), border);
+    }
     let pulse = card.approval.state == "pending" && app.approval_pulse(&card.approval.id);
     let mut lines = Vec::new();
     approval_header(&mut lines, app, &card, width, now, pulse);
@@ -38,7 +43,7 @@ pub fn approval_lines(app: &App, approval_id: &str, width: usize) -> (Vec<Line>,
     (lines, border)
 }
 
-fn border_role(card: &ApprovalCard) -> Role {
+pub(super) fn border_role(card: &ApprovalCard) -> Role {
     if card.approval.state == "pending" {
         Role::Warning
     } else if card.approval.state == "approved" && card.evidence.executions.len() == 1 {
@@ -80,7 +85,7 @@ pub(super) fn state_glyph(app: &App, card: &ApprovalCard, now: i64) -> char {
     }
 }
 
-fn approval_header(
+pub(super) fn approval_header(
     lines: &mut Vec<Line>,
     app: &App,
     card: &ApprovalCard,
@@ -128,7 +133,7 @@ fn approval_header(
     lines.extend(wrap_spans(&header, width));
 }
 
-fn header_tail(approval: &ApprovalView, now: i64) -> String {
+pub(super) fn header_tail(approval: &ApprovalView, now: i64) -> String {
     if approval.state == "pending" && !crate::work::is_expired(&approval.expires_at, now) {
         return approval.expiry_text(now);
     }
@@ -289,7 +294,7 @@ fn approval_hints(app: &App, card: &ApprovalCard, now: i64) -> Vec<(&'static str
     hints
 }
 
-fn cost_and_trace(lines: &mut Vec<Line>, card: &ApprovalCard, width: usize) {
+pub(super) fn cost_and_trace(lines: &mut Vec<Line>, card: &ApprovalCard, width: usize) {
     let approval = &card.approval;
     let mut line = Line::new();
     push_span(
@@ -323,7 +328,7 @@ fn cost_and_trace(lines: &mut Vec<Line>, card: &ApprovalCard, width: usize) {
     }
 }
 
-fn outcome_line(lines: &mut Vec<Line>, card: &ApprovalCard, width: usize, now: i64) {
+pub(super) fn outcome_line(lines: &mut Vec<Line>, card: &ApprovalCard, width: usize, now: i64) {
     let approval = &card.approval;
     if approval.state == "pending" && !crate::work::is_expired(&approval.expires_at, now) {
         return;

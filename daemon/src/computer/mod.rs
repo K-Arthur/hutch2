@@ -4,14 +4,17 @@
 //! target, and only then passed to agent-browser. Nothing here decides
 //! whether an action may happen.
 
+mod approval;
 pub mod backend;
 pub mod catalog;
 pub mod classify;
 mod mcp_client;
 pub mod observe;
 pub mod page;
+pub mod preview;
 mod reap;
 pub mod screen;
+pub mod screenshots;
 mod session;
 mod status;
 
@@ -61,6 +64,7 @@ fn text_arg<'a>(arguments: &'a Json, key: &str) -> Result<&'a str, String> {
 
 impl Computer {
     pub fn new(app_data: PathBuf, store: Arc<Store>) -> Self {
+        screenshots::sweep(&app_data);
         let chrome_check = ChromeCheck::begin(&app_data);
         Self {
             app_data,

@@ -8,3 +8,4 @@
 - [x] FEAT_PHASE5 — End-to-end QA, code review and merge-readiness handoff
 - [x] CREATOR_PHASE2 — Track B Phase 2: Content planning, multi-platform creation & social scheduling
 - [x] CREATOR_PHASE4 — Benchmarks, hardening, licensing & merge readiness
+- [x] CU_M6 — Computer approvals with a redacted page picture + typed target, run-scoped `allow_run` grants, desktop AH02/AH03, terminal 64, phone AJ04/AJ05; downloads/uploads deferred after research

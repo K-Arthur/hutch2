@@ -1,4 +1,4 @@
-# C2: Policy decision contract (v1.3)
+# C2: Policy decision contract (v1.4)
 
 Status: v1.3, additive amendment of the Phase 1 v1 pack. Machine shape: [c2-policy-decision.json](./c2-policy-decision.json).
 Owner: Lane A. Consumers: policy engine (S1.5), approvals service (S1.6), daemon,
@@ -174,16 +174,29 @@ records the checker in `hutch:intent` unmapped records; folding the same fields
 into `policy.decision` is a named follow-up. An approval of a flagged item
 records `intent_override: true` on C3's `approval.decided` payload.
 
+## Computer approvals and `allow_run`
+
+A computer use step that parks for a person is still a C2 `park` decision
+with the same reason codes, typed target and expiry. Its approval requirement
+may also offer `allow_run` beside `approve_once` and `deny`: a person choosing
+it allows the same class on that one site until that run ends. It is never a
+standing rule, is never offered for a send, pay, sign or delete action, and is
+not available in a private run. The policy decision stays class-only; the
+daemon's approval record (C1/C3) carries the computer kind, target and redacted
+screenshot artifact.
+
 ## Change rules
 
-C2 is versioned `1.3.0`. The v1.1 amendment added optional `day_spend` and
+C2 is versioned `1.4.0`. The v1.1 amendment added optional `day_spend` and
 `spend_by_class` to the context and wrote down the tier-coverage rule; both are
 additive. The v1.2 amendment reconciles prose with the schema and makes the
 `send_exception` requirement on a `send` `StandingRule` explicit in the schema
 (matching the prose and shipped S1.6 rule validation); no reason code, action
 class, tier or `narrows_only` changes. The v1.3 amendment corrects the prose
 and invariant for outside-workspace writes (they park rather than deny) and
-adds the optional `intent` object. A further change needs a PR note, a
+adds the optional `intent` object. The v1.4 amendment adds the optional
+`allow_run` approval option for run-scoped computer site grants; no reason
+code, action class, tier or `narrows_only` changes. A further change needs a PR note, a
 version bump and the board told. The reason-code enum, the barred classes, the
 four tiers and `narrows_only` are the parts a client may rely on; widening any of
 them is a major change, not a patch.

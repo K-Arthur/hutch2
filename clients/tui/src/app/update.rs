@@ -119,6 +119,7 @@ impl App {
             AppEvent::ComputerChanged { verb, result } => {
                 self.apply_computer_changed(&verb, result)
             }
+            AppEvent::ApprovalPicture(id, result) => self.picture(id, result),
             _ => {}
         }
     }

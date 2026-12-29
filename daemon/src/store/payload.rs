@@ -117,6 +117,8 @@ pub struct ApprovalRequested<'a> {
     pub action_tool: &'a str,
     pub target_kind: &'a str,
     pub target_value: &'a str,
+    pub kind: Option<&'a str>,
+    pub computer: Option<&'a Json>,
     pub command: Option<&'a str>,
     pub summary: &'a str,
     pub summary_truncated: bool,
@@ -129,7 +131,7 @@ pub struct ApprovalRequested<'a> {
 }
 
 pub fn approval_requested(input: &ApprovalRequested<'_>) -> Json {
-    Json::object(vec![
+    let mut fields = vec![
         ("approval_id", Json::string(input.approval_id)),
         ("source_approval_id", Json::string(input.source_approval_id)),
         (
@@ -168,7 +170,14 @@ pub fn approval_requested(input: &ApprovalRequested<'_>) -> Json {
         ("policy_reason", Json::from(input.policy_reason)),
         ("decision_id", Json::from(input.decision_id)),
         ("requested_at", Json::from(input.requested_at)),
-    ])
+    ];
+    if let Some(kind) = input.kind {
+        fields.push(("kind", Json::string(kind)));
+    }
+    if let Some(computer) = input.computer {
+        fields.push(("computer", computer.clone()));
+    }
+    Json::object(fields)
 }
 
 pub fn policy_decision(decision: Json, approval_id: Option<&str>) -> Json {

@@ -263,10 +263,18 @@ impl App {
         if self.move_approval_focus(key, items, current, false) {
             return;
         }
+        let computer = self
+            .work
+            .approvals
+            .iter()
+            .find(|approval| approval.id == id)
+            .is_some_and(|approval| approval.is_computer());
         match key.code {
             KeyCode::Char('a') => self.dispatch_decide_approval(id, "approve_once"),
-            KeyCode::Char('c') => self.dispatch_decide_approval(id, "approve_class"),
+            KeyCode::Char('s') if computer => self.dispatch_decide_approval(id, "allow_run"),
+            KeyCode::Char('c') if !computer => self.dispatch_decide_approval(id, "approve_class"),
             KeyCode::Char('d') => self.dispatch_decide_approval(id, "deny"),
+            KeyCode::Char('v') if computer => self.dispatch_open_approval_picture(id),
             KeyCode::Char('v') => self.open_approval_record(id),
             KeyCode::Char('r') => {
                 if let Some(approval) = self.work.approvals.iter().find(|item| item.id == id) {
@@ -316,9 +324,22 @@ impl App {
             }
             KeyCode::Char('A') => self.dispatch_batch_approve(),
             KeyCode::Char('a') => self.dispatch_decide_approval(&ids[selected], "approve_once"),
+            KeyCode::Char('s') => self.dispatch_decide_approval(&ids[selected], "allow_run"),
             KeyCode::Char('c') => self.dispatch_decide_approval(&ids[selected], "approve_class"),
             KeyCode::Char('d') => self.dispatch_decide_approval(&ids[selected], "deny"),
-            KeyCode::Char('v') => self.open_approval_record(&ids[selected]),
+            KeyCode::Char('v') => {
+                let computer = self
+                    .work
+                    .approvals
+                    .iter()
+                    .find(|approval| approval.id == ids[selected])
+                    .is_some_and(|approval| approval.is_computer());
+                if computer {
+                    self.dispatch_open_approval_picture(&ids[selected]);
+                } else {
+                    self.open_approval_record(&ids[selected]);
+                }
+            }
             KeyCode::Char('r') => {
                 if let Some(run_id) = self.current_run_id() {
                     self.open_run_detail(&run_id);

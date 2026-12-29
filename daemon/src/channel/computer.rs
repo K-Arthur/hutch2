@@ -53,6 +53,14 @@ pub(super) fn route(
             Some(clear(state, request, agent, stream))
         }
         ["v1", "runs", run, "screen"] if method == "GET" => Some(screen(state, run, stream)),
+        ["v1", "computer", "grants"] if method == "GET" => Some(send(
+            stream,
+            200,
+            &Json::Array(state.agent_gate.run_grants()),
+        )),
+        ["v1", "computer", "grants", run, "end"] if method == "POST" => {
+            Some(end_grant(state, run, stream))
+        }
         ["v1", "computer", ..] => Some(fail(stream, 404, "not_found", "no such computer route")),
         _ => None,
     }
@@ -77,6 +85,23 @@ fn key(request: &Request) -> Option<&str> {
     request
         .header("idempotency-key")
         .filter(|key| key.len() >= 8)
+}
+
+fn end_grant(state: &Arc<ChannelState>, run: &str, stream: &mut TcpStream) -> Result<(), String> {
+    let valid = !run.is_empty()
+        && run.len() <= 80
+        && run
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'));
+    if !valid {
+        return fail(stream, 400, "invalid_run_id", "not a run id");
+    }
+    let ended = state.agent_gate.end_run_grant(run);
+    send(
+        stream,
+        200,
+        &Json::object(vec![("ended", Json::from(ended))]),
+    )
 }
 
 fn stop(state: &Arc<ChannelState>, agent: &str, stream: &mut TcpStream) -> Result<(), String> {

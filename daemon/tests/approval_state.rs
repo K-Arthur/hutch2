@@ -53,6 +53,8 @@ fn park(run_id: &str, id: &str) -> ParkRequest {
         action_tool: "write_file".to_string(),
         target_kind: "path".to_string(),
         target_value: "notes/todo.md".to_string(),
+        kind: None,
+        computer: None,
         command: None,
         summary: "path: notes/todo.md".to_string(),
         summary_truncated: false,

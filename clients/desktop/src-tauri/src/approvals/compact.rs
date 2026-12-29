@@ -156,6 +156,8 @@ fn identity_json(approval: &Value, fields: &Fields, state: &str) -> Value {
         "model": Value::Null,
         "provider": Value::Null,
         "backend": backend,
+        "kind": approval.get("kind").cloned().unwrap_or(Value::Null),
+        "computer": approval.get("computer").cloned().unwrap_or(Value::Null),
     })
 }
 

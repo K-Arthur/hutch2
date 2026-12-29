@@ -152,3 +152,105 @@ fn a_browser_left_by_a_stopped_daemon_is_stopped_when_the_next_one_starts() {
     assert!(still.is_empty(), "the old Chrome survived: {still:?}");
     drop(second);
 }
+
+fn element_ref(snapshot: &str, role: &str, name: &str) -> String {
+    let marker = format!("{role} \\\"{name}\\\" [ref=");
+    let plain = format!("{role} \"{name}\" [ref=");
+    let start = snapshot
+        .find(&marker)
+        .map(|at| at + marker.len())
+        .or_else(|| snapshot.find(&plain).map(|at| at + plain.len()))
+        .unwrap_or_else(|| panic!("no {role} {name} in {snapshot}"));
+    snapshot[start..]
+        .chars()
+        .take_while(char::is_ascii_alphanumeric)
+        .collect()
+}
+
+fn preview_for_save(computer: &Computer) -> (Json, hutch_daemon::computer::classify::Classified) {
+    let snapshot = computer
+        .call("run-1", "alpha", "computer_snapshot", &Json::object(vec![]))
+        .expect("snapshot")
+        .to_string();
+    let save = element_ref(&snapshot, "button", "Save");
+    let judged = computer
+        .classify(
+            "alpha",
+            "computer_click",
+            &Json::object(vec![("ref", Json::string(save))]),
+        )
+        .expect("judged click");
+    let payload = computer
+        .approval_preview("run-1", "alpha", &judged, "save the draft")
+        .expect("preview");
+    (payload, judged)
+}
+
+fn assert_preview_payload(payload: &Json) {
+    let sentence = payload
+        .get("sentence")
+        .and_then(Json::as_str)
+        .expect("sentence");
+    assert!(
+        sentence.contains("Click") && sentence.contains("Save"),
+        "{sentence}"
+    );
+    let target = payload.get("target").expect("target");
+    assert_eq!(target.get("role").and_then(Json::as_str), Some("button"));
+    assert_eq!(target.get("name").and_then(Json::as_str), Some("Save"));
+    assert!(
+        payload
+            .get("box")
+            .is_some_and(|value| !matches!(value, Json::Null))
+    );
+    let shot = payload.get("screenshot").expect("screenshot");
+    assert_eq!(shot.get("redacted").and_then(Json::as_bool), Some(true));
+    assert_eq!(shot.get("width").and_then(Json::as_u64), Some(1280));
+    assert!(
+        shot.get("height")
+            .and_then(Json::as_u64)
+            .is_some_and(|height| height > 0),
+        "{shot}"
+    );
+}
+
+fn assert_picture_file(app_data: &std::path::Path, payload: &Json) {
+    let id = payload
+        .get("screenshot")
+        .and_then(|shot| shot.get("artifact_id"))
+        .and_then(Json::as_str)
+        .expect("artifact id");
+    let path = app_data
+        .join("computer/screenshots")
+        .join(format!("{id}.png"));
+    let bytes = std::fs::read(&path).expect("picture saved");
+    assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    let meta = std::fs::metadata(&path).expect("meta");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(meta.permissions().mode() & 0o777, 0o600);
+    }
+}
+
+#[test]
+#[ignore = "needs HUTCH_AGENT_BROWSER_BIN and HUTCH_CHROME_BIN"]
+fn an_approval_preview_takes_one_redacted_picture_and_keeps_it_private() {
+    let (_dir, app_data) = installed();
+    let computer = computer(&app_data);
+    let server = page_server_support::PageServer::start(PAGE);
+    open(&computer, &server.url());
+    let (payload, judged) = preview_for_save(&computer);
+    assert_preview_payload(&payload);
+    assert_picture_file(&app_data, &payload);
+    let private = computer
+        .approval_preview("private-1", "alpha", &judged, "private")
+        .expect_err("private runs never take a picture");
+    assert!(private.contains("private"), "{private}");
+    drop(computer);
+    assert!(
+        gone(&app_data),
+        "left running: {:?}",
+        browser_processes(&app_data)
+    );
+}

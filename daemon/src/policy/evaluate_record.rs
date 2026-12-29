@@ -85,10 +85,19 @@ impl PolicyGate {
             .approval
             .as_ref()
             .ok_or_else(|| "a park decision has no approval requirement".to_string())?;
+        let is_computer =
+            meta.kind.as_deref() == Some("computer") && request.action.class.as_str() == "network";
         let options = requirement
             .options
             .iter()
             .map(|option| option.as_str().to_string())
+            .map(|option| {
+                if is_computer && option == "approve_class" {
+                    "allow_run".to_string()
+                } else {
+                    option
+                }
+            })
             .collect();
         let command = meta
             .command
@@ -102,6 +111,8 @@ impl PolicyGate {
             action_tool: request.action.tool.clone(),
             target_kind: request.action.target.kind.as_str().to_string(),
             target_value: request.action.target.value.clone(),
+            kind: meta.kind.clone(),
+            computer: meta.computer.clone(),
             command,
             summary: meta.summary.clone(),
             summary_truncated: meta.summary_truncated,

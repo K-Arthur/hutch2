@@ -69,7 +69,11 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
         receipt_target: format!("hutch:{}", ctx.tool.name),
     };
     let receipt_target = call.receipt_target.clone();
-    let result = host.run(&call, || run_tool(ctx, receipt_target));
+    let result = host.run_previewed(
+        &call,
+        || run_tool(ctx, receipt_target),
+        || prepare_preview(ctx, judged.as_ref(), &prompt),
+    );
     match result {
         Ok(done) => Outcome {
             is_error: !done.executed,
@@ -77,6 +81,28 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
             content: done.content,
         },
         Err(error) => refused(&format!("the call could not be recorded: {error}")),
+    }
+}
+
+fn prepare_preview(
+    ctx: &CallContext<'_>,
+    judged: Option<&Classified>,
+    prompt: &str,
+) -> Option<Json> {
+    let judged = judged?;
+    if ctx.gate.is_private_run(&ctx.grant.run_id) {
+        return None;
+    }
+    match ctx
+        .runner
+        .approval_preview(&ctx.grant.run_id, ctx.tool, &ctx.arguments, judged, prompt)
+    {
+        Some(Ok(value)) => Some(value),
+        Some(Err(reason)) => {
+            eprintln!("hutch agent bridge: approval picture skipped: {reason}");
+            None
+        }
+        None => None,
     }
 }
 

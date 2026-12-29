@@ -21,6 +21,8 @@ pub struct ParkRequest {
     pub action_tool: String,
     pub target_kind: String,
     pub target_value: String,
+    pub kind: Option<String>,
+    pub computer: Option<Json>,
     pub command: Option<String>,
     pub summary: String,
     pub summary_truncated: bool,
@@ -81,6 +83,8 @@ impl PolicyQueue {
             action_tool: &request.action_tool,
             target_kind: &request.target_kind,
             target_value: &request.target_value,
+            kind: request.kind.as_deref(),
+            computer: request.computer.as_ref(),
             command: request.command.as_deref(),
             summary: &request.summary,
             summary_truncated: request.summary_truncated,
@@ -138,7 +142,10 @@ impl PolicyQueue {
         decided_by: &str,
         standing_rule_id: Option<&str>,
     ) -> Result<Approval, String> {
-        if !matches!(decision, "approve_once" | "approve_class" | "deny") {
+        if !matches!(
+            decision,
+            "approve_once" | "approve_class" | "allow_run" | "deny"
+        ) {
             return Err(format!("unknown approval decision {decision}"));
         }
         let _guard = lock(&self.inner.transition);

@@ -61,6 +61,8 @@ impl PolicyGate {
             source_approval_id: prepared.proposal_id.clone(),
             correlated_tool_call_id: None,
             command: Some(prepared.render.clone()),
+            kind: None,
+            computer: None,
         };
         let outcome = self
             .evaluate_proposal_action(&prepared.run_id, prepared.action(), meta, now)

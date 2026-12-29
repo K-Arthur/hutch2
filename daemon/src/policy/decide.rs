@@ -55,12 +55,10 @@ impl PolicyGate {
             }
         }
         if decision != "approve_class" {
-            let approval = self
-                .queue
-                .decide(approval_id, decision, decided_by)
-                .map_err(|message| GateError::new("approval_decision_failed", message))?;
-            self.record_override(&approval, decision, decided_by)?;
-            return Ok(approval);
+            if decision == "allow_run" {
+                return self.decide_allow_run(approval_id, decided_by, rule.is_some());
+            }
+            return self.decide_plain(approval_id, decision, decided_by);
         }
         let approval = self.pending_approval(approval_id)?;
         self.check_rule_class(&approval)?;
@@ -74,6 +72,88 @@ impl PolicyGate {
             .decide_with_rule(approval_id, decision, decided_by, Some(&created.id))
             .map_err(|message| GateError::new("approval_decision_failed", message))?;
         self.record_override(&decided, decision, decided_by)?;
+        Ok(decided)
+    }
+
+    fn decide_plain(
+        &self,
+        approval_id: &str,
+        decision: &str,
+        decided_by: &str,
+    ) -> Result<Approval, GateError> {
+        let approval = self
+            .queue
+            .decide(approval_id, decision, decided_by)
+            .map_err(|message| GateError::new("approval_decision_failed", message))?;
+        self.record_override(&approval, decision, decided_by)?;
+        Ok(approval)
+    }
+
+    fn grant_target(&self, approval: &Approval) -> Result<(String, String), GateError> {
+        let host = crate::computer::page::web_url(&approval.target_value)
+            .map_err(|reason| {
+                GateError::new(
+                    "invalid_approval",
+                    format!("this approval has no site address to grant: {reason}"),
+                )
+            })?
+            .host;
+        let bot_id = self
+            .store
+            .run(&approval.run_id)
+            .map_err(|error| GateError::new("approval_decision_failed", error.to_string()))?
+            .map(|detail| detail.run.bot_id)
+            .ok_or_else(|| {
+                GateError::new(
+                    "approval_decision_failed",
+                    "the run for this computer approval is missing",
+                )
+            })?;
+        Ok((host, bot_id))
+    }
+
+    /// `allow_run` allows one computer site for the rest of one run. It is
+    /// offered only on a computer approval and never creates a standing rule.
+    fn decide_allow_run(
+        &self,
+        approval_id: &str,
+        decided_by: &str,
+        rule_present: bool,
+    ) -> Result<Approval, GateError> {
+        if rule_present {
+            return Err(GateError::new(
+                "invalid_standing_rule",
+                "allow_run is a run grant; it does not take a standing rule",
+            ));
+        }
+        let approval = self.pending_approval(approval_id)?;
+        if approval.kind.as_deref() != Some("computer")
+            || !approval.options.iter().any(|option| option == "allow_run")
+        {
+            return Err(GateError::new(
+                "invalid_decision",
+                "allow_run is not offered for this approval",
+            ));
+        }
+        if approval.state != ApprovalState::Pending {
+            return self
+                .queue
+                .decide_with_rule(&approval.id, "allow_run", decided_by, None)
+                .map_err(|message| GateError::new("approval_decision_failed", message));
+        }
+        let (host, bot_id) = self.grant_target(&approval)?;
+        let decided = self
+            .queue
+            .decide_with_rule(&approval.id, "allow_run", decided_by, None)
+            .map_err(|message| GateError::new("approval_decision_failed", message))?;
+        self.record_override(&decided, "allow_run", decided_by)?;
+        let grant =
+            super::grants::new_grant(&approval.run_id, &bot_id, &approval.action_class, &host);
+        let mut grants = self
+            .run_grants
+            .lock()
+            .map_err(|_| GateError::new("approval_decision_failed", "grant map unavailable"))?;
+        grants.insert(approval.run_id.clone(), grant);
         Ok(decided)
     }
 

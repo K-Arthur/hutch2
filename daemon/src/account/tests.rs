@@ -125,3 +125,24 @@ fn cached_entitlement_age_updates_on_refresh_and_detects_stale() {
     assert!(crate::account::now_unix().saturating_sub(checked_at) <= MAX_CACHED_AGE_SECONDS);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn computer_screenshots_never_enter_the_sync_bundle() {
+    let marker = "COMPUTER-SCREENSHOT-MARKER-7A2F";
+    let root = temp_dir("sync-screenshot");
+    let shots = root.join("computer/screenshots");
+    std::fs::create_dir_all(&shots).expect("screenshots dir");
+    std::fs::write(shots.join("shot-1-1.png"), marker).expect("screenshot");
+    let bundle = sync::collect_bundle(&root).expect("bundle");
+    let files = bundle.get("files").and_then(Json::as_array).expect("files");
+    assert!(
+        files.iter().all(|entry| !entry
+            .get("path")
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .starts_with("computer/")),
+        "a computer screenshot entered the sync bundle"
+    );
+    assert!(!bundle.to_string().contains(marker));
+    let _ = std::fs::remove_dir_all(root);
+}

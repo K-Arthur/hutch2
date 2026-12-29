@@ -217,6 +217,19 @@ function bindApprovals(main, ctx) {
       busy = false;
     }
   });
+  view.addEventListener("click", async (event) => {
+    const end = event.composedPath().find((node) => node?.dataset?.grantEnd);
+    if (!end || busy) return;
+    busy = true;
+    try {
+      await ctx.api.abcRequest("POST", `/v1/computer/grants/${encodeURIComponent(end.dataset.grantEnd)}/end`, {});
+      await ctx.refreshRoute();
+    } catch (error) {
+      ctx.showError(error);
+    } finally {
+      busy = false;
+    }
+  });
   view.addEventListener("hutch-approval", async (event) => {
     const { approvalId, decision } = event.detail || {};
     if (!approvalId || !decision || busy) return;

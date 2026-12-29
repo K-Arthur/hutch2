@@ -94,6 +94,8 @@ impl PolicyGate {
             policy_reason: Some(decision.reason_code.as_str().to_string()),
             decision_id: Some(decision.decision_id.clone()),
             intent_flag: None,
+            kind: None,
+            computer: None,
             run_seq: 0,
             store_seq: 0,
         };

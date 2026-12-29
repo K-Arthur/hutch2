@@ -43,11 +43,11 @@ kept. There are no pictures at level 0.
 
 ## Not in this part
 
-Take over and hand back (AH04), screen approvals with a picture (AH02,
-AH03), the live panel beside a chat (AH01), per-agent site lists and adding
-a site from the app, and the macOS and Linux desktop-control setup rows
-(AG01 to AG03 beyond what level 0 needs). These need daemon parts that do not
-exist yet; see the build report.
+Take over and hand back (AH04), the live panel beside a chat (AH01),
+per-agent site lists and adding a site from the app, and the macOS and Linux
+desktop-control setup rows (AG01 to AG03 beyond what level 0 needs). Screen
+approvals with a picture (AH02, AH03) arrived in M6
+([m6-computer-approvals.md](m6-computer-approvals.md)).
 
 ## Verification
 
