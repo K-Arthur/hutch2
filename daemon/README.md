@@ -109,10 +109,14 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   versions in `policy/src/lib.rs`) and are gated against the contracts,
   generated tokens and conformance records by `scripts/check_versions.py`.
 - **Credential storage:** `keychain:<service>/<provider>` through `secret-tool`
-  on Linux, or `<app-data>/secrets/credentials.json` (0700 folder, 0600 file)
-  when the keychain is unavailable or `HUTCH_CREDENTIAL_STORE=file`.
-  `HUTCH_KEYCHAIN_SERVICE` defaults to `hutch`. Provider records may reference
-  `env:<NAME>` directly.
+  on Linux, or the authenticated Vault store at `<app-data>/vault/store.json`
+  when the keychain is unavailable or `HUTCH_CREDENTIAL_STORE=file` (requires
+  `HUTCH_VAULT_MASTER_KEY`, `HUTCH_VAULT_KEY_FILE` or the keychain
+  `service=hutch, provider=vault-master` entry). `vault:user/<id>` and
+  `vault:bot/<bot>/<id>` references resolve through the same Vault with kind and
+  service enforcement; `env:<NAME>` still works directly. The old plaintext
+  `secrets/credentials.json` is no longer read. `HUTCH_KEYCHAIN_SERVICE`
+  defaults to `hutch`.
 - **Setup and provider env:** `HUTCH_DEFAULT_WORKSPACE` sets the default
   workspace folder. FCM credentials use `HUTCH_FCM_CREDENTIAL` (default
   `env:HUTCH_FCM_SERVICE_ACCOUNT`). Relay registration uses
@@ -122,9 +126,42 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   `GET /v1/daemon/status`. `hutch-daemon status` prints the supervisor state
   file and `hutch-daemon logs` tails the engine log. Port 8787 in use: start
   with `--port 0` and use the printed port. `keychain_unavailable`: install
-  `secret-tool`/unlock the Secret Service or set `HUTCH_CREDENTIAL_STORE=file`.
+  `secret-tool`/unlock the Secret Service, or set `HUTCH_CREDENTIAL_STORE=file`
+  together with a Vault master key (`hutch-daemon vault init --key-file PATH`
+  and `HUTCH_VAULT_KEY_FILE`). `vault_key_unavailable`: the Vault store exists
+  but the key source is missing; restore the key, do not create a new one beside
+  the store.
   Missing engine: rerun `install --source PATH` and `probe`; the supervisor
   reports readiness from the ACP `initialize` handshake.
+
+## Vault and credential routes
+
+- `src/vault/` — separate security domain: XChaCha20-Poly1305 envelopes with a
+  random per-record data key wrapped under an HKDF-SHA256 key-encryption key,
+  AAD bound to record id/owner/kind/revision; master keys from
+  `HUTCH_VAULT_MASTER_KEY`, `HUTCH_VAULT_KEY_FILE` (a single 64-hex key or a
+  `1.0.0` key-ring JSON with `active`, `keys`; file must be 0600 and outside
+  app-data) or the OS keychain; missing keys never auto-generate. The store is
+  `<app-data>/vault/store.json` (0600 in a 0700 folder) and the HMAC-chained
+  audit log is `<app-data>/vault/audit.jsonl`. Short-lived revocable capability
+  handles (`cap-...`) gate bot/agent resolution; metadata never implies
+  plaintext and no route returns a stored value.
+- Channel routes (bearer-gated, `/v1/vault`): `GET status`, `GET records`,
+  `POST records` (write-only `value`), `GET/PATCH/DELETE records/{id}`,
+  `POST records/{id}/revoke`, `POST verify`, `POST rotate`, `POST reload-keys`,
+  `GET audit`, `GET/POST capabilities`, `DELETE capabilities/{id}`,
+  `POST capabilities/revoke-run`, `POST capabilities/revoke-bot`,
+  `POST capabilities/revoke-all`. Status codes: 400 invalid/unsupported,
+  403 access denied/revoked/expired, 404 missing, 409 duplicate id,
+  503 missing key/store busy, 500 corrupt ciphertext or tampered audit.
+- CLI: `hutch-daemon vault status|list|verify|audit|init|rotate`. `init
+  --key-file PATH | --keychain` generates and installs a master key (hex never
+  printed); `rotate` rewraps every record and re-MACs the audit chain under the
+  active key while keeping previous keys in the ring for staged rotation.
+- `/v1/vault/*` is exposed in the desktop app under **Settings > Vault**
+  (write-only secret entry, masked replace, revoke/delete, verify, rotate, audit
+  history). See [docs/vault-and-secure-sign-in.md](../docs/vault-and-secure-sign-in.md)
+  for the threat model, runbook, key backup and verification matrix.
 
 ## Supervisor (S1.3)
 
@@ -782,10 +819,12 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   and router order from `router.json` (id, object, owned_by), never an empty
   placeholder list.
 - Provider keys, plan keys and ChatGPT tokens live in the OS keychain by
-  default (`secret-tool` on Linux) or in the permissioned fallback
-  `<app-data>/secrets/credentials.json` (0700 folder, 0600 file) when the
-  keychain is unavailable or `HUTCH_CREDENTIAL_STORE=file` is set. Secrets are
-  never written to provider records, transcripts or logs.
+  default (`secret-tool` on Linux) or encrypted in the Vault fallback
+  `<app-data>/vault/store.json` when the keychain is unavailable or
+  `HUTCH_CREDENTIAL_STORE=file` is set (master key from
+  `HUTCH_VAULT_MASTER_KEY`, `HUTCH_VAULT_KEY_FILE` or the OS keychain; missing
+  key fails with `vault_key_unavailable`). Secrets are never written to
+  provider records, transcripts or logs.
 - Key management routes: `POST /v1/setup/provider/key` (plan ids run the plan
   check and record), `POST /v1/setup/provider/check` (live validation, optional
   `test: true` chat probe), `DELETE /v1/setup/provider/key` (remove key/login and

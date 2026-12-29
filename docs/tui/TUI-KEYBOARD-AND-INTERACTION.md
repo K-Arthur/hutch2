@@ -173,9 +173,10 @@ exists. Each key works only while its step is still open.
 | enter | Save the assistant's name once the model and workspace are set |
 | esc | Leave the current field, then back to the start screen |
 
-A key is read from the field into the OS keychain (or the permissioned
-`<app-data>/secrets/credentials.json` when `HUTCH_CREDENTIAL_STORE=file` or no
-keychain is available) and is never shown again. Connecting a hosted provider
+A key is read from the field into the OS keychain (or, when
+`HUTCH_CREDENTIAL_STORE=file` or no keychain is available, encrypted in the
+`<app-data>/vault/` store with the configured Vault master key) and is never
+shown again. Connecting a hosted provider
 sends one test request to that provider; a local model stays on this machine.
 
 ## Posture and models

@@ -7,8 +7,10 @@ keychain at `keychain:<service>/<id>` (`hutch` by default; `HUTCH_KEYCHAIN_SERVI
 isolates it); the provider file keeps only that reference.
 Connecting runs one real test request through the router, as before. On a
 host without a Secret Service (or with `HUTCH_CREDENTIAL_STORE=file`), the key
-is stored in `<app-data>/secrets/credentials.json` with a 0700 folder and 0600
-file instead; the provider file still keeps only the reference. Stored keys can
+is stored encrypted in the Vault at `<app-data>/vault/store.json` (0600) under
+the configured Vault master key; the provider file still keeps only the
+reference. Vault-backed references (`vault:user/<id>`) work the same way and
+add a tamper-evident audit entry on every resolution. Stored keys can
 be revalidated with `POST /v1/setup/provider/check` (optional `{"test": true}`
 runs a chat probe) and removed with `DELETE /v1/setup/provider/key` or
 `hutch-daemon setup {check-key,remove-key}`.
@@ -97,11 +99,13 @@ desktop route plan ids through the same check and subscription record.
 ## Headless / environment credentials
 
 On a headless Linux host without an unlocked Secret Service, set
-`HUTCH_CREDENTIAL_STORE=file` and connect normally; keys are stored in
-`<app-data>/secrets/credentials.json` (0600 in a 0700 folder) and the daemon and
-desktop share the same fallback. Provider records may also reference an existing
-process environment variable directly with `credential_ref: "env:NAME"` when a
-key is supplied by the launcher instead of stored.
+`HUTCH_CREDENTIAL_STORE=file` and a Vault master key
+(`hutch-daemon vault init --key-file /secure/vault-key.json` and
+`HUTCH_VAULT_KEY_FILE=/secure/vault-key.json`), then connect normally; keys are
+encrypted in `<app-data>/vault/store.json` and the daemon and desktop share the
+same fallback. Provider records may also reference an existing process
+environment variable directly with `credential_ref: "env:NAME"` when a key is
+supplied by the launcher instead of stored.
 
 ## Not covered
 

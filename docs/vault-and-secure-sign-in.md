@@ -5,6 +5,12 @@ threat model for the Vault and secure sign-in work, and the operating rules for
 the implementation. It is linked from [docs/README.md](README.md) and covers
 both the local daemon (`daemon/`) and the web accounts service (`accounts/`).
 
+> **Implementation status (2026-12-29):** sections 1-2 describe the baseline
+> found before this work. The implemented Vault, credential seam, routes, CLI,
+> account sign-in and verification results are recorded in sections 6-10 below
+> (including the replacement of the plaintext file credential fallback with the
+> authenticated Vault store).
+
 ## 1. What the repository actually does today
 
 ### Local daemon (`daemon/`)
@@ -532,3 +538,279 @@ explicit authorization is given.
 Verification matrix is updated at the end of the work in section 8 (the
 operator runbook lives in [docs/vault-and-secure-sign-in.md](vault-and-secure-sign-in.md)
 and [accounts/README.md](../accounts/README.md)).
+
+
+## 6. Vault implementation
+
+### 6.1 Modules and ownership
+
+- `daemon/src/vault/` is a separate security domain with one responsibility per
+  file: `crypto.rs` (XChaCha20-Poly1305 + HKDF + HMAC), `key.rs`/`key_source.rs`
+  (master keys, key ring, file/keychain sources), `store.rs` (atomic 0600 JSON
+  store + short cross-process lock), `record.rs`/`record_validate.rs` (record
+  identity, kind, owner, grants and validation), `record_ops.rs` (create,
+  update, delete, revoke), `resolve.rs`/`service_ops.rs` (principal resolution
+  and allowlist service operations), `capability.rs` (short-lived revocable
+  handles), `secret_ref.rs` (typed references), `resolver.rs` (redacted runtime
+  resolver and header injection), `rotate.rs` (rewrap + audit re-MAC),
+  `audit.rs` (HMAC chain), `access.rs` (permission matrix), `error.rs` (stable
+  codes), `mod.rs` (Vault lifecycle/status).
+- `daemon/src/provider/credentials/` keeps the allowlist seam. `vault:...`
+  references are accepted for every slot family and resolve only through
+  `Vault::resolve_service`, which binds the record kind to the family's service
+  (`provider`, `plan`, `subscription`, `push`, `channels`, `studio`, `videogen`,
+  `mcp`). `keychain:` slots use the OS keychain when available; otherwise
+  (or with `HUTCH_CREDENTIAL_STORE=file`) they are stored encrypted in the
+  Vault under a deterministic `vault:user/fallback-<hash>` record. The old
+  plaintext `secrets/credentials.json` backend was removed; it is no longer
+  read or written (operators re-enter old keys once).
+- `daemon/src/channel/routes/vault.rs` and `vault_admin.rs` expose the
+  bearer-gated routes; `daemon/src/cli/vault.rs` adds
+  `hutch-daemon vault status|list|verify|audit|init|rotate`.
+- `clients/desktop` exposes Settings > Vault through `commands_vault.rs` and
+  `views/settings-vault.js`: masked write-only secret entry, masked value
+  replacement, revoke/delete, verify, rotate, capability revoke and audit
+  history. Values are never returned to the webview or stored in JS state.
+
+### 6.2 Encryption and key hierarchy
+
+- Every record has a random 256-bit data key. The value is sealed with
+  XChaCha20-Poly1305 using a random 24-byte nonce and AAD
+  `hutch-vault-value-v1|<id>|<owner>|<kind>|<revision>`.
+- The data key is wrapped with XChaCha20-Poly1305 under a per-key-id KEK derived
+  from the master key with HKDF-SHA256 (`hutch-vault-kek-salt-v1` and
+  `hutch-vault-kek-v1:<key_id>`), with its own random nonce and AAD
+  `hutch-vault-dek-v1|<key_id>|<binding>`.
+- The envelope is versioned (`version: 1`, `key_id`, `wrap_nonce`,
+  `wrapped_dek`, `value_nonce`, `ciphertext`). Swapping envelopes between
+  records, moving a record to another owner/kind/revision, tampering ciphertext
+  or using the wrong key all fail authentication (`vault_corrupt_ciphertext`,
+  `vault_key_unavailable`).
+- Master key sources (highest first): `HUTCH_VAULT_MASTER_KEY` (64 hex; optional
+  `HUTCH_VAULT_PREVIOUS_MASTER_KEYS`), `HUTCH_VAULT_KEY_FILE` (64-hex key or a
+  versioned key-ring JSON `{version, active, keys}`), OS keychain
+  (`secret-tool`, service `hutch`, provider `vault-master`). Key files must be
+  mode 0600 (no group/other bits) and outside the app-data directory. A missing
+  key is a hard error on every operation; nothing is generated or written next
+  to the store.
+- Key ids are `mk-` + the first 12 hex characters of SHA-256(master key).
+- Rotation (`POST /v1/vault/rotate` or `hutch-daemon vault rotate`) loads the
+  staged ring (new key active plus old keys), rewraps every record's data key
+  without re-encrypting values, re-MACs the audit chain under the active key,
+  and reports `rewrapped`, `previous_active_key_id` and `active_key_id`. If an
+  old key is missing from the ring it fails before writing; the old key must
+  stay in the ring until the command succeeds.
+- `hutch-daemon vault init --key-file PATH | --keychain` generates a new key
+  and writes it to the explicit source; the hex key is never printed. It refuses
+  a path inside app-data.
+
+### 6.3 Audit and access control
+
+- `<app-data>/vault/audit.jsonl` (0600, 0700 folder) records create, update,
+  delete, revoke, rotate, verify, metadata view/list, resolve (ok/denied/error)
+  with sequence, timestamp, actor, record id, revision, outcome and a short
+  sanitized detail. The MAC covers the previous MAC and every field using an
+  HKDF-derived audit key; the chain is verified on open and every read.
+  Tampering fails closed with `vault_audit_tampered`. No secret value is ever
+  logged.
+- Principals: `User` (local operator; full metadata/admin), `Bot(id)` (resolve
+  own records or records explicitly granted to it, and only with a live
+  capability naming the exact reference), `Agent{run_id, bot_id}` (same, bound
+  to the run id; revoked by `revoke-run`), `Service(name)` (resolve/create/
+  update/delete only records of the service's own kind). Metadata access does
+  not imply plaintext access.
+- Capabilities are in-memory handles (`cap-<32 hex>`) with a principal, exact
+  allowed `vault:` references, a 1-86400 second TTL, revocation by id, by run,
+  by bot or all. The channel route `POST /v1/vault/capabilities` mints them;
+  expired or revoked handles stop resolution immediately.
+- Resolution errors are explicit and never fall back: missing/revoked/expired
+  records, owner or kind mismatch, denied capability, corrupt envelope, missing
+  key, unsupported reference. `ResolvedSecret` has a redacted `Debug`, no
+  `Display`/serialization, and wipes its buffer on drop; `SecretResolver` adds
+  guarded `env:` and `file:` references (file must be 0600, absolute, no `..`),
+  refuses `command:`, fails closed for unconfigured `external:` providers, and
+  supports egress-time header injection (`inject_header`). Bot and agent
+  principals cannot resolve `env:` or `file:` references.
+
+## 7. Secure sign-in implementation
+
+- `accounts/src/auth/` separates password hashing (`password.rs`), sessions
+  (`session.rs`), cookies (`cookies.rs`), throttling (`throttle.rs`),
+  one-time tokens (`tokens.rs`), mail transport (`mail.rs`), config/origin
+  rules (`config.rs`), audit (`audit.rs`), signup/signin/refresh (`ops.rs`) and
+  management operations (`ops_manage.rs`). `auth_routes.rs` serves `/v1/auth/*`
+  JSON; `auth_web.rs` and `auth_pages.rs` render the web pages.
+- Argon2id (19 MiB, t=2, p=1, 32-byte output, 16-byte random salt, PHC string);
+  dummy verification for unknown emails; 12-256 byte password policy.
+- Sessions: 256-bit access/refresh tokens stored hashed, access TTL 15 min,
+  refresh TTL 14 days rotated per refresh, absolute cap 30 days, previous
+  refresh hash kept for replay detection (reuse revokes the session). Per
+  session CSRF token. `HttpOnly` cookies with `SameSite=Lax` (access, `/`),
+  `SameSite=Strict` (refresh, `/v1/auth`) and `Secure` in TLS mode.
+- CSRF: token required on cookie-auth mutations via `X-CSRF-Token` or form
+  `csrf_token`; `Origin`/`Referer` checked when present. Browser web forms and
+  the account page carry the session CSRF token; account bearer tokens are no
+  longer embedded in URLs or HTML.
+- Recovery: password reset tokens (32 random bytes, stored hashed, 1 h TTL,
+  single-use atomic consume), verification tokens (24 h TTL, single-use). Both
+  are delivered only through the configured `mail_command` argv (message on
+  stdin); without one the endpoint returns `503 mail_unavailable`. Reset
+  confirms revoke all sessions and clear throttle state; responses for requests
+  are generic.
+- Reauthentication: `POST /v1/auth/reauth` verifies the password and records a
+  5-minute window on the session; logout-all, other-session revocation, password
+  change and legacy bearer token rotation require it (`reauth_required`).
+- Throttling is keyed by normalized email hash for known and unknown addresses
+  (30 s / 5 min / 15 min / 1 h progressive lockout) and stored in the accounts
+  file, bounded to 10,000 entries. Because the service is a single loopback
+  process with one data file, there is no cross-instance counter; if an operator
+  fronts it with a reverse proxy, the proxy should also rate-limit.
+- Config validation refuses `http` non-loopback `public_origin`, an `https`
+  origin without `secure_cookies`, and `trusted_proxy` without `public_origin`.
+  Forwarded identity headers are never trusted; the listener remains loopback.
+
+## 8. Verification matrix (2026-12-29)
+
+Executed against the real built binaries with fresh temporary app-data and a
+real configured local mail command (`tee`), via
+`python3 scripts/vault_signin_smoke.py`:
+
+- **Vault (PASS, 27 checks):** keyless status/503 fail-closed; bearer gate;
+  key-file init/0600/outside-app-data/inside-app-data refusal; encrypted create
+  and metadata-only list; ciphertext at rest; verify; update revision; duplicate
+  409; bad id 400; bot record + capability mint/list/revoke; audit entries with
+  no secret; tampered ciphertext refused; tampered audit refused; staged rotation
+  rewrap/verify/old-key removal; missing key reported and no auto-generation.
+- **Accounts (PASS, 21 checks):** required verification signup/mail/blocked
+  sign-in/verify/single-use; hardened cookies; Argon2id hash and no raw token in
+  the store; CSRF refusal; reauth requirement; reauth; logout-all; refresh
+  rotation and replay revocation; generic reset request, confirm, single-use,
+  old password refused, new password accepted; unknown-email throttle; legacy
+  bearer API still works.
+- **Automated tests (PASS):** `cargo test -p hutch-daemon --test vault --test
+  vault_ops --test vault_security --test vault_refs` (19 tests) and
+  `cargo test -p hutch-accounts` (auth 9 + flows 10 + existing entitlement,
+  student, trial tests). Desktop JS tests for the Vault tab pass
+  (`node --test clients/desktop/web/tests/settings-vault.test.js`).
+- **BLOCKED:** live external SMTP delivery (no external relay/SMTP configured;
+  verified with the configured local `tee` transport), live Stripe, OAuth/OIDC
+  and WebAuthn/Passkey flows (none configured; deliberately deferred).
+- **NOT VERIFIED:** multi-host/distributed session throttling (single-process
+  service by design), a live external object-storage bucket for Studio staging
+  (credentials not present), and live delivery of account-link encryption
+  (see limitations).
+
+## 9. Operator runbook
+
+### 9.1 First-time Vault setup
+
+```sh
+# 1. Create a master key outside app-data (0600). Prints only the key id.
+hutch-daemon vault init --key-file /secure/path/hutch-vault-key.json
+export HUTCH_VAULT_KEY_FILE=/secure/path/hutch-vault-key.json
+#    or store it in the OS keychain (Linux Secret Service):
+hutch-daemon vault init --keychain
+
+# 2. Install the same variable in the daemon and every client process.
+hutch-daemon vault status           # key_present: true, key_source, counts
+hutch-daemon vault verify           # decrypts/authenticates every envelope
+```
+
+Without a key, Vault reads/writes fail with `vault_key_unavailable`; the
+plaintext file fallback is gone.
+
+### 9.2 Using Vault references
+
+Store a secret (`POST /v1/vault/records`, Settings > Vault, or the credential
+seam), then reference it as `vault:user/<id>` or `vault:bot/<bot>/<id>` in the
+credential slots/provider records. Values are write-only through every route;
+`hutch-daemon vault list` shows metadata only. Existing keychain slots keep
+working and use the encrypted Vault fallback when no keychain is present or
+`HUTCH_CREDENTIAL_STORE=file` is set. Old `secrets/credentials.json` is not
+read; re-enter those keys and delete the old file.
+
+### 9.3 Backup, restore and key loss
+
+- Back up `<app-data>/vault/store.json` and `<app-data>/vault/audit.jsonl`
+  together, and back up the master key file **separately** (or ensure the
+  keychain is backed up). Ciphertext without the key is unrecoverable by
+  design.
+- Restore both the store and audit files with their key into the same
+  app-data path with the same `HUTCH_VAULT_KEY_FILE`/env configuration, then run
+  `hutch-daemon vault verify`.
+- If the master key is lost, do not create a new key beside the store and do
+  not delete the store until the old key is confirmed unrecoverable. A new key
+  cannot decrypt old records; re-provision affected credentials deliberately.
+
+### 9.4 Rotation
+
+1. Create a new 64-hex key and write a key-ring JSON
+   `{"version":"1.0.0","active":"<new mk-...>","keys":{"<new mk-...>":"<new hex>","<old mk-...>":"<old hex>"}}`
+   (the key id is `mk-` + the first 12 hex of SHA-256 of the key bytes).
+2. Point `HUTCH_VAULT_KEY_FILE` at the ring and run
+   `hutch-daemon vault rotate` (or `POST /v1/vault/rotate` with the daemon
+   configured for the ring). Confirm `rewrapped` equals the record count and
+   `hutch-daemon vault verify` passes with the new-only ring.
+3. Remove old keys from the ring only after verification. If rotation fails
+   partway, keep both keys and re-run; nothing is rewritten until every old key
+   is present.
+
+### 9.5 Accounts service deployment
+
+- Start with a config JSON and keep the listener on `127.0.0.1`.
+- For TLS termination in front of the service, set `public_origin` to the exact
+  external `https://` origin and `secure_cookies: true` (startup refuses the
+  mismatch). Behind a proxy, the proxy must be the only network path to the
+  service; `trusted_proxy: true` is only accepted with `public_origin` and never
+  enables forwarded-identity authentication.
+- Configure `mail_command` (argv list, e.g. `["/usr/sbin/sendmail","-t"]`) for
+  verification and reset links; without it those endpoints return
+  `503 mail_unavailable`.
+- The service file is `data_file` (0600 on Unix). Back it up with the same care
+  as sessions/accounts; it contains password hashes, hashed session/reset
+  tokens and audit events, never plaintext passwords or tokens.
+- Legacy email-only accounts created by `POST /v1/accounts` keep bearer-token
+  API access but cannot use password sign-in until a reset/verification flow
+  sets a password.
+
+### 9.6 Incident response
+
+- Suspected session/refresh theft: revoke all sessions via the account page
+  (`logout-all` after reauth) or the bearer `POST /v1/accounts/{id}/...`
+  rotation; rotate the legacy account token and password.
+- Suspected Vault key exposure: stage a new key ring and run `vault rotate`;
+  rotate the affected upstream credentials; review `vault/audit.jsonl` and the
+  accounts `auth.audit` events. A tampered audit chain refuses to load
+  (`vault_audit_tampered`) — preserve the file for forensics and restore from
+  backup.
+- Suspected host compromise while keys are unlocked: application-layer
+  encryption cannot protect live process memory; treat all stored credentials as
+  exposed, rotate them from another host, and rebuild.
+
+## 10. Known limitations and residual risks
+
+- A fully compromised running daemon/accounts process (or root reading process
+  memory while keys are loaded) can decrypt active secrets; host/OS separation,
+  a KMS/remote signer, and monitoring are the mitigations.
+- The local account link file `<app-data>/account/account.json` still stores
+  the web account bearer token and sync key in plaintext at 0600 (Gap 7). It
+  needs the OS-user isolation and disk encryption controls noted in section 3.7
+  until it is migrated to Vault-backed references.
+- Stdio MCP servers receive their configured credentials in the child
+  environment; that is a configured integration trust boundary, confined by
+  allowlisted slots and redaction.
+- WebAuthn/passkeys, OAuth/OIDC web sign-in and MFA are not implemented; the
+  daemon's provider OAuth (ChatGPT PKCE/state/nonce) remains the only OAuth
+  flow. Email verification is the only second-factor-like control available
+  when required.
+- Account throttling and sessions live in one process/file; distributed
+  deployments need a shared store or proxy-level rate limiting. The accounts
+  service intentionally binds loopback only.
+- File/media storage is not encrypted at rest; Vault encrypts secrets, not user
+  content. Studio S3/R2 staging keeps credentials in the credential seam and has
+  no live bucket configured here (live verification BLOCKED).
+- Live external mail, Stripe, provider APIs and object storage were not
+  exercised in this environment; only the real accounts/daemon binaries,
+  filesystem stores and the configured local mail command were executed.
+- Deleted ciphertext may persist on storage media until overwritten; backups of
+  ciphertext without keys are unrecoverable by design.

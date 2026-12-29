@@ -8,3 +8,4 @@
 - [x] FEAT_PHASE5 — End-to-end QA, code review and merge-readiness handoff
 - [x] CREATOR_PHASE2 — Track B Phase 2: Content planning, multi-platform creation & social scheduling
 - [x] CREATOR_PHASE4 — Benchmarks, hardening, licensing & merge readiness
+- [x] VAULT_SECURE_SIGNIN — Encrypted Vault (XChaCha20-Poly1305 key hierarchy, rotation, audit chain, capabilities, SecretRef resolver, allowlist/fallback integration, channel routes, CLI, Desktop Settings > Vault) and secure accounts sign-in (Argon2id, rotating cookie sessions, CSRF/Origin, throttling, reauth, email verification/reset, audit, hardened config) with real-binary verification

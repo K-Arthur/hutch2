@@ -65,11 +65,16 @@ Hutch.
 
    ```sh
    export HUTCH_CREDENTIAL_STORE=file
+   export HUTCH_VAULT_KEY_FILE=/path/outside/app-data/vault-key.json
    ```
 
-   Keys are then kept in `<data folder>/secrets/credentials.json`, in a `0700`
-   folder with a `0600` file. The daemon and both apps must agree on this
-   setting, or one of them will not see the other's keys.
+   The key file must be created once with
+   `hutch-daemon vault init --key-file /path/outside/app-data/vault-key.json`
+   (mode 0600, never inside the data folder). Keys are then encrypted in
+   `<data folder>/vault/store.json`; the old plaintext
+   `<data folder>/secrets/credentials.json` is no longer read. The daemon and
+   both apps must agree on both variables, or one of them will not see the
+   other's keys.
 
 4. Connect a provider once, from either app: the TUI **Providers** screen
    (`n` adds a key) or the desktop **Settings, Connections**. Or from a
@@ -94,7 +99,8 @@ The data folder is `HUTCH_APP_DATA` if set; otherwise:
 
 Inside it: `installed.json` and `bin/` (the installed engine), `state/`
 (`channel-token`, `supervisor.json`), `logs/zeroclaw.log`, and
-`secrets/credentials.json` when you use the file credential store. Some screens
+`vault/store.json` and `vault/audit.jsonl` for the encrypted credential store
+(plus the separate master key file outside this folder). Some screens
 in the apps (for example Files) read this folder directly, so always point the
 apps at the same folder as the daemon they use.
 
@@ -197,6 +203,7 @@ Use the same data folder for all three programs. Set it once per terminal:
 ```sh
 export HUTCH_APP_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/hutch"   # or any folder you choose
 export HUTCH_CREDENTIAL_STORE=file                                   # only if you have no keychain
+export HUTCH_VAULT_KEY_FILE=/secure/vault-key.json                   # required with the file store
 ```
 
 **Terminal 1, the daemon.** Leave it running:
@@ -212,7 +219,7 @@ none. Use `--port 0` to take any free port; then use the port it prints below.
 **Terminal 2, the terminal app:**
 
 ```sh
-export HUTCH_APP_DATA=... HUTCH_CREDENTIAL_STORE=file   # as above
+export HUTCH_APP_DATA=... HUTCH_CREDENTIAL_STORE=file HUTCH_VAULT_KEY_FILE=/secure/vault-key.json  # as above
 ./target/release/hutch-tui
 ```
 
@@ -322,7 +329,7 @@ Each row was reproduced against a running daemon.
 | `hutch-daemon: cannot start the channel: Address already in use (os error 98)` | Port 8787 is taken, often by a daemon you forgot | Stop that daemon, or start this one with `--port 0` and use the printed port |
 | Engine shows "stopped" on a new data folder | The engine was never installed there | Run `hutch-daemon install --source ...` ([section 2](#2-one-time-setup)) |
 | Engine "crashed" or will not start | The engine binary is missing, not executable, or failed its check | Read the failure and log tail: `curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/v1/daemon/status`, or `hutch-daemon logs`. The failure kind and message are in the reply. Reinstall with `install --source ...`, then Start from the engine control |
-| Keychain errors, or keys saved in one place are missing in another | The daemon and an app use different credential stores | Set the same `HUTCH_CREDENTIAL_STORE` in every terminal |
+| Keychain errors, or keys saved in one place are missing in another | The daemon and an app use different credential stores | Set the same `HUTCH_CREDENTIAL_STORE` and `HUTCH_VAULT_KEY_FILE` in every terminal; run `hutch-daemon vault status` to confirm `key_present: true` |
 | The app cannot find `hutch-daemon` | Not built in the same profile, or not beside the app | Build both in one profile, or set `HUTCH_DAEMON_BIN=/path/to/hutch-daemon` |
 | First TUI screen takes several seconds | Engine install and check on a fresh data folder | Wait once; later starts are fast |
 | TUI looks broken or garbled | Terminal is not UTF-8 or is under 80x24 | Use a UTF-8 terminal at 80x24 or larger, or set `HUTCH_TUI_ASCII=1` |
