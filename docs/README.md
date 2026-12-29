@@ -43,7 +43,8 @@ edit them here. Dated performance baselines live in
   one-time inline approvals and authorization, desktop approval screens,
   security semantics, troubleshooting and verification commands.
 - [computer-use/README.md](computer-use/README.md) — browser use at level 0,
-  routines and webhook triggers, their real-environment QA record and limits.
+  take-over/hand-back and the loopback live panel, routines and webhook triggers,
+  their real-environment QA record and limits.
 - [extensions/README.md](extensions/README.md) — connectors, integrations,
   skills and plugins: how each is added, checked and removed, the security
   boundaries, and each phase's verification report.

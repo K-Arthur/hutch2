@@ -59,11 +59,17 @@ export async function loadScreen(route, state, api) {
         unavailable_reason: error?.message || String(error),
         caps: { per_run_usd: null, per_day_usd: null, per_action_class_usd: {} },
       }));
-      const [approvals, runDetail, codingDiff] = await Promise.all([
-        awaitApprovals,
-        detailReq,
-        diffReq,
-      ]);
+      const computerReq = api.abcRequest("GET", "/v1/computer/sessions").catch(() => []);
+      const [approvals, runDetail, codingDiff, sessions] = await Promise.all([awaitApprovals, detailReq, diffReq, computerReq]);
+      const agentId = chat.summary.assistant_id || chat.assistant?.id || null;
+      const computerSession = Array.isArray(sessions)
+        ? sessions.find((item) => item.bot_id === agentId) || (runId ? sessions.find((item) => item.run_id === runId) : null)
+        : null;
+      const computer = {
+        session: computerSession,
+        agentId: computerSession?.bot_id || agentId,
+        agentName: chat.assistant?.name || chat.summary.assistant_name || agentId || "Agent",
+      };
       const notices = state.approvalNotices || {};
       const capsView = {
         available: false,
@@ -88,6 +94,7 @@ export async function loadScreen(route, state, api) {
           codingDiff,
           runDetail,
           capsView,
+          computer,
         },
         pending: {
           brief: briefRequest,
@@ -106,6 +113,7 @@ export async function loadScreen(route, state, api) {
           runDetail,
           drawerOpen: Boolean(state.drawerOpen),
           composerUi: { ...composerUi, capsView },
+          computer,
         }),
       };
     }

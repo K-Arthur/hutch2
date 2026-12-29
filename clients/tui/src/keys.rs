@@ -362,6 +362,7 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         Screen::Settings => Some(("Settings", SETTINGS)),
         Screen::Themes => Some(("Themes", crate::keys_extra::THEMES)),
         Screen::Computer => Some(("Computer use", crate::keys_extra::COMPUTER)),
+        Screen::ComputerLive => Some(("Live session", crate::keys_extra::COMPUTER_LIVE)),
         Screen::Providers => Some(("Providers", PROVIDERS)),
         Screen::Routines => Some(("Routines", ROUTINES)),
         Screen::Files => Some(("Files", FILES)),

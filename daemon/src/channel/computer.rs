@@ -5,6 +5,8 @@
 //!
 //! - `GET /v1/computer/diagnostics`, `POST /v1/computer/diagnostics/refresh`
 //! - `GET /v1/computer/sessions`, `POST /v1/computer/sessions/{agent}/stop`
+//! - `POST /v1/computer/sessions/{agent}/{takeover,handback,pause,resume,input}`
+//! - `GET /v1/computer/sessions/{agent}/live`
 //! - `GET`/`PUT /v1/agents/{agent}/computer`,
 //!   `POST /v1/agents/{agent}/computer/profile/clear`
 //! - `GET /v1/runs/{run}/screen`
@@ -42,6 +44,9 @@ pub(super) fn route(
         }
         ["v1", "computer", "sessions", agent, "stop"] if method == "POST" => {
             Some(stop(state, agent, stream))
+        }
+        ["v1", "computer", "sessions", agent, action] => {
+            super::computer_live::route(state, request, agent, action, stream)
         }
         ["v1", "agents", agent, "computer"] => Some(match method {
             "GET" => access(state, agent, stream),

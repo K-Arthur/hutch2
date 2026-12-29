@@ -37,6 +37,7 @@ fn page() -> Page {
         url: Some("https://shop.example.com/cart".to_string()),
         refs,
         fields_checked: true,
+        taken_over: false,
     }
 }
 

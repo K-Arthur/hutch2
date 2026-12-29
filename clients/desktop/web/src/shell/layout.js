@@ -201,6 +201,7 @@ export function renderTopbar(state) {
   let title = "";
   let chip = "";
   let link = "";
+  let control = "";
   if (route.name === "chat") {
     const chat = data?.chat?.summary;
     const main = route.id === "main";
@@ -210,6 +211,9 @@ export function renderTopbar(state) {
     } else if (chat) {
       chip = `<span class="topbar-chip">${presenceAvatar(chat.assistant_id || "", chat.resident, "xs", true, chat.assistant_name)}<span>${escapeHtml(chat.assistant_name)}</span></span>`;
       link = `<a class="topbar-link" href="#/chat/main">Opened from your main chat</a>`;
+    }
+    if (data?.computer?.session?.state === "take_over") {
+      control = `<span class="computer-topbar-status" data-computer-topbar-state><span class="routine-dot" data-tone="warn"></span>You have control</span>`;
     }
   } else if (route.name === "private") {
     title = "Private chat";
@@ -236,7 +240,7 @@ export function renderTopbar(state) {
     title = names[route.name] || route.name.charAt(0).toUpperCase() + route.name.slice(1);
   }
   return `<button class="icon-button" type="button" data-action="fold" aria-label="${folded ? "Unfold sidebar" : "Fold sidebar"}">${icon(folded ? "panelRight" : "panelLeft", "sm")}</button>
-    <span class="topbar-title">${title}</span>${chip}${link}
+    <span class="topbar-title">${title}</span>${chip}${link}${control}
     <div class="topbar-actions">
       ${topbarContextActions(route, data)}
       <details class="menu">

@@ -62,6 +62,42 @@ pub(super) fn handle(
             let result = api_computer::open_approval_picture(client, approval_id);
             let _ = tx.send(AppEvent::ApprovalPicture(approval_id.clone(), result));
         }
+        _ => return handle_session(client, tx, command),
+    }
+    true
+}
+
+fn handle_session(client: &DaemonClient, tx: &Sender<AppEvent>, command: &WorkerCommand) -> bool {
+    match command {
+        WorkerCommand::TakeoverBrowser(bot_id) => changed(
+            client,
+            tx,
+            api_computer::takeover(client, bot_id),
+            format!("take over {bot_id}'s browser"),
+        ),
+        WorkerCommand::HandbackBrowser(bot_id) => changed(
+            client,
+            tx,
+            api_computer::handback(client, bot_id),
+            format!("hand back {bot_id}'s browser"),
+        ),
+        WorkerCommand::PauseBrowser(bot_id) => changed(
+            client,
+            tx,
+            api_computer::pause(client, bot_id),
+            format!("pause {bot_id}'s browser"),
+        ),
+        WorkerCommand::ResumeBrowser(bot_id) => changed(
+            client,
+            tx,
+            api_computer::resume(client, bot_id),
+            format!("resume {bot_id}'s browser"),
+        ),
+        WorkerCommand::FetchComputerScreen(run_id) => {
+            let _ = tx.send(AppEvent::ComputerScreen(api_computer::fetch_run_screen(
+                client, run_id,
+            )));
+        }
         _ => return false,
     }
     true
@@ -84,6 +120,16 @@ fn add_site(
     if ok {
         access(client, tx, bot_id);
     }
+}
+
+fn changed(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    result: Result<serde_json::Value, crate::model::Problem>,
+    verb: String,
+) {
+    let _ = tx.send(AppEvent::ComputerChanged { verb, result });
+    sessions(client, tx);
 }
 
 fn sessions(client: &DaemonClient, tx: &Sender<AppEvent>) {

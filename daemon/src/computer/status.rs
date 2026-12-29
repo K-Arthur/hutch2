@@ -4,11 +4,10 @@
 //! person's actions; the agent bridge offers none of them.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Instant;
 
 use super::backend::{self, Installed};
-use super::{ChromeCheck, Computer, Failure, fail, locked};
+use super::{Computer, Failure, fail, locked};
 use crate::json::Json;
 
 const INSTALL: &str = "Install it with `hutch-daemon computer install`.";
@@ -69,37 +68,6 @@ fn helper_row(installed: &Result<Installed, String>) -> Json {
             "needs",
             format!("Not installed. {INSTALL}"),
         ),
-    }
-}
-
-impl ChromeCheck {
-    fn state(&self, installed: &backend::Backend) -> &'static str {
-        if *locked(&self.running) {
-            "checking"
-        } else if locked(&self.verified).as_deref() == Some(installed.chrome.as_path()) {
-            "ok"
-        } else {
-            "unchecked"
-        }
-    }
-
-    /// Forgets the last pass and checks again in the background.
-    fn restart(self: &Arc<Self>, installed: backend::Backend) {
-        let mut running = locked(&self.running);
-        if *running {
-            return;
-        }
-        *locked(&self.verified) = None;
-        backend::forget_chrome(&installed.chrome);
-        *running = true;
-        drop(running);
-        let background = Arc::clone(self);
-        let spawned = std::thread::Builder::new()
-            .name("hutch-computer-chrome-check".into())
-            .spawn(move || background.finish(&installed));
-        if spawned.is_err() {
-            *locked(&self.running) = false;
-        }
     }
 }
 
@@ -187,28 +155,41 @@ impl Computer {
     }
 
     /// The browsers open now. A browser in the middle of a step reports
-    /// `busy` without waiting for the step.
+    /// `busy` without waiting for the step; its controller is read from the
+    /// shared control so a waiting call never hides the state.
     pub fn sessions(&self) -> Json {
         let mut items: Vec<Json> = locked(&self.sessions)
             .iter()
-            .map(|(bot, session)| match session.try_lock() {
-                Ok(guard) => Json::object(vec![
-                    ("bot_id", Json::string(bot)),
-                    ("run_id", Json::from(guard.lease.clone())),
-                    ("busy", Json::from(false)),
-                    (
-                        "idle_seconds",
-                        Json::from(Instant::now().duration_since(guard.last_used).as_secs()),
-                    ),
-                    ("url", Json::from(guard.page.url.clone())),
-                ]),
-                Err(_) => Json::object(vec![
-                    ("bot_id", Json::string(bot)),
-                    ("run_id", Json::Null),
-                    ("busy", Json::from(true)),
-                    ("idle_seconds", Json::from(0u64)),
-                    ("url", Json::Null),
-                ]),
+            .map(|(bot, session)| {
+                let control = self.control_for(bot);
+                let state = control
+                    .as_ref()
+                    .map(|control| control.state().as_str())
+                    .unwrap_or("agent_controlled");
+                match session.try_lock() {
+                    Ok(guard) => Json::object(vec![
+                        ("bot_id", Json::string(bot)),
+                        ("run_id", Json::from(guard.lease.clone())),
+                        ("busy", Json::from(false)),
+                        ("state", Json::string(state)),
+                        (
+                            "idle_seconds",
+                            Json::from(Instant::now().duration_since(guard.last_used).as_secs()),
+                        ),
+                        ("url", Json::from(guard.page.url.clone())),
+                    ]),
+                    Err(_) => Json::object(vec![
+                        ("bot_id", Json::string(bot)),
+                        (
+                            "run_id",
+                            Json::from(control.as_ref().and_then(|c| c.lease())),
+                        ),
+                        ("busy", Json::from(true)),
+                        ("state", Json::string(state)),
+                        ("idle_seconds", Json::from(0u64)),
+                        ("url", Json::from(control.as_ref().and_then(|c| c.url()))),
+                    ]),
+                }
             })
             .collect();
         items.sort_by_key(|item| {
@@ -228,6 +209,7 @@ impl Computer {
                 .try_lock()
                 .ok()
                 .and_then(|guard| guard.lease.clone())
+                .or_else(|| self.control_for(bot_id).and_then(|control| control.lease()))
         });
         match lease {
             Some(lease) => {

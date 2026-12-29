@@ -27,6 +27,9 @@ Scripts, keyed on the last user message:
                 hutch__computer_open, then hutch__computer_snapshot, then
                 (with a label) hutch__computer_click on the button with that
                 label in the snapshot; then TOOL_RESULT as for READ.
+  BROWSE_TAKEOVER <url>
+                hutch__computer_open, then one hutch__computer_snapshot that
+                waits while the person has control; then TOOL_RESULT.
   RELAY <id>    replies "PASSING TO @<id>", so an agent in a group mentions
                 another. A line may carry a "<speaker>: " prefix, as group
                 prompts quote messages that way.
@@ -73,7 +76,7 @@ def _last_user(messages: list[dict]) -> str:
     return ""
 
 
-KEYWORDS = {"READ", "FETCH", "SLOW", "COUNT", "RELAY", "DELEGATE", "BROWSE"}
+KEYWORDS = {"READ", "FETCH", "SLOW", "COUNT", "RELAY", "DELEGATE", "BROWSE", "BROWSE_TAKEOVER"}
 TOOL_LINE = re.compile(r"^- \*\*([A-Za-z0-9_.:-]+)\*\*:", re.MULTILINE)
 
 
@@ -145,11 +148,26 @@ def _browse_turn(messages: list[dict]) -> dict | None:
     if not asked:
         return None
     line = _script_line(_text(messages[asked[-1]].get("content")))
-    if not line.startswith("BROWSE "):
-        return None
     results = [_text(m.get("content")) for m in messages[asked[-1] + 1:]
                if m.get("role") == "tool" or "<tool_result" in _text(m.get("content"))]
+    if line.startswith("BROWSE_TAKEOVER "):
+        return _browse_takeover(line, results)
+    if not line.startswith("BROWSE "):
+        return None
     return _browse(line, results)
+
+
+def _browse_takeover(line: str, results: list[str]) -> dict | None:
+    """Open the page, then one snapshot that waits out a person's take over."""
+    _, url = (line.split(" ", 1) + [""])[:2]
+    step = len(results)
+    if step == 0:
+        call = {"name": "hutch__computer_open", "arguments": {"url": url.strip()}}
+    elif step == 1:
+        call = {"name": "hutch__computer_snapshot", "arguments": {}}
+    else:
+        return None
+    return {"words": [f"<tool_call>{json.dumps(call)}</tool_call>"], "delay": 0.0}
 
 
 def _browse(line: str, results: list[str]) -> dict | None:

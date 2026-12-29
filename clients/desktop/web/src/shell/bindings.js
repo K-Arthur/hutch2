@@ -5,6 +5,13 @@ import { bindFilePreview } from "./file-preview-bind.js";
 let activeFilePreviewCleanup = null;
 let activeCreatorCleanup = null;
 let activeCodingCleanup = null;
+let activeChatCleanup = null;
+
+function cleanupChat() {
+  const cleanup = activeChatCleanup;
+  activeChatCleanup = null;
+  if (cleanup) cleanup();
+}
 
 function cleanupFilePreview() {
   const cleanup = activeFilePreviewCleanup;
@@ -210,6 +217,7 @@ export async function bindScreen(ctx) {
   if (ctx.route.name !== "file") cleanupFilePreview();
   cleanupCreator();
   if (!String(ctx.route.name).startsWith("code")) cleanupCoding();
+  cleanupChat();
   const main = document.getElementById("shell-main");
   if (!main) return;
   if (ctx.route.name !== "conversation") {
@@ -240,7 +248,7 @@ export async function bindScreen(ctx) {
       (await import("./abc-bind-bots.js")).bindBots(main, ctx);
       break;
     case "chat":
-      bindChat(main, ctx);
+      activeChatCleanup = bindChat(main, ctx) || null;
       break;
     case "private":
       break;

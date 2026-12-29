@@ -11,6 +11,8 @@ macro_rules! hutch_invoke_handler {
             commands_abc::conversation_watch,
             commands_abc::conversation_unwatch,
             commands_abc::conversations_import_desktop,
+            commands_computer::computer_watch,
+            commands_computer::computer_unwatch,
             commands_account::account_view,
             commands_account::account_refresh,
             commands::get_app_info,

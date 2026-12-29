@@ -157,7 +157,7 @@ async function renderRoute() {
       data,
       api,
       refreshAll,
-      refreshSidebar,
+      refreshSidebar, refreshTopbar,
       refreshRoute: renderRoute,
       refreshScreenReader: () => screenReader.refresh(),
       navigate,

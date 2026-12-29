@@ -21,6 +21,9 @@ pub struct Page {
     /// Hutch could ask the page which fields are secret. When it could not,
     /// no field on the page is typed into.
     pub fields_checked: bool,
+    /// The person had control since this snapshot, so its refs no longer
+    /// describe what the browser shows.
+    pub taken_over: bool,
 }
 
 /// An http or https address, split enough to judge it. Anything else (a

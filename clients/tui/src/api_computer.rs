@@ -47,6 +47,44 @@ pub fn stop_browser(client: &DaemonClient, bot_id: &str) -> Result<Value, Proble
     client.post(&path, None, WRITE_TIMEOUT)
 }
 
+pub fn takeover(client: &DaemonClient, bot_id: &str) -> Result<Value, Problem> {
+    let path = agent_path(bot_id, "/v1/computer/sessions/", "/takeover")?;
+    client.post(&path, None, WRITE_TIMEOUT)
+}
+
+pub fn handback(client: &DaemonClient, bot_id: &str) -> Result<Value, Problem> {
+    let path = agent_path(bot_id, "/v1/computer/sessions/", "/handback")?;
+    client.post(&path, None, WRITE_TIMEOUT)
+}
+
+pub fn pause(client: &DaemonClient, bot_id: &str) -> Result<Value, Problem> {
+    let path = agent_path(bot_id, "/v1/computer/sessions/", "/pause")?;
+    client.post(&path, None, WRITE_TIMEOUT)
+}
+
+pub fn resume(client: &DaemonClient, bot_id: &str) -> Result<Value, Problem> {
+    let path = agent_path(bot_id, "/v1/computer/sessions/", "/resume")?;
+    client.post(&path, None, WRITE_TIMEOUT)
+}
+
+/// The run's browser rows for terminal screen 65. Run ids are minted by the
+/// daemon; anything else never reaches a URL path.
+pub fn fetch_run_screen(client: &DaemonClient, run_id: &str) -> Result<Value, Problem> {
+    let valid = !run_id.is_empty()
+        && run_id.len() <= 64
+        && run_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_');
+    if !valid {
+        return Err(Problem::new(
+            0,
+            "invalid_run_id",
+            format!("{run_id:?} is not a run id this terminal will send"),
+        ));
+    }
+    client.get(&format!("/v1/runs/{run_id}/screen"), QUERY_TIMEOUT)
+}
+
 pub fn fetch_access(client: &DaemonClient, bot_id: &str) -> Result<Value, Problem> {
     let path = agent_path(bot_id, "/v1/agents/", "/computer")?;
     client.get(&path, QUERY_TIMEOUT)
