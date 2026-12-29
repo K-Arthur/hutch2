@@ -50,14 +50,57 @@ through every packager untouched.
   Manager (S2.7 follow-up 5); a key an older build left in the permissioned file
   store is still read, and moves to Credential Manager the next time it is saved.
 
+## Draft releases from GitHub
+
+Actions > release > Run workflow, with a tag such as `v0.1.0`, builds every
+file below on GitHub's own Linux and Windows machines and puts them in a
+**draft** release. A draft is visible only to people who can push to the
+repository; nothing is public until someone opens the draft and presses
+Publish. A pull request that changes the release files runs the same builds
+and the Store package test, but makes no release.
+
+| File | What it is |
+| --- | --- |
+| `Hutch_<version>_amd64.deb` | Debian and Ubuntu installer |
+| `Hutch_<version>_amd64.AppImage` | Any-Linux app, no install |
+| `Hutch_<version>_x64-setup.exe` | Windows installer (unsigned) |
+| `Hutch_<version>_x64_en-US.msi` | Windows installer for managed PCs (unsigned) |
+| `Hutch_<version>_x64.msix` | Microsoft Store package (the Store signs it) |
+| `SHA256SUMS.txt` | One line per file: the SHA-256 in hex, two spaces, the file name (`sha256sum` format) |
+
+To check a download: `sha256sum -c SHA256SUMS.txt --ignore-missing` on Linux,
+or `Get-FileHash .\Hutch_<version>_x64-setup.exe` in PowerShell and compare.
+
+## The Microsoft Store route
+
+The Store signs the app for free, so Windows shows no unknown-publisher
+warning for people who install from the Store.
+
+1. Register as an individual developer in Partner Center (free; it asks for ID
+   and a selfie). This and the submission are yours to do.
+2. Reserve the name "Hutch" and open Product identity. Copy
+   `Package/Identity/Name` and `Package/Identity/Publisher`.
+3. Run the release workflow with those two values in `store_name` and
+   `store_publisher`. The `.msix` in the draft then carries your identity.
+4. Upload that `.msix` in the submission. Partner Center asks you to declare
+   the `runFullTrust` capability: Hutch is a desktop app that runs its own
+   background service and needs it.
+
+`scripts/release/build_msix.ps1` lays out the same files the installer
+carries (the app as `Hutch.exe`, the three helper programs and the pinned
+engine archive under `engine\`) and packs them with the Windows SDK's
+`makeappx`. `scripts/release/test_msix.ps1` signs a copy with a throwaway
+certificate, installs it, opens Hutch from its Start menu entry and checks that
+the background service starts from inside the package.
+
 ## Not here yet
 
-- **Signing.** Linux packages need none. Windows installers are unsigned, so
-  SmartScreen warns. The two routes are the Microsoft Store (free for
-  individual developers; the Store signs MSIX packages) or Azure Artifact
-  Signing for direct downloads (a monthly fee). Both are Kevin's decision.
-- **Publishing.** The workflow keeps installers as artifacts and publishes
-  nothing. A public release waits on the licence decision.
+- **Signing the direct downloads.** Linux packages need none. The Windows
+  `.exe` and `.msi` are unsigned, so SmartScreen warns; Azure Artifact Signing
+  (a monthly fee) would fix that and is Kevin's decision. The Store package
+  doesn't need it.
+- **Publishing.** The workflow only makes drafts. Pressing Publish is a
+  person's decision.
 - **Updates.** No auto-update yet.
 - **Voice and video.** `hutch-voice` and `hutch-media` (with its pinned
   FFmpeg) are not bundled. Those features say they are unavailable until a
