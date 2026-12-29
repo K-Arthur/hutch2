@@ -1025,9 +1025,42 @@ C1 moves to `1.19.0` additively for computer use approvals with a page picture
   `POST /v1/computer/grants/{run_id}/end` ends one. None of the new routes is
   offered to an assistant.
 
+## v1.20 amendment (December 29, 2026)
+
+C1 moves to `1.20.0` additively with routine workflows. Routine files move
+to schema `1.1.0` and `1.0.0` files are still read with the new defaults.
+
+- A routine may carry `triggers` (`webhook` with a path, or `watcher` with a
+  configured `source_id`), up to eight; `steps` of 1 to 16 items in order:
+  `agent_turn`, `wait {seconds}`, `notify {text?}` and a typed deterministic
+  `condition {check: "page_changed", url}` (never a script);
+  `delivery {conversation, feed, phone: "off", webhook: "off"}` (phone and
+  outbound webhooks are refused with `422 delivery_not_supported`); and
+  `failure_alert {after_failures, cooldown_seconds}`. Validation codes added:
+  `notify_needs_answer`, `condition_needs_page`, `invalid_condition`,
+  `delivery_not_supported`, `trigger_not_supported`.
+- A firing runs its steps in order on the same scheduler tick and records:
+  `routine step` progress (`running`, `waiting`, `waiting_for_you`, `done`,
+  `failed`, `skipped`), `routine trigger`, `routine delivery`, and
+  `routine failure alert`. A step that may have acted is never retried;
+  `completion_status` adds `skipped` for a false condition.
+- `GET /v1/routines/{id}/runs` adds `trigger_kind`, `run_id`, `attempt`,
+  `max_attempts`, `waiting_for_you`, `approval_id`, `steps` and `deliveries`.
+- `GET /v1/routines/deliveries` lists notification and failure-alert
+  deliveries (`target` `conversation` or `feed`, `kind` `notify` or `alert`);
+  the Feed reads the scrubbed `feed` texts.
+- `POST /v1/hooks/token` accepts `target_kind` (`bot` or `routine`) and
+  `target_id` (or legacy `bot_id`), issues tokens for routine webhook
+  triggers, and `DELETE /v1/hooks/token` revokes them by the same target
+  query. `GET /v1/hooks` adds `target_kind`, `target_id` and `routine_id`
+  alongside the existing `bot_id` rows. The token file moves to schema
+  `1.1.0`; `1.0.0` entries read as `bot` targets. `/hooks/<path>` fires
+  matching routine triggers under the same token, rate, size, idempotency
+  and untrusted-event rules as assistant triggers.
+
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.19.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.20.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

@@ -59,9 +59,15 @@
   background: var(--color-error);
 }
 
-.routine-flag[data-tone="bad"] {
-  background: var(--color-error-wash);
+.routine-flag[data-tone="bad"],
+.routine-failing-icon[data-tone="bad"] {
   color: var(--color-error);
+}
+
+.routine-failing-icon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
 }
 
 .routine-flag {

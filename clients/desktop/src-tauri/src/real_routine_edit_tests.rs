@@ -125,6 +125,39 @@ fn preview_sends_the_form_as_a_routine_and_ids_are_checked() {
 }
 
 #[test]
+fn multi_step_forms_send_steps_triggers_delivery_and_limits() {
+    let mut edited = form(Some("order-page-check"), false);
+    edited["steps"] = json!([
+        {"kind": "agent_turn", "instruction": "Open the page"},
+        {"kind": "wait", "seconds": 600},
+        {"kind": "condition", "check": "page_changed", "url": "https://example.test/orders"},
+        {"kind": "notify"}
+    ]);
+    edited["triggers"] = json!([{"kind": "webhook", "path": "/orders"}]);
+    edited["delivery"] =
+        json!({"conversation": true, "feed": false, "phone": "off", "webhook": "off"});
+    edited["failure_alert"] = json!({"after_failures": 2, "cooldown_seconds": 3600});
+    edited["overlap"] = json!("skip");
+    let (client, server) = mock::serve(vec![
+        (200, saved_file().to_string()),
+        (200, saved_file().to_string()),
+    ]);
+    save(&client, &edited).expect("save");
+    let sent = body(&server.join().expect("server")[1]);
+    assert_eq!(sent["steps"].as_array().expect("steps").len(), 4);
+    assert_eq!(sent["steps"][1]["kind"], "wait");
+    assert_eq!(sent["triggers"][0]["path"], "/orders");
+    assert_eq!(sent["delivery"]["feed"], false);
+    assert_eq!(sent["failure_alert"]["after_failures"], 2);
+    assert_eq!(sent["overlap"], "skip");
+    assert_eq!(
+        sent["missed"],
+        saved_file()["missed"],
+        "hidden settings stay"
+    );
+}
+
+#[test]
 fn ids_are_made_from_names() {
     assert_eq!(id_from_name("Order page check"), "order-page-check");
     assert_eq!(

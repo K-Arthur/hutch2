@@ -4,12 +4,14 @@ use std::sync::Arc;
 use crate::bots::config::BotConfig;
 use crate::bots::triggers::EventTrigger;
 use crate::channel::ChannelState;
+use crate::hooks::tokens::HookTarget;
 use crate::json::Json;
 use crate::provider::{HttpRequest, HttpTransport, SystemHttp};
 use crate::store::Store;
 
 use super::records::{self, SCHEDULER_SESSION, SCHEDULER_SOURCE};
 use super::trigger_dispatch::{PendingEvent, dispatch};
+use super::webhook_dispatch::{dispatch_bots, dispatch_routines};
 
 pub(super) fn poll(
     state: &Arc<ChannelState>,
@@ -202,7 +204,7 @@ fn email_matches(trigger: &EventTrigger, subject: &str) -> bool {
     }
 }
 
-/// Fires the webhook triggers on `path`. `only` limits it to the assistants
+/// Fires the webhook triggers on `path`. `only` limits it to the targets
 /// whose hook token the caller presented; `None` is the deprecated
 /// bearer-token route, which fires every trigger on the path.
 pub(crate) fn webhook_received(
@@ -210,7 +212,7 @@ pub(crate) fn webhook_received(
     path: &str,
     body: &str,
     now: &str,
-    only: Option<&[String]>,
+    only: Option<&[HookTarget]>,
 ) -> Result<Json, String> {
     let _guard = state.scheduler_guard();
     webhook_received_locked(state, path, body, now, only)
@@ -223,7 +225,7 @@ pub(crate) fn webhook_received_locked(
     path: &str,
     body: &str,
     now: &str,
-    only: Option<&[String]>,
+    only: Option<&[HookTarget]>,
 ) -> Result<Json, String> {
     let store = state.ingest.store().clone();
     let mut records = store.records().map_err(|error| error.to_string())?;
@@ -234,43 +236,31 @@ pub(crate) fn webhook_received_locked(
         ("body", Json::string(body)),
     ]);
     let wanted = normalize_path(path);
-    let mut results = Vec::new();
-    for bot in &bots {
-        if only.is_some_and(|holders| !holders.contains(&bot.id)) {
-            continue;
-        }
-        for (index, trigger) in bot.triggers.iter().enumerate() {
-            if !webhook_matches(trigger, &wanted) {
-                continue;
-            }
-            results.push(dispatch(
-                state,
-                &store,
-                &mut records,
-                PendingEvent {
-                    bot,
-                    index,
-                    trigger,
-                    event: &event,
-                    observed: None,
-                    now,
-                },
-            )?);
-        }
-    }
+    let mut results = dispatch_bots(
+        state,
+        &store,
+        &mut records,
+        &bots,
+        &wanted,
+        &event,
+        only,
+        now,
+    )?;
+    results.extend(dispatch_routines(
+        state,
+        &store,
+        &mut records,
+        &wanted,
+        &event,
+        only,
+        now,
+    )?);
     Ok(Json::object(vec![
         ("kind", Json::string("webhook")),
         ("path", Json::string(path)),
         ("matched", Json::from(results.len() as u64)),
         ("results", Json::Array(results)),
     ]))
-}
-
-fn webhook_matches(trigger: &EventTrigger, wanted: &str) -> bool {
-    match trigger {
-        EventTrigger::Webhook { path } => normalize_path(path) == wanted,
-        _ => false,
-    }
 }
 
 fn normalize_path(path: &str) -> String {

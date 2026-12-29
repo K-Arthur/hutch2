@@ -12,6 +12,13 @@ use crate::work::Overlay;
 use crate::work::routines::{RoutineFile, RoutineView, file_id, history_lines};
 
 impl App {
+    /// `f` on the Routines screen: All → On → Failing → Needs you → Paused.
+    pub fn cycle_routines_filter(&mut self) {
+        self.work.routines_filter = self.work.routines_filter.next();
+        self.work.routines_selected = 0;
+        self.refresh_routines_view();
+        self.dirty = true;
+    }
     pub(crate) fn apply_routine_files(&mut self, result: Result<Vec<RoutineFile>, Problem>) {
         match result {
             Ok(files) => {

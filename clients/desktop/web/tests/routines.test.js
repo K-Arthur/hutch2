@@ -37,7 +37,7 @@ test("a routine's toggle says it pauses the routine", () => {
   const html = renderRoutines([routine], [mail]);
   assert.match(html, /title="Pause routine"/);
   assert.match(html, /aria-checked="true"/);
-  assert.ok(!html.includes("on its own"), "a routine does not share its pause");
+  assert.ok(!html.includes("Pauses everything"), "a routine does not share its pause");
 });
 
 test("an assistant's own schedule row says the whole assistant pauses", () => {
@@ -77,15 +77,29 @@ const file = {
   can_change: true,
 };
 
-test("a routine file shows when, next run, last result, Run now and its toggle (Figma AI01)", () => {
+test("a routine file shows when, next run, last result, Run now and its toggle (Figma AQ08)", () => {
   const now = new Date("2026-12-28T20:00:00Z");
-  const html = renderRoutines([file], [mail], now);
+  const html = renderRoutines([{ ...file, steps_count: 4, when: "Every day at 08:00", last_firing_id: "f1" }], [mail], now);
   assert.match(html, /routine-when" role="cell">Every day at 08:00</);
   assert.match(html, /routine-next" role="cell">Tomorrow \d\d:\d\d</);
-  assert.match(html, /Ran <span class="routine-dot" data-tone="ok"><\/span>Succeeded/);
+  assert.match(html, /data-tone="ok"><\/span>Succeeded/);
+  assert.match(html, /4 steps/);
+  assert.match(html, /data-open-routine-run="morning-brief"[\s\S]*?data-firing="f1"/);
   assert.match(html, /data-run-routine="file:morning-brief"/);
   assert.match(html, /data-toggle-routine="file:morning-brief"/);
   assert.match(html, /role="columnheader">Last result</);
+});
+
+test("the list adds Running and Waiting for you filters and a search field (Figma AQ08)", () => {
+  const running = { ...file, id: "file:run", last_result: { run: "Running", result: null, tone: "warn", at: null, detail: "Ask" } };
+  const waiting = { ...file, id: "file:wait", waiting_for_you: true, last_result: { run: "Waiting for you", result: null, tone: "warn", at: null, detail: "approval parked" } };
+  const html = renderRoutines([file, running, waiting], [mail]);
+  assert.match(html, /data-routine-filter="running"[^>]*>Running <span class="routine-filter-count">1</);
+  assert.match(html, /data-routine-filter="waiting"[^>]*>Waiting for you <span class="routine-filter-count">1</);
+  assert.match(html, /data-routine-search/);
+  assert.match(html, /data-routine-id="file:run"[\s\S]*?data-running="true"/);
+  assert.match(html, /data-routine-id="file:wait"[\s\S]*?data-waiting="true"/);
+  assert.match(html, /3 routines: 3 on, 1 running, 0 failing, 1 waiting for you, 0 paused/);
 });
 
 test("filters count all, on, failing and paused rows", () => {
@@ -96,8 +110,8 @@ test("filters count all, on, failing and paused rows", () => {
   assert.match(html, /data-routine-filter="on"[^>]*>On <span class="routine-filter-count">3</);
   assert.match(html, /data-routine-filter="failing"[^>]*>Failing <span class="routine-filter-count">1</);
   assert.match(html, /data-routine-filter="paused"[^>]*>Paused <span class="routine-filter-count">1</);
-  assert.match(html, /data-routine-id="file:digest"\s+data-on="true" data-failing="true"/);
-  assert.match(html, /Last run failed/);
+  assert.match(html, /data-routine-id="file:digest"[\s\S]*?data-on="true" data-failing="true"/);
+  assert.match(html, /routine-failing-icon" data-tone="bad" role="img" aria-label="Last run failed"/);
   assert.match(html, /data-routine-id="file:off"[\s\S]*?routine-next" role="cell">Paused</);
 });
 

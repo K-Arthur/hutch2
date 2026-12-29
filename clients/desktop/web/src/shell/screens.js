@@ -201,6 +201,12 @@ export async function loadScreen(route, state, api) {
       return { data: { catalog, error: load.error }, html: renderAddons(catalog, state.selectedSkill || null, load.error) };
     }
     case "routines": {
+      const runId = route.query.get("run");
+      const firingId = route.query.get("firing");
+      if (runId && firingId) {
+        const { loadRoutineRun } = await import("./views/routine-run.js");
+        return loadRoutineRun(api, runId, firingId, state.assistants);
+      }
       const { renderRoutines } = await import("./views/routines.js");
       const routines = await api.routines();
       return { data: { routines }, html: renderRoutines(routines, state.assistants) };

@@ -1,6 +1,8 @@
 mod digest;
 pub mod editor;
+mod editor_steps;
 mod files;
+mod filter;
 mod history;
 pub mod hooks;
 mod store;
@@ -10,6 +12,7 @@ mod watchers;
 pub use digest::{DigestView, parse_digest};
 pub use editor::RoutineEdit;
 pub use files::{RoutineFile, file_id, file_rows};
+pub use filter::{RoutineFilter, filter_rows};
 pub use history::history_lines;
 pub use hooks::HookView;
 pub use store::{find_record, load_store_records, scheduler_records};

@@ -43,6 +43,56 @@ pub fn history_at(client: &DaemonClient, row_id: &str, now: i64) -> Result<Value
     }))
 }
 
+/// One firing with its routine, run detail and pending approval for the run
+/// detail screen (Figma AQ07).
+pub fn run_detail(client: &DaemonClient, row_id: &str, firing_id: &str) -> Result<Value, String> {
+    let id = routine_id(row_id)?;
+    let routine = client.get(&format!("/v1/routines/{id}"), TIMEOUT)?;
+    let firings = client.get(&format!("/v1/routines/{id}/runs?limit=500"), TIMEOUT)?;
+    let firing = firings
+        .as_array()
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item.get("firing").and_then(Value::as_str) == Some(firing_id))
+        })
+        .cloned()
+        .ok_or_else(|| format!("The routine has no firing named {firing_id}."))?;
+    let max = routine
+        .pointer("/retry/max_attempts")
+        .and_then(Value::as_u64);
+    let item = self::item(&firing, max);
+    let run_id = firing.get("run_id").and_then(Value::as_str);
+    let run_detail = run_id.and_then(|run_id| {
+        client
+            .get(&format!("/v1/runs/{run_id}/detail"), TIMEOUT)
+            .ok()
+    });
+    let approval = firing
+        .get("approval_id")
+        .and_then(Value::as_str)
+        .and_then(|approval_id| {
+            client
+                .get(&format!("/v1/approvals/{approval_id}"), TIMEOUT)
+                .ok()
+        });
+    Ok(json!({
+        "routine": {
+            "id": id,
+            "name": routine.get("name"),
+            "agent": routine.get("agent"),
+            "enabled": routine.get("enabled"),
+            "schedule": routine.get("schedule").cloned().unwrap_or(Value::Null),
+            "steps": routine.get("steps").cloned().unwrap_or(Value::Null),
+            "retry": routine.get("retry").cloned().unwrap_or(Value::Null),
+            "delivery": routine.get("delivery").cloned().unwrap_or(Value::Null),
+        },
+        "firing": item,
+        "run_detail": run_detail,
+        "approval": approval,
+    }))
+}
+
 fn last_attempt(firing: &Value) -> Option<&Value> {
     firing
         .get("attempts")
@@ -53,9 +103,12 @@ fn last_attempt(firing: &Value) -> Option<&Value> {
 fn item(firing: &Value, max: Option<u64>) -> Value {
     let result = last_result(firing).unwrap_or(Value::Null);
     let attempt = last_attempt(firing);
-    let number = attempt
-        .and_then(|a| a.get("attempt"))
-        .and_then(Value::as_u64);
+    let number = firing.get("attempt").and_then(Value::as_u64).or_else(|| {
+        attempt
+            .and_then(|a| a.get("attempt"))
+            .and_then(Value::as_u64)
+    });
+    let max_attempts = max.or_else(|| firing.get("max_attempts").and_then(Value::as_u64));
     let acted = firing
         .get("attempts")
         .and_then(Value::as_array)
@@ -65,31 +118,83 @@ fn item(firing: &Value, max: Option<u64>) -> Value {
                 .any(|a| a.get("side_effects_possible").and_then(Value::as_bool) == Some(true))
         });
     let unknown = result.get("result").and_then(Value::as_str) == Some("Result unknown");
-    let note = if unknown && acted {
-        Some(MAY_HAVE_ACTED.to_string())
-    } else if let Some(code) = attempt.and_then(|a| a.get("code")).and_then(Value::as_str) {
-        Some(code.to_string())
-    } else {
-        // The attempt has its own column; only a skip reason adds to it.
-        result
-            .get("detail")
-            .and_then(Value::as_str)
-            .filter(|detail| detail.starts_with("skipped:"))
-            .map(str::to_string)
-    };
+    let note = failure_note(firing, &result, attempt, unknown && acted);
+    let run_id = firing
+        .get("run_id")
+        .filter(|value| !value.is_null())
+        .cloned()
+        .or_else(|| attempt.and_then(|a| a.get("run_id")).cloned())
+        .unwrap_or(Value::Null);
     json!({
         "firing": firing.get("firing"),
         "when": firing.get("scheduled_for"),
-        "started_by": if firing.get("manual").and_then(Value::as_bool) == Some(true) { "You · Run now" } else { "Schedule" },
+        "trigger_kind": firing.get("trigger_kind"),
+        "started_by": started_by(firing),
         "result": result,
-        "attempt": number.map(|n| match max {
+        "attempt": number.map(|n| match max_attempts {
             Some(max) => format!("{n} of {max}"),
             None => n.to_string(),
         }),
+        "attempt_number": number,
+        "max_attempts": max_attempts,
         "note": note,
         "warn": unknown && acted,
-        "run_id": attempt.and_then(|a| a.get("run_id")).cloned().unwrap_or(Value::Null),
+        "waiting_for_you": firing.get("waiting_for_you"),
+        "approval_id": firing.get("approval_id"),
+        "steps": firing.get("steps").cloned().unwrap_or(json!([])),
+        "run_id": run_id,
     })
+}
+
+fn started_by(firing: &Value) -> &'static str {
+    if firing.get("manual").and_then(Value::as_bool) == Some(true) {
+        return "You · Run now";
+    }
+    match firing.get("trigger_kind").and_then(Value::as_str) {
+        Some("webhook") => "Webhook",
+        Some("watcher") => "Watcher",
+        Some("manual") => "You · Run now",
+        _ => "Schedule",
+    }
+}
+
+fn failure_note(
+    firing: &Value,
+    result: &Value,
+    attempt: Option<&Value>,
+    may_have_acted: bool,
+) -> Option<String> {
+    if may_have_acted {
+        return Some(MAY_HAVE_ACTED.to_string());
+    }
+    let failed_step = firing
+        .get("steps")
+        .and_then(Value::as_array)
+        .and_then(|steps| {
+            steps
+                .iter()
+                .find(|step| step.get("status") == Some(&json!("failed")))
+        });
+    if let Some(step) = failed_step {
+        if let Some(detail) = step.get("detail").and_then(Value::as_str) {
+            return Some(detail.to_string());
+        }
+        if let Some(code) = step.get("code").and_then(Value::as_str) {
+            return Some(code.to_string());
+        }
+    }
+    if let Some(code) = attempt
+        .and_then(|a| a.get("code"))
+        .and_then(Value::as_str)
+        .filter(|code| *code != "failed" && *code != "unknown")
+    {
+        return Some(code.to_string());
+    }
+    result
+        .get("detail")
+        .and_then(Value::as_str)
+        .filter(|detail| detail.starts_with("skipped:"))
+        .map(str::to_string)
 }
 
 fn counts(firings: &[Value], now: i64) -> Value {

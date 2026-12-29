@@ -80,13 +80,19 @@ fn file_row(file: &RoutineFile, bots: &[BotView]) -> RoutineView {
         bot_id: file.agent.clone(),
         bot_name,
         kind: RoutineKind::Routine,
-        cadence: cadence(&file.schedule),
+        cadence: when_cadence(&file.schedule, file.raw.get("triggers")),
         next_label: file.next_fire_at.clone().unwrap_or_default(),
         next_error: None,
         outcome: file.last_firing.as_ref().and_then(outcome),
         paused: !file.enabled,
         paused_since: None,
         hook_path: None,
+        waiting_for_you: file
+            .last_firing
+            .as_ref()
+            .and_then(|firing| firing.get("waiting_for_you"))
+            .and_then(Value::as_bool)
+            == Some(true),
     }
 }
 
@@ -109,6 +115,33 @@ pub fn cadence(schedule: &Value) -> String {
         Some("at") => format!("once at {}", text(schedule, "at").unwrap_or("?")),
         Some("manual") => "manual only".to_string(),
         other => format!("unknown schedule ({})", other.unwrap_or("no kind")),
+    }
+}
+
+fn when_cadence(schedule: &Value, triggers: Option<&Value>) -> String {
+    let base = cadence(schedule);
+    let extra: Vec<String> = triggers
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|trigger| match text(trigger, "kind") {
+            Some("webhook") => Some(format!(
+                "webhook /hooks{}",
+                text(trigger, "path").unwrap_or("").trim_start_matches('/')
+            )),
+            Some("watcher") => Some(format!(
+                "watcher {}",
+                text(trigger, "source_id").unwrap_or("?")
+            )),
+            _ => None,
+        })
+        .collect();
+    if extra.is_empty() {
+        base
+    } else if text(schedule, "kind") == Some("manual") {
+        extra.join(" · ")
+    } else {
+        format!("{base} · {}", extra.join(" · "))
     }
 }
 
@@ -157,6 +190,14 @@ fn outcome(firing: &Value) -> Option<RoutineOutcome> {
     }
     if firing.get("manual").and_then(Value::as_bool) == Some(true) {
         detail.push_str(" · run now");
+    }
+    if firing.get("waiting_for_you").and_then(Value::as_bool) == Some(true) {
+        detail.push_str(" · waiting for you");
+    }
+    if text(firing, "trigger_kind") == Some("webhook") {
+        detail.push_str(" · webhook");
+    } else if text(firing, "trigger_kind") == Some("watcher") {
+        detail.push_str(" · watcher");
     }
     Some(RoutineOutcome {
         status: text(firing, "run_status").unwrap_or("unknown").to_string(),

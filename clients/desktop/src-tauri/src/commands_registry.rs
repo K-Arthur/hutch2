@@ -166,6 +166,7 @@ macro_rules! hutch_invoke_handler {
             commands_work::routine_preview,
             commands_work::routine_save,
             commands_work::routine_history,
+            commands_work::routine_run_detail,
             commands_work::hook_view,
             commands_work::hook_issue,
             commands_work::hook_revoke,

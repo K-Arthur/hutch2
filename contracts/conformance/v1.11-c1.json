@@ -1,0 +1,60 @@
+[
+  {
+    "schema": "RoutineFiring",
+    "value": {
+      "firing": "routine:order-check-manual:1798548000000-1",
+      "scheduled_for": "2026-12-29T10:00:00Z",
+      "manual": true,
+      "trigger_kind": "schedule",
+      "run_status": "failed",
+      "completion_status": "failed",
+      "skip_reason": null,
+      "retry_at": null,
+      "run_id": "run-1",
+      "attempt": 1,
+      "max_attempts": 1,
+      "waiting_for_you": false,
+      "approval_id": null,
+      "steps": [
+        {"index": 0, "kind": "agent_turn", "label": "Ask", "status": "done"},
+        {"index": 1, "kind": "condition", "label": "Only if the page text changed", "status": "failed", "code": "page_unavailable"},
+        {"index": 2, "kind": "notify", "label": "Notify", "status": "queued"}
+      ],
+      "deliveries": [
+        {"kind": "alert", "target": "feed", "status": "delivered"}
+      ],
+      "attempts": [
+        {"attempt": 1, "record": "routine finished", "run_id": "run-1", "side_effects_possible": false}
+      ]
+    }
+  },
+  {
+    "schema": "RoutineDelivery",
+    "value": {
+      "routine_id": "order-check",
+      "bot_id": "alpha",
+      "firing": "routine:order-check-manual:1798548000000-1",
+      "firing_id": "routine:order-check-manual:1798548000000-1",
+      "step_index": 1,
+      "kind": "alert",
+      "target": "feed",
+      "status": "delivered",
+      "title": "Order check",
+      "text": "Routine \"Order check\" failed 1 times in a row.",
+      "delivered_at": "2026-12-29T10:00:00Z"
+    }
+  },
+  {
+    "schema": "HookTrigger",
+    "value": {
+      "target_kind": "routine",
+      "target_id": "order-check",
+      "routine_id": "order-check",
+      "path": "/build",
+      "inbound_path": "/hooks/build",
+      "token_set": true,
+      "token_created_at": "2026-12-29T10:00:00Z",
+      "last_delivery": null
+    }
+  }
+]

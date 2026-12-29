@@ -272,9 +272,9 @@ fn bad_routines_get_field_errors_the_editor_can_mark() {
         ),
         (
             manual_schedule(),
-            vec![("delivery", Json::Null)],
+            vec![("webhook", Json::Null)],
             "field_not_supported",
-            "delivery",
+            "webhook",
         ),
         (
             manual_schedule(),

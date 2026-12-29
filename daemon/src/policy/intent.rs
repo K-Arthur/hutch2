@@ -38,12 +38,19 @@ pub(super) struct IntentOutcome {
     pub acting_model: Option<String>,
 }
 
+#[cfg(test)]
+#[path = "intent_routine_tests.rs"]
+mod routine_intent_tests;
+
 pub(super) fn stated_intent(
     app_data: &Path,
     bot_id: &str,
     prompt: &str,
     origin_ref: Option<&str>,
 ) -> String {
+    if let Some(rest) = origin_ref.and_then(|origin| origin.strip_prefix("routine:")) {
+        return routine_intent(app_data, rest, prompt);
+    }
     let standing = origin_ref
         .is_some_and(|origin| origin.starts_with("schedule:") || origin.starts_with("trigger:"));
     if !standing {
@@ -53,6 +60,34 @@ pub(super) fn stated_intent(
         Ok(Some(bot)) if !bot.job_description.trim().is_empty() => bot.job_description,
         _ => prompt.to_string(),
     }
+}
+
+/// A routine step's stated intent is the person's instruction for that step,
+/// never a webhook/watcher event appended to the prompt as untrusted data.
+fn routine_intent(app_data: &Path, rest: &str, prompt: &str) -> String {
+    let (id, index) = match rest.split_once(":step:") {
+        Some((id, index)) => (id, index.parse::<usize>().ok()),
+        None => (rest, Some(0)),
+    };
+    if let Ok(Some(routine)) = crate::routines::store::load(app_data, id) {
+        if let Some(step) = index.and_then(|index| routine.steps.get(index))
+            && let crate::routines::model::Step::AgentTurn { instruction } = step
+        {
+            return instruction.clone();
+        }
+        if let Some(crate::routines::model::Step::AgentTurn { instruction }) = routine
+            .steps
+            .iter()
+            .find(|step| matches!(step, crate::routines::model::Step::AgentTurn { .. }))
+        {
+            return instruction.clone();
+        }
+    }
+    prompt
+        .split("\n\nTriggered event:\n")
+        .next()
+        .unwrap_or(prompt)
+        .to_string()
 }
 
 pub(super) fn channel_origin(records: &[Json], run_id: &str) -> Option<ChannelOrigin> {

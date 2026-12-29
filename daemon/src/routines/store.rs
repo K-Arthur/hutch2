@@ -7,7 +7,7 @@ use crate::json::{self, Json};
 use crate::supervisor::paths;
 use crate::versions::ROUTINE_CONFIG_VERSION;
 
-use super::model::{self, Overlap, Routine, Step};
+use super::model::{self, Overlap, Routine};
 use super::schedule_parse;
 
 pub fn routines_dir(app_data: &Path) -> PathBuf {
@@ -93,16 +93,6 @@ pub fn delete(app_data: &Path, id: &str) -> Result<bool, String> {
 }
 
 pub fn to_json(routine: &Routine) -> Json {
-    let steps = routine
-        .steps
-        .iter()
-        .map(|step| match step {
-            Step::AgentTurn { instruction } => Json::object(vec![
-                ("kind", Json::string("agent_turn")),
-                ("instruction", Json::string(instruction)),
-            ]),
-        })
-        .collect();
     Json::object(vec![
         ("schema_version", Json::string(ROUTINE_CONFIG_VERSION)),
         ("id", Json::string(&routine.id)),
@@ -110,8 +100,20 @@ pub fn to_json(routine: &Routine) -> Json {
         ("agent", Json::string(&routine.agent)),
         ("enabled", Json::from(routine.enabled)),
         ("schedule", schedule_parse::to_json(&routine.schedule)),
+        (
+            "triggers",
+            super::extras_parse::triggers_to_json(&routine.triggers),
+        ),
         ("stagger_seconds", Json::from(routine.stagger_seconds)),
-        ("steps", Json::Array(steps)),
+        ("steps", super::steps_parse::steps_to_json(&routine.steps)),
+        (
+            "delivery",
+            super::extras_parse::delivery_to_json(&routine.delivery),
+        ),
+        (
+            "failure_alert",
+            super::extras_parse::failure_alert_to_json(&routine.failure_alert),
+        ),
         ("retry", retry_json(routine)),
         (
             "overlap",

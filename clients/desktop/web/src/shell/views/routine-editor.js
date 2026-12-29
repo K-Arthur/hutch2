@@ -1,22 +1,15 @@
-// The routine editor (Figma AI03): who does it, what to do, and when, with
-// the next three times from the daemon. New routines are saved off; turning
-// one on is the person's own step. The daemon checks every field.
+// The routine editor (Figma AI03 + AQ09): who does it, ordered Ask / Wait /
+// typed condition / Notify steps, triggers, execution limits and delivery,
+// with the next runs and "Fix one thing first" validation from the same
+// daemon rules. New routines are saved off; turning one on is the person's
+// own step.
 import { escapeHtml as esc } from "../util.js";
+import { backoffFromText, problemsFrom, stepsFromFields, stepsFromSaved } from "./routine-steps.js";
+import { nextTimesWords, previewHtml, renderEditor } from "./routine-editor-view.js";
+
+export { nextTimesWords, previewHtml, renderEditor };
 
 const UNIT_SECONDS = { minutes: 60, hours: 3600, days: 86400 };
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const WHEN = [
-  ["schedule", "On a schedule"],
-  ["every", "Every"],
-  ["once", "Once"],
-  ["manual", "Only when you run it"],
-];
-const PRESETS = [
-  ["daily", "Every day"],
-  ["weekdays", "Weekdays"],
-  ["weekly", "Weekly"],
-  ["custom", "Custom cron"],
-];
 
 export function localZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -25,16 +18,35 @@ export function localZone() {
 /** The editor's fields from a saved routine file, or defaults for a new one. */
 export function fieldsFrom(routine, agent = "") {
   const schedule = routine?.schedule || { kind: "cron", expression: "0 9 * * 1-5", timezone: localZone() };
+  const triggers = Array.isArray(routine?.triggers) ? routine.triggers : [];
+  const webhook = triggers.find((trigger) => trigger?.kind === "webhook");
+  const watcher = triggers.find((trigger) => trigger?.kind === "watcher");
+  const ask = routine?.steps?.find((step) => step?.kind === "agent_turn");
   const fields = {
     routine_id: routine?.id || "",
     name: routine?.name || "",
     agent: routine?.agent || agent,
-    instruction: routine?.steps?.[0]?.instruction || "",
+    steps: stepsFromSaved(routine),
     stagger: (routine?.stagger_seconds ?? 0) > 0,
     enabled: routine?.enabled === true,
     when: "schedule", preset: "weekdays", time: "09:00", weekday: "1",
     cron: "", timezone: schedule.timezone || localZone(),
     every_count: "15", every_unit: "minutes", once_at: "",
+    triggers,
+    webhook_path: webhook?.path || "",
+    watcher_source: watcher?.source_id || "",
+    original_webhook: webhook?.path || "",
+    original_watcher: watcher?.source_id || "",
+    delivery_conversation: routine?.delivery?.conversation !== false,
+    delivery_feed: routine?.delivery?.feed !== false,
+    after_failures: routine?.failure_alert?.after_failures ?? 3,
+    cooldown_hours: (routine?.failure_alert?.cooldown_seconds ?? 21600) / 3600,
+    retry_attempts: routine?.retry?.max_attempts ?? 3,
+    retry_backoff: (routine?.retry?.backoff_seconds ?? [30, 120, 600]).join(", "),
+    overlap: routine?.overlap || "queue_one",
+    missed_policy: routine?.missed?.policy || "run_latest",
+    missed_late_minutes: (routine?.missed?.late_limit_seconds ?? 3600) / 60,
+    instruction: ask?.instruction || "",
   };
   return { ...fields, ...whenFields(schedule) };
 }
@@ -92,114 +104,90 @@ export function scheduleFrom(fields) {
   return { kind: "cron", expression: cronFor(fields), timezone: fields.timezone.trim() || localZone() };
 }
 
+function triggersFrom(fields) {
+  const triggers = (fields.triggers || []).filter((trigger) => {
+    if (trigger?.kind === "webhook" && trigger.path === fields.original_webhook) return false;
+    if (trigger?.kind === "watcher" && trigger.source_id === fields.original_watcher) return false;
+    return trigger?.kind === "webhook" || trigger?.kind === "watcher";
+  });
+  const webhook = String(fields.webhook_path || "").trim();
+  if (webhook) triggers.push({ kind: "webhook", path: webhook });
+  const watcher = String(fields.watcher_source || "").trim();
+  if (watcher) triggers.push({ kind: "watcher", source_id: watcher });
+  return triggers;
+}
+
 /** What the desktop sends to save or preview. */
 export function formFrom(fields, turnOn = false) {
+  const steps = stepsFromFields(fields);
+  const ask = steps.find((step) => step.kind === "agent_turn");
+  if (ask && typeof fields.instruction === "string" && fields.instruction.trim()) {
+    ask.instruction = fields.instruction.trim();
+  }
+  const attempts = Math.min(5, Math.max(1, Math.round(Number(fields.retry_attempts) || 3)));
+  const afterFailures = Math.min(20, Math.max(1, Math.round(Number(fields.after_failures) || 3)));
+  const cooldown = Math.min(7 * 24, Math.max(1 / 60, Number(fields.cooldown_hours) || 6));
+  const lateMinutes = Math.min(10080, Math.max(1, Math.round(Number(fields.missed_late_minutes) || 60)));
   return {
     routine_id: fields.routine_id || null,
     name: fields.name.trim(),
     agent: fields.agent,
-    instruction: fields.instruction.trim(),
+    instruction: ask?.instruction || "",
+    steps,
     schedule: scheduleFrom(fields),
+    triggers: triggersFrom(fields),
+    delivery: {
+      conversation: fields.delivery_conversation !== false,
+      feed: fields.delivery_feed !== false,
+      phone: "off",
+      webhook: "off",
+    },
+    failure_alert: { after_failures: afterFailures, cooldown_seconds: Math.round(cooldown * 3600) },
+    retry: { max_attempts: attempts, backoff_seconds: backoffFromText(fields.retry_backoff) },
+    overlap: fields.overlap === "skip" ? "skip" : "queue_one",
+    missed: { policy: fields.missed_policy === "skip" ? "skip" : "run_latest", late_limit_seconds: lateMinutes * 60 },
     stagger_seconds: fields.stagger ? 300 : 0,
     turn_on: turnOn,
   };
 }
 
-/** The next times, in the routine's own time zone ("Tue 29 Dec 09:00 MST"). */
-export function nextTimesWords(times, timezone) {
-  return (times || []).slice(0, 3).map((iso) => {
-    const at = new Date(iso);
-    if (Number.isNaN(at.getTime())) return String(iso);
-    try {
-      return at.toLocaleString("en-GB", { timeZone: timezone || undefined, weekday: "short", day: "numeric",
-        month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" }).replace(/,/g, "");
-    } catch {
-      return at.toISOString();
-    }
+function readSteps(form) {
+  return [...form.querySelectorAll("[data-step-index]")].map((card) => {
+    const kind = card.dataset.stepKind;
+    const val = (name) => card.querySelector(`[name="${name}"]`)?.value ?? "";
+    if (kind === "wait") return { kind, count: val("step_wait_count"), unit: val("step_wait_unit") || "minutes" };
+    if (kind === "condition") return { kind, url: val("step_url") };
+    if (kind === "notify") return { kind, text: val("step_notify_text") };
+    return { kind: "agent_turn", instruction: val("step_instruction") };
   });
-}
-
-function chips(name, options, current) {
-  return options.map(([value, label]) => `<button type="button" class="routine-filter" data-edit-${name}="${value}"
-    aria-pressed="${value === current ? "true" : "false"}">${esc(label)}</button>`).join("");
-}
-
-function whenBody(f) {
-  if (f.when === "manual") return '<p class="modal-note">It runs only when you press Run now.</p>';
-  if (f.when === "once") {
-    return `<label class="modal-field"><span>On</span><input type="datetime-local" name="once_at" value="${esc(f.once_at)}"></label>`;
-  }
-  if (f.when === "every") {
-    const units = ["minutes", "hours", "days"].map((u) => `<option value="${u}"${u === f.every_unit ? " selected" : ""}>${u}</option>`).join("");
-    return `<div class="routine-edit-pair"><label class="modal-field"><span>Every</span>
-      <input type="number" min="1" step="1" name="every_count" value="${esc(f.every_count)}"></label>
-      <label class="modal-field"><span>Unit</span><select name="every_unit">${units}</select></label></div>`;
-  }
-  return scheduleBody(f);
-}
-
-function scheduleBody(f) {
-  const days = WEEKDAY_NAMES.map((day, i) => `<option value="${i}"${String(i) === String(f.weekday) ? " selected" : ""}>${day}</option>`).join("");
-  const custom = f.preset === "custom";
-  return `<div class="routine-filters" role="group" aria-label="Schedule">${chips("preset", PRESETS, f.preset)}</div>
-    <div class="routine-edit-pair">
-      ${custom
-        ? `<label class="modal-field"><span>Cron (minute hour day month weekday)</span><input type="text" name="cron" value="${esc(f.cron)}"></label>`
-        : `<label class="modal-field"><span>At</span><input type="time" name="time" value="${esc(f.time)}"></label>`}
-      ${f.preset === "weekly" && !custom ? `<label class="modal-field"><span>On</span><select name="weekday">${days}</select></label>` : ""}
-      <label class="modal-field"><span>Time zone</span><input type="text" name="timezone" value="${esc(f.timezone)}" spellcheck="false"></label>
-    </div>`;
-}
-
-export function previewHtml(preview) {
-  if (preview.note) return `<p class="modal-note">${esc(preview.note)}</p>`;
-  return preview.error
-    ? `<p class="modal-error">${esc(preview.error)}</p>`
-    : `<pre class="routine-next-runs">NEXT THREE RUNS\n${esc(preview.lines.join("\n") || "—")}</pre>`;
-}
-
-export function renderEditor(f, assistants, preview = { lines: [], error: "" }) {
-  const agents = (assistants || []).map((a) => `<option value="${esc(a.id)}"${a.id === f.agent ? " selected" : ""}>${esc(a.name || a.id)}</option>`).join("");
-  const next = `<div data-routine-preview aria-live="polite">${previewHtml(preview)}</div>`;
-  return `<div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-label="${f.routine_id ? "Edit routine" : "New routine"}">
-    <div class="modal-head"><h2 class="modal-title">${esc(f.routine_id ? f.name || "Routine" : "New routine")}</h2>
-      ${f.routine_id ? `<div class="studio-tabs" role="tablist" aria-label="Routine">
-        <button type="button" class="studio-tab is-current" role="tab" aria-selected="true" data-routine-tab="edit">Edit</button>
-        <button type="button" class="studio-tab" role="tab" aria-selected="false" data-routine-tab="history">History</button>
-      </div>` : ""}
-      <span class="routine-status">${f.enabled ? "On" : "Draft · not on"}</span>
-      <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button></div>
-    <form class="modal-body" data-routine-editor>
-      <h3 class="section-heading">Who and what</h3>
-      <div class="routine-edit-pair">
-        <label class="modal-field"><span>Name</span><input type="text" name="name" required value="${esc(f.name)}"></label>
-        <label class="modal-field"><span>Agent</span><select name="agent">${agents}</select></label>
-      </div>
-      <label class="modal-field"><span>What to do</span><textarea name="instruction" rows="3">${esc(f.instruction)}</textarea></label>
-      <h3 class="section-heading">When</h3>
-      <div class="routine-filters" role="group" aria-label="When">${chips("when", WHEN, f.when)}</div>
-      ${whenBody(f)}
-      ${f.when === "manual" ? "" : next}
-      <label class="routine-edit-toggle"><input type="checkbox" name="stagger"${f.stagger ? " checked" : ""}>
-        <span><strong>Start within 5 minutes</strong><br>Spreads runs so they don't all start at once. Off means exactly on time.</span></label>
-      <p class="modal-note">Turning a routine on is yours to do. An agent can draft one in chat, but only you turn it on.</p>
-      <p class="modal-error" data-routine-error hidden></p>
-      <div class="modal-foot">
-        <hutch-button size="sm" kind="ghost" data-close-modal>Cancel</hutch-button>
-        <hutch-button size="sm" kind="secondary" data-save-routine>Save</hutch-button>
-        ${f.enabled ? "" : '<hutch-button size="sm" kind="primary" data-turn-on-routine>Turn on</hutch-button>'}
-      </div>
-    </form>
-  </div>`;
 }
 
 function readFields(form, fields) {
   const data = new FormData(form);
-  const next = { ...fields, stagger: data.get("stagger") === "on" };
-  for (const key of ["name", "agent", "instruction", "time", "weekday", "cron", "timezone", "every_count", "every_unit", "once_at"]) {
+  const steps = readSteps(form);
+  const ask = steps.find((step) => step.kind === "agent_turn");
+  const next = {
+    ...fields,
+    steps,
+    instruction: ask?.instruction || "",
+    stagger: data.get("stagger") === "on",
+    delivery_feed: data.get("delivery_feed") === "on",
+    webhook_path: data.has("webhook_path") ? String(data.get("webhook_path")) : fields.webhook_path,
+    watcher_source: data.has("watcher_source") ? String(data.get("watcher_source")) : fields.watcher_source,
+  };
+  for (const key of ["name", "agent", "time", "weekday", "cron", "timezone", "every_count", "every_unit",
+    "once_at", "retry_attempts", "retry_backoff", "after_failures", "cooldown_hours", "overlap",
+    "missed_policy", "missed_late_minutes"]) {
     if (data.has(key)) next[key] = String(data.get(key));
   }
   return next;
+}
+
+function addedStep(kind) {
+  if (kind === "wait") return { kind: "wait", count: "10", unit: "minutes" };
+  if (kind === "condition") return { kind: "condition", url: "" };
+  if (kind === "notify") return { kind: "notify", text: "" };
+  return { kind: "agent_turn", instruction: "" };
 }
 
 /** Opens the editor; `routine` is a saved file for an edit, or null. */
@@ -210,12 +198,22 @@ export function openRoutineEditor({ routine = null, assistants = [], api, onSave
   host.className = "modal-backdrop";
   let fields = fieldsFrom(routine, assistants[0]?.id || "");
   let preview = { lines: [], error: "" };
+  let problems = [];
+  let validateNow = false;
   let asked = 0;
-  const draw = () => { host.innerHTML = renderEditor(fields, assistants, preview); };
+  const draw = () => { host.innerHTML = renderEditor(fields, assistants, preview, validateNow ? problems : []); };
   const refreshPreview = async () => {
     const mine = ++asked;
-    if (!fields.name.trim() || !fields.instruction.trim()) {
-      preview = { lines: [], error: "", note: "Fill in the name and what to do to see the next three runs." };
+    problems = validateNow ? problemsFrom(fields) : [];
+    draw();
+    if (validateNow && problems.length) {
+      preview = { lines: [], error: "" };
+      const slot = host.querySelector("[data-routine-preview]");
+      if (slot) slot.innerHTML = previewHtml(preview);
+      return;
+    }
+    if (!fields.name.trim()) {
+      preview = { lines: [], error: "", note: "Fill in the name to see the next three runs." };
       const slot = host.querySelector("[data-routine-preview]");
       if (slot) slot.innerHTML = previewHtml(preview);
       return;
@@ -230,14 +228,19 @@ export function openRoutineEditor({ routine = null, assistants = [], api, onSave
     if (mine === asked && slot) slot.innerHTML = previewHtml(preview);
   };
   const save = async (turnOn) => {
+    validateNow = true;
+    problems = problemsFrom(fields);
+    if (problems.length) { draw(); return; }
     try {
       await api.routineSave(formFrom(fields, turnOn));
       host.remove();
       onSaved?.();
     } catch (err) {
       const errEl = host.querySelector("[data-routine-error]");
-      errEl.hidden = false;
-      errEl.textContent = err?.message || String(err);
+      if (errEl) {
+        errEl.hidden = false;
+        errEl.textContent = err?.message || String(err);
+      }
     }
   };
   const showTab = async (which) => {
@@ -251,7 +254,7 @@ export function openRoutineEditor({ routine = null, assistants = [], api, onSave
     body.innerHTML = '<p class="modal-note" role="status">Reading the history…</p>';
     try {
       const { renderHistory } = await import("./routine-history.js");
-      body.innerHTML = renderHistory(await api.routineHistory(`file:${fields.routine_id}`));
+      body.innerHTML = renderHistory(await api.routineHistory(`file:${fields.routine_id}`), new Date(), fields.routine_id);
     } catch (err) {
       body.innerHTML = `<p class="modal-error">${esc(err?.message || String(err))}</p>`;
     }
@@ -261,16 +264,26 @@ export function openRoutineEditor({ routine = null, assistants = [], api, onSave
   refreshPreview();
   host.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.preventDefault(); host.remove(); } });
   host.addEventListener("change", (event) => {
+    if (event.target.matches("[data-new-step-kind]")) return;
     const form = event.target.closest("[data-routine-editor]");
     if (!form) return;
     fields = readFields(form, fields);
+    validateNow = true;
     refreshPreview();
   });
   host.addEventListener("click", (event) => {
     if (event.target === host || event.target.closest("[data-close-modal]")) { host.remove(); return; }
     const tab = event.target.closest("[data-routine-tab]");
     if (tab) { showTab(tab.dataset.routineTab); return; }
+    const openRun = event.target.closest("[data-open-routine-run]");
+    if (openRun) {
+      const target = `#/routines?run=${encodeURIComponent(openRun.dataset.openRoutineRun)}&firing=${encodeURIComponent(openRun.dataset.firing || "")}`;
+      host.remove();
+      window.location.hash = target;
+      return;
+    }
     const form = host.querySelector("[data-routine-editor]");
+    if (!form) return;
     const pick = event.target.closest("[data-edit-when], [data-edit-preset]");
     if (pick) {
       fields = readFields(form, fields);
@@ -279,6 +292,40 @@ export function openRoutineEditor({ routine = null, assistants = [], api, onSave
       if (fields.preset === "custom" && !fields.cron) fields.cron = cronFor({ ...fields, preset: "weekdays" });
       draw();
       refreshPreview();
+      return;
+    }
+    const add = event.target.closest("[data-add-step]");
+    if (add) {
+      fields = readFields(form, fields);
+      const kind = form.querySelector("[data-new-step-kind]")?.value || "agent_turn";
+      fields.steps = [...fields.steps, addedStep(kind)];
+      validateNow = true;
+      problems = problemsFrom(fields);
+      draw();
+      refreshPreview();
+      return;
+    }
+    const remove = event.target.closest("[data-remove-step]");
+    if (remove) {
+      fields = readFields(form, fields);
+      fields.steps = fields.steps.filter((_, index) => index !== Number(remove.dataset.removeStep));
+      validateNow = true;
+      problems = problemsFrom(fields);
+      draw();
+      refreshPreview();
+      return;
+    }
+    const go = event.target.closest("[data-go-step]");
+    if (go) {
+      const card = host.querySelector(`[data-step-index="${go.dataset.goStep}"]`);
+      card?.scrollIntoView({ block: "center" });
+      card?.querySelector("input, textarea, select")?.focus();
+      return;
+    }
+    const fixGo = event.target.closest("[data-fix-go]");
+    if (fixGo) {
+      const card = host.querySelector(`[data-step-index="${fixGo.dataset.fixGo}"]`);
+      card?.querySelector("input, textarea, select")?.focus();
       return;
     }
     if (event.target.closest("[data-save-routine]")) { fields = readFields(form, fields); save(false); }

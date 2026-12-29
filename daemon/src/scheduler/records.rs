@@ -32,6 +32,14 @@ pub const ROUTINE_FAILED: &str = "routine failed";
 pub const ROUTINE_INTERRUPTED: &str = "routine interrupted";
 pub const ROUTINE_RETRY: &str = "routine retry scheduled";
 pub const ROUTINE_FINISHED: &str = "routine finished";
+/// One step's progress within a routine attempt.
+pub const ROUTINE_STEP: &str = "routine step";
+/// One delivery of a routine notification or failure alert.
+pub const ROUTINE_DELIVERY: &str = "routine delivery";
+/// A routine crossed its failure-alert threshold.
+pub const ROUTINE_ALERT: &str = "routine failure alert";
+/// A webhook or watcher trigger fired a routine.
+pub const ROUTINE_TRIGGER: &str = "routine trigger";
 /// Recorded on the run itself when a routine firing's run starts.
 pub const ROUTINE_RUN: &str = "routine run";
 /// A person created, changed, enabled, disabled or deleted a routine.
@@ -294,6 +302,8 @@ fn outcomes(records: &[Json]) -> std::collections::HashSet<String> {
                 | ROUTINE_SKIPPED
                 | ROUTINE_FAILED
                 | ROUTINE_INTERRUPTED
+                | ROUTINE_STEP
+                | ROUTINE_FINISHED
         );
         if !outcome {
             continue;
