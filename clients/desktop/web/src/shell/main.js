@@ -24,7 +24,6 @@ import { chatWith, newChat } from "./new-chat-action.js";
 import { reportSkeletonStage, stageNow } from "./frame-stages.js";
 import { applyDaemonUpdate, applyPresenceUpdate, handleDaemonEvent } from "./daemon-dom.js";
 import { bindVoiceRuntime, handleVoiceRouteChange } from "./voice-mode.js";
-
 const state = {
   info: null,
   chats: [],
@@ -128,6 +127,7 @@ async function renderRoute() {
   const generation = ++routeGeneration;
   state.route = parseHash();
   try {
+    if (state.route.name === "approvals" && !main()?.querySelector("[data-approvals-view]")) await (await import("./approvals-loading.js")).showApprovalsLoading(main());
     const { data, html, pending } = await loadScreen(state.route, state, api);
     if (generation !== routeGeneration) return;
     state.data = data;

@@ -23,6 +23,18 @@ from channel_fixtures import (
     write_policy,
     write_scripted_acp,
 )
+from channel_flow_support import (
+    assert_prompt_context,
+    channel_records,
+    run_event,
+    run_records,
+    store_records,
+    wait_message,
+    wait_refusal,
+    wait_run_state,
+    wait_store_run_done,
+)
+from channel_approval_flow import approval_flow
 from channel_harness import (
     Serve,
     base_evidence,
@@ -50,89 +62,6 @@ def check(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
-def store_records(app_data: Path) -> list[dict]:
-    path = app_data / "transcript" / "events.jsonl"
-    if not path.exists():
-        return []
-    records = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        try:
-            records.append(json.loads(line))
-        except json.JSONDecodeError:
-            continue
-    return records
-
-
-def channel_records(records: list[dict], reason: str | None = None) -> list[dict]:
-    found = [r for r in records if r.get("record_kind") == "unmapped" and r.get("source") == "hutch:channel"]
-    return [r for r in found if reason is None or r.get("reason") == reason]
-
-
-def run_records(records: list[dict], run_id: str) -> list[dict]:
-    return [r for r in records if r.get("run_id") == run_id]
-
-
-def run_event(records: list[dict], run_id: str, kind: str) -> dict | None:
-    for record in run_records(records, run_id):
-        if record.get("type") == kind:
-            return record
-    return None
-
-
-def wait_message(app_data: Path, channel: str, needle: str, action: str | None = None):
-    def check_message():
-        current = store_records(app_data)
-        for record in channel_records(current, "channel message"):
-            raw = record.get("raw") or {}
-            if raw.get("channel") != channel:
-                continue
-            if action and raw.get("action") != action:
-                continue
-            if needle not in str(raw.get("message", "")):
-                continue
-            return record, current
-        return None
-
-    return wait_until(check_message, timeout=25)
-
-
-def wait_refusal(app_data: Path, reason: str, predicate):
-    def check_refusal():
-        current = store_records(app_data)
-        for record in channel_records(current, reason):
-            if predicate(record.get("raw") or {}):
-                return record, current
-        return None
-
-    return wait_until(check_refusal, timeout=25)
-
-
-def wait_run_state(service: Serve, run_id: str, states: set[str], timeout: float = 25):
-    def check_state():
-        detail = service.detail(run_id)
-        return detail if detail["run"]["state"] in states else None
-
-    return wait_until(check_state, timeout=timeout, interval=0.1)
-
-
-def wait_store_run_done(app_data: Path, run_id: str):
-    def check_done():
-        current = store_records(app_data)
-        return run_event(current, run_id, "run.ended")
-
-    return wait_until(check_done, timeout=25), store_records(app_data)
-
-
-def assert_prompt_context(records: list[dict], run_id: str, needle: str) -> None:
-    started = run_event(records, run_id, "run.started")
-    check(started is not None, f"run {run_id} has a run.started record")
-    prompt = started["payload"]["prompt"]
-    check(needle in prompt, f"run {run_id} prompt carries prior job context")
-    check("[New channel message]" in prompt, f"run {run_id} prompt marks the new channel message")
-
-
 def telegram_flow(service: Serve, app_data: Path, telegram: TelegramFixture) -> dict:
     telegram.push(PAIRED_USER, PAIRED_CHAT, "Find me standing desks under $600", message_id=101)
     record, records = wait_message(app_data, "telegram", "standing desks", "start")
@@ -142,7 +71,7 @@ def telegram_flow(service: Serve, app_data: Path, telegram: TelegramFixture) -> 
     _, records = wait_store_run_done(app_data, run_id)
     started = run_event(records, run_id, "run.started")
     check(started["source"]["ref"] == "channel:telegram", "telegram run.started names the origin channel")
-    check(started["payload"]["bot_id"] == "hutch", "telegram run uses the default Hutch bot")
+    check(started["payload"]["bot_id"] == "default", "telegram run uses the default Hutch bot")
     check(record["raw"]["target"]["chat_id"] == str(PAIRED_CHAT), "telegram job records its reply target")
     ended = run_event(records, run_id, "run.ended")
     check(ended["payload"]["content"] == "Finished the task.", "telegram job chat run ended with its answer")
@@ -161,7 +90,7 @@ def telegram_flow(service: Serve, app_data: Path, telegram: TelegramFixture) -> 
         run_event(records, steer_run, "run.started")["source"]["ref"] == "channel:telegram",
         "telegram steered run records its origin channel",
     )
-    assert_prompt_context(records, steer_run, "standing desks")
+    assert_prompt_context(records, steer_run, "standing desks", check)
     telegram_runs = [i for i in channel_records(records, "channel message") if (i.get("raw") or {}).get("channel") == "telegram"]
     check(len({item["raw"]["job_chat_id"] for item in telegram_runs}) == 1, "telegram conversation keeps one job chat across steering")
 
@@ -235,63 +164,8 @@ def email_flow(service: Serve, app_data: Path, mail: MailFixture) -> dict:
     steer_run = steer["run_id"]
     wait_run_state(service, steer_run, {"completed"})
     _, records = wait_store_run_done(app_data, steer_run)
-    assert_prompt_context(records, steer_run, "standing desks")
+    assert_prompt_context(records, steer_run, "standing desks", check)
     return {"job_chat_id": email_job, "run_id": run_id, "steer_run_id": steer_run, "allowed_uid": uid, "stranger_uid": stranger_uid}
-
-
-def approval_flow(service: Serve, app_data: Path, telegram: TelegramFixture, telegram_job: str) -> dict:
-    telegram.push(PAIRED_USER, PAIRED_CHAT, "APPROVAL_DELETE delete disposable.txt", message_id=200)
-    record, records = wait_message(app_data, "telegram", "APPROVAL_DELETE", "steer")
-    run_id = record["run_id"]
-    check(record["raw"]["job_chat_id"] == telegram_job, "channel action ran inside the Telegram job chat")
-    wait_run_state(service, run_id, {"waiting_approval"})
-
-    def pending_approval():
-        status, approvals = service.request("GET", "/v1/approvals?state=pending")
-        if status != 200:
-            return None
-        return next((item for item in approvals if item.get("run_id") == run_id), None)
-
-    approval = wait_until(pending_approval, timeout=20)
-    approval_id = approval["id"]
-    check(approval["state"] == "pending", "consequential channel action parked for approval")
-    detail = service.detail(run_id)
-    check(detail["run"]["state"] == "waiting_approval", "channel run waits on its parked approval")
-    wait_until(
-        lambda: any(
-            "Action waiting for approval" in text and "desktop or phone" in text
-            for text in telegram.sent_texts(PAIRED_CHAT)
-        ),
-        timeout=15,
-    )
-    check(True, "channel was told an action is waiting and where to decide it")
-    notice, _ = wait_refusal(app_data, "approval notice sent", lambda raw: raw.get("approval_id") == approval_id)
-    check(notice["run_id"] == run_id, "approval notice is recorded on the channel run")
-
-    before = len(channel_records(store_records(app_data), "channel message"))
-    telegram.push(PAIRED_USER, PAIRED_CHAT, "yes", message_id=201)
-    wait_until(
-        lambda: any("Approvals are decided on the Hutch desktop or phone approval surface" in text for text in telegram.sent_texts(PAIRED_CHAT)),
-        timeout=15,
-    )
-    refused, _ = wait_refusal(
-        app_data,
-        "channel approval reply refused",
-        lambda raw: raw.get("message") == "yes" and approval_id in (raw.get("approval_ids") or []),
-    )
-    check(refused["run_id"] == run_id, "approval-shaped reply refusal is recorded on the run")
-    time.sleep(0.4)
-    status, current = service.request("GET", f"/v1/approvals/{approval_id}")
-    check(status == 200 and current["state"] == "pending", "yes in the channel did not approve the parked action")
-    detail = service.detail(run_id)
-    check(detail["run"]["state"] == "waiting_approval", "run stays parked after yes in the channel")
-    records = store_records(app_data)
-    check(run_event(records, run_id, "approval.decided") is None, "no approval.decided record was written")
-    check(run_event(records, run_id, "tool.executed") is None, "parked action never executed")
-    check(run_event(records, run_id, "run.ended") is None, "parked run did not end")
-    after = len(channel_records(records, "channel message"))
-    check(after == before, "approval-shaped reply did not start another job chat run")
-    return {"run_id": run_id, "approval_id": approval_id}
 
 
 def main() -> int:
@@ -320,7 +194,7 @@ def main() -> int:
     payload["scope"] = {
         "source": str(source),
         "source_kind": "scripted ACP source with real supervisor, policy gate, transcript store, desktop shell and channel workers",
-        "telegram_fixture": "real Telegram Bot API HTTP getUpdates/sendMessage fixture",
+        "telegram_fixture": "real Telegram Bot API HTTP getUpdates/sendMessage/answerCallbackQuery/editMessageText fixture",
         "mail_fixture": "real IMAP/SMTP protocol fixture",
         "workspace": str(workspace),
     }
@@ -329,7 +203,7 @@ def main() -> int:
         service.wait_engine("running", timeout=60)
         tg = telegram_flow(service, app_data, telegram)
         mail_flow_result = email_flow(service, app_data, mail)
-        parked = approval_flow(service, app_data, telegram, tg["job_chat_id"])
+        parked = approval_flow(service, app_data, telegram, tg["job_chat_id"], check)
         report = run_selftest(
             service,
             app_data,
@@ -339,7 +213,7 @@ def main() -> int:
                 "HUTCH_INITIAL_ROUTE": "#/chat/main",
                 "HUTCH_SELFTEST_TELEGRAM_CHAT": tg["job_chat_id"],
                 "HUTCH_SELFTEST_EMAIL_CHAT": mail_flow_result["job_chat_id"],
-                "HUTCH_SELFTEST_APPROVAL_ID": parked["approval_id"],
+                "HUTCH_SELFTEST_APPROVAL_ID": parked["desktop_approval_id"],
             },
         )
         check(report.get("passed") is True, "the desktop channel selftest passed")

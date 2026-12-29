@@ -26,6 +26,7 @@ pub fn relative_bot_file(bot_id: &str) -> String {
 }
 
 pub fn load(app_data: &Path, bot_id: &str) -> Result<String, String> {
+    config::validate_bot_id(bot_id)?;
     let mut sections = Vec::new();
     push_section(
         &mut sections,

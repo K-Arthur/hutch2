@@ -67,10 +67,30 @@ pub(crate) fn process(
     };
     let mut events = Vec::new();
     for routine in &routines {
-        events.extend(routine_settle::settle(store, records, routine, now)?);
-        if let Some(event) = fire_due(state, store, records, routine, now, now_epoch)? {
-            events.push(event);
+        match process_one(state, store, records, routine, now, now_epoch) {
+            Ok(mut found) => events.append(&mut found),
+            Err(error) => {
+                eprintln!(
+                    "hutch scheduler: routine {} did not run: {error}",
+                    routine.id
+                );
+            }
         }
+    }
+    Ok(events)
+}
+
+fn process_one(
+    state: &Arc<ChannelState>,
+    store: &Store,
+    records: &mut Vec<Json>,
+    routine: &Routine,
+    now: &str,
+    now_epoch: i64,
+) -> Result<Vec<Json>, String> {
+    let mut events = routine_settle::settle(store, records, routine, now)?;
+    if let Some(event) = fire_due(state, store, records, routine, now, now_epoch)? {
+        events.push(event);
     }
     Ok(events)
 }
@@ -136,9 +156,9 @@ fn retry_attempt<'a>(
 }
 
 /// Fires a routine now at the person's request, whatever its schedule, under
-/// the same gate, overlap rule and records as a scheduled firing.
+/// the same gate, overlap rule and records as a scheduled firing. The caller
+/// holds `scheduler_guard` so a replayed request cannot start a second run.
 pub(crate) fn run_now(state: &Arc<ChannelState>, routine: &Routine) -> Result<Json, String> {
-    let _guard = state.scheduler_guard();
     let store = state.ingest.store().clone();
     let mut records = store.scheduler_records();
     let now = crate::time::now_rfc3339();

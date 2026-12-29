@@ -11,7 +11,7 @@ pub(crate) fn ensure_config_dir(
     proxy_base: &str,
     bridge: Option<&Path>,
     log: &LogFile,
-) -> std::io::Result<(bool, Vec<String>)> {
+) -> std::io::Result<(bool, Vec<String>, String)> {
     fs::create_dir_all(config_dir)?;
     let config_path = config_dir.join("config.toml");
     let rendered = match crate::provider::zeroclaw::render_for_engine(app_data, proxy_base, bridge)
@@ -24,14 +24,14 @@ pub(crate) fn ensure_config_dir(
         }
     };
     if fs::read_to_string(&config_path).is_ok_and(|existing| existing == rendered.text) {
-        return Ok((false, rendered.agents));
+        return Ok((false, rendered.agents, rendered.text));
     }
     crate::supervisor::paths::write_atomic(&config_path, &rendered.text)?;
     log.note(&format!(
         "wrote ZeroClaw config for {} agent(s) through the provider proxy at {proxy_base}",
         rendered.agents.len()
     ));
-    Ok((true, rendered.agents))
+    Ok((true, rendered.agents, rendered.text))
 }
 
 #[cfg(test)]
@@ -49,10 +49,11 @@ mod tests {
         let app_data = root.join("app-data");
         let log = LogFile::open(&root.join("test.log")).expect("log");
         let proxy = "http://127.0.0.1:1234/v1";
-        let (wrote, agents) =
+        let (wrote, agents, text) =
             ensure_config_dir(&config_dir, &app_data, proxy, None, &log).expect("first write");
         assert!(wrote);
         assert_eq!(agents, vec!["default".to_string()]);
+        assert!(text.contains(proxy));
         assert!(
             !ensure_config_dir(&config_dir, &app_data, proxy, None, &log)
                 .expect("unchanged")

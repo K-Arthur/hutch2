@@ -66,6 +66,16 @@ impl Harness {
         self.launch();
     }
 
+    /// Starts a new daemon on the same app data before the old one is
+    /// stopped, as a crash and relaunch would: the old run is still open in
+    /// the store when the new supervisor opens it.
+    pub fn crash_restart(&mut self) {
+        let old = self.channel.take().expect("channel open");
+        old.shutdown();
+        self.launch();
+        old.wait();
+    }
+
     pub fn channel(&self) -> &Channel {
         self.channel.as_ref().expect("channel open")
     }

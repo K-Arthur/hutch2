@@ -8,7 +8,7 @@ use crate::bots::config::Schedule;
 use crate::json::Json;
 use crate::provider::CredentialStore;
 
-use super::format::{Package, Template, parse_version};
+use super::format::{Package, Template, parse_version, skill_id_of_tool};
 use super::{PackageError, agent_id, registry, signing};
 
 /// What installing this file would be.
@@ -111,7 +111,7 @@ fn gaps(app_data: &Path, package: &Package, action: Action) -> (Vec<String>, Vec
     let missing = package
         .skills
         .iter()
-        .filter(|skill| !crate::skills::skill_dir(app_data, skill).is_dir())
+        .filter(|skill| !crate::skills::skill_exists(app_data, skill))
         .cloned()
         .collect();
     let taken = package
@@ -119,7 +119,9 @@ fn gaps(app_data: &Path, package: &Package, action: Action) -> (Vec<String>, Vec
         .iter()
         .map(|template| agent_id(&package.manifest.id, &template.template_id))
         .filter(|id| {
-            action == Action::Install && crate::bots::config::bot_path(app_data, id).exists()
+            action == Action::Install
+                && crate::bots::config::bot_path(app_data, id).exists()
+                && !super::agents::restorable(app_data, &package.manifest.id, id)
         })
         .collect();
     (missing, taken)
@@ -221,7 +223,7 @@ pub fn words(package: &Package) -> Vec<String> {
 }
 
 fn tool_words(tool: &str) -> String {
-    if let Some(skill) = tool.strip_prefix("skill.") {
+    if let Some(skill) = skill_id_of_tool(tool) {
         return format!("use the {skill} skill");
     }
     match tool {

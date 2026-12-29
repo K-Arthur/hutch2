@@ -8,7 +8,8 @@ use crate::conversations::{ConversationError, MAX_GROUP_AGENTS, conversation_jso
 use crate::json::Json;
 
 use super::ChannelState;
-use super::conversations::{Outcome, answer, idempotent, text};
+use super::conversation_body::{reject_unknown, text};
+use super::conversations::{Outcome, answer, idempotent};
 use super::http::Request;
 use super::problem::Problem;
 use super::routes::respond_problem;
@@ -74,6 +75,7 @@ pub(super) fn member_ids(body: &Json) -> Result<Vec<String>, ConversationError> 
 }
 
 pub(super) fn add(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
+    reject_unknown(body, &["agent_id"])?;
     let Some(agent_id) = text(body, "agent_id")? else {
         return Err(ConversationError::new(
             400,

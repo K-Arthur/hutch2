@@ -65,6 +65,15 @@ What is built and merged today:
   checkout, signed webhook entitlement, encrypted sync blobs) and the desktop
   Settings > Relay and sharing surface renders the active and lapsed states.
 
+- **Approvals:** the full human-in-the-loop loop is wired: ACP permission
+  requests create real pending approvals (including ZeroClaw's native
+  `file_write`/`file_edit` payloads), decisions resume or deny execution
+  exactly once, persistent permissions stay desktop/phone-only, Telegram can
+  send one-time Approve once / Deny buttons to the paired private chat, and the
+  desktop inbox/detail/scope dialog follow the approved Figma AN designs. See
+  [docs/approvals.md](docs/approvals.md) for configuration, Telegram setup,
+  security rules, readiness and tests.
+
 The build order and every slice card live in [BUILD-PLAN.md](BUILD-PLAN.md).
 The product direction lives in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md).
 Both are working documents, kept in the open on purpose.
@@ -100,11 +109,16 @@ Hutch today.
 
 - Rust toolchain pinned by `rust-toolchain.toml` (1.96.0 with `rustfmt` and
   `clippy`).
-- Linux credential storage: `secret-tool` plus a running, unlocked Secret
-  Service for the default keychain. On headless Linux, or anywhere no Secret
-  Service is available, set `HUTCH_CREDENTIAL_STORE=file` to keep credentials in
-  `<app-data>/secrets/credentials.json` (0700 folder, 0600 file). On macOS and
-  Windows the same permissioned file is used.
+- Credential storage: on Linux the default is `secret-tool` plus a running,
+  unlocked Secret Service. Vault-backed `vault:user/<id>` and
+  `vault:bot/<bot>/<id>` references are stored encrypted at rest in
+  `<app-data>/vault/` with XChaCha20-Poly1305 and require a master key from
+  `HUTCH_VAULT_MASTER_KEY`, `HUTCH_VAULT_KEY_FILE` (0600, outside app-data) or
+  the OS keychain (`hutch-daemon vault init --key-file PATH`). On headless
+  Linux, macOS or Windows, or with `HUTCH_CREDENTIAL_STORE=file`, keychain
+  slots fall back to that same encrypted Vault store instead of a plaintext
+  file. The old plaintext `<app-data>/secrets/credentials.json` is no longer
+  read; re-enter those keys once.
 - `curl` and `openssl` for provider HTTP and push signing.
 - For building `hutch-voice` on Linux: ALSA dev headers (`libasound2-dev` or
   `alsa-lib-devel`), `pkg-config`, and a C++ toolchain for the pinned
@@ -383,10 +397,15 @@ cargo run -p hutch-daemon --release -- setup remove-key --provider openrouter
   reference under `keychain:<service>/<provider>` (`hutch` by default;
   `HUTCH_KEYCHAIN_SERVICE` changes the service) and validated with a real test
   call through the router. On Linux that is `secret-tool`; if the keychain is
-  unavailable or `HUTCH_CREDENTIAL_STORE=file` is set, the daemon and desktop
-  share `<app-data>/secrets/credentials.json` (0700 folder, 0600 file). A
-  provider record can also reference a process env var directly as
-  `credential_ref: "env:NAME"`.
+  unavailable or `HUTCH_CREDENTIAL_STORE=file` is set, keychain slots are
+  stored encrypted in the Vault (`<app-data>/vault/store.json`, 0600) using the
+  Vault master key. You can also store a secret directly in the Vault
+  (`POST /v1/vault/records` or Settings > Vault) and reference it as
+  `vault:user/<id>` or `vault:bot/<bot>/<id>`; values are write-only and every
+  resolution is written to the tamper-evident audit chain. A provider record
+  can still reference a process env var as `credential_ref: "env:NAME"`.
+  Operator commands: `hutch-daemon vault status|list|verify|audit|init|rotate`
+  (see [docs/vault-and-secure-sign-in.md](docs/vault-and-secure-sign-in.md)).
 - **Plan keys** (OpenCode Go, Command Code) connect through
   `POST /v1/setup/subscriptions/{id}/key` or
   `hutch-daemon setup connect-key --provider <id>`; the daemon verifies the
@@ -452,7 +471,8 @@ local folder, choose engine/auth/model/mode/effort, and start a session.
   `HUTCH_MODEL`, `HUTCH_INITIAL_ROUTE`, `HUTCH_NO_DAEMON_SPAWN`,
   `HUTCH_NO_BROWSER`, `HUTCH_FCM_CREDENTIAL`, `HUTCH_FCM_SERVICE_ACCOUNT`,
   `HUTCH_RELAY_URL`/`_TOKEN`/`_APP`/`_ENVIRONMENT`, `HUTCH_RELAY_CONFIG`,
-  `HUTCH_ACCOUNTS_CONFIG`, `HUTCH_TUI_ASCII`, `HUTCH_TUI_NO_MOUSE`,
+  `HUTCH_ACCOUNTS_CONFIG`, `HUTCH_VAULT_MASTER_KEY`, `HUTCH_VAULT_KEY_FILE`,
+  `HUTCH_VAULT_PREVIOUS_MASTER_KEYS`, `HUTCH_TUI_ASCII`, `HUTCH_TUI_NO_MOUSE`,
   `HUTCH_TUI_REDUCED_MOTION`, `HUTCH_TUI_TIMING_LOG`. The daemon README has the
   daemon table, and the desktop/TUI READMEs list their diagnostic variables.
 
@@ -464,8 +484,11 @@ local folder, choose engine/auth/model/mode/effort, and start a session.
   `HUTCH_CHANNEL_TOKEN`. A 401 means the token does not match
   `<app-data>/state/channel-token`.
 - **`keychain_unavailable` or keychain errors.** Install `secret-tool` and
-  unlock the Secret Service on Linux, or set `HUTCH_CREDENTIAL_STORE=file` for
-  both the daemon and the client.
+  unlock the Secret Service on Linux. With `HUTCH_CREDENTIAL_STORE=file` (or no
+  keychain), create a Vault master key with
+  `hutch-daemon vault init --key-file /secure/path/vault-key.json` and export
+  `HUTCH_VAULT_KEY_FILE` for every daemon/client process; keyless Vault
+  operations fail with `vault_key_unavailable` rather than writing plaintext.
 - **`provider_auth_missing`.** Connect or check the key with the setup commands
   above; the error names the provider and action. `setup check-key --test`
   proves the stored key with a live call.

@@ -369,3 +369,21 @@ fn cross_bot_memory_needs_an_explicit_revocable_grant() {
     config::save(&app_data, &bot("alpha", "ALPHA-PERSONA", &["shell"], &[])).expect("revoke");
     assert!(!prefix_after(&router, &captured, "beta", "revoked").contains("ALPHA-SECRET"));
 }
+
+#[test]
+fn memory_load_refuses_an_invalid_bot_id() {
+    let dir = TestDir::new("bots-memory-invalid-id");
+    let error = memory::load(&dir.app_data(), "../escape").expect_err("invalid id");
+    assert!(error.contains("bot id"), "{error}");
+}
+
+#[test]
+fn an_unknown_bot_run_has_no_tools() {
+    let captured: Captured = Arc::new(Mutex::new(Vec::new()));
+    let (dir, _server, _router, store) = router_env("bots-unknown-tool", captured);
+    start_run(&store, "run-ghost-tool", "ghost");
+    let gate = PolicyGate::open(&dir.app_data(), Arc::clone(&store)).expect("policy gate");
+    let decision = evaluate(&gate, "run-ghost-tool", "shell");
+    assert_eq!(decision.decision.as_str(), "deny");
+    assert_eq!(decision.reason_code.as_str(), "denied_permission_tier");
+}

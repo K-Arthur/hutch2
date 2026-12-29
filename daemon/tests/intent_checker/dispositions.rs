@@ -135,6 +135,7 @@ fn assert_checker_payload(
 
 fn channel_fixture() -> (DirectGate, String) {
     let fixture = direct_gate("intent-channel-send", "flag", "unrequested extra step");
+    write_bot_config(&fixture.app_data, "test", "channel test");
     let prompt = "User: please send me the invoice summary\n[New channel message]\nsummarise the invoice and reply";
     start_run(
         &fixture.store,

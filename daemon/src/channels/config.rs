@@ -15,6 +15,10 @@ pub struct TelegramSettings {
     pub api_base_url: String,
     pub credential_ref: String,
     pub paired_user_id: String,
+    /// Authorized private chat ID captured with `chat.type == "private"`.
+    pub chat_id: Option<String>,
+    /// Whether pending approvals are sent as inline-keyboard prompts.
+    pub approval_alerts: bool,
     pub poll_timeout_secs: u64,
 }
 
@@ -66,7 +70,7 @@ pub fn load_config(app_data: &Path) -> Result<ChannelsConfig, String> {
 }
 
 pub fn save_config(app_data: &Path, config: &ChannelsConfig) -> Result<(), String> {
-    let mut entries = vec![("version".to_string(), Json::from(1))];
+    let mut entries = vec![("version".to_string(), Json::from(2))];
     if let Some(telegram) = &config.telegram {
         entries.push(("telegram".to_string(), telegram_json(telegram)));
     }
@@ -119,25 +123,54 @@ fn parse_telegram(value: &Json) -> Result<TelegramSettings, String> {
         "api_base_url",
         "credential_ref",
         "paired_user_id",
+        "chat_id",
+        "approval_alerts",
         "poll_timeout_secs",
     ];
     reject_unknown(object, &allowed)?;
-    let paired_user_id = match value.get("paired_user_id") {
-        Some(Json::String(text)) if !text.trim().is_empty() => text.trim().to_string(),
-        Some(Json::Int(number)) => number.to_string(),
-        Some(Json::Float(_)) => {
-            return Err("telegram.paired_user_id must be a numeric ID, not a float".to_string());
-        }
-        Some(_) => return Err("telegram.paired_user_id must be a numeric ID".to_string()),
-        None => return Err("telegram.paired_user_id is required".to_string()),
-    };
+    let paired_user_id = required_numeric_id(value, "paired_user_id")?;
+    let chat_id = optional_numeric_id(value, "chat_id")?;
+    let default_alerts = chat_id.is_some();
     Ok(TelegramSettings {
         enabled: bool_field(value, "enabled", true)?,
         api_base_url: string_field(value, "api_base_url", TELEGRAM_BASE)?,
         credential_ref: string_field(value, "credential_ref", TELEGRAM_TOKEN_REF)?,
         paired_user_id,
+        chat_id,
+        approval_alerts: bool_field(value, "approval_alerts", default_alerts)?,
         poll_timeout_secs: u64_field(value, "poll_timeout_secs", 1)?,
     })
+}
+
+fn required_numeric_id(value: &Json, key: &str) -> Result<String, String> {
+    match numeric_id(value, key)? {
+        Some(id) => Ok(id),
+        None => Err(format!("telegram.{key} is required")),
+    }
+}
+
+fn optional_numeric_id(value: &Json, key: &str) -> Result<Option<String>, String> {
+    match value.get(key) {
+        None | Some(Json::Null) => Ok(None),
+        Some(Json::String(text)) if text.trim().is_empty() => Ok(None),
+        _ => numeric_id(value, key),
+    }
+}
+
+fn numeric_id(value: &Json, key: &str) -> Result<Option<String>, String> {
+    let text = match value.get(key) {
+        None | Some(Json::Null) => return Ok(None),
+        Some(Json::String(text)) => text.trim().to_string(),
+        Some(Json::Int(number)) if *number >= 0 => number.to_string(),
+        Some(Json::Float(_)) => {
+            return Err(format!("telegram.{key} must be a numeric ID, not a float"));
+        }
+        Some(_) => return Err(format!("telegram.{key} must be a numeric ID")),
+    };
+    if text.is_empty() || !text.chars().all(|ch| ch.is_ascii_digit()) {
+        return Err(format!("telegram.{key} must be a numeric ID"));
+    }
+    Ok(Some(text))
 }
 
 fn parse_email(value: &Json) -> Result<EmailSettings, String> {
@@ -192,6 +225,8 @@ fn telegram_json(settings: &TelegramSettings) -> Json {
         ("api_base_url", Json::string(&settings.api_base_url)),
         ("credential_ref", Json::string(&settings.credential_ref)),
         ("paired_user_id", Json::string(&settings.paired_user_id)),
+        ("chat_id", Json::from(settings.chat_id.clone())),
+        ("approval_alerts", Json::from(settings.approval_alerts)),
         ("poll_timeout_secs", Json::from(settings.poll_timeout_secs)),
     ])
 }
@@ -283,6 +318,11 @@ fn u16_field(value: &Json, key: &str, default: u16) -> Result<u16, String> {
 
 pub fn resolve_credential(reference: &str) -> Result<String, String> {
     SystemCredentials::new().channel_credential_resolve(reference)
+}
+
+/// Resolve a channel credential with the app-data secret file fallback.
+pub fn resolve_credential_for(app_data: &Path, reference: &str) -> Result<String, String> {
+    SystemCredentials::for_app_data(app_data).channel_credential_resolve(reference)
 }
 
 pub fn clear_credential(reference: &str) -> Result<(), String> {

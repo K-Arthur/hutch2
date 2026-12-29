@@ -38,6 +38,11 @@ pub fn export(
     scrub: &dyn Fn(&Json) -> Json,
     request: &ExportRequest,
 ) -> Result<(Json, String), PackageError> {
+    for skill in &request.skills {
+        crate::skills::validate_skill_id(skill).map_err(|_| {
+            PackageError::new(400, "invalid_export", "skills must be a list of skill ids")
+        })?;
+    }
     let configs = load_agents(app_data, &request.agent_ids)?;
     let templates: Vec<Template> = configs
         .iter()

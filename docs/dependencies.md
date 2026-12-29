@@ -80,6 +80,16 @@ storage; the daemon reuses the already declared `chacha20poly1305` for the
 end-to-end sync bundle. `hutch-accounts` is first-party workspace code and
 replaces no dependency.
 
+## Vault and secure sign-in
+
+- `argon2` 0.5.3 (MIT OR Apache-2.0) hashes accounts passwords with Argon2id and
+  parses/verifies PHC strings; it replaces a hand-rolled password KDF, which the
+  security requirement and `unsafe_code = "forbid"` do not allow us to invent.
+  Its transitive dependencies (`password-hash` 0.5.0, `blake2` 0.10.6) are
+  pulled only by `hutch-accounts`. The daemon Vault reuses `chacha20poly1305`, `hkdf`, `hmac`,
+  `sha2` and `getrandom` already declared above; no new daemon dependency name
+  is added.
+
 ## Voice host (Voice Phase 1)
 
 All voice engine/audio dependencies belong to the separate `hutch-voice`

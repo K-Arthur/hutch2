@@ -1,7 +1,8 @@
 pub const REFUSAL_UNPAIRED: &str =
     "This channel is paired to a different account. The message was refused and not acted on.";
-pub const REFUSAL_APPROVAL: &str = "Approvals are decided on the Hutch desktop or phone approval surface, not in this channel. Nothing was approved.";
-pub const REFUSAL_WAITING: &str = "This job is waiting for a decision on the Hutch desktop or phone approval surface. Replies in this channel cannot decide it.";
+pub const REFUSAL_APPROVAL: &str = "Approvals are decided with the buttons in your paired private chat, or on the Hutch desktop or phone approval surface. Typed replies in this channel cannot approve. Nothing was approved.";
+pub const REFUSAL_WAITING: &str = "This job is waiting for a decision. Use the approval buttons in your paired private chat, or the Hutch desktop or phone approval surface. Typed replies cannot decide it.";
+pub const REFUSAL_CHAT: &str = "This Telegram chat is not the authorized private chat for this Hutch channel. Nothing was acted on.";
 
 pub fn telegram_paired(paired_user_id: &str, sender: &str) -> bool {
     let left = paired_user_id.trim();

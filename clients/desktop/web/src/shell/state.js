@@ -181,9 +181,17 @@ export const api = {
   approvalsView: (practice = false, scope = "full", focus = null) =>
     invoke("approvals_view", { practice, scope, focus }),
   setApprovalSettings: (batchLowRisk) => invoke("set_approval_settings", { batchLowRisk }),
-  decideApprovalResult: (approvalId, decision, practice = false) =>
-    invoke("approval_decide", { approvalId, decision, practice }),
+  decideApprovalResult: (approvalId, decision, practice = false, standingRule = null) =>
+    invoke("approval_decide", { approvalId, decision, practice, standingRule }),
   settingsView: () => invoke("settings_view"),
+  vaultView: () => invoke("vault_view"),
+  vaultCreate: (payload) => invoke("vault_create", { payload }),
+  vaultUpdate: (id, payload) => invoke("vault_update", { id, payload }),
+  vaultRevoke: (id) => invoke("vault_revoke", { id }),
+  vaultDelete: (id) => invoke("vault_delete", { id }),
+  vaultVerify: () => invoke("vault_verify"),
+  vaultRotate: () => invoke("vault_rotate"),
+  vaultCapabilityRevoke: (id) => invoke("vault_capability_revoke", { id }),
   accountView: () => invoke("account_view"),
   accountRefresh: () => invoke("account_refresh"),
   settingsSaveKey: (providerId, key, model) =>

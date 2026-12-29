@@ -59,7 +59,14 @@ impl Conversations {
                 .conversation_by_key(&key)
                 .map_err(super::ops::store_error)?
             {
-                report.already.push((chat.id.clone(), existing.id));
+                match self.import_runs(&existing.id, chat) {
+                    Ok(true) => report.imported.push((chat.id.clone(), existing.id)),
+                    Ok(false) => report.already.push((chat.id.clone(), existing.id)),
+                    Err(error) if error.status < 500 => {
+                        report.skipped.push((chat.id.clone(), error.message))
+                    }
+                    Err(error) => return Err(error),
+                }
                 continue;
             }
             if chat.run_ids.len() > MAX_IMPORT_RUNS {
@@ -89,15 +96,35 @@ impl Conversations {
             members: Vec::new(),
             mention_rule: None,
         })?;
-        for run_id in &chat.run_ids {
-            self.import_run(&meta.id, &chat.agent_id, run_id)?;
-        }
+        self.import_runs(&meta.id, chat)?;
         Ok(meta.id)
+    }
+
+    /// Imports the runs a chat still lacks. Returns true when at least one
+    /// message was added, so a retry after a partial import completes it
+    /// instead of reporting it as already done.
+    fn import_runs(&self, id: &str, chat: &ImportChat) -> Result<bool, ConversationError> {
+        let mut added = false;
+        for run_id in &chat.run_ids {
+            if self.import_run(id, &chat.agent_id, run_id)? {
+                added = true;
+            }
+        }
+        Ok(added)
     }
 
     /// The run's prompt and final text as two messages. A run that is not in
     /// the transcript, belongs to another agent or never ended adds nothing.
-    fn import_run(&self, id: &str, agent_id: &str, run_id: &str) -> Result<(), ConversationError> {
+    fn import_run(
+        &self,
+        id: &str,
+        agent_id: &str,
+        run_id: &str,
+    ) -> Result<bool, ConversationError> {
+        let existing = self
+            .store
+            .conversation_events(id, 0, usize::MAX)
+            .map_err(super::ops::store_error)?;
         let records = self
             .store
             .run_records(run_id)
@@ -108,53 +135,67 @@ impl Conversations {
                 .find(|record| record.get("type").and_then(Json::as_str) == Some(kind))
         };
         let Some(started) = find("run.started") else {
-            return Ok(());
+            return Ok(false);
         };
-        let payload = |record: &Json, key: &str| {
-            record
-                .get("payload")
-                .and_then(|payload| payload.get(key))
-                .and_then(Json::as_str)
-                .unwrap_or("")
-                .to_string()
-        };
-        if payload(started, "bot_id") != agent_id {
-            return Ok(());
+        if payload_text(started, "bot_id") != agent_id {
+            return Ok(false);
         }
-        let at = |record: &Json| {
-            record
-                .get("occurred_at")
-                .and_then(Json::as_str)
-                .unwrap_or("")
-                .to_string()
-        };
-        let user_id = self.mint("msg");
+        let (user_id, mut added) = self.imported_user(id, run_id, started, &existing)?;
+        if let Some(ended) = find("run.ended")
+            && self.imported_agent(id, agent_id, run_id, ended, &existing, &user_id)?
+        {
+            added = true;
+        }
+        Ok(added)
+    }
+
+    fn imported_user(
+        &self,
+        id: &str,
+        run_id: &str,
+        started: &Json,
+        existing: &[Json],
+    ) -> Result<(String, bool), ConversationError> {
+        if let Some(message_id) = imported_user_id(existing, run_id) {
+            return Ok((message_id, false));
+        }
+        let message_id = self.mint("msg");
         self.post_imported(
             id,
-            &at(started),
-            &user_id,
+            &occurred_at(started),
+            &message_id,
             ("user", None),
-            &payload(started, "prompt"),
+            &payload_text(started, "prompt"),
             None,
             run_id,
         )?;
-        if let Some(ended) = find("run.ended") {
-            let reply = payload(ended, "content");
-            if !reply.trim().is_empty() {
-                let agent_message = self.mint("msg");
-                let author = ("agent", Some(agent_id));
-                self.post_imported(
-                    id,
-                    &at(ended),
-                    &agent_message,
-                    author,
-                    &reply,
-                    Some(&user_id),
-                    run_id,
-                )?;
-            }
+        Ok((message_id, true))
+    }
+
+    fn imported_agent(
+        &self,
+        id: &str,
+        agent_id: &str,
+        run_id: &str,
+        ended: &Json,
+        existing: &[Json],
+        user_id: &str,
+    ) -> Result<bool, ConversationError> {
+        let reply = payload_text(ended, "content");
+        if reply.trim().is_empty() || has_agent_message(existing, run_id) {
+            return Ok(false);
         }
-        Ok(())
+        let agent_message = self.mint("msg");
+        self.post_imported(
+            id,
+            &occurred_at(ended),
+            &agent_message,
+            ("agent", Some(agent_id)),
+            &reply,
+            Some(user_id),
+            run_id,
+        )?;
+        Ok(true)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -193,4 +234,51 @@ impl Conversations {
             .map(|_| ())
             .map_err(super::ops::store_error)
     }
+}
+
+fn message_posted<'a>(record: &'a Json, run_id: &str, kind: &str) -> Option<&'a Json> {
+    if record.get("type").and_then(Json::as_str) != Some("message.posted") {
+        return None;
+    }
+    let payload = record.get("payload")?;
+    if payload.get("run_id").and_then(Json::as_str) != Some(run_id) {
+        return None;
+    }
+    let author = payload
+        .get("author")
+        .and_then(|author| author.get("kind"))
+        .and_then(Json::as_str);
+    (author == Some(kind)).then_some(payload)
+}
+
+fn imported_user_id(records: &[Json], run_id: &str) -> Option<String> {
+    records
+        .iter()
+        .find_map(|record| message_posted(record, run_id, "user"))
+        .and_then(|payload| payload.get("message_id"))
+        .and_then(Json::as_str)
+        .map(str::to_string)
+}
+
+fn has_agent_message(records: &[Json], run_id: &str) -> bool {
+    records
+        .iter()
+        .any(|record| message_posted(record, run_id, "agent").is_some())
+}
+
+fn payload_text(record: &Json, key: &str) -> String {
+    record
+        .get("payload")
+        .and_then(|payload| payload.get(key))
+        .and_then(Json::as_str)
+        .unwrap_or("")
+        .to_string()
+}
+
+fn occurred_at(record: &Json) -> String {
+    record
+        .get("occurred_at")
+        .and_then(Json::as_str)
+        .unwrap_or("")
+        .to_string()
 }

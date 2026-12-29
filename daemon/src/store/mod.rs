@@ -344,6 +344,34 @@ impl Store {
         Ok(true)
     }
 
+    /// Marks every run that started and never ended as interrupted. Called
+    /// by the daemon supervisor at startup, never by a read-only store handle.
+    pub fn recover_interrupted_runs(&self, now: &str) -> Result<usize, StoreError> {
+        let open: Vec<String> = {
+            let mut inner = self.lock();
+            self.sync_tail(&mut inner)?;
+            inner
+                .started
+                .iter()
+                .filter(|run_id| !inner.ended.contains(*run_id))
+                .cloned()
+                .collect()
+        };
+        let mut count = 0;
+        for run_id in open {
+            let terminal = TerminalRun {
+                run_id,
+                state: TerminalState::Interrupted,
+                detail: "the daemon restarted during the run".to_string(),
+                ended_at: now.to_string(),
+            };
+            if self.end_run(&terminal)? {
+                count += 1;
+            }
+        }
+        Ok(count)
+    }
+
     fn lock(&self) -> MutexGuard<'_, Inner> {
         match self.inner.lock() {
             Ok(guard) => guard,

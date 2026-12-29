@@ -185,6 +185,12 @@ fn live_cost_record_feeds_caps_and_a_low_cap_denies() {
 fn unknown_cost_live_tick_parks_under_a_cap() {
     let dir = TestDir::new("unknown-cap");
     let (_server, router, store, workspace) = costing_setup(&dir);
+    support::write_bot_config(
+        &dir.app_data(),
+        "ghost",
+        &workspace,
+        &["read_file", "write_file", "shell", "http_request"],
+    );
     let mut request = RunRequest::new("unknown cost task");
     request.difficulty = Difficulty::Trivial;
     request.bot_id = "ghost".to_string();

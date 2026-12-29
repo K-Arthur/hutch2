@@ -59,10 +59,7 @@ impl PolicyGate {
         self.evaluate_action_with(run_id, action, meta, context, now)
     }
 
-    /// Evaluates an action proposed by a coding engine in an explicit
-    /// workspace. Coding workspaces are not bots, so the bot tool allowlist is
-    /// not applied; the workspace boundary, allowlists, caps, standing rules
-    /// and approval queue all still decide exactly as for an ordinary run.
+    /// Evaluates a coding engine action in an explicit workspace.
     pub fn evaluate_coding_action(
         &self,
         run_id: &str,
@@ -73,13 +70,7 @@ impl PolicyGate {
         let mut context = self.context(run_id, now, true)?;
         context.workspace = workspace.to_string_lossy().to_string();
         context.allowed_tools = None;
-        let meta = ProposalMeta {
-            summary: proposal.summary.clone(),
-            summary_truncated: proposal.summary_truncated,
-            source_approval_id: proposal.source_approval_id.clone(),
-            correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
-            command: None,
-        };
+        let meta = proposal_meta(proposal);
         self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
     }
 
@@ -94,13 +85,7 @@ impl PolicyGate {
         } else {
             self.context(run_id, now, true)?
         };
-        let meta = ProposalMeta {
-            summary: proposal.summary.clone(),
-            summary_truncated: proposal.summary_truncated,
-            source_approval_id: proposal.source_approval_id.clone(),
-            correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
-            command: None,
-        };
+        let meta = proposal_meta(proposal);
         self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
     }
 
@@ -332,7 +317,16 @@ impl PolicyGate {
                 resolve_workspace(&self.app_data, &bot.workspace),
                 Some(bot.tools),
             ),
-            None => (files.workspace.to_string_lossy().to_string(), None),
+            // The implicit main agent before setup has no config and keeps
+            // the workspace default. Any other missing config fails closed:
+            // a deleted or unknown agent must not inherit every tool.
+            None if bot_id == crate::bots::config::MAIN_BOT_ID => {
+                (files.workspace.to_string_lossy().to_string(), None)
+            }
+            None => (
+                files.workspace.to_string_lossy().to_string(),
+                Some(Vec::new()),
+            ),
         })
     }
 
@@ -384,6 +378,16 @@ pub(super) fn command_for(
         hutch_policy::TargetKind::Command | hutch_policy::TargetKind::Url
     )
     .then(|| request.action.target.value.clone())
+}
+
+fn proposal_meta(proposal: &ActionProposal) -> ProposalMeta {
+    ProposalMeta {
+        summary: proposal.summary.clone(),
+        summary_truncated: proposal.summary_truncated,
+        source_approval_id: proposal.source_approval_id.clone(),
+        correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
+        command: None,
+    }
 }
 
 fn resolve_workspace(app_data: &Path, workspace: &str) -> String {

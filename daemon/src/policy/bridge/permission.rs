@@ -10,6 +10,7 @@ use hutch_policy::{Action, ActionClass, Attachment, Target, TargetKind};
 
 use crate::json::Json;
 
+use super::permission_identity;
 use super::summary::SummaryFields;
 
 const SUMMARY_LIMIT: usize = 80;
@@ -43,12 +44,12 @@ pub fn parse_permission(params: &Json) -> Result<AcpPermission, String> {
         .get("rawInput")
         .cloned()
         .unwrap_or_else(|| Json::Object(Vec::new()));
-    let tool = raw_input
-        .get("tool")
-        .and_then(Json::as_str)
-        .ok_or_else(|| "permission request has no rawInput.tool".to_string())?
-        .to_string();
+    if !matches!(raw_input, Json::Object(_)) {
+        return Err("permission request rawInput must be an object".to_string());
+    }
+    let tool = permission_identity::resolve_tool(params, tool_call, &raw_input)?;
     let summary = summary_text(tool_call);
+    permission_identity::validate_context(&tool, &raw_input, &SummaryFields::parse(&summary))?;
     let summary_truncated =
         summary.len() >= SUMMARY_LIMIT || summary.ends_with('…') || summary.ends_with("...");
     let (option_ids, option_kinds) = options(params)?;
@@ -135,7 +136,9 @@ fn classify(permission: &AcpPermission, summary: &SummaryFields) -> ActionSpec {
         "http_request" => http_action(raw, summary),
         "shell" => shell_action(raw, summary),
         "read_file" | "list_dir" | "glob" | "grep" => path_action(raw, summary, ActionClass::Read),
-        "write_file" | "edit_file" | "create_file" => path_action(raw, summary, ActionClass::Write),
+        "write_file" | "edit_file" | "create_file" | "file_write" | "file_edit" => {
+            path_action(raw, summary, ActionClass::Write)
+        }
         "web_fetch" | "fetch" => (
             ActionClass::Network,
             TargetKind::Url,

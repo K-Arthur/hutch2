@@ -16,11 +16,14 @@ pub mod canonical;
 mod export;
 pub mod format;
 mod install;
+mod links;
 mod registry;
 mod review;
 pub mod signing;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_extra;
 mod update;
 
 pub use export::{EntrySpec, ExportRequest, export};

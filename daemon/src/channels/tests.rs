@@ -68,6 +68,8 @@ fn config_parses_pairing_and_rejects_unknown_fields() {
             "api_base_url": "http://127.0.0.1:9999",
             "credential_ref": "env:TOKEN",
             "paired_user_id": 111111,
+            "chat_id": 5001,
+            "approval_alerts": true,
             "poll_timeout_secs": 0
           },
           "email": {
@@ -90,6 +92,19 @@ fn config_parses_pairing_and_rejects_unknown_fields() {
             .as_ref()
             .map(|item| item.paired_user_id.as_str()),
         Some("111111")
+    );
+    assert_eq!(
+        parsed
+            .telegram
+            .as_ref()
+            .and_then(|item| item.chat_id.as_deref()),
+        Some("5001")
+    );
+    assert!(
+        parsed
+            .telegram
+            .as_ref()
+            .is_some_and(|item| item.approval_alerts)
     );
     assert_eq!(parsed.email.as_ref().map(|item| item.imap_port), Some(143));
     assert_eq!(
@@ -116,6 +131,8 @@ fn config_round_trips_without_storing_secrets() {
             api_base_url: "https://api.telegram.org".to_string(),
             credential_ref: "keychain:hutch/telegram/bot-token".to_string(),
             paired_user_id: "111111".to_string(),
+            chat_id: Some("5001".to_string()),
+            approval_alerts: true,
             poll_timeout_secs: 1,
         }),
         email: Some(EmailSettings {
@@ -144,7 +161,11 @@ fn config_round_trips_without_storing_secrets() {
     );
     assert!(!text.contains("fixture-email-password"));
     let loaded = config::load_config(&dir).expect("load config");
-    assert_eq!(loaded.telegram.expect("telegram").paired_user_id, "111111");
+    let loaded_tg = loaded.telegram.expect("telegram");
+    assert_eq!(loaded_tg.paired_user_id, "111111");
+    assert_eq!(loaded_tg.chat_id.as_deref(), Some("5001"));
+    assert!(loaded_tg.approval_alerts);
+    assert!(text.contains("\"version\":2"), "{text}");
     assert_eq!(loaded.email.expect("email").smtp_port, 465);
     let _ = std::fs::remove_dir_all(&dir);
 }

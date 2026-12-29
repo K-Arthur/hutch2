@@ -116,6 +116,7 @@ fn issue(
         let problem = Problem::new("idempotency_key_required", "Idempotency-Key is required");
         return fail(stream, 400, problem);
     };
+    let _guard = state.scheduler_guard();
     if state
         .bot_keys
         .lock()
@@ -148,7 +149,6 @@ fn issue(
 }
 
 fn issue_for(state: &Arc<ChannelState>, bot_id: &str, path: &str) -> Result<Json, (u16, Problem)> {
-    let _guard = state.scheduler_guard();
     let path = target(state, bot_id, path)?;
     let now = crate::time::now_rfc3339();
     let token = tokens::issue(&state.app_data, bot_id, &path, &now)

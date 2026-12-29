@@ -8,7 +8,8 @@ use crate::policy::{ApprovalState, GateOutcome, bridge};
 use super::{Shared, acp, lock, send_line};
 
 pub(crate) fn handle_permission(shared: &Arc<Shared>, id: Json, params: Json) {
-    if let Err(error) = respond(shared, &id, params) {
+    if let Err(error) = respond(shared, &id, &params) {
+        record_refusal(shared, &params, &error);
         shared
             .log
             .line("supervisor", &format!("policy interception: {error}"));
@@ -16,8 +17,38 @@ pub(crate) fn handle_permission(shared: &Arc<Shared>, id: Json, params: Json) {
     }
 }
 
-fn respond(shared: &Arc<Shared>, id: &Json, params: Json) -> Result<(), String> {
-    let permission = bridge::parse_permission(&params)
+/// Persist a bounded refusal when an ACP permission request cannot be parsed.
+/// The raw arguments are deliberately omitted; they may contain secrets and
+/// the request never reached policy or an approval card.
+fn record_refusal(shared: &Arc<Shared>, params: &Json, error: &str) {
+    let raw = Json::object(vec![
+        ("event", Json::string("permission_refused")),
+        ("reason", Json::string(error)),
+    ]);
+    let session_id = params.get("sessionId").and_then(Json::as_str);
+    let recorded = match run_for(shared, session_id) {
+        Ok(run_id) => {
+            shared
+                .store
+                .append_unmapped(&run_id, "hutch:policy", "permission request refused", raw)
+        }
+        Err(_) => shared.store.append_session_unmapped(
+            "policy:permission",
+            "hutch:policy",
+            "permission request refused",
+            raw,
+        ),
+    };
+    if let Err(error) = recorded {
+        shared.log.line(
+            "supervisor",
+            &format!("cannot record a permission refusal: {error}"),
+        );
+    }
+}
+
+fn respond(shared: &Arc<Shared>, id: &Json, params: &Json) -> Result<(), String> {
+    let permission = bridge::parse_permission(params)
         .map_err(|error| format!("cannot read the permission request: {error}"))?;
     let run_id = run_for(shared, permission.session_id.as_deref())?;
     if let Some(tool) = crate::agent_bridge::permission_tool(&permission.tool) {

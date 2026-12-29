@@ -19,7 +19,14 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let dir = TestDir::new("policy-records");
-        support::write_policy(&dir.app_data(), &dir.path().join("workspace"), 60);
+        let workspace = dir.path().join("workspace");
+        support::write_policy(&dir.app_data(), &workspace, 60);
+        support::write_bot_config(
+            &dir.app_data(),
+            "bot-1",
+            &workspace,
+            &["read_file", "write_file", "shell", "http_request"],
+        );
         Self {
             app_data: dir.app_data(),
             _dir: dir,

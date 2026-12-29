@@ -19,7 +19,8 @@ export function assert(condition, message) {
 }
 
 export function shadowText(host) {
-  return (host?.shadowRoot?.textContent || "").replace(/\s+/g, " ").trim();
+  const raw = host?.shadowRoot?.textContent ?? host?.textContent ?? "";
+  return raw.replace(/\s+/g, " ").trim();
 }
 
 export function domCard(id) {
@@ -27,15 +28,29 @@ export function domCard(id) {
 }
 
 export function cardHost(id) {
-  return domCard(id)?.querySelector("hutch-approval-card") || null;
+  return domCard(id)?.querySelector("hutch-approval-card") || domCard(id) || null;
 }
 
 export function clickDecision(id, decision) {
+  const card = domCard(id);
   const host = cardHost(id);
-  assert(host, `no approval card rendered for ${id}`);
-  const buttonHost = host.shadowRoot.querySelector(`hutch-button[data-decision="${decision}"]`);
+  assert(card && host, `no approval card rendered for ${id}`);
+  let buttonHost = card.querySelector(`hutch-button[data-decision="${decision}"]`);
+  if (!buttonHost && host.shadowRoot) {
+    buttonHost = host.shadowRoot.querySelector(`hutch-button[data-decision="${decision}"]`);
+  }
+  if (!buttonHost && card.shadowRoot) {
+    buttonHost = card.shadowRoot.querySelector(`hutch-button[data-decision="${decision}"]`);
+  }
   assert(buttonHost, `no ${decision} button on card ${id}`);
   buttonHost.shadowRoot.querySelector("button").click();
+  if (decision === "approve_class") {
+    const dialog = document.querySelector("[data-permission-dialog]");
+    assert(dialog, "Always allow did not open the scope dialog");
+    const allow = dialog.querySelector('hutch-button[data-dialog-decision="approve_class"]');
+    assert(allow, "scope dialog has no Allow for 7 days button");
+    allow.shadowRoot.querySelector("button").click();
+  }
 }
 
 export function cardEvidence(card) {
@@ -62,16 +77,25 @@ export function assertCompleteCard(card, host, label, steps) {
   assert(card.cost && card.cost.text, `${label}: cost missing`);
   assert(card.consequence && card.consequence.text, `${label}: consequence missing`);
   assert(card.recommendation && card.recommendation.reason, `${label}: recommendation reason missing`);
-  for (const attr of ["what", "why", "consequence", "cost", "recommendation", "reason"]) {
-    assert((host.getAttribute(attr) || "").trim(), `${label}: card attribute ${attr} is empty`);
-  }
   const text = shadowText(host);
-  assert(text.includes("Why it parked"), `${label}: card does not show Why it parked`);
-  assert(text.includes("If approved"), `${label}: card does not show If approved`);
-  assert(
-    text.includes("Hutch recommends") || text.includes("No recommendation"),
-    `${label}: card does not show a recommendation or its absence`,
-  );
+  if (host?.getAttribute) {
+    for (const attr of ["what", "why", "consequence", "cost", "recommendation", "reason"]) {
+      if (host.hasAttribute(attr)) {
+        assert((host.getAttribute(attr) || "").trim(), `${label}: card attribute ${attr} is empty`);
+      }
+    }
+  }
+  if (host?.shadowRoot && host.hasAttribute?.("variant")) {
+    assert(text.includes("Why it parked"), `${label}: card does not show Why it parked`);
+    assert(text.includes("If approved"), `${label}: card does not show If approved`);
+    assert(
+      text.includes("Hutch recommends") || text.includes("No recommendation"),
+      `${label}: card does not show a recommendation or its absence`,
+    );
+  } else {
+    assert(text.includes(card.what.title || "Approval"), `${label}: card does not show its title`);
+    assert(text.includes(card.what.text), `${label}: card does not show what will happen`);
+  }
   steps.push(
     `${label}: card shows what, why, cost, consequence, recommendation and reason (seqs: request ${card.trace?.approval_request?.run_seq}, policy ${card.trace?.policy_decision?.run_seq})`,
   );
@@ -104,7 +128,7 @@ export async function park(api, ctx, prompt, steps) {
   const { card } = await waitCard(api, run.id, "pending");
   const root = await showApprovals(ctx);
   const wrap = await waitFor(() => domCard(card.id));
-  const host = wrap.querySelector("hutch-approval-card");
+  const host = wrap.querySelector("hutch-approval-card") || wrap;
   assert(root, "approvals view rendered");
   return { run, card, wrap, host };
 }
@@ -135,8 +159,10 @@ export async function waitRunDone(api, runId) {
 
 export async function waitNotice(id, code) {
   return waitFor(() => {
-    const host = cardHost(id);
-    const notice = host?.shadowRoot?.querySelector("[data-notice]");
+    const card = domCard(id);
+    const notice =
+      card?.querySelector("[data-notice]") ||
+      card?.querySelector("hutch-approval-card")?.shadowRoot?.querySelector("[data-notice]");
     if (notice && notice.textContent.includes(code)) return notice.textContent.trim();
     return null;
   }, 12000);

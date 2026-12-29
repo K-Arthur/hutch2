@@ -8,9 +8,11 @@ use crate::conversations::{ConversationError, ImportChat, ImportReport};
 use crate::json::Json;
 
 use super::ChannelState;
-use super::conversations::{Outcome, text};
+use super::conversation_body::{reject_unknown, text};
+use super::conversations::Outcome;
 
 pub(super) fn import(state: &Arc<ChannelState>, body: &Json) -> Outcome {
+    reject_unknown(body, &["source", "chats"])?;
     let source = text(body, "source")?.unwrap_or_default();
     let chats = body
         .get("chats")

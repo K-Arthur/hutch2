@@ -6,7 +6,9 @@
 
 use serde_json::{Value, json};
 
-use super::{batching, consequence, cost, recommend, records, settings::Settings, what, why};
+use super::{
+    batching, consequence, cost, presentation, recommend, records, settings::Settings, what, why,
+};
 
 struct Fields {
     class: String,
@@ -196,6 +198,13 @@ pub fn build(approval: &Value, settings: &Settings) -> Value {
         options: &options,
         options_present: approval.get("options").is_some(),
     });
+    let sensitive = what.get("sensitive").cloned().unwrap_or(Value::Null);
+    let risk = presentation::risk_json(&fields.class);
+    let scope = presentation::scope_text(
+        &fields.target_kind,
+        &fields.target_value,
+        fields.command.as_deref(),
+    );
     let interpretation = json!({
         "what": what,
         "why": why::build(policy.as_ref(), fields.policy_reason.as_deref(), fields.decision_id.as_deref(), None),
@@ -203,6 +212,9 @@ pub fn build(approval: &Value, settings: &Settings) -> Value {
         "cost": cost.to_json(),
         "recommendation": recommend::recommend(policy.as_ref(), &fields.class, &options, &cost),
         "batching": batching::build_batching(&fields.class, policy.as_ref(), settings),
+        "risk": risk,
+        "scope": scope,
+        "sensitive": sensitive,
         "trace": trace_json(),
     });
     let mut card = identity_json(approval, &fields, state);

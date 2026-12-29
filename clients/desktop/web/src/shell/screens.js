@@ -287,9 +287,14 @@ export async function loadScreen(route, state, api) {
         const videoEditorExtras = activeTab === "video-editor"
           ? await (await import("./screens-studio.js")).loadVideoEditorSettings(api, state)
           : null;
+        const vaultLoad = activeTab === "vault"
+          ? await attempt(api.vaultView(), null)
+          : { value: null, error: "" };
         const extras = {
           tab: activeTab,
           videoEditor: videoEditorExtras,
+          vault: vaultLoad.value,
+          vaultError: vaultLoad.error,
           computer: computerExtras,
           preferences: state.preferences,
           screenReader: state.screenReader || {},

@@ -12,6 +12,9 @@ edit them here. Dated performance baselines live in
 
 ## Runbooks and setup
 
+- [audit-agents-bots-conversations.md](audit-agents-bots-conversations.md) —
+  adversarial audit of agents, bots, bot packages and conversations: fixes,
+  live checks, performance notes and open findings.
 - [running-hutch.md](running-hutch.md) — **start here to run Hutch**: terminal app,
   desktop app, or both on one daemon, step by step, with stopping, data
   locations and a troubleshooting table.
@@ -26,9 +29,17 @@ edit them here. Dated performance baselines live in
 - [providers/README.md](providers/README.md) and
   [subscriptions/README.md](subscriptions/README.md) — API keys, plan keys,
   ChatGPT sign-in and credential storage.
+- [vault-and-secure-sign-in.md](vault-and-secure-sign-in.md) — Vault key
+  hierarchy and encryption, SecretRef resolution, audit chain, web account
+  sign-in/session model, threat model and operator verification contract.
 - [tui/TUI-KEYBOARD-AND-INTERACTION.md](tui/TUI-KEYBOARD-AND-INTERACTION.md) —
   shipped keyboard map.
 - [coding-workspace.md](coding-workspace.md) — OpenCode and Command Code coding workspace: architecture, authentication, setup, policy/approvals, routes, troubleshooting and verification.
+- [approvals.md](approvals.md) — approval lifecycle and ACP adapter, Telegram
+  one-time inline approvals and authorization, desktop approval screens,
+  security semantics, troubleshooting and verification commands.
+- [computer-use/README.md](computer-use/README.md) — browser use at level 0,
+  routines and webhook triggers, their real-environment QA record and limits.
 - [extensions/README.md](extensions/README.md) — connectors, integrations,
   skills and plugins: how each is added, checked and removed, the security
   boundaries, and each phase's verification report.

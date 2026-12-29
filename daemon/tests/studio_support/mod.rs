@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+const TEST_VAULT_KEY: &str = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -33,7 +35,11 @@ impl Harness {
         let pin = pin_for(&acp, "0.9.0", name);
         let mut settings = config(app_data.clone(), Some(acp), pin, Duration::from_secs(2));
         settings.credential_store = Some(std::sync::Arc::new(
-            hutch_daemon::provider::SystemCredentials::file_store(&app_data),
+            hutch_daemon::provider::SystemCredentials::file_store_with_master(
+                &app_data,
+                TEST_VAULT_KEY,
+            )
+            .expect("vault"),
         ));
         let mut supervisor = Supervisor::new(settings).expect("supervisor");
         supervisor.start().expect("start");

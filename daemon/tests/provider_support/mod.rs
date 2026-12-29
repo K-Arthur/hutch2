@@ -374,3 +374,26 @@ pub fn run_trivial(router: &Router, prompt: &str) -> Json {
 pub fn temp_path(dir: &TestDir, name: &str) -> PathBuf {
     dir.path().join(name)
 }
+
+/// Writes a valid agent config so policy scope tests exercise a known bot.
+pub fn write_bot_config(app_data: &Path, id: &str, workspace: &Path, tools: &[&str]) {
+    std::fs::create_dir_all(app_data.join("bots")).expect("bots dir");
+    let s = Json::string;
+    let o = Json::object;
+    let list: Vec<Json> = tools.iter().map(|tool| Json::string(*tool)).collect();
+    let bot = o(vec![
+        ("schema_version", s("1.0.0")),
+        ("id", s(id)),
+        ("name", s(&format!("Bot {id}"))),
+        ("face", s("robot")),
+        ("job_description", s("test")),
+        ("persona", s("test")),
+        ("tools", Json::Array(list)),
+        ("workspace", s(&workspace.to_string_lossy())),
+        ("schedule", o(vec![("kind", s("manual"))])),
+        ("triggers", Json::Array(Vec::new())),
+        ("memory", o(vec![("shared_with", Json::Array(Vec::new()))])),
+    ]);
+    let path = app_data.join("bots").join(format!("{id}.json"));
+    std::fs::write(path, bot.to_string()).expect("write bot");
+}

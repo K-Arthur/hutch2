@@ -24,7 +24,7 @@ function sessionRow(session, names) {
   return `<div class="setting-row" data-computer-session="${esc(session.bot_id)}">
     <div class="setting-copy"><span class="setting-name">${esc(who)}’s browser</span>
       <span class="setting-note">${esc(doing)}</span></div>
-    <hutch-button kind="secondary" size="sm" data-computer-stop="${esc(session.bot_id)}">Stop</hutch-button>
+    <hutch-button kind="secondary" size="sm" data-computer-stop="${esc(session.bot_id)}" aria-label="Stop ${esc(who)}’s browser">Stop</hutch-button>
   </div>`;
 }
 
@@ -75,7 +75,7 @@ export function renderComputerAccess(access, agent = {}, editable = true) {
     ? `${size(profile.bytes)} in Hutch’s data folder, never synced${profile.open ? ". The browser is open now." : "."}`
     : "No profile yet. It is made the first time the browser opens.";
   const clear = editable && profile.exists
-    ? `<hutch-button kind="secondary" size="sm" data-computer-clear${profile.open ? " disabled" : ""}>Clear</hutch-button>`
+    ? `<hutch-button kind="secondary" size="sm" data-computer-clear aria-label="Clear ${esc(name)}’s browser profile"${profile.open ? " disabled" : ""}>Clear</hutch-button>`
     : "";
   return `<div class="computer-access" data-computer-access="${esc(access.agent_id)}">
     <div class="setting-row">
@@ -115,6 +115,14 @@ const TOOL_WORDS = {
   computer_fill: "Type into a field",
   computer_press: "Press a key",
   computer_back: "Go back",
+  computer_forward: "Go forward",
+  computer_reload: "Reload the page",
+  computer_scroll: "Scroll the page",
+  computer_select: "Choose in a list",
+  computer_wait: "Wait for the page",
+  computer_tabs: "Tabs",
+  computer_upload: "Upload files",
+  computer_download: "Download a file",
 };
 
 function time(at) {

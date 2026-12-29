@@ -271,6 +271,7 @@ fn link_active_trial(
         stripe_secret: None,
         stripe_webhook_secret: None,
         clock_file: None,
+        ..Default::default()
     };
     let (server, service) = hutch_accounts::serve(config).expect("accounts service");
     let (account_id, token, _) =

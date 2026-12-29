@@ -88,7 +88,7 @@ fn mutate(
         Action::Review => None,
         _ => match request
             .header("idempotency-key")
-            .filter(|key| key.len() >= 8)
+            .filter(|key| key.len() >= 8 && key.len() <= 200)
         {
             Some(key) => Some(format!("bot-packages:{key}")),
             None => {
@@ -101,22 +101,32 @@ fn mutate(
             }
         },
     };
+    let guard = super::lock(&state.bot_mutations);
     if let Some(saved) = key.as_deref().and_then(|key| replayed(state, key)) {
+        drop(guard);
         return send_saved(stream, &saved);
     }
-    let body = match request.json() {
-        Ok(body) => body,
-        Err(error) => return fail(stream, 400, "invalid_json", &error.to_string()),
-    };
-    match run(state, &action, &body) {
-        Ok((status, value)) => {
-            if let Some(key) = key
-                && let Ok(mut keys) = state.bot_keys.lock()
-            {
-                keys.insert(key, format!("{status} {value}"));
+    let body = if request.body.iter().all(u8::is_ascii_whitespace) {
+        Json::object(Vec::new())
+    } else {
+        match request.json() {
+            Ok(body) => body,
+            Err(error) => {
+                drop(guard);
+                return fail(stream, 400, "invalid_json", &error.to_string());
             }
-            send(stream, status, &value)
         }
+    };
+    let reply = run(state, &action, &body);
+    if let Ok((status, value)) = &reply
+        && let Some(key) = key
+        && let Ok(mut keys) = state.bot_keys.lock()
+    {
+        keys.insert(key, format!("{status} {value}"));
+    }
+    drop(guard);
+    match reply {
+        Ok((status, value)) => send(stream, status, &value),
         Err(error) => fail_package(stream, error),
     }
 }

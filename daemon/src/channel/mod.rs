@@ -11,6 +11,7 @@ mod caps;
 mod coding;
 mod coding_workspace;
 mod computer;
+mod conversation_body;
 mod conversation_events;
 mod conversation_groups;
 mod conversation_handoff;
@@ -113,6 +114,11 @@ pub(crate) struct ChannelState {
     /// Runs this channel started that may still be live, oldest first.
     pub live_runs: Mutex<Vec<String>>,
     pub idempotency: Mutex<HashMap<String, String>>,
+    /// Serializes check-then-act for conversation mutations so two requests
+    /// with the same Idempotency-Key cannot both run.
+    pub conversation_mutations: Mutex<()>,
+    /// Serializes agent and bot mutations that share `bot_keys`.
+    pub bot_mutations: Mutex<()>,
     pub approval_keys: Mutex<HashMap<String, String>>,
     pub decision_nonces: Mutex<HashMap<String, i128>>,
     pub pairing: crate::push::PairingSessions,
@@ -139,6 +145,7 @@ pub(crate) struct ChannelState {
     pub conversations: Arc<crate::conversations::Conversations>,
     pub coding: coding_workspace::CodingRoute,
     pub stop: AtomicBool,
+    pub vault: Result<Arc<crate::vault::Vault>, String>,
 }
 
 impl Channel {
@@ -153,13 +160,10 @@ impl Channel {
         let services = services::build_services(&app_data, &policy, &store);
         let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
         let addr = listener.local_addr()?;
-        let port = addr.port();
-        crate::agent_bridge::publish_address(&app_data, port)?;
-        let store_handle = Arc::clone(&store);
+        crate::agent_bridge::publish_address(&app_data, addr.port())?;
         let state = Arc::new(ChannelState {
             coding: coding_workspace::CodingRoute::new(supervisor.coding_workspace()),
             supervisor: Arc::new(Mutex::new(supervisor)),
-            store,
             policy,
             config_cache: crate::provider::config_cache::ConfigCache::default(),
             ingest,
@@ -172,10 +176,12 @@ impl Channel {
             model: config.model,
             live_runs: Mutex::new(Vec::new()),
             idempotency: Mutex::new(HashMap::new()),
+            conversation_mutations: Mutex::new(()),
+            bot_mutations: Mutex::new(()),
             approval_keys: Mutex::new(HashMap::new()),
             decision_nonces: Mutex::new(HashMap::new()),
             pairing: crate::push::PairingSessions::new(),
-            port,
+            port: addr.port(),
             push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
@@ -190,14 +196,16 @@ impl Channel {
             skills_sessions: Arc::new(Mutex::new(HashMap::new())),
             computer: Arc::new(crate::computer::Computer::new(
                 app_data.to_path_buf(),
-                Arc::clone(&store_handle),
+                Arc::clone(&store),
             )),
             mcp: Arc::clone(&services.mcp),
             conversations: crate::conversations::Conversations::new(
-                Arc::clone(&store_handle),
+                Arc::clone(&store),
                 app_data.to_path_buf(),
             ),
+            store,
             stop: AtomicBool::new(false),
+            vault: services.vault,
         });
         Self::launch(state, listener, addr, &hub)
     }

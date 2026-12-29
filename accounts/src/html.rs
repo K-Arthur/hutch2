@@ -49,8 +49,10 @@ button {{ background:var(--primary); color:var(--ink); border:0; border-radius:8
   <p class="muted">30-day trial with no card: the trial auto-stops at day 30 and never auto-charges. Student relay is $4.99 a month, with annual re-verification. Founder lifetime relay is $149 once, relay only, capped at 500 buyers, with a minimum 3-year guarantee and pro-rata refund if the relay service closes earlier. Supporter is a voluntary $3 to $5 a month tier with no features attached. Referral: give a month, get a month, up to 6 earned months a year.</p>
   <form method="POST" action="/web/signup">
     <input type="email" name="email" placeholder="you@example.com" required aria-label="Email">
+    <input type="password" name="password" placeholder="Password (12+ characters)" minlength="12" required aria-label="Password">
     <button type="submit">Create account and choose a plan</button>
   </form>
+  <p class="muted">Already have an account? <a href="/signin">Sign in</a>.</p>
 </main>
 </body>
 </html>"#,
@@ -81,65 +83,6 @@ fn plan_card(plan: Plan) -> String {
         details = plan.details,
         action = action
     )
-}
-
-pub fn account_page(account_id: &str, email: &str, token: &str, entitlement_json: &str) -> String {
-    let plans_html = plans::plans()
-        .into_iter()
-        .map(|plan| {
-            let label = if plan.id == "supporter_monthly" {
-                format!("{} (${} to ${} a month)", plan.name, 3, 5)
-            } else {
-                format!("{} — {}", plan.name, plan.price_label)
-            };
-            format!(
-                r#"<form method="POST" action="/web/checkout">
-          <input type="hidden" name="account_id" value="{id}">
-          <input type="hidden" name="token" value="{token}">
-          <input type="hidden" name="plan" value="{plan_id}">
-          <button type="submit">{label}</button>
-        </form>"#,
-                id = escape(account_id),
-                token = escape(token),
-                plan_id = plan.id,
-                label = escape(&label)
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    format!(
-        r#"<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Hutch account</title></head>
-<body data-account-page>
-  <h1>Your Hutch account</h1>
-  <p data-account-email>{email}</p>
-  <p data-lapse-terms>{lapse}</p>
-  <pre data-entitlement>{entitlement}</pre>
-  <h2>Choose a plan</h2>
-  {plans_html}
-  <form method="POST" action="/web/trial">
-    <input type="hidden" name="account_id" value="{id}">
-    <input type="hidden" name="token" value="{token}">
-    <button type="submit">Start the 30-day trial, no card</button>
-  </form>
-</body>
-</html>"#,
-        email = escape(email),
-        lapse = plans::LAPSE_SENTENCE,
-        entitlement = escape(entitlement_json),
-        plans_html = plans_html,
-        id = escape(account_id),
-        token = escape(token)
-    )
-}
-
-fn escape(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 pub fn form_pairs(query: &str, body: &str) -> Vec<(String, String)> {

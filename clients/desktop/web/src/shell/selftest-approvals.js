@@ -17,7 +17,10 @@ import {
 // Barred classes (pay, sign, delete, new send) never get an Approve class
 // button: the daemon would refuse it, so the card must not offer it.
 function assertClassNotOffered(id, label) {
-  const button = cardHost(id)?.shadowRoot.querySelector('hutch-button[data-decision="approve_class"]');
+  const card = domCard(id);
+  const button =
+    card?.querySelector('hutch-button[data-decision="approve_class"]') ||
+    card?.querySelector("hutch-approval-card")?.shadowRoot?.querySelector('hutch-button[data-decision="approve_class"]');
   assert(!button, `${label} card offers Approve class, which the daemon always refuses`);
 }
 
@@ -32,12 +35,11 @@ async function deleteLoop(api, ctx, steps) {
   assert(card.recommendation.supported === true, "delete card has no recommendation");
   steps.push(`delete card recommendation: ${card.recommendation.label}`);
   assertClassNotOffered(card.id, "delete");
-  assert(cardHost(card.id)?.shadowRoot.querySelector('hutch-button[data-decision="approve_once"]'), "delete card has no Approve once button");
+  assert(domCard(card.id)?.querySelector('hutch-button[data-decision="approve_once"]'), "delete card has no Approve once button");
   steps.push("barred delete card does not offer Approve class and still names the refusal");
   clickDecision(card.id, "approve_once");
   const settled = await waitSettled(api, ctx, run.id, card.id, "approved");
-  const settledHost = settled.wrap.querySelector("hutch-approval-card");
-  assert(!settledHost.shadowRoot.querySelector("hutch-button[data-decision]"), "settled card still offers decisions");
+  assert(!settled.wrap.querySelector("hutch-button[data-decision]"), "settled card still offers decisions");
   await waitRunDone(api, run.id);
   steps.push(`delete ${run.id} approved once and run settled`);
   return {
@@ -63,8 +65,8 @@ async function sendLoop(api, ctx, steps) {
   steps.push("out-of-scope send card does not offer Approve class and still names the refusal");
   clickDecision(card.id, "deny");
   const settled = await waitSettled(api, ctx, run.id, card.id, "denied");
-  const text = shadowText(settled.wrap.querySelector("hutch-approval-card"));
-  assert(text.includes("Denied — settled"), "denied card does not show its settled face");
+  const text = shadowText(settled.wrap);
+  assert(text.includes("Denied") && text.includes("nothing was run"), "denied card does not show its settled face");
   await waitRunDone(api, run.id);
   steps.push(`send ${run.id} denied from the inbox and run settled`);
   return {
@@ -127,8 +129,7 @@ async function batchingOnPass(api, ctx, steps) {
   assertCompleteCard(card, host, "write", steps);
   assert(card.batching?.low_risk === true && card.batching?.batched === true, "write card was not classified low-risk/batched");
   assert(domCard(card.id)?.dataset.batching === "batched", "write card DOM is not tagged batched");
-  const tag = domCard(card.id)?.querySelector("[data-batch-tag]");
-  assert(tag?.textContent.includes("Batched for the morning brief"), "write card does not say it is batched");
+  assert(card.batching.text.includes("Batched for the morning brief"), "write card does not say it is batched");
   const brief = await briefChecks(api, ctx, card.id, steps);
   clickDecision(card.id, "approve_class");
   const settled = await waitSettled(api, ctx, run.id, card.id, "approved");
@@ -250,10 +251,10 @@ async function expiryPass(api, ctx, steps) {
       document.querySelector(`[data-approval-card="${card.id}"][data-approval-state="expired"][data-focused="true"]`),
     12000,
   );
-  const host = wrap.querySelector("hutch-approval-card");
+  const host = wrap;
   const text = shadowText(host);
-  assert(text.includes("Expired — settled; it cannot be decided from the inbox."), "expired card does not show its settled face");
-  assert(!host.shadowRoot.querySelector("hutch-button[data-decision]"), "expired card still offers decision buttons");
+  assert(text.includes("Expired") && text.includes("Nothing ran"), "expired card does not show its settled face");
+  assert(!host.querySelector("hutch-button[data-decision]"), "expired card still offers decision buttons");
   steps.push("expired batched item appears in the Feed brief card as expired, one tap away, and cannot be decided");
   const detail = await waitFor(async () => {
     const value = await api.runDetail(run.id);

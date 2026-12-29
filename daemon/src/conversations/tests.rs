@@ -138,9 +138,13 @@ pub(super) fn user(text: &str) -> PostRequest {
 }
 
 pub(super) fn end(store: &Store, run_id: &str, content: &str) {
+    end_with(store, run_id, "end_turn", content);
+}
+
+fn end_with(store: &Store, run_id: &str, stop_reason: &str, content: &str) {
     let now = crate::time::now_rfc3339();
     let payload = crate::store::payload::run_ended(
-        "end_turn",
+        stop_reason,
         content,
         1,
         true,
@@ -329,4 +333,55 @@ fn a_peer_posts_only_into_its_own_conversation() {
         .post(&id, request)
         .expect_err("not a member");
     assert_eq!(refused.code, "peer_not_member");
+}
+
+#[test]
+fn a_cancelled_turn_does_not_post_internal_cancel_text() {
+    let setup = setup("cancel-content");
+    let id = dm(&setup);
+    setup.conversations.post(&id, user("one")).expect("post");
+    setup.conversations.dispatch();
+    end_with(
+        &setup.store,
+        "run-1",
+        "cancelled",
+        "[turn cancelled via client]",
+    );
+    setup.conversations.settle_finished();
+    assert_eq!(
+        messages(&setup, &id),
+        vec![("user".to_string(), "one".to_string())]
+    );
+    let ended = setup
+        .store
+        .conversation_events(&id, 0, 100)
+        .expect("events")
+        .into_iter()
+        .find(|record| record.get("type").and_then(Json::as_str) == Some("turn.ended"))
+        .expect("turn ended");
+    assert_eq!(
+        ended
+            .get("payload")
+            .and_then(|payload| payload.get("stop_reason"))
+            .and_then(Json::as_str),
+        Some("cancelled")
+    );
+}
+
+#[test]
+fn a_conversation_title_is_bounded() {
+    let setup = setup("title-bound");
+    let error = setup
+        .conversations
+        .create(CreateRequest {
+            kind: "dm".to_string(),
+            agent_id: "default".to_string(),
+            title: Some("x".repeat(201)),
+            key: None,
+            peer: None,
+            members: Vec::new(),
+            mention_rule: None,
+        })
+        .expect_err("long title");
+    assert_eq!((error.status, error.code), (400, "invalid_title"));
 }

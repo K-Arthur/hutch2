@@ -19,7 +19,7 @@ other PUT.
 
 ## Agent page > Computer access (Figma AG04, AG05)
 
-- **Browser switch:** turning it on adds the six browser tools to the
+- **Browser switch:** turning it on adds the browser tools to the
   agent's tools; turning it off removes them and keeps the rest. Each press
   sends its own Idempotency-Key.
 - **Desktop switch:** shown off and disabled, with "Not in this version".
@@ -58,7 +58,7 @@ exist yet; see the build report.
 - In the real desktop app under Xvfb against a real daemon serving the app
   data of a real-engine browser run: the checks moved from Needs you to
   Checking to Ready after Check again; the agent's browser switch removed
-  and added the six tools (read back from `GET /v1/agents/shopper`); the
+  and added the browser tools (read back from `GET /v1/agents/shopper`); the
   policy-unavailable message showed, then the allowed sites once the policy
   was fixed; the Place order run's Browser steps read Open a page Done, Read
   the page Done, Click (pay) Refused, and the browser closing.
