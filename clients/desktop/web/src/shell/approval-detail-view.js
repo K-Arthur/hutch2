@@ -22,8 +22,9 @@ import {
 } from "./approval-format.js";
 import {
   computerActionButtons,
+  computerDetailMain,
+  computerDetailRail,
   computerRememberText,
-  computerWhatPanel,
   isComputer,
 } from "./approval-computer-view.js";
 
@@ -63,7 +64,6 @@ function head(card, notice) {
 }
 
 function whatPanel(card) {
-  if (isComputer(card)) return computerWhatPanel(card);
   const risk = riskLevel(card);
   const sentence = card.what?.text || "Not recorded in the store.";
   const sensitive = sensitiveCount(card);
@@ -205,23 +205,21 @@ export function detailView(card, notice = "", practice = false) {
     : canRemember(card)
       ? "Nothing runs until a decision is recorded in the transcript store."
       : `Always allow is not offered for ${card.action_class || "this"} actions. Only a one-time decision or denial is available.`;
-  return `<div class="approval-detail" data-approval-card="${escapeHtml(card.id)}" data-approval-id="${escapeHtml(card.id)}" data-approval-state="${escapeHtml(
+  const computer = isComputer(card);
+  const mainPanels = computer
+    ? computerDetailMain(card)
+    : `${whatPanel(card)}${argumentsPanel(card)}${whyPanel(card)}${afterPanel(card)}`;
+  const railPanels = computer
+    ? computerDetailRail(card)
+    : `${riskRail(card)}${rememberRail(card)}${requestRail(card)}`;
+  return `<div class="approval-detail${computer ? " approval-detail-computer" : ""}" data-approval-card="${escapeHtml(card.id)}" data-approval-id="${escapeHtml(card.id)}" data-approval-state="${escapeHtml(
     card.state || "pending",
   )}" data-focused="true"${practice ? ' data-practice="true"' : ""}>
     <a class="approval-back" href="#/approvals">← All approvals</a>
     ${head(card, notice)}
     <div class="approval-detail-grid">
-      <div class="approval-detail-main">
-        ${whatPanel(card)}
-        ${argumentsPanel(card)}
-        ${whyPanel(card)}
-        ${afterPanel(card)}
-      </div>
-      <aside class="approval-detail-rail" aria-label="Risk, permission and request details">
-        ${riskRail(card)}
-        ${rememberRail(card)}
-        ${requestRail(card)}
-      </aside>
+      <div class="approval-detail-main">${mainPanels}</div>
+      <aside class="approval-detail-rail" aria-label="Risk, permission and request details">${railPanels}</aside>
     </div>
     <footer class="approval-detail-foot">${escapeHtml(footer)}</footer>
   </div>`;

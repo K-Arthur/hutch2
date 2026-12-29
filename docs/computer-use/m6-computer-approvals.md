@@ -170,13 +170,23 @@ Visual inspection was carried out on 2026-12-29:
   y9–27) with white "Password hidden" text, the Save button has a blue
   #38bdf8 outline (x412–454, y8–28), and the Name field and page text stay
   visible. No overlay residue was present.
-- **Desktop AH02/AH03:** the real `approval-view.js`, `views/approvals.js`
-  and `hutch-computer-approval-card` were rendered in Chromium 1440×900 with
-  the real redacted PNG data URI and an active grant. Card title/tag/since,
-  picture, sentence, target, intent and three actions lay out without
-  overlaps or clipping; the rail shows the grant with End, Never allowed and
-  the batching panel, all aligned and on-scale.
-- **Phone AJ04/AJ05:** the real mobile `approval-render.js` and CSS rendered
+- **Desktop AH02/AH03:** the real approvals views (`views/approvals.js`,
+  `approval-inbox-view.js`, `approval-detail-view.js`,
+  `approval-computer-view.js`, `approval-format.js`) and shell CSS were
+  rendered in Chromium at 1440×900 with a 248px sidebar, the real redacted
+  PNG (rich page with a blacked-out password field and blue-outlined button)
+  and an active grant. The page uses the Figma 1112px content width
+  (752px main column + 24px gap + 336px rail); the inbox card's yellow line
+  border, 320px browser frame, sentence/target/intent and
+  Allow once / Allow on this site for this run / Deny actions match AH03.
+  The left approval card and the top of the rail's Allowed for a run card
+  start on the same pixel row (155px); only Allowed for a run and Never
+  allowed appear in the rail for computer-only approvals, and Approval
+  settings stays collapsed. The detail screen keeps one What panel and one
+  equal-height Details/run-only rail card, both starting and ending on the
+  same rows, with no overlap or clipping. The old Activity/Feed/private
+  approval card still renders the same payload through
+  `hutch-computer-approval-card`.- **Phone AJ04/AJ05:** the real mobile `approval-render.js` and CSS rendered
   at 390×844 with the same fixture: sheet fits the viewport, picture and
   copy are legible, Allow once is the primary action, Deny stays secondary,
   `allow_run` is absent and the computer-only note is shown.

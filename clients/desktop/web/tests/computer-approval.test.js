@@ -145,7 +145,7 @@ test("AH02/AH03 computer inbox shows the picture, target and allow_run without a
   assert.match(html, /src="data:image\/png;base64,iVBORw0KGgo="/);
   assert.match(html, /alt="Screenshot of https:\/\/shop\.example\.com\/item\/42 with the Add to cart button outlined"/);
   assert.match(html, /Click “Add to cart” on shop\.example\.com/);
-  assert.match(html, /button “Add to cart” · https:\/\/shop\.example\.com\/item\/42/);
+  assert.match(html, /button “Add to cart” · shop\.example\.com\/item\/42/);
   assert.match(html, /data-decision="approve_once"[^>]*>Allow once</);
   assert.match(html, /data-decision="allow_run"[^>]*>Allow on this site for this run</);
   assert.match(html, /data-decision="deny"[^>]*>Deny</);
@@ -158,6 +158,8 @@ test("AH02/AH03 computer detail keeps the picture and explains the run-only gran
   assert.match(html, /src="data:image\/png;base64,iVBORw0KGgo="/);
   assert.match(html, /data-computer-sentence/);
   assert.match(html, /data-decision="allow_run"/);
+  assert.match(html, /approval-computer-sections/);
+  assert.match(html, /Details/);
   assert.match(html, /For this run only/);
   assert.match(html, /one site for this run/);
   assert.doesNotMatch(html, /data-decision="approve_class"/);
@@ -181,6 +183,8 @@ test("AH03 approvals rail lists run grants with End and what is never allowed", 
   assert.match(html, /data-computer-never/);
   assert.match(html, /Pay, sign, delete/);
   assert.match(html, /Password fields/);
+  assert.doesNotMatch(html, /Remembered permissions/);
+  assert.doesNotMatch(html, /Waiting now/);
 });
 
 test("new computer cards never show private pictures and escape hostile targets", () => {

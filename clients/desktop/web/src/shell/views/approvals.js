@@ -8,27 +8,7 @@ import {
   waitingNowPanel,
 } from "../approval-inbox-view.js";
 import { detailView } from "../approval-detail-view.js";
-
-function grantsPanel(grants) {
-  const list = Array.isArray(grants) ? grants : [];
-  const rows = list.map((grant) => `<div class="approval-grant-row" data-computer-grant="${escapeHtml(grant.run_id)}">
-      <div class="approval-grant-copy"><strong>${escapeHtml(grant.bot_id)} · ${escapeHtml(grant.domain)}</strong>
-        <span>Click and type until this run finishes</span></div>
-      <hutch-button kind="secondary" size="sm" data-grant-end="${escapeHtml(grant.run_id)}" aria-label="End ${escapeHtml(grant.domain)} for this run">End</hutch-button>
-    </div>`).join("");
-  return `<section class="approval-rail-card" data-computer-grants aria-label="Allowed for a run">
-    <div class="approval-rail-head"><h2>Allowed for a run</h2><span>${list.length} active</span></div>
-    ${rows || '<p>No site is allowed for a run.</p>'}
-  </section>`;
-}
-
-function neverPanel() {
-  return `<section class="approval-rail-card" data-computer-never aria-label="Never allowed">
-    <div class="approval-rail-head"><h2>Never allowed</h2></div>
-    <p><strong>Pay, sign, delete</strong><br>Taking over finishes them in the assistant’s browser; taking over is not in this version.</p>
-    <p><strong>Password fields</strong><br>Agents never read or type them, and screenshots black them out.</p>
-  </section>`;
-}
+import { computerNeverPanel, computerUsePanel } from "../approval-computer-view.js";
 
 function settingPanel(settings) {
   const on = settings?.batch_low_risk !== false;
@@ -186,10 +166,15 @@ export function renderApprovals(view, route, notices, error = "", practice = fal
   const hasComputer =
     cards.some((card) => card.kind === "computer") ||
     (Array.isArray(view.grants) && view.grants.length > 0);
-  const computerRail = hasComputer && !practice ? `${grantsPanel(view.grants)}${neverPanel()}` : "";
+  const onlyComputer =
+    hasComputer && cards.every((card) => card.kind === "computer") && cards.length > 0;
+  const computerRail = hasComputer && !practice ? `${computerUsePanel(view.grants)}${computerNeverPanel()}` : "";
+  const genericPanels = onlyComputer
+    ? ""
+    : `${rememberedPanel()}${waitingNowPanel(pending)}`;
   const rail = practice
     ? `${practicePanel(view)}`
-    : `${computerRail}${rememberedPanel()}${waitingNowPanel(pending)}
+    : `${computerRail}${genericPanels}
       <details class="approval-more-settings">
         <summary>Approval settings</summary>
         ${settingPanel(view.settings)}

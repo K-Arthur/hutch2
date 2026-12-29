@@ -132,3 +132,15 @@
   .approval-detail-head { flex-direction: column; }
   .approval-facts div { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 }
+
+.approval-detail-computer .approval-detail-main { align-content: start; }
+.approval-computer-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-14);
+  align-items: stretch;
+}
+.approval-computer-pair > .approval-panel { height: 100%; }
+@media (max-width: 900px) {
+  .approval-computer-pair { grid-template-columns: minmax(0, 1fr); }
+}
