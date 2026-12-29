@@ -1,4 +1,5 @@
 import { escapeHtml, stateMark } from "../util.js";
+import { renderReadyMadeTasks } from "../ready-made-tasks.js";
 import { jobLinkCard, needsPanel, statusLine } from "../rows.js";
 import { presenceFor } from "../presence.js";
 import { runView } from "../run-view.js";
@@ -271,7 +272,7 @@ export function renderChat(data) {
           <div data-brief-slot>${briefSlot}</div>
           ${needsSlot}
           ${statusSlot}
-          ${messages ? `<ol class="chat-messages" aria-label="Messages">${messages}</ol>` : `<p class="chat-empty">Ask ${escapeHtml(chat.assistant.name)} anything.</p>`}
+          ${messages ? `<ol class="chat-messages" aria-label="Messages">${messages}</ol>` : busy ? "" : renderReadyMadeTasks()}
           ${codingDiff ? renderCodeDiffCard(codingDiff) : ""}
           <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
           <div data-studio-slot class="sc-slot"></div>

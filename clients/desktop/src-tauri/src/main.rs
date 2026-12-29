@@ -79,6 +79,7 @@ mod settings_providers;
 mod settings_providers_store;
 mod setup;
 mod spend;
+mod starter;
 mod status;
 mod tasks;
 use std::path::{Path, PathBuf};

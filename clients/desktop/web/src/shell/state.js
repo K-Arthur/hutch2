@@ -231,6 +231,8 @@ export const api = {
   connectPlanKey: (planId, key) => invoke("onboarding_connect_plan_key", { planId, key }),
   connectLocal: (providerId, apiBase, model) =>
     invoke("onboarding_connect_local", { providerId, apiBase, model }),
+  onboardingStarter: () => invoke("onboarding_starter"),
+  onboardingOpenSite: (site) => invoke("onboarding_open_site", { site }),
   detectLocal: () => invoke("onboarding_local_detect"),
   localSize: (model) => invoke("onboarding_local_size", { model }),
   localDownload: (model) => invoke("onboarding_local_download", { model }),
@@ -238,6 +240,7 @@ export const api = {
   workspaceDefault: () => invoke("onboarding_workspace_default"),
   chooseWorkspace: () => invoke("onboarding_choose_workspace"),
   setWorkspace: (path) => invoke("onboarding_set_workspace", { path }),
+  useDefaultWorkspace: () => invoke("onboarding_use_default_workspace"),
   permissions: () => invoke("onboarding_permissions"),
   practiceStart: () => invoke("onboarding_practice_start"),
   practiceStatus: () => invoke("onboarding_practice_status"),

@@ -26,6 +26,10 @@ async function goto(hash) {
   if (window.location.hash !== hash) window.location.hash = hash;
   await waitFor(() => window.location.hash === hash, 5000);
   await wait(180);
+  if (hash === "#/onboarding" && document.querySelector("[data-quick-advanced]")) {
+    document.querySelector("[data-quick-advanced]").click();
+    await waitFor(() => document.querySelector("[data-onboarding-view][data-step]"), 10000);
+  }
 }
 
 function clickHost(selector) {
