@@ -301,6 +301,14 @@ fn report_json(fired: &Fired<'_>, status: &str, detail: Option<&str>, seq: u64) 
     ])
 }
 
+/// The job description, then the event wrapped as outside data. The gate's
+/// stated intent for these runs is the job description alone
+/// (`policy/intent.rs`), so nothing in the event can widen it.
 fn trigger_prompt(bot: &BotConfig, event: &Json) -> String {
-    format!("{}\n\nTriggered event:\n{}", bot.job_description, event)
+    let source = event.get("kind").and_then(Json::as_str).unwrap_or("event");
+    format!(
+        "{}\n\nTriggered event:\n{}",
+        bot.job_description,
+        crate::hooks::untrusted_event(source, &event.to_string())
+    )
 }

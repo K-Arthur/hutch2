@@ -9,6 +9,7 @@ mod bot_packages;
 mod bots;
 mod caps;
 mod coding;
+mod computer;
 mod conversation_events;
 mod conversation_groups;
 mod conversation_handoff;
@@ -18,6 +19,8 @@ mod conversations;
 mod create;
 mod export;
 mod feed;
+mod hooks;
+mod hooks_inbound;
 mod housekeeping;
 mod http;
 mod hub;
@@ -37,6 +40,8 @@ mod proposals;
 mod provider;
 mod ready_made;
 mod routes;
+mod routines;
+mod routines_view;
 mod run;
 mod server;
 mod services;
@@ -114,6 +119,8 @@ pub(crate) struct ChannelState {
     pub push_keys: Mutex<HashMap<String, String>>,
     pub rule_keys: Mutex<HashMap<String, String>>,
     pub bot_keys: Mutex<HashMap<String, String>>,
+    /// Per-path rate limit for inbound webhooks (`/hooks/<path>`).
+    pub(crate) hook_limits: crate::hooks::limits::Limiter,
     pub cap_writes: Mutex<HashMap<String, crate::json::Json>>,
     pub subscriptions: crate::subscription::flow::SignInFlow,
     pub voice: Arc<crate::voice::VoiceService>,
@@ -125,6 +132,8 @@ pub(crate) struct ChannelState {
     pub agent_bridge: Arc<crate::agent_bridge::Registry>,
     pub agent_gate: Arc<crate::policy::PolicyGate>,
     pub skills_sessions: Arc<Mutex<HashMap<String, crate::skills::SkillSession>>>,
+    /// Each assistant's Hutch browser (computer use, level 0).
+    pub computer: Arc<crate::computer::Computer>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
     pub stop: AtomicBool,
@@ -167,6 +176,7 @@ impl Channel {
             push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
+            hook_limits: crate::hooks::limits::Limiter::default(),
             cap_writes: Mutex::new(HashMap::new()),
             subscriptions: crate::subscription::flow::SignInFlow::new(),
             voice: Arc::clone(&services.voice),
@@ -175,6 +185,10 @@ impl Channel {
             agent_bridge,
             agent_gate,
             skills_sessions: Arc::new(Mutex::new(HashMap::new())),
+            computer: Arc::new(crate::computer::Computer::new(
+                app_data.to_path_buf(),
+                Arc::clone(&store_handle),
+            )),
             mcp: Arc::clone(&services.mcp),
             conversations: crate::conversations::Conversations::new(
                 Arc::clone(&store_handle),
@@ -329,6 +343,7 @@ impl ChannelState {
     pub fn request_stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
         self.mcp.close_all();
+        self.computer.shutdown();
         self.hub.stop();
         self.private.wake();
         self.studio.notify_changed();

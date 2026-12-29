@@ -60,3 +60,85 @@ test("the assistant's name in the note is escaped", () => {
   const html = renderRoutines([nasty], []);
   assert.ok(!html.includes("<img"), html);
 });
+
+const file = {
+  id: "file:morning-brief",
+  routine_id: "morning-brief",
+  source: "routine_file",
+  name: "Morning brief",
+  assistant_id: "mail",
+  assistant_name: "Mail",
+  schedule: "Every day at 08:00",
+  next_fire_at: "2026-12-29T15:00:00Z",
+  last_result: { run: "Ran", result: "Succeeded", tone: "ok", at: "2026-12-28T15:00:00Z", manual: false, detail: null },
+  status: "Active",
+  enabled: true,
+  toggle_scope: "routine",
+  can_change: true,
+};
+
+test("a routine file shows when, next run, last result, Run now and its toggle (Figma AI01)", () => {
+  const now = new Date("2026-12-28T20:00:00Z");
+  const html = renderRoutines([file], [mail], now);
+  assert.match(html, /routine-when" role="cell">Every day at 08:00</);
+  assert.match(html, /routine-next" role="cell">Tomorrow \d\d:\d\d</);
+  assert.match(html, /Ran <span class="routine-dot" data-tone="ok"><\/span>Succeeded/);
+  assert.match(html, /data-run-routine="file:morning-brief"/);
+  assert.match(html, /data-toggle-routine="file:morning-brief"/);
+  assert.match(html, /role="columnheader">Last result</);
+});
+
+test("filters count all, on, failing and paused rows", () => {
+  const failed = { ...file, id: "file:digest", last_result: { run: "Failed", result: null, tone: "bad", at: null, detail: "attempt 3" } };
+  const paused = { ...file, id: "file:off", enabled: false, status: "Paused", last_result: null };
+  const html = renderRoutines([file, failed, paused, assistantSchedule], [mail]);
+  assert.match(html, /data-routine-filter="all"[^>]*>All <span class="routine-filter-count">4</);
+  assert.match(html, /data-routine-filter="on"[^>]*>On <span class="routine-filter-count">3</);
+  assert.match(html, /data-routine-filter="failing"[^>]*>Failing <span class="routine-filter-count">1</);
+  assert.match(html, /data-routine-filter="paused"[^>]*>Paused <span class="routine-filter-count">1</);
+  assert.match(html, /data-routine-id="file:digest"\s+data-on="true" data-failing="true"/);
+  assert.match(html, /Last run failed/);
+  assert.match(html, /data-routine-id="file:off"[\s\S]*?routine-next" role="cell">Paused</);
+});
+
+test("with Hutch stopped a routine file reads but offers nothing to change (Figma AJ01)", () => {
+  const html = renderRoutines([{ ...file, can_change: false, next_fire_at: null, last_result: null }], [mail]);
+  assert.match(html, /Hutch is not running/);
+  assert.ok(!html.includes("data-run-routine"), "Run now with no engine");
+  assert.ok(!html.includes('data-toggle-routine="file:'), "a toggle that cannot work");
+  assert.match(html, /Read only/);
+  assert.match(html, /Shown when Hutch is running/);
+  assert.ok(!html.includes("Not run yet"), "the runs are not known while Hutch is stopped");
+});
+
+test("a routine file's name and detail are escaped", () => {
+  const nasty = { ...file, name: "<script>x</script>", last_result: { ...file.last_result, detail: "<b>" } };
+  const html = renderRoutines([nasty], [mail]);
+  assert.ok(!html.includes("<script>"), html);
+  assert.ok(!html.includes("<b>"), html);
+});
+
+test("next run reads as today, tomorrow or a date", async () => {
+  const { nextRunWords } = await import("../src/shell/views/routines.js");
+  const now = new Date(2026, 11, 28, 10, 0);
+  assert.match(nextRunWords(new Date(2026, 11, 28, 18, 30).toISOString(), now), /^Today 18:30$/);
+  assert.match(nextRunWords(new Date(2026, 11, 29, 8, 0).toISOString(), now), /^Tomorrow 08:00$/);
+  assert.match(nextRunWords(new Date(2027, 0, 1, 16, 0).toISOString(), now), /16:00$/);
+  assert.equal(nextRunWords("", now), "");
+  assert.equal(nextRunWords("not a time", now), "");
+});
+
+test("a retrying routine says when it will try again, in this computer's time", () => {
+  const now = new Date(2026, 11, 28, 10, 0);
+  const retrying = { ...file, last_result: { run: "Retrying", result: null, tone: "warn", at: new Date(2026, 11, 28, 9, 55).toISOString(),
+    manual: true, detail: "attempt 2", retry_at: new Date(2026, 11, 28, 10, 15).toISOString() } };
+  const html = renderRoutines([retrying], [mail], now);
+  assert.match(html, /Today 09:55 · run now · attempt 2 · retry at 10:15/);
+  assert.ok(!/retry at 20\d\d-/.test(html), "a raw timestamp");
+});
+
+test("with Hutch stopped an assistant's schedule row offers no toggle either", () => {
+  const html = renderRoutines([{ ...assistantSchedule, can_change: false }], [mail]);
+  assert.ok(!html.includes("data-toggle-routine"), html);
+  assert.match(html, /Hutch is not running/);
+});
