@@ -143,6 +143,12 @@ pub enum Overlay {
         input: String,
         error: Option<String>,
     },
+    ComputerSite {
+        agent: String,
+        value: String,
+        include_subdomains: bool,
+        error: Option<String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

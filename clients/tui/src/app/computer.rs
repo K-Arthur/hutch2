@@ -1,7 +1,8 @@
 //! Settings · Computer use (Figma screen 63, and stop from 65): opening it
 //! reads the checks, the browsers open now and the first agent's access;
 //! `k` checks again, `a` shows the next agent, space turns that agent's
-//! browser on or off, `s` stops the first browser open now.
+//! browser on or off, `n` adds an allowed site and `s` stops the first
+//! browser open now.
 
 use crossterm::event::{KeyCode, KeyEvent};
 use serde_json::Value;
@@ -132,8 +133,18 @@ impl App {
             Ok(body) if body.get("stopped").and_then(Value::as_bool) == Some(false) => {
                 self.set_notice("no browser was open; nothing changed");
             }
-            Ok(_) => self.set_notice(format!("done: {verb}")),
-            Err(problem) => self.set_notice(format!("could not {verb}: {}", problem.text())),
+            Ok(_) => {
+                if matches!(self.overlay, Overlay::ComputerSite { .. }) {
+                    self.overlay = Overlay::None;
+                }
+                self.set_notice(format!("done: {verb}"));
+            }
+            Err(problem) => {
+                if let Overlay::ComputerSite { error, .. } = &mut self.overlay {
+                    *error = Some(problem.text());
+                }
+                self.set_notice(format!("could not {verb}: {}", problem.text()));
+            }
         }
         self.dirty = true;
     }
@@ -197,12 +208,34 @@ impl App {
         self.send(WorkerCommand::RefreshComputer { agent });
     }
 
+    fn computer_add_site(&mut self) {
+        let Some((id, _)) = self.computer_agent() else {
+            self.set_notice("no agents yet; nothing changed");
+            return;
+        };
+        let loaded = self.work.computer.access.as_ref().is_some_and(|access| {
+            access.get("agent_id").and_then(Value::as_str) == Some(id.as_str())
+        });
+        if !loaded {
+            self.set_notice("still reading this agent's access; nothing changed");
+            return;
+        }
+        self.overlay = Overlay::ComputerSite {
+            agent: id,
+            value: String::new(),
+            include_subdomains: false,
+            error: None,
+        };
+        self.dirty = true;
+    }
+
     pub(crate) fn key_computer(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc => self.return_from_sub_screen(),
             KeyCode::Char('k') => self.send(WorkerCommand::ComputerCheckAgain),
             KeyCode::Char('a') => self.computer_next_agent(),
             KeyCode::Char(' ') => self.computer_toggle_browser(),
+            KeyCode::Char('n') => self.computer_add_site(),
             KeyCode::Char('s') => self.computer_stop_first(),
             KeyCode::Tab => self.switch_settings_tab(1),
             KeyCode::Char(digit @ '1'..='6') => {

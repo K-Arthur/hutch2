@@ -46,6 +46,8 @@ export function abcClient(api) {
     computerStop: (agentId) => write("POST", `/v1/computer/sessions/${enc(agentId)}/stop`, {}, null),
     computerAccess: (agentId) => call("GET", `/v1/agents/${enc(agentId)}/computer`),
     setComputerAccess: (agentId, body, key) => write("PUT", `/v1/agents/${enc(agentId)}/computer`, body, key),
+    addComputerSite: (agentId, body, key) => write("POST", `/v1/agents/${enc(agentId)}/computer/sites`, body, key),
+    removeComputerSite: (agentId, body, key) => write("POST", `/v1/agents/${enc(agentId)}/computer/sites/remove`, body, key),
     clearBrowserProfile: (agentId, key) => write("POST", `/v1/agents/${enc(agentId)}/computer/profile/clear`, {}, key),
     runScreen: (runId) => call("GET", `/v1/runs/${enc(runId)}/screen`),
   };

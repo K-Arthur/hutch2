@@ -118,6 +118,22 @@ fn private_mode(_path: &std::path::Path, _mode: u32) -> Result<(), Problem> {
     Ok(())
 }
 
+pub fn add_site(
+    client: &DaemonClient,
+    bot_id: &str,
+    value: &str,
+    include_subdomains: bool,
+    key: &str,
+) -> Result<Value, Problem> {
+    let path = agent_path(bot_id, "/v1/agents/", "/computer/sites")?;
+    client.post_keyed(
+        &path,
+        Some(&json!({ "value": value, "include_subdomains": include_subdomains })),
+        WRITE_TIMEOUT,
+        key,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::agent_path;

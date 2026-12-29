@@ -1,8 +1,8 @@
-// Computer use screens (Figma AG, AH) over C1 1.17.0: this computer's
+// Computer use screens (Figma AG, AH) over C1 1.18.0: this computer's
 // readiness and the browsers open now (Settings), one agent's computer
 // access (agent page), and a run's browser steps (run page). Level 0 only:
 // a Hutch-owned browser. Desktop control is shown as not in this version.
-import { escapeHtml as esc } from "../util.js";
+import { escapeHtml as esc, icon } from "../util.js";
 
 const STATE_WORDS = { ok: "Ready", needs: "Needs you", checking: "Checking", unavailable: "Not in this version" };
 const STATE_TONE = { ok: "ok", needs: "warn", checking: "quiet", unavailable: "quiet" };
@@ -50,10 +50,46 @@ export function renderComputerSettings({ diagnostics, sessions, assistants = [],
     <p class="setting-note">Each agent gets its own browser and profile, never yours. Turn it on for one agent on that agent’s Computer access tab.</p>`;
 }
 
-function siteRow(site) {
-  const scope = site.include_subdomains ? "and its subdomains" : "exact address";
-  const asks = site.auto_allow ? "opens without asking" : "asks you first";
-  return `<li class="computer-site"><span class="mono">${esc(site.value)}</span><span class="setting-note">${esc(scope)} · ${esc(asks)}</span></li>`;
+function addedWords(at) {
+  if (!at) return "";
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return "";
+  const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return ` · added ${day}`;
+}
+
+function siteRow(site, name, editable) {
+  const subdomains = Boolean(site.include_subdomains) && site.policy_include_subdomains !== false;
+  const scope = subdomains ? "and its subdomains" : "exact host";
+  const note = site.allowed_by_policy === false
+    ? `${scope} · not in your policy, so stays refused`
+    : `${scope}${addedWords(site.added_at)}`;
+  const remove = editable
+    ? `<button type="button" class="icon-button computer-site-more" data-computer-remove="${esc(site.value)}" aria-label="Remove ${esc(site.value)} from ${esc(name)}’s allowed sites">${icon("more", "sm")}</button>`
+    : "";
+  return `<li class="computer-site" data-computer-site="${esc(site.value)}">
+    <span class="computer-site-icon" aria-hidden="true">${icon("globe", "sm")}</span>
+    <span class="setting-copy"><span class="setting-name mono">${esc(site.value)}</span><span class="setting-note">${esc(note)}</span></span>${remove}</li>`;
+}
+
+function allowedSites(access, name, editable) {
+  const sites = Array.isArray(access.allowed_sites) ? access.allowed_sites : [];
+  if (access.policy_unavailable) {
+    return `<p class="form-error" role="alert">Your policy can’t be read, so the browser opens nothing. ${esc(access.policy_unavailable)}</p>`;
+  }
+  const add = editable
+    ? `<hutch-button slot="header" kind="secondary" size="sm" data-computer-add-site aria-label="Add a site for ${esc(name)}">Add site</hutch-button>`
+    : "";
+  const rows = sites.length
+    ? `<ul class="computer-sites">${sites.map((site) => siteRow(site, name, editable)).join("")}</ul>`
+    : '<p class="abc-note">No sites yet, so the browser can open nothing.</p>';
+  return `<hutch-panel data-computer-sites>
+    <span slot="header" class="panel-title">Allowed sites</span>${add}
+    ${rows}
+    <div class="computer-site-any"><span class="computer-site-icon" aria-hidden="true">${icon("shield", "sm")}</span>
+      <span class="setting-copy"><span class="setting-name">Any other site</span>
+      <span class="setting-note">Any other site is refused. A site must be on this list and your policy’s domain allowlist.</span></span></div>
+  </hutch-panel>`;
 }
 
 const LEVELS = [
@@ -68,7 +104,6 @@ export function renderComputerAccess(access, agent = {}, editable = true) {
   const name = agent.name || access.agent_id;
   const on = Boolean(access.browser);
   const profile = access.profile || {};
-  const sites = Array.isArray(access.allowed_sites) ? access.allowed_sites : [];
   const levels = LEVELS.map(([n, title, note]) => `<li class="computer-level"${n === 0 ? ' aria-current="true"' : ' data-unavailable="true"'}>
       <span class="setting-note mono">Level ${n}</span><strong>${esc(title)}</strong><span class="setting-note">${esc(note)}</span></li>`).join("");
   const profileWords = profile.exists
@@ -93,11 +128,8 @@ export function renderComputerAccess(access, agent = {}, editable = true) {
     <h3 class="abc-subhead">Browser profile</h3>
     <div class="setting-row"><div class="setting-copy"><span class="setting-name">${esc(name)}’s profile</span>
       <span class="setting-note">${esc(profileWords)}</span></div>${clear}</div>
-    <h3 class="abc-subhead">Allowed sites</h3>
-    ${access.policy_unavailable
-      ? `<p class="form-error" role="alert">Your policy can’t be read, so the browser opens nothing. ${esc(access.policy_unavailable)}</p>`
-      : sites.length ? `<ul class="computer-sites">${sites.map(siteRow).join("")}</ul>` : '<p class="abc-note">No sites yet, so the browser can open nothing.</p>'}
-    <p class="abc-note">Any other site is refused. The list is your policy’s domain allowlist and applies to every agent. Reading a page goes ahead; sending asks you first; paying, signing and deleting are always refused.</p>
+    ${allowedSites(access, name, editable)}
+    <p class="abc-note">Reading a page goes ahead; sending asks you first; paying, signing and deleting are always refused. Only you can change this list.</p>
   </div>`;
 }
 

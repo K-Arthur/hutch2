@@ -37,6 +37,9 @@ fn installed() -> (support::TestDir, PathBuf) {
         &env_path("HUTCH_CHROME_BIN"),
     )
     .expect("install");
+    for id in ["alpha", "beta"] {
+        support::write_agent_with_site(&app_data, id, "127.0.0.1");
+    }
     (dir, app_data)
 }
 

@@ -46,6 +46,13 @@ fn allow_host(h: &RealHarness, workspace: &Path, auto_allow: bool) {
 fn browser_harness(name: &str) -> (RealHarness, PathBuf) {
     let h = RealHarness::with_bridge(name);
     let workspace = h.create_agent_with_tools("shopper", TOOLS);
+    let (status, added) = h.call(
+        "POST",
+        "/v1/agents/shopper/computer/sites",
+        Some("approval-site-0001"),
+        r#"{"value":"127.0.0.1","include_subdomains":false}"#,
+    );
+    assert_eq!(status, 200, "add shopper's site: {added}");
     hutch_daemon::computer::backend::install(
         &h.app_data,
         &env_path("HUTCH_AGENT_BROWSER_BIN"),

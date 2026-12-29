@@ -33,6 +33,7 @@ fn agent(app_data: &Path, id: &str, schedule: Schedule, shared: &[&str]) {
             },
             origin: Origin::user(),
             delegates: Vec::new(),
+            allowed_domains: Vec::new(),
         },
     )
     .expect("save");

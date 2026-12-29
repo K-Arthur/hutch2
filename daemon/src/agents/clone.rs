@@ -9,7 +9,9 @@
 use std::path::{Path, PathBuf};
 
 use crate::bots::config::schedule_json;
-use crate::bots::config::{self, BotConfig, BotError, Schedule, reject_unknown, validate_bot_id};
+use crate::bots::config::{
+    self, BotConfig, BotError, Schedule, allowed_domains_json, reject_unknown, validate_bot_id,
+};
 use crate::bots::origin::Origin;
 use crate::bots::{memory, pause, triggers};
 use crate::json::Json;
@@ -90,6 +92,10 @@ fn create_body(
         (
             "memory",
             Json::object(vec![("shared_with", Json::Array(Vec::new()))]),
+        ),
+        (
+            "allowed_domains",
+            allowed_domains_json(&source.allowed_domains),
         ),
     ];
     if let Some(model) =

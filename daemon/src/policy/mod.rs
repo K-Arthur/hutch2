@@ -23,6 +23,7 @@ mod proposal_guard;
 pub mod queue;
 mod rule_audit;
 pub mod rules;
+mod scope;
 pub(crate) mod snapshot;
 pub(crate) mod spend;
 

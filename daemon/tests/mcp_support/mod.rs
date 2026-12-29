@@ -29,6 +29,7 @@ fn bot(id: &str, tools: &[&str]) -> BotConfig {
         memory: MemoryConfig::default(),
         origin: Default::default(),
         delegates: Vec::new(),
+        allowed_domains: Vec::new(),
     }
 }
 

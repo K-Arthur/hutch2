@@ -1,9 +1,8 @@
-use std::path::Path;
 use std::sync::Arc;
 
 use hutch_policy::{
-    Action, CheckInput, Decision, IntentCheck, PolicyDecision, ProfileLookup, ReasonCode,
-    RuleLookup, SpendSnapshot, check,
+    Action, CheckInput, Decision, DomainGrant, IntentCheck, PolicyDecision, ProfileLookup,
+    ReasonCode, RuleLookup, SpendSnapshot, check,
 };
 
 use crate::json::Json;
@@ -20,6 +19,7 @@ pub(super) struct RunContext {
     pub(super) spend: spend::SpendBook,
     pub(super) profile: ProfileLookup,
     pub(super) allowed_tools: Option<Vec<String>>,
+    pub(super) allowed_domains: Option<Vec<DomainGrant>>,
     pub(super) request_id: String,
     pub(super) decision_id: String,
     pub(super) private: bool,
@@ -92,7 +92,7 @@ impl PolicyGate {
             ProfileLookup::Present(profile) => Some(profile.id.clone()),
             _ => None,
         };
-        let (workspace, allowed_tools) = if strict_tools {
+        let scope = if strict_tools {
             self.bot_scope_strict(&run.bot_id, &files)?
         } else {
             self.bot_scope(&run.bot_id, &files)?
@@ -105,10 +105,11 @@ impl PolicyGate {
             profile_id,
             provider: run.provider,
             model: run.model,
-            workspace,
+            workspace: scope.workspace,
             spend,
             profile,
-            allowed_tools,
+            allowed_tools: scope.tools,
+            allowed_domains: scope.domains,
             request_id: self.next_id("policy-request"),
             decision_id: self.next_id("policy-decision"),
             private: false,
@@ -294,6 +295,15 @@ impl PolicyGate {
             Some(rule) => RuleLookup::found(rule),
             None => RuleLookup::NotRequested,
         };
+        // Browser actions are narrowed by the assistant's own sites, read
+        // fresh from its capability grant each decision. A missing grant
+        // refuses every site.
+        let domains: Option<Vec<DomainGrant>> =
+            if request.action.tool.starts_with("hutch.computer_") {
+                Some(context.allowed_domains.clone().unwrap_or_default())
+            } else {
+                None
+            };
         check(CheckInput {
             request,
             config: &context.files.config,
@@ -304,50 +314,7 @@ impl PolicyGate {
             decision_id: &context.decision_id,
             intent_check,
             allowed_tools: context.allowed_tools.as_deref(),
-        })
-    }
-
-    pub(super) fn bot_scope(
-        &self,
-        bot_id: &str,
-        files: &PolicyFiles,
-    ) -> Result<(String, Option<Vec<String>>), String> {
-        let bot = crate::bots::config::load_optional(&self.app_data, bot_id)
-            .map_err(|error| format!("bot config: {error}"))?;
-        Ok(match bot {
-            Some(bot) => (
-                resolve_workspace(&self.app_data, &bot.workspace),
-                Some(bot.tools),
-            ),
-            // The implicit main agent before setup has no config and keeps
-            // the workspace default. Any other missing config fails closed:
-            // a deleted or unknown agent must not inherit every tool.
-            None if bot_id == crate::bots::config::MAIN_BOT_ID => {
-                (files.workspace.to_string_lossy().to_string(), None)
-            }
-            None => (
-                files.workspace.to_string_lossy().to_string(),
-                Some(Vec::new()),
-            ),
-        })
-    }
-
-    pub(super) fn bot_scope_strict(
-        &self,
-        bot_id: &str,
-        files: &PolicyFiles,
-    ) -> Result<(String, Option<Vec<String>>), String> {
-        let bot = crate::bots::config::load_optional(&self.app_data, bot_id)
-            .map_err(|error| format!("bot config: {error}"))?;
-        Ok(match bot {
-            Some(bot) => (
-                resolve_workspace(&self.app_data, &bot.workspace),
-                Some(bot.tools),
-            ),
-            None => (
-                files.workspace.to_string_lossy().to_string(),
-                Some(Vec::new()),
-            ),
+            allowed_domains: domains.as_deref(),
         })
     }
 
@@ -380,13 +347,4 @@ pub(super) fn command_for(
         hutch_policy::TargetKind::Command | hutch_policy::TargetKind::Url
     )
     .then(|| request.action.target.value.clone())
-}
-
-fn resolve_workspace(app_data: &Path, workspace: &str) -> String {
-    let path = Path::new(workspace);
-    if path.is_absolute() {
-        workspace.to_string()
-    } else {
-        app_data.join(path).to_string_lossy().to_string()
-    }
 }

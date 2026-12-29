@@ -137,6 +137,24 @@ pub(crate) fn domain_outcome(input: &CheckInput<'_>) -> Outcome {
 }
 
 fn domain_block(input: &CheckInput<'_>, url: &ParsedUrl) -> Option<Outcome> {
+    if let Some(grants) = input.allowed_domains
+        && !grants.iter().any(|grant| grant.covers(&url.host))
+    {
+        let bot = input
+            .request
+            .actor
+            .bot_id
+            .as_deref()
+            .unwrap_or("this assistant");
+        return Some(deny(
+            ReasonCode::DeniedOutsideWorkspace,
+            MatchedRule::new(MatchedRuleKind::Allowlist),
+            format!(
+                "host {} is not in {bot}'s allowed sites; a site must be on both lists",
+                url.host
+            ),
+        ));
+    }
     let entry = domain_entry(input, &url.host);
     match entry {
         None => Some(deny(

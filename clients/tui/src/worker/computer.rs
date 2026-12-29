@@ -44,6 +44,12 @@ pub(super) fn handle(
                 access(client, tx, bot_id);
             }
         }
+        WorkerCommand::AddComputerSite {
+            bot_id,
+            value,
+            include_subdomains,
+            key,
+        } => add_site(client, tx, bot_id, value, *include_subdomains, key),
         WorkerCommand::StopBrowser { bot_id } => {
             let result = api_computer::stop_browser(client, bot_id);
             let _ = tx.send(AppEvent::ComputerChanged {
@@ -59,6 +65,25 @@ pub(super) fn handle(
         _ => return false,
     }
     true
+}
+
+fn add_site(
+    client: &DaemonClient,
+    tx: &Sender<AppEvent>,
+    bot_id: &str,
+    value: &str,
+    include_subdomains: bool,
+    key: &str,
+) {
+    let result = api_computer::add_site(client, bot_id, value, include_subdomains, key);
+    let ok = result.is_ok();
+    let _ = tx.send(AppEvent::ComputerChanged {
+        verb: format!("add {value} to {bot_id}'s allowed sites"),
+        result,
+    });
+    if ok {
+        access(client, tx, bot_id);
+    }
 }
 
 fn sessions(client: &DaemonClient, tx: &Sender<AppEvent>) {

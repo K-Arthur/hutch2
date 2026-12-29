@@ -13,12 +13,18 @@ use crate::policy::config::PolicyFiles;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub(super) const IO_TIMEOUT: Duration = Duration::from_secs(300);
 
-fn allowed_entry(app_data: &Path, host: &str) -> Result<DomainEntry, String> {
+fn allowed_entry(app_data: &Path, bot_id: &str, host: &str) -> Result<DomainEntry, String> {
     let files = PolicyFiles::load(app_data);
     if !files.config.available {
         return Err("the policy is unavailable".to_string());
     }
-    let host = host.to_ascii_lowercase();
+    let host = host.trim_matches(['[', ']']).to_ascii_lowercase();
+    let bot = crate::bots::config::load_optional(app_data, bot_id)
+        .map_err(|error| format!("the assistant config cannot be read: {error}"))?
+        .ok_or_else(|| "the assistant has no allowed sites".to_string())?;
+    if !bot.allowed_domains.iter().any(|site| site.covers(&host)) {
+        return Err(format!("{host} is not in the assistant's allowed sites"));
+    }
     let entry = files
         .config
         .allowlists
@@ -83,11 +89,12 @@ fn private_v6(ip: Ipv6Addr) -> bool {
 
 pub(super) fn connect_allowed(
     app_data: &Path,
+    bot_id: &str,
     host: &str,
     port: u16,
     granted: &HashSet<String>,
 ) -> Result<TcpStream, String> {
-    let entry = allowed_entry(app_data, host)?;
+    let entry = allowed_entry(app_data, bot_id, host)?;
     if !entry.auto_allow && !granted.contains(&host.to_ascii_lowercase()) {
         return Err(format!(
             "{host} is allowlisted but not approved for this browser session"

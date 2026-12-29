@@ -44,6 +44,7 @@ fn decide_with_rule(
         decision_id: "dec-1",
         intent_check: IntentCheck::Passed,
         allowed_tools: None,
+        allowed_domains: None,
     })
 }
 
@@ -252,6 +253,7 @@ fn a_bot_tool_set_denies_tools_outside_it() {
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
         allowed_tools: Some(&allowed),
+        allowed_domains: None,
     });
     assert_eq!(decision.decision, Decision::Deny);
     assert_eq!(decision.reason_code, ReasonCode::DeniedPermissionTier);
@@ -270,6 +272,7 @@ fn a_bot_tool_set_denies_tools_outside_it() {
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
         allowed_tools: Some(&allowed),
+        allowed_domains: None,
     });
     assert_ne!(decision.reason_code, ReasonCode::DeniedPermissionTier);
 }

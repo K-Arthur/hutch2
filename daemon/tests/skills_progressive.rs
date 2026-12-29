@@ -42,6 +42,7 @@ fn bot(id: &str, tools: &[&str]) -> BotConfig {
         memory: MemoryConfig::default(),
         origin: Default::default(),
         delegates: Vec::new(),
+        allowed_domains: Vec::new(),
     }
 }
 fn gate_skill(app_data: &Path, store: &Store, id: &str) {

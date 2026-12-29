@@ -28,7 +28,7 @@ pub struct BrowserProxy {
 }
 
 impl BrowserProxy {
-    pub fn start(app_data: PathBuf) -> Result<Self, String> {
+    pub fn start(app_data: PathBuf, bot_id: String) -> Result<Self, String> {
         let listener = TcpListener::bind(("127.0.0.1", 0))
             .map_err(|error| format!("cannot start the browser proxy: {error}"))?;
         let port = listener
@@ -41,7 +41,7 @@ impl BrowserProxy {
         let shared = Arc::clone(&granted);
         let thread = thread::Builder::new()
             .name("hutch-computer-proxy".into())
-            .spawn(move || serve(listener, app_data, shared, flag))
+            .spawn(move || serve(listener, app_data, bot_id, shared, flag))
             .map_err(|error| format!("cannot start the browser proxy thread: {error}"))?;
         Ok(Self {
             port,
@@ -91,6 +91,7 @@ impl Drop for BrowserProxy {
 fn serve(
     listener: TcpListener,
     app_data: PathBuf,
+    bot_id: String,
     granted: Arc<Mutex<HashSet<String>>>,
     stop: Arc<AtomicBool>,
 ) {
@@ -102,11 +103,12 @@ fn serve(
             break;
         };
         let app_data = app_data.clone();
+        let bot_id = bot_id.clone();
         let granted = Arc::clone(&granted);
         let _ = thread::Builder::new()
             .name("hutch-computer-proxy-conn".into())
             .spawn(move || {
-                let _ = handle(stream, &app_data, &granted);
+                let _ = handle(stream, &app_data, &bot_id, &granted);
             });
     }
 }
@@ -114,6 +116,7 @@ fn serve(
 fn handle(
     mut client: TcpStream,
     app_data: &Path,
+    bot_id: &str,
     granted: &Mutex<HashSet<String>>,
 ) -> Result<(), String> {
     let _ = client.set_read_timeout(Some(IO_TIMEOUT));
@@ -128,10 +131,10 @@ fn handle(
     let version = pieces.next().unwrap_or("HTTP/1.1");
     let granted = granted.lock().map(|set| set.clone()).unwrap_or_default();
     if method.eq_ignore_ascii_case("CONNECT") {
-        return tunnel(client, target, app_data, &granted);
+        return tunnel(client, target, app_data, bot_id, &granted);
     }
     forward_http(
-        client, method, target, version, &head, &extra, app_data, &granted,
+        client, method, target, version, &head, &extra, app_data, bot_id, &granted,
     )
 }
 
@@ -238,10 +241,11 @@ fn tunnel(
     mut client: TcpStream,
     target: &str,
     app_data: &Path,
+    bot_id: &str,
     granted: &HashSet<String>,
 ) -> Result<(), String> {
     let (host, port) = parse_authority(target, 443)?;
-    let upstream = match connect_allowed(app_data, &host, port, granted) {
+    let upstream = match connect_allowed(app_data, bot_id, &host, port, granted) {
         Ok(stream) => stream,
         Err(reason) => {
             refuse(&mut client, "403 Forbidden", &reason);
@@ -288,6 +292,7 @@ fn forward_http(
     head: &[u8],
     extra: &[u8],
     app_data: &Path,
+    bot_id: &str,
     granted: &HashSet<String>,
 ) -> Result<(), String> {
     let (host, port, path) = match split_http_target(target) {
@@ -297,7 +302,7 @@ fn forward_http(
             return Err(reason);
         }
     };
-    let mut upstream = match connect_allowed(app_data, &host, port, granted) {
+    let mut upstream = match connect_allowed(app_data, bot_id, &host, port, granted) {
         Ok(stream) => stream,
         Err(reason) => {
             refuse(&mut client, "403 Forbidden", &reason);

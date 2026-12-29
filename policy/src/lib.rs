@@ -31,7 +31,7 @@ pub use action::{
     Action, ActionClass, Actor, ActorKind, Attachment, Context, PolicyRequest, Target, TargetKind,
     Thread,
 };
-pub use config::{AllowEntry, Allowlists, Caps, DomainEntry, PolicyConfig};
+pub use config::{AllowEntry, Allowlists, Caps, DomainEntry, DomainGrant, PolicyConfig};
 pub use decision::{
     ApprovalOption, ApprovalRequirement, Decision, EffectiveProfile, MatchedRule, MatchedRuleKind,
     PolicyDecision, ProfileTier, ReasonCode, Receipt, Scope, ScopeKind,
