@@ -9,7 +9,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::bots::config::{self, BotConfig, Schedule, schedule_json};
-use crate::bots::origin::Origin;
+use crate::bots::lifecycle::AgentState;
+use crate::bots::origin::{Origin, OriginKind};
 use crate::json::Json;
 
 use super::format::{Package, Template};
@@ -20,6 +21,9 @@ use super::{PackageError, agent_id};
 pub(super) struct Made {
     pub agents: Vec<String>,
     pub workspaces: Vec<PathBuf>,
+    /// Archived agents of the same package that were brought back, with the
+    /// config each had before so a failed install can archive them again.
+    pub restored: Vec<(BotConfig, String)>,
 }
 
 impl Made {
@@ -35,6 +39,10 @@ impl Made {
         for workspace in &self.workspaces {
             let _ = std::fs::remove_dir(workspace);
         }
+        for (earlier, id) in &self.restored {
+            let _ = config::save(app_data, earlier);
+            let _ = crate::agents::set_state(app_data, id, AgentState::Archived);
+        }
     }
 }
 
@@ -45,6 +53,10 @@ pub(super) fn create(
     made: &mut Made,
 ) -> Result<String, PackageError> {
     let id = agent_id(&package.manifest.id, &template.template_id);
+    if let Some(existing) = config::load_optional(app_data, &id).map_err(PackageError::internal)? {
+        restore(app_data, package, &id, existing, template, made)?;
+        return Ok(id);
+    }
     let workspace = crate::agents::new_workspace(app_data, &id).map_err(bot_error)?;
     made.workspaces.push(PathBuf::from(&workspace));
     let list = |items: &[String]| Json::Array(items.iter().map(Json::string).collect());
@@ -65,6 +77,51 @@ pub(super) fn create(
             .map_err(PackageError::internal)?;
     }
     Ok(id)
+}
+
+/// Whether an archived agent is a package's own, so installing the package
+/// again may bring it back.
+pub(super) fn restorable(app_data: &Path, package_id: &str, id: &str) -> bool {
+    let Ok(Some(existing)) = config::load_optional(app_data, id) else {
+        return false;
+    };
+    let ours = existing.origin.kind == OriginKind::Package
+        && existing.origin.source.as_deref() == Some(package_id);
+    ours && crate::bots::lifecycle::is_archived(app_data, id).unwrap_or(false)
+}
+
+/// A package that was removed leaves its agents archived with their
+/// workspace. Installing it again brings those agents back rather than
+/// failing on the taken id and existing folder. A user's archived agent
+/// with the same id is never taken over.
+fn restore(
+    app_data: &Path,
+    package: &Package,
+    id: &str,
+    existing: BotConfig,
+    template: &Template,
+    made: &mut Made,
+) -> Result<(), PackageError> {
+    let archived =
+        crate::bots::lifecycle::is_archived(app_data, id).map_err(PackageError::internal)?;
+    let ours = existing.origin.kind == OriginKind::Package
+        && existing.origin.source.as_deref() == Some(package.manifest.id.as_str());
+    if !archived || !ours {
+        return Err(PackageError::new(
+            409,
+            "bot_exists",
+            format!("agent {id} already exists"),
+        ));
+    }
+    let workspace = Path::new(&existing.workspace);
+    std::fs::create_dir_all(workspace).map_err(|error| {
+        PackageError::internal(format!("cannot create {}: {error}", workspace.display()))
+    })?;
+    made.restored.push((existing, id.to_string()));
+    crate::agents::set_state(app_data, id, AgentState::Active)
+        .map_err(|error| PackageError::internal(error.message))?;
+    update_spec(app_data, id, template)?;
+    Ok(())
 }
 
 /// Brings an existing agent's spec to the template's: name, face, job,

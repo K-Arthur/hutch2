@@ -50,6 +50,27 @@ pub trait Runner: Send + Sync {
         _prompt: &str,
     ) -> Option<Result<Json, String>> {
         None
+
+    }
+
+    /// Called after a person approves a parked call and before it runs: the
+    /// action must still be the one they approved. A changed target refuses.
+    fn revalidate(
+        &self,
+        run_id: &str,
+        tool: &BridgeTool,
+        arguments: &Json,
+        expected: &crate::computer::classify::Classified,
+    ) -> Result<(), String> {
+        match self.classify(run_id, tool, arguments) {
+            Some(Ok(now)) if &now == expected => Ok(()),
+            Some(Ok(now)) => Err(format!(
+                "the action changed after approval: approved {} on {}, now {} on {}",
+                expected.summary, expected.target, now.summary, now.target
+            )),
+            Some(Err(reason)) => Err(reason),
+            None => Ok(()),
+        }
     }
 }
 

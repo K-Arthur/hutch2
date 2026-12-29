@@ -22,6 +22,8 @@ mod reply;
 mod tests;
 #[cfg(test)]
 mod tests_group;
+#[cfg(test)]
+mod tests_import;
 mod view;
 
 use std::path::PathBuf;
@@ -118,6 +120,7 @@ pub struct Conversations {
     store: Arc<Store>,
     app_data: PathBuf,
     queue: Mutex<queue::Queue>,
+    create_lock: Mutex<()>,
     wake: Mutex<bool>,
     signal: Condvar,
     runner: OnceLock<Arc<dyn TurnRunner>>,
@@ -132,6 +135,7 @@ impl Conversations {
             store: Arc::clone(&store),
             app_data,
             queue: Mutex::new(queue::Queue::default()),
+            create_lock: Mutex::new(()),
             wake: Mutex::new(false),
             signal: Condvar::new(),
             runner: OnceLock::new(),

@@ -113,12 +113,17 @@ fn mutate(
             Problem::new("idempotency_key_required", "Idempotency-Key is required"),
         );
     };
+    let guard = super::lock(&state.bot_mutations);
     if let Some(existing) = replayed(state, &key) {
+        drop(guard);
         return get(state, &existing, stream);
     }
     let body = match request.json() {
         Ok(body) => body,
-        Err(error) => return fail(stream, 400, Problem::new("invalid_json", error.to_string())),
+        Err(error) => {
+            drop(guard);
+            return fail(stream, 400, Problem::new("invalid_json", error.to_string()));
+        }
     };
     let (status, result) = match action {
         Action::Create => (201, create(state, &body)),
@@ -126,15 +131,20 @@ fn mutate(
         Action::Clone(id) => (201, agents::clone_from_json(&state.app_data, id, &body)),
     };
     let result = result.and_then(|view| record(state, &action, &body, &view).map(|()| view));
-    match result {
+    let reply = match result {
         Ok(view) => {
             if let Some(id) = view.get("id").and_then(Json::as_str)
                 && let Ok(mut keys) = state.bot_keys.lock()
             {
                 keys.insert(key, id.to_string());
             }
-            send(stream, status, &view)
+            Ok((status, view))
         }
+        Err(error) => Err(error),
+    };
+    drop(guard);
+    match reply {
+        Ok((status, view)) => send(stream, status, &view),
         Err(error) => fail_bot(stream, error),
     }
 }

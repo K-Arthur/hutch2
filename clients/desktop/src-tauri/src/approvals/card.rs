@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use super::batching;
 use super::consequence;
 use super::cost;
+use super::presentation;
 use super::recommend;
 use super::records;
 use super::settings::Settings;
@@ -48,10 +49,39 @@ pub fn build_card(approval: &Value, detail: &Value, settings: &Settings) -> Resu
         policy_reason,
         run_started,
     );
-    let (kind, computer, batching) = computer_parts(approval, payload, assessed.batching, settings);
+    finish_card(&mut card, detail, &fields, what, assessed, options, &cost);
+    apply_computer_fields(&mut card, approval, payload, settings);
+    Ok(card)
+}
+
+fn apply_computer_fields(card: &mut Value, approval: &Value, payload: &Value, settings: &Settings) {
+    let batching = card.get("batching").cloned().unwrap_or(Value::Null);
+    let (kind, computer, batching) = computer_parts(approval, payload, batching, settings);
+    let Some(map) = card.as_object_mut() else {
+        return;
+    };
+    map.insert("kind".to_string(), kind);
+    map.insert("computer".to_string(), computer);
+    map.insert("batching".to_string(), batching);
+}
+
+fn finish_card(
+    card: &mut Value,
+    detail: &Value,
+    fields: &Fields,
+    what: Value,
+    assessed: Assessed,
+    options: Vec<String>,
+    cost: &cost::CostSummary,
+) {
+    let sensitive = what.get("sensitive").cloned().unwrap_or(Value::Null);
+    let risk = presentation::risk_json(&fields.class);
+    let scope = presentation::scope_text(
+        &fields.target_kind,
+        &fields.target_value,
+        fields.command.as_deref(),
+    );
     let interpretation = json!({
-        "kind": kind,
-        "computer": computer,
         "options": options,
         "run_state": detail.get("run").and_then(|run| run.get("state")).cloned().unwrap_or(Value::Null),
         "settled_reason": batching::settled_reason(assessed.state_record.as_ref()),
@@ -60,13 +90,15 @@ pub fn build_card(approval: &Value, detail: &Value, settings: &Settings) -> Resu
         "cost": cost.to_json(),
         "consequence": assessed.consequence,
         "recommendation": assessed.recommendation,
-        "batching": batching,
+        "batching": assessed.batching,
+        "risk": risk,
+        "scope": scope,
+        "sensitive": sensitive,
         "trace": assessed.trace,
     });
     if let (Some(target), Some(source)) = (card.as_object_mut(), interpretation.as_object()) {
         target.extend(source.clone());
     }
-    Ok(card)
 }
 
 fn computer_parts(

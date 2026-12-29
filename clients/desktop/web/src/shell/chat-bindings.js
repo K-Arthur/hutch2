@@ -1,3 +1,4 @@
+import { openApprovalScopeDialog } from "./approvals-binding.js";
 import { runView } from "./run-view.js";
 import { readyMadeTask } from "./ready-made-tasks.js";
 import { openPrivateChat } from "./new-chat-action.js";
@@ -159,11 +160,16 @@ export function bindChat(main, ctx) {
   });
 
   let deciding = false;
-  const handleDecision = async (approvalId, decision) => {
+  const handleDecision = async (approvalId, decision, standingRule = null) => {
     if (!approvalId || !decision || deciding) return;
     deciding = true;
     try {
-      const result = await ctx.api.decideApprovalResult(approvalId, decision, false);
+      const result = await ctx.api.decideApprovalResult(
+        approvalId,
+        decision,
+        false,
+        standingRule,
+      );
       const notices = (ctx.state.approvalNotices ||= {});
       if (result?.ok) delete notices[approvalId];
       else {
@@ -183,6 +189,17 @@ export function bindChat(main, ctx) {
 
   main.addEventListener("hutch-approval", (event) => {
     const { approvalId, decision } = event.detail || {};
+    if (decision === "approve_class") {
+      const card = (ctx.data?.approvals?.cards || []).find((item) => item.id === approvalId);
+      if (!card) {
+        ctx.showError("Open Approvals to review this request before allowing a future permission.");
+        return;
+      }
+      openApprovalScopeDialog(card, null, (choice, rule) =>
+        handleDecision(approvalId, choice, rule),
+      );
+      return;
+    }
     handleDecision(approvalId, decision);
   });
 

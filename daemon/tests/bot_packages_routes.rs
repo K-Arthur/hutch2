@@ -117,7 +117,7 @@ fn a_clean_profile_reviews_installs_and_removes_an_exported_package() {
     );
 
     let (status, _, removed) =
-        clean.call("DELETE", "/v1/bot-packages/desk", Some("remove-0001"), "{}");
+        clean.call("DELETE", "/v1/bot-packages/desk", Some("remove-0001"), "");
     assert_eq!(status, 200, "{removed}");
     let (_, _, lead) = clean.call("GET", "/v1/agents/desk-lead", None, "");
     assert_eq!(

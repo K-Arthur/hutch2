@@ -8,7 +8,8 @@ use crate::conversations::{ConversationError, HandoffRequest, conversation_json}
 use crate::json::Json;
 
 use super::ChannelState;
-use super::conversations::{Outcome, idempotent, text};
+use super::conversation_body::{reject_unknown, text};
+use super::conversations::{Outcome, idempotent};
 use super::http::Request;
 
 /// The participant and hand-off routes under a conversation.
@@ -32,6 +33,7 @@ pub(super) fn nested(
 }
 
 pub(super) fn handoff(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
+    reject_unknown(body, &["agent_id", "task", "item_ids"])?;
     let required = |key: &'static str| -> Result<String, ConversationError> {
         text(body, key)?
             .filter(|value| !value.trim().is_empty())

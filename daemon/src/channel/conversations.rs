@@ -13,6 +13,7 @@ use crate::conversations::{
 };
 use crate::json::{self, Json};
 
+use super::conversation_body::{reject_unknown, text};
 use super::http::Request;
 use super::problem::Problem;
 use super::routes::{respond, respond_problem};
@@ -97,35 +98,53 @@ pub(super) fn idempotent(
         );
         return Ok(());
     };
-    if let Some(saved) = lock(&state.idempotency).get(&key).cloned()
-        && let Ok(value) = json::parse(&saved)
-    {
-        let status = value.get("status").and_then(Json::as_u64).unwrap_or(200) as u16;
-        respond(stream, status, value.get("body").unwrap_or(&Json::Null));
-        return Ok(());
-    }
-    let body = match request.json() {
-        Ok(body) => body,
-        Err(error) => {
-            respond_problem(stream, 400, Problem::new("invalid_json", error.to_string()));
-            return Ok(());
+    let reply = {
+        let _guard = lock(&state.conversation_mutations);
+        if let Some(saved) = lock(&state.idempotency).get(&key).cloned()
+            && let Ok(value) = json::parse(&saved)
+        {
+            let status = value.get("status").and_then(Json::as_u64).unwrap_or(200) as u16;
+            Ok((status, value.get("body").unwrap_or(&Json::Null).clone()))
+        } else {
+            match request.json() {
+                Ok(body) => match action(&body) {
+                    Ok((status, value)) => {
+                        let saved = Json::object(vec![
+                            ("status", Json::from(status)),
+                            ("body", value.clone()),
+                        ]);
+                        lock(&state.idempotency).insert(key, saved.to_string());
+                        Ok((status, value))
+                    }
+                    Err(error) => Err(error),
+                },
+                Err(error) => Err(ConversationError::new(
+                    400,
+                    "invalid_json",
+                    error.to_string(),
+                )),
+            }
         }
     };
-    match action(&body) {
-        Ok((status, value)) => {
-            let saved = Json::object(vec![
-                ("status", Json::from(status)),
-                ("body", value.clone()),
-            ]);
-            lock(&state.idempotency).insert(key, saved.to_string());
-            respond(stream, status, &value);
-        }
+    match reply {
+        Ok((status, value)) => respond(stream, status, &value),
         Err(error) => problem(stream, error),
     }
     Ok(())
 }
 
 fn create(state: &Arc<ChannelState>, body: &Json) -> Outcome {
+    reject_unknown(
+        body,
+        &[
+            "kind",
+            "agent_id",
+            "lead_agent_id",
+            "member_ids",
+            "mention_rule",
+            "title",
+        ],
+    )?;
     let kind = body.get("kind").and_then(Json::as_str).unwrap_or("dm");
     if kind != "dm" && kind != "group" {
         return Err(ConversationError::new(
@@ -186,6 +205,7 @@ fn patch(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
 }
 
 fn post(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
+    reject_unknown(body, &["text", "in_reply_to"])?;
     let Some(text_value) = text(body, "text")? else {
         return Err(ConversationError::new(
             400,
@@ -295,7 +315,10 @@ fn messages(
             items.push(message);
         }
     }
-    let more = records.iter().any(|record| events::conv_seq(record) > last);
+    let more = records.iter().any(|record| {
+        events::conv_seq(record) > last
+            && record.get("type").and_then(Json::as_str) == Some("message.posted")
+    });
     let next = if more { Json::from(last) } else { Json::Null };
     respond(
         stream,
@@ -335,18 +358,6 @@ fn page(request: &Request) -> Result<(usize, usize), String> {
         None => 0,
     };
     Ok((limit as usize, offset))
-}
-
-pub(super) fn text(body: &Json, key: &str) -> Result<Option<String>, ConversationError> {
-    match body.get(key) {
-        None | Some(Json::Null) => Ok(None),
-        Some(Json::String(value)) => Ok(Some(value.clone())),
-        Some(_) => Err(ConversationError::new(
-            400,
-            "invalid_field",
-            format!("{key} must be a string"),
-        )),
-    }
 }
 
 pub(super) fn answer(

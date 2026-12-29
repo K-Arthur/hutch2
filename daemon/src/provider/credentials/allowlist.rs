@@ -42,6 +42,22 @@ enum SlotFamily {
     PublisherKey,
 }
 
+impl SlotFamily {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::ProviderKey => "provider_key",
+            Self::PlanKey => "plan_key",
+            Self::ChatGptTokens => "chatgpt_tokens",
+            Self::FcmCredential => "fcm_credential",
+            Self::ChannelCredential => "channel_credential",
+            Self::PlatformTokens => "platform_tokens",
+            Self::VideoGenKey => "videogen_key",
+            Self::McpCredential => "mcp_credential",
+            Self::PublisherKey => "publisher_key",
+        }
+    }
+}
+
 mod slots;
 pub(crate) use slots::SecretSlot;
 use slots::validate_reference;
@@ -211,6 +227,7 @@ fn find_operation(name: &str) -> Option<&'static OperationSpec> {
 pub struct SecretRequest {
     operation: &'static str,
     action: SecretAction,
+    family: &'static str,
     slot: SecretSlot,
     reference: String,
     secret: Option<String>,
@@ -245,6 +262,7 @@ impl SecretRequest {
         Ok(Self {
             operation: spec.name,
             action: spec.action,
+            family: spec.family.as_str(),
             reference: slot.reference(),
             slot,
             secret: secret.map(str::to_string),
@@ -273,6 +291,10 @@ impl SecretRequest {
 
     pub(crate) fn slot(&self) -> &SecretSlot {
         &self.slot
+    }
+
+    pub(crate) fn family(&self) -> &'static str {
+        self.family
     }
 }
 

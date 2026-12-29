@@ -52,6 +52,9 @@ pub(crate) struct Shared {
     pub bridge: Arc<crate::agent_bridge::Registry>,
     /// Agent ids the running child's config renders and holds tokens for.
     pub rendered_agents: Mutex<Vec<String>>,
+    /// The exact config text the running child was started with, so a change
+    /// to delegates, model choice or the agent set reloads the engine.
+    pub rendered_config: Mutex<String>,
     pub sessions: Mutex<super::sessions::SessionPool>,
     /// Prompt state per run, so a cancel that arrives before the prompt is
     /// sent stops the run instead of reaching an idle session.
@@ -95,6 +98,7 @@ impl Shared {
             persistent: Arc::new(crate::persistent::PersistentRegistry::new()),
             bridge: Arc::new(crate::agent_bridge::Registry::new()),
             rendered_agents: Mutex::new(Vec::new()),
+            rendered_config: Mutex::new(String::new()),
             sessions: Mutex::new(Default::default()),
             prompts: Mutex::new(Default::default()),
         }

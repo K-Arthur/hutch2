@@ -111,17 +111,26 @@ export function renderChannelsTab(channels) {
     .join("");
   const tgReady = tg.enabled && tg.token_in_keychain;
   const emReady = em.enabled && em.password_in_keychain;
+  const tgBadge = !tg.enabled
+    ? "Off"
+    : !tg.token_in_keychain
+      ? "Needs token"
+      : !tg.chat_id
+        ? "Needs chat"
+        : "On";
 
   return `<hutch-panel>
       <span slot="header" class="panel-title">Connected channels</span>
-      <p class="settings-section-copy">Start work from Telegram or email while approvals and file access stay on this computer and your paired phones.</p>
+      <p class="settings-section-copy">Start work from Telegram or email. Telegram approval buttons approve one time only in your paired private chat; lasting permissions stay on this computer and your paired phones.</p>
       <div class="settings-provider-list">
         <div class="settings-provider" data-channel="telegram" data-enabled="${tg.enabled ? "true" : "false"}">
           <div class="settings-rule-head">
             <strong>Telegram</strong>
-            <hutch-badge tone="${tgReady ? "success" : tg.enabled ? "warning" : "neutral"}">${tgReady ? "On" : tg.enabled ? "Needs token" : "Off"}</hutch-badge>
+            <hutch-badge tone="${tgReady ? "success" : tg.enabled ? "warning" : "neutral"}">${tgBadge}</hutch-badge>
           </div>
-          <span class="settings-hint">${channelHint(tg.enabled, tg.token_in_keychain, tg.paired_user_id, "Paired user ID")}</span>
+          <span class="settings-hint">${channelHint(tg.enabled, tg.token_in_keychain, tg.paired_user_id, "Paired user ID")}${
+            tg.chat_id ? ` · approval buttons ${tg.approval_alerts ? "on" : "off"} for chat ${escapeHtml(tg.chat_id)}` : " · approval buttons need Find me in a private chat"
+          }</span>
           <div><hutch-button size="sm" variant="secondary" data-channel-open="telegram">${tg.enabled ? "Manage" : "Connect Telegram"}</hutch-button></div>
         </div>
         <div class="settings-provider" data-channel="email" data-enabled="${em.enabled ? "true" : "false"}">

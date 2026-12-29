@@ -16,7 +16,7 @@ test("settings list what browser use needs and the browsers open now (Figma AG03
   assert.match(html, /data-computer-refresh>Check again/);
   assert.match(html, /data-computer-row="chrome" data-computer-state="checking"/);
   assert.match(html, /Research’s browser[\s\S]*On https:\/\/shop\.example\.com\//);
-  assert.match(html, /data-computer-stop="research">Stop/);
+  assert.match(html, /data-computer-stop="research" aria-label="Stop Research’s browser">Stop/);
   assert.match(renderComputerSettings({ diagnostics, sessions: [] }), /None\. An agent’s browser opens/);
   assert.match(renderComputerSettings({ error: "engine offline" }), /Can't read computer use\. engine offline/);
 });
@@ -35,14 +35,14 @@ test("an agent's computer access shows the switches, levels, profile and sites (
   assert.match(html, /Level 0<\/span><strong>Hutch browser/);
   assert.match(html, /data-unavailable="true"[\s\S]*Your desktop/);
   assert.match(html, /46\.0 MB in Hutch’s data folder, never synced\./);
-  assert.match(html, /data-computer-clear>Clear/);
+  assert.match(html, /data-computer-clear aria-label="Clear Research’s browser profile">Clear/);
   assert.match(html, /shop\.example\.com<\/span><span class="setting-note">and its subdomains · opens without asking/);
   assert.match(html, /docs\.python\.org<\/span><span class="setting-note">exact address · asks you first/);
   assert.match(html, /Any other site is refused/);
 });
 
 test("an open browser's profile cannot be cleared, and a read-only agent has no controls", () => {
-  assert.match(renderComputerAccess({ ...access, profile: { exists: true, bytes: 10, open: true } }), /data-computer-clear disabled/);
+  assert.match(renderComputerAccess({ ...access, profile: { exists: true, bytes: 10, open: true } }), /data-computer-clear[^>]*disabled/);
   const readOnly = renderComputerAccess(access, { name: "Research" }, false);
   assert.ok(!readOnly.includes("data-computer-clear"));
   assert.match(readOnly, /data-computer-browser="true" disabled/);
@@ -55,9 +55,11 @@ test("a run's browser steps say what each was and what came of it (Figma AH05)",
     { kind: "session", at: "2026-12-28T10:00:00Z", sentence: "The browser started" },
     { kind: "step", at: "2026-12-28T10:00:01Z", tool: "computer_open", class: "network", sentence: "Open http://127.0.0.1/", outcome: "done" },
     { kind: "step", at: "2026-12-28T10:00:05Z", tool: "computer_click", class: "pay", sentence: "Click “Place order”", outcome: "refused" },
+    { kind: "step", at: "2026-12-28T10:00:07Z", tool: "computer_tabs", class: "network", sentence: "Open https://shop.example.com/ in a new tab", outcome: "done" },
     { kind: "skipped", at: "2026-12-28T10:00:06Z", sentence: "Skipped: secret field" },
   ] });
   assert.match(html, /Open a page<\/strong><span class="setting-note"> · network/);
+  assert.match(html, /Tabs<\/strong><span class="setting-note"> · network/);
   assert.match(html, /data-tone="ok"><\/span>Done/);
   assert.match(html, /Click<\/strong>[\s\S]*data-tone="bad"><\/span>Refused/);
   assert.match(html, /Skipped: secret field/);

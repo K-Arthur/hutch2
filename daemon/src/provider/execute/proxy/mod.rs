@@ -14,6 +14,7 @@ mod answer;
 mod attempt;
 mod condense;
 mod context;
+mod layers;
 mod prefix;
 mod private;
 mod records;
@@ -86,14 +87,15 @@ impl Router {
         cancel: Option<Arc<AtomicBool>>,
         emit: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<ProxyResponse, RouterError> {
+        let layered = self.with_hutch_layers(bot_id, body, pinned.is_some())?;
         let (mut parsed, decision, private) =
-            self.resolve_proxy(run_id, pinned, body, bot_id, persistent)?;
+            self.resolve_proxy(run_id, pinned, &layered, bot_id, persistent)?;
         self.context.set_conversation(run_id, conversation_id);
         self.ensure_proxy_provider(run_id, &decision, private, persistent)?;
         let secret = self.proxy_secret(run_id, &decision, &parsed.request.bot_id, !private)?;
         let models = attempt_models(&decision);
         let bot = parsed.request.bot_id.clone();
-        let repaired = deepseek::complete_tool_results(body);
+        let repaired = deepseek::complete_tool_results(&layered);
         let body = &repaired;
         let context =
             self.context_body(run_id, &bot, body, &decision, secret.as_deref(), private)?;

@@ -25,7 +25,16 @@ pub struct Harness {
 impl Harness {
     pub fn new(name: &str) -> Self {
         let dir = TestDir::new(name);
-        support::write_policy(&dir.app_data(), &dir.app_data().join("workspace"), 60);
+        let workspace = dir.app_data().join("workspace");
+        support::write_policy(&dir.app_data(), &workspace, 60);
+        for bot in ["alpha", "beta"] {
+            support::write_bot_config(
+                &dir.app_data(),
+                bot,
+                &workspace,
+                &["read_file", "write_file", "shell", "http_request"],
+            );
+        }
         let binary = support::write_fake(dir.path(), "acp", support::STREAM_ACP);
         let pin = support::pin_for(&binary, "0.9.2", name);
         let channel = open_channel(&dir.app_data(), &binary, &pin);

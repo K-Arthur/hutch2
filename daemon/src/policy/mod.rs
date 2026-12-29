@@ -59,6 +59,7 @@ pub struct PolicyGate {
     park_hook: Mutex<Option<proof::ParkHook>>,
     agent_runs: Mutex<Option<delegation_guard::AgentRuns>>,
     run_grants: Mutex<HashMap<String, grants::RunGrant>>,
+    decision: Mutex<()>,
 }
 
 pub enum GateOutcome {
@@ -155,6 +156,7 @@ impl PolicyGate {
             park_hook: Mutex::new(None),
             agent_runs: Mutex::new(None),
             run_grants: Mutex::new(HashMap::new()),
+            decision: Mutex::new(()),
         };
         gate.reconcile(&crate::time::now_rfc3339())?;
         Ok(gate)
@@ -223,6 +225,11 @@ impl PolicyGate {
         } else {
             self.queue.wait_for_change(seen.0, timeout);
         }
+    }
+
+    /// Block until any queued (non-private) approval changes or timeout.
+    pub fn wait_for_any_approval_change(&self, seen: (u64, u64), timeout: Duration) {
+        self.queue.wait_for_change(seen.0, timeout);
     }
 
     pub fn wait_for(

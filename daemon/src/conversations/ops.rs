@@ -87,15 +87,19 @@ impl Conversations {
         if let Some(rule) = request.mention_rule.as_deref() {
             super::mentions::check_rule(rule)?;
         }
-        if request.kind == "group" {
-            return self.create_group(&request);
+        if let Some(title) = request.title.as_deref() {
+            check_title(title)?;
         }
-        self.require_agent(&request.agent_id)?;
+        let _guard = lock(&self.create_lock);
         if let Some(key) = request.key.as_deref()
             && let Some(existing) = self.store.conversation_by_key(key).map_err(store_error)?
         {
             return Ok(existing);
         }
+        if request.kind == "group" {
+            return self.create_group(&request);
+        }
+        self.require_agent(&request.agent_id)?;
         let id = self.created(&request, "lead")?;
         if let Some(peer) = request.peer.as_deref() {
             self.join(&id, "peer", peer, "peer")?;
@@ -169,14 +173,8 @@ impl Conversations {
 
     pub fn rename(&self, id: &str, title: &str) -> Result<ConversationMeta, ConversationError> {
         self.get(id)?;
+        check_title(title)?;
         let title = title.trim();
-        if title.is_empty() || title.len() > 200 {
-            return Err(ConversationError::new(
-                400,
-                "invalid_title",
-                "title must be 1 to 200 bytes",
-            ));
-        }
         self.append(
             EventType::ConversationUpdated,
             id,
@@ -280,6 +278,13 @@ impl Conversations {
         message_id: &str,
         spec: TurnSpec,
     ) -> Result<String, ConversationError> {
+        if lock(&self.queue).waiting_for(&meta.id, agent) >= MAX_QUEUED {
+            return Err(ConversationError::new(
+                429,
+                "queue_full",
+                format!("{MAX_QUEUED} messages are already waiting for {agent}"),
+            ));
+        }
         let turn_id = self.mint("turn");
         let mut extras = spec.extras;
         // A group or job turn is checked against the person's own message,
@@ -380,4 +385,16 @@ impl Conversations {
         }
         Ok(())
     }
+}
+
+fn check_title(title: &str) -> Result<(), ConversationError> {
+    let title = title.trim();
+    if title.is_empty() || title.len() > 200 {
+        return Err(ConversationError::new(
+            400,
+            "invalid_title",
+            "title must be 1 to 200 bytes",
+        ));
+    }
+    Ok(())
 }

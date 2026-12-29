@@ -25,7 +25,13 @@ pub(super) fn parse_decision(body: &Json) -> Result<(&str, Option<RuleSpec>), Pr
     }
     let rule = match body.get("standing_rule") {
         None | Some(Json::Null) => None,
-        Some(rule) => Some(parse_rule(rule, false)?),
+        Some(rule) if decision == "approve_class" => Some(parse_rule(rule, false)?),
+        Some(_) => {
+            return Err(Problem::new(
+                "invalid_standing_rule",
+                "a standing rule is only valid with approve_class; one-time decisions never persist",
+            ));
+        }
     };
     Ok((decision, rule))
 }

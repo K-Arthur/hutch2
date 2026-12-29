@@ -319,6 +319,9 @@ fn open_store_and_policy(config: &SupervisorConfig) -> Result<Core, SupervisorEr
         crate::store::Store::open(paths::transcript_path(&config.app_data))
             .map_err(|error| SupervisorError::Store(error.to_string()))?,
     );
+    store
+        .recover_interrupted_runs(&crate::time::now_rfc3339())
+        .map_err(|error| SupervisorError::Store(error.to_string()))?;
     let private = Arc::new(crate::private::PrivateRuns::new());
     let credentials = config.credential_store.clone().unwrap_or_else(|| {
         Arc::new(crate::provider::SystemCredentials::for_app_data(

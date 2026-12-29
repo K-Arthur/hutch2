@@ -10,6 +10,7 @@ mod bots;
 mod caps;
 mod coding;
 mod computer;
+mod conversation_body;
 mod conversation_events;
 mod conversation_groups;
 mod conversation_handoff;
@@ -112,6 +113,11 @@ pub(crate) struct ChannelState {
     /// Runs this channel started that may still be live, oldest first.
     pub live_runs: Mutex<Vec<String>>,
     pub idempotency: Mutex<HashMap<String, String>>,
+    /// Serializes check-then-act for conversation mutations so two requests
+    /// with the same Idempotency-Key cannot both run.
+    pub conversation_mutations: Mutex<()>,
+    /// Serializes agent and bot mutations that share `bot_keys`.
+    pub bot_mutations: Mutex<()>,
     pub approval_keys: Mutex<HashMap<String, String>>,
     pub decision_nonces: Mutex<HashMap<String, i128>>,
     pub pairing: crate::push::PairingSessions,
@@ -137,6 +143,7 @@ pub(crate) struct ChannelState {
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
     pub stop: AtomicBool,
+    pub vault: Result<Arc<crate::vault::Vault>, String>,
 }
 
 impl Channel {
@@ -169,10 +176,12 @@ impl Channel {
             model: config.model,
             live_runs: Mutex::new(Vec::new()),
             idempotency: Mutex::new(HashMap::new()),
+            conversation_mutations: Mutex::new(()),
+            bot_mutations: Mutex::new(()),
             approval_keys: Mutex::new(HashMap::new()),
             decision_nonces: Mutex::new(HashMap::new()),
             pairing: crate::push::PairingSessions::new(),
-            port,
+            port: addr.port(),
             push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
@@ -195,6 +204,7 @@ impl Channel {
                 app_data.to_path_buf(),
             ),
             stop: AtomicBool::new(false),
+            vault: services.vault,
         });
         Self::launch(state, listener, addr, &hub)
     }

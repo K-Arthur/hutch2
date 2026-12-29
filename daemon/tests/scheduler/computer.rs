@@ -151,6 +151,25 @@ fn desktop_control_is_refused_in_this_version() {
 }
 
 #[test]
+fn malformed_computer_access_changes_are_refused() {
+    let harness = setup("computer-malformed");
+    for (key, body, wanted) in [
+        ("computer-bad-browser", r#"{"browser":"yes"}"#, 422),
+        (
+            "computer-bad-desktop",
+            r#"{"browser":true,"desktop":"no"}"#,
+            400,
+        ),
+        ("computer-no-browser", r#"{}"#, 422),
+    ] {
+        let (status, reply) = harness.send("PUT", "/v1/agents/alpha/computer", Some(key), body);
+        assert_eq!(status, wanted, "{body}: {reply}");
+    }
+    let (_, agent) = harness.get("/v1/agents/alpha");
+    assert!(!agent.contains("hutch.computer_"), "{agent}");
+}
+
+#[test]
 fn clearing_a_profile_deletes_its_folder_once() {
     let harness = setup("computer-profile");
     let profile = harness

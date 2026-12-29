@@ -69,8 +69,15 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
         receipt_target: format!("hutch:{}", ctx.tool.name),
     };
     let receipt_target = call.receipt_target.clone();
-    let result = host.run_previewed(
+    let result = host.run_guarded_previewed(
         &call,
+        || match &judged {
+            Some(expected) => {
+                ctx.runner
+                    .revalidate(&ctx.grant.run_id, ctx.tool, &ctx.arguments, expected)
+            }
+            None => Ok(()),
+        },
         || run_tool(ctx, receipt_target),
         || prepare_preview(ctx, judged.as_ref(), &prompt),
     );

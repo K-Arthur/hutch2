@@ -8,18 +8,26 @@ mod approval;
 pub mod backend;
 pub mod catalog;
 pub mod classify;
+mod classify_actions;
+mod classify_parse;
+mod execute;
 mod mcp_client;
 pub mod observe;
 pub mod page;
+mod proxy;
+mod proxy_policy;
 pub mod preview;
 mod reap;
 pub mod screen;
 pub mod screenshots;
+#[cfg(test)]
+#[path = "security_tests.rs"]
+mod security_tests;
 mod session;
 mod status;
 
-use std::collections::HashMap;
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -47,6 +55,9 @@ pub struct Computer {
     app_data: PathBuf,
     store: Arc<Store>,
     sessions: Mutex<HashMap<String, Arc<Mutex<Session>>>>,
+    /// Assistants whose stopped session is still finishing a step, so its
+    /// browser and profile are not gone yet.
+    closing: Arc<Mutex<HashSet<String>>>,
     /// Chrome's full SHA-256 passed in this daemon (the path it passed for).
     chrome_check: Arc<ChromeCheck>,
     /// Held while a browser starts, so two calls never start two browsers on
@@ -70,6 +81,7 @@ impl Computer {
             app_data,
             store,
             sessions: Mutex::new(HashMap::new()),
+            closing: Arc::new(Mutex::new(HashSet::new())),
             chrome_check,
             starting: Mutex::new(()),
         }
@@ -92,26 +104,72 @@ impl Computer {
         bot_id: &str,
         tool: &str,
         arguments: &Json,
+        workspace: &Path,
     ) -> Result<Classified, String> {
         let page = self
             .existing(bot_id)
             .map(|session| locked(&session).page.clone())
             .unwrap_or_default();
-        match tool {
-            catalog::OPEN => classify::open(text_arg(arguments, "url")?),
-            catalog::SNAPSHOT => classify::snapshot(&page),
-            catalog::CLICK => classify::click(&page, text_arg(arguments, "ref")?),
-            catalog::FILL => {
-                let text = arguments
-                    .get("text")
-                    .and_then(Json::as_str)
-                    .ok_or("text is required")?;
-                classify::fill(&page, text_arg(arguments, "ref")?, text)
+        let context = classify::CallContext {
+            workspace,
+            app_data: &self.app_data,
+            bot_id,
+        };
+        classify::call(&page, tool, arguments, &context)
+    }
+
+    /// Checks, after an approval, that the page still shows the action the
+    /// person approved. Element actions read the page again first; anything
+    /// that changed refuses the call and forgets the old refs.
+    pub fn revalidate(
+        &self,
+        bot_id: &str,
+        tool: &str,
+        arguments: &Json,
+        expected: &Classified,
+        workspace: &Path,
+    ) -> Result<(), String> {
+        self.refresh_before_revalidate(bot_id, tool, arguments)?;
+        let now = self.classify(bot_id, tool, arguments, workspace)?;
+        if let Err(reason) = classify_actions::ensure_same(expected, &now) {
+            if let Some(session) = self.existing(bot_id) {
+                locked(&session).page.refs.clear();
             }
-            catalog::PRESS => classify::press(&page, text_arg(arguments, "key")?),
-            catalog::BACK => classify::back(&page),
-            other => Err(format!("unknown browser tool {other}")),
+            return Err(reason);
         }
+        Ok(())
+    }
+
+    fn refresh_before_revalidate(
+        &self,
+        bot_id: &str,
+        tool: &str,
+        arguments: &Json,
+    ) -> Result<(), String> {
+        let Some(session) = self.existing(bot_id) else {
+            return Ok(());
+        };
+        let mut guard = locked(&session);
+        if guard.page.url.is_none() {
+            return Ok(());
+        }
+        let fresh = if classify_actions::needs_fresh_snapshot(tool, arguments) {
+            guard.snapshot().map(|_| ())
+        } else {
+            guard.refresh_url().map(|_| ())
+        };
+        if let Err(error) = fresh {
+            let broken = guard.broken;
+            let alive = guard.alive();
+            drop(guard);
+            if broken {
+                self.end(bot_id, "", "a browser step did not answer in time");
+            } else if !alive {
+                self.end(bot_id, "", "the browser backend exited");
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     fn existing(&self, bot_id: &str) -> Option<Arc<Mutex<Session>>> {
@@ -125,11 +183,17 @@ impl Computer {
         bot_id: &str,
         tool: &str,
         arguments: &Json,
+        workspace: &Path,
     ) -> Result<Json, Failure> {
         self.reap_idle();
         let session = self.session_for(run_id, bot_id)?;
         let mut session = locked(&session);
-        let result = act(&mut session, tool, arguments);
+        let context = execute::ExecContext {
+            app_data: &self.app_data,
+            bot_id,
+            workspace,
+        };
+        let result = execute::act(&mut session, tool, arguments, &context);
         // A stalled step or an exited backend ends the browser; dropping the
         // session closes it and stops whatever is left of it.
         let why = if session.broken {
@@ -151,12 +215,20 @@ impl Computer {
             return Ok(session);
         }
         let _starting = locked(&self.starting);
+        if locked(&self.closing).contains(bot_id) {
+            return Err(fail(
+                409,
+                "browser_busy",
+                "this assistant's browser is still stopping; try again",
+            ));
+        }
         if let Some(session) = self.leased(run_id, bot_id)? {
             return Ok(session);
         }
         let backend = self.backend()?;
-        let mut started = Session::start(&self.app_data, &backend, bot_id)
-            .map_err(|message| fail(503, "browser_unavailable", message))?;
+        let mut started =
+            Session::start(&self.app_data, &backend, bot_id, Arc::clone(&self.closing))
+                .map_err(|message| fail(503, "browser_unavailable", message))?;
         started.lease = Some(run_id.to_string());
         self.record(run_id, "computer session started", bot_id, None);
         let session = Arc::new(Mutex::new(started));
@@ -212,6 +284,9 @@ impl Computer {
 
     fn end(&self, bot_id: &str, run_id: &str, why: &str) {
         let removed = locked(&self.sessions).remove(bot_id);
+        if removed.is_some() {
+            locked(&self.closing).insert(bot_id.to_string());
+        }
         if removed.is_some() && !run_id.is_empty() {
             self.record(run_id, "computer session closed", bot_id, Some(why));
         }
@@ -240,73 +315,6 @@ impl Drop for Computer {
     }
 }
 
-fn act(session: &mut Session, tool: &str, arguments: &Json) -> Result<Json, String> {
-    let arg = |key: &str| text_arg(arguments, key).map(str::to_string);
-    let selector = |key: &str| arg(key).map(|r| format!("@{}", r.trim().trim_start_matches('@')));
-    match tool {
-        catalog::OPEN => {
-            session.tool(
-                "agent_browser_open",
-                Json::object(vec![("url", Json::string(arg("url")?))]),
-            )?;
-            page_answer(session, "opened")
-        }
-        catalog::SNAPSHOT => {
-            let text = session.snapshot()?;
-            let url = session.page.url.clone().unwrap_or_default();
-            Ok(Json::object(vec![
-                ("url", Json::string(&url)),
-                ("page", Json::string(observe::untrusted_page(&url, &text))),
-            ]))
-        }
-        catalog::CLICK => {
-            session.tool(
-                "agent_browser_click",
-                Json::object(vec![("selector", Json::string(selector("ref")?))]),
-            )?;
-            page_answer(session, "clicked")
-        }
-        catalog::FILL => {
-            let text = arguments
-                .get("text")
-                .and_then(Json::as_str)
-                .ok_or("text is required")?;
-            let fields = vec![
-                ("selector", Json::string(selector("ref")?)),
-                ("text", Json::string(text)),
-            ];
-            session.tool("agent_browser_fill", Json::object(fields))?;
-            Ok(Json::object(vec![("done", Json::string("typed"))]))
-        }
-        catalog::PRESS => {
-            session.tool(
-                "agent_browser_press",
-                Json::object(vec![("key", Json::string(arg("key")?))]),
-            )?;
-            page_answer(session, "pressed")
-        }
-        catalog::BACK => {
-            session.tool("agent_browser_back", Json::object(vec![]))?;
-            page_answer(session, "went back")
-        }
-        other => Err(format!("unknown browser tool {other}")),
-    }
-}
-
-/// After anything that can navigate: where the browser is now. The refs of
-/// the page before are gone, so the agent snapshots again before it acts.
-fn page_answer(session: &mut Session, done: &str) -> Result<Json, String> {
-    let url = session.refresh_url()?;
-    Ok(Json::object(vec![
-        ("done", Json::string(done)),
-        ("url", Json::string(url)),
-        (
-            "next",
-            Json::string("take computer_snapshot to see the page"),
-        ),
-    ]))
-}
-
 /// Chrome's full SHA-256, checked once per daemon. Hashing a 300 MB browser
 /// takes a moment, so the check starts with the daemon and the first browser
 /// call waits for it rather than doing it inside its own time limit.
@@ -323,7 +331,15 @@ impl ChromeCheck {
             running: Mutex::new(false),
             done: std::sync::Condvar::new(),
         });
-        if let Ok(installed) = backend::load(app_data) {
+        let installed = backend::Installed::read(app_data)
+            .ok()
+            .filter(|found| found.check_chrome_stamp().is_ok())
+            .map(|found| found.backend);
+        if let Some(installed) = installed {
+            if backend::chrome_cached(&installed.chrome, &installed.chrome_sha256) {
+                *locked(&check.verified) = Some(installed.chrome);
+                return check;
+            }
             *locked(&check.running) = true;
             let background = Arc::clone(&check);
             let spawned = std::thread::Builder::new()
@@ -338,7 +354,10 @@ impl ChromeCheck {
 
     fn finish(&self, installed: &backend::Backend) {
         if backend::verify_chrome(installed).is_ok() {
+            backend::remember_chrome(&installed.chrome, &installed.chrome_sha256);
             *locked(&self.verified) = Some(installed.chrome.clone());
+        } else {
+            backend::forget_chrome(&installed.chrome);
         }
         *locked(&self.running) = false;
         self.done.notify_all();
@@ -357,7 +376,12 @@ impl ChromeCheck {
         if locked(&self.verified).as_deref() == Some(installed.chrome.as_path()) {
             return Ok(());
         }
+        if backend::chrome_cached(&installed.chrome, &installed.chrome_sha256) {
+            *locked(&self.verified) = Some(installed.chrome.clone());
+            return Ok(());
+        }
         backend::verify_chrome(installed)?;
+        backend::remember_chrome(&installed.chrome, &installed.chrome_sha256);
         *locked(&self.verified) = Some(installed.chrome.clone());
         Ok(())
     }

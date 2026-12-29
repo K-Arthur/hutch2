@@ -17,6 +17,16 @@ pub struct ToolHost {
     counter: AtomicU64,
 }
 
+fn proposal_for(call: &ProposedCall) -> ActionProposal {
+    ActionProposal {
+        action: call.action.clone(),
+        summary: call.summary.clone(),
+        summary_truncated: false,
+        source_approval_id: call.tool_call_id.clone(),
+        correlated_tool_call_id: Some(call.tool_call_id.clone()),
+    }
+}
+
 pub struct ProposedCall {
     pub run_id: String,
     pub tool_call_id: String,
@@ -99,18 +109,37 @@ impl ToolHost {
     where
         F: FnOnce() -> Result<ToolExecution, String>,
     {
-        self.run_previewed(call, executor, || None)
+        self.run_guarded(call, || Ok(()), executor)
     }
 
-    /// As `run`, with a preparation closure called only if the gate parks the
-    /// action and never for a private run. Used for computer approval payloads.
-    pub fn run_previewed<F, P>(
+    /// Like `run`, and when a parked call was approved by a person, checks
+    /// `revalidate` before running it. A call whose target changed while it
+    /// waited is refused, never run against the new target.
+    pub fn run_guarded<G, F>(
         &self,
         call: &ProposedCall,
+        revalidate: G,
+        executor: F,
+    ) -> Result<CallResult, String>
+    where
+        G: FnOnce() -> Result<(), String>,
+        F: FnOnce() -> Result<ToolExecution, String>,
+    {
+        self.run_guarded_previewed(call, revalidate, executor, || None)
+    }
+
+    /// As `run_guarded`, with `prepare` called once when the gate parks the
+    /// action (never in a private run), so the approval record can carry a
+    /// computer payload and picture id.
+    pub fn run_guarded_previewed<G, F, P>(
+        &self,
+        call: &ProposedCall,
+        revalidate: G,
         executor: F,
         prepare: P,
     ) -> Result<CallResult, String>
     where
+        G: FnOnce() -> Result<(), String>,
         F: FnOnce() -> Result<ToolExecution, String>,
         P: FnOnce() -> Option<Json>,
     {
@@ -126,13 +155,7 @@ impl ToolHost {
                 reason.to_string(),
             );
         }
-        let proposal = ActionProposal {
-            action: call.action.clone(),
-            summary: call.summary.clone(),
-            summary_truncated: false,
-            source_approval_id: call.tool_call_id.clone(),
-            correlated_tool_call_id: Some(call.tool_call_id.clone()),
-        };
+        let proposal = proposal_for(call);
         let outcome =
             self.gate
                 .evaluate_action_previewed(&call.run_id, &proposal, &now, prepare)?;
@@ -146,20 +169,45 @@ impl ToolHost {
                 self.deny(call, &decision, None, &now, decision.explanation.clone())
             }
             GateOutcome::Parked { decision, approval } => {
-                let decided = self.wait_for(&approval, &decision)?;
-                if decided.state == ApprovalState::Approved {
-                    let executor = executor.take().ok_or("executor missing")?;
-                    self.execute(call, &decision, Some(&decided.id), &now, executor)
-                } else {
-                    let reason = format!(
-                        "approval {} ended as {}; the tool did not run",
-                        decided.id,
-                        decided.state.as_str()
-                    );
-                    self.deny(call, &decision, Some(&decided.id), &now, reason)
-                }
+                self.complete_parked(call, &decision, &approval, revalidate, executor, &now)
             }
         }
+    }
+
+    fn complete_parked<G, F>(
+        &self,
+        call: &ProposedCall,
+        decision: &PolicyDecision,
+        approval: &crate::policy::Approval,
+        revalidate: G,
+        executor: Option<F>,
+        now: &str,
+    ) -> Result<CallResult, String>
+    where
+        G: FnOnce() -> Result<(), String>,
+        F: FnOnce() -> Result<ToolExecution, String>,
+    {
+        let decided = self.wait_for(approval, decision)?;
+        if decided.state == ApprovalState::Approved {
+            if let Err(reason) = revalidate() {
+                return self.deny_with(
+                    call,
+                    Decision::Deny,
+                    ReasonCode::DeniedInvalidRequest,
+                    Some(&decided.id),
+                    now,
+                    format!("approval {} is stale: {reason}", decided.id),
+                );
+            }
+            let executor = executor.ok_or("executor missing")?;
+            return self.execute(call, decision, Some(&decided.id), now, executor);
+        }
+        let reason = format!(
+            "approval {} ended as {}; the tool did not run",
+            decided.id,
+            decided.state.as_str()
+        );
+        self.deny(call, decision, Some(&decided.id), now, reason)
     }
 
     fn record_proposal(&self, call: &ProposedCall, now: &str) -> Result<(), String> {

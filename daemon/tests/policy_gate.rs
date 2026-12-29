@@ -47,6 +47,12 @@ impl Fixture {
             workspace.display(),
         );
         std::fs::write(app_data.join("policy/policy.json"), policy).expect("policy file");
+        support::write_bot_config(
+            &app_data,
+            "bot-1",
+            &workspace,
+            &["read_file", "write_file", "shell", "http_request"],
+        );
         Self {
             _dir: dir,
             app_data,

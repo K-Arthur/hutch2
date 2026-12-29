@@ -191,11 +191,21 @@ fn begin(
     private: Option<crate::private::PrivateStart>,
     persistent: Option<PersistentRun>,
 ) -> Result<RunRecord, StartError> {
+    let (provider, model, chain) = match &private {
+        Some(start) => (
+            start.pinned.provider_id.clone(),
+            start.pinned.model_id.clone(),
+            vec![start.pinned.model_id.clone()],
+        ),
+        None => route_metadata(state, request.bot_id, request.prompt, persistent.is_some())
+            .unwrap_or_else(|| (state.provider.clone(), state.model.clone(), Vec::new())),
+    };
     let mut turn = PromptTurn::new(request.prompt);
     turn.bot_id = request.bot_id.to_string();
     turn.private = private;
-    turn.provider = state.provider.clone();
-    turn.model = state.model.clone();
+    turn.provider = provider;
+    turn.model = model;
+    turn.routing_chain = chain;
     turn.origin_channel = request.origin_channel.map(str::to_string);
     turn.origin_ref = request.origin_ref.clone();
     turn.persistent = persistent;
@@ -285,6 +295,38 @@ fn persistent_start(
         state_chaining: decision.model.persistent_state_chaining().to_string(),
         store: decision.model.persistent_store_allowed(),
     }))
+}
+
+/// The route the provider proxy will take for this run, for the run's
+/// metadata before the first model call. A failure here leaves the CLI
+/// defaults in place; the proxy still resolves and records the real route.
+fn route_metadata(
+    state: &Arc<ChannelState>,
+    bot_id: &str,
+    prompt: &str,
+    persistent: bool,
+) -> Option<(String, String, Vec<String>)> {
+    let config = state.config_cache.loaded(&state.app_data).ok()?;
+    let policy = state.policy.files();
+    let mut request = RunRequest::new(prompt);
+    request.bot_id = bot_id.to_string();
+    request.difficulty = Difficulty::Standard;
+    request.needs = CapabilityNeeds {
+        persistent,
+        ..CapabilityNeeds::default()
+    };
+    let decision = routing::resolve_route(
+        config.as_ref(),
+        policy.as_ref(),
+        state.store.as_ref(),
+        &request,
+    )
+    .ok()?;
+    Some((
+        decision.provider.provider.id,
+        decision.model.id,
+        decision.fallback_chain,
+    ))
 }
 
 fn fail_run(state: &Arc<ChannelState>, run_id: &str, message: String) -> StartError {

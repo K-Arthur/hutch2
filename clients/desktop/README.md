@@ -407,6 +407,17 @@ and reviews and installs an exported bot after a tampered copy is refused.
 
 ## Per-surface detail (S2.3 to S2.11)
 
+The desktop approvals inbox, review detail, permission scope dialog, settled
+outcomes and state matrix follow the Figma AN section
+(`1129:67932`/`1130:68354`/`1130:68631`/`1130:69230`/`1130:69890`, tablet
+`1130:75644`): compact waiting cards with risk/expiry/real actions, redacted
+argument previews with hidden-value counts, desktop/phone-only persistent scope
+dialog, per-card refusal notices, independent request handling, and loading /
+empty / unavailable / disconnected states. Telegram settings capture the
+authorized private chat id through Find me and send one-time approval buttons
+when enabled (`settings-telegram-guide.js`). See
+[docs/approvals.md](../../docs/approvals.md).
+
 The run view, receipts and replay, spend, presence, approvals, morning brief,
 onboarding, Tasks and deliverables, and the private chat surface each keep
 their detailed contracts, harness commands and evidence paths in

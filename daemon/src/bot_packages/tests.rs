@@ -12,7 +12,7 @@ use crate::store::Store;
 use super::{EntrySpec, ExportRequest, Outcome, export, install, review};
 
 #[derive(Default)]
-struct Keychain(Mutex<HashMap<String, String>>);
+pub(super) struct Keychain(pub(super) Mutex<HashMap<String, String>>);
 
 impl CredentialStore for Keychain {
     fn execute(&self, request: SecretRequest) -> Result<SecretReply, String> {
@@ -34,10 +34,10 @@ impl CredentialStore for Keychain {
     }
 }
 
-struct Profile {
-    dir: PathBuf,
-    store: Arc<Store>,
-    conversations: Arc<Conversations>,
+pub(super) struct Profile {
+    pub(super) dir: PathBuf,
+    pub(super) store: Arc<Store>,
+    pub(super) conversations: Arc<Conversations>,
 }
 
 impl Drop for Profile {
@@ -48,7 +48,7 @@ impl Drop for Profile {
 
 static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-fn profile(name: &str) -> Profile {
+pub(super) fn profile(name: &str) -> Profile {
     let serial = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
         "hutch-pkg-{name}-{}-{serial}-{}",
@@ -65,7 +65,13 @@ fn profile(name: &str) -> Profile {
     }
 }
 
-fn agent(app_data: &Path, id: &str, tools: &[&str], schedule: Schedule, delegates: &[&str]) {
+pub(super) fn agent(
+    app_data: &Path,
+    id: &str,
+    tools: &[&str],
+    schedule: Schedule,
+    delegates: &[&str],
+) {
     let workspace = app_data.join("ws").join(id);
     std::fs::create_dir_all(&workspace).expect("workspace");
     save(
@@ -90,7 +96,7 @@ fn agent(app_data: &Path, id: &str, tools: &[&str], schedule: Schedule, delegate
     .expect("save");
 }
 
-fn request(version: &str) -> ExportRequest {
+pub(super) fn request(version: &str) -> ExportRequest {
     ExportRequest {
         id: "desk".to_string(),
         name: "Research desk".to_string(),

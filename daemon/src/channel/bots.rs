@@ -122,24 +122,32 @@ fn mutate(
             Problem::new("idempotency_key_required", "Idempotency-Key is required"),
         );
     };
+    let guard = super::lock(&state.bot_mutations);
     if let Some(existing) = replay(state, &key)? {
+        drop(guard);
         let view = bots::get_view(app_data, &existing)
             .unwrap_or_else(|_| Json::object(vec![("id", Json::string(existing))]));
         return send(stream, 200, &view);
     }
     let body = match request.json() {
         Ok(body) => body,
-        Err(error) => return fail(stream, 400, Problem::new("invalid_json", error.to_string())),
+        Err(error) => {
+            drop(guard);
+            return fail(stream, 400, Problem::new("invalid_json", error.to_string()));
+        }
     };
     let result = match bot_id {
         Some(id) => bots::patch_from_json(app_data, id, &body),
         None => bots::create_from_json(app_data, &body),
     };
+    if let Ok(view) = &result
+        && let Some(id) = view.get("id").and_then(Json::as_str)
+    {
+        remember(state, key, id);
+    }
+    drop(guard);
     match result {
         Ok(view) => {
-            if let Some(id) = view.get("id").and_then(Json::as_str) {
-                remember(state, key, id);
-            }
             let status = if bot_id.is_some() { 200 } else { 201 };
             send(stream, status, &view)
         }

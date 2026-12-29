@@ -133,18 +133,12 @@ fn start_or_steer(
         Some(item) => item.job_chat_id.clone(),
         None => format!("job-{conversation}"),
     };
-    let first_turn = state
-        .conversations
-        .get(&conversation)
-        .map(|meta| meta.message_count == 0)
-        .unwrap_or(true);
     let action = if existing { "steer" } else { "start" };
     let request = PostRequest {
         author_kind: "peer",
         author_id: Some(peer),
         text: incoming.message.clone(),
-        prompt: (existing && first_turn)
-            .then(|| build_prompt(records, &job_id, true, &incoming.message)),
+        prompt: existing.then(|| build_prompt(records, &job_id, true, &incoming.message)),
         in_reply_to: None,
         deadline: None,
         extras: TurnExtras {
@@ -288,9 +282,13 @@ fn with_approvals(mut raw: Json, approval_ids: Vec<Json>) -> Json {
     raw
 }
 
-pub fn poll_notifications(
+/// Send pending notices and ended-run replies. Telegram passes
+/// `approval_notices = false` while inline prompts are active so one parked
+/// action never produces two messages.
+pub fn poll_notifications_with(
     state: &Arc<ChannelState>,
     channel: &str,
+    approval_notices: bool,
     send: &mut dyn FnMut(&ChannelTarget, &str) -> Result<(), String>,
 ) -> Result<(), String> {
     let store = store_of(state)?;
@@ -306,7 +304,9 @@ pub fn poll_notifications(
             continue;
         };
         let pending = records::pending_approvals(&records, &job_id);
-        send_notices(&store, &mut records, channel, &pending, &target, send)?;
+        if approval_notices {
+            send_notices(&store, &mut records, channel, &pending, &target, send)?;
+        }
         send_replies(&store, &mut records, channel, &job_id, &target, send)?;
     }
     Ok(())

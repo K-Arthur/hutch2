@@ -19,6 +19,14 @@ use proxy_support::*;
 fn assert_run_attribution_and_decision(detail: &RunDetail) {
     let started = payload(detail, "run.started");
     assert_eq!(started.get("bot_id").and_then(Json::as_str), Some("bot-a"));
+    assert_eq!(
+        started.get("provider").and_then(Json::as_str),
+        Some("openrouter")
+    );
+    assert_eq!(
+        started.get("model").and_then(Json::as_str),
+        Some("vendor/cheap")
+    );
     let decision = payload(detail, "routing.decision");
     assert_eq!(
         nested(decision, &["assembly", "stable_layers"])

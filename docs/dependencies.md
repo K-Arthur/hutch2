@@ -80,6 +80,20 @@ storage; the daemon reuses the already declared `chacha20poly1305` for the
 end-to-end sync bundle. `hutch-accounts` is first-party workspace code and
 replaces no dependency.
 
+## Vault and secure sign-in
+
+- `argon2` 0.5.3 (MIT OR Apache-2.0) hashes accounts passwords with Argon2id and
+  parses/verifies PHC strings; it replaces a hand-rolled password KDF, which the
+  security requirement and `unsafe_code = "forbid"` do not allow us to invent.
+  Its transitive dependencies (`password-hash` 0.5.0, `blake2` 0.10.6) are
+  pulled only by `hutch-accounts`. The daemon Vault reuses `chacha20poly1305`, `hkdf`, `hmac`,
+  `sha2` and `getrandom` already declared above; no new daemon dependency name
+  is added.
+- `sha1` 0.10.7 (MIT OR Apache-2.0) supplies HMAC-SHA1 for RFC 6238 TOTP codes
+  through the already declared `hmac` crate; it replaces a hand-rolled SHA-1
+  implementation for `hutch-accounts` two-step verification. `sha2`, `hmac`,
+  `base64`, `getrandom`, `serde` and `serde_json` are reused.
+
 ## Voice host (Voice Phase 1)
 
 All voice engine/audio dependencies belong to the separate `hutch-voice`
@@ -121,7 +135,7 @@ repositories, licenses and notices are recorded in
   JSON module. Model installs use the existing `curl`/`tar` subprocess pattern
   and verify pinned sizes and SHA-256 digests in `hutch-voice`.
 
-Declared total is 19 third-party dependency names in the tracked workspace (5
+Declared total is 22 third-party dependency names in the tracked workspace (5
 new names for the voice host).
 
 ## Media host (Creator Studio Phase 1)
@@ -151,7 +165,7 @@ crates and adds no third-party crate dependency. Engine binaries are pinned in
 - libass `0.17.5` (`4a05d8127f525943ebf45fdc6497c9e665947f0d`, ISC) — ASS/SSA
   caption rendering inside the pinned FFmpeg build's `subtitles` filter.
 
-Declared total remains 19 third-party dependency names in the tracked workspace.
+Declared total is 22 third-party dependency names in the tracked workspace.
 
 ## Creator Studio and social publishing (Creator Studio Phase 2)
 
@@ -166,7 +180,7 @@ source is vendored or linked.
 
 ## Direct dependency license audit (Creator Phase 4)
 
-Verified against `cargo metadata` on 2026-12-24; all 19 declared direct crates
+Verified against `cargo metadata` on 2026-12-29; all 22 declared third-party names
 use permissive licenses compatible with Hutch's Apache-2.0 distribution:
 
 | Crate | Version | SPDX license |
@@ -181,6 +195,8 @@ use permissive licenses compatible with Hutch's Apache-2.0 distribution:
 | `p256` | 0.13.2 | Apache-2.0 OR MIT |
 | `hkdf`, `hmac`, `sha2` | 0.12.4 / 0.12.1 / 0.10.9 | MIT OR Apache-2.0 |
 | `base64` | 0.22.1 | MIT OR Apache-2.0 |
+| `argon2` | 0.5.3 | MIT OR Apache-2.0 |
+| `sha1` | 0.10.7 | MIT OR Apache-2.0 |
 | `earshot` | 2.0.0 | MIT OR Apache-2.0 |
 | `cpal` | 0.18.2 | Apache-2.0 |
 | `rubato` | 5.1.1 | MIT OR Apache-2.0 |

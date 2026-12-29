@@ -198,6 +198,16 @@ fn open_channel(app_data: &Path, binary: &Path, pin: &Pin) -> Channel {
     .expect("channel")
 }
 
+pub fn call_port(
+    port: u16,
+    method: &str,
+    path: &str,
+    key: Option<&str>,
+    body: &str,
+) -> (u16, String) {
+    call(port, method, path, key, body)
+}
+
 fn call(port: u16, method: &str, path: &str, key: Option<&str>, body: &str) -> (u16, String) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect");
     stream

@@ -37,6 +37,7 @@ pub mod subscription;
 pub mod supervisor;
 pub mod time;
 pub mod tools;
+pub mod vault;
 pub mod versions;
 pub mod voice;
 pub mod watchers;

@@ -149,6 +149,7 @@ impl TestService {
             stripe_secret: stripe.map(|_| "sk_test_scripted".to_string()),
             stripe_webhook_secret: stripe.map(|_| "whsec_scripted".to_string()),
             clock_file,
+            ..Config::default()
         };
         let (handle, _service) = hutch_accounts::serve(config).expect("accounts serve");
         let port = handle.addr().port();

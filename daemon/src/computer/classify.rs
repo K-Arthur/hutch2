@@ -2,9 +2,12 @@
 //! never from what the page or the model says about it. The class and target
 //! go to PolicyGate; Pay, Sign and Delete are then refused at the tool path.
 
+use std::path::Path;
+
 use hutch_policy::{ActionClass, TargetKind};
 
 use super::page::{Element, Page, web_url};
+use crate::json::Json;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Classified {
@@ -51,7 +54,7 @@ const SEND: &[&str] = &[
     "send", "post", "publish", "submit", "reply", "comment", "share", "invite", "tweet",
 ];
 /// Field names a model never types into, whatever the page calls them.
-const SECRET_FIELDS: &[&str] = &[
+pub(super) const SECRET_FIELDS: &[&str] = &[
     "password",
     "passcode",
     "passphrase",
@@ -66,7 +69,46 @@ const SECRET_FIELDS: &[&str] = &[
     "2fa",
 ];
 
-fn has_phrase(name: &str, phrases: &[&str]) -> bool {
+/// What Hutch may read for a call: the policy workspace for uploads and the
+/// app data folder plus assistant id for downloads.
+pub struct CallContext<'a> {
+    pub workspace: &'a Path,
+    pub app_data: &'a Path,
+    pub bot_id: &'a str,
+}
+
+/// The class and target of one tool call, judged before the gate.
+pub fn call(
+    page: &Page,
+    tool: &str,
+    arguments: &Json,
+    ctx: &CallContext<'_>,
+) -> Result<Classified, String> {
+    let text = |key: &str| {
+        arguments
+            .get(key)
+            .and_then(Json::as_str)
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| format!("{key} is required"))
+    };
+    match tool {
+        super::catalog::OPEN => open(text("url")?),
+        super::catalog::SNAPSHOT => snapshot(page),
+        super::catalog::CLICK => click(page, text("ref")?),
+        super::catalog::FILL => {
+            let (reference, value) = super::classify_parse::parse_fill(arguments)?;
+            fill(page, &reference, &value)
+        }
+        super::catalog::PRESS => {
+            let key = super::classify_parse::parse_key(arguments)?;
+            press(page, &key)
+        }
+        super::catalog::BACK => back(page),
+        other => super::classify_actions::classify_other(page, other, arguments, ctx),
+    }
+}
+
+pub(super) fn has_phrase(name: &str, phrases: &[&str]) -> bool {
     let words: Vec<String> = name
         .to_lowercase()
         .split(|ch: char| !ch.is_alphanumeric() && ch != '-')
@@ -96,7 +138,7 @@ fn class_of_control(element: &Element) -> ActionClass {
     }
 }
 
-fn on_page(page: &Page) -> Result<super::page::WebUrl, String> {
+pub(super) fn on_page(page: &Page) -> Result<super::page::WebUrl, String> {
     let url = page
         .url
         .as_deref()
@@ -104,14 +146,14 @@ fn on_page(page: &Page) -> Result<super::page::WebUrl, String> {
     web_url(url)
 }
 
-fn element<'a>(page: &'a Page, reference: &str) -> Result<&'a Element, String> {
+pub(super) fn element<'a>(page: &'a Page, reference: &str) -> Result<&'a Element, String> {
     let key = reference.trim().trim_start_matches('@');
     page.refs.get(key).ok_or_else(|| {
         format!("{reference} is not on the last snapshot; take computer_snapshot first")
     })
 }
 
-fn classified(class: ActionClass, url: &str, host: &str, summary: String) -> Classified {
+pub(super) fn classified(class: ActionClass, url: &str, host: &str, summary: String) -> Classified {
     Classified {
         class,
         target_kind: TargetKind::Url,
@@ -126,7 +168,7 @@ fn classified(class: ActionClass, url: &str, host: &str, summary: String) -> Cla
     }
 }
 
-fn with_element(
+pub(super) fn with_element(
     mut judged: Classified,
     element: &Element,
     url: &str,
@@ -225,7 +267,10 @@ pub fn fill(page: &Page, reference: &str, text: &str) -> Result<Classified, Stri
 /// the page.
 pub fn press(page: &Page, key: &str) -> Result<Classified, String> {
     let current = on_page(page)?;
-    let submits = key.trim().eq_ignore_ascii_case("enter") || key.contains("Enter");
+    let lowered = key.to_ascii_lowercase();
+    let submits = lowered
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .any(|part| matches!(part, "enter" | "return" | "numpadenter"));
     let class = if submits {
         ActionClass::Send
     } else {
@@ -251,3 +296,7 @@ pub fn back(page: &Page) -> Result<Classified, String> {
 #[cfg(test)]
 #[path = "classify_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "classify_action_tests.rs"]
+mod action_tests;

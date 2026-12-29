@@ -3,13 +3,16 @@
 //! it explicitly, because agent-browser's own background process would
 //! otherwise outlive the child until its idle timeout.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::backend::{self, Backend};
 use super::mcp_client::{self, McpClient};
 use super::page::{Page, read_snapshot};
+use super::proxy::BrowserProxy;
 use super::reap;
 use crate::json::Json;
 
@@ -22,7 +25,7 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
 const STEP_LIMIT_MS: u64 = 40_000;
 /// Fields the page itself marks as secret: password, card and one-time code
 /// inputs. Hutch's own script, never one a model wrote.
-const PROTECTED_FIELDS: &str = r#"(() => Array.from(document.querySelectorAll('input[type=password],input[autocomplete~="cc-number"],input[autocomplete~="cc-csc"],input[autocomplete~="cc-exp"],input[autocomplete="one-time-code"],input[autocomplete="current-password"],input[autocomplete="new-password"]')).map(e => ((e.labels && e.labels[0]) ? e.labels[0].innerText : '') || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.name || '').filter(Boolean))()"#;
+const PROTECTED_FIELDS: &str = r#"(() => Array.from(document.querySelectorAll('input[type=password],input[autocomplete~="cc-number"],input[autocomplete~="cc-csc"],input[autocomplete~="cc-exp"],input[autocomplete="one-time-code"],input[autocomplete="current-password"],input[autocomplete="new-password"]')).map(e => ((e.labels && e.labels[0]) ? e.labels[0].innerText : '') || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.name || ''))()"#;
 
 pub struct Session {
     client: McpClient,
@@ -34,6 +37,27 @@ pub struct Session {
     bot_id: String,
     sockets: PathBuf,
     agent_browser: PathBuf,
+    /// Kept for the browser's lifetime: every browser request goes through
+    /// this proxy, which enforces the policy's domain allowlist.
+    proxy: BrowserProxy,
+    _retire: Retire,
+}
+
+/// Removes the assistant from the closing set only once its browser process
+/// has actually gone, even when a stopped step held the session lock.
+struct Retire {
+    bot_id: String,
+    closing: Arc<Mutex<HashSet<String>>>,
+}
+
+impl Drop for Retire {
+    fn drop(&mut self) {
+        let mut set = self
+            .closing
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        set.remove(&self.bot_id);
+    }
 }
 
 fn running_as_root() -> bool {
@@ -46,8 +70,57 @@ fn running_as_root() -> bool {
     false
 }
 
+fn browser_command(
+    backend: &Backend,
+    home: &Path,
+    profile: &Path,
+    sockets: &Path,
+    bot_id: &str,
+    proxy: &BrowserProxy,
+    log: std::fs::File,
+) -> Command {
+    let mut command = Command::new(&backend.agent_browser);
+    command
+        .arg("mcp")
+        .args(["--tools", "core,debug"])
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("HOME", home)
+        .env("AGENT_BROWSER_EXECUTABLE_PATH", &backend.chrome)
+        .env("AGENT_BROWSER_PROFILE", profile)
+        .env("AGENT_BROWSER_SOCKET_DIR", sockets)
+        .env("AGENT_BROWSER_SESSION", bot_id)
+        .env("AGENT_BROWSER_PROXY", proxy.url())
+        // Keep loopback and every other host on the proxy too.
+        .env("AGENT_BROWSER_PROXY_BYPASS", "<-loopback>")
+        // The browser helper must not call the outside world on its own.
+        .env("AGENT_BROWSER_NO_VERSION_CHECK", "1")
+        .env("AGENT_BROWSER_MAX_OUTPUT", "200000")
+        .env(
+            "AGENT_BROWSER_IDLE_TIMEOUT_MS",
+            IDLE.as_millis().to_string(),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::from(log));
+    let mut args = vec!["--webrtc-ip-handling-policy=disable_non_proxied_udp"];
+    if running_as_root() {
+        // Chrome refuses its sandbox under root; a normal desktop user keeps it.
+        args.push("--no-sandbox");
+    }
+    command.env("AGENT_BROWSER_ARGS", args.join("\n"));
+    command
+}
+
 impl Session {
-    pub fn start(app_data: &Path, backend: &Backend, bot_id: &str) -> Result<Self, String> {
+    pub fn start(
+        app_data: &Path,
+        backend: &Backend,
+        bot_id: &str,
+        closing: Arc<Mutex<HashSet<String>>>,
+    ) -> Result<Self, String> {
+        crate::bots::config::validate_bot_id(bot_id)
+            .map_err(|error| format!("invalid assistant id: {error}"))?;
         let root = backend::computer_dir(app_data);
         let profile = backend::private_dir(&root.join("profiles").join(bot_id))?;
         let home = backend::private_dir(&root.join("homes").join(bot_id))?;
@@ -57,27 +130,8 @@ impl Session {
         reap::stop_leftover(&sockets, bot_id, &backend.agent_browser);
         let log = std::fs::File::create(logs.join(format!("{bot_id}.log")))
             .map_err(|error| format!("cannot open the browser log: {error}"))?;
-        let mut command = Command::new(&backend.agent_browser);
-        command
-            .arg("mcp")
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin")
-            .env("HOME", &home)
-            .env("AGENT_BROWSER_EXECUTABLE_PATH", &backend.chrome)
-            .env("AGENT_BROWSER_PROFILE", &profile)
-            .env("AGENT_BROWSER_SOCKET_DIR", &sockets)
-            .env("AGENT_BROWSER_SESSION", bot_id)
-            .env(
-                "AGENT_BROWSER_IDLE_TIMEOUT_MS",
-                IDLE.as_millis().to_string(),
-            )
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::from(log));
-        if running_as_root() {
-            // Chrome refuses its sandbox under root; a normal desktop user keeps it.
-            command.env("AGENT_BROWSER_ARGS", "--no-sandbox");
-        }
+        let proxy = BrowserProxy::start(app_data.to_path_buf())?;
+        let mut command = browser_command(backend, &home, &profile, &sockets, bot_id, &proxy, log);
         let child = command
             .spawn()
             .map_err(|error| format!("cannot start the browser backend: {error}"))?;
@@ -91,11 +145,21 @@ impl Session {
             bot_id: bot_id.to_string(),
             sockets,
             agent_browser: backend.agent_browser.clone(),
+            proxy,
+            _retire: Retire {
+                bot_id: bot_id.to_string(),
+                closing,
+            },
         })
     }
 
     pub fn alive(&mut self) -> bool {
         self.client.alive()
+    }
+
+    /// Lets a host whose allowlist entry asks first load during this session.
+    pub fn allow_host(&self, host: &str) {
+        self.proxy.allow_host(host);
     }
 
     pub fn tool(&mut self, name: &str, arguments: Json) -> Result<Json, String> {
@@ -126,6 +190,11 @@ impl Session {
     }
 
     pub fn snapshot(&mut self) -> Result<String, String> {
+        let before = self.page.url.clone();
+        let url = self.refresh_url()?;
+        if before.as_deref().is_some_and(|old| old != url) {
+            return Err("the page address changed; take computer_snapshot again".to_string());
+        }
         let result = self.tool(
             "agent_browser_snapshot",
             Json::object(vec![("includeUrls", Json::from(true))]),
@@ -138,7 +207,11 @@ impl Session {
             .or_else(|| mcp_client::first_text(&result))
             .unwrap_or_default();
         let protected = self.protected_fields().ok();
-        let url = self.refresh_url()?;
+        let after = self.refresh_url()?;
+        if after != url {
+            self.page.refs.clear();
+            return Err("the page address changed; take computer_snapshot again".to_string());
+        }
         let refs = data.get("refs").unwrap_or(&Json::Null);
         let mut page = read_snapshot(refs, &text, protected.as_deref());
         page.url = Some(url);

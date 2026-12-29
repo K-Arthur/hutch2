@@ -139,7 +139,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["approval_id", "decision", "option_id", "decided_by", "decided_at", "standing_rule_id"],
-      "properties": {"approval_id": {"type": "string"}, "decision": {"type": "string", "enum": ["approve_once", "approve_class", "allow_run", "deny"]}, "option_id": {"type": "string"}, "decided_by": {"type": "string"}, "decided_at": {"type": "string", "format": "date-time"}, "standing_rule_id": {"type": ["string", "null"]}, "intent_override": {"type": "boolean", "default": false, "description": "True when the user approved a flagged item, recording the override (S1.13)."}, "private": {"type": "boolean", "default": false, "description": "True for a private-run decision; redacted approvals carry no content fields."}}
+      "properties": {"approval_id": {"type": "string"}, "decision": {"type": "string", "enum": ["approve_once", "approve_class", "allow_run", "deny"]}, "option_id": {"type": "string"}, "decided_by": {"type": "string", "description": "Decision origin: client, phone (verified paired device) or telegram (authorized private-chat callback)."}, "decided_at": {"type": "string", "format": "date-time"}, "standing_rule_id": {"type": ["string", "null"]}, "intent_override": {"type": "boolean", "default": false, "description": "True when the user approved a flagged item, recording the override (S1.13)."}, "private": {"type": "boolean", "default": false, "description": "True for a private-run decision; redacted approvals carry no content fields."}}
     },
     "ToolExecutedPayload": {
       "type": "object",

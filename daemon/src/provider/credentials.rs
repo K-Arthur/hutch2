@@ -8,14 +8,13 @@
 
 mod allowlist;
 mod backend;
-mod file_store;
 mod keychain_tool;
 #[cfg(windows)]
 mod keychain_windows;
-
-use std::path::{Path, PathBuf};
+mod system;
 
 pub use allowlist::{SecretAction, SecretReply, SecretRequest, allowlist_operations};
+pub use system::SystemCredentials;
 
 /// The credential seam every daemon path uses. Implementations execute only
 /// validated requests; callers use the named operations below.
@@ -310,52 +309,12 @@ fn present_reply(reply: SecretReply, operation: &str) -> Result<bool, String> {
     }
 }
 
-/// The production credential store: the OS keychain, the permissioned secret
-/// file fallback, and process environment references.
-#[derive(Clone, Debug, Default)]
-pub struct SystemCredentials {
-    app_data: Option<PathBuf>,
-    file_only: bool,
-}
-
-impl SystemCredentials {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Scope the secret-file fallback to a specific app-data directory.
-    pub fn for_app_data(app_data: &Path) -> Self {
-        Self {
-            app_data: Some(app_data.to_path_buf()),
-            file_only: false,
-        }
-    }
-
-    /// Use only the permissioned secret file (no OS keychain).
-    pub fn file_store(app_data: &Path) -> Self {
-        Self {
-            app_data: Some(app_data.to_path_buf()),
-            file_only: true,
-        }
-    }
-}
-
-impl CredentialStore for SystemCredentials {
-    fn execute(&self, request: SecretRequest) -> Result<SecretReply, String> {
-        let force_file = self.file_only
-            || std::env::var("HUTCH_CREDENTIAL_STORE")
-                .is_ok_and(|value| value.trim().eq_ignore_ascii_case("file"));
-        backend::execute(&request, self.app_data.as_deref(), force_file)
-    }
-}
-
-/// Compatibility wrapper used by setup status; routed through the allowlisted
-/// `provider_key.present` operation, never a direct keychain lookup.
+/// Compatibility wrapper for setup status; routed through the allowlisted
+/// `provider_key.present` operation.
 pub fn keychain_present(reference: &str) -> bool {
     SystemCredentials::new()
         .provider_key_present(reference)
         .unwrap_or(false)
 }
-
 #[cfg(test)]
 mod tests;
