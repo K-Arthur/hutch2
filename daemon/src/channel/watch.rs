@@ -192,7 +192,15 @@ fn classify_ps(success: bool, stdout: &str, stderr: &str) -> Presence {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "freebsd")))]
+#[cfg(target_os = "windows")]
+pub(super) use super::presence_windows::presence_of;
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "freebsd",
+    target_os = "windows"
+)))]
 pub(super) fn presence_of(_pid: u32) -> Presence {
     Presence::Unknown
 }

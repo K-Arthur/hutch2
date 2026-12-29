@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 const DBUS_TIMEOUT: Duration = Duration::from_millis(250);
 #[cfg(any(target_os = "windows", test))]
 const WINDOWS_TIMEOUT: Duration = Duration::from_millis(750);
@@ -100,6 +101,7 @@ pub(super) fn env_override() -> Option<bool> {
     parse_env_override(value.as_deref())
 }
 
+#[cfg(any(target_os = "linux", test))]
 pub(super) fn parse_dbus_bool(raw: &str) -> Option<bool> {
     let lower = raw.to_ascii_lowercase();
     let has_true = lower.contains("true");

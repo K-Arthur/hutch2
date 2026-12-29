@@ -244,9 +244,9 @@ pub(super) fn path_inside(candidate: &Path, root: &Path) -> bool {
     {
         let candidate = candidate.to_string_lossy().to_lowercase();
         let root = root.to_string_lossy().to_lowercase();
-        return candidate == root
+        candidate == root
             || candidate.starts_with(&format!("{root}\\"))
-            || candidate.starts_with(&format!("{root}/"));
+            || candidate.starts_with(&format!("{root}/"))
     }
     #[cfg(not(windows))]
     {

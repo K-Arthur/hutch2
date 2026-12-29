@@ -208,9 +208,9 @@ impl McpRegistry {
                 config, headers, logs,
             )?)))
         } else {
-            Ok(McpConnection::Stdio(McpClient::spawn_with(
+            Ok(McpConnection::Stdio(Box::new(McpClient::spawn_with(
                 config, env, logs,
-            )?))
+            )?)))
         }
     }
     /// Call one tool lazily, spawning the server if needed.
