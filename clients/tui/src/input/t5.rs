@@ -36,7 +36,7 @@ impl App {
                 self.apply_theme(0, true);
             }
             KeyCode::Tab => self.switch_settings_tab(5),
-            KeyCode::Char(digit @ '1'..='5') => {
+            KeyCode::Char(digit @ '1'..='6') => {
                 self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
             }
             _ => {}
@@ -101,7 +101,7 @@ impl App {
             KeyCode::Char('g') | KeyCode::End => self.settings_select(usize::MAX),
             KeyCode::Char('G') | KeyCode::Home => self.work.settings_selected = 0,
             KeyCode::Tab => self.switch_settings_tab(2),
-            KeyCode::Char('1'..='5') => {
+            KeyCode::Char('1'..='6') => {
                 if let KeyCode::Char(digit) = key.code {
                     self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
                 }
@@ -236,7 +236,7 @@ impl App {
                 self.set_notice("provider metadata reloaded from router and provider records");
             }
             KeyCode::Tab => self.switch_settings_tab(4),
-            KeyCode::Char('1'..='5') => {
+            KeyCode::Char('1'..='6') => {
                 if let KeyCode::Char(digit) = key.code {
                     self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
                 }

@@ -1,5 +1,6 @@
 pub mod abc;
 pub mod api;
+pub mod api_computer;
 pub mod api_creator;
 pub mod api_creator_plan;
 pub mod api_keys;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::computer::ComputerPart;
 use crate::events::AppEvent;
 
 mod setup;
@@ -108,6 +109,16 @@ impl App {
             AppEvent::RoutinePreview(result) => self.apply_routine_preview(result),
             AppEvent::HookTokenIssued(result) => self.apply_hook_token_issued(result),
             AppEvent::HookTokenRevoked(result) => self.apply_hook_token_revoked(result),
+            AppEvent::ComputerDiagnostics(result) => {
+                self.apply_computer(ComputerPart::Diagnostics, result)
+            }
+            AppEvent::ComputerSessions(result) => {
+                self.apply_computer(ComputerPart::Sessions, result)
+            }
+            AppEvent::ComputerAccess(result) => self.apply_computer(ComputerPart::Access, result),
+            AppEvent::ComputerChanged { verb, result } => {
+                self.apply_computer_changed(&verb, result)
+            }
             _ => {}
         }
     }

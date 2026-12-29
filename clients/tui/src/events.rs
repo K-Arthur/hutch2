@@ -67,6 +67,20 @@ pub enum WorkerCommand {
         bot_id: String,
         path: String,
     },
+    /// Settings · Computer use: the checks, the browsers open now and, when
+    /// given, one agent's access.
+    RefreshComputer {
+        agent: Option<String>,
+    },
+    ComputerCheckAgain,
+    SetBrowser {
+        bot_id: String,
+        on: bool,
+        key: String,
+    },
+    StopBrowser {
+        bot_id: String,
+    },
     StartDaemon,
     StopDaemon,
     RestartDaemon,
@@ -306,6 +320,13 @@ pub enum AppEvent {
     RoutinePreview(Result<Value, Problem>),
     HookTokenIssued(Result<Value, Problem>),
     HookTokenRevoked(Result<Value, Problem>),
+    ComputerDiagnostics(Result<Value, Problem>),
+    ComputerSessions(Result<Value, Problem>),
+    ComputerAccess(Result<Value, Problem>),
+    ComputerChanged {
+        verb: String,
+        result: Result<Value, Problem>,
+    },
     FeedInstructions(Result<FeedInstructionsView, Problem>),
     FeedInstructionsSaved(Result<FeedInstructionsView, Problem>),
     FeedInstructionsRestored(Result<FeedInstructionsView, Problem>),
