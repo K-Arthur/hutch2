@@ -15,7 +15,7 @@ mod pairing;
 mod push;
 mod push_request;
 mod rules;
-mod stream;
+pub(crate) mod stream;
 
 pub(crate) fn route(
     state: &Arc<ChannelState>,
@@ -83,6 +83,7 @@ fn extension_route(
         .or_else(|| super::feed::route(state, request, stream, parts))
         .or_else(|| super::provider::extension_route(state, request, stream, parts))
         .or_else(|| super::spend::route(state, request, stream, parts))
+        .or_else(|| super::coding_workspace::route(state, request, stream, parts))
         .or_else(|| super::coding::route(state, request, stream, parts))
         .or_else(|| super::voice::route(state, request, stream, parts))
         .or_else(|| super::ready_made::route(state, request, stream, parts))

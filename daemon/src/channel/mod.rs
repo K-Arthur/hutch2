@@ -9,6 +9,7 @@ mod bot_packages;
 mod bots;
 mod caps;
 mod coding;
+mod coding_workspace;
 mod computer;
 mod conversation_events;
 mod conversation_groups;
@@ -136,6 +137,7 @@ pub(crate) struct ChannelState {
     pub computer: Arc<crate::computer::Computer>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
+    pub coding: coding_workspace::CodingRoute,
     pub stop: AtomicBool,
 }
 
@@ -155,6 +157,7 @@ impl Channel {
         crate::agent_bridge::publish_address(&app_data, port)?;
         let store_handle = Arc::clone(&store);
         let state = Arc::new(ChannelState {
+            coding: coding_workspace::CodingRoute::new(supervisor.coding_workspace()),
             supervisor: Arc::new(Mutex::new(supervisor)),
             store,
             policy,

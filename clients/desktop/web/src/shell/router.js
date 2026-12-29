@@ -10,6 +10,14 @@ export function parseHash(hash = window.location.hash) {
       return { name: "chat", id: rest[0] || "main", query };
     case "private":
       return { name: "private", query };
+    case "code": {
+      const [sub, second] = rest;
+      if (!sub) return { name: "code", query };
+      if (sub === "new") return { name: "code-new", query };
+      if (sub === "engines") return { name: "code-engines", query };
+      if (sub === "sessions") return second ? { name: "code-session", id: second, query } : { name: "code-sessions", query };
+      return { name: "not-found", query };
+    }
     case "feed":
       return rest[0] === "instructions"
         ? { name: "feed-instructions", query }
@@ -69,6 +77,12 @@ export function navigate(hash) {
 export function navForRoute(route, priorNav) {
   if (route.name === "search") return priorNav || "";
   switch (route.name) {
+    case "code":
+    case "code-new":
+    case "code-engines":
+    case "code-sessions":
+    case "code-session":
+      return "code";
     case "feed":
     case "feed-instructions":
       return "feed";
@@ -110,6 +124,16 @@ export function routeLabel(route, data) {
       return data?.chat?.summary?.title || (route.id === "main" ? "Hutch" : "Chat");
     case "private":
       return "Private chat, not saved";
+    case "code":
+      return "Code";
+    case "code-new":
+      return "New coding session";
+    case "code-engines":
+      return "Coding engines";
+    case "code-sessions":
+      return "Sessions & workspaces";
+    case "code-session":
+      return data?.session?.title || "Coding session";
     case "feed":
       return "Feed";
     case "feed-instructions":

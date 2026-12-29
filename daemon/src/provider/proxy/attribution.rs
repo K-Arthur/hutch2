@@ -162,6 +162,22 @@ impl ProxyAttribution {
             .insert(Principal::Run(run_id.to_string()), active);
     }
 
+    /// Re-points a long-lived coding process token at the run that is
+    /// currently prompting. The token belongs to the process principal; the
+    /// active run id is the transcript run id used for policy and cost.
+    pub fn bind_coding_principal(
+        &self,
+        principal_id: &str,
+        run_id: &str,
+        bot_id: &str,
+        conversation_id: &str,
+    ) {
+        let active = ActiveRun::new(run_id, bot_id, conversation_id);
+        lock(&self.inner)
+            .active
+            .insert(Principal::Run(principal_id.to_string()), active);
+    }
+
     fn bind_agent(&self, active: ActiveRun) {
         let principal = Principal::Agent(active.bot_id.clone());
         lock(&self.inner).active.insert(principal, active);

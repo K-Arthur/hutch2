@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod coding_real;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 

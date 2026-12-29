@@ -1,0 +1,42 @@
+[
+  {
+    "schema": "CodingEngine",
+    "value": {
+      "id": "opencode",
+      "display_name": "OpenCode",
+      "installed": true,
+      "authenticated": true,
+      "status": "ready",
+      "version": "2.6.7",
+      "auth_modes": [{"id": "proxy", "available": true, "note": "Hutch router"}]
+    }
+  },
+  {
+    "schema": "CodingWorkspace",
+    "value": {
+      "id": "ws-0123456789ab",
+      "name": "hutch",
+      "path": "/home/example/hutch",
+      "trusted": false,
+      "git": {"is_repo": true, "branch": "main", "clean": true}
+    }
+  },
+  {
+    "schema": "CodingSession",
+    "value": {
+      "session_id": "cs-1798526818521-2",
+      "engine": "opencode",
+      "workspace_id": "ws-0123456789ab",
+      "workspace": "/home/example/hutch",
+      "engine_session_id": "ses_example",
+      "status": "done",
+      "title": "Fix the upload test",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "mode": "build",
+      "model_source": "hutch_router",
+      "auth_mode": "proxy",
+      "trusted": true,
+      "run_count": 1
+    }
+  }
+]

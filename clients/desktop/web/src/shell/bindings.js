@@ -3,6 +3,7 @@ import { bindFilePreview } from "./file-preview-bind.js";
 
 let activeFilePreviewCleanup = null;
 let activeCreatorCleanup = null;
+let activeCodingCleanup = null;
 
 function cleanupFilePreview() {
   const cleanup = activeFilePreviewCleanup;
@@ -13,6 +14,12 @@ function cleanupFilePreview() {
 function cleanupCreator() {
   const cleanup = activeCreatorCleanup;
   activeCreatorCleanup = null;
+  if (cleanup) cleanup();
+}
+
+function cleanupCoding() {
+  const cleanup = activeCodingCleanup;
+  activeCodingCleanup = null;
   if (cleanup) cleanup();
 }
 
@@ -247,12 +254,21 @@ function bindApprovals(main, ctx) {
 export async function bindScreen(ctx) {
   if (ctx.route.name !== "file") cleanupFilePreview();
   cleanupCreator();
+  if (!String(ctx.route.name).startsWith("code")) cleanupCoding();
   const main = document.getElementById("shell-main");
   if (!main) return;
   if (ctx.route.name !== "conversation") {
     (await import("./abc-bind-conversation.js")).stopWatching(ctx.api);
   }
   switch (ctx.route.name) {
+    case "code":
+    case "code-new":
+    case "code-engines":
+    case "code-sessions":
+    case "code-session":
+      cleanupCoding();
+      activeCodingCleanup = (await import("./coding-bind.js")).bindCoding(main, ctx) || null;
+      break;
     case "agents":
       (await import("./abc-bind-agents.js")).bindAgents(main, ctx);
       break;
