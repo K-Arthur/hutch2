@@ -46,11 +46,30 @@ j/k and page keys scroll. Retrying or running from inside the overlay is
 not offered: `r` on the row runs the routine once, and the scheduler decides
 retries (M1).
 
+## Webhook tokens (screens 62 and 63)
+
+Each webhook trigger row has a `token:` line from `GET /v1/hooks`: `set`
+with the header and inbound path, or `none` (callers still use the old
+bearer route, deprecated since M2).
+
+| Key | What it does |
+| --- | --- |
+| `w` | no token yet: `POST /v1/hooks/token` at once. A token already set: the first press says the old one will stop working, the second replaces it |
+| `x` | the first press says callers using the token will be refused, the second sends `DELETE /v1/hooks/token` |
+
+Any other key cancels a pending second press. The new token appears once, in
+an overlay with the header and the inbound path; Esc closes it and the
+terminal keeps no copy (not in the notice line, state or a log). A replayed
+request answers without the token and the screen says it is not shown
+again. The Figma screens use `o` for rotate and `c` for copy inside a
+separate panel; on this list `o` already opens a row, and the terminal has
+no clipboard access, so the row uses `w` and `x` and the person copies the
+token from the overlay.
+
 ## Not in this slice
 
 - Creating and editing a routine (screen 60, the editor) is the next
   terminal slice.
-- The webhook panel (screens 62 and 63) is the slice after that.
 - The desktop screens need the GTK and WebKit build libraries, which this
   build machine does not have.
 
@@ -58,6 +77,11 @@ retries (M1).
 
 - `clients/tui/tests/t10_routine_files.rs`: rows, keys, refused change and
   the pending label, on frames of 120×40.
+- `clients/tui/tests/t10_hooks.rs`: token line, `w` once, second presses,
+  cancel on another key, replay and error notices, overlay closing.
+- `clients/tui/tests/t10_hooks_live.rs` (ignored by default): a token made
+  with the terminal's call lets `POST /hooks/deploy` in (202), a replay
+  never shows it again, and after removal the same call is refused (401).
 - `clients/tui/tests/t10_routine_files_live.rs` (ignored by default): the
   same calls against a running `hutch-daemon serve` on the pinned ZeroClaw,
   with `HUTCH_TUI_LIVE_PORT` and `HUTCH_TUI_LIVE_TOKEN` set in the

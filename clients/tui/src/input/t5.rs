@@ -255,6 +255,9 @@ impl App {
         if ctrl || alt {
             return;
         }
+        if !matches!(key.code, KeyCode::Char('w' | 'x')) {
+            self.work.hook_confirm = None;
+        }
         match key.code {
             KeyCode::Esc => self.return_from_sub_screen(),
             KeyCode::Char('j') | KeyCode::Down => self.routines_move(1),
@@ -267,6 +270,7 @@ impl App {
             KeyCode::Char('p') | KeyCode::Char(' ') => self.toggle_routine_pause(),
             KeyCode::Char('r') => self.run_selected_routine(),
             KeyCode::Char('h') => self.open_routine_history(),
+            KeyCode::Char(pressed @ ('w' | 'x')) => self.hook_token_key(pressed),
             KeyCode::Char('n') => self.set_notice(
                 "blocked: creating a routine writes bot config, which this screen does not do in this build",
             ),

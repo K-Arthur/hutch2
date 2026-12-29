@@ -18,6 +18,23 @@ pub(super) fn handle(
             let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
             let _ = tx.send(AppEvent::Digest(api::fetch_digest(client)));
             refresh_files(client, tx);
+            refresh_hooks(client, tx);
+        }
+        WorkerCommand::IssueHookToken { bot_id, path, key } => {
+            let result = api_routines::issue_hook_token(client, bot_id, path, key);
+            let ok = result.is_ok();
+            let _ = tx.send(AppEvent::HookTokenIssued(result));
+            if ok {
+                refresh_hooks(client, tx);
+            }
+        }
+        WorkerCommand::RevokeHookToken { bot_id, path } => {
+            let result = api_routines::revoke_hook_token(client, bot_id, path);
+            let ok = result.is_ok();
+            let _ = tx.send(AppEvent::HookTokenRevoked(result));
+            if ok {
+                refresh_hooks(client, tx);
+            }
         }
         WorkerCommand::SetRoutineEnabled { id, enabled, key } => {
             let result = api_routines::set_routine_enabled(client, id, *enabled, key);
@@ -42,6 +59,10 @@ pub(super) fn handle(
         _ => return false,
     }
     true
+}
+
+fn refresh_hooks(client: &DaemonClient, tx: &Sender<AppEvent>) {
+    let _ = tx.send(AppEvent::Hooks(api_routines::fetch_hooks(client)));
 }
 
 fn refresh_files(client: &DaemonClient, tx: &Sender<AppEvent>) {

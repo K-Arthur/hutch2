@@ -74,6 +74,7 @@ fn file_row(file: &RoutineFile, bots: &[BotView]) -> RoutineView {
         outcome: file.last_firing.as_ref().and_then(outcome),
         paused: !file.enabled,
         paused_since: None,
+        hook_path: None,
     }
 }
 

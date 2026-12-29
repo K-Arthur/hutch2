@@ -47,6 +47,8 @@ pub struct RoutineView {
     pub outcome: Option<RoutineOutcome>,
     pub paused: bool,
     pub paused_since: Option<String>,
+    /// The trigger's path, on a webhook trigger row only.
+    pub hook_path: Option<String>,
 }
 
 pub fn build_routines(
@@ -118,7 +120,16 @@ fn schedule_routine(
         outcome,
         paused: bot.paused,
         paused_since: bot.paused_since.clone(),
+        hook_path: None,
     });
+}
+
+fn webhook_path(trigger: &crate::model::BotTrigger) -> Option<String> {
+    if trigger.kind == "webhook" {
+        trigger.path.clone()
+    } else {
+        None
+    }
 }
 
 fn trigger_routines(bot: &BotView, scheduler: &[&Value], routines: &mut Vec<RoutineView>) {
@@ -143,6 +154,7 @@ fn trigger_routines(bot: &BotView, scheduler: &[&Value], routines: &mut Vec<Rout
             outcome,
             paused: bot.paused,
             paused_since: bot.paused_since.clone(),
+            hook_path: webhook_path(trigger),
         });
     }
 }
@@ -178,6 +190,7 @@ fn watch_routines(
             outcome,
             paused: source_bot.is_some_and(|bot| bot.paused),
             paused_since: source_bot.and_then(|bot| bot.paused_since.clone()),
+            hook_path: None,
         });
     }
 }
@@ -195,6 +208,7 @@ fn simple_routine(bot: &BotView, kind: RoutineKind, id: String, error: String) -
         outcome: None,
         paused: bot.paused,
         paused_since: bot.paused_since.clone(),
+        hook_path: None,
     }
 }
 
