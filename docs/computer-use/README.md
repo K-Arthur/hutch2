@@ -1,0 +1,23 @@
+# Computer use and automation
+
+Hutch's computer use and automation work follows the Phase 0 assessment
+("Hutch computer use and automation: Phase 0 architecture assessment") and
+the Figma designs in Hutch — Design Foundation (desktop sections AF to AK,
+TUI section 12). It ships in milestones, one slice per pull request.
+
+| Milestone | What it does | Notes |
+| --- | --- | --- |
+| M0 Gate hardening | Every ZeroClaw tool call that needs approval reaches Hutch's gate; ZeroClaw's own scheduler, browser and screenshot tools are never offered | [m0-gate.md](m0-gate.md) |
+| M1 Routine core | Routines grow out of the existing scheduler records | planned |
+| M2 Trigger hardening | Per-trigger webhook tokens, idempotency, size and rate limits | planned |
+| M3 Browser use | Browser use at isolation level 0 through Hutch's bridge | planned |
+| M4 Clients | Desktop and TUI screens from the Figma designs | planned |
+
+Rules that hold for every milestone:
+
+- ZeroClaw stays the only agent runtime and Hutch's scheduler the only
+  scheduler. Computer use is a tool origin on Hutch's agent bridge, never
+  ZeroClaw's own `browser` or `screenshot` tools.
+- Pay, Sign and Delete stay refused at the tool path (`policy/carve_out.rs`).
+- Screen and page text is untrusted data; the stated intent stays the
+  person's message or the routine's instruction.

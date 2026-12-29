@@ -10,6 +10,8 @@ counts ZeroClaw sends so attribution and history replay can be checked.
 It is test harness only and is never shipped or started by Hutch.
 
 Scripts, keyed on the last user message:
+  FETCH <url>   first call returns a `web_fetch` call for the URL; the
+                follow up returns TOOL_RESULT, as for READ.
   READ <path>   first call returns a `file_read` call in ZeroClaw's
                 prompt-guided <tool_call> form (the custom provider sends no
                 native tools); the follow up carrying <tool_result> returns
@@ -29,6 +31,7 @@ Scripts, keyed on the last user message:
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -65,7 +68,17 @@ def _last_user(messages: list[dict]) -> str:
     return ""
 
 
-KEYWORDS = {"READ", "SLOW", "COUNT", "RELAY", "DELEGATE"}
+KEYWORDS = {"READ", "FETCH", "SLOW", "COUNT", "RELAY", "DELEGATE"}
+TOOL_LINE = re.compile(r"^- \*\*([A-Za-z0-9_.:-]+)\*\*:", re.MULTILINE)
+
+
+def _offered_tools(body: dict) -> list[str]:
+    """Tool names the runtime offered: native specs, or the prompt's tool list."""
+    names = [t.get("function", {}).get("name", "") for t in body.get("tools") or []]
+    for message in body.get("messages", []):
+        if message.get("role") == "system":
+            names += TOOL_LINE.findall(_text(message.get("content")))
+    return sorted({name for name in names if name})
 
 
 def _script_line(text: str) -> str:
@@ -94,6 +107,9 @@ def plan(messages: list[dict]) -> dict:
     head, _, rest = line.partition(" ")
     if head == "READ":
         call = json.dumps({"name": "file_read", "arguments": {"path": rest.strip()}})
+        return {"words": [f"<tool_call>{call}</tool_call>"], "delay": 0.0}
+    if head == "FETCH":
+        call = json.dumps({"name": "web_fetch", "arguments": {"url": rest.strip()}})
         return {"words": [f"<tool_call>{call}</tool_call>"], "delay": 0.0}
     if head == "DELEGATE":
         agent, _, task = rest.strip().partition(" ")
@@ -151,6 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                 "last_user": _script_line(_last_user(messages)),
                 "stream": bool(body.get("stream")),
                 "tools": len(body.get("tools") or []),
+                "tool_names": _offered_tools(body),
                 "roles": [m.get("role") for m in messages[-4:]],
                 "reply": " ".join(reply["words"][:3])[:80],
             }
