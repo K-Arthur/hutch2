@@ -100,7 +100,7 @@ export function engineBadge(daemon) {
     connection,
   )}" data-engine-badge>
     <span class="engine-shape" aria-hidden="true"></span>
-    <span data-engine-word>${escapeHtml(daemon?.word || "Connecting to daemon")}</span>
+    <span data-engine-word>${escapeHtml(daemon?.word || "Starting Hutch")}</span>
   </span>`;
 }
 

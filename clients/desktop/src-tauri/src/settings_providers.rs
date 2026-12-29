@@ -20,7 +20,7 @@ pub fn list(client: Option<&DaemonClient>, app_data: &Path) -> (Value, Option<St
     let catalog = match client {
         Some(client) => provider_catalog::options(client),
         None => {
-            Err("The Hutch daemon service is not connected. Choose Retry to start it.".to_string())
+            Err("Hutch's background service isn't running. Choose Retry to start it.".to_string())
         }
     };
     let catalog = match catalog {

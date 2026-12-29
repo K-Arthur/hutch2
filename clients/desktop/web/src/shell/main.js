@@ -29,7 +29,7 @@ const state = {
   info: null,
   chats: [],
   assistants: [],
-  daemon: { connection: "connecting", state: "connecting", word: "Connecting to daemon", detail: "Starting the local Hutch daemon service…" },
+  daemon: { connection: "connecting", state: "connecting", word: "Starting Hutch", detail: "Hutch is starting in the background…" },
   route: parseHash(),
   priorNav: "",
   folded: false,

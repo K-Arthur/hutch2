@@ -6,10 +6,10 @@ export function setupBanner(state) {
   if (!onboarding || onboarding.completed) return "";
   const skipped = onboarding.skipped;
   return `<div class="setup-banner" data-setup-banner role="status">
-    <div><strong>${skipped ? "Setup was skipped." : "Setup is not finished."}</strong> ${
+    <div><strong>${skipped ? "Setup was skipped." : "Hutch isn't ready yet."}</strong> ${
       onboarding.connected
-        ? "A provider is connected, but the first-run path is not complete."
-        : "No provider is connected, so runs cannot start."
+        ? "An AI service is connected, but setup isn't finished."
+        : "Choose an AI service so Hutch can start work."
     }</div>
     <a class="row-action" href="#/onboarding">Finish setup</a>
   </div>`;
@@ -17,16 +17,16 @@ export function setupBanner(state) {
 
 const CONNECTION_COPY = {
   connecting: {
-    title: "Connecting to the Hutch daemon",
-    detail: "Starting the local daemon service and waiting for it to answer.",
+    title: "Starting Hutch",
+    detail: "Hutch is starting in the background and will be ready in a moment.",
   },
   disconnected: {
-    title: "Hutch daemon disconnected",
-    detail: "The local daemon service is not connected. Nothing is being sent to the engine.",
+    title: "Hutch stopped answering",
+    detail: "Hutch's background service isn't running, so nothing is being sent.",
   },
   error: {
-    title: "Hutch daemon connection failed",
-    detail: "The local daemon service could not be reached. Fix the problem below, then retry.",
+    title: "Hutch couldn't start",
+    detail: "Hutch's background service couldn't be reached. Fix the problem below, then try again.",
   },
 };
 

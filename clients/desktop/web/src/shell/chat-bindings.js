@@ -43,7 +43,7 @@ export function bindChat(main, ctx) {
   const drafts = (ctx.state.composerDrafts ||= {});
   const sendPrompt = async (rawText) => {
     if (needsSetup) {
-      ctx.showError(new Error("Setup is not finished. Connect a provider or choose a local model first."));
+      ctx.showError(new Error("Hutch isn't ready yet. Choose an AI service in setup first."));
       return;
     }
     try {
@@ -125,7 +125,7 @@ export function bindChat(main, ctx) {
 
   if (needsSetup && composer) {
     composer.setAttribute("disabled", "");
-    composer.setAttribute("placeholder", "Finish setup to connect a provider");
+    composer.setAttribute("placeholder", "Finish getting Hutch ready to start");
   }
 
   composerCtl = bindComposerInteractions({

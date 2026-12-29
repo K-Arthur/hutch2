@@ -21,7 +21,7 @@ const READ_TIMEOUT: Duration = Duration::from_secs(3);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const EARLIER_SHOWN: usize = 10;
 pub const IMPORT_LABEL: &str = "Imported from this computer";
-const NOT_CONNECTED: &str = "The Hutch daemon service is not connected. Choose Retry to start it.";
+const NOT_CONNECTED: &str = "Hutch's background service isn't running. Choose Retry to start it.";
 
 fn legacy_path(app_data: &Path) -> PathBuf {
     app_data.join("desktop").join("feed-instructions.md")

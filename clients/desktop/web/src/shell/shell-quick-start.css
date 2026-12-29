@@ -1,4 +1,4 @@
-/* Ready-made tasks (empty chats) and the quick start (Figma AL01 to AL06). */
+/* Ready-made tasks (empty chats), the quick start and the Telegram guide (Figma AL01 to AL08). */
 .ready-tasks {
   display: grid;
   gap: var(--space-12);
@@ -214,4 +214,83 @@
   margin-inline-start: var(--space-6);
   font: var(--font-meta);
   color: var(--color-primary);
+}
+
+.tg-steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg-step {
+  display: flex;
+  gap: var(--space-12);
+  padding: var(--space-12) 0;
+}
+
+.tg-step + .tg-step {
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.tg-step-number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-24);
+  height: var(--space-24);
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius-12);
+  font: var(--font-meta-strong);
+  color: var(--color-text-secondary);
+}
+
+.tg-step-text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.tg-step-note,
+.tg-foot-note {
+  font: var(--font-body-small);
+  color: var(--color-text-secondary);
+}
+
+.tg-step-text hutch-button {
+  justify-self: start;
+}
+
+.tg-input {
+  padding: var(--space-8) var(--space-10);
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+  font: var(--font-mono);
+}
+
+.tg-find {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  font: var(--font-body-small);
+  color: var(--color-success);
+}
+
+.tg-safety {
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-sunken);
+}
+
+.tg-advanced summary {
+  cursor: pointer;
+  font: var(--font-label-small);
+  color: var(--color-text-secondary);
+}
+
+.tg-foot-note {
+  margin-inline-end: auto;
 }

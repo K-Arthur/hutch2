@@ -316,6 +316,13 @@ pub fn channel_save(payload: Value, state: State<'_, AppState>) -> Result<Value,
     crate::real_channels::save_channel(&state.app_data, &payload)
 }
 
+/// Reads who said hello to the person's new Telegram bot, so the guide can
+/// pair that account without asking for a numeric ID.
+#[tauri::command(async)]
+pub fn telegram_find_sender(token: String) -> Result<Value, String> {
+    crate::telegram_pair::find_sender(&token)
+}
+
 #[tauri::command(async)]
 pub fn models_catalog(state: State<'_, AppState>) -> Result<Value, String> {
     let client = client_opt(&state);

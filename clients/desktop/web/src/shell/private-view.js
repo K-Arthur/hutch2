@@ -34,7 +34,7 @@ function pickerHtml(state) {
     ? `<p class="private-error" role="alert" data-private-options-error>${escapeHtml(state.optionsError)}</p>`
     : "";
   const empty = !state.optionsError && state.options?.available && providers.length === 0
-    ? `<p class="private-note" data-private-no-providers>No provider models are configured yet. <a href="#/onboarding">Connect a provider or local model in Setup</a> first.</p>`
+    ? `<p class="private-note" data-private-no-providers>No AI service is set up yet. <a href="#/onboarding">Set one up</a> first.</p>`
     : "";
   return `<div class="private-picker" data-private-picker>
     <label class="private-field">
@@ -67,18 +67,19 @@ function previewBody(state) {
     if (code === "private_model_required") {
       return `<div class="private-model-error" data-private-model-error data-code="${escapeHtml(code)}" role="alert">
         <strong>Choose a model first.</strong>
-        <p>A private run needs a model pinned before it can start. Pick a provider and a model below. No default is chosen for you, and nothing is ever sent as a saved run instead.</p>
-        <p class="private-code">${escapeHtml(code)}: ${escapeHtml(message)}</p>
+        <p>A private run needs a model pinned before it can start. Pick an AI service and a model below. No default is chosen for you, and nothing is ever sent as a saved run instead.</p>
+        <details class="private-code"><summary>Technical details</summary>${escapeHtml(code)}: ${escapeHtml(message)}</details>
       </div>`;
     }
     return `<div class="private-model-error" data-private-model-error data-code="${escapeHtml(code)}" role="alert">
-      <strong>The private model preview could not be read.</strong>
-      <p>${escapeHtml(code)}: ${escapeHtml(message)}. Sending is blocked until the daemon's preview succeeds; nothing is silently allowed.</p>
+      <strong>Hutch couldn't check which AI would see this chat.</strong>
+      <p>Hutch won't send anything until it can show you that. Set up an AI service first, or try again.</p>
+      <details class="private-code"><summary>Technical details</summary>${escapeHtml(code)}: ${escapeHtml(message)}</details>
     </div>`;
   }
   const preview = state.preview;
   if (!preview) {
-    return `<div class="private-model-status" data-private-model-idle>Sending is blocked until the daemon's private model preview is shown for this model.</div>`;
+    return `<div class="private-model-status" data-private-model-idle>Hutch shows which AI sees this chat before you can send.</div>`;
   }
   const local = preview.local === true && preview.fully_private === true;
   const head = `<div class="private-model-head">

@@ -219,6 +219,7 @@ export const api = {
   codingDiffAction: (runId, action) => invoke("coding_diff_action", { runId, action }),
   channelsList: () => invoke("channels_list"),
   channelSave: (payload) => invoke("channel_save", { payload }),
+  telegramFindSender: (token) => invoke("telegram_find_sender", { token }),
   modelsCatalog: () => invoke("models_catalog"),
   windowCloseOrHide: () => invoke("window_close_or_hide"),
   appQuitNow: () => invoke("app_quit_now"),

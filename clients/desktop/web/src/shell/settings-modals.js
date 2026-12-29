@@ -1,5 +1,6 @@
 import { escapeHtml } from "./util.js";
 import { api } from "./state.js";
+import { openTelegramGuide } from "./settings-telegram-guide.js";
 
 const SCOPE_KINDS = ["app", "path", "domain", "sender", "action_class"];
 
@@ -79,23 +80,6 @@ export function openRuleEditModal(rule, { onSaved }) {
   });
 }
 
-function telegramFields(cur) {
-  return `${checkboxField("enabled", "Enable Telegram channel", cur.enabled)}
-    <label class="modal-field"><span>Paired Telegram user ID (numeric)</span>
-      <input type="text" name="paired_user_id" value="${escapeHtml(cur.paired_user_id || "")}" inputmode="numeric" placeholder="123456789">
-      <small>Only messages from this account are accepted. A reply can never approve anything.</small>
-    </label>
-    <label class="modal-field"><span>Bot token (stored in OS keychain)</span>
-      <input type="password" name="token" autocomplete="off" placeholder="${
-        cur.token_in_keychain ? "Token saved in keychain — leave blank to keep" : "123456:ABC-DEF..."
-      }">
-      <small>Keychain reference: <code>${escapeHtml(cur.credential_ref || "keychain:hutch/telegram/bot-token")}</code></small>
-    </label>
-    <label class="modal-field"><span>Telegram API base URL</span>
-      <input type="text" name="api_base_url" value="${escapeHtml(cur.api_base_url || "https://api.telegram.org")}" spellcheck="false">
-    </label>`;
-}
-
 function emailFields(cur) {
   return `${checkboxField("enabled", "Enable Email channel", cur.enabled)}
     <div class="modal-grid">
@@ -130,18 +114,9 @@ function emailFields(cur) {
     ${checkboxField("smtp_tls", "Use TLS for SMTP", cur.smtp_tls !== false)}`;
 }
 
-function channelPayload(kind, form, isTg) {
+function emailPayload(form) {
   const fd = new FormData(form);
   const text = (key) => String(fd.get(key) || "").trim();
-  if (isTg) {
-    return {
-      kind: "telegram",
-      enabled: Boolean(form.elements.enabled?.checked),
-      paired_user_id: text("paired_user_id"),
-      token: text("token"),
-      api_base_url: text("api_base_url"),
-    };
-  }
   return {
     kind: "email",
     enabled: Boolean(form.elements.enabled?.checked),
@@ -161,13 +136,16 @@ function channelPayload(kind, form, isTg) {
 }
 
 export function openChannelModal(kind, channels, { onSaved }) {
+  if (kind === "telegram") {
+    openTelegramGuide(channels, { onSaved });
+    return;
+  }
   const host = modalHost("settings-modal-host");
-  const isTg = kind === "telegram";
-  const cur = (isTg ? channels?.telegram : channels?.email) || {};
-  const fields = isTg ? telegramFields(cur) : emailFields(cur);
+  const cur = channels?.email || {};
+  const fields = emailFields(cur);
   host.innerHTML = `<div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-label="Configure ${escapeHtml(kind)}">
     <div class="modal-head">
-      <h2 class="modal-title">${isTg ? "Configure Telegram" : "Configure Email"}</h2>
+      <h2 class="modal-title">Configure Email</h2>
       <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
     </div>
     <form class="modal-body" data-channel-form>
@@ -187,7 +165,7 @@ export function openChannelModal(kind, channels, { onSaved }) {
     if (e.target === host || e.target.closest("[data-close-modal]")) { host.remove(); return; }
     if (!e.target.closest("[data-save-channel]")) return;
     try {
-      await api.channelSave(channelPayload(kind, form, isTg));
+      await api.channelSave(emailPayload(form));
       host.remove();
       onSaved?.();
     } catch (err) {
