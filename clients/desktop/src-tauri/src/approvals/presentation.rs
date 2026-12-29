@@ -49,7 +49,7 @@ pub fn sensitive_json(hidden: usize) -> Value {
     let note = if hidden == 0 {
         "No sensitive values detected in the recorded arguments."
     } else {
-        "Hutch hides values that look like passwords, tokens or keys. Secrets are never shown on approval cards, notifications or Telegram."
+        "Hutch attempts to hide values that look like passwords, tokens or keys. This is a pattern-based safety net, not a guarantee; the transcript store still holds the original record."
     };
     json!({
         "hidden": hidden,

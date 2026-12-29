@@ -200,12 +200,14 @@ export function permissionScope(card) {
   return {
     kind: "action_class",
     value: cls,
-    label: `any ${cls || "action"} action`,
+    label: cls ? `any ${cls} action` : "any action",
   };
 }
 
 export function standingRuleFor(card, now = Date.now()) {
+  if (!card?.action_class) return null;
   const scope = permissionScope(card);
+  if (!scope.value) return null;
   return {
     action_class: card.action_class,
     scope_kind: scope.kind,

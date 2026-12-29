@@ -47,9 +47,7 @@ pub fn build(proposal: &Proposal<'_>) -> Value {
     let preview = preview_text(command.as_deref(), raw_input.as_ref(), &summary);
     let target_redaction = redact::redact_text(&target_value);
     let safe_target = target_redaction.text;
-    let hidden = preview
-        .hidden
-        .max(summary_redaction.hidden + target_redaction.hidden);
+    let hidden = preview.hidden + summary_redaction.hidden + target_redaction.hidden;
     json!({
         "title": title,
         "text": text,

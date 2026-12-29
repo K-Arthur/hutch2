@@ -105,44 +105,63 @@ pub fn approval_decide(
     }
 }
 
+fn decision_error_payload(code: &str, message: impl Into<String>) -> Value {
+    json!({
+        "ok": false,
+        "error": {
+            "status": 400,
+            "code": code,
+            "message": message.into(),
+            "retryable": false,
+            "details": Value::Null,
+        }
+    })
+}
+
 fn decision_error(decision: &str, standing_rule: Option<&Value>) -> Option<Value> {
     if !matches!(decision, "approve_once" | "approve_class" | "deny") {
-        return Some(json!({
-            "ok": false,
-            "error": {
-                "status": 400,
-                "code": "invalid_decision",
-                "message": format!("unknown approval decision {decision}"),
-                "retryable": false,
-                "details": Value::Null,
-            }
-        }));
+        return Some(decision_error_payload(
+            "invalid_decision",
+            format!("unknown approval decision {decision}"),
+        ));
     }
     if decision != "approve_class" && standing_rule.is_some() {
-        return Some(json!({
-            "ok": false,
-            "error": {
-                "status": 400,
-                "code": "invalid_standing_rule",
-                "message": "a standing rule is only valid with approve_class; one-time decisions never persist",
-                "retryable": false,
-                "details": Value::Null,
-            }
-        }));
+        return Some(decision_error_payload(
+            "invalid_standing_rule",
+            "a standing rule is only valid with approve_class; one-time decisions never persist",
+        ));
     }
-    if decision == "approve_class" && standing_rule.is_none() {
-        return Some(json!({
-            "ok": false,
-            "error": {
-                "status": 400,
-                "code": "invalid_standing_rule",
-                "message": "approve_class requires an explicit scope from the permission dialog",
-                "retryable": false,
-                "details": Value::Null,
-            }
-        }));
+    if decision == "approve_class" {
+        let Some(rule) = standing_rule else {
+            return Some(decision_error_payload(
+                "invalid_standing_rule",
+                "approve_class requires an explicit scope from the permission dialog",
+            ));
+        };
+        if !standing_rule_is_valid(rule) {
+            return Some(decision_error_payload(
+                "invalid_standing_rule",
+                "the standing rule needs an action class, non-empty scope, expiry and positive max uses",
+            ));
+        }
     }
     None
+}
+
+fn standing_rule_is_valid(rule: &Value) -> bool {
+    let non_empty = |key: &str| {
+        rule.get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty())
+    };
+    non_empty("action_class")
+        && non_empty("scope_kind")
+        && non_empty("scope_value")
+        && non_empty("expires_at")
+        && rule
+            .get("max_uses")
+            .and_then(Value::as_u64)
+            .is_some_and(|uses| u32::try_from(uses).is_ok_and(|uses| uses > 0))
 }
 
 fn decision_body(decision: &str, standing_rule: Option<&Value>) -> Value {
@@ -202,5 +221,47 @@ fn practice_decision(
             json!({ "ok": true, "approval": approval })
         }
         Err(problem) => json!({ "ok": false, "error": problem.to_json() }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rule() -> Value {
+        json!({
+            "action_class": "write",
+            "scope_kind": "path",
+            "scope_value": "notes.txt",
+            "expires_at": "2027-01-04T00:00:00.000Z",
+            "max_uses": 100
+        })
+    }
+
+    #[test]
+    fn approve_class_requires_a_complete_non_empty_scope() {
+        assert!(decision_error("approve_class", None).is_some());
+        assert!(decision_error("approve_class", Some(&json!(null))).is_some());
+        let mut empty_scope = rule();
+        empty_scope["scope_value"] = json!("  ");
+        assert!(decision_error("approve_class", Some(&empty_scope)).is_some());
+        let mut missing_class = rule();
+        missing_class
+            .as_object_mut()
+            .expect("object")
+            .remove("action_class");
+        assert!(decision_error("approve_class", Some(&missing_class)).is_some());
+        let mut zero_uses = rule();
+        zero_uses["max_uses"] = json!(0);
+        assert!(decision_error("approve_class", Some(&zero_uses)).is_some());
+        assert!(decision_error("approve_class", Some(&rule())).is_none());
+    }
+
+    #[test]
+    fn one_time_decisions_reject_a_standing_rule() {
+        assert!(decision_error("approve_once", Some(&rule())).is_some());
+        assert!(decision_error("deny", Some(&rule())).is_some());
+        assert!(decision_error("approve_once", None).is_none());
+        assert!(decision_error("deny", None).is_none());
     }
 }

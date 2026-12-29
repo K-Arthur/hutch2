@@ -47,9 +47,14 @@ components` (`1127:66509`).
    first, and the queue transition lock guarantees first-decision-wins.
    `decide_with_rule` accepts `approve_once`, `approve_class` (desktop/phone
    only) or `deny`; a standing rule is rejected for any one-time decision,
-   proposals and proof approvals. `approve_class` creates the rule and marks
-   the approval approved while holding the decision lock, so two concurrent
-   `approve_class` requests cannot create two rules. Barred classes (`pay`,
+   proposals and proof approvals. `approve_class` creates the scoped rule and
+   marks the approval approved while holding the decision lock, so two
+   concurrent `approve_class` requests cannot create two rules. If the queue
+   transition loses a race with expiry or run cancellation, the just-created
+   rule is revoked as compensation. A process crash between the rule append
+   and the approval decision (or a failed compensating revoke) can still leave
+   an active rule with no approved decision; that narrow window is not
+   transactional across the two transcript records. Barred classes (`pay`,
    `sign`, `delete`) and new sends remain refused by the existing rule checks.
 6. **Settlement.** `approval.decided`, `approval.expired` or
    `approval.withdrawn` is appended once; the projection reflects the state
@@ -208,9 +213,10 @@ pending/focused cards, never cached counts:
   approval are ignored while in flight and backend idempotency/state rejects
   replays after refresh/navigation.
 - Sensitive tool arguments are best-effort redacted in `approvals/what.rs`
-  with a hidden count; the transcript store still holds the original record.
-  Treat the redactor as a safety net, not a guarantee for arbitrary textual
-  secrets.
+  with a hidden-value occurrence count (redactions in summary, target and
+  preview can count the same value more than once); the transcript store still
+  holds the original record. Treat the redactor and its count as a safety net,
+  not a guarantee for arbitrary textual secrets.
 
 `desktop-approval.png` audit: the file is not in this repository. It lives in
 the sibling portfolio repository (`K-Arthur/kevin-arthur-portfolio`,

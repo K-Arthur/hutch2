@@ -146,6 +146,15 @@ test("standing rule payload matches the scope the dialog shows", () => {
 
   const network = card({ action_class: "network", target_kind: "url", target_value: "https://example.test/status" });
   assert.deepEqual(permissionScope(network), { kind: "domain", value: "example.test", label: "example.test" });
+
+  assert.equal(standingRuleFor(card({ action_class: "" })), null);
+  const blankPath = card({ action_class: "write", target_kind: "path", target_value: "  " });
+  assert.deepEqual(permissionScope(blankPath), { kind: "action_class", value: "write", label: "any write action" });
+  assert.equal(standingRuleFor(blankPath).scope_kind, "action_class");
+  assert.equal(standingRuleFor(blankPath).scope_value, "write");
+  const blocked = permissionDialogHtml(card({ action_class: "" }));
+  assert.match(blocked, /Future permission not available for this request/);
+  assert.match(blocked, /data-dialog-decision="approve_class" disabled/);
 });
 
 test("settled rows and error states use real state words without inventing a decision", () => {
