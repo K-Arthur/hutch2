@@ -5,12 +5,13 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 
+use crate::auth::AuthConfig;
 use crate::handlers;
 use crate::http::{self, Handler, Request, Response, ServerHandle};
 use crate::store::Store;
 use crate::stripe::StripeConfig;
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 pub struct Config {
     pub listen: String,
     pub data_file: PathBuf,
@@ -23,12 +24,23 @@ pub struct Config {
     /// Test-controlled unix-second clock file; unset uses the system clock.
     #[serde(default)]
     pub clock_file: Option<PathBuf>,
+    #[serde(default)]
+    pub public_origin: Option<String>,
+    #[serde(default)]
+    pub secure_cookies: bool,
+    #[serde(default)]
+    pub require_email_verification: bool,
+    #[serde(default)]
+    pub mail_command: Option<Vec<String>>,
+    #[serde(default)]
+    pub trusted_proxy: bool,
 }
 
 pub struct AccountService {
     pub store: Store,
     pub stripe: Option<StripeConfig>,
     pub clock_file: Option<PathBuf>,
+    pub auth: AuthConfig,
 }
 
 impl AccountService {
@@ -52,10 +64,18 @@ impl AccountService {
                 );
             }
         };
+        let auth = AuthConfig::new(
+            config.public_origin.clone(),
+            config.secure_cookies,
+            config.require_email_verification,
+            config.mail_command.clone(),
+            config.trusted_proxy,
+        )?;
         Ok(Self {
             store,
             stripe,
             clock_file: config.clock_file.clone(),
+            auth,
         })
     }
 

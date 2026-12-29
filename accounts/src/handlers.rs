@@ -5,19 +5,21 @@ use crate::html;
 use crate::http::{Request, Response};
 use crate::plans;
 use crate::server::AccountService;
-use crate::store::{self, ApiError, authenticate_by_id, authenticate_by_id_mut};
+use crate::store::{self, ApiError, authenticate_by_id};
 use crate::webhooks;
 
 pub fn route(service: &AccountService, request: &Request) -> Response {
+    if let Some(response) = crate::auth_web::route(service, request) {
+        return response;
+    }
+    if let Some(response) = crate::auth_routes::route(service, request) {
+        return response;
+    }
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/healthz") => Response::text(200, "ok\n"),
         ("GET", "/") | ("GET", "/checkout") => Response::html(200, html::checkout_page()),
         ("GET", "/plans") => Response::json(200, plans_json()),
         ("POST", "/v1/accounts") => create_account(service, request),
-        ("POST", "/web/signup") => web_signup(service, request),
-        ("GET", "/account") => account_page(service, request),
-        ("POST", "/web/checkout") => web_checkout(service, request),
-        ("POST", "/web/trial") => web_trial(service, request),
         ("POST", "/v1/stripe/webhook") => stripe_webhook(service, request),
         _ => {
             if let Some(response) = crate::handlers_accounts::route(service, request) {
@@ -83,88 +85,6 @@ pub fn create_account_record(
     Ok((id, token, referral))
 }
 
-fn web_signup(service: &AccountService, request: &Request) -> Response {
-    let pairs = html::form_pairs(&request.query, &request.body_text());
-    let email = pairs
-        .iter()
-        .find(|(key, _)| key == "email")
-        .map(|(_, value)| value.as_str())
-        .unwrap_or("");
-    match create_account_record(service, email) {
-        Ok((account_id, token, _)) => Response::redirect(
-            303,
-            format!("/account?account_id={account_id}&token={token}"),
-        ),
-        Err(error) => Response::html(
-            error.status,
-            format!(
-                "<!doctype html><title>Signup refused</title><p>{}</p>",
-                escape(&error.message)
-            ),
-        ),
-    }
-}
-
-fn account_page(service: &AccountService, request: &Request) -> Response {
-    let pairs = html::form_pairs(&request.query, "");
-    let account_id = field(&pairs, "account_id");
-    let token = field(&pairs, "token");
-    let found = service.store.read(|data| {
-        authenticate_by_id(data, &account_id, &token).map(|account| {
-            let entitlement = entitlement::compute(account, service.now());
-            (account.email.clone(), entitlement)
-        })
-    });
-    match found {
-        Ok(Some((email, entitlement))) => {
-            let json = serde_json::to_string(&entitlement).unwrap_or_else(|_| "{}".to_string());
-            Response::html(200, html::account_page(&account_id, &email, &token, &json))
-        }
-        Ok(None) => Response::html(
-            401,
-            "<!doctype html><title>Not signed in</title><p>Not signed in.</p>",
-        ),
-        Err(error) => error_response(error),
-    }
-}
-
-fn web_checkout(service: &AccountService, request: &Request) -> Response {
-    let pairs = html::form_pairs(&request.query, &request.body_text());
-    let account_id = field(&pairs, "account_id");
-    let token = field(&pairs, "token");
-    let plan_id = field(&pairs, "plan");
-    let supporter = field(&pairs, "supporter_amount_cents").parse::<u64>().ok();
-    match start_checkout(service, request, &account_id, &token, &plan_id, supporter) {
-        Ok(session) => Response::redirect(303, session.url),
-        Err(error) => Response::html(
-            error.status,
-            format!(
-                "<!doctype html><title>Checkout refused</title><p>{}</p>",
-                escape(&error.message)
-            ),
-        ),
-    }
-}
-
-fn web_trial(service: &AccountService, request: &Request) -> Response {
-    let pairs = html::form_pairs(&request.query, &request.body_text());
-    let account_id = field(&pairs, "account_id");
-    let token = field(&pairs, "token");
-    match start_trial(service, &account_id, &token) {
-        Ok(_) => Response::redirect(
-            303,
-            format!("/account?account_id={account_id}&token={token}"),
-        ),
-        Err(error) => Response::html(
-            error.status,
-            format!(
-                "<!doctype html><title>Trial refused</title><p>{}</p>",
-                escape(&error.message)
-            ),
-        ),
-    }
-}
-
 pub struct SessionUrl {
     pub id: String,
     pub url: String,
@@ -178,6 +98,31 @@ pub fn start_checkout(
     plan_id: &str,
     supporter_cents: Option<u64>,
 ) -> Result<SessionUrl, ApiError> {
+    let (account_id, email) = service.store.read(|data| {
+        let account = authenticate_by_id(data, account_id, token)
+            .ok_or_else(|| ApiError::unauthorized("the account or token is wrong"))?;
+        Ok((account.id.clone(), account.email.clone()))
+    })??;
+    start_checkout_for(
+        service,
+        request,
+        &account_id,
+        &email,
+        plan_id,
+        supporter_cents,
+    )
+}
+
+/// Start a Stripe checkout session for an already authenticated account
+/// (used by both the bearer API and the session-cookie web page).
+pub fn start_checkout_for(
+    service: &AccountService,
+    request: &Request,
+    account_id: &str,
+    email: &str,
+    plan_id: &str,
+    supporter_cents: Option<u64>,
+) -> Result<SessionUrl, ApiError> {
     let plan = plans::find_plan(plan_id).ok_or_else(|| ApiError::bad_request("unknown plan"))?;
     let amount = plans::supporter_amount(&plan, supporter_cents).map_err(ApiError::bad_request)?;
     let stripe = service.stripe.as_ref().ok_or_else(|| {
@@ -187,11 +132,6 @@ pub fn start_checkout(
             "Stripe test mode is not configured",
         )
     })?;
-    let (account_id_owned, email) = service.store.read(|data| {
-        let account = authenticate_by_id(data, account_id, token)
-            .ok_or_else(|| ApiError::unauthorized("the account or token is wrong"))?;
-        Ok((account.id.clone(), account.email.clone()))
-    })??;
     if plan.id == "founder_lifetime" {
         let available = service.store.read(|data| {
             plans::founder_slot_available(
@@ -210,7 +150,7 @@ pub fn start_checkout(
     let success = format!("http://{host}/checkout");
     let cancel = format!("http://{host}/checkout");
     let session = stripe
-        .create_checkout_session(&account_id_owned, &email, &plan, amount, &success, &cancel)
+        .create_checkout_session(account_id, email, &plan, amount, &success, &cancel)
         .map_err(|message| ApiError::new(502, "stripe_unavailable", message))?;
     if plan.id == "founder_lifetime" {
         let session_id = session.id.clone();
@@ -236,9 +176,25 @@ pub fn start_trial(
     account_id: &str,
     token: &str,
 ) -> Result<entitlement::Entitlement, ApiError> {
+    service.store.read(|data| {
+        authenticate_by_id(data, account_id, token)
+            .map(|_| ())
+            .ok_or_else(|| ApiError::unauthorized("the account or token is wrong"))
+    })??;
+    start_trial_for(service, account_id)
+}
+
+/// Start the no-card 30-day trial for an already authenticated account.
+pub fn start_trial_for(
+    service: &AccountService,
+    account_id: &str,
+) -> Result<entitlement::Entitlement, ApiError> {
     let now = service.now();
     service.store.with(|data| {
-        let account = authenticate_by_id_mut(data, account_id, token)
+        let account = data
+            .accounts
+            .iter_mut()
+            .find(|account| account.id == account_id)
             .ok_or_else(|| ApiError::unauthorized("the account or token is wrong"))?;
         if account.plan.is_some() {
             return Err(ApiError::conflict(
@@ -268,19 +224,4 @@ fn stripe_webhook(service: &AccountService, request: &Request) -> Response {
         Ok(value) => Response::json(200, value.to_string()),
         Err(error) => error_response(error),
     }
-}
-
-pub fn field(pairs: &[(String, String)], name: &str) -> String {
-    pairs
-        .iter()
-        .find(|(key, _)| key == name)
-        .map(|(_, value)| value.clone())
-        .unwrap_or_default()
-}
-
-fn escape(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
 }
