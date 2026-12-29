@@ -16,6 +16,8 @@ mod push;
 mod push_request;
 mod rules;
 mod stream;
+mod vault;
+mod vault_admin;
 
 pub(crate) fn route(
     state: &Arc<ChannelState>,
@@ -82,6 +84,7 @@ fn extension_route(
         .or_else(|| super::ready_made::route(state, request, stream, parts))
         .or_else(|| super::media::route(state, request, stream, parts))
         .or_else(|| super::studio::route(state, request, stream, parts))
+        .or_else(|| vault::route(state, request, stream, parts))
 }
 
 fn runs_route(

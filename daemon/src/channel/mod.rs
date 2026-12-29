@@ -112,6 +112,7 @@ pub(crate) struct ChannelState {
     pub skills_sessions: Arc<Mutex<HashMap<String, crate::skills::SkillSession>>>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub stop: AtomicBool,
+    pub vault: Result<Arc<crate::vault::Vault>, String>,
 }
 
 impl Channel {
@@ -126,8 +127,7 @@ impl Channel {
         let services = services::build_services(&app_data, &policy, &store);
         let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
         let addr = listener.local_addr()?;
-        let port = addr.port();
-        crate::agent_bridge::publish_address(&app_data, port)?;
+        crate::agent_bridge::publish_address(&app_data, addr.port())?;
         let state = Arc::new(ChannelState {
             supervisor: Arc::new(Mutex::new(supervisor)),
             store,
@@ -146,7 +146,7 @@ impl Channel {
             approval_keys: Mutex::new(HashMap::new()),
             decision_nonces: Mutex::new(HashMap::new()),
             pairing: crate::push::PairingSessions::new(),
-            port,
+            port: addr.port(),
             push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
@@ -160,6 +160,7 @@ impl Channel {
             skills_sessions: Arc::new(Mutex::new(HashMap::new())),
             mcp: Arc::clone(&services.mcp),
             stop: AtomicBool::new(false),
+            vault: services.vault,
         });
         attach_voice(&state);
         spawn_account_refresh(&state);

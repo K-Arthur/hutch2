@@ -8,6 +8,7 @@ pub(super) struct ChannelServices {
     pub(super) media: Arc<crate::media::MediaService>,
     pub(super) studio: Arc<crate::studio::StudioService>,
     pub(super) mcp: Arc<crate::mcp::McpRegistry>,
+    pub(super) vault: Result<Arc<crate::vault::Vault>, String>,
 }
 
 pub(super) fn build_services(
@@ -27,6 +28,9 @@ pub(super) fn build_services(
         credentials,
         scrubber,
     ));
+    let vault = crate::vault::Vault::open(app_data)
+        .map(Arc::new)
+        .map_err(|error| format!("vault {}: {error}", error.code()));
     ChannelServices {
         voice: Arc::new(crate::voice::VoiceService::new(app_data.to_path_buf())),
         media: Arc::new(crate::media::MediaService::new(
@@ -43,5 +47,6 @@ pub(super) fn build_services(
             Arc::new(crate::provider::SystemHttp),
         )),
         mcp,
+        vault,
     }
 }

@@ -17,4 +17,5 @@ pub mod serve;
 pub mod setup;
 pub mod skills;
 pub mod store;
+pub mod vault;
 pub mod websearch;
