@@ -103,7 +103,17 @@ fn workspace(
 }
 
 fn ensure_rendered(shared: &Arc<Shared>, bot_id: &str) -> Result<(), SupervisorError> {
-    if is_rendered(shared, bot_id) {
+    let desired = crate::provider::zeroclaw::render_for_engine(
+        &shared.config.app_data,
+        &shared.proxy_base,
+        shared.config.bridge_command.as_deref(),
+    )
+    .map_err(|message| SupervisorError::Agent {
+        code: "agent_config_invalid",
+        message,
+    })?;
+    let current = lock(&shared.rendered_config).clone();
+    if desired.text == current && is_rendered(shared, bot_id) {
         return Ok(());
     }
     let live = {

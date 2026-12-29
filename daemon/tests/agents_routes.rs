@@ -237,3 +237,56 @@ fn assert_agent_records(h: &Harness) {
         ]
     );
 }
+
+#[test]
+fn concurrent_creates_with_one_idempotency_key_make_one_agent() {
+    let h = Harness::new("agents-concurrent-key");
+    let workspace = h.app_data().join("once-ws");
+    std::fs::create_dir_all(&workspace).expect("workspace");
+    let body = agent_body("once", &workspace);
+    let port = h.port;
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
+    let mut handles = Vec::new();
+    for _ in 0..8 {
+        let barrier = std::sync::Arc::clone(&barrier);
+        let body = body.clone();
+        handles.push(std::thread::spawn(move || {
+            barrier.wait();
+            agents_routes_support::raw_call(
+                port,
+                "POST",
+                "/v1/agents",
+                Some(agents_routes_support::TOKEN),
+                "Idempotency-Key: concurrent-agent-0001\r\n",
+                &body,
+            )
+        }));
+    }
+    let mut ids = Vec::new();
+    for handle in handles {
+        let (status, _head, text_body) = handle.join().expect("thread");
+        assert!(status == 200 || status == 201, "{status} {text_body}");
+        let value = json::parse(&text_body).expect("json");
+        ids.push(
+            value
+                .get("id")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
+        );
+    }
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids, vec!["once".to_string()]);
+    let (_, _, list) = h.call("GET", "/v1/agents", None, "");
+    let once = list
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter(|item| item.get("id").and_then(Json::as_str) == Some("once"))
+                .count()
+        })
+        .unwrap_or(0);
+    assert_eq!(once, 1, "{list}");
+}

@@ -79,13 +79,19 @@ fn fresh(
     };
     let now = crate::time::now_rfc3339();
     let manifest = &package.manifest;
+    let ids: Vec<String> = package
+        .templates
+        .iter()
+        .map(|template| agent_id(&manifest.id, &template.template_id))
+        .collect();
+    let restored: Vec<String> = made.restored.iter().map(|(_, id)| id.clone()).collect();
     let installed = Installed {
         package_id: manifest.id.clone(),
         name: manifest.name.clone(),
         version: manifest.version.clone(),
         publisher_key: manifest.publisher_key.clone(),
         digest: digest.to_string(),
-        agent_ids: made.agents.clone(),
+        agent_ids: ids,
         conversation_id: Some(conversation_id.clone()),
         installed_at: now.clone(),
         updated_at: now.clone(),
@@ -95,6 +101,12 @@ fn fresh(
         conversations.store(),
         &made.agents,
         EventType::AgentCreated,
+        &now,
+    )?;
+    record_agents(
+        conversations.store(),
+        &restored,
+        EventType::AgentUpdated,
         &now,
     )?;
     record(
@@ -134,7 +146,15 @@ fn make_all(
             mention_rule: Some(entry.mention_rule.clone()),
         })
         .map_err(conversation_error)?;
-    if let Some(text) = &entry.opening_message {
+    super::update::update_entry(conversations, Some(&meta.id), package)?;
+    if meta.archived {
+        conversations
+            .set_archived(&meta.id, false)
+            .map_err(conversation_error)?;
+    }
+    if let Some(text) = &entry.opening_message
+        && meta.message_count == 0
+    {
         conversations
             .note(&meta.id, None, text)
             .map_err(conversation_error)?;
@@ -185,7 +205,7 @@ pub(super) fn require_skills(app_data: &Path, package: &Package) -> Result<(), P
     let missing: Vec<&str> = package
         .skills
         .iter()
-        .filter(|skill| !crate::skills::skill_dir(app_data, skill).is_dir())
+        .filter(|skill| !crate::skills::skill_exists(app_data, skill))
         .map(String::as_str)
         .collect();
     if missing.is_empty() {

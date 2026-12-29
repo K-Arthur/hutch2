@@ -308,7 +308,16 @@ impl PolicyGate {
                 resolve_workspace(&self.app_data, &bot.workspace),
                 Some(bot.tools),
             ),
-            None => (files.workspace.to_string_lossy().to_string(), None),
+            // The implicit main agent before setup has no config and keeps
+            // the workspace default. Any other missing config fails closed:
+            // a deleted or unknown agent must not inherit every tool.
+            None if bot_id == crate::bots::config::MAIN_BOT_ID => {
+                (files.workspace.to_string_lossy().to_string(), None)
+            }
+            None => (
+                files.workspace.to_string_lossy().to_string(),
+                Some(Vec::new()),
+            ),
         })
     }
 

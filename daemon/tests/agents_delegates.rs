@@ -104,3 +104,37 @@ fn the_engine_config_grants_delegation_only_to_listed_active_agents() {
         "an archived delegate is left out of the engine config"
     );
 }
+
+#[test]
+fn changing_delegates_reloads_the_engine_config_before_the_next_run() {
+    let h = Harness::new("agents-delegates-reload");
+    create(&h, "lead", r#""tools":["file_read","shell"]"#);
+    create(&h, "reader", r#""tools":["file_read"]"#);
+    let (status, first) = h.run("lead", "hello", "run-reload-1");
+    assert_eq!(status, 201, "{first}");
+    h.wait_run(
+        first.get("id").and_then(Json::as_str).expect("run id"),
+        "completed",
+    );
+    let config_path = h.app_data().join("zeroclaw/config.toml");
+    let before = std::fs::read_to_string(&config_path).expect("config");
+    assert!(!before.contains("agent = \"reader\""), "{before}");
+    let (status, _, patched) = h.call(
+        "PATCH",
+        "/v1/agents/lead",
+        Some("del-reload-01"),
+        r#"{"delegates":["reader"]}"#,
+    );
+    assert_eq!(status, 200, "{patched}");
+    let (status, second) = h.run("lead", "hello again", "run-reload-2");
+    assert_eq!(status, 201, "{second}");
+    h.wait_run(
+        second.get("id").and_then(Json::as_str).expect("run id"),
+        "completed",
+    );
+    let after = std::fs::read_to_string(&config_path).expect("config");
+    assert!(
+        after.contains(r#"delegates = [{ agent = "reader", mode = "bounded" }]"#),
+        "{after}"
+    );
+}
