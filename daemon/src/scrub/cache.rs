@@ -77,7 +77,8 @@ fn files_stamp(app_data: &Path) -> String {
     let channels = file_stamp(&crate::channels::config::config_path(app_data));
     let subscriptions = dir_stamp(&app_data.join("subscriptions"));
     let devices = file_stamp(&app_data.join("push").join("devices.json"));
-    format!("{providers}|{channels}|{subscriptions}|{devices}")
+    let mail = file_stamp(&app_data.join("mail").join("accounts.json"));
+    format!("{providers}|{channels}|{subscriptions}|{devices}|{mail}")
 }
 
 fn dir_stamp(directory: &Path) -> String {

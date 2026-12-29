@@ -220,10 +220,11 @@ dependency (`getrandom` 0.3 is reused). Run
 webview proof; evidence lands in `design/evidence/html-preview.json`. TUI Files
 shows HTML source with the Desktop-only preview note and never executes HTML.
 
-Settings has twelve routed tabs, each with its own heading: General, Appearance
+Settings has routed tabs, each with its own heading: General, Appearance
 (theme, contrast, text size, density, motion and Screen reader applied live),
-Rules (real standing rules with edit and revoke), Connections (provider keys), Channels (the daemon's
-`channels/config.json` schema with secrets in the keychain), Models, Voice,
+Rules (real standing rules with edit and revoke), Connections (provider keys
+and the Email accounts link), Channels (the daemon's `channels/config.json`
+schema with secrets in the keychain), Email accounts, Models, Voice,
 Creator & Social, Phone, Brief and updates, Data and privacy, and Relay and
 sharing. Relay and sharing renders the S4.2 Desktop 19 state (plan, household
 devices, what goes through the relay) from the daemon's account entitlement, and
@@ -605,6 +606,36 @@ The shell adds `tauri`, `tauri-build`, `serde` and `serde_json`, named in
 `docs/dependencies.md` with what they replace. There is no npm project. Fonts
 are assets under the SIL OFL; the reusable components are native custom
 elements; the gallery is plain ES modules and CSS.
+
+## Email accounts and Mail in chat
+
+**Settings > Email accounts** (also linked from **Settings > Connections**)
+implements the approved AP Figma section: provider chooser (Gmail, Microsoft
+365/Outlook, custom IMAP/SMTP), pre-browser OAuth review with server, loopback
+callback, least-privilege scopes, optional mailbox-action permission and
+keychain storage note, waiting state with 10-minute countdown, cancel and
+reopen link, IMAP/SMTP manual form with a real Test connection action before
+saving (TLS required unless the explicit local plaintext opt-in is used),
+account facts/capabilities/error states, reconnect, default sender choice,
+disconnect confirmation (what stops, what stays, how to undo) and an honest
+empty state. OAuth client credentials are bring-your-own and stored only in
+the OS keychain (`PUT /v1/mail/providers/{provider}/app`) or supplied with
+`HUTCH_MAIL_GOOGLE_CLIENT_ID`/`_SECRET` and
+`HUTCH_MAIL_MICROSOFT_CLIENT_ID`/`_SECRET`. Optional `gmail.modify` /
+`Mail.ReadWrite` is requested only when the review checkbox is ticked; leave it
+off for least privilege and reconnect later to enable archive/labels/mark read.
+
+Chat renders Mail cards for assistant runs that used mail tools: search result
+rows with Read / Draft reply / Archive (with Undo), thread messages with sender,
+recipient, attachment metadata and reply headers, and draft cards with Edit
+draft / Review & send (account picker included; expired/disabled accounts are
+marked). Review & send parks the existing approval dock with the exact From
+account, To/Cc/Bcc, subject, body preview/digest and attachment list; only
+exactly one Approve once executes it. Compose supports new, reply and existing
+drafts with the same approval/receipt rules. All calls use the loopback daemon
+`/v1/mail/*` routes through Tauri commands; the shell never contacts a mail
+provider and never reads a secret value. See
+[../../docs/email-accounts.md](../../docs/email-accounts.md).
 
 ## Coding workspace
 

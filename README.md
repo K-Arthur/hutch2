@@ -351,6 +351,33 @@ Routes live under bearer-gated `/v1/studio/*`: `status`, `overview`,
 and protocol notes, and [daemon/THIRD_PARTY_NOTICES.md](daemon/THIRD_PARTY_NOTICES.md)
 for upstream protocol attributions.
 
+## Email accounts and assistant
+
+Connect Gmail, Microsoft 365/Outlook and custom IMAP/SMTP mailboxes in Desktop
+**Settings > Email accounts** (also linked from **Settings > Connections**).
+Every credential stays in the OS keychain through the daemon's allowlisted
+`mail_credential.*` operations; the UI and assistant never contact mail
+providers directly and never see secret values. OAuth sign-in uses a loopback
+callback with PKCE S256, a 10-minute limit, cancel and single-flight token
+refresh; custom IMAP/SMTP runs a real IMAP + SMTP test before saving and
+requires TLS unless an explicit local/plaintext opt-in is chosen. Gmail and
+Microsoft OAuth apps are bring-your-own: save client credentials in Settings or
+set `HUTCH_MAIL_GOOGLE_CLIENT_ID`/`_SECRET` and
+`HUTCH_MAIL_MICROSOFT_CLIENT_ID`/`_SECRET`.
+
+Mail reading/search, thread retrieval, local drafts with copied/hashed
+attachments, reversible archive/mark read/unread/label/move actions with Undo,
+and live state events run through `/v1/mail/*`. Sending always parks for an
+exact approval with the From account, recipients, subject, content digest and
+attachment list; deny leaves the draft untouched, and an unknown network
+outcome is recorded so retries cannot duplicate a send. Mail tools
+(`mail_accounts`, `mail_search`, `mail_read`, `mail_draft_create`,
+`mail_draft_update`, `mail_send`, `mail_action`) are offered through the
+existing agent bridge when granted on the assistant; email bodies are treated
+as untrusted input. Desktop chat renders Mail result/draft cards and review &
+send; existing TUI approval/job-chat surfaces show the same approvals and
+receipts. See [docs/email-accounts.md](docs/email-accounts.md).
+
 ## Voice Mode
 
 Hutch Voice runs locally on the daemon host via the lazy `hutch-voice` binary

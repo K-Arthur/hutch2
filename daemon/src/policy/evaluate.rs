@@ -8,7 +8,7 @@ use hutch_policy::{
 
 use crate::json::Json;
 
-use super::{ActionProposal, GateOutcome, PolicyGate, bridge, config::PolicyFiles, intent, spend};
+use super::{GateOutcome, PolicyGate, bridge, config::PolicyFiles, intent, spend};
 
 pub(super) struct RunContext {
     pub(super) session_id: Option<String>,
@@ -116,6 +116,16 @@ impl PolicyGate {
             channel,
             files,
         })
+    }
+
+    /// A group turn's prompt holds other agents' words; its intent is the
+    /// person's message that started the turn, and nothing an agent wrote.
+    fn run_intent(&self, bot_id: &str, prompt: &str, origin_ref: Option<&str>) -> String {
+        match origin_ref.and_then(|origin| crate::conversations::stated_intent(&self.store, origin))
+        {
+            Some(intent) => intent,
+            None => intent::stated_intent(&self.app_data, bot_id, prompt, origin_ref),
+        }
     }
 
     pub(super) fn evaluate_action_with<F>(
@@ -370,18 +380,6 @@ pub(super) fn command_for(
         hutch_policy::TargetKind::Command | hutch_policy::TargetKind::Url
     )
     .then(|| request.action.target.value.clone())
-}
-
-pub(super) fn proposal_meta(proposal: &ActionProposal) -> ProposalMeta {
-    ProposalMeta {
-        summary: proposal.summary.clone(),
-        summary_truncated: proposal.summary_truncated,
-        source_approval_id: proposal.source_approval_id.clone(),
-        correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
-        command: None,
-        kind: None,
-        computer: None,
-    }
 }
 
 fn resolve_workspace(app_data: &Path, workspace: &str) -> String {

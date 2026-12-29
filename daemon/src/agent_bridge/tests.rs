@@ -152,6 +152,7 @@ fn the_real_catalog_offers_the_creator_tools_and_none_of_the_decisions() {
                 tool.class,
                 ActionClass::Read | ActionClass::Network | ActionClass::Send | ActionClass::Write
             ),
+            Origin::Mail if tool.name == "mail_send" => tool.class == ActionClass::Send,
             _ => matches!(tool.class, ActionClass::Read | ActionClass::Write),
         };
         assert!(allowed, "{} has class {}", tool.name, tool.class);

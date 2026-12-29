@@ -3,8 +3,20 @@
 
 use crate::json::Json;
 
-use super::evaluate::{ProposalMeta, proposal_meta};
-use super::{ActionProposal, GateOutcome, PolicyGate, intent};
+use super::evaluate::ProposalMeta;
+use super::{ActionProposal, GateOutcome, PolicyGate};
+
+pub(super) fn proposal_meta(proposal: &ActionProposal) -> ProposalMeta {
+    ProposalMeta {
+        summary: proposal.summary.clone(),
+        summary_truncated: proposal.summary_truncated,
+        source_approval_id: proposal.source_approval_id.clone(),
+        correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
+        command: None,
+        kind: None,
+        computer: None,
+    }
+}
 
 impl PolicyGate {
     /// Evaluates a coding engine action in an explicit workspace.
@@ -70,20 +82,5 @@ impl PolicyGate {
             computer: None,
         };
         self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now, prepare)
-    }
-
-    /// A group turn's prompt holds other agents' words; its intent is the
-    /// person's message that started the turn, and nothing an agent wrote.
-    pub(super) fn run_intent(
-        &self,
-        bot_id: &str,
-        prompt: &str,
-        origin_ref: Option<&str>,
-    ) -> String {
-        match origin_ref.and_then(|origin| crate::conversations::stated_intent(&self.store, origin))
-        {
-            Some(intent) => intent,
-            None => intent::stated_intent(&self.app_data, bot_id, prompt, origin_ref),
-        }
     }
 }

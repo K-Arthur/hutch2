@@ -12,6 +12,7 @@ mod commands_connect;
 mod commands_creator_plan;
 mod commands_export;
 mod commands_export_files;
+mod commands_mail;
 mod commands_media;
 mod commands_media_stream;
 mod commands_pairing;

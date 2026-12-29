@@ -155,6 +155,45 @@ mod tests {
     }
 
     #[test]
+    fn mail_credentials_are_scrubbed_from_tool_output() {
+        use crate::provider::CredentialStore;
+        const TEST_VAULT_KEY: &str =
+            "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+        let root = std::env::temp_dir().join(format!(
+            "hutch-mail-scrub-{}-{}",
+            std::process::id(),
+            crate::time::unix_millis()
+        ));
+        std::fs::create_dir_all(root.join("mail")).expect("mkdir");
+        let credentials =
+            crate::provider::SystemCredentials::file_store_with_master(&root, TEST_VAULT_KEY)
+                .expect("vault");
+        credentials
+            .mail_credential_store(
+                "keychain:hutch/mail/acct-1/oauth",
+                r#"{"access_token":"mail-access-secret","refresh_token":"mail-refresh-secret"}"#,
+            )
+            .expect("store");
+        let accounts = Json::object(vec![
+            ("version", Json::from(1)),
+            (
+                "accounts",
+                Json::Array(vec![Json::object(vec![(
+                    "credential_ref",
+                    Json::string("keychain:hutch/mail/acct-1/oauth"),
+                )])]),
+            ),
+        ]);
+        std::fs::write(root.join("mail/accounts.json"), accounts.to_string()).expect("write");
+        let scrubber = SecretScrubber::new(root.clone(), std::sync::Arc::new(credentials));
+        let scrubbed = scrubber.scrub_text("access mail-access-secret refresh mail-refresh-secret");
+        assert!(!scrubbed.contains("mail-access-secret"), "{scrubbed}");
+        assert!(!scrubbed.contains("mail-refresh-secret"), "{scrubbed}");
+        assert!(scrubbed.contains(REDACTED));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn withheld_json_keeps_routing_fields_and_replaces_content() {
         let value = crate::json::parse(
             r#"{"method":"session/update","params":{"update":{"sessionUpdate":"tool_call_update","rawOutput":"saved-secret"}}}"#,

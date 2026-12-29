@@ -5,6 +5,7 @@ import { openPrivateChat } from "./new-chat-action.js";
 import { setupAttachments } from "./attachment-view.js";
 import { bindComposerInteractions } from "./chat-composer-bind.js";
 import { createCardHook } from "./chat-card-hook.js";
+import { createMailCardHook } from "./mail-card-hook.js";
 
 const ENGINE_DOWN = new Set([
   "connecting",
@@ -78,6 +79,7 @@ export function bindChat(main, ctx) {
   };
 
   const cards = createCardHook(main, ctx, { chat, runView });
+  const mailCards = createMailCardHook(main, ctx, { chat, runView });
   runView.bind({
     api: ctx.api,
     chat,
@@ -110,6 +112,7 @@ export function bindChat(main, ctx) {
       }
       if (active) sawActive = true;
       cards.notify();
+      mailCards.notify();
       if (!active && composerCtl?.getQueued()) {
         const next = composerCtl.getQueued();
         composerCtl.clearQueued();

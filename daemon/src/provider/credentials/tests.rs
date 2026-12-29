@@ -35,6 +35,10 @@ fn allowlist_is_the_named_inventory_only() {
             "publisher_key.resolve",
             "publisher_key.store",
             "publisher_key.present",
+            "mail_credential.resolve",
+            "mail_credential.store",
+            "mail_credential.remove",
+            "mail_credential.present",
         ]
     );
 }

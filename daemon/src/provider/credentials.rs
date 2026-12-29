@@ -235,6 +235,38 @@ pub trait CredentialStore: Send + Sync {
         )
     }
 
+    /// Read one mail account credential or OAuth token bundle by reference.
+    fn mail_credential_resolve(&self, reference: &str) -> Result<String, String> {
+        resolve_reply(
+            self.invoke("mail_credential.resolve", reference, None)?,
+            "mail_credential.resolve",
+        )
+    }
+
+    /// Store one mail account credential; the value never enters config or logs.
+    fn mail_credential_store(&self, reference: &str, secret: &str) -> Result<(), String> {
+        store_reply(
+            self.invoke("mail_credential.store", reference, Some(secret))?,
+            "mail_credential.store",
+        )
+    }
+
+    /// Remove one mail account credential slot.
+    fn mail_credential_remove(&self, reference: &str) -> Result<bool, String> {
+        remove_reply(
+            self.invoke("mail_credential.remove", reference, None)?,
+            "mail_credential.remove",
+        )
+    }
+
+    /// Report whether a mail credential slot exists without reading it.
+    fn mail_credential_present(&self, reference: &str) -> Result<bool, String> {
+        present_reply(
+            self.invoke("mail_credential.present", reference, None)?,
+            "mail_credential.present",
+        )
+    }
+
     /// Read the Ed25519 key that signs this user's bot packages.
     fn publisher_key_resolve(&self, reference: &str) -> Result<String, String> {
         resolve_reply(

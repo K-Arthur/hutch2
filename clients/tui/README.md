@@ -413,3 +413,14 @@ with `HUTCH_ZEROCLAW_BIN` and `HUTCH_E2E_HOST_FILE` set, then run
 ./scripts/check.sh
 python3 clients/tui/tools/t2_live_proof.py --evidence clients/tui/evidence/t2
 ```
+
+## Email approvals and mail tools
+
+Email account management lives in Desktop Settings > Email accounts, matching
+the approved design (no TUI screen added). Mail send approvals appear in the
+existing TUI approval queue and job-chat review surfaces with the same review
+text (From account, recipients, subject, body digest/preview, attachments and
+payload hash), exact Approve once / Deny choices and receipts from the
+transcript store; the TUI never approves or sends through a channel reply.
+Assistants offered the `hutch.mail_*` tools use them through the existing
+agent bridge and policy gate, with email content treated as untrusted input.

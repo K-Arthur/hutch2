@@ -8,6 +8,7 @@ pub mod config;
 mod decide;
 mod decide_grants;
 mod delegation_guard;
+pub mod direct;
 pub use delegation_guard::{AgentRuns, MAX_FAN_OUT, delegate_targets};
 mod evaluate;
 mod evaluate_preview;

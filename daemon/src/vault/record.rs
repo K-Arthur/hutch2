@@ -25,6 +25,7 @@ pub enum SecretKind {
     VideoGenKey,
     McpCredential,
     PublisherKey,
+    MailCredential,
     ApiKey,
     OAuthClient,
     OAuthTokens,
@@ -36,7 +37,7 @@ pub enum SecretKind {
     Generic,
 }
 
-pub const ALL_KINDS: [SecretKind; 18] = [
+pub const ALL_KINDS: [SecretKind; 19] = [
     SecretKind::ProviderKey,
     SecretKind::PlanKey,
     SecretKind::ChatGptTokens,
@@ -46,6 +47,7 @@ pub const ALL_KINDS: [SecretKind; 18] = [
     SecretKind::VideoGenKey,
     SecretKind::McpCredential,
     SecretKind::PublisherKey,
+    SecretKind::MailCredential,
     SecretKind::ApiKey,
     SecretKind::OAuthClient,
     SecretKind::OAuthTokens,
@@ -69,6 +71,7 @@ impl SecretKind {
             Self::VideoGenKey => "videogen_key",
             Self::McpCredential => "mcp_credential",
             Self::PublisherKey => "publisher_key",
+            Self::MailCredential => "mail_credential",
             Self::ApiKey => "api_key",
             Self::OAuthClient => "oauth_client",
             Self::OAuthTokens => "oauth_tokens",
@@ -103,6 +106,7 @@ impl SecretKind {
             Self::VideoGenKey => Some("videogen"),
             Self::McpCredential => Some("mcp"),
             Self::PublisherKey => Some("publisher"),
+            Self::MailCredential => Some("mail"),
             _ => None,
         }
     }
@@ -118,6 +122,7 @@ impl SecretKind {
             "videogen_key" => Some(Self::VideoGenKey),
             "mcp_credential" => Some(Self::McpCredential),
             "publisher_key" => Some(Self::PublisherKey),
+            "mail_credential" => Some(Self::MailCredential),
             _ => None,
         }
     }

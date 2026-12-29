@@ -18,6 +18,7 @@ import { renderRelayTab } from "./settings-relay.js";
 import { renderVoiceTab } from "./settings-voice.js";
 import { renderVaultTab } from "./settings-vault.js";
 import { renderCreatorTab } from "./settings-creator.js";
+import { renderEmailAccountsTab } from "./settings-email.js";
 import { renderVideoEditorTab } from "./settings-video-editor.js";
 import { renderComputerSettings } from "./computer.js";
 
@@ -28,6 +29,7 @@ const SETTINGS_TABS = [
   { id: "computer", label: "Computer use", title: "Computer use", subtitle: "What this computer lets agents do in a browser. Hutch never goes around what your system asks you." },
   { id: "connections", label: "Connections", title: "Connections", subtitle: "What your assistants can reach. Each assistant only uses the ones you give it on its page." },
   { id: "channels", label: "Telegram and email", title: "Telegram and email", subtitle: "Start work from Telegram or email while you're away. A channel can ask for things. It can never approve one." },
+  { id: "email", label: "Email accounts", title: "Email accounts", subtitle: "Connect mailboxes and choose your default sender. Secrets stay in the OS keychain; sending always asks first." },
   { id: "models", label: "AI service", title: "AI service", subtitle: "The AI Hutch thinks with: where assistants may run, and which model new chats start with." },
   { id: "voice", label: "Voice", title: "Voice", subtitle: "How Hutch listens and speaks on this computer. Voice never approves an action." },
   { id: "vault", label: "Vault", title: "Vault", subtitle: "Secrets encrypted at rest with a master key outside the store. Values are write-only here." },
@@ -114,6 +116,11 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
 
   const connectionsBody = `${renderProviders(settings, ui, extras.modelsCatalog)}
     <hutch-panel>
+      <span slot="header" class="panel-title">Mail · Email accounts</span>
+      <p class="settings-hint">Gmail, Microsoft 365/Outlook and custom IMAP/SMTP. Connect, test, reconnect and choose the default sender. The paired inbound Email channel stays under Telegram and email.</p>
+      <a class="row-action" href="#/settings/email" data-connections-mail>Manage email accounts</a>
+    </hutch-panel>
+    <hutch-panel>
       <span slot="header" class="panel-title">Tools, skills & specialist servers</span>
       <div class="setting-row">
         <div class="setting-copy"><span class="setting-name">Installed skills & MCP servers</span><span class="setting-note">Review SKILL.md files and specialist tools available to your assistants.</span></div>
@@ -142,6 +149,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
           ${wrap("computer", activeTab === "computer" ? `<div data-computer-settings>${renderComputerSettings({ ...(extras.computer || {}), assistants: extras.assistants || [] })}</div>` : "")}
           ${wrap("connections", connectionsBody)}
           ${wrap("channels", renderChannelsTab(extras.channels))}
+          ${wrap("email", renderEmailAccountsTab(extras, ui))}
           ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog, daemon))}
           ${wrap("voice", renderVoiceTab(extras, prefs, ui))}
           ${wrap("vault", activeTab === "vault" ? renderVaultTab(extras.vault, extras.vaultError || "", ui.vaultUi || {}, !extras.vault && !extras.vaultError) : "")}
