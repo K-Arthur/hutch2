@@ -34,8 +34,9 @@ payments can run through a capped, single-purpose credential enforced
 outside the model; the caps in `src/caps.rs` still govern the cost-bearing
 classes that do run. `delete` is not barred at the gate: it parks for
 approval, is never covered by a standing rule, and the daemon's execution
-carve-out refuses permanent deletes on tool paths while recoverable
-deletion is built as its own slice (Dec 28, 2026 decision).
+carve-out refuses deletes on tool paths today; the recoverable half of
+the split (trash-first, executable after approval, permanent deletes
+still refused) is built as its own slice (Dec 28, 2026 decision).
 - `src/matching.rs` holds the typed matchers: workspace-confined paths, URL
   parsing, private-host detection, domain allowlists and conservative shell
   command confinement.
