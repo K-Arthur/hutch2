@@ -11,3 +11,6 @@ __pycache__/
 # Native push bridge Gradle output (generated inside the plugin module)
 clients/mobile/src-tauri/plugins/hutch-push/android/build/
 clients/mobile/src-tauri/plugins/hutch-push/android/.gradle/
+
+# Installer helpers staged by scripts/release/stage_sidecars.py
+clients/desktop/src-tauri/binaries/

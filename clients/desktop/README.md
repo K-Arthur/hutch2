@@ -500,10 +500,11 @@ rm -rf "$work"
 python3 ../tools/check_icons.py
 ```
 
-`cargo tauri build --bundles deb` (Linux, with the Tauri CLI) makes a package and
-`cargo tauri build --debug --bundles deb` a debug one. **The bundle does not
-include `hutch-daemon`**: the installed app finds it beside its own executable,
-through `HUTCH_DAEMON_BIN` or on `PATH`, so install the daemon next to it.
+`cargo tauri build --bundles deb` (Linux, with the Tauri CLI) makes a package of
+the app alone; the app then finds `hutch-daemon` beside its own executable,
+through `HUTCH_DAEMON_BIN` or on `PATH`. For the full installer, with the
+daemon, the terminal app, the practice engine and the pinned ZeroClaw archive
+inside, see [docs/release.md](../../docs/release.md).
 
 ## Checks
 

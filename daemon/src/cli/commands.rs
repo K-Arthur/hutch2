@@ -19,9 +19,15 @@ pub fn install(args: &[String]) -> Result<(), String> {
         .ok_or("--source or --release is required for install")?;
     let pin = options.pin()?;
     let app_data = options.app_data()?;
-    let record =
-        install_binary(&app_data, Path::new(source), &pin).map_err(|error| error.to_string())?;
-    print_value(options.flag("json"), &record_json(&record));
+    let (binary, unpacked) = hutch_daemon::supervisor::release::binary_from_source(
+        Path::new(source),
+        &app_data.join("bin"),
+    )?;
+    let record = install_binary(&app_data, &binary, &pin).map_err(|error| error.to_string());
+    if let Some(dir) = unpacked {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    print_value(options.flag("json"), &record_json(&record?));
     Ok(())
 }
 

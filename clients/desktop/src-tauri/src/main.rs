@@ -1,6 +1,7 @@
 mod approvals;
 mod attachments;
 mod brief;
+mod bundled_engine;
 mod channel;
 mod channel_jobs;
 mod commands;
