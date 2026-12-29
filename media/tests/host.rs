@@ -353,7 +353,7 @@ fn host_rejects_malformed_requests_and_missing_sources() {
 }
 
 #[test]
-fn host_rejects_unpinned_binary_and_checks_system_pin() {
+fn host_rejects_an_unpinned_binary() {
     let dir = TempDir::new("host-unpinned");
     let fx = fixtures(&dir.path);
     let fake = support::write_script(
@@ -375,6 +375,14 @@ fn host_rejects_unpinned_binary_and_checks_system_pin() {
         "{response}"
     );
     assert!(host.wait().success());
+}
+
+#[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
+fn host_system_ffmpeg_matches_the_committed_pin() {
     let cap = capabilities(false);
     assert!(cap.pin.pinned, "system ffmpeg must match the committed pin");
     assert!(cap.encoders.iter().any(|name| name == "aac"));

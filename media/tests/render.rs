@@ -60,6 +60,10 @@ fn splice_project(
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn stream_copy_trim_plan_and_render() {
     let dir = TempDir::new("copy");
     let fx = fixtures(&dir.path);
@@ -106,6 +110,10 @@ fn stream_copy_trim_plan_and_render() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn mid_gop_trim_transcodes_and_verifies_duration() {
     let dir = TempDir::new("mid");
     let fx = fixtures(&dir.path);
@@ -124,6 +132,10 @@ fn mid_gop_trim_transcodes_and_verifies_duration() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn stream_copy_always_falls_back_after_verification() {
     let dir = TempDir::new("always");
     let fx = fixtures(&dir.path);
@@ -147,6 +159,10 @@ fn stream_copy_always_falls_back_after_verification() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn multi_clip_splice_renders_output_and_sidecars() {
     let dir = TempDir::new("splice");
     let fx = fixtures(&dir.path);
@@ -215,6 +231,10 @@ fn frame_bytes(source: &std::path::Path, png: &std::path::Path) -> Vec<u8> {
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn caption_burn_changes_frame_bytes() {
     let dir = TempDir::new("caption-frame");
     let fx = fixtures(&dir.path);
@@ -283,6 +303,10 @@ fn overlay_project(
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn overlay_ducking_and_loudness_render_verified() {
     let dir = TempDir::new("polish");
     let fx = fixtures(&dir.path);
@@ -310,6 +334,10 @@ fn overlay_ducking_and_loudness_render_verified() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn overlay_changes_frame_at_overlay_time() {
     let dir = TempDir::new("overlay-frame");
     let fx = fixtures(&dir.path);
