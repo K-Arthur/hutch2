@@ -145,30 +145,7 @@ fn bot_routine_rows(bot: &Value, rows: &mut Vec<Value>) {
             "toggle_scope": "assistant",
         }));
     }
-    for (idx, trigger) in bot
-        .get("triggers")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .enumerate()
-    {
-        let kind = trigger
-            .get("kind")
-            .and_then(Value::as_str)
-            .unwrap_or("event");
-        rows.push(json!({
-            "id": format!("bot-trigger-{id}-{idx}"),
-            "source": "trigger",
-            "name": format!("{name} ({kind} trigger)"),
-            "assistant_id": id,
-            "assistant_name": name,
-            "resident": resident,
-            "schedule": format!("When {kind} fires"),
-            "status": status,
-            "enabled": enabled,
-            "toggle_scope": "assistant",
-        }));
-    }
+    crate::real_hooks::trigger_rows(bot, id, name, resident, (status, enabled), rows);
 }
 
 fn now_secs() -> u64 {

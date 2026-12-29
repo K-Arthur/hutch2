@@ -254,6 +254,35 @@ pub fn routine_preview(form: Value, state: State<'_, AppState>) -> Result<Value,
 }
 
 #[tauri::command(async)]
+pub fn hook_view(
+    bot_id: String,
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    crate::real_hooks::hook_view(&routine_client(&state)?, &bot_id, &path)
+}
+
+/// The answer carries the new token once; nothing on this side keeps it.
+#[tauri::command(async)]
+pub fn hook_issue(
+    bot_id: String,
+    path: String,
+    key: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    crate::real_hooks::issue_token(&routine_client(&state)?, &bot_id, &path, &key)
+}
+
+#[tauri::command(async)]
+pub fn hook_revoke(
+    bot_id: String,
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    crate::real_hooks::revoke_token(&routine_client(&state)?, &bot_id, &path)
+}
+
+#[tauri::command(async)]
 pub fn routine_history(routine_id: String, state: State<'_, AppState>) -> Result<Value, String> {
     crate::real_routine_history::history(&routine_client(&state)?, &routine_id)
 }
