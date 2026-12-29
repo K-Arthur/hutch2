@@ -107,7 +107,8 @@ pub fn render_with(
             delegates: delegates_of(app_data, agent_id, &ids)?,
         });
     }
-    Ok(Some(rendered(&entries, proxy_base, bridge)))
+    let keys = crate::plugins::trust::public_keys(app_data);
+    Ok(Some(rendered(&entries, proxy_base, bridge, &keys)))
 }
 
 /// The config the engine starts with: the provider-backed render, or, before
@@ -130,7 +131,8 @@ pub fn render_for_engine(
             delegates: delegates_of(app_data, id, &ids)?,
         });
     }
-    Ok(rendered(&entries, proxy_base, bridge))
+    let keys = crate::plugins::trust::public_keys(app_data);
+    Ok(rendered(&entries, proxy_base, bridge, &keys))
 }
 
 pub fn render_seed(proxy_base: &str) -> RenderedConfig {
@@ -144,7 +146,7 @@ pub fn render_seed_with(proxy_base: &str, bridge: Option<&Path>) -> RenderedConf
         context_window: None,
         delegates: Vec::new(),
     }];
-    rendered(&entries, proxy_base, bridge)
+    rendered(&entries, proxy_base, bridge, &[])
 }
 
 /// The main agent always, then every configured agent that is not archived.
@@ -179,9 +181,14 @@ fn delegates_of(
         .collect())
 }
 
-fn rendered(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) -> RenderedConfig {
+fn rendered(
+    entries: &[AgentEntry],
+    proxy_base: &str,
+    bridge: Option<&Path>,
+    trusted_keys: &[String],
+) -> RenderedConfig {
     RenderedConfig {
-        text: render_text(entries, proxy_base, bridge),
+        text: render_text(entries, proxy_base, bridge, trusted_keys),
         family: PROXY_FAMILY.to_string(),
         alias: PROXY_ALIAS.to_string(),
         credential_ref: None,
@@ -225,7 +232,12 @@ fn fallback_first(config: &LoadedConfig) -> Result<ModelMetadata, String> {
     Err("provider configuration has no models".to_string())
 }
 
-fn render_text(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) -> String {
+fn render_text(
+    entries: &[AgentEntry],
+    proxy_base: &str,
+    bridge: Option<&Path>,
+    trusted_keys: &[String],
+) -> String {
     let mut text = String::from("schema_version = 4\n\n[tools]\n");
     let delegation = entries.iter().any(|entry| !entry.delegates.is_empty());
     let offered: Vec<&str> = OFFERED_BUILTINS
@@ -240,7 +252,7 @@ fn render_text(entries: &[AgentEntry], proxy_base: &str, bridge: Option<&Path>) 
     text.push_str(&format!(
         "\n[runtime_profiles.default]\nmax_delegation_depth = {MAX_DELEGATION_DEPTH}\n"
     ));
-    text.push_str(crate::plugins::policy::ZEROCLAW_SECTION);
+    text.push_str(&crate::plugins::policy::zeroclaw_section(trusted_keys));
     if let Some(command) = bridge {
         text.push_str(&bridge_section(command));
     }

@@ -26,6 +26,7 @@ pub(super) struct WorkerState {
     pub(super) tracked_private: Option<String>,
     pub(super) voice: super::voice::VoiceWorkerState,
     pub(super) creator: super::creator::CreatorWorkerState,
+    pub(super) abc: crate::abc::worker::AbcWorker,
     detail_markers: BTreeMap<String, (u32, String, bool, Option<String>)>,
 }
 
@@ -44,6 +45,7 @@ impl WorkerState {
             tracked_private: None,
             voice: super::voice::VoiceWorkerState::default(),
             creator: super::creator::CreatorWorkerState::default(),
+            abc: crate::abc::worker::AbcWorker::default(),
             detail_markers: BTreeMap::new(),
         }
     }

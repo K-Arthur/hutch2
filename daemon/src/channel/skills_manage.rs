@@ -1,16 +1,17 @@
 //! `/v1/skills` routes for managed installs: browse a source, stage and
 //! review, commit or discard, check for an update, roll back, remove, list
-//! what Hutch installed, and recover an interrupted change. These match
-//! before the per-skill routes, so `install`, `managed`, `recovery` and
-//! `catalog` are never read as skill ids.
+//! what Hutch installed, recover an interrupted change, and keep the keys
+//! whose signed commits mark a source `signed`. These match
+//! before the per-skill routes, so `install`, `managed`, `recovery`,
+//! `trust` and `catalog` are never read as skill ids.
 
 use std::net::TcpStream;
 use std::sync::Arc;
 
 use crate::json::Json;
 use crate::skills::install::{self, Refused};
-use crate::skills::managed_ops;
 use crate::skills::source::Spec;
+use crate::skills::{managed_ops, signers};
 
 use super::http::Request;
 use super::problem::Problem;
@@ -49,6 +50,17 @@ pub(super) fn route(
         }),
         ("DELETE", ["install", stage]) => install::discard(app, stage).map(|v| (200, v)),
         ("GET", ["managed"]) => managed_ops::list(app).map(|v| (200, v)),
+        ("GET", ["trust"]) => Ok((200, signers::to_json(&signers::load(app)))),
+        ("POST", ["trust"]) => body(request).and_then(|b| {
+            let principal = text(&b, "principal").unwrap_or_default();
+            let key = text(&b, "public_key").unwrap_or_default();
+            signers::add(app, &principal, &key)
+                .map(|list| (200, signers::to_json(&list)))
+                .map_err(|e| Refused::new(400, "bad_request", e))
+        }),
+        ("DELETE", ["trust", principal]) => signers::remove(app, principal)
+            .map(|list| (200, signers::to_json(&list)))
+            .map_err(|e| Refused::new(500, "write_failed", e)),
         ("GET", ["recovery"]) => managed_ops::pending(app).map(|v| (200, v)),
         ("POST", ["recovery", op]) => body(request).and_then(|b| {
             let action = text(&b, "action").unwrap_or_default();

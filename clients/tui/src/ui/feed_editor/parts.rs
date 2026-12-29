@@ -79,7 +79,7 @@ pub(super) fn draw_narrow_body(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_content(
+pub(crate) fn draw_content(
     buffer: &mut CellBuffer,
     x: usize,
     y: usize,
