@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use hutch_daemon::json::Json;
 use hutch_daemon::sha256;
 use hutch_daemon::supervisor::{Pin, SupervisorConfig};
 
@@ -338,4 +339,31 @@ pub fn write_agent_with_tools(
     };
     save(app_data, &config).expect("save agent");
     workspace
+}
+
+/// Writes a valid agent config so policy scope tests exercise a known bot.
+pub fn write_bot_config(app_data: &Path, id: &str, workspace: &Path, tools: &[&str]) {
+    std::fs::create_dir_all(app_data.join("bots")).expect("bots dir");
+    let list = |items: &[&str]| Json::Array(items.iter().map(|item| Json::string(*item)).collect());
+    let bot = Json::object(vec![
+        ("schema_version", Json::string("1.0.0")),
+        ("id", Json::string(id)),
+        ("name", Json::string(format!("Bot {id}"))),
+        ("face", Json::string("robot")),
+        ("job_description", Json::string("test")),
+        ("persona", Json::string("test")),
+        ("tools", list(tools)),
+        ("workspace", Json::string(workspace.to_string_lossy())),
+        (
+            "schedule",
+            Json::object(vec![("kind", Json::string("manual"))]),
+        ),
+        ("triggers", Json::Array(Vec::new())),
+        (
+            "memory",
+            Json::object(vec![("shared_with", Json::Array(Vec::new()))]),
+        ),
+    ]);
+    let path = app_data.join("bots").join(format!("{id}.json"));
+    std::fs::write(path, bot.to_string()).expect("write bot");
 }
