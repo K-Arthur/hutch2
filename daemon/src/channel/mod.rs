@@ -11,6 +11,7 @@ mod caps;
 mod coding;
 mod coding_workspace;
 mod computer;
+mod computer_sites;
 mod conversation_body;
 mod conversation_events;
 mod conversation_groups;

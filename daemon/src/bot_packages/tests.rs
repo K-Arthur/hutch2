@@ -91,6 +91,7 @@ pub(super) fn agent(
             },
             origin: Origin::user(),
             delegates: delegates.iter().map(|id| id.to_string()).collect(),
+            allowed_domains: Vec::new(),
         },
     )
     .expect("save");

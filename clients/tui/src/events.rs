@@ -78,6 +78,12 @@ pub enum WorkerCommand {
         on: bool,
         key: String,
     },
+    AddComputerSite {
+        bot_id: String,
+        value: String,
+        include_subdomains: bool,
+        key: String,
+    },
     StopBrowser {
         bot_id: String,
     },

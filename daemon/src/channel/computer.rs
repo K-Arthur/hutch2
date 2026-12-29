@@ -12,10 +12,9 @@
 use std::net::TcpStream;
 use std::sync::Arc;
 
-use crate::bots::config::{load_optional, validate_bot_id};
+use crate::bots::config::{BotConfig, load_optional, validate_bot_id};
 use crate::computer::catalog;
 use crate::json::Json;
-use crate::policy::config::PolicyFiles;
 
 use super::ChannelState;
 use super::http::Request;
@@ -52,6 +51,18 @@ pub(super) fn route(
         ["v1", "agents", agent, "computer", "profile", "clear"] if method == "POST" => {
             Some(clear(state, request, agent, stream))
         }
+        ["v1", "agents", agent, "computer", "sites"] if method == "POST" => {
+            Some(super::computer_sites::add(state, request, agent, stream))
+        }
+        ["v1", "agents", agent, "computer", "sites", "remove"] if method == "POST" => {
+            Some(super::computer_sites::remove(state, request, agent, stream))
+        }
+        ["v1", "agents", _, "computer", ..] => Some(fail(
+            stream,
+            405,
+            "method_not_allowed",
+            "no such computer route or method",
+        )),
         ["v1", "runs", run, "screen"] if method == "GET" => Some(screen(state, run, stream)),
         ["v1", "computer", "grants"] if method == "GET" => Some(send(
             stream,
@@ -116,43 +127,18 @@ fn stop(state: &Arc<ChannelState>, agent: &str, stream: &mut TcpStream) -> Resul
     )
 }
 
-fn has_browser(tools: &[String]) -> bool {
+pub(super) fn has_browser(tools: &[String]) -> bool {
     tools.iter().any(|tool| {
         tool.strip_prefix("hutch.")
             .is_some_and(|name| catalog::NAMES.contains(&name))
     })
 }
 
-/// The sites the policy lets any assistant's browser open, and whether each
-/// runs without asking, or why the policy cannot be read (then the gate
-/// refuses every site). A site not on the list is refused.
-fn allowed_sites(state: &Arc<ChannelState>) -> (Json, Json) {
-    let files = PolicyFiles::load(&state.app_data);
-    let unavailable = Json::from(files.config.unavailable_reason.clone());
-    let sites = Json::Array(
-        files
-            .config
-            .allowlists
-            .domains
-            .iter()
-            .map(|entry| {
-                Json::object(vec![
-                    ("value", Json::string(&entry.value)),
-                    ("include_subdomains", Json::from(entry.include_subdomains)),
-                    ("auto_allow", Json::from(entry.auto_allow)),
-                    ("private", Json::from(entry.private)),
-                ])
-            })
-            .collect(),
-    );
-    (sites, unavailable)
-}
-
-fn view(state: &Arc<ChannelState>, agent: &str, tools: &[String]) -> Json {
-    let (sites, unavailable) = allowed_sites(state);
+fn view(state: &Arc<ChannelState>, agent: &str, bot: &BotConfig) -> Json {
+    let (sites, unavailable) = super::computer_sites::allowed_sites(state, bot);
     Json::object(vec![
         ("agent_id", Json::string(agent)),
-        ("browser", Json::from(has_browser(tools))),
+        ("browser", Json::from(has_browser(&bot.tools))),
         ("desktop", Json::from(false)),
         ("level", Json::from(0u64)),
         ("profile", state.computer.profile(agent)),
@@ -162,13 +148,13 @@ fn view(state: &Arc<ChannelState>, agent: &str, tools: &[String]) -> Json {
     ])
 }
 
-fn tools_of(state: &Arc<ChannelState>, agent: &str) -> Result<Option<Vec<String>>, String> {
-    Ok(load_optional(&state.app_data, agent)?.map(|bot| bot.tools))
+fn bot_of(state: &Arc<ChannelState>, agent: &str) -> Result<Option<BotConfig>, String> {
+    load_optional(&state.app_data, agent)
 }
 
 fn access(state: &Arc<ChannelState>, agent: &str, stream: &mut TcpStream) -> Result<(), String> {
-    match tools_of(state, agent) {
-        Ok(Some(tools)) => send(stream, 200, &view(state, agent, &tools)),
+    match bot_of(state, agent) {
+        Ok(Some(bot)) => send(stream, 200, &view(state, agent, &bot)),
         Ok(None) => fail(
             stream,
             404,
@@ -245,8 +231,8 @@ fn grant(
     stream: &mut TcpStream,
 ) -> Result<(), String> {
     let _guard = state.scheduler_guard();
-    let tools = match tools_of(state, agent) {
-        Ok(Some(tools)) => tools,
+    let bot = match bot_of(state, agent) {
+        Ok(Some(bot)) => bot,
         Ok(None) => {
             return fail(
                 stream,
@@ -263,9 +249,10 @@ fn grant(
         .lock()
         .is_ok_and(|keys| keys.contains_key(&replay));
     if seen {
-        return send(stream, 200, &view(state, agent, &tools));
+        return send(stream, 200, &view(state, agent, &bot));
     }
-    let mut next: Vec<String> = tools
+    let mut next: Vec<String> = bot
+        .tools
         .iter()
         .filter(|tool| !has_browser(std::slice::from_ref(tool)))
         .cloned()
@@ -283,7 +270,15 @@ fn grant(
     if let Ok(mut keys) = state.bot_keys.lock() {
         keys.insert(replay, agent.to_string());
     }
-    send(stream, 200, &view(state, agent, &next))
+    let Ok(Some(updated)) = bot_of(state, agent) else {
+        return fail(
+            stream,
+            502,
+            "bot_config_unavailable",
+            "the assistant config could not be read back",
+        );
+    };
+    send(stream, 200, &view(state, agent, &updated))
 }
 
 fn clear(

@@ -32,6 +32,28 @@ impl DomainEntry {
     }
 }
 
+/// One site in an assistant's capability grant. When supplied to `check`, a
+/// browser action may only reach a host that matches both a grant here and a
+/// domain entry in the global policy config; the grant narrows the policy
+/// and can never widen it. An empty slice refuses every site.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DomainGrant {
+    pub value: String,
+    pub include_subdomains: bool,
+}
+
+impl DomainGrant {
+    pub fn covers(&self, host: &str) -> bool {
+        let host = host.trim_matches(['[', ']']).to_ascii_lowercase();
+        let value = self.value.to_ascii_lowercase();
+        if self.include_subdomains {
+            host == value || host.ends_with(&format!(".{value}"))
+        } else {
+            host == value
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Allowlists {
     pub apps: Vec<AllowEntry>,

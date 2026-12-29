@@ -5,6 +5,7 @@ use crate::events::{InputEvent, WorkerCommand};
 
 mod bot_settings;
 mod chat;
+mod computer_site;
 mod creator;
 mod creator_plan;
 mod editing;
@@ -45,6 +46,7 @@ impl App {
                 if !self.abc_paste(&text)
                     && !self.paste_feed_editor(&text)
                     && !self.paste_provider_key(&text)
+                    && !self.paste_computer_site(&text)
                 {
                     self.insert_paste(&text);
                 }

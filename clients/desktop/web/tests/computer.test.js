@@ -24,7 +24,10 @@ test("settings list what browser use needs and the browsers open now (Figma AG03
 const access = {
   agent_id: "research", browser: true, desktop: false, level: 0,
   profile: { exists: true, bytes: 48234496, open: false },
-  allowed_sites: [{ value: "shop.example.com", include_subdomains: true, auto_allow: true }, { value: "docs.python.org", include_subdomains: false, auto_allow: false }],
+  allowed_sites: [
+    { value: "shop.example.com", include_subdomains: true, added_at: "2026-12-20T09:00:00Z", allowed_by_policy: true },
+    { value: "docs.python.org", include_subdomains: false, added_at: "2026-12-18T09:00:00Z", allowed_by_policy: true },
+  ],
   outside_list: "refused",
 };
 
@@ -36,8 +39,8 @@ test("an agent's computer access shows the switches, levels, profile and sites (
   assert.match(html, /data-unavailable="true"[\s\S]*Your desktop/);
   assert.match(html, /46\.0 MB in Hutch’s data folder, never synced\./);
   assert.match(html, /data-computer-clear aria-label="Clear Research’s browser profile">Clear/);
-  assert.match(html, /shop\.example\.com<\/span><span class="setting-note">and its subdomains · opens without asking/);
-  assert.match(html, /docs\.python\.org<\/span><span class="setting-note">exact address · asks you first/);
+  assert.match(html, /shop\.example\.com<\/span><span class="setting-note">and its subdomains · added 20 Dec/);
+  assert.match(html, /docs\.python\.org<\/span><span class="setting-note">exact host · added 18 Dec/);
   assert.match(html, /Any other site is refused/);
 });
 
@@ -48,6 +51,26 @@ test("an open browser's profile cannot be cleared, and a read-only agent has no 
   assert.match(readOnly, /data-computer-browser="true" disabled/);
   assert.match(renderComputerAccess({ ...access, allowed_sites: [] }), /can open nothing/);
   assert.match(renderComputerAccess({ ...access, policy_unavailable: "workspace is missing" }), /Your policy can’t be read, so the browser opens nothing\. workspace is missing/);
+});
+
+test("allowed sites show how each was added and an add site action (Figma AG05)", () => {
+  const withSites = {
+    ...access,
+    allowed_sites: [
+      { value: "shop.example.com", include_subdomains: true, added_at: "2026-12-20T09:00:00Z", allowed_by_policy: true },
+      { value: "docs.python.org", include_subdomains: false, added_at: "2026-12-18T09:00:00Z", allowed_by_policy: true },
+      { value: "outside.example.com", include_subdomains: true, added_at: "2026-12-17T09:00:00Z", allowed_by_policy: false },
+    ],
+  };
+  const html = renderComputerAccess(withSites, { name: "Research" });
+  assert.match(html, /data-computer-add-site[^>]*>Add site</);
+  assert.match(html, /shop\.example\.com[\s\S]*and its subdomains · added 20 Dec/);
+  assert.match(html, /docs\.python\.org[\s\S]*exact host · added 18 Dec/);
+  assert.match(html, /outside\.example\.com[\s\S]*stays refused/);
+  assert.match(html, /data-computer-remove="shop\.example\.com"/);
+  const readOnly = renderComputerAccess(withSites, { name: "Research" }, false);
+  assert.ok(!readOnly.includes("data-computer-add-site"));
+  assert.ok(!readOnly.includes("data-computer-remove"));
 });
 
 test("a run's browser steps say what each was and what came of it (Figma AH05)", () => {

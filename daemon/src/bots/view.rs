@@ -7,7 +7,9 @@ use std::path::Path;
 use crate::json::Json;
 use crate::provider::RouterConfig;
 
-use super::config::{self, BotConfig, BotError, MAIN_BOT_ID, load_optional, schedule_json};
+use super::config::{
+    self, BotConfig, BotError, MAIN_BOT_ID, allowed_domains_json, load_optional, schedule_json,
+};
 use super::pause::{self, Pause};
 use super::{model_json, router_model, triggers};
 
@@ -56,6 +58,10 @@ fn view_json_parts(config: &BotConfig, model: Json, pause: &Pause) -> Json {
             "paused_since",
             Json::from(pause.since().map(str::to_string)),
         ),
+        (
+            "allowed_domains",
+            allowed_domains_json(&config.allowed_domains),
+        ),
     ])
 }
 
@@ -79,6 +85,7 @@ fn implicit_main_parts(model: Json) -> Json {
         ("model", model),
         ("paused", Json::from(false)),
         ("paused_since", Json::Null),
+        ("allowed_domains", Json::Null),
     ])
 }
 

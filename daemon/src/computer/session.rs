@@ -127,7 +127,7 @@ impl Session {
         reap::stop_leftover(&sockets, bot_id, &backend.agent_browser);
         let log = std::fs::File::create(logs.join(format!("{bot_id}.log")))
             .map_err(|error| format!("cannot open the browser log: {error}"))?;
-        let proxy = BrowserProxy::start(app_data.to_path_buf())?;
+        let proxy = BrowserProxy::start(app_data.to_path_buf(), bot_id.to_string())?;
         let mut command = browser_command(backend, &home, &profile, &sockets, bot_id, &proxy, log);
         let child = command
             .spawn()

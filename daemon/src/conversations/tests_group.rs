@@ -28,6 +28,7 @@ fn agent(app_data: &Path, id: &str, name: &str) {
             },
             origin: Origin::user(),
             delegates: Vec::new(),
+            allowed_domains: Vec::new(),
         },
     )
     .expect("save");

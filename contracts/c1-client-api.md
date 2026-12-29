@@ -978,9 +978,9 @@ offers none of them.
   `POST /v1/computer/sessions/{agent_id}/stop` closes one.
 - `GET /v1/agents/{agent_id}/computer` reads an assistant's computer access:
   `browser`, `desktop` (always false in this version), `level` 0, its
-  profile folder, and the sites the policy allows, or `policy_unavailable`
-  with the reason when the policy cannot be read (then every site is
-  refused). `PUT` with
+  profile folder, and the sites in its capability grant, or
+  `policy_unavailable` with the reason when the policy cannot be read (then
+  every site is refused). `PUT` with
   `{browser: bool}` grants or removes the six `hutch.computer_*` tools;
   `{desktop: true}` answers `422 desktop_not_available`.
   `POST .../computer/profile/clear` deletes the profile (`409 browser_open`
@@ -1058,9 +1058,34 @@ to schema `1.1.0` and `1.0.0` files are still read with the new defaults.
   matching routine triggers under the same token, rate, size, idempotency
   and untrusted-event rules as assistant triggers.
 
+## v1.21 amendment (December 29, 2026)
+
+C1 moves to `1.21.0` additively with per-assistant allowed sites. The global
+policy's domain allowlist still decides what any browser may reach; an
+assistant's own list only narrows it, never widens it. A site must match both
+lists, and a site on neither list stays refused.
+
+- `GET /v1/agents/{agent_id}/computer` now returns `allowed_sites` as the
+  sites in the assistant's capability grant, each `{value,
+  include_subdomains, added_at, allowed_by_policy, auto_allow, private,
+  policy_include_subdomains}`. `allowed_by_policy` is false when the global
+  policy does not cover the site; the site is stored but stays refused.
+  `allowed_sites` is empty until the person adds a site.
+- `POST /v1/agents/{agent_id}/computer/sites` with
+  `{value, include_subdomains?}` and an `Idempotency-Key` adds or updates one
+  site in the assistant's grant (`422 invalid_domain` for anything but a
+  normalized host name or IP literal, `422 too_many_sites` above 200). A
+  replayed key changes nothing and returns the current access view.
+- `POST /v1/agents/{agent_id}/computer/sites/remove` with `{value}` and an
+  `Idempotency-Key` removes one site from the grant; a site not listed leaves
+  the view unchanged.
+- The agent's capability grant (`<app-data>/bots/<id>.json`, schema `1.3.0`)
+  carries `allowed_domains`; the agent bridge offers no route to edit it, so
+  only the person can change the list.
+
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.20.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.21.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

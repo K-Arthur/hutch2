@@ -7,7 +7,7 @@ mod support;
 use crossterm::event::KeyCode;
 use hutch_tui::events::{AppEvent, WorkerCommand};
 use serde_json::json;
-use support::t3::{bot_view, press, wired};
+use support::t3::{bot_view, press, type_text, wired};
 use support::t5::*;
 
 fn diagnostics() -> serde_json::Value {
@@ -139,6 +139,45 @@ fn a_policy_that_cannot_be_read_is_said_plainly() {
         screen.contains("policy can't be read · every site is refused"),
         "{screen}"
     );
+}
+
+#[test]
+fn n_opens_add_site_and_enter_sends_it_for_the_shown_agent() {
+    let (mut app, rx) = loaded(true);
+    press(&mut app, KeyCode::Char('n'));
+    let screen = assert_frame_size(&app, 120, 40);
+    assert!(screen.contains("Add a site for"), "{screen}");
+    assert!(screen.contains("also allow its subdomains"), "{screen}");
+    type_text(&mut app, "docs.python.org");
+    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Enter);
+    match rx.try_recv().expect("add site") {
+        WorkerCommand::AddComputerSite {
+            bot_id,
+            value,
+            include_subdomains,
+            key,
+        } => {
+            assert_eq!(bot_id, "alpha");
+            assert_eq!(value, "docs.python.org");
+            assert!(include_subdomains);
+            assert!(key.starts_with("hutch-tui-computer-site-alpha-"), "{key}");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    let problem = hutch_tui::model::Problem::new(422, "invalid_domain", "not a host");
+    app.update(AppEvent::ComputerChanged {
+        verb: "add docs.python.org".to_string(),
+        result: Err(problem),
+    });
+    let screen = assert_frame_size(&app, 120, 40);
+    assert!(screen.contains("not a host"), "{screen}");
+    app.update(AppEvent::ComputerChanged {
+        verb: "add docs.python.org".to_string(),
+        result: Ok(json!({"agent_id": "alpha"})),
+    });
+    let screen = assert_frame_size(&app, 120, 40);
+    assert!(!screen.contains("Add a site for"), "{screen}");
 }
 
 #[test]

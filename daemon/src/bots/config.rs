@@ -4,6 +4,11 @@ use crate::json::{self, Json};
 use crate::supervisor::paths;
 use crate::versions::BOT_CONFIG_VERSION;
 
+use super::domains::validate_allowed_domains;
+pub use super::domains::{
+    AllowedDomain, MAX_ALLOWED_DOMAINS, allowed_domains_json, normalize_domain,
+    parse_allowed_domains,
+};
 use super::origin::Origin;
 use super::triggers::{self, EventTrigger};
 
@@ -38,6 +43,9 @@ pub struct BotConfig {
     pub origin: Origin,
     /// Agents this one may hand a sub-task to (`bots::delegates`).
     pub delegates: Vec<String>,
+    /// Sites this assistant's browser may reach, when also allowed by the
+    /// global policy. Empty means its browser can open nothing.
+    pub allowed_domains: Vec<AllowedDomain>,
 }
 
 #[derive(Clone, Debug)]
@@ -188,6 +196,7 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
             "memory",
             "origin",
             "delegates",
+            "allowed_domains",
         ],
     )?;
     super::config_version::check(value)?;
@@ -204,6 +213,7 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
         memory: parse_memory(value.get("memory"))?,
         origin: Origin::parse(value.get("origin"))?,
         delegates: super::delegates::parse_list(value.get("delegates"))?,
+        allowed_domains: parse_allowed_domains(value.get("allowed_domains"))?,
     };
     validate_config(&config)?;
     Ok(config)
@@ -236,6 +246,10 @@ pub fn config_to_json(config: &BotConfig) -> Json {
             "delegates",
             Json::Array(config.delegates.iter().map(Json::string).collect()),
         ),
+        (
+            "allowed_domains",
+            allowed_domains_json(&config.allowed_domains),
+        ),
     ])
 }
 
@@ -257,6 +271,7 @@ pub fn validate_config(config: &BotConfig) -> Result<(), String> {
     if config.tools.len() != distinct_count(&config.tools) {
         return Err(format!("bot {} lists a tool twice", config.id));
     }
+    validate_allowed_domains(&config.id, &config.allowed_domains)?;
     if let Schedule::Cron {
         expression,
         timezone,

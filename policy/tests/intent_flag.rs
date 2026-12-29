@@ -21,6 +21,7 @@ fn flagged(
         decision_id: "dec-flag",
         intent_check: IntentCheck::Flagged,
         allowed_tools: None,
+        allowed_domains: None,
     })
 }
 
@@ -80,6 +81,7 @@ fn a_flagged_action_with_a_profile_still_parks_for_the_human() {
         decision_id: "dec-flag",
         intent_check: IntentCheck::Flagged,
         allowed_tools: None,
+        allowed_domains: None,
     });
     assert_eq!(decision.decision, Decision::Park);
     assert_eq!(decision.reason_code, ReasonCode::ParkIntentMismatch);

@@ -128,6 +128,7 @@ pub fn decide(
         decision_id: "dec-1",
         intent_check: IntentCheck::NotRun,
         allowed_tools: None,
+        allowed_domains: None,
     })
 }
 

@@ -76,6 +76,8 @@ fn installed() -> (support::TestDir, PathBuf) {
     );
     std::fs::create_dir_all(app_data.join("policy")).expect("policy dir");
     std::fs::write(app_data.join("policy/policy.json"), policy).expect("policy");
+    support::write_agent_with_site(&app_data, "alpha", "127.0.0.1");
+    support::write_agent_with_site(&app_data, "beta", "127.0.0.1");
     hutch_daemon::computer::backend::install(
         &app_data,
         &env_path("HUTCH_AGENT_BROWSER_BIN"),
