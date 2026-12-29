@@ -98,6 +98,10 @@ impl App {
             AppEvent::CreatorPlanSnapshot(result) => self.apply_creator_plan_snapshot(result),
             AppEvent::CreatorPlanOutcome(result) => self.apply_creator_plan_outcome(result),
             AppEvent::SkillsAction { verb, result } => self.apply_skills_action(&verb, result),
+            AppEvent::RoutineFiles(result) => self.apply_routine_files(result),
+            AppEvent::RoutineChanged { id, verb, result } => {
+                self.apply_routine_changed(&id, &verb, result)
+            }
             _ => {}
         }
     }

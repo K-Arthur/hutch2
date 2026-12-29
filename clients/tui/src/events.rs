@@ -37,6 +37,15 @@ pub enum WorkerCommand {
     RefreshSettings,
     RefreshProviders,
     RefreshRoutines,
+    SetRoutineEnabled {
+        id: String,
+        enabled: bool,
+        key: String,
+    },
+    RunRoutineNow {
+        id: String,
+        key: String,
+    },
     StartDaemon,
     StopDaemon,
     RestartDaemon,
@@ -261,6 +270,12 @@ pub enum AppEvent {
     Spend(Result<SpendSummary, Problem>),
     Brief(Result<Value, Problem>),
     Digest(Result<Value, Problem>),
+    RoutineFiles(Result<Vec<crate::work::routines::RoutineFile>, Problem>),
+    RoutineChanged {
+        id: String,
+        verb: String,
+        result: Result<Value, Problem>,
+    },
     FeedInstructions(Result<FeedInstructionsView, Problem>),
     FeedInstructionsSaved(Result<FeedInstructionsView, Problem>),
     FeedInstructionsRestored(Result<FeedInstructionsView, Problem>),

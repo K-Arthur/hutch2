@@ -16,6 +16,7 @@ mod creator_plan;
 mod export;
 mod poll;
 mod private;
+mod routines;
 mod setup;
 mod skills;
 mod voice;
@@ -56,6 +57,7 @@ fn handled_early(
         || voice::handle(client, tx, work, command)
         || creator::handle(client, tx, work, command)
         || creator_plan::handle(client, tx, command)
+        || routines::handle(client, tx, command)
         || crate::abc::worker::early(client, tx, &mut work.abc, command)
 }
 
@@ -79,8 +81,7 @@ fn handle_command(
         | WorkerCommand::SaveFeedInstructions { .. }
         | WorkerCommand::RestoreFeedInstructions { .. }
         | WorkerCommand::RefreshSettings
-        | WorkerCommand::RefreshProviders
-        | WorkerCommand::RefreshRoutines) => handle_t5_command(client, tx, command),
+        | WorkerCommand::RefreshProviders) => handle_t5_command(client, tx, command),
         command @ (WorkerCommand::StartDaemon
         | WorkerCommand::StopDaemon
         | WorkerCommand::RestartDaemon
@@ -171,10 +172,6 @@ fn handle_t5_command(client: &DaemonClient, tx: &Sender<AppEvent>, command: Work
         WorkerCommand::RefreshProviders => {
             let _ = tx.send(AppEvent::Providers(api::fetch_providers(client)));
             let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
-        }
-        WorkerCommand::RefreshRoutines => {
-            let _ = tx.send(AppEvent::Bots(api::fetch_bots(client)));
-            let _ = tx.send(AppEvent::Digest(api::fetch_digest(client)));
         }
         _ => {}
     }

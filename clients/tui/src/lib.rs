@@ -3,6 +3,7 @@ pub mod api;
 pub mod api_creator;
 pub mod api_creator_plan;
 pub mod api_keys;
+pub mod api_routines;
 pub mod api_skills;
 pub mod api_voice;
 pub mod api_work;

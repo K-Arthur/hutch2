@@ -10,6 +10,7 @@ pub enum RoutineKind {
     Schedule,
     Trigger,
     Watch,
+    Routine,
 }
 
 impl RoutineKind {
@@ -18,6 +19,7 @@ impl RoutineKind {
             Self::Schedule => "schedule",
             Self::Trigger => "trigger",
             Self::Watch => "watch",
+            Self::Routine => "routine",
         }
     }
 }
