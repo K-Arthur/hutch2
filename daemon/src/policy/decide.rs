@@ -25,6 +25,13 @@ impl PolicyGate {
         decided_by: &str,
         rule: Option<RuleSpec>,
     ) -> Result<Approval, GateError> {
+        let _guard = self
+            .decision
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        validate_decision(decision, decided_by, rule.as_ref())?;
+        self.reconcile(&crate::time::now_rfc3339())
+            .map_err(|message| GateError::new("approval_decision_failed", message))?;
         if let Some(reason) = crate::policy::carve_out::private_approval_refusal(
             approval_id,
             decision,
@@ -39,6 +46,16 @@ impl PolicyGate {
         {
             return result;
         }
+        self.route_decision(approval_id, decision, decided_by, rule)
+    }
+
+    fn route_decision(
+        &self,
+        approval_id: &str,
+        decision: &str,
+        decided_by: &str,
+        rule: Option<RuleSpec>,
+    ) -> Result<Approval, GateError> {
         if let Some(approval) = self
             .queue
             .get(approval_id)
@@ -62,7 +79,27 @@ impl PolicyGate {
             self.record_override(&approval, decision, decided_by)?;
             return Ok(approval);
         }
+        self.decide_class(approval_id, decided_by, rule)
+    }
+
+    fn decide_class(
+        &self,
+        approval_id: &str,
+        decided_by: &str,
+        rule: Option<RuleSpec>,
+    ) -> Result<Approval, GateError> {
         let approval = self.pending_approval(approval_id)?;
+        if approval.state != ApprovalState::Pending {
+            return Err(GateError::new(
+                "approval_decision_failed",
+                match approval.state {
+                    ApprovalState::Expired => {
+                        format!("approval {} expired; it fails closed", approval.id)
+                    }
+                    other => format!("approval {} is already {}", approval.id, other.as_str()),
+                },
+            ));
+        }
         self.check_rule_class(&approval)?;
         let spec = self.spec_for(&approval, rule)?;
         let created = self
@@ -71,9 +108,9 @@ impl PolicyGate {
             .map_err(GateError::from)?;
         let decided = self
             .queue
-            .decide_with_rule(approval_id, decision, decided_by, Some(&created.id))
+            .decide_with_rule(approval_id, "approve_class", decided_by, Some(&created.id))
             .map_err(|message| GateError::new("approval_decision_failed", message))?;
-        self.record_override(&decided, decision, decided_by)?;
+        self.record_override(&decided, "approve_class", decided_by)?;
         Ok(decided)
     }
 
@@ -254,6 +291,26 @@ impl PolicyGate {
     pub fn list_rules(&self) -> Vec<RuleView> {
         self.rules.list()
     }
+}
+
+fn validate_decision(
+    decision: &str,
+    decided_by: &str,
+    rule: Option<&RuleSpec>,
+) -> Result<(), GateError> {
+    if decided_by.trim().is_empty() {
+        return Err(GateError::new(
+            "invalid_decision_origin",
+            "an approval decision needs an origin",
+        ));
+    }
+    if rule.is_some() && decision != "approve_class" {
+        return Err(GateError::new(
+            "invalid_standing_rule",
+            "a standing rule can only accompany approve_class",
+        ));
+    }
+    Ok(())
 }
 
 fn default_rule(approval: &Approval) -> Result<RuleSpec, GateError> {

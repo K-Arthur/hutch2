@@ -9,6 +9,7 @@ use crate::json::Json;
 use crate::store::payload;
 
 mod permission;
+mod permission_identity;
 mod summary;
 pub use permission::{AcpPermission, action_from_permission, parse_permission};
 
