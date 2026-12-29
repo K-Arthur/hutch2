@@ -130,9 +130,10 @@ fn webhook(
         format!("/{}", parts[3..].join("/"))
     };
     let now = crate::time::now_rfc3339();
-    match crate::scheduler::webhook_received(state, &path, body, &now) {
+    deprecated_use(state, &path, &now, body.len());
+    match crate::scheduler::webhook_received(state, &path, body, &now, None) {
         Ok(result) => {
-            routes::respond(stream, 200, &result);
+            routes::respond(stream, 200, &with_deprecation(result));
             Ok(())
         }
         Err(error) => {
@@ -142,7 +143,7 @@ fn webhook(
     }
 }
 
-fn private_refusal(body: &str) -> Result<(), Problem> {
+pub(super) fn private_refusal(body: &str) -> Result<(), Problem> {
     let Ok(value) = crate::json::parse(body) else {
         return Ok(());
     };
@@ -157,4 +158,33 @@ fn private_refusal(body: &str) -> Result<(), Problem> {
             "private must be a boolean",
         )),
     }
+}
+
+/// The bearer-token webhook route still works for one release; each use is
+/// recorded so the person can see which callers to move to a hook token.
+fn deprecated_use(state: &Arc<ChannelState>, path: &str, now: &str, bytes: usize) {
+    let entry = Json::object(vec![
+        ("path", Json::string(path)),
+        ("route", Json::string("bearer")),
+        ("deprecated", Json::from(true)),
+        ("received_at", Json::string(now)),
+        ("status", Json::string("accepted")),
+        ("bytes", Json::from(bytes)),
+    ]);
+    if let Err(error) = crate::scheduler::hook_deliveries::record(state, entry) {
+        eprintln!("hutch hooks: cannot record a deprecated webhook use: {error}");
+    }
+}
+
+fn with_deprecation(result: Json) -> Json {
+    let mut entries = match result {
+        Json::Object(entries) => entries,
+        other => vec![("result".to_string(), other)],
+    };
+    entries.push(("deprecated".to_string(), Json::from(true)));
+    entries.push((
+        "use_instead".to_string(),
+        Json::string("POST /hooks/<path> with the trigger's own X-Hutch-Hook-Token"),
+    ));
+    Json::Object(entries)
 }

@@ -75,6 +75,10 @@ fn handle(state: Arc<ChannelState>, mut stream: std::net::TcpStream) {
         }
         return;
     }
+    if request.path.starts_with(super::hooks_inbound::PREFIX) {
+        super::hooks_inbound::serve(&state, &request, &mut stream);
+        return;
+    }
     if !authorized(&state, &request) {
         respond(
             &mut stream,

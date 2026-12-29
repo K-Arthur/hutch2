@@ -36,6 +36,8 @@ pub const ROUTINE_FINISHED: &str = "routine finished";
 pub const ROUTINE_RUN: &str = "routine run";
 /// A person created, changed, enabled, disabled or deleted a routine.
 pub const ROUTINE_CHANGED: &str = "routine changed";
+/// One inbound webhook call: accepted, a duplicate, or why it was refused.
+pub const WEBHOOK_DELIVERY: &str = "webhook delivery";
 pub const DIGEST_ARMED: &str = "digest armed";
 pub const DIGEST_PRODUCED: &str = "morning digest";
 pub const BRIEF_SOURCE: &str = "hutch:brief";
