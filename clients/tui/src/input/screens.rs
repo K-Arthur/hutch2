@@ -28,7 +28,7 @@ impl App {
             };
             return;
         }
-        if let KeyCode::Char(digit @ '1'..='4') = key.code
+        if let KeyCode::Char(digit @ ('1'..='4' | '6')) = key.code
             && self.work.activity_focus == ActivityPane::Rules
         {
             self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);

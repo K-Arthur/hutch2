@@ -2,6 +2,7 @@ pub mod bot;
 pub mod bridge;
 pub mod channel;
 pub mod commands;
+pub mod computer;
 pub mod failure;
 pub mod handoff;
 pub mod mcp;

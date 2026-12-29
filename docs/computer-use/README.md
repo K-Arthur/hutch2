@@ -1,0 +1,24 @@
+# Computer use and automation
+
+Hutch's computer use and automation work follows the Phase 0 assessment
+("Hutch computer use and automation: Phase 0 architecture assessment") and
+the Figma designs in Hutch — Design Foundation (desktop sections AF to AK,
+TUI section 12). It ships in milestones, one slice per pull request.
+
+| Milestone | What it does | Notes |
+| --- | --- | --- |
+| M0 Gate hardening | Every ZeroClaw tool call that needs approval reaches Hutch's gate; ZeroClaw's own scheduler, browser and screenshot tools are never offered | [m0-gate.md](m0-gate.md) |
+| M1 Routine core | Routines on the existing scheduler records, with retries that never repeat a side effect | [m1-routines.md](m1-routines.md) |
+| M2 Trigger hardening | Per-trigger webhook tokens in a header, idempotency, size and rate limits, events marked as outside data | [m2-hooks.md](m2-hooks.md) |
+| M3 Browser use | Browser use at isolation level 0 through Hutch's bridge | [m3-browser.md](m3-browser.md) |
+| M4 Clients | Desktop and TUI screens from the Figma designs | terminal routine files: [m4-tui-routines.md](m4-tui-routines.md); desktop routines list, editor, history and webhook triggers: [m4-desktop-routines.md](m4-desktop-routines.md); the rest planned |
+| M5 Computer use routes | What the computer use screens read and change: diagnostics, browsers open now, each assistant's computer access and profile, a run's browser steps | [m5-computer-routes.md](m5-computer-routes.md); desktop screens: [m5-desktop-computer.md](m5-desktop-computer.md); terminal screen: [m5-tui-computer.md](m5-tui-computer.md) |
+
+Rules that hold for every milestone:
+
+- ZeroClaw stays the only agent runtime and Hutch's scheduler the only
+  scheduler. Computer use is a tool origin on Hutch's agent bridge, never
+  ZeroClaw's own `browser` or `screenshot` tools.
+- Pay, Sign and Delete stay refused at the tool path (`policy/carve_out.rs`).
+- Screen and page text is untrusted data; the stated intent stays the
+  person's message or the routine's instruction.

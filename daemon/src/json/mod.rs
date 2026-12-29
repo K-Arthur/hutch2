@@ -193,6 +193,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_integer_past_i64_parses_as_a_float_like_a_large_u64_does() {
+        // agent-browser reports a 64-bit unsigned launch hash; a document that
+        // carries one must still parse.
+        let value = parse(r#"{"launchHash":14126688333786106129,"n":-3}"#).expect("parse");
+        assert_eq!(value.get("launchHash").and_then(Json::as_i64), None);
+        assert!(matches!(value.get("launchHash"), Some(Json::Float(_))));
+        assert_eq!(value.get("n").and_then(Json::as_i64), Some(-3));
+        assert_eq!(
+            value.get("launchHash"),
+            Some(&Json::from(14_126_688_333_786_106_129u64))
+        );
+    }
+
+    #[test]
     fn parses_nested_values() {
         let value = parse(r#"{"a":[1,true,null,"x\n\u263a"],"b":{"c":2.5}}"#).expect("parse");
         assert_eq!(
