@@ -207,6 +207,25 @@ impl Fetched {
             .collect()
     }
 
+    /// git's report of a good signature on the fetched commit from a key in
+    /// `allowed_signers`, or `None` for no signature, an untrusted one or a
+    /// machine without ssh-keygen.
+    pub fn verify_commit(&self, allowed_signers: &Path) -> Option<String> {
+        let mut command = self.command();
+        command
+            .args(["-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen"])
+            .arg("-c")
+            .arg(format!(
+                "gpg.ssh.allowedSignersFile={}",
+                allowed_signers.display()
+            ))
+            .args(["verify-commit", &self.commit]);
+        let output = command.output().ok()?;
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        (output.status.success() && stderr.contains("Good \"git\" signature for "))
+            .then_some(stderr)
+    }
+
     /// One file's bytes, refusing anything over the skill file limit.
     pub fn blob(&self, object: &str) -> Result<Vec<u8>, String> {
         let mut size = self.command();
