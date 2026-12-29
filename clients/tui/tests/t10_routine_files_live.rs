@@ -3,9 +3,12 @@
 //! routine with id `weekly-report`, then set HUTCH_TUI_LIVE_PORT and
 //! HUTCH_TUI_LIVE_TOKEN. The token comes from the environment only.
 
-use hutch_tui::api_routines::{fetch_routine_files, run_routine_now, set_routine_enabled};
+use hutch_tui::api_routines::{
+    fetch_routine_files, fetch_routine_history, run_routine_now, set_routine_enabled,
+};
 use hutch_tui::api_work::change_key;
 use hutch_tui::channel::DaemonClient;
+use hutch_tui::work::routines::history_lines;
 
 fn client() -> DaemonClient {
     let port = std::env::var("HUTCH_TUI_LIVE_PORT")
@@ -64,4 +67,13 @@ fn the_terminal_turns_a_routine_off_and_on_and_runs_it_once() {
         .and_then(|file| file.last_firing)
         .expect("a firing");
     assert_eq!(last["manual"], true, "{last}");
+    let history = fetch_routine_history(&client, "weekly-report").expect("history");
+    let lines = history_lines(&history);
+    assert!(lines[0].contains(" · run now · "), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("    attempt 1 · ")),
+        "{lines:?}"
+    );
 }

@@ -102,6 +102,7 @@ impl App {
             AppEvent::RoutineChanged { id, verb, result } => {
                 self.apply_routine_changed(&id, &verb, result)
             }
+            AppEvent::RoutineHistory { id, result } => self.apply_routine_history(&id, result),
             _ => {}
         }
     }

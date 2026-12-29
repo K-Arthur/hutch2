@@ -181,3 +181,55 @@ fn a_firing_waiting_on_a_retry_reads_as_pending_not_as_never_run() {
     assert!(text.contains("retry at"), "{text}");
     assert!(!text.contains("routine · not run yet"), "{text}");
 }
+
+#[test]
+fn h_asks_for_a_routines_history_and_shows_each_firing_and_attempt() {
+    let (mut app, rx) = opened(true);
+    press(&mut app, KeyCode::Char('h'));
+    match rx.try_recv().expect("a command") {
+        WorkerCommand::FetchRoutineHistory { id } => assert_eq!(id, "weekly-report"),
+        other => panic!("unexpected {other:?}"),
+    }
+    app.update(AppEvent::RoutineHistory {
+        id: "weekly-report".into(),
+        result: Ok(json!([
+            {"firing": "f-2", "scheduled_for": "2026-12-16T13:00:00Z", "manual": true,
+             "run_status": "retrying", "completion_status": "pending", "skip_reason": null,
+             "retry_at": "2026-12-16T13:02:00Z",
+             "attempts": [{"attempt": 1, "record": "routine fired", "status": "fired", "run_id": "run-b"},
+                          {"attempt": 1, "record": "routine finished", "status": "finished",
+                           "run_id": "run-b", "run_state": "failed", "side_effects_possible": false}]},
+            {"firing": "f-1", "scheduled_for": "2026-12-16T12:00:00Z", "manual": false,
+             "run_status": "skipped", "completion_status": "none", "skip_reason": "agent_busy",
+             "retry_at": null, "attempts": []}
+        ])),
+    });
+    let text = screen_text(&app);
+    for needle in [
+        "History · Weekly report",
+        "2026-12-16T13:00:00Z · run now · retrying · pending · retry at 2026-12-16T13:02:00Z",
+        "attempt 1 · finished · run run-b · failed · no side effects possible",
+        "2026-12-16T12:00:00Z · scheduled · skipped · none · agent_busy",
+    ] {
+        assert!(text.contains(needle), "missing {needle:?} in\n{text}");
+    }
+    assert!(
+        !text.contains("attempt 1 · fired"),
+        "one line per attempt:\n{text}"
+    );
+}
+
+#[test]
+fn h_on_an_assistants_own_row_sends_nothing() {
+    let (mut app, rx) = opened(true);
+    app.work.routines_selected = 0;
+    press(&mut app, KeyCode::Char('h'));
+    assert!(rx.try_recv().is_err());
+    assert!(
+        app.notice
+            .as_deref()
+            .is_some_and(|text| text.contains("enter opens")),
+        "{:?}",
+        app.notice
+    );
+}

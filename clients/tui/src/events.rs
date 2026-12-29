@@ -46,6 +46,9 @@ pub enum WorkerCommand {
         id: String,
         key: String,
     },
+    FetchRoutineHistory {
+        id: String,
+    },
     StartDaemon,
     StopDaemon,
     RestartDaemon,
@@ -274,6 +277,10 @@ pub enum AppEvent {
     RoutineChanged {
         id: String,
         verb: String,
+        result: Result<Value, Problem>,
+    },
+    RoutineHistory {
+        id: String,
         result: Result<Value, Problem>,
     },
     FeedInstructions(Result<FeedInstructionsView, Problem>),

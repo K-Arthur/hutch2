@@ -11,6 +11,7 @@ section 12, screens 59 to 61.
 | --- | --- | --- |
 | space or `p` | `PATCH /v1/routines/{id}` with `{"enabled": …}` | pauses or resumes the assistant, as before |
 | `r` | `POST /v1/routines/{id}/run`, one run now | says the row runs on the assistant's schedule; nothing is sent |
+| `h` | `GET /v1/routines/{id}/runs`, shown as the history overlay | says the last firing is on the row; nothing is sent |
 | enter | opens the last firing's run when there is one, otherwise the assistant | as before |
 
 - Only rows the daemon marks `source: "routine"` and `editable: true`
@@ -35,10 +36,20 @@ section 12, screens 59 to 61.
 - The screen reads `/v1/routines` when it opens and after each change; it
   does not poll while it is open.
 
+## History overlay (screen 61)
+
+One line per firing, newest first: scheduled time, whether it was a run
+now, run status, completion, and the skip reason or retry time. Under it,
+one line per attempt from that attempt's newest record: its status, run,
+run state, code, and whether a side effect was possible. Esc closes it;
+j/k and page keys scroll. Retrying or running from inside the overlay is
+not offered: `r` on the row runs the routine once, and the scheduler decides
+retries (M1).
+
 ## Not in this slice
 
-- Creating and editing a routine (screen 60, the editor) and the history
-  overlay (screen 61) are the next terminal slice.
+- Creating and editing a routine (screen 60, the editor) is the next
+  terminal slice.
 - The webhook panel (screens 62 and 63) is the slice after that.
 - The desktop screens need the GTK and WebKit build libraries, which this
   build machine does not have.
