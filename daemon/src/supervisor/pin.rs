@@ -5,8 +5,11 @@ use crate::sha256;
 
 pub const ZEROCLAW_VERSION: &str = "0.9.0";
 pub const ZEROCLAW_COMMIT: &str = "6c78ba59bce6a3d5079cf0c0310488770e264ad4";
-pub const ZEROCLAW_SIZE: u64 = 49_444_960;
-pub const ZEROCLAW_SHA256: &str =
+/// The S0.1 source build (x86_64 Linux, default features, no plugin host).
+/// Kept so an engine installed from it still verifies; new installs use the
+/// official release binary for the host target (`release::RELEASE_ASSETS`).
+pub const SOURCE_BUILD_SIZE: u64 = 49_444_960;
+pub const SOURCE_BUILD_SHA256: &str =
     "665ea1334c9ca85fd62325dfbbdf88475982f2000cedd5c126bc05d0da715982";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,12 +21,30 @@ pub struct Pin {
 }
 
 impl Pin {
+    /// The engine Hutch expects: the official v0.9.0 release binary for this
+    /// target, or the S0.1 source build where upstream publishes none.
     pub fn zeroclaw_spike() -> Self {
+        match super::release::host_asset() {
+            Some(asset) => Self::release(asset),
+            None => Self::source_build(),
+        }
+    }
+
+    pub fn release(asset: &super::release::ReleaseAsset) -> Self {
         Self {
             version: ZEROCLAW_VERSION.to_string(),
             commit: ZEROCLAW_COMMIT.to_string(),
-            size: ZEROCLAW_SIZE,
-            sha256: ZEROCLAW_SHA256.to_string(),
+            size: asset.size,
+            sha256: asset.sha256.to_string(),
+        }
+    }
+
+    pub fn source_build() -> Self {
+        Self {
+            version: ZEROCLAW_VERSION.to_string(),
+            commit: ZEROCLAW_COMMIT.to_string(),
+            size: SOURCE_BUILD_SIZE,
+            sha256: SOURCE_BUILD_SHA256.to_string(),
         }
     }
 
@@ -62,7 +83,9 @@ impl Pin {
     }
 
     pub fn binary_name(&self) -> String {
-        format!("zeroclaw-{}", self.short_commit())
+        // The release and the source build share a commit, so the name also
+        // carries the hash: installing one never overwrites the other.
+        format!("zeroclaw-{}-{}", self.short_commit(), &self.sha256[..8])
     }
 
     pub fn binary_path(&self, app_data: &Path) -> PathBuf {
@@ -223,10 +246,13 @@ mod tests {
     #[test]
     fn spike_pin_is_well_formed() {
         let pin = Pin::zeroclaw_spike();
-        assert_eq!(pin.size, 49_444_960);
         assert_eq!(pin.sha256.len(), 64);
         assert_eq!(pin.short_commit(), "6c78ba59bce6");
-        assert_eq!(pin.binary_name(), "zeroclaw-6c78ba59bce6");
+        let source = Pin::source_build();
+        assert_eq!(source.size, 49_444_960);
+        assert_eq!(source.binary_name(), "zeroclaw-6c78ba59bce6-665ea133");
+        let release = Pin::release(&super::super::release::RELEASE_ASSETS[0]);
+        assert_eq!(release.binary_name(), "zeroclaw-6c78ba59bce6-6fe61f4c");
     }
 
     #[test]

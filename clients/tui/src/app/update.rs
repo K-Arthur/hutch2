@@ -45,6 +45,7 @@ impl App {
             | AppEvent::Runs(_)
             | AppEvent::Detail(_)) => self.dispatch_shell_event(event),
             AppEvent::Input(_) => {}
+            AppEvent::Abc(event) => self.apply_abc(event),
             AppEvent::Caps(result) => self.apply_caps(result),
             AppEvent::RunDetail { run_id, result } => self.route_run_detail(run_id, result),
             AppEvent::Details(results) => self.apply_details(results),
