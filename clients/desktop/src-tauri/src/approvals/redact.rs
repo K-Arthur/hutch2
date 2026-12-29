@@ -129,6 +129,7 @@ fn redact_assignment(token: &str) -> (String, usize) {
 
 fn looks_like_secret_key(key: &str) -> bool {
     let lower = key.to_ascii_lowercase();
+    let trimmed = lower.trim_matches(|character: char| !character.is_ascii_alphanumeric());
     [
         "token",
         "secret",
@@ -140,7 +141,10 @@ fn looks_like_secret_key(key: &str) -> bool {
         "credential",
     ]
     .iter()
-    .any(|needle| lower.contains(needle))
+    .any(|needle| trimmed.contains(needle))
+        || trimmed == "key"
+        || trimmed.ends_with("_key")
+        || trimmed.ends_with("-key")
 }
 
 fn is_secret_env_ref(token: &str) -> bool {
@@ -211,11 +215,12 @@ mod tests {
     #[test]
     fn header_flags_colons_and_json_shaped_tokens_are_hidden() {
         let result = redact_text(
-            "Authorization: Bearer abc --token secret API_KEY: value {\"api_key\":\"xyz\"}",
+            "Authorization: Bearer abc --token secret KEY=\"quoted\" API_KEY: value {\"api_key\":\"xyz\"}",
         );
-        assert!(result.hidden >= 4, "{}", result.text);
+        assert!(result.hidden >= 5, "{}", result.text);
         assert!(!result.text.contains("abc"));
         assert!(!result.text.contains("secret"));
+        assert!(!result.text.contains("quoted"));
         assert!(!result.text.contains("xyz"));
     }
 

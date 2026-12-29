@@ -212,6 +212,7 @@ fn is_placeholder(value: &str) -> bool {
 
 fn looks_like_secret_key(key: &str) -> bool {
     let lower = key.to_ascii_lowercase();
+    let trimmed = lower.trim_matches(|character: char| !character.is_ascii_alphanumeric());
     [
         "token",
         "secret",
@@ -223,7 +224,10 @@ fn looks_like_secret_key(key: &str) -> bool {
         "credential",
     ]
     .iter()
-    .any(|needle| lower.contains(needle))
+    .any(|needle| trimmed.contains(needle))
+        || trimmed == "key"
+        || trimmed.ends_with("_key")
+        || trimmed.ends_with("-key")
 }
 
 fn is_secret_env_ref(token: &str) -> bool {
@@ -293,11 +297,12 @@ mod tests {
     #[test]
     fn redacts_header_flags_colons_and_secret_values() {
         let redacted = redact_sensitive(
-            "Authorization: Bearer abc123 --token secret KEY: value API_KEY=xyz env.GITHUB_TOKEN",
+            "Authorization: Bearer abc123 --token secret KEY: value KEY=\"quoted\" API_KEY=xyz env.GITHUB_TOKEN",
         );
         assert!(!redacted.contains("abc123"), "{redacted}");
         assert!(!redacted.contains("secret"), "{redacted}");
         assert!(!redacted.contains("value"), "{redacted}");
+        assert!(!redacted.contains("quoted"), "{redacted}");
         assert!(!redacted.contains("xyz"), "{redacted}");
         assert!(!redacted.contains("env.GITHUB_TOKEN"), "{redacted}");
         assert!(redacted.contains("[hidden]"), "{redacted}");
