@@ -124,6 +124,10 @@ fn packet_vfr_is_detected_when_nominal_frame_rates_agree() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn disk_full_fails_fast_without_falling_back_or_retrying() {
     let dir = TempDir::new("hardening-disk");
     let fx = fixtures(&dir.path);

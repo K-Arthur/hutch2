@@ -40,6 +40,10 @@ fn reframe_spec(
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn vertical_and_square_reframe_renders_exact_canvas() {
     let dir = TempDir::new("reframe");
     let fx = fixtures(&dir.path);
@@ -76,6 +80,10 @@ fn polished_project(
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn proxy_and_preview_downscale_below_final() {
     let dir = TempDir::new("proxy");
     let fx = fixtures(&dir.path);
@@ -168,6 +176,10 @@ fn thumbnail_rejects_existing_output_and_beyond_duration() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn build_plan_rejects_bad_extension_source_overwrite_and_dir() {
     let dir = TempDir::new("spec-bad");
     let fx = fixtures(&dir.path);
@@ -196,6 +208,10 @@ fn build_plan_rejects_bad_extension_source_overwrite_and_dir() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pinned_engine),
+    ignore = "needs the operator-supplied pinned FFmpeg n9.1 (media/upstream.lock.json hashes; not redistributed); set HUTCH_FFMPEG_BIN/HUTCH_FFPROBE_BIN to that build and run with --ignored"
+)]
 fn hardware_auto_falls_back_to_verified_cpu_output() {
     let dir = TempDir::new("fallback");
     let fx = fixtures(&dir.path);
