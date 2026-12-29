@@ -849,6 +849,53 @@ list. ZeroClaw is the plugin host; Hutch does not load plugins itself.
 - `GET /v1/extensions/sources` lists known sources; only the signed Hutch
   catalog is `default_on`.
 
+## v1.15 amendment (December 28, 2026)
+
+C1 moves to `1.15.0` additively with routines. A routine is a person-owned
+definition under `<app-data>/routines/<id>.json` (schema `1.0.0`) that
+Hutch's one scheduler fires, with the same records, pause gate and routine
+conversation as an assistant's own schedule. No agent-bridge tool reaches
+these routes, and ZeroClaw's own scheduler tools are not offered to agents.
+
+- `GET /v1/routines` lists routine files, then each assistant's cron schedule
+  as a read-only routine (`id` `assistant:<agent>`, `source`
+  `assistant_schedule`, `editable: false`). That schedule still fires from
+  the assistant and is changed there; `PUT`, `PATCH` and `DELETE` on it answer
+  `409 not_editable`.
+- `POST /v1/routines`, `PUT /v1/routines/{id}`, `PATCH /v1/routines/{id}
+  {enabled}` and `DELETE /v1/routines/{id}` take an `Idempotency-Key`. A new
+  routine is off unless the body says `enabled: true`. Validation failures
+  answer `422` with `details.field`: `invalid_field`, `invalid_cron`,
+  `unknown_tz`, `unknown_agent`, `agent_archived`, `field_not_supported`,
+  `steps_not_supported` (one `agent_turn` step for now).
+- Schedules are `manual`, `cron` (expression and time zone), `every`
+  (`seconds` from `starts_at`) or `at` (once). `stagger_seconds` spreads a
+  routine by a fixed offset from its id. A routine is armed from the time its
+  schedule was saved. Missed occurrences fire once, the latest, when they are
+  within `missed.late_limit_seconds` (policy `run_latest`) or within two
+  minutes (policy `skip`); otherwise the firing is recorded as skipped with
+  `outside_late_limit`.
+- `overlap: queue_one` (the default) lets one firing wait in the agent's
+  routine conversation, as assistant schedules do; `skip` skips the firing
+  while that conversation has a turn open.
+- Retries: a firing whose run never started (a 5xx refusal, or a queue that
+  expired) or whose run failed with no call the gate allowed, no approval
+  granted and no tool beyond a local read goes back after
+  `retry.backoff_seconds`, up to `retry.max_attempts`. Anything else ends
+  `completion_status: unknown` and is never retried on its own; an attempt
+  cut off by a daemon stop reads `interrupted`.
+- `POST /v1/routines/{id}/run` fires the routine now under the same rules; a
+  run by hand does not move the schedule.
+- `GET /v1/routines/{id}/runs` projects firings from the scheduler records:
+  `run_status`, `completion_status`, `skip_reason`, `retry_at` and each
+  attempt. `POST /v1/routines/preview` validates a body and lists its next
+  five fire times.
+- New scheduler record reasons (C3 `unmapped`, source `hutch:scheduler`):
+  `routine armed`, `routine attempt`, `routine fired`, `routine queued`,
+  `routine skipped`, `routine failed`, `routine interrupted`,
+  `routine retry scheduled`, `routine finished`, `routine changed`, and
+  `routine run` on the run itself.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -864,7 +911,7 @@ list. ZeroClaw is the plugin host; Hutch does not load plugins itself.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.14.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.15.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

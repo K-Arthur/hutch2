@@ -23,6 +23,7 @@ pub mod proposals;
 pub mod provider;
 pub mod push;
 pub mod ready_made;
+pub mod routines;
 pub mod scheduler;
 pub mod scrub;
 pub mod setup;
