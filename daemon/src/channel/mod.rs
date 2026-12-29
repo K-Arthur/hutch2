@@ -9,6 +9,7 @@ mod bot_packages;
 mod bots;
 mod caps;
 mod coding;
+mod computer;
 mod conversation_events;
 mod conversation_groups;
 mod conversation_handoff;

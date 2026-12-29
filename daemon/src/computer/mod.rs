@@ -11,7 +11,9 @@ mod mcp_client;
 pub mod observe;
 pub mod page;
 mod reap;
+pub mod screen;
 mod session;
+mod status;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

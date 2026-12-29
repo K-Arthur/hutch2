@@ -12,6 +12,7 @@ TUI section 12). It ships in milestones, one slice per pull request.
 | M2 Trigger hardening | Per-trigger webhook tokens in a header, idempotency, size and rate limits, events marked as outside data | [m2-hooks.md](m2-hooks.md) |
 | M3 Browser use | Browser use at isolation level 0 through Hutch's bridge | [m3-browser.md](m3-browser.md) |
 | M4 Clients | Desktop and TUI screens from the Figma designs | terminal routine files: [m4-tui-routines.md](m4-tui-routines.md); desktop routines list, editor, history and webhook triggers: [m4-desktop-routines.md](m4-desktop-routines.md); the rest planned |
+| M5 Computer use routes | What the computer use screens read and change: diagnostics, browsers open now, each assistant's computer access and profile, a run's browser steps | [m5-computer-routes.md](m5-computer-routes.md) |
 
 Rules that hold for every milestone:
 

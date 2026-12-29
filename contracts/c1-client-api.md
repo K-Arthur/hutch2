@@ -926,6 +926,29 @@ C1 moves to `1.16.0` additively with webhook tokens of their own.
 - New scheduler record reason (C3 `unmapped`, source `hutch:scheduler`):
   `webhook delivery`.
 
+## v1.17 amendment (December 28, 2026)
+
+C1 moves to `1.17.0` additively with the computer use routes the person's
+screens read. All are behind the daemon's bearer token; the agent bridge
+offers none of them.
+
+- `GET /v1/computer/diagnostics` lists what browser use needs here, one row
+  each (`this_computer`, `desktop`, `browser_helper`, `chrome`) with
+  `state` `ok`, `needs`, `checking` or `unavailable` and a `detail` in words.
+  `POST /v1/computer/diagnostics/refresh` checks Chrome's hash again.
+- `GET /v1/computer/sessions` lists the browsers open now;
+  `POST /v1/computer/sessions/{agent_id}/stop` closes one.
+- `GET /v1/agents/{agent_id}/computer` reads an assistant's computer access:
+  `browser`, `desktop` (always false in this version), `level` 0, its
+  profile folder, and the sites the policy allows. `PUT` with
+  `{browser: bool}` grants or removes the six `hutch.computer_*` tools;
+  `{desktop: true}` answers `422 desktop_not_available`.
+  `POST .../computer/profile/clear` deletes the profile (`409 browser_open`
+  while it is open).
+- `GET /v1/runs/{run_id}/screen` lists a run's browser steps with what
+  each was judged to be and what came of it, refusals before the gate, and
+  the browser starting and closing. A private run answers no rows.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -941,7 +964,7 @@ C1 moves to `1.16.0` additively with webhook tokens of their own.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.16.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.17.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

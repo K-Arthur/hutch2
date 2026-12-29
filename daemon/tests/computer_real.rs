@@ -124,6 +124,108 @@ fn executed(h: &RealHarness, run: &str) -> Vec<String> {
         .collect()
 }
 
+/// (kind, tool, outcome) for each Screen row.
+fn screen_rows(screen: &Json) -> Vec<(String, String, String)> {
+    let field = |row: &Json, key: &str| {
+        row.get(key)
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    screen
+        .get("rows")
+        .and_then(Json::as_array)
+        .unwrap_or(&[])
+        .iter()
+        .map(|row| {
+            (
+                field(row, "kind"),
+                field(row, "tool"),
+                field(row, "outcome"),
+            )
+        })
+        .collect()
+}
+
+/// The Screen rows, the open browser and the profile after the Save run.
+fn check_screen_after_save(h: &RealHarness, run: &str) {
+    let (status, screen) = h.call("GET", &format!("/v1/runs/{run}/screen"), None, "");
+    assert_eq!(status, 200, "{screen}");
+    let rows = screen_rows(&screen);
+    assert_eq!(
+        rows.iter()
+            .filter(|(kind, _, _)| kind == "step")
+            .map(|(_, tool, outcome)| (tool.as_str(), outcome.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            ("computer_open", "done"),
+            ("computer_snapshot", "done"),
+            ("computer_click", "done")
+        ],
+        "{screen}"
+    );
+    assert!(
+        rows.iter().any(|(kind, _, _)| kind == "session"),
+        "{screen}"
+    );
+    let (_, sessions) = h.call("GET", "/v1/computer/sessions", None, "");
+    assert!(
+        sessions.to_string().contains("\"bot_id\":\"shopper\""),
+        "{sessions}"
+    );
+    let (_, access) = h.call("GET", "/v1/agents/shopper/computer", None, "");
+    assert_eq!(
+        access.get("browser").and_then(Json::as_bool),
+        Some(true),
+        "{access}"
+    );
+    assert_eq!(
+        access
+            .get("profile")
+            .and_then(|p| p.get("open"))
+            .and_then(Json::as_bool),
+        Some(true)
+    );
+    let (status, refused) = h.call(
+        "POST",
+        "/v1/agents/shopper/computer/profile/clear",
+        Some("clear-open-0001"),
+        "{}",
+    );
+    assert_eq!(
+        status, 409,
+        "an open browser's profile is not cleared: {refused}"
+    );
+}
+
+/// The refused click on the Screen tab; stopping the browser and clearing
+/// its profile at the person's word.
+fn check_screen_after_order(h: &RealHarness, run: &str) {
+    let (_, screen) = h.call("GET", &format!("/v1/runs/{run}/screen"), None, "");
+    assert!(
+        screen_rows(&screen)
+            .iter()
+            .any(|(_, tool, outcome)| tool == "computer_click" && outcome == "refused"),
+        "{screen}"
+    );
+    let (_, stopped) = h.call("POST", "/v1/computer/sessions/shopper/stop", None, "");
+    assert_eq!(
+        stopped.get("stopped").and_then(Json::as_bool),
+        Some(true),
+        "{stopped}"
+    );
+    let (_, sessions) = h.call("GET", "/v1/computer/sessions", None, "");
+    assert_eq!(sessions, Json::Array(Vec::new()));
+    let (status, cleared) = h.call(
+        "POST",
+        "/v1/agents/shopper/computer/profile/clear",
+        Some("clear-shut-0001"),
+        "{}",
+    );
+    assert_eq!(status, 200, "{cleared}");
+    assert_eq!(cleared.get("cleared").and_then(Json::as_bool), Some(true));
+}
+
 fn browsers_left(app_data: &Path) -> usize {
     let marker = app_data.join("computer").to_string_lossy().to_string();
     std::fs::read_dir("/proc")
@@ -168,6 +270,7 @@ fn a_save_click_on_an_allowed_host_runs_and_place_order_is_refused_as_paying() {
             .iter()
             .any(|line| line.starts_with("POST /save"))
     );
+    check_screen_after_save(&h, &run);
 
     let run = h.start_run(
         "shopper",
@@ -176,6 +279,7 @@ fn a_save_click_on_an_allowed_host_runs_and_place_order_is_refused_as_paying() {
     );
     assert_eq!(h.wait_terminal_within(&run, BROWSER_RUN), "completed");
     assert_eq!(class_of(&proposal(&h, &run, "computer_click")), "pay");
+    check_screen_after_order(&h, &run);
     let text = h.agent_text(&run);
     assert!(
         text.contains("sensitive action class"),

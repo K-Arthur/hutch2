@@ -89,38 +89,65 @@ fn chrome_stamp(path: &Path) -> Result<(u64, u64), String> {
 /// Chrome is a 300 MB file, so its full SHA-256 is checked by `verify_chrome`
 /// once per daemon start rather than for every session.
 pub fn load(app_data: &Path) -> Result<Backend, String> {
-    let pin = pin()?;
-    let path = record_path(app_data);
-    let text = std::fs::read_to_string(&path).map_err(|_| {
-        "browser use is not installed; run `hutch-daemon computer install`".to_string()
-    })?;
-    let record = json::parse(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-    let field = |name: &str| {
-        record
-            .get(name)
-            .and_then(Json::as_str)
-            .unwrap_or("")
-            .to_string()
-    };
-    if field("schema_version") != COMPUTER_BACKEND_VERSION {
-        return Err(format!("{} has an unknown schema version", path.display()));
+    let installed = Installed::read(app_data)?;
+    installed.check_helper()?;
+    installed.check_chrome_stamp()?;
+    Ok(installed.backend)
+}
+
+/// The install record, read without checking the files it names, so the
+/// diagnostics screen can say which part needs the person.
+pub struct Installed {
+    pub backend: Backend,
+    chrome_modified: u64,
+}
+
+impl Installed {
+    pub fn read(app_data: &Path) -> Result<Self, String> {
+        pin()?;
+        let path = record_path(app_data);
+        let text = std::fs::read_to_string(&path).map_err(|_| {
+            "browser use is not installed; run `hutch-daemon computer install`".to_string()
+        })?;
+        let record = json::parse(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+        let field = |name: &str| {
+            record
+                .get(name)
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+        if field("schema_version") != COMPUTER_BACKEND_VERSION {
+            return Err(format!("{} has an unknown schema version", path.display()));
+        }
+        let number = |name: &str| record.get(name).and_then(Json::as_u64).unwrap_or(0);
+        Ok(Self {
+            backend: Backend {
+                agent_browser: PathBuf::from(field("agent_browser")),
+                chrome: PathBuf::from(field("chrome")),
+                chrome_sha256: field("chrome_sha256"),
+                chrome_size: number("chrome_size"),
+            },
+            chrome_modified: number("chrome_modified"),
+        })
     }
-    let number = |name: &str| record.get(name).and_then(Json::as_u64).unwrap_or(0);
-    let backend = Backend {
-        agent_browser: PathBuf::from(field("agent_browser")),
-        chrome: PathBuf::from(field("chrome")),
-        chrome_sha256: field("chrome_sha256"),
-        chrome_size: number("chrome_size"),
-    };
-    check_hash(&backend.agent_browser, pin.sha256, "agent-browser")?;
-    let stamp = chrome_stamp(&backend.chrome)?;
-    if stamp != (backend.chrome_size, number("chrome_modified")) {
-        return Err(format!(
-            "Chrome at {} changed since it was installed; reinstall browser use",
-            backend.chrome.display()
-        ));
+
+    /// agent-browser still hashes to the pin.
+    pub fn check_helper(&self) -> Result<(), String> {
+        check_hash(&self.backend.agent_browser, pin()?.sha256, "agent-browser")
     }
-    Ok(backend)
+
+    /// Chrome has the size and modification time it had at install.
+    pub fn check_chrome_stamp(&self) -> Result<(), String> {
+        let chrome = &self.backend.chrome;
+        if chrome_stamp(chrome)? != (self.backend.chrome_size, self.chrome_modified) {
+            return Err(format!(
+                "Chrome at {} changed since it was installed; reinstall browser use",
+                chrome.display()
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// The full check of Chrome against the SHA-256 recorded at install.
