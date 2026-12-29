@@ -104,6 +104,24 @@ pub const CREATOR: &[KeyEntry] = &[
     entry("r / esc", "refresh / back (0 req/s idle)"),
 ];
 
+pub const THEMES: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between themes"),
+    entry("enter", "apply and save the selected theme"),
+    entry("/", "filter themes by name"),
+    entry("r", "reset to Hutch Dark"),
+    entry("1-6 / tab", "switch settings tabs"),
+    entry("esc", "clear filter; else back"),
+];
+
+pub const COMPUTER: &[KeyEntry] = &[
+    entry("k", "check this computer again"),
+    entry("a", "show the next agent's access"),
+    entry("space", "turn this agent's browser on or off"),
+    entry("s", "stop the first browser open now"),
+    entry("1-6 / tab", "switch settings tabs"),
+    entry("esc", "back"),
+];
+
 pub const CONVERSATIONS: &[KeyEntry] = &[
     entry("j / k or arrows", "move between conversations"),
     entry("enter", "open the conversation"),

@@ -148,11 +148,12 @@ fn routines_screen_opens_the_last_run_or_bot() {
     let (mut app, _rx) = routines_app();
     press(&mut app, KeyCode::Char('n'));
     assert!(
-        app.notice
-            .as_deref()
-            .unwrap_or("")
-            .contains("blocked: creating a routine")
+        matches!(app.overlay, Overlay::RoutineEdit(_)),
+        "n opens the routine editor: {:?}",
+        app.overlay
     );
+    press(&mut app, KeyCode::Esc);
+    assert!(matches!(app.overlay, Overlay::None));
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.screen, Screen::RunDetail);
     assert_eq!(app.work.run_detail_run.as_deref(), Some("run-busy"));

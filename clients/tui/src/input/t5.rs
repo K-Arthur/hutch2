@@ -36,7 +36,7 @@ impl App {
                 self.apply_theme(0, true);
             }
             KeyCode::Tab => self.switch_settings_tab(5),
-            KeyCode::Char(digit @ '1'..='5') => {
+            KeyCode::Char(digit @ '1'..='6') => {
                 self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
             }
             _ => {}
@@ -101,7 +101,7 @@ impl App {
             KeyCode::Char('g') | KeyCode::End => self.settings_select(usize::MAX),
             KeyCode::Char('G') | KeyCode::Home => self.work.settings_selected = 0,
             KeyCode::Tab => self.switch_settings_tab(2),
-            KeyCode::Char('1'..='5') => {
+            KeyCode::Char('1'..='6') => {
                 if let KeyCode::Char(digit) = key.code {
                     self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
                 }
@@ -236,7 +236,7 @@ impl App {
                 self.set_notice("provider metadata reloaded from router and provider records");
             }
             KeyCode::Tab => self.switch_settings_tab(4),
-            KeyCode::Char('1'..='5') => {
+            KeyCode::Char('1'..='6') => {
                 if let KeyCode::Char(digit) = key.code {
                     self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
                 }
@@ -255,6 +255,9 @@ impl App {
         if ctrl || alt {
             return;
         }
+        if !matches!(key.code, KeyCode::Char('w' | 'x')) {
+            self.work.hook_confirm = None;
+        }
         match key.code {
             KeyCode::Esc => self.return_from_sub_screen(),
             KeyCode::Char('j') | KeyCode::Down => self.routines_move(1),
@@ -265,9 +268,11 @@ impl App {
             KeyCode::PageUp => self.routines_move(-5),
             KeyCode::Enter | KeyCode::Char('o') => self.open_routine_target(),
             KeyCode::Char('p') | KeyCode::Char(' ') => self.toggle_routine_pause(),
-            KeyCode::Char('n') => self.set_notice(
-                "blocked: creating a routine writes bot config, which this screen does not do in this build",
-            ),
+            KeyCode::Char('r') => self.run_selected_routine(),
+            KeyCode::Char('h') => self.open_routine_history(),
+            KeyCode::Char(pressed @ ('w' | 'x')) => self.hook_token_key(pressed),
+            KeyCode::Char('n') => self.open_new_routine(),
+            KeyCode::Char('e') => self.open_edit_routine(),
             _ => {}
         }
     }

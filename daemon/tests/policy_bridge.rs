@@ -3,6 +3,10 @@ use hutch_daemon::policy::bridge::{acp_response, action_from_permission, parse_p
 use hutch_policy::{ActionClass, Decision, TargetKind};
 
 fn permission(summary: &str) -> Json {
+    permission_for("http_request", summary)
+}
+
+fn permission_for(tool: &str, summary: &str) -> Json {
     Json::object(vec![
         ("sessionId", Json::string("sess-1")),
         (
@@ -26,10 +30,7 @@ fn permission(summary: &str) -> Json {
             "toolCall",
             Json::object(vec![
                 ("toolCallId", Json::string("approval-1")),
-                (
-                    "rawInput",
-                    Json::object(vec![("tool", Json::string("http_request"))]),
-                ),
+                ("rawInput", Json::object(vec![("tool", Json::string(tool))])),
                 (
                     "content",
                     Json::Array(vec![Json::object(vec![(
@@ -176,4 +177,36 @@ fn a_shell_summary_is_a_command_target() {
     assert_eq!(action.class, ActionClass::Delete);
     assert_eq!(action.target.kind, TargetKind::Command);
     assert_eq!(action.target.value, "rm -f disposable.txt");
+}
+
+/// Every ZeroClaw built-in the rendered config leaves on and does not
+/// auto-approve has a deliberate class. The ones Hutch has no typed rule for
+/// stay `Other`, which the gate parks for the person.
+#[test]
+fn each_zeroclaw_built_in_left_on_has_a_deliberate_class() {
+    let cases = [
+        ("shell", "command: ls", ActionClass::Execute),
+        (
+            "web_fetch",
+            "url: https://example.com/a",
+            ActionClass::Network,
+        ),
+        ("file_write", "path: notes.txt", ActionClass::Other),
+        ("file_edit", "path: notes.txt", ActionClass::Other),
+        ("git_operations", "operation: status", ActionClass::Other),
+        ("memory_store", "key: k", ActionClass::Other),
+        ("memory_forget", "key: k", ActionClass::Other),
+        ("ask_user", "question: which file?", ActionClass::Other),
+        ("delegate", "agent: mail", ActionClass::Other),
+    ];
+    for (tool, summary, class) in cases {
+        let parsed = parse_permission(&permission_for(tool, summary)).expect("permission");
+        let action = action_from_permission(&parsed, "do the task");
+        assert_eq!(action.class, class, "{tool}");
+    }
+    let fetch = parse_permission(&permission_for("web_fetch", "url: https://example.com/a"))
+        .expect("permission");
+    let action = action_from_permission(&fetch, "read the page");
+    assert_eq!(action.target.kind, TargetKind::Url);
+    assert_eq!(action.target.value, "https://example.com/a");
 }

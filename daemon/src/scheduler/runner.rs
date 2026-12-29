@@ -62,6 +62,13 @@ pub(crate) fn tick(state: &Arc<ChannelState>, now: &str) -> Result<Json, String>
             events.push(event);
         }
     }
+    events.extend(super::routine_runner::process(
+        state,
+        &store,
+        &mut records,
+        now,
+        now_epoch,
+    )?);
     events.extend(triggers::poll(state, &store, &mut records, &bots, now)?);
     events.extend(watch_runner::process(state, &store, &mut records, now)?);
     if let Some(event) =
