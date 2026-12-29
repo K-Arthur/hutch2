@@ -18,11 +18,13 @@ import { renderRelayTab } from "./settings-relay.js";
 import { renderVoiceTab } from "./settings-voice.js";
 import { renderCreatorTab } from "./settings-creator.js";
 import { renderVideoEditorTab } from "./settings-video-editor.js";
+import { renderComputerSettings } from "./computer.js";
 
 const SETTINGS_TABS = [
   { id: "general", label: "General", title: "General", subtitle: "How Hutch starts and updates. Nothing here changes what assistants may do." },
   { id: "appearance", label: "Appearance", title: "Appearance", subtitle: "How Hutch looks on this computer. Your phone has its own Appearance setting." },
   { id: "rules", label: "Rules", title: "Standing rules", subtitle: "A rule is made when you choose “Always allow” on an approval. Everything else asks you each time." },
+  { id: "computer", label: "Computer use", title: "Computer use", subtitle: "What this computer lets agents do in a browser. Hutch never goes around what your system asks you." },
   { id: "connections", label: "Connections", title: "Connections", subtitle: "What your assistants can reach. Each assistant only uses the ones you give it on its page." },
   { id: "channels", label: "Telegram and email", title: "Telegram and email", subtitle: "Start work from Telegram or email while you're away. A channel can ask for things. It can never approve one." },
   { id: "models", label: "AI service", title: "AI service", subtitle: "The AI Hutch thinks with: where assistants may run, and which model new chats start with." },
@@ -135,6 +137,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
           ${wrap("general", renderGeneralTab(prefs, extras.shortcutsCount, info, daemon))}
           ${wrap("appearance", renderAppearanceTab(choice, prefs, extras.screenReader || {}))}
           ${wrap("rules", renderRulesTab(extras.standingRules, ui.rulesFilter || "all"))}
+          ${wrap("computer", activeTab === "computer" ? `<div data-computer-settings>${renderComputerSettings({ ...(extras.computer || {}), assistants: extras.assistants || [] })}</div>` : "")}
           ${wrap("connections", connectionsBody)}
           ${wrap("channels", renderChannelsTab(extras.channels))}
           ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog))}

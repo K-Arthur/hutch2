@@ -108,6 +108,7 @@ impl App {
             Screen::Feed => self.key_feed(key, ctrl, alt),
             Screen::PrivateChat => self.key_private(key, ctrl, alt, shift),
             Screen::BotSettings => self.key_bot_settings(key, ctrl, alt),
+            Screen::Computer => self.key_computer(key),
             Screen::Conversations => self.key_conversations(key),
             Screen::Conversation => self.key_conversation(key, ctrl, alt),
             Screen::BotPackages => self.key_packages(key),

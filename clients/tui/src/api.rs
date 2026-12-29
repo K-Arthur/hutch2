@@ -128,7 +128,7 @@ pub fn start_private_run(
     decode(client.post("/v1/runs", Some(&body), Duration::from_secs(20))?)
 }
 
-fn encode_query(value: &str) -> String {
+pub(crate) fn encode_query(value: &str) -> String {
     let mut out = String::new();
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {

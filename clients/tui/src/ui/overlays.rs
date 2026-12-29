@@ -6,6 +6,7 @@ use crate::ui::{
 };
 
 mod panels;
+mod routine_edit;
 
 pub(crate) use panels::draw_scroll_panel;
 
@@ -96,6 +97,7 @@ fn render_detail_overlay(buffer: &mut CellBuffer, app: &App, width: usize, heigh
             scroll,
         } => panels::record(buffer, app, width, height, approval_id, *scroll),
         Overlay::RuleEdit(edit) => panels::rule_edit(buffer, app, width, height, edit),
+        Overlay::RoutineEdit(edit) => routine_edit::render(buffer, app, width, height, edit),
         Overlay::RunRecord { run_id, scroll } => {
             panels::run_record(buffer, app, width, height, run_id, *scroll)
         }

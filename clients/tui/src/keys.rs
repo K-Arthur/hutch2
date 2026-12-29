@@ -234,15 +234,6 @@ pub const SETTINGS: &[KeyEntry] = &[
     entry("esc", "cancel an edit; else back"),
 ];
 
-pub const THEMES: &[KeyEntry] = &[
-    entry("j / k or arrows", "move between themes"),
-    entry("enter", "apply and save the selected theme"),
-    entry("/", "filter themes by name"),
-    entry("r", "reset to Hutch Dark"),
-    entry("1-5 / tab", "switch settings tabs"),
-    entry("esc", "clear filter; else back"),
-];
-
 pub const PROVIDERS: &[KeyEntry] = &[
     entry("j / k or arrows", "move between configured providers"),
     entry("enter", "show provider key reference and limits"),
@@ -369,7 +360,8 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         Screen::Coding => Some(("Coding run", CODING)),
         Screen::Feed => Some(("Feed", FEED)),
         Screen::Settings => Some(("Settings", SETTINGS)),
-        Screen::Themes => Some(("Themes", THEMES)),
+        Screen::Themes => Some(("Themes", crate::keys_extra::THEMES)),
+        Screen::Computer => Some(("Computer use", crate::keys_extra::COMPUTER)),
         Screen::Providers => Some(("Providers", PROVIDERS)),
         Screen::Routines => Some(("Routines", ROUTINES)),
         Screen::Files => Some(("Files", FILES)),
