@@ -1,8 +1,6 @@
 //! Authentication audit trail persisted in the accounts store. Events record
 //! what happened and for which account; they never include passwords, tokens,
-//! cookies, reset links or request bodies.
-
-use serde_json::{Value, json};
+//! cookies, reset links, recovery codes or request bodies.
 
 use crate::auth::model::{AuthAudit, AuthStore};
 
@@ -30,21 +28,14 @@ pub fn record(
     }
 }
 
-pub fn recent(auth: &AuthStore, limit: usize) -> Vec<Value> {
+pub fn recent_for(auth: &AuthStore, account_id: &str, limit: usize) -> Vec<AuthAudit> {
     let limit = limit.min(MAX_AUDIT_EVENTS);
     auth.audit
         .iter()
         .rev()
+        .filter(|event| event.account_id.as_deref() == Some(account_id))
         .take(limit)
-        .map(|event| {
-            json!({
-                "ts": event.ts,
-                "event": event.event,
-                "account_id": event.account_id,
-                "outcome": event.outcome,
-                "detail": event.detail,
-            })
-        })
+        .cloned()
         .collect()
 }
 

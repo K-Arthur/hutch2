@@ -9,6 +9,14 @@ use crate::store::{self, ApiError, authenticate_by_id};
 use crate::webhooks;
 
 pub fn route(service: &AccountService, request: &Request) -> Response {
+    let response = route_inner(service, request);
+    harden(response, service)
+}
+
+fn route_inner(service: &AccountService, request: &Request) -> Response {
+    if request.method == "OPTIONS" {
+        return Response::text(405, "method not allowed\n");
+    }
     if let Some(response) = crate::auth_web::route(service, request) {
         return response;
     }
@@ -28,6 +36,43 @@ pub fn route(service: &AccountService, request: &Request) -> Response {
             Response::text(404, "not found\n")
         }
     }
+}
+
+/// Apply browser hardening headers to every response. No CORS permission is
+/// ever granted; pages carry a strict CSP and never load third-party resources.
+fn harden(mut response: Response, service: &AccountService) -> Response {
+    let headers = [
+        ("X-Content-Type-Options", "nosniff".to_string()),
+        ("Referrer-Policy", "no-referrer".to_string()),
+        ("X-Frame-Options", "DENY".to_string()),
+        ("Cross-Origin-Opener-Policy", "same-origin".to_string()),
+        ("Cross-Origin-Resource-Policy", "same-origin".to_string()),
+        (
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=()".to_string(),
+        ),
+        (
+            "Content-Security-Policy",
+            "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+                .to_string(),
+        ),
+    ];
+    for (name, value) in headers {
+        if !response
+            .headers
+            .iter()
+            .any(|(key, _)| key.eq_ignore_ascii_case(name))
+        {
+            response.headers.push((name.to_string(), value));
+        }
+    }
+    if service.auth.secure_cookie() {
+        response.headers.push((
+            "Strict-Transport-Security".to_string(),
+            "max-age=31536000; includeSubDomains".to_string(),
+        ));
+    }
+    response
 }
 
 fn plans_json() -> String {
@@ -78,7 +123,18 @@ pub fn create_account_record(
     let (account, token) = store::new_account(email, now)?;
     let id = account.id.clone();
     let referral = account.referral_code.clone();
+    let normalized = crate::auth::throttle::normalize_email(email);
     service.store.with(move |data| {
+        if data
+            .accounts
+            .iter()
+            .any(|existing| crate::auth::throttle::normalize_email(&existing.email) == normalized)
+        {
+            return Err(ApiError::conflict(
+                "email_taken",
+                "an account with this email already exists",
+            ));
+        }
         data.accounts.push(account);
         Ok(())
     })?;

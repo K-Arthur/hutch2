@@ -3,8 +3,8 @@
 //! Deployment hardening is explicit: a public origin is configured by the
 //! operator, cookies are `Secure` only when TLS is terminated in front of the
 //! service, and forwarded headers are never trusted as identity. The
-//! `trusted_proxy` flag only documents that a proxy fronts the service; it does
-//! not enable forwarded-identity authentication.
+//! `trusted_proxy` flag documents that a proxy fronts the service and enables
+//! client-address rate-limit keys; it never enables forwarded identity.
 
 use crate::error::ApiError;
 use crate::http::Request;
@@ -70,13 +70,19 @@ impl AuthConfig {
             .is_some_and(|argv| !argv.is_empty())
     }
 
-    /// Absolute URL used in verification and reset links.
+    /// Absolute URL used in verification and reset links. Without an
+    /// operator-configured origin the request Host is only honored when it is
+    /// a loopback address, so a forged Host header cannot poison email links.
     pub fn link_url(&self, request: &Request, path: &str) -> String {
         match &self.public_origin {
             Some(origin) => format!("{origin}{path}"),
             None => {
                 let host = request.header("host").unwrap_or("127.0.0.1");
-                format!("http://{host}{path}")
+                if host_is_loopback(host) {
+                    format!("http://{host}{path}")
+                } else {
+                    format!("http://127.0.0.1{path}")
+                }
             }
         }
     }
@@ -89,20 +95,14 @@ impl AuthConfig {
         if let Some(origin) = request.header("origin") {
             return match self.allowed_origin(request, origin) {
                 true => Ok(()),
-                false => Err(ApiError::forbidden(
-                    "origin_mismatch",
-                    "the request origin is not allowed",
-                )),
+                false => Err(origin_mismatch()),
             };
         }
         if let Some(referer) = request.header("referer") {
             let origin = origin_of(referer).unwrap_or("");
             return match self.allowed_origin(request, origin) {
                 true => Ok(()),
-                false => Err(ApiError::forbidden(
-                    "origin_mismatch",
-                    "the request origin is not allowed",
-                )),
+                false => Err(origin_mismatch()),
             };
         }
         Ok(())
@@ -118,6 +118,20 @@ impl AuthConfig {
             }
         }
     }
+}
+
+fn origin_mismatch() -> ApiError {
+    ApiError::forbidden("origin_mismatch", "the request origin is not allowed")
+}
+
+fn host_is_loopback(host: &str) -> bool {
+    let trimmed = host.trim();
+    let hostname = if let Some(rest) = trimmed.strip_prefix('[') {
+        rest.split(']').next().unwrap_or("")
+    } else {
+        trimmed.split(':').next().unwrap_or("")
+    };
+    matches!(hostname, "localhost" | "127.0.0.1" | "::1")
 }
 
 fn validate_origin(raw: &str, secure_cookies: bool) -> Result<String, String> {

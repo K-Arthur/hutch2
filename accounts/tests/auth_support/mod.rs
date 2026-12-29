@@ -45,17 +45,27 @@ pub struct TestServer {
     pub dir: PathBuf,
     pub data_file: PathBuf,
     pub mail_file: PathBuf,
+    pub clock_file: PathBuf,
 }
 
 impl TestServer {
+    pub const START_CLOCK: u64 = 1_800_000_000;
+
     pub fn start(name: &str, configure: impl FnOnce(&mut Config, &PathBuf)) -> Self {
         let dir = temp_dir(name);
         let data_file = dir.join("accounts.json");
         let mail_file = dir.join("mail.txt");
+        let clock_file = dir.join("clock");
+        std::fs::write(&clock_file, Self::START_CLOCK.to_string()).expect("clock");
         let mut config = Config {
             listen: "127.0.0.1:0".to_string(),
             data_file: data_file.clone(),
-            mail_command: Some(vec!["tee".to_string(), mail_file.display().to_string()]),
+            clock_file: Some(clock_file.clone()),
+            mail_command: Some(vec![
+                "tee".to_string(),
+                "-a".to_string(),
+                mail_file.display().to_string(),
+            ]),
             ..Config::default()
         };
         configure(&mut config, &dir);
@@ -67,7 +77,25 @@ impl TestServer {
             dir,
             data_file,
             mail_file,
+            clock_file,
         }
+    }
+
+    pub fn now(&self) -> u64 {
+        std::fs::read_to_string(&self.clock_file)
+            .ok()
+            .and_then(|text| text.trim().parse::<u64>().ok())
+            .unwrap_or(Self::START_CLOCK)
+    }
+
+    pub fn set_clock(&self, value: u64) {
+        std::fs::write(&self.clock_file, value.to_string()).expect("clock");
+    }
+
+    pub fn advance(&self, seconds: u64) -> u64 {
+        let next = self.now().saturating_add(seconds);
+        self.set_clock(next);
+        next
     }
 
     pub fn call(
@@ -77,23 +105,19 @@ impl TestServer {
         headers: &[(String, String)],
         body: &str,
     ) -> RawResponse {
-        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).expect("connect");
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-        let mut request = format!(
-            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n",
-            self.port
-        );
-        for (name, value) in headers {
-            request.push_str(&format!("{name}: {value}\r\n"));
-        }
-        request.push_str(&format!(
-            "Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        ));
-        stream.write_all(request.as_bytes()).expect("write");
-        let mut raw = Vec::new();
-        stream.read_to_end(&mut raw).expect("read");
-        parse_response(&raw)
+        let host = format!("127.0.0.1:{}", self.port);
+        self.call_with_host(&host, method, path, headers, body)
+    }
+
+    pub fn call_with_host(
+        &self,
+        host: &str,
+        method: &str,
+        path: &str,
+        headers: &[(String, String)],
+        body: &str,
+    ) -> RawResponse {
+        call_at(self.port, host, method, path, headers, body)
     }
 
     pub fn json(
@@ -114,14 +138,29 @@ impl TestServer {
         std::fs::read_to_string(&self.mail_file).unwrap_or_default()
     }
 
-    pub fn mail_token(&self, path_prefix: &str) -> String {
+    pub fn mail_tokens(&self, path_prefix: &str) -> Vec<String> {
         let text = self.mail_text();
         let marker = format!("{path_prefix}token=");
-        let start = text.find(&marker).expect("mail link") + marker.len();
-        text[start..]
-            .chars()
-            .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '-' || *ch == '_')
-            .collect()
+        let mut tokens = Vec::new();
+        let mut rest = text.as_str();
+        while let Some(index) = rest.find(&marker) {
+            let start = index + marker.len();
+            let token: String = rest[start..]
+                .chars()
+                .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '-' || *ch == '_')
+                .collect();
+            if !token.is_empty() {
+                tokens.push(token);
+            }
+            rest = &rest[start..];
+        }
+        tokens
+    }
+
+    pub fn mail_token(&self, path_prefix: &str) -> String {
+        self.mail_tokens(path_prefix)
+            .pop()
+            .expect("mail link token")
     }
 }
 
@@ -158,6 +197,30 @@ pub fn parse_response(raw: &[u8]) -> RawResponse {
     }
 }
 
+pub fn call_at(
+    port: u16,
+    host: &str,
+    method: &str,
+    path: &str,
+    headers: &[(String, String)],
+    body: &str,
+) -> RawResponse {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+    let mut request = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\n");
+    for (name, value) in headers {
+        request.push_str(&format!("{name}: {value}\r\n"));
+    }
+    request.push_str(&format!(
+        "Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    ));
+    stream.write_all(request.as_bytes()).expect("write");
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).expect("read");
+    parse_response(&raw)
+}
+
 pub fn cookie_jar(response: &RawResponse, jar: &mut HashMap<String, String>) {
     for cookie in &response.set_cookies {
         let Some((pair, _)) = cookie.split_once(';') else {
@@ -190,6 +253,28 @@ pub fn form(fields: &[(&str, &str)]) -> String {
     fields
         .iter()
         .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+pub fn url_encode(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'@' => {
+                out.push(byte as char)
+            }
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+/// Encode a form where values may contain reserved characters such as `@`.
+pub fn safe_form(fields: &[(&str, &str)]) -> String {
+    fields
+        .iter()
+        .map(|(key, value)| format!("{key}={}", url_encode(value)))
         .collect::<Vec<_>>()
         .join("&")
 }

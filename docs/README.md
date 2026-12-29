@@ -32,6 +32,10 @@ edit them here. Dated performance baselines live in
 - [vault-and-secure-sign-in.md](vault-and-secure-sign-in.md) — Vault key
   hierarchy and encryption, SecretRef resolution, audit chain, web account
   sign-in/session model, threat model and operator verification contract.
+- [authentication.md](authentication.md) — implemented identity lifecycle,
+  Argon2id passwords, sessions/refresh rotation, CSRF/headers, TOTP MFA and
+  recovery, reauthentication, throttling, audit, deployment runbook,
+  edge-case matrix, adversarial review and verification matrix.
 - [tui/TUI-KEYBOARD-AND-INTERACTION.md](tui/TUI-KEYBOARD-AND-INTERACTION.md) —
   shipped keyboard map.
 - [approvals.md](approvals.md) — approval lifecycle and ACP adapter, Telegram

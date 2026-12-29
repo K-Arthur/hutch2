@@ -1,149 +1,108 @@
-//! Durable accounts, subscription identifiers, devices and opaque sync blobs.
+//! Durable accounts, subscription identifiers, devices, auth state and opaque
+//! sync blobs.
 //!
-//! Only Stripe identifiers and entitlement state are stored; card data never
-//! reaches this service. The file is written atomically 0600 on Unix.
+//! Every read and write reloads the file under both an in-process mutex and an
+//! OS advisory lock on a sidecar lock file. Multiple accounts processes that
+//! share one data file therefore see the same sessions, revocations, throttles
+//! and one-time token consumptions without stale caches.
 
-use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::auth::model::AuthStore;
+pub use crate::error::ApiError;
+pub use crate::store_model::{Account, Device, PendingEmail, StoreData, SyncBlob};
+
 use crate::plans;
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct StoreData {
-    #[serde(default)]
-    pub accounts: Vec<Account>,
-    #[serde(default)]
-    pub processed_events: Vec<String>,
-    #[serde(default)]
-    pub founders_sold: u64,
-    #[serde(default)]
-    pub pending_founder_sessions: Vec<String>,
-    #[serde(default)]
-    pub sync_blobs: BTreeMap<String, SyncBlob>,
-    #[serde(default)]
-    pub auth: AuthStore,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Account {
-    pub id: String,
-    pub email: String,
-    pub token_hash: String,
-    pub referral_code: String,
-    #[serde(default)]
-    pub referred_by: Option<String>,
-    #[serde(default)]
-    pub trial_started_at: Option<u64>,
-    #[serde(default)]
-    pub trial_ends_at: Option<u64>,
-    #[serde(default)]
-    pub student_verified_at: Option<u64>,
-    #[serde(default)]
-    pub student_verified_until: Option<u64>,
-    #[serde(default)]
-    pub stripe_customer_id: Option<String>,
-    #[serde(default)]
-    pub stripe_subscription_id: Option<String>,
-    #[serde(default)]
-    pub plan: Option<String>,
-    #[serde(default = "default_status")]
-    pub status: String,
-    #[serde(default)]
-    pub current_period_end: Option<u64>,
-    #[serde(default)]
-    pub cancel_at_period_end: bool,
-    #[serde(default)]
-    pub refunded: bool,
-    #[serde(default)]
-    pub founder: bool,
-    #[serde(default)]
-    pub founder_guarantee_until: Option<u64>,
-    #[serde(default)]
-    pub supporter_amount_cents: Option<u64>,
-    #[serde(default)]
-    pub stopped_at: Option<u64>,
-    #[serde(default)]
-    pub stop_reason: Option<String>,
-    pub created_at: u64,
-    pub updated_at: u64,
-    #[serde(default)]
-    pub devices: Vec<Device>,
-    #[serde(default)]
-    pub referral_months: BTreeMap<String, u32>,
-    #[serde(default)]
-    pub password_hash: Option<String>,
-    #[serde(default)]
-    pub email_verified: bool,
-    #[serde(default)]
-    pub email_verified_at: Option<u64>,
-}
-
-fn default_status() -> String {
-    "none".to_string()
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Device {
-    pub device_id: String,
-    pub kind: String,
-    pub name: String,
-    pub registered_at: u64,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct SyncBlob {
-    pub ciphertext: String,
-    pub updated_at: u64,
-}
 
 #[derive(Clone, Debug)]
 pub struct Store {
     path: PathBuf,
-    inner: Arc<Mutex<StoreData>>,
+    lock_path: PathBuf,
 }
+
+static PATH_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 impl Store {
     pub fn open(path: PathBuf) -> Result<Self, String> {
-        let data = if path.exists() {
+        if path.exists() {
             let text = std::fs::read_to_string(&path)
                 .map_err(|error| format!("cannot read the accounts store: {error}"))?;
-            serde_json::from_str(&text)
-                .map_err(|error| format!("the accounts store is malformed: {error}"))?
-        } else {
-            StoreData::default()
-        };
-        Ok(Self {
-            path,
-            inner: Arc::new(Mutex::new(data)),
-        })
+            serde_json::from_str::<StoreData>(&text)
+                .map_err(|error| format!("the accounts store is malformed: {error}"))?;
+        }
+        let lock_path = path.with_extension("lock");
+        Ok(Self { path, lock_path })
     }
 
+    /// Serialize a read-modify-write against every other thread and process
+    /// sharing this data file. Mutations performed before an API error are
+    /// committed too: throttles, audit denials, challenge attempts and
+    /// consumed one-time tokens must survive the refused request. Callers
+    /// validate inputs before mutating anything else.
     pub fn with<T>(
         &self,
         change: impl FnOnce(&mut StoreData) -> Result<T, ApiError>,
     ) -> Result<T, ApiError> {
-        let mut data = self.lock()?;
-        let result = change(&mut data)?;
+        let process = process_lock(&self.path);
+        let _process_guard = process
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _file_lock = self.acquire_file_lock()?;
+        let mut data = self.load()?;
+        let result = change(&mut data);
         self.persist(&data)?;
-        Ok(result)
+        result
     }
 
     pub fn read<T>(&self, view: impl FnOnce(&StoreData) -> T) -> Result<T, ApiError> {
-        let data = self.lock()?;
+        let process = process_lock(&self.path);
+        let _process_guard = process
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _file_lock = self.acquire_file_lock()?;
+        let data = self.load()?;
         Ok(view(&data))
     }
 
-    fn lock(&self) -> Result<MutexGuard<'_, StoreData>, ApiError> {
-        self.inner
-            .lock()
-            .map_err(|_| ApiError::internal("the accounts store is unavailable"))
+    fn acquire_file_lock(&self) -> Result<std::fs::File, ApiError> {
+        if let Some(parent) = self.lock_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| {
+                ApiError::internal(&format!("cannot create the accounts directory: {error}"))
+            })?;
+        }
+        let mut options = std::fs::OpenOptions::new();
+        options.create(true).read(true).write(true).truncate(false);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = options.open(&self.lock_path).map_err(|error| {
+            ApiError::internal(&format!("cannot open the accounts lock file: {error}"))
+        })?;
+        file.lock().map_err(|error| {
+            ApiError::internal(&format!("cannot lock the accounts store: {error}"))
+        })?;
+        Ok(file)
+    }
+
+    fn load(&self) -> Result<StoreData, ApiError> {
+        if !self.path.exists() {
+            return Ok(StoreData::default());
+        }
+        let text = std::fs::read_to_string(&self.path).map_err(|error| {
+            ApiError::internal(&format!("cannot read the accounts store: {error}"))
+        })?;
+        serde_json::from_str(&text).map_err(|error| {
+            ApiError::internal(&format!("the accounts store is malformed: {error}"))
+        })
     }
 
     fn persist(&self, data: &StoreData) -> Result<(), ApiError> {
@@ -155,9 +114,10 @@ impl Store {
         let text = serde_json::to_string_pretty(data).map_err(|error| {
             ApiError::internal(&format!("cannot encode the accounts store: {error}"))
         })?;
+        let sequence = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         let temporary = self
             .path
-            .with_extension(format!("tmp-{}", std::process::id()));
+            .with_extension(format!("tmp-{}-{sequence}", std::process::id()));
         write_private(&temporary, &text)?;
         std::fs::rename(&temporary, &self.path).map_err(|error| {
             let _ = std::fs::remove_file(&temporary);
@@ -166,7 +126,16 @@ impl Store {
     }
 }
 
-pub use crate::error::ApiError;
+fn process_lock(path: &Path) -> Arc<Mutex<()>> {
+    let registry = PATH_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut map = registry
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    Arc::clone(
+        map.entry(path.to_path_buf())
+            .or_insert_with(|| Arc::new(Mutex::new(()))),
+    )
+}
 
 fn write_private(path: &PathBuf, text: &str) -> Result<(), ApiError> {
     use std::io::Write;
@@ -242,15 +211,16 @@ pub fn new_account_with_password(
         password_hash,
         email_verified: false,
         email_verified_at: None,
+        pending_email: None,
     };
     Ok((account, token))
 }
 
 pub fn authenticate<'a>(data: &'a StoreData, token: &str) -> Option<&'a Account> {
     let hash = sha256_hex(token.as_bytes());
-    data.accounts
-        .iter()
-        .find(|account| account.token_hash == hash)
+    data.accounts.iter().find(|account| {
+        crate::auth::encoding::constant_time_eq(account.token_hash.as_bytes(), hash.as_bytes())
+    })
 }
 
 pub fn authenticate_by_id<'a>(
@@ -268,9 +238,13 @@ pub fn authenticate_by_id_mut<'a>(
     token: &str,
 ) -> Option<&'a mut Account> {
     let hash = sha256_hex(token.as_bytes());
-    data.accounts
-        .iter_mut()
-        .find(|account| account.id == account_id && account.token_hash == hash)
+    data.accounts.iter_mut().find(|account| {
+        account.id == account_id
+            && crate::auth::encoding::constant_time_eq(
+                account.token_hash.as_bytes(),
+                hash.as_bytes(),
+            )
+    })
 }
 
 pub fn register_device(
@@ -328,14 +302,18 @@ fn check_household_limit(account: &Account, kind: &str) -> Result<(), ApiError> 
             account
                 .devices
                 .iter()
-                .filter(|d| d.kind == "desktop")
+                .filter(|device| device.kind == "desktop")
                 .count(),
             plans::MAX_DESKTOPS,
             "computers",
         )
     } else {
         (
-            account.devices.iter().filter(|d| d.kind == "phone").count(),
+            account
+                .devices
+                .iter()
+                .filter(|device| device.kind == "phone")
+                .count(),
             plans::MAX_PHONES,
             "phones",
         )
@@ -361,7 +339,7 @@ pub fn remove_device(account: &mut Account, device_id: &str) -> bool {
 
 pub fn year_key(now: u64) -> String {
     // 1970-01-01 plus whole years is approximated through 365-day years for the
-    // referral ledger key; the cap is an annual allowance, not a calendar date.
+    // referral ledger key; the cap is an annual allowance, not a calendar day.
     let year = 1970 + now / 31_536_000;
     year.to_string()
 }

@@ -1,11 +1,13 @@
-//! Session cookie parsing and attributes. Access cookies are `HttpOnly`,
-//! `SameSite=Lax`, path `/`; refresh cookies are `HttpOnly`, `SameSite=Strict`,
-//! path `/v1/auth`; both get `Secure` when the service is configured for TLS.
+//! Session and MFA cookie parsing and attributes. Access cookies are
+//! `HttpOnly`, `SameSite=Lax`, path `/`; refresh and MFA challenge cookies are
+//! `HttpOnly`, `SameSite=Strict`, path `/`; all get `Secure` when the service
+//! is configured for TLS termination.
 
 use crate::http::Request;
 
 pub const ACCESS_COOKIE: &str = "hutch_session";
 pub const REFRESH_COOKIE: &str = "hutch_refresh";
+pub const MFA_COOKIE: &str = "hutch_mfa";
 pub const CSRF_HEADER: &str = "x-csrf-token";
 pub const CSRF_FIELD: &str = "csrf_token";
 
@@ -31,7 +33,11 @@ pub fn access_cookie(token: &str, max_age: u64, secure: bool) -> (String, String
 }
 
 pub fn refresh_cookie(token: &str, max_age: u64, secure: bool) -> (String, String) {
-    set_cookie(REFRESH_COOKIE, token, max_age, "/v1/auth", "Strict", secure)
+    set_cookie(REFRESH_COOKIE, token, max_age, "/", "Strict", secure)
+}
+
+pub fn mfa_cookie(token: &str, max_age: u64, secure: bool) -> (String, String) {
+    set_cookie(MFA_COOKIE, token, max_age, "/", "Strict", secure)
 }
 
 pub fn clear_access_cookie(secure: bool) -> (String, String) {
@@ -39,7 +45,11 @@ pub fn clear_access_cookie(secure: bool) -> (String, String) {
 }
 
 pub fn clear_refresh_cookie(secure: bool) -> (String, String) {
-    set_cookie(REFRESH_COOKIE, "", 0, "/v1/auth", "Strict", secure)
+    set_cookie(REFRESH_COOKIE, "", 0, "/", "Strict", secure)
+}
+
+pub fn clear_mfa_cookie(secure: bool) -> (String, String) {
+    set_cookie(MFA_COOKIE, "", 0, "/", "Strict", secure)
 }
 
 fn set_cookie(
@@ -52,6 +62,9 @@ fn set_cookie(
 ) -> (String, String) {
     let mut text =
         format!("{name}={value}; Path={path}; Max-Age={max_age}; HttpOnly; SameSite={same_site}");
+    if max_age == 0 {
+        text.push_str("; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
+    }
     if secure {
         text.push_str("; Secure");
     }
