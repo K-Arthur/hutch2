@@ -6,8 +6,10 @@ use super::http::{HttpRequest, HttpTransport};
 use super::types::*;
 
 pub mod directory;
+mod directory_shapes;
 mod hosted;
 mod local;
+mod local_list;
 mod openrouter;
 mod rate_sheet;
 
@@ -59,8 +61,8 @@ pub fn list_local_models(
         return Err(format!("provider {} is not a local provider", provider.id));
     }
     match provider.kind {
-        ProviderKind::Ollama => local::list_ollama(provider, transport),
-        _ => local::list_other(provider, transport),
+        ProviderKind::Ollama => local_list::list_ollama(provider, transport),
+        _ => local_list::list_other(provider, transport),
     }
 }
 
@@ -83,21 +85,33 @@ pub fn fetch_models(
         return Err("provider fetch needs at least one --model".to_string());
     }
     let secret = resolve_secret(provider, credentials)?;
+    fetch_models_with_secret(provider, specs, secret.as_deref(), transport)
+}
+
+/// Fetch live metadata using an already-resolved secret, so account-selected
+/// credentials and setup checks use the same resolved key.
+pub fn fetch_models_with_secret(
+    provider: &ProviderInfo,
+    specs: &[ModelSpec],
+    secret: Option<&str>,
+    transport: &dyn HttpTransport,
+) -> Result<Vec<ModelMetadata>, String> {
+    if specs.is_empty() {
+        return Err("provider fetch needs at least one --model".to_string());
+    }
     if let Some(entry) = super::directory::entry_for(provider)
         && provider.kind != ProviderKind::OpenRouter
     {
-        return directory::models(provider, entry, specs, secret.as_deref(), transport);
+        return directory::models(provider, entry, specs, secret, transport);
     }
     match provider.kind {
-        ProviderKind::OpenRouter => {
-            openrouter::models(provider, specs, secret.as_deref(), transport)
+        ProviderKind::OpenRouter => openrouter::models(provider, specs, secret, transport),
+        ProviderKind::Anthropic | ProviderKind::OpenAi | ProviderKind::Other => {
+            hosted::models(provider, specs, secret, transport)
         }
-        ProviderKind::Anthropic | ProviderKind::OpenAi => {
-            hosted::models(provider, specs, secret.as_deref(), transport)
-        }
-        ProviderKind::Ollama => local::ollama(provider, specs, secret.as_deref(), transport),
-        ProviderKind::LmStudio | ProviderKind::Local | ProviderKind::Other => {
-            local::other(provider, specs, secret.as_deref(), transport)
+        ProviderKind::Ollama => local::ollama(provider, specs, secret, transport),
+        ProviderKind::LmStudio | ProviderKind::Local => {
+            local::other(provider, specs, secret, transport)
         }
     }
 }
@@ -115,21 +129,7 @@ pub fn resolve_secret(
 }
 
 pub(crate) fn auth_headers(provider: &ProviderInfo, secret: Option<&str>) -> Vec<(String, String)> {
-    let mut headers = vec![("Accept".to_string(), "application/json".to_string())];
-    match provider.kind {
-        ProviderKind::Anthropic => {
-            if let Some(secret) = secret {
-                headers.push(("x-api-key".to_string(), secret.to_string()));
-                headers.push(("anthropic-version".to_string(), "2023-06-01".to_string()));
-            }
-        }
-        _ => {
-            if let Some(secret) = secret {
-                headers.push(("Authorization".to_string(), format!("Bearer {secret}")));
-            }
-        }
-    }
-    headers
+    super::auth_header::headers(provider, secret, true).unwrap_or_default()
 }
 
 pub(crate) fn get_json(
@@ -138,7 +138,7 @@ pub(crate) fn get_json(
     secret: Option<&str>,
     url: &str,
 ) -> Result<Json, String> {
-    let mut headers = auth_headers(provider, secret);
+    let mut headers = super::auth_header::headers(provider, secret, true)?;
     let session = format!("setup-{}", provider.id);
     headers.extend(super::directory::request_headers(provider, &session));
     let response = transport.send(&HttpRequest {
@@ -171,28 +171,6 @@ pub(crate) fn provider_http_error(status: u16, body: &str) -> String {
         })
         .unwrap_or_else(|| body.trim().chars().take(200).collect());
     format!("provider returned HTTP {status}: {message}")
-}
-
-pub(crate) fn billing_error(status: u16, lower_body: &str) -> bool {
-    if status == 402 {
-        return true;
-    }
-    if !matches!(status, 400 | 403 | 422 | 429) {
-        return false;
-    }
-    [
-        "insufficient",
-        "quota",
-        "billing",
-        "credit",
-        "balance",
-        "payment",
-        "spend limit",
-        "budget exceeded",
-        "allowance",
-    ]
-    .iter()
-    .any(|marker| lower_body.contains(marker))
 }
 
 pub(crate) fn join_url(base: &str, path: &str) -> String {

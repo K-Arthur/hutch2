@@ -245,6 +245,7 @@ pub fn send_stream(
         trigger: Some(FallbackTrigger::Outage),
         billing: false,
         message,
+        retry_after_seconds: None,
     };
     let mut parser = ResponsesStream::new(provider, emit, emitted, cancel);
     let outcome = {
@@ -266,6 +267,7 @@ pub fn send_stream(
         trigger: None,
         billing: false,
         message,
+        retry_after_seconds: None,
     })
 }
 
@@ -302,6 +304,7 @@ pub fn send_json(
         trigger: Some(FallbackTrigger::Outage),
         billing: false,
         message,
+        retry_after_seconds: None,
     })?;
     if !(200..300).contains(&response.status) {
         return Err(request::http_error(response.status, &response.body));
@@ -310,11 +313,13 @@ pub fn send_json(
         trigger: Some(FallbackTrigger::Outage),
         billing: false,
         message: format!("responses API body is not JSON: {error}"),
+        retry_after_seconds: None,
     })?;
     answer::from_response(&value, provider, false).map_err(|message| AttemptError {
         trigger: None,
         billing: false,
         message,
+        retry_after_seconds: None,
     })
 }
 

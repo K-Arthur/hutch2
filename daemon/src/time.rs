@@ -16,6 +16,15 @@ pub fn unix_millis() -> u128 {
 }
 
 pub fn add_seconds(timestamp: &str, seconds: u64) -> Option<String> {
+    shift_seconds(timestamp, i64::try_from(seconds).ok()?)
+}
+
+/// Subtract `seconds` from a UTC RFC3339 timestamp, keeping any fraction.
+pub fn subtract_seconds(timestamp: &str, seconds: u64) -> Option<String> {
+    shift_seconds(timestamp, -i64::try_from(seconds).ok()?)
+}
+
+fn shift_seconds(timestamp: &str, delta: i64) -> Option<String> {
     let (date, time) = timestamp.split_once('T')?;
     let (clock, fraction) = split_fraction(time.strip_suffix('Z')?)?;
     let days = days_from_civil(parse_component(date, '-', 3)?);
@@ -23,7 +32,7 @@ pub fn add_seconds(timestamp: &str, seconds: u64) -> Option<String> {
     let total = days
         .checked_mul(86_400)?
         .checked_add(i64::from(hour) * 3_600 + i64::from(minute) * 60 + i64::from(second))?;
-    let total = total.checked_add(i64::try_from(seconds).ok()?)?;
+    let total = total.checked_add(delta)?;
     Some(format_rfc3339(total, fraction))
 }
 

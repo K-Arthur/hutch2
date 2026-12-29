@@ -171,13 +171,29 @@ fn set_message_content(message: &Json, content: Json) -> Json {
 }
 
 /// Collect validated images referenced by a local tool result JSON (for
-/// example `delivery_check` contact sheets) into content blocks.
+/// example `delivery_check` contact sheets) into content blocks. The newest
+/// images win when a result names more than one model turn allows; omitted
+/// images are reported in text rather than silently dropped.
 pub fn result_artifact_blocks(app_data: &Path, value: &Json) -> Vec<ContentBlock> {
     let mut paths = Vec::new();
     collect_image_paths(value, &mut paths);
-    let mut blocks = Vec::new();
+    let mut unique: Vec<String> = Vec::new();
     for path in paths {
-        match image_from_artifact_path(app_data, &path) {
+        if !unique.contains(&path) {
+            unique.push(path);
+        }
+    }
+    let total = unique.len();
+    let start = total.saturating_sub(crate::provider::image::MAX_IMAGES_PER_TURN);
+    let mut blocks = Vec::new();
+    if start > 0 {
+        blocks.push(ContentBlock::Text(format!(
+            "[image artifacts omitted: {} earlier image(s) kept out of this turn]",
+            start
+        )));
+    }
+    for path in &unique[start..] {
+        match image_from_artifact_path(app_data, path) {
             Ok(image) => blocks.push(ContentBlock::Image(image)),
             Err(error) => blocks.push(ContentBlock::Text(format!(
                 "[image artifact rejected: {error}]"

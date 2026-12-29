@@ -88,6 +88,7 @@ fn openrouter_model(
         tool_formats,
         execution_modes: crate::provider::capability::default_execution_modes(),
         responses_api: None,
+        ..Default::default()
     })
 }
 

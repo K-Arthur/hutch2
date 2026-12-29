@@ -179,6 +179,22 @@ pub fn encode_base64(bytes: &[u8]) -> String {
     codec::encode_base64(bytes)
 }
 
+/// Decode a base64 provider payload with the same bounds as image validation.
+pub fn decode_base64(data: &str) -> Result<Vec<u8>, String> {
+    codec::decode_base64_checked(data)
+}
+
+/// Inspect and clean one provider image payload (strips JPEG EXIF, rejects
+/// unsupported MIME, zero/oversized dimensions and byte overflows).
+pub fn inspect_image_bytes(
+    mime: &str,
+    bytes: &[u8],
+) -> Result<(String, Vec<u8>, u32, u32), String> {
+    let block = ImageBlock::from_base64(mime, &encode_base64(bytes), None)?;
+    let clean = codec::decode_base64_checked(&block.data_base64)?;
+    Ok((block.mime, clean, block.width, block.height))
+}
+
 fn normalize_mime(mime: &str) -> Result<String, String> {
     let normalized = mime.trim().to_ascii_lowercase();
     if ALLOWED_IMAGE_MIMES.contains(&normalized.as_str()) {

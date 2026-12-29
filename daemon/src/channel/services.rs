@@ -34,6 +34,12 @@ pub(super) fn build_services(
     let vault = crate::vault::Vault::open(app_data)
         .map(Arc::new)
         .map_err(|error| format!("vault {}: {error}", error.code()));
+    let media = Arc::new(crate::media::MediaService::new(
+        app_data.to_path_buf(),
+        Arc::clone(policy),
+        Arc::clone(store),
+    ));
+    media.recover_generations();
     let mail = Arc::new(crate::mail::MailService::new(
         app_data.to_path_buf(),
         Arc::clone(store),
@@ -44,11 +50,7 @@ pub(super) fn build_services(
     ));
     ChannelServices {
         voice: Arc::new(crate::voice::VoiceService::new(app_data.to_path_buf())),
-        media: Arc::new(crate::media::MediaService::new(
-            app_data.to_path_buf(),
-            Arc::clone(policy),
-            Arc::clone(store),
-        )),
+        media,
         studio: Arc::new(crate::studio::StudioService::with_policy_and_transport(
             app_data.to_path_buf(),
             policy.files().workspace.clone(),

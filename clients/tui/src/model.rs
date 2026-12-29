@@ -210,8 +210,9 @@ pub struct ProviderKeys {
     pub records: Vec<ProviderRecord>,
     #[serde(default)]
     pub zdr: Vec<ProviderZdr>,
+    #[serde(default)]
+    pub catalog: serde_json::Value,
 }
-
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Caps {
     #[serde(default)]
@@ -231,7 +232,6 @@ pub struct CapsView {
     #[serde(default)]
     pub caps: Caps,
 }
-
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Cost {
     #[serde(default)]

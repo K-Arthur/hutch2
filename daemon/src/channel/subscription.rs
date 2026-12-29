@@ -139,14 +139,22 @@ fn connect_key(
     entry: &Entry,
     body: &Json,
 ) -> Result<Json, SetupError> {
-    setup::allow_fields(body, &["key"])?;
+    setup::allow_fields(body, &["key", "account_id", "label"])?;
     let raw = setup::required_text(body, "key")?;
+    let account_id = setup::text(body, "account_id")?
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let Some(id) = account_id {
+        crate::provider::auth::validate_account_id(id)
+            .map_err(|error| SetupError::invalid("invalid_account_id", error))?;
+    }
+    let label = setup::text(body, "label")?;
     let provider = plan_provider(entry)?;
     let (key, listed) = plan_key::verify(deps, &provider, raw)?;
     let profile = setup::catalog::hosted(provider.id)?;
     let store = super::routes::store(state)
         .map_err(|message| SetupError::unavailable("store_error", message))?;
-    let outcome = setup::provider::connect_hosted(
+    let outcome = setup::provider::connect_hosted_account(
         &state.app_data,
         store,
         profile,
@@ -154,12 +162,23 @@ fn connect_key(
         None,
         Arc::clone(&deps.transport),
         Arc::clone(&deps.credentials),
+        account_id,
+        label,
     )?;
-    plan_key::keep(&state.app_data, deps, &provider, &key)?;
-    let key_ref = outcome
-        .key_ref
-        .clone()
-        .unwrap_or_else(|| plan_key::credential_ref(&provider));
+    let reference = match account_id {
+        Some(id) => crate::provider::auth::account_credential_ref(provider.id, id),
+        None => plan_key::credential_ref(&provider),
+    };
+    plan_key::keep_at(
+        &state.app_data,
+        deps,
+        &provider,
+        &key,
+        &reference,
+        account_id,
+        label,
+    )?;
+    let key_ref = outcome.key_ref.clone().unwrap_or(reference);
     Ok(Json::object(vec![
         ("connected", Json::Bool(true)),
         ("provider", Json::string(provider.id)),

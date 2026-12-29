@@ -133,6 +133,7 @@ fn build_lines(app: &App, width: usize) -> Built {
         push_models(&mut built, view, width);
     }
     push_actions(&mut built, width);
+    crate::ui::provider_catalog::push_catalogs(&mut built.lines, app, width);
     built
 }
 

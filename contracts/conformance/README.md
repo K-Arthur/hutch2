@@ -93,6 +93,12 @@ package's group entry conversation with Hutch's opening note, its two
 version `offered`, the changed agent's `agent.updated`, the update `applied`,
 then `bot.removed`.
 
+`v1.3-c4.json` validates a C4 1.3.0 provider record carrying `protocol`,
+`region` and `runtimes`; `v1.14-c4.json` validates a C4 1.4.0 record with
+`organization`, `project`, `api_version` and model `canonical_id`/`aliases`/
+`route_capabilities`; `v1.19-c1.json` validates the `ProviderCatalog` entry
+and the `MediaProviderEntry`/`GenerationJob` media provider shapes.
+
 The checker validates the v1.1 through v1.8 JSONL records against C3 (and
 nested C2 `PolicyDecision` payloads), validates the v1.2 through v1.4 and v1.8
 C1 records against the C1 component schemas, validates the v1.4 C4 records, and

@@ -23,7 +23,7 @@ mod retry;
 mod stream;
 
 use answer::ParsedProxyRequest;
-use context::ContextBody;
+use context::{ContextBody, proxy_chat_compatible};
 
 fn validate_private_request(
     request: &mut crate::provider::RunRequest,
@@ -224,10 +224,16 @@ impl Router {
             }
             return Ok(());
         }
-        if decision.provider.provider.kind != ProviderKind::Anthropic {
+        let protocol =
+            crate::provider::definition::for_provider(&decision.provider.provider).protocol;
+        if proxy_chat_compatible(protocol) {
             return Ok(());
         }
-        let message = "the ACP proxy forwards OpenAI chat-completions; Anthropic routes need message translation this slice does not provide".to_string();
+        let message = format!(
+            "the ACP proxy forwards OpenAI chat-completions; provider {} uses {} which needs message translation this slice does not provide",
+            decision.provider.provider.id,
+            protocol.as_str()
+        );
         if !private {
             self.record_proxy_error(run_id, &message)?;
         }

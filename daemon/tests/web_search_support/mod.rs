@@ -258,6 +258,8 @@ pub fn input(query: &str) -> WebSearchInput {
     WebSearchInput {
         query: query.to_string(),
         max_results: 5,
+        freshness: None,
+        depth: None,
     }
 }
 

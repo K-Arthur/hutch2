@@ -1,0 +1,101 @@
+[
+  {
+    "schema": "ProviderCatalog",
+    "value": {
+      "providers": [
+        {
+          "id": "google",
+          "name": "Google Gemini",
+          "category": "hosted",
+          "group": "first_party",
+          "integration_status": "supported",
+          "protocol": "gemini_native",
+          "status": "not_connected",
+          "connected": false,
+          "models": [],
+          "model_count": 0,
+          "auth_routes": [
+            {
+              "kind": "api_key",
+              "label": "Gemini API key",
+              "status": "supported",
+              "billing": "pay_as_you_go",
+              "note": "Google AI Studio key.",
+              "alternative": null
+            }
+          ],
+          "billing": "pay_as_you_go"
+        }
+      ],
+      "counts": {
+        "hosted": 50,
+        "local": 6,
+        "subscriptions": 4,
+        "connected": false
+      }
+    }
+  },
+  {
+    "schema": "MediaProviderEntry",
+    "value": {
+      "id": "openai-media",
+      "name": "OpenAI media",
+      "categories": [
+        "image",
+        "video",
+        "speech"
+      ],
+      "local": false,
+      "connection_state": "unverified",
+      "connected": false,
+      "verification": "read_check",
+      "supported_capabilities": [
+        "image_generation",
+        "speech_synthesis"
+      ],
+      "conditional_capabilities": [],
+      "unverified_capabilities": [
+        "realtime_speech"
+      ],
+      "accounts": [
+        {
+          "id": "default",
+          "credential_ref": "keychain:hutch/openai-media/default",
+          "key_present": true,
+          "verified": false
+        }
+      ],
+      "configured_endpoint": null,
+      "effective_endpoint": "https://api.openai.com/v1"
+    }
+  },
+  {
+    "schema": "GenerationJob",
+    "value": {
+      "job_id": "gen-example",
+      "provider": "comfyui",
+      "account_id": "local",
+      "operation": "image_generate",
+      "state": "completed",
+      "terminal": true,
+      "progress": 100.0,
+      "request_digest": "sha256:example",
+      "output": {
+        "kind": "image",
+        "artifact": {
+          "id": "sha256:example",
+          "mime": "image/png",
+          "extension": "png",
+          "bytes": 123,
+          "sha256": "example"
+        }
+      },
+      "usage": null,
+      "error": null,
+      "provenance": {
+        "provider": "comfyui",
+        "synthetic_media": true
+      }
+    }
+  }
+]

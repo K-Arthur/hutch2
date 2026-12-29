@@ -25,7 +25,8 @@ pub fn plan_setup_note(id: &str, method: Method) -> &'static str {
 }
 
 fn hosted_json(entry: &HostedEntry) -> Json {
-    Json::object(vec![
+    let definition = crate::provider::definition::find(entry.id);
+    let mut entries = vec![
         ("id", Json::string(entry.id)),
         ("name", Json::string(entry.display_name)),
         ("kind", Json::string(entry.kind.as_str())),
@@ -34,17 +35,41 @@ fn hosted_json(entry: &HostedEntry) -> Json {
         ("default_model", Json::from(entry.default_model)),
         ("key_ref", Json::string(catalog::key_ref_for(entry.id))),
         ("leaves_machine", Json::Bool(true)),
-    ])
+    ];
+    if let Some(definition) = definition {
+        entries.push(("group", Json::string(definition.group.as_str())));
+        entries.push(("status", Json::string(definition.status.as_str())));
+        entries.push(("protocol", Json::string(definition.protocol.as_str())));
+        entries.push(("billing", Json::string(definition.billing.as_str())));
+        entries.push((
+            "auth_routes",
+            Json::Array(
+                definition
+                    .auth_routes
+                    .iter()
+                    .map(|route| route.to_json())
+                    .collect(),
+            ),
+        ));
+    }
+    Json::object(entries)
 }
 
 fn local_json(profile: &catalog::LocalProfile) -> Json {
-    Json::object(vec![
+    let definition = crate::provider::definition::find(profile.id);
+    let mut entries = vec![
         ("id", Json::string(profile.id)),
         ("name", Json::string(profile.display_name)),
         ("kind", Json::string(profile.kind.as_str())),
         ("api_base", Json::string(profile.api_base)),
         ("leaves_machine", Json::Bool(false)),
-    ])
+    ];
+    if let Some(definition) = definition {
+        entries.push(("group", Json::string(definition.group.as_str())));
+        entries.push(("status", Json::string(definition.status.as_str())));
+        entries.push(("protocol", Json::string(definition.protocol.as_str())));
+    }
+    Json::object(entries)
 }
 
 fn plan_json(entry: &plans::Entry) -> Json {
@@ -68,6 +93,11 @@ fn plan_json(entry: &plans::Entry) -> Json {
 
 /// The whole first-run offer as one JSON document.
 pub fn setup_options() -> Json {
+    let coding =
+        crate::provider::matrix::by_group(crate::provider::matrix::IntegrationGroup::CodingRuntime)
+            .into_iter()
+            .map(|entry| entry.to_json())
+            .collect();
     Json::object(vec![
         (
             "hosted",
@@ -78,6 +108,7 @@ pub fn setup_options() -> Json {
             "subscriptions",
             Json::Array(plans::entries().iter().map(plan_json).collect()),
         ),
+        ("coding_runtimes", Json::Array(coding)),
         (
             "default_workspace",
             Json::string(catalog::default_workspace().display().to_string()),
@@ -112,7 +143,17 @@ mod tests {
                 entry.id
             );
         }
-        assert_eq!(ids(&options, "local"), vec!["ollama", "lmstudio"]);
+        let local_ids = ids(&options, "local");
+        assert_eq!(
+            local_ids,
+            vec!["ollama", "lmstudio", "vllm", "sglang", "ds4", "custom"]
+        );
+        for id in ["claude-cli", "claude-max-proxy", "gemini-cli"] {
+            assert!(
+                crate::provider::definition::find(id).is_some(),
+                "{id} missing from catalog"
+            );
+        }
     }
 
     #[test]

@@ -1,5 +1,7 @@
 use crate::json::Json;
 
+mod parse_ext;
+
 use super::parse_json::*;
 use super::types::*;
 
@@ -23,6 +25,28 @@ const TOOL_FORMATS: &[&str] = &[
     "mcp",
     "none",
 ];
+const MODEL_KEYS: &[&str] = &[
+    "id",
+    "display_name",
+    "metadata_source",
+    "fetched_at",
+    "context_length",
+    "max_output_tokens",
+    "hard_limit_tokens",
+    "compaction_trigger_tokens",
+    "output_cap_tokens",
+    "tier",
+    "pricing",
+    "supported_parameters",
+    "modalities",
+    "caching",
+    "tool_formats",
+    "execution_modes",
+    "responses_api",
+    "canonical_id",
+    "aliases",
+    "route_capabilities",
+];
 
 pub fn parse_provider_record(value: &Json) -> Result<ProviderRecord, String> {
     check_keys(
@@ -44,11 +68,14 @@ pub fn parse_provider_record(value: &Json) -> Result<ProviderRecord, String> {
     let provider = parse_provider_info(required_object(value, "provider", "provider record")?)?;
     let fetched_at = required_str(value, "fetched_at", "provider record")?.to_string();
     let models = parse_models(required_object(value, "models", "provider record")?)?;
-    let routing = parse_routing(required_object(value, "routing", "provider record")?)?;
-    let fallbacks = parse_fallbacks(required_object(value, "fallbacks", "provider record")?)?;
-    let variants = parse_variants(required_object(value, "variants", "provider record")?)?;
-    let zdr = parse_zdr(required_object(value, "zdr", "provider record")?)?;
-    let bot_keys = parse_bot_keys(required_object(value, "bot_keys", "provider record")?)?;
+    let routing = parse_ext::parse_routing(required_object(value, "routing", "provider record")?)?;
+    let fallbacks =
+        parse_ext::parse_fallbacks(required_object(value, "fallbacks", "provider record")?)?;
+    let variants =
+        parse_ext::parse_variants(required_object(value, "variants", "provider record")?)?;
+    let zdr = parse_ext::parse_zdr(required_object(value, "zdr", "provider record")?)?;
+    let bot_keys =
+        parse_ext::parse_bot_keys(required_object(value, "bot_keys", "provider record")?)?;
     Ok(ProviderRecord {
         contract_version,
         provider,
@@ -65,11 +92,37 @@ pub fn parse_provider_record(value: &Json) -> Result<ProviderRecord, String> {
 fn parse_provider_info(value: &Json) -> Result<ProviderInfo, String> {
     check_keys(
         value,
-        &["id", "kind", "display_name", "api_base", "auth"],
+        &[
+            "id",
+            "kind",
+            "display_name",
+            "api_base",
+            "auth",
+            "protocol",
+            "region",
+            "runtimes",
+            "organization",
+            "project",
+            "api_version",
+            "headers",
+        ],
         "provider",
     )?;
     let auth = required_object(value, "auth", "provider")?;
     check_keys(auth, &["method", "credential_ref"], "provider.auth")?;
+    let protocol = optional_str(value, "protocol", "provider")?.map(str::to_string);
+    if let Some(protocol) = &protocol
+        && super::definition::ProviderProtocol::parse(protocol).is_none()
+    {
+        return Err(format!("provider: unknown protocol {protocol}"));
+    }
+    let region = optional_str(value, "region", "provider")?.map(str::to_string);
+    let runtimes = optional_string_array(value, "runtimes", "provider")?;
+    for runtime in &runtimes {
+        if super::runtime::RuntimeId::parse(runtime).is_none() {
+            return Err(format!("provider: runtimes has unknown value {runtime}"));
+        }
+    }
     Ok(ProviderInfo {
         id: required_str(value, "id", "provider")?.to_string(),
         kind: required_enum(value, "kind", "provider", ProviderKind::parse)?,
@@ -79,6 +132,13 @@ fn parse_provider_info(value: &Json) -> Result<ProviderInfo, String> {
             method: required_enum(auth, "method", "provider.auth", AuthMethod::parse)?,
             credential_ref: required_str(auth, "credential_ref", "provider.auth")?.to_string(),
         },
+        protocol,
+        region,
+        runtimes,
+        organization: optional_str(value, "organization", "provider")?.map(str::to_string),
+        project: optional_str(value, "project", "provider")?.map(str::to_string),
+        api_version: optional_str(value, "api_version", "provider")?.map(str::to_string),
+        headers: super::parse_json::parse_headers(value)?,
     })
 }
 
@@ -90,33 +150,13 @@ fn parse_models(value: &Json) -> Result<Vec<ModelMetadata>, String> {
 }
 
 fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
-    check_keys(
-        value,
-        &[
-            "id",
-            "display_name",
-            "metadata_source",
-            "fetched_at",
-            "context_length",
-            "max_output_tokens",
-            "hard_limit_tokens",
-            "compaction_trigger_tokens",
-            "output_cap_tokens",
-            "tier",
-            "pricing",
-            "supported_parameters",
-            "modalities",
-            "caching",
-            "tool_formats",
-            "execution_modes",
-            "responses_api",
-        ],
-        "model",
-    )?;
+    check_keys(value, MODEL_KEYS, "model")?;
     let (hard_limit_tokens, compaction_trigger_tokens, output_cap_tokens) =
         parse_optional_limits(value)?;
     let execution_modes = super::capability::parse_execution_modes(value, "model")?;
     let responses_api = super::capability::parse_responses_api(value, "model")?;
+    let (canonical_id, aliases) = super::parse_v13::parse_identity(value)?;
+    let route_capabilities = super::parse_v13::parse_route_capabilities(value)?;
     Ok(ModelMetadata {
         id: required_str(value, "id", "model")?.to_string(),
         display_name: required_str(value, "display_name", "model")?.to_string(),
@@ -128,7 +168,7 @@ fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
         compaction_trigger_tokens,
         output_cap_tokens,
         tier: required_enum(value, "tier", "model", Tier::parse)?,
-        pricing: parse_pricing(required_object(value, "pricing", "model")?)?,
+        pricing: parse_ext::parse_pricing(required_object(value, "pricing", "model")?)?,
         supported_parameters: enum_array(
             value,
             "supported_parameters",
@@ -136,10 +176,13 @@ fn parse_model(value: &Json) -> Result<ModelMetadata, String> {
             SUPPORTED_PARAMETERS,
         )?,
         modalities: enum_array(value, "modalities", "model", MODALITIES)?,
-        caching: parse_caching(required_object(value, "caching", "model")?)?,
+        caching: parse_ext::parse_caching(required_object(value, "caching", "model")?)?,
         tool_formats: enum_array(value, "tool_formats", "model", TOOL_FORMATS)?,
         execution_modes,
         responses_api,
+        canonical_id,
+        aliases,
+        route_capabilities,
     })
 }
 
@@ -153,209 +196,4 @@ fn parse_optional_limits(value: &Json) -> Result<ModelLimits, String> {
         return Err("model: hard_limit_tokens and output_cap_tokens must be positive".to_string());
     }
     Ok((hard, trigger, output))
-}
-
-fn parse_pricing(value: &Json) -> Result<Pricing, String> {
-    check_keys(
-        value,
-        &[
-            "currency",
-            "source",
-            "fetched_at",
-            "prompt_per_token",
-            "completion_per_token",
-            "cache_read_per_token",
-            "cache_write_per_token",
-            "endpoint",
-            "model_level",
-        ],
-        "pricing",
-    )?;
-    let cache_write_per_token = optional_f64(value, "cache_write_per_token", "pricing")?;
-    if let Some(rate) = cache_write_per_token
-        && (!rate.is_finite() || rate < 0.0)
-    {
-        return Err("pricing: cache_write_per_token must be non-negative".to_string());
-    }
-    Ok(Pricing {
-        currency: required_str(value, "currency", "pricing")?.to_string(),
-        source: required_enum(value, "source", "pricing", |text| match text {
-            "provider_models_api" | "provider_rate_sheet" | "pinned" => Ok(text.to_string()),
-            other => Err(format!("unknown pricing source {other}")),
-        })?,
-        fetched_at: required_str(value, "fetched_at", "pricing")?.to_string(),
-        prompt_per_token: required_f64(value, "prompt_per_token", "pricing")?,
-        completion_per_token: required_f64(value, "completion_per_token", "pricing")?,
-        cache_read_per_token: optional_f64(value, "cache_read_per_token", "pricing")?,
-        cache_write_per_token,
-        endpoint: optional_str(value, "endpoint", "pricing")?.map(str::to_string),
-        model_level: required_bool(value, "model_level", "pricing")?,
-    })
-}
-
-fn parse_caching(value: &Json) -> Result<Caching, String> {
-    check_keys(
-        value,
-        &["supported", "modes", "min_tokens", "cache_read_priced"],
-        "caching",
-    )?;
-    Ok(Caching {
-        supported: required_bool(value, "supported", "caching")?,
-        modes: enum_array(value, "modes", "caching", &["implicit", "explicit"])?,
-        min_tokens: optional_u32(value, "min_tokens", "caching")?,
-        cache_read_priced: required_bool(value, "cache_read_priced", "caching")?,
-    })
-}
-
-fn parse_routing(value: &Json) -> Result<RoutingConfig, String> {
-    check_keys(
-        value,
-        &[
-            "order",
-            "only",
-            "ignore",
-            "sort",
-            "max_price",
-            "data_collection",
-            "require_parameters",
-            "allow_fallbacks",
-        ],
-        "routing",
-    )?;
-    Ok(RoutingConfig {
-        order: string_array(value, "order", "routing")?,
-        only: string_array(value, "only", "routing")?,
-        ignore: string_array(value, "ignore", "routing")?,
-        sort: required_enum(value, "sort", "routing", |text| match text {
-            "price" | "throughput" | "latency" => Ok(text.to_string()),
-            other => Err(format!("unknown sort {other}")),
-        })?,
-        max_price: parse_max_price(required_object(value, "max_price", "routing")?)?,
-        data_collection: required_str(value, "data_collection", "routing")?.to_string(),
-        require_parameters: required_bool(value, "require_parameters", "routing")?,
-        allow_fallbacks: required_bool(value, "allow_fallbacks", "routing")?,
-    })
-}
-
-fn parse_max_price(value: &Json) -> Result<MaxPrice, String> {
-    check_keys(
-        value,
-        &["prompt", "completion", "request"],
-        "routing.max_price",
-    )?;
-    Ok(MaxPrice {
-        prompt: optional_f64(value, "prompt", "routing.max_price")?,
-        completion: optional_f64(value, "completion", "routing.max_price")?,
-        request: optional_f64(value, "request", "routing.max_price")?,
-    })
-}
-
-fn parse_fallbacks(value: &Json) -> Result<Vec<Fallback>, String> {
-    let items = value
-        .as_array()
-        .ok_or_else(|| "fallbacks must be an array".to_string())?;
-    items.iter().map(parse_fallback).collect()
-}
-
-fn parse_fallback(value: &Json) -> Result<Fallback, String> {
-    check_keys(
-        value,
-        &["bot_id", "models", "triggers", "visible_in_transcript"],
-        "fallback",
-    )?;
-    Ok(Fallback {
-        bot_id: required_str(value, "bot_id", "fallback")?.to_string(),
-        models: string_array(value, "models", "fallback")?,
-        triggers: enum_array(
-            value,
-            "triggers",
-            "fallback",
-            &["outage", "rate_limit", "context_error"],
-        )?,
-        visible_in_transcript: required_bool(value, "visible_in_transcript", "fallback")?,
-    })
-}
-
-fn parse_variants(value: &Json) -> Result<Variants, String> {
-    check_keys(value, &["floor", "nitro", "exacto", "free"], "variants")?;
-    Ok(Variants {
-        floor: parse_variant(
-            required_object(value, "floor", "variants")?,
-            "variants.floor",
-        )?,
-        nitro: parse_variant(
-            required_object(value, "nitro", "variants")?,
-            "variants.nitro",
-        )?,
-        exacto: parse_variant(
-            required_object(value, "exacto", "variants")?,
-            "variants.exacto",
-        )?,
-        free: parse_variant(required_object(value, "free", "variants")?, "variants.free")?,
-    })
-}
-
-fn parse_variant(value: &Json, context: &str) -> Result<Variant, String> {
-    check_keys(
-        value,
-        &["enabled", "shorthand", "use_for", "constraints"],
-        context,
-    )?;
-    Ok(Variant {
-        enabled: required_bool(value, "enabled", context)?,
-        shorthand: required_str(value, "shorthand", context)?.to_string(),
-        use_for: required_str(value, "use_for", context)?.to_string(),
-        constraints: string_array(value, "constraints", context)?,
-    })
-}
-
-fn parse_zdr(value: &Json) -> Result<Zdr, String> {
-    check_keys(
-        value,
-        &[
-            "enabled",
-            "scope",
-            "excludes",
-            "enforcement",
-            "provider_flag",
-            "note",
-        ],
-        "zdr",
-    )?;
-    Ok(Zdr {
-        enabled: required_bool(value, "enabled", "zdr")?,
-        scope: required_str(value, "scope", "zdr")?.to_string(),
-        excludes: string_array(value, "excludes", "zdr")?,
-        enforcement: required_enum(value, "enforcement", "zdr", ZdrEnforcement::parse)?,
-        provider_flag: optional_str(value, "provider_flag", "zdr")?.map(str::to_string),
-        note: required_str(value, "note", "zdr")?.to_string(),
-    })
-}
-
-fn parse_bot_keys(value: &Json) -> Result<Vec<BotKey>, String> {
-    let items = value
-        .as_array()
-        .ok_or_else(|| "bot_keys must be an array".to_string())?;
-    items.iter().map(parse_bot_key).collect()
-}
-
-fn parse_bot_key(value: &Json) -> Result<BotKey, String> {
-    check_keys(
-        value,
-        &[
-            "bot_id",
-            "key_ref",
-            "provider_spend_limit_usd",
-            "limit_enforced_by",
-            "hutch_cap_usd",
-        ],
-        "bot key",
-    )?;
-    Ok(BotKey {
-        bot_id: required_str(value, "bot_id", "bot key")?.to_string(),
-        key_ref: required_str(value, "key_ref", "bot key")?.to_string(),
-        provider_spend_limit_usd: required_f64(value, "provider_spend_limit_usd", "bot key")?,
-        limit_enforced_by: required_str(value, "limit_enforced_by", "bot key")?.to_string(),
-        hutch_cap_usd: optional_f64(value, "hutch_cap_usd", "bot key")?,
-    })
 }

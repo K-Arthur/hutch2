@@ -6,6 +6,7 @@ pub mod bot;
 pub mod catalog;
 pub mod options;
 pub mod provider;
+mod provider_connect;
 mod provider_keys;
 mod router;
 pub mod state;

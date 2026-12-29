@@ -1,5 +1,6 @@
 use crate::json::Json;
 
+use super::definition::ProviderProtocol;
 use super::effort::{self, EffectiveEffort};
 use super::multimodal;
 use super::prompt::{CacheMechanism, PromptAssembly};
@@ -17,9 +18,12 @@ pub fn body(
     mechanism: CacheMechanism,
     max_tokens: u32,
     effort: Option<&EffectiveEffort>,
+    protocol: ProviderProtocol,
 ) -> Json {
-    match provider.kind {
-        ProviderKind::Anthropic => anthropic_body(
+    match protocol {
+        ProviderProtocol::AnthropicMessages
+        | ProviderProtocol::AnthropicCompatible
+        | ProviderProtocol::VertexAnthropic => anthropic_body(
             requested_model,
             request,
             assembly,
@@ -27,7 +31,7 @@ pub fn body(
             max_tokens,
             effort,
         ),
-        ProviderKind::OpenRouter => openrouter_body(
+        _ if provider.kind == ProviderKind::OpenRouter => openrouter_body(
             requested_model,
             request,
             routing,

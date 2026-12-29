@@ -15,7 +15,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .is_some_and(|value| matches!(value.as_str(), "help" | "--help" | "-h"))
     {
         println!(
-            "hutch-daemon websearch --run-id ID --skill ID --query TEXT [--max-results N] [--app-data PATH]\n  Invoke the OpenRouter openrouter:web_search tool for a skill through policy and spend records."
+            "hutch-daemon websearch --run-id ID --skill ID --query TEXT [--max-results N] [--freshness pd|pw|pm|py] [--depth fast|balanced|deep] [--app-data PATH]\n  Invoke the configured search provider for a skill through policy and spend records."
         );
         return Ok(());
     }
@@ -31,6 +31,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .value("query")
         .ok_or("--query is required for websearch")?;
     let max_results = options.u64("max-results", 5)?;
+    let freshness = options.value("freshness").map(str::to_string);
+    let depth = options.value("depth").map(str::to_string);
     let store = Arc::new(
         Store::open(paths::transcript_path(&app_data)).map_err(|error| error.to_string())?,
     );
@@ -48,6 +50,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         &WebSearchInput {
             query: query.to_string(),
             max_results: u32::try_from(max_results).unwrap_or(25),
+            freshness,
+            depth,
         },
     )?;
     println!("{}", result.to_json());

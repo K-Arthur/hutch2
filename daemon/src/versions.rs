@@ -18,9 +18,9 @@ pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &[
 pub const EXPORT_SCHEMA: &str = "hutch.transcript.export";
 pub const EXPORT_SCHEMA_VERSION: &str = "1.0.0";
 /// C4 provider and router contract version written for new artifacts.
-pub const C4_CONTRACT_VERSION: &str = "1.2.0";
+pub const C4_CONTRACT_VERSION: &str = "1.4.0";
 /// Earlier C4 contract versions migrated to `C4_CONTRACT_VERSION` on load.
-pub const C4_LEGACY_CONTRACT_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
+pub const C4_LEGACY_CONTRACT_VERSIONS: &[&str] = &["1.0.0", "1.1.0", "1.2.0", "1.3.0"];
 
 /// Internal bot config schema version. 1.1.0 adds the agent's origin and
 /// 1.2.0 the agents it may delegate to.
@@ -63,6 +63,10 @@ pub const MCP_LOCAL_BUNDLE_VERSION: &str = "1.0.0";
 pub const VAULT_STORE_VERSION: &str = "1.0.0";
 /// Vault master key-ring JSON document version.
 pub const VAULT_KEY_RING_VERSION: &str = "1.0.0";
+/// Account-profile store schema version.
+pub const ACCOUNTS_SCHEMA_VERSION: &str = "1.0.0";
+/// Execution-runtime preference config schema version.
+pub const RUNTIME_CONFIG_VERSION: &str = "1.0.0";
 
 /// Hutch Edit Project (Creator Studio media) document schema version.
 pub const MEDIA_PROJECT_SCHEMA_VERSION: &str = "1.0.0";
@@ -70,3 +74,9 @@ pub const MEDIA_PROJECT_SCHEMA_VERSION: &str = "1.0.0";
 pub const STUDIO_PLAN_SCHEMA_VERSION: &str = "1.0.0";
 /// Creator Studio generative video job and provider config schema version.
 pub const VIDEOGEN_SCHEMA_VERSION: &str = "1.0.0";
+/// Media generation job store schema version.
+pub const MEDIA_GENERATION_SCHEMA_VERSION: &str = "1.0.0";
+/// Media provider selection/verification document schema version.
+pub const MEDIA_PROVIDER_SCHEMA_VERSION: &str = "1.0.0";
+/// Web search provider config schema version.
+pub const WEBSEARCH_CONFIG_SCHEMA_VERSION: &str = "1.0.0";

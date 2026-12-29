@@ -4,6 +4,7 @@ import { openChannelModal, openRuleEditModal } from "./settings-modals.js";
 import { bindSubscriptionEvents } from "./settings-subscriptions-bind.js";
 import { bindVoiceSettings } from "./settings-voice-bind.js";
 import { bindMailSettings } from "./settings-email-bind.js";
+import { bindProviderExperience } from "./settings-providers-bind.js";
 import { bindPhoneEvents, bindRelayEvents } from "./settings-phone-relay-bind.js";
 
 function settingsUi(ctx) {
@@ -315,6 +316,7 @@ function bindRulesAndChannels(main, ctx) {
 
 export function bindSettings(main, ctx) {
   if (!main.querySelector("[data-settings-view]")) return;
+  bindProviderExperience(main, ctx);
   bindProviderEvents(main, ctx);
   bindSubscriptionEvents(main, ctx);
   bindExportEvents(main, ctx);

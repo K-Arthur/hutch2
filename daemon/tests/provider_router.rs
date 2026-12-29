@@ -74,6 +74,7 @@ fn live_metadata_is_fetched_without_hand_set_context_window() {
                 tier: Tier::Cheap,
             }],
             sort: None,
+            ..Default::default()
         },
         &SystemHttp,
         credentials.as_ref(),

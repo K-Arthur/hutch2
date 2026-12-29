@@ -76,6 +76,21 @@ impl Options {
         self.flags.contains(key)
     }
 
+    pub fn headers(&self) -> Result<Vec<(String, String)>, String> {
+        self.values("header")
+            .into_iter()
+            .map(|raw| {
+                let (name, value) = raw
+                    .split_once('=')
+                    .ok_or_else(|| "--header must be NAME=VALUE".to_string())?;
+                if name.is_empty() {
+                    return Err("--header name must not be empty".to_string());
+                }
+                Ok((name.to_string(), value.to_string()))
+            })
+            .collect()
+    }
+
     pub fn app_data(&self) -> Result<PathBuf, String> {
         match self.value("app-data") {
             Some(path) => Ok(PathBuf::from(path)),

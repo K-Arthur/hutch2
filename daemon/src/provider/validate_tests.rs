@@ -12,6 +12,7 @@ fn record() -> ProviderRecord {
                 method: AuthMethod::ApiKey,
                 credential_ref: "env:OPENROUTER_API_KEY".to_string(),
             },
+            ..Default::default()
         },
         fetched_at: "2026-12-15T00:00:00Z".to_string(),
         models: vec![ModelMetadata {
@@ -47,6 +48,7 @@ fn record() -> ProviderRecord {
             tool_formats: vec!["openrouter_tools".to_string()],
             execution_modes: super::super::capability::default_execution_modes(),
             responses_api: None,
+            ..Default::default()
         }],
         routing: default_routing(),
         fallbacks: Vec::new(),
@@ -94,4 +96,49 @@ fn hand_set_context_window_is_rejected_by_the_strict_parser() {
     )
     .expect("json");
     assert!(super::super::parse::parse_provider_record(&json).is_err());
+}
+
+#[test]
+fn provider_scoped_identifiers_and_non_secret_headers_round_trip() {
+    let mut value = record();
+    value.provider.organization = Some("org-1".to_string());
+    value.provider.project = Some("project-1".to_string());
+    value.provider.api_version = Some("2024-12-01".to_string());
+    value.provider.headers = vec![("X-Tenant".to_string(), "hutch".to_string())];
+    validate_provider_record(&value).expect("valid provider headers");
+    let encoded = crate::provider::provider_record_to_json(&value);
+    let parsed = crate::provider::parse_provider_record(&encoded).expect("round trip");
+    assert_eq!(parsed.provider.organization.as_deref(), Some("org-1"));
+    assert_eq!(parsed.provider.project.as_deref(), Some("project-1"));
+    assert_eq!(parsed.provider.api_version.as_deref(), Some("2024-12-01"));
+    assert_eq!(parsed.provider.headers, value.provider.headers);
+    let mut injected = value;
+    injected.provider.headers = vec![("X-Tenant".to_string(), "bad\r\nvalue".to_string())];
+    assert!(validate_provider_record(&injected).is_err());
+    injected.provider.headers = vec![("Authorization".to_string(), "Bearer x".to_string())];
+    assert!(validate_provider_record(&injected).is_err());
+}
+
+#[test]
+fn custom_local_record_accepts_public_https_but_not_private_addresses() {
+    let mut value = record();
+    value.provider.id = "custom".to_string();
+    value.provider.kind = ProviderKind::Local;
+    value.provider.api_base = "https://93.184.216.34/v1".to_string();
+    value.models[0].tier = Tier::Local;
+    value.models[0].pricing.source = "pinned".to_string();
+    value.models[0].pricing.prompt_per_token = 0.0;
+    value.models[0].pricing.completion_per_token = 0.0;
+    value.variants = default_variants(ProviderKind::Local);
+    value.zdr = default_zdr(ProviderKind::Local);
+    validate_provider_record(&value).expect("public https custom endpoint");
+    for base in [
+        "https://10.0.0.1/v1",
+        "http://example.com/v1",
+        "https://169.254.169.254/latest",
+    ] {
+        let mut invalid = value.clone();
+        invalid.provider.api_base = base.to_string();
+        assert!(validate_provider_record(&invalid).is_err(), "{base}");
+    }
 }

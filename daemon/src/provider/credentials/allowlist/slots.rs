@@ -146,17 +146,18 @@ fn validate_family_slot(
 fn validate_core_family(
     family: SlotFamily,
     provider: &str,
-    slot: Option<&str>,
+    _slot: Option<&str>,
 ) -> Result<(), String> {
     match family {
         SlotFamily::ProviderKey if is_reserved_provider(provider) => Err(format!(
             "provider slot {provider} belongs to another secret family"
         )),
-        SlotFamily::PlanKey if slot.is_some() || !is_plan_provider(provider) => {
-            Err("only the OpenCode Go and Command Code plan key slots are allowed".to_string())
-        }
-        SlotFamily::ChatGptTokens if provider != "chatgpt" || slot.is_some() => {
-            Err("only the ChatGPT token slot is allowed".to_string())
+        SlotFamily::PlanKey if !is_plan_provider(provider) => Err(
+            "only registered plan-key provider slots are allowed (opencode-go, commandcode, qwen, zai, stepfun, volcengine, tencent, byteplus)"
+                .to_string(),
+        ),
+        SlotFamily::ChatGptTokens if provider != "chatgpt" => {
+            Err("only the ChatGPT token slots are allowed".to_string())
         }
         _ => Ok(()),
     }
@@ -243,7 +244,17 @@ fn is_reserved_provider(provider: &str) -> bool {
 }
 
 fn is_plan_provider(provider: &str) -> bool {
-    matches!(provider, "opencode-go" | "commandcode")
+    matches!(
+        provider,
+        "opencode-go"
+            | "commandcode"
+            | "qwen"
+            | "zai"
+            | "stepfun"
+            | "volcengine"
+            | "tencent"
+            | "byteplus"
+    )
 }
 
 fn validate_segment(kind: &str, value: &str) -> Result<(), String> {

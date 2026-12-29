@@ -272,7 +272,11 @@ impl Router {
                 .credentials
                 .provider_key_resolve(&key.key_ref)
                 .map(Some),
-            None => metadata::resolve_secret(&provider.provider, self.credentials.as_ref()),
+            None => super::auth::resolve_provider_secret(
+                &self.app_data,
+                &provider.provider,
+                self.credentials.as_ref(),
+            ),
         };
         match result {
             Ok(secret) => Ok(secret),
@@ -378,6 +382,7 @@ mod tests {
             trigger: Some(FallbackTrigger::Outage),
             billing: false,
             message: "failed with sk-secret".to_string(),
+            retry_after_seconds: None,
         };
         let redacted = redact_error(error, Some("sk-secret"));
         assert_eq!(redacted.message, "failed with [redacted]");

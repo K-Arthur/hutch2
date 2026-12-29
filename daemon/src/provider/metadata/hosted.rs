@@ -55,7 +55,6 @@ fn rich_model(
         "max output tokens",
     )?;
     let pricing = rich_pricing(spec, entry, fetched_at)?;
-    let cache_read_priced = pricing.cache_read_per_token.is_some();
     let mut supported_parameters = rich_parameters(entry);
     let modalities = rich_modalities(entry);
     if modalities.iter().any(|value| value == "image")
@@ -87,13 +86,14 @@ fn rich_model(
         compaction_trigger_tokens: None,
         output_cap_tokens: None,
         tier: spec.tier,
+        caching: hosted_caching(provider.kind, pricing.cache_read_per_token.is_some()),
         pricing,
         supported_parameters,
         modalities,
-        caching: hosted_caching(provider.kind, cache_read_priced),
         tool_formats,
         execution_modes,
         responses_api,
+        ..Default::default()
     })
 }
 

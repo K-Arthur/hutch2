@@ -13,10 +13,26 @@ mod registry_window;
 pub mod roles;
 mod route_resolve;
 
+pub mod auth;
+mod auth_header;
 mod cache;
 pub mod capability;
+pub mod capability_matrix;
+pub mod catalog;
+mod catalog_models;
+mod catalog_view;
+pub mod cli_runtime;
 pub(crate) mod config_cache;
 mod context;
+pub mod definition;
+pub mod error;
+pub mod matrix;
+pub mod model;
+pub mod network;
+pub mod protocol;
+pub mod runtime;
+pub mod runtime_cli;
+mod runtime_store;
 pub use context::MAX_CONDENSE_REQUEST_TOKENS;
 pub mod credentials;
 mod decision;
@@ -25,6 +41,7 @@ pub mod directory;
 mod encode;
 mod execute;
 pub mod fetch;
+mod gemini;
 pub mod housekeeping;
 pub mod http;
 mod http_binary;
@@ -36,6 +53,7 @@ pub mod metadata;
 mod migrate;
 mod parse;
 mod parse_json;
+mod parse_v13;
 pub(crate) mod pinned;
 pub mod policy_caps;
 mod pricing;
@@ -57,6 +75,7 @@ mod validate_router;
 mod validate_v14;
 pub mod zeroclaw;
 
+pub use auth::{AccountProfile, AuthKind, CredentialState, RefreshGate, StoredAccounts};
 pub use capability::{
     RESPONSES_PROTOCOL, ResponsesApi, STATE_CHAINING_CONTINUATION_LOOP,
     STATE_CHAINING_PREVIOUS_RESPONSE_ID, default_execution_modes, persistent_execution_modes,
@@ -67,7 +86,11 @@ pub use credentials::{
 };
 pub use decision::decision_json;
 pub use effort::{CanonicalEffort, EffectiveEffort, ResolvedEffort};
-pub use encode::{bot_key_json, provider_record_to_json};
+pub use encode::{bot_key_json, model_json, provider_info_json, provider_record_to_json};
+pub use error::{
+    ProviderErrorInfo, ProviderErrorKind, RetryClass, RetryPolicy,
+    normalize_http_error_with_headers, parse_retry_after,
+};
 pub use execute::{
     CHECKER_CRITERIA, IntentCheckCall, IntentCheckOutcome, IntentCheckVote, IntentVote,
     ProxyResponse, Router, RouterError, RunOutcome,

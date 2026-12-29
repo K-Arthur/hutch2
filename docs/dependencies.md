@@ -261,3 +261,11 @@ new Cargo dependency for the coding workspace; the ACP client is hand-written
 JSON-RPC over stdio. Authentication credentials stay in the existing
 allowlisted keychain plan-key slots (`keychain:<service>/commandcode`,
 `keychain:<service>/opencode-go`) or the engine's own user login folder.
+
+## Media/speech/search providers (MEDIA_PROVIDERS)
+
+No new third-party dependency was added. Provider HTTP uses the existing
+`HttpTransport` (std TCP for loopback HTTP, curl for HTTPS), multipart/base64
+and MIME sniffing are first-party helpers, and media validation reuses the
+existing image codec plus the `hutch-media` host. Declared dependency count is
+unchanged.

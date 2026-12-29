@@ -89,6 +89,7 @@ impl Router {
                 trigger: Some(FallbackTrigger::Outage),
                 billing: false,
                 message,
+                retry_after_seconds: None,
             })?;
         let context = CompletionContext::from_body(body);
         if let Some(kind) = deepseek::detect_silent(&parsed_answer.answer, &context) {
@@ -231,6 +232,7 @@ fn send_upstream(
         trigger: Some(FallbackTrigger::Outage),
         billing: false,
         message,
+        retry_after_seconds: None,
     };
     if !stream {
         return transport.send(request).map_err(outage);

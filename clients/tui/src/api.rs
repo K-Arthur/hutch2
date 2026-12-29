@@ -35,7 +35,20 @@ pub fn fetch_bots(client: &DaemonClient) -> Result<Vec<BotView>, Problem> {
 }
 
 pub fn fetch_providers(client: &DaemonClient) -> Result<ProviderKeys, Problem> {
-    decode(client.get("/v1/providers/keys", Duration::from_secs(2))?)
+    let mut keys: ProviderKeys = decode(client.get("/v1/providers/keys", Duration::from_secs(2))?)?;
+    // The catalog calls are separate from the configured key records so an
+    // older daemon still renders keys while a newer daemon shows live state.
+    let model = client.get("/v1/providers", Duration::from_secs(2)).ok();
+    let media = client
+        .get("/v1/media/providers", Duration::from_secs(2))
+        .ok();
+    let websearch = client.get("/v1/websearch", Duration::from_secs(2)).ok();
+    keys.catalog = serde_json::json!({
+        "model": model,
+        "media": media,
+        "websearch": websearch,
+    });
+    Ok(keys)
 }
 
 pub fn fetch_caps(client: &DaemonClient) -> Result<CapsView, Problem> {

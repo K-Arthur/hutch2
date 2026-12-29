@@ -349,7 +349,7 @@ fn references_outside_the_operation_family_are_refused() {
         ("provider_key.resolve", "env:", None),
         ("provider_key.resolve", "env:PATH/../HOME", None),
         ("plan_key.resolve", "keychain:hutch/anthropic", None),
-        ("plan_key.resolve", "keychain:hutch/opencode-go/bot", None),
+        ("plan_key.resolve", "keychain:hutch/anthropic/bot", None),
         ("plan_key.resolve", "env:OPENCODE_GO", None),
         ("chatgpt_tokens.resolve", "keychain:hutch/openrouter", None),
         ("chatgpt_tokens.resolve", "env:CHATGPT_TOKENS", None),

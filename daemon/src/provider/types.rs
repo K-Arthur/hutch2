@@ -143,6 +143,14 @@ pub struct ProviderInfo {
     pub display_name: String,
     pub api_base: String,
     pub auth: ProviderAuth,
+    pub protocol: Option<String>,
+    pub region: Option<String>,
+    pub runtimes: Vec<String>,
+    pub organization: Option<String>,
+    pub project: Option<String>,
+    pub api_version: Option<String>,
+    /// Non-secret provider-scoped headers (never credential headers).
+    pub headers: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug)]
@@ -185,6 +193,9 @@ pub struct ModelMetadata {
     pub tool_formats: Vec<String>,
     pub execution_modes: Vec<String>,
     pub responses_api: Option<ResponsesApi>,
+    pub canonical_id: Option<String>,
+    pub aliases: Vec<String>,
+    pub route_capabilities: Vec<super::model::ModelRouteCapability>,
 }
 
 #[derive(Clone, Debug)]

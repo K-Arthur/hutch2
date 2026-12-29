@@ -3,14 +3,17 @@ use std::sync::Arc;
 
 use hutch_daemon::json::Json;
 use hutch_daemon::provider::{
-    self, AuthMethod, CapabilityNeeds, Difficulty, FetchOptions, ModelSpec, ProviderKind, Router,
-    RunRequest, SystemCredentials, SystemHttp, Tier, fetch_provider, key_limits_json, load_config,
+    self, CapabilityNeeds, Difficulty, ModelSpec, ProviderKind, Router, RunRequest,
+    SystemCredentials, SystemHttp, Tier, fetch_provider, key_limits_json, load_config,
     load_provider_file, load_providers, provider_path, provider_record_to_json, provision_bot_key,
 };
 use hutch_daemon::store::Store;
 use hutch_daemon::supervisor::paths;
 
 use super::options::Options;
+
+mod provider_args;
+use provider_args::fetch_options;
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let command = args.first().map(String::as_str).unwrap_or("help");
@@ -46,19 +49,7 @@ fn fetch(args: &[String]) -> Result<(), String> {
         .transpose()?
         .or_else(|| existing.as_ref().map(|record| record.provider.kind));
     let models = model_specs(&options, existing.as_ref(), kind)?;
-    let fetch = FetchOptions {
-        provider_id: provider_id.to_string(),
-        kind,
-        display_name: options.value("display-name").map(str::to_string),
-        api_base: options.value("api-base").map(str::to_string),
-        auth_method: options
-            .value("auth-method")
-            .map(AuthMethod::parse)
-            .transpose()?,
-        credential_ref: options.value("credential-ref").map(str::to_string),
-        models,
-        sort: options.value("sort").map(str::to_string),
-    };
+    let fetch = fetch_options(&options, provider_id, kind, models)?;
     let record = fetch_provider(
         &app_data,
         fetch,

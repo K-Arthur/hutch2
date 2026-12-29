@@ -1,4 +1,4 @@
-use super::types::{MaxPrice, ProviderKind, RoutingConfig, Variant, Variants, Zdr, ZdrEnforcement};
+use super::types::*;
 
 pub fn default_zdr_note() -> String {
     "Zero Data Retention covers inference routing only; it never covers plugins or web search."
@@ -62,5 +62,69 @@ pub fn default_zdr(kind: ProviderKind) -> Zdr {
         enforcement: ZdrEnforcement::PerRequest,
         provider_flag: openrouter.then(|| "zdr".to_string()),
         note: default_zdr_note(),
+    }
+}
+
+impl Default for ProviderInfo {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            kind: ProviderKind::Other,
+            display_name: String::new(),
+            api_base: String::new(),
+            auth: ProviderAuth {
+                method: AuthMethod::None,
+                credential_ref: String::new(),
+            },
+            protocol: None,
+            region: None,
+            runtimes: Vec::new(),
+            organization: None,
+            project: None,
+            api_version: None,
+            headers: Vec::new(),
+        }
+    }
+}
+
+impl Default for ModelMetadata {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            display_name: String::new(),
+            metadata_source: String::new(),
+            fetched_at: None,
+            context_length: 0,
+            max_output_tokens: 0,
+            hard_limit_tokens: None,
+            compaction_trigger_tokens: None,
+            output_cap_tokens: None,
+            tier: Tier::Balanced,
+            pricing: Pricing {
+                currency: "USD".to_string(),
+                source: String::new(),
+                fetched_at: String::new(),
+                prompt_per_token: 0.0,
+                completion_per_token: 0.0,
+                cache_read_per_token: None,
+                cache_write_per_token: None,
+                endpoint: None,
+                model_level: true,
+            },
+            supported_parameters: Vec::new(),
+            modalities: Vec::new(),
+            caching: Caching {
+                supported: false,
+                modes: Vec::new(),
+                min_tokens: None,
+                cache_read_priced: false,
+            },
+            tool_formats: Vec::new(),
+            execution_modes: Vec::new(),
+            responses_api: None,
+            canonical_id: None,
+            aliases: Vec::new(),
+            route_capabilities: Vec::new(),
+        }
     }
 }

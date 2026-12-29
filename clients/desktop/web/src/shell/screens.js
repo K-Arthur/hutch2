@@ -4,6 +4,7 @@ import { runView } from "./run-view.js";
 import { renderChat } from "./views/chat.js";
 import { consumePrivateNotice } from "./private-notice.js";
 import { attempt, failures } from "./load-attempt.js";
+import { loadProviderOverview } from "./providers-load.js";
 
 async function loadBrief(api) {
   try {
@@ -295,6 +296,10 @@ export async function loadScreen(route, state, api) {
             errors: failures({ accounts: accountsLoad, providers: providersLoad }),
           };
         }
+        const providersLoad = activeTab === "connections"
+          ? await loadProviderOverview(api)
+          : { value: null, error: "" };
+        const providersExtras = { overview: providersLoad.value || null, error: providersLoad.error || "" };
         const creatorExtras = activeTab === "creator"
           ? await (await import("./screens-studio.js")).loadCreatorSettings(api)
           : null;
@@ -325,6 +330,7 @@ export async function loadScreen(route, state, api) {
           mail: mailExtras || { accounts: [], providers: [] },
           mailErrors: mailExtras?.errors || {},
           creator: creatorExtras,
+          providers: providersExtras,
           voice: {
             status: voiceStatusLoad.value,
             models: voiceModelsLoad.value,
@@ -338,7 +344,7 @@ export async function loadScreen(route, state, api) {
           loadErrors,
         };
         return {
-          data: { settings, standingRules: extras.standingRules, channels, modelsCatalog, mail: extras.mail, creator: creatorExtras, videoEditor: videoEditorExtras },
+          data: { settings, standingRules: extras.standingRules, channels, modelsCatalog, mail: extras.mail, creator: creatorExtras, videoEditor: videoEditorExtras, providers: extras.providers },
           html: renderSettings(state.info, state.daemon, state.theme, settings, state.settingsUi || {}, "", extras),
         };
       } catch (error) {

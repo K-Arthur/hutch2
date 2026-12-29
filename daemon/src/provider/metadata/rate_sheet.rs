@@ -18,6 +18,7 @@ pub(super) struct Card {
     pub completion_per_token: f64,
     pub cache_read_per_token: Option<f64>,
     pub tools: bool,
+    pub reasoning: bool,
     pub modalities: Vec<String>,
     pub text_out: bool,
     pub release_date: String,
@@ -71,6 +72,7 @@ pub(super) fn card(model: &str, entry: &Json) -> Result<Card, String> {
         completion_per_token: completion / PER_MILLION,
         cache_read_per_token: cache_read.map(|value| value / PER_MILLION),
         tools: tools(entry),
+        reasoning: reasoning(entry),
         modalities: modalities(entry, "input"),
         text_out: text_out(entry),
         release_date: entry
@@ -144,6 +146,27 @@ fn tools(entry: &Json) -> bool {
             .unwrap_or(false)
 }
 
+fn reasoning(entry: &Json) -> bool {
+    if entry.get("reasoning").and_then(Json::as_bool) == Some(true) {
+        return true;
+    }
+    if let Some(caps) = entry
+        .get("capabilities")
+        .and_then(|value| value.get("reasoning"))
+    {
+        if caps.get("supported").and_then(Json::as_bool) == Some(true) {
+            return true;
+        }
+        if caps.get("toggle").and_then(Json::as_bool) == Some(true) {
+            return true;
+        }
+    }
+    entry
+        .get("reasoning_options")
+        .and_then(Json::as_array)
+        .is_some_and(|options| !options.is_empty())
+}
+
 fn modalities(entry: &Json, side: &str) -> Vec<String> {
     let listed = entry
         .get("modalities")
@@ -192,13 +215,23 @@ mod tests {
     #[test]
     fn reads_the_nested_models_api_shape() {
         let entry = json::parse(
-            r#"{"capabilities":{"tools":{"supported":true}},"limit":{"context":1000000,"output":128000},"cost":{"text":{"input":{"price":2,"cache":{"read":0.1}},"output":{"price":10}}}}"#,
+            r#"{"capabilities":{"tools":{"supported":true},"reasoning":{"supported":true}},"limit":{"context":1000000,"output":128000},"cost":{"text":{"input":{"price":2,"cache":{"read":0.1}},"output":{"price":10}}}}"#,
         )
         .expect("json");
         let card = card("m", &entry).expect("card");
         assert!((card.prompt_per_token - 0.000002).abs() < 1e-12);
         assert_eq!(card.cache_read_per_token, Some(0.1 / PER_MILLION));
-        assert!(card.tools);
+        assert!(card.tools && card.reasoning);
+    }
+
+    #[test]
+    fn reads_rate_sheet_reasoning_options() {
+        let entry = json::parse(
+            r#"{"reasoning":true,"reasoning_options":[{"type":"effort","values":["low","high"]}],"tool_call":true,"limit":{"context":1000000,"output":128000},"cost":{"input":1,"output":2}}"#,
+        )
+        .expect("json");
+        let card = card("m", &entry).expect("card");
+        assert!(card.reasoning);
     }
 
     #[test]

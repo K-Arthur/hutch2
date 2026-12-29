@@ -19,6 +19,7 @@ import { renderVoiceTab } from "./settings-voice.js";
 import { renderVaultTab } from "./settings-vault.js";
 import { renderCreatorTab } from "./settings-creator.js";
 import { renderEmailAccountsTab } from "./settings-email.js";
+import { renderProviderExperience } from "./settings-providers.js";
 import { renderVideoEditorTab } from "./settings-video-editor.js";
 import { renderComputerSettings } from "./computer.js";
 
@@ -114,7 +115,11 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
     return `<a class="settings-subnav-link" href="#/settings/${t.id}"${cur}>${escapeHtml(t.label)}</a>`;
   }).join("")}</nav>`;
 
-  const connectionsBody = `${renderProviders(settings, ui, extras.modelsCatalog)}
+  const connectionsBody = `${
+      extras.providers?.error
+        ? `<p class="settings-status error" role="alert" data-provider-error="overview">${escapeHtml(extras.providers.error)}</p>`
+        : ""
+    }${renderProviderExperience(extras.providers?.overview || null, ui)}${renderProviders(settings, ui, extras.modelsCatalog)}
     <hutch-panel>
       <span slot="header" class="panel-title">Mail · Email accounts</span>
       <p class="settings-hint">Gmail, Microsoft 365/Outlook and custom IMAP/SMTP. Connect, test, reconnect and choose the default sender. The paired inbound Email channel stays under Telegram and email.</p>

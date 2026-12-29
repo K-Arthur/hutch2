@@ -42,6 +42,7 @@ fn model_with(modes: Vec<String>, api: Option<ResponsesApi>) -> ModelMetadata {
         tool_formats: vec!["openai_functions".to_string()],
         execution_modes: modes,
         responses_api: api,
+        ..Default::default()
     }
 }
 

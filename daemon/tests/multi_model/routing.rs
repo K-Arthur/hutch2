@@ -249,7 +249,7 @@ fn listing_models_exposes_capability_registry_fields() {
         .expect("capabilities");
     assert_eq!(
         cap.get("reasoning_effort_schema").and_then(Json::as_str),
-        Some("int_1_100")
+        Some("discrete")
     );
     assert_eq!(
         cap.get("supports_vision").and_then(Json::as_bool),

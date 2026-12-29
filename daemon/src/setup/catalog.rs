@@ -20,7 +20,7 @@ pub struct LocalProfile {
     pub api_base: &'static str,
 }
 
-pub const LOCAL: [LocalProfile; 2] = [
+pub const LOCAL: [LocalProfile; 6] = [
     LocalProfile {
         id: "ollama",
         kind: ProviderKind::Ollama,
@@ -32,6 +32,30 @@ pub const LOCAL: [LocalProfile; 2] = [
         kind: ProviderKind::LmStudio,
         display_name: "LM Studio",
         api_base: "http://127.0.0.1:1234/v1",
+    },
+    LocalProfile {
+        id: "vllm",
+        kind: ProviderKind::Local,
+        display_name: "vLLM",
+        api_base: "http://127.0.0.1:8000/v1",
+    },
+    LocalProfile {
+        id: "sglang",
+        kind: ProviderKind::Local,
+        display_name: "SGLang",
+        api_base: "http://127.0.0.1:30000/v1",
+    },
+    LocalProfile {
+        id: "ds4",
+        kind: ProviderKind::Local,
+        display_name: "ds4 (local DeepSeek V4)",
+        api_base: "http://127.0.0.1:18000/v1",
+    },
+    LocalProfile {
+        id: "custom",
+        kind: ProviderKind::Local,
+        display_name: "Custom OpenAI-compatible endpoint",
+        api_base: "http://127.0.0.1:8080/v1",
     },
 ];
 
@@ -45,14 +69,22 @@ pub fn hosted(id: &str) -> Result<HostedProfile, SetupError> {
 }
 
 pub fn local(id: &str) -> Result<LocalProfile, SetupError> {
+    let canonical = crate::provider::matrix::resolve_alias(id).unwrap_or(id);
     LOCAL
         .iter()
         .copied()
-        .find(|profile| profile.id == id)
+        .find(|profile| profile.id == canonical)
         .ok_or_else(|| {
             SetupError::invalid(
                 "unknown_provider",
-                format!("unknown local provider {id}; use ollama or lmstudio"),
+                format!(
+                    "unknown local provider {id}; use {}",
+                    LOCAL
+                        .iter()
+                        .map(|profile| profile.id)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
             )
         })
 }
@@ -90,16 +122,29 @@ pub fn local_api_base(
     profile: &LocalProfile,
     requested: Option<&str>,
 ) -> Result<String, SetupError> {
-    let Some(requested) = requested.map(str::trim).filter(|value| !value.is_empty()) else {
-        return Ok(profile.api_base.to_string());
+    let policy = if profile.id == "custom" {
+        crate::provider::network::EndpointPolicy::Custom
+    } else {
+        crate::provider::network::EndpointPolicy::LoopbackOnly
     };
-    if !is_loopback_http(requested) {
-        return Err(SetupError::invalid(
-            "invalid_api_base",
-            "a local API base must be http:// on 127.0.0.1, localhost or ::1",
-        ));
+    let base = match requested.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(value) => value,
+        None => profile.api_base,
+    };
+    match crate::provider::network::resolve_endpoint(base, policy) {
+        Ok(_) => Ok(base.trim_end_matches('/').to_string()),
+        Err(error) => {
+            let hint = if profile.id == "custom" {
+                "a custom API base must be loopback http:// or public https:// with no credentials, query or fragment"
+            } else {
+                "a local API base must be http:// on 127.0.0.1, localhost or ::1"
+            };
+            Err(SetupError::invalid(
+                "invalid_api_base",
+                format!("{hint}: {error}"),
+            ))
+        }
     }
-    Ok(requested.trim_end_matches('/').to_string())
 }
 
 pub fn is_loopback_http(value: &str) -> bool {
@@ -147,8 +192,48 @@ mod tests {
     }
 
     #[test]
-    fn unknown_providers_are_named() {
+    fn local_profiles_cover_self_hosted_servers_and_reject_unknown_ids() {
         assert!(hosted("mystery").is_err());
-        assert!(local("lmstudio").is_ok());
+        for id in ["ollama", "lmstudio", "vllm", "sglang", "ds4", "custom"] {
+            assert!(local(id).is_ok(), "{id}");
+        }
+        assert_eq!(
+            local("ds4").expect("ds4").api_base,
+            "http://127.0.0.1:18000/v1"
+        );
+        assert_eq!(local("openai-compatible").expect("alias").id, "custom");
+        assert!(local("inferrs").is_err());
+        assert!(local("mystery").is_err());
+    }
+    #[test]
+    fn custom_local_endpoints_are_ssrf_guarded_and_builtin_local_stays_loopback() {
+        let custom = local("custom").expect("custom");
+        assert!(local_api_base(&custom, Some("http://127.0.0.1:8080/v1")).is_ok());
+        assert!(local_api_base(&custom, Some("https://93.184.216.34/v1")).is_ok());
+        for rejected in [
+            "http://93.184.216.34/v1",
+            "https://10.0.0.1/v1",
+            "https://169.254.169.254/latest",
+            "https://127.0.0.1@example.com/v1",
+            "https://93.184.216.34/v1?token=x",
+            "file:///etc/passwd",
+        ] {
+            assert!(
+                local_api_base(&custom, Some(rejected)).is_err(),
+                "{rejected}"
+            );
+        }
+        let ollama = local("ollama").expect("ollama");
+        assert!(local_api_base(&ollama, Some("http://localhost:11434/v1")).is_ok());
+        for rejected in [
+            "http://192.168.1.2:11434/v1",
+            "https://127.0.0.1:11434/v1",
+            "http://127.0.0.1@example.com/v1",
+        ] {
+            assert!(
+                local_api_base(&ollama, Some(rejected)).is_err(),
+                "{rejected}"
+            );
+        }
     }
 }

@@ -1,14 +1,11 @@
 use crate::json::{self, Json};
 
+mod build;
+
+pub use build::{build_request, http_error, send_attempt};
+
 use super::deepseek::{self, ToolCallInfo};
-use super::effort;
-use super::metadata::{auth_headers, billing_error, provider_http_error};
-use super::multimodal;
-use super::pricing;
-use super::prompt::{self, PromptAssembly};
-use super::request_body;
-use super::routing::{EffectiveRouting, RunRequest, output_ceiling};
-use super::types::{ModelMetadata, ProviderInfo, ProviderKind};
+use super::types::{ProviderInfo, ProviderKind};
 
 #[derive(Clone, Debug)]
 pub struct ProviderAnswer {
@@ -51,6 +48,7 @@ pub struct AttemptError {
     pub trigger: Option<FallbackTrigger>,
     pub billing: bool,
     pub message: String,
+    pub retry_after_seconds: Option<u64>,
 }
 
 impl AttemptError {
@@ -59,124 +57,25 @@ impl AttemptError {
             trigger: None,
             billing: false,
             message: message.into(),
+            retry_after_seconds: None,
         }
     }
-}
 
-pub fn build_request(
-    provider: &ProviderInfo,
-    model: &ModelMetadata,
-    request: &RunRequest,
-    variant: Option<&str>,
-    routing: &EffectiveRouting,
-    secret: Option<&str>,
-    assembly: &PromptAssembly,
-) -> Result<super::http::HttpRequest, String> {
-    multimodal::validate_request_blocks(request)?;
-    let model_id = pricing::request_model(&model.id, variant);
-    let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
-    headers.extend(auth_headers(provider, secret));
-    let mechanism = prompt::cache_mechanism(provider.kind, model);
-    let mut max_tokens = output_ceiling(request.max_tokens, model.max_output_tokens);
-    let effective = effort::resolve_effort(provider, model, request)?;
-    if deepseek::is_deepseek_route(&provider.id, &model.id) {
-        max_tokens = effective.as_ref().map_or(max_tokens, |value| {
-            deepseek::output_ceiling(
-                max_tokens,
-                model.max_output_tokens,
-                value.value.headroom_tier(),
-            )
-        });
+    pub fn with_retry_after(mut self, error: &super::error::ProviderErrorInfo) -> Self {
+        self.retry_after_seconds = error.retry_after_seconds;
+        self
     }
-    max_tokens = effort::output_tokens_for(model, max_tokens, effective.as_ref())?;
-    let body = request_body::body(
-        &model_id,
-        provider,
-        model,
-        request,
-        routing,
-        assembly,
-        mechanism,
-        max_tokens,
-        effective.as_ref(),
-    );
-    let path = match provider.kind {
-        ProviderKind::Anthropic => "messages",
-        _ => "chat/completions",
-    };
-    Ok(super::http::HttpRequest {
-        method: "POST".to_string(),
-        url: super::metadata::join_url(&provider.api_base, path),
-        headers,
-        body: Some(body.to_string()),
-    })
-}
-
-pub fn send_attempt(
-    transport: &dyn super::http::HttpTransport,
-    request: &super::http::HttpRequest,
-    provider: &ProviderInfo,
-) -> Result<ProviderAnswer, AttemptError> {
-    let response = transport.send(request).map_err(|error| AttemptError {
-        trigger: Some(FallbackTrigger::Outage),
-        billing: false,
-        message: error,
-    })?;
-    if !(200..300).contains(&response.status) {
-        return Err(http_error(response.status, &response.body));
-    }
-    parse_answer(provider, &response.body).map_err(|error| AttemptError {
-        trigger: Some(FallbackTrigger::Outage),
-        billing: false,
-        message: error,
-    })
-}
-
-pub fn http_error(status: u16, body: &str) -> AttemptError {
-    let message = provider_http_error(status, body);
-    let lower = body.to_ascii_lowercase();
-    let trigger = if status == 429 {
-        Some(FallbackTrigger::RateLimit)
-    } else if status >= 500
-        || status == 408
-        || (status == 404
-            && (lower.contains("no endpoints")
-                || lower.contains("no allowed providers")
-                || lower.contains("unavailable")))
-    {
-        Some(FallbackTrigger::Outage)
-    } else if (status == 400 || status == 422) && context_error(&lower) {
-        Some(FallbackTrigger::ContextError)
-    } else {
-        None
-    };
-    let billing = billing_error(status, &lower);
-    AttemptError {
-        trigger,
-        billing,
-        message,
-    }
-}
-
-fn context_error(body: &str) -> bool {
-    [
-        "context length",
-        "context_length",
-        "maximum context",
-        "too many tokens",
-        "too long",
-        "prompt is too long",
-        "context window",
-    ]
-    .iter()
-    .any(|marker| body.contains(marker))
 }
 
 pub fn parse_answer(provider: &ProviderInfo, body: &str) -> Result<ProviderAnswer, String> {
+    use super::definition::ProviderProtocol;
     let value =
         json::parse(body).map_err(|error| format!("provider response is not JSON: {error}"))?;
-    match provider.kind {
-        ProviderKind::Anthropic => parse_anthropic(provider, &value),
+    match super::definition::for_provider(provider).protocol {
+        ProviderProtocol::AnthropicMessages
+        | ProviderProtocol::AnthropicCompatible
+        | ProviderProtocol::VertexAnthropic => parse_anthropic(provider, &value),
+        ProviderProtocol::GeminiNative => super::gemini::parse_answer(provider, &value),
         _ => parse_chat(provider, &value),
     }
 }

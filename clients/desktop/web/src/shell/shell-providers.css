@@ -1,0 +1,70 @@
+/* Provider directory, capability chips, accounts and selection states. */
+.provider-filter-bar {
+  display: grid;
+  gap: var(--space-10);
+  margin-top: var(--space-12);
+  padding: var(--space-12);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised);
+}
+
+.provider-filter-bar .segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.provider-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.provider-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-8);
+  border: var(--border-width) solid var(--color-line-strong);
+  border-radius: var(--radius-999);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+  overflow-wrap: anywhere;
+}
+
+.provider-chip[data-cap-state="supported"] {
+  color: var(--color-text-primary);
+}
+
+.provider-chip[data-cap-state="conditional"],
+.provider-chip[data-cap-state="unverified"] {
+  border-style: dashed;
+  color: var(--color-text-tertiary);
+}
+
+.provider-auth {
+  display: grid;
+  gap: var(--space-6);
+  padding-top: var(--space-8);
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.provider-auth-row {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+}
+
+.provider-account {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-6);
+}
+
+.provider-item[hidden] {
+  display: none;
+}
+
