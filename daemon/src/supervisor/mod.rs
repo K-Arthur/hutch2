@@ -17,6 +17,7 @@ mod logs;
 mod persistent;
 mod pin;
 mod pin_cache;
+pub mod release;
 mod runtime;
 mod sessions;
 mod settings;
