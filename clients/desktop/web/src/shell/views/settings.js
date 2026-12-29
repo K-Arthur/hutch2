@@ -140,7 +140,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
           ${wrap("computer", activeTab === "computer" ? `<div data-computer-settings>${renderComputerSettings({ ...(extras.computer || {}), assistants: extras.assistants || [] })}</div>` : "")}
           ${wrap("connections", connectionsBody)}
           ${wrap("channels", renderChannelsTab(extras.channels))}
-          ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog))}
+          ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog, daemon))}
           ${wrap("voice", renderVoiceTab(extras, prefs, ui))}
           ${wrap("creator", renderCreatorTab(extras, prefs, ui))}
           ${wrap("video-editor", activeTab === "video-editor" ? renderVideoEditorTab({ ...(extras.videoEditor || {}), prefs: prefs.creator || {}, loadError: Object.values(extras.videoEditor?.errors || {})[0] || "", runningJobs: extras.videoEditor?.runningJobs || 0 }) : "")}

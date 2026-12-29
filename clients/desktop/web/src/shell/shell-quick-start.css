@@ -294,3 +294,57 @@
 .tg-foot-note {
   margin-inline-end: auto;
 }
+
+.ai-service-row,
+.ai-advanced-row {
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-12);
+}
+
+.ai-service-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-32);
+  height: var(--space-32);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+}
+
+.ai-service-row .setting-copy,
+.ai-advanced-row .setting-copy {
+  flex: 1;
+  max-width: none;
+}
+
+.ai-service-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  font: var(--font-meta-strong);
+  color: var(--color-text-secondary);
+}
+
+.ai-service-state::before {
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-4);
+  background: var(--color-text-tertiary);
+  content: "";
+}
+
+.ai-service-state[data-ai-state="in-use"]::before {
+  background: var(--color-success);
+}
+
+.ai-advanced-row {
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.ai-advanced-row:hover .setting-name {
+  text-decoration: underline;
+}
