@@ -37,6 +37,20 @@ def wait_prompt(telegram: TelegramFixture, count: int, timeout: float = 25):
     return wait_until(check_prompt, timeout=timeout)
 
 
+def wait_edit(telegram: TelegramFixture, message_id: int, needle: str, timeout: float = 15):
+    return wait_until(
+        lambda: next(
+            (
+                edit
+                for edit in telegram.edits
+                if edit.get("message_id") == message_id and needle in str(edit.get("text", ""))
+            ),
+            None,
+        ),
+        timeout=timeout,
+    )
+
+
 def start_parked(service: Serve, app_data: Path, telegram: TelegramFixture, text: str, message_id: int, prompt_count: int):
     telegram.push(PAIRED_USER, PAIRED_CHAT, text, message_id=message_id)
     record, _ = wait_message(app_data, "telegram", text, "steer")
@@ -119,8 +133,7 @@ def approval_flow(service: Serve, app_data: Path, telegram: TelegramFixture, tel
     wait_run_state(service, run_id, {"completed"})
     wait_until(lambda: len(telegram.callback_answers) > answers, timeout=15)
     check("Approved once" in telegram.callback_answers[-1]["text"], "approve callback was answered")
-    wait_until(lambda: len(telegram.edits) >= 1, timeout=15)
-    edit = telegram.edits[-1]
+    edit = wait_edit(telegram, prompt["message_id"], "Approved once")
     check(edit["chat_id"] == str(PAIRED_CHAT), "prompt edit targets the paired chat")
     check(edit["message_id"] == prompt["message_id"], "prompt edit targets the sent prompt")
     check("Approved once" in edit["text"], "prompt edit shows the approved outcome")
@@ -165,8 +178,8 @@ def approval_flow(service: Serve, app_data: Path, telegram: TelegramFixture, tel
     records = store_records(app_data)
     check(not [r for r in run_records(records, deny_run) if r.get("type") == "tool.executed"],
           "denied Telegram request never executed")
-    wait_until(lambda: len(telegram.edits) >= 2, timeout=15)
-    check("Denied on Telegram" in telegram.edits[-1]["text"], "deny prompt edit says denied")
+    deny_edit = wait_edit(telegram, deny_prompt["message_id"], "Denied on Telegram")
+    check("Denied on Telegram" in deny_edit["text"], "deny prompt edit says denied")
 
     cancel_run, cancel_approval, cancel_prompt = start_parked(
         service, app_data, telegram, "APPROVAL_DELETE cancel loop", 203, 3
@@ -175,9 +188,9 @@ def approval_flow(service: Serve, app_data: Path, telegram: TelegramFixture, tel
     status, _ = service.request("POST", f"/v1/runs/{cancel_run}/cancel", {})
     check(status in (200, 202), "parked run cancellation was accepted")
     wait_approval(service, cancel_id, "withdrawn")
-    wait_until(lambda: len(telegram.edits) >= 3, timeout=15)
-    check("Withdrawn" in telegram.edits[-1]["text"], "cancelled request prompt is withdrawn")
-    check((telegram.edits[-1].get("reply_markup") or {}).get("inline_keyboard") == [],
+    withdrawn_edit = wait_edit(telegram, cancel_prompt["message_id"], "Withdrawn")
+    check("Withdrawn" in withdrawn_edit["text"], "cancelled request prompt is withdrawn")
+    check((withdrawn_edit.get("reply_markup") or {}).get("inline_keyboard") == [],
           "withdrawn request prompt keyboard is removed")
 
     desktop_run, desktop_approval, _ = start_parked(

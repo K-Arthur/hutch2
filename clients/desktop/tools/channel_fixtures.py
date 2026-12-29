@@ -97,6 +97,10 @@ for line in sys.stdin:
         pending = None
     elif method == "session/cancel":
         emit({"jsonrpc": "2.0", "id": request_id, "result": {}})
+        if pending:
+            emit({"jsonrpc": "2.0", "id": pending["prompt_id"], "result": {
+                "sessionId": pending["sid"], "stopReason": "cancelled", "content": "stopped"}})
+            pending = None
     elif method == "session/stop":
         emit({"jsonrpc": "2.0", "id": request_id, "result": {"stopped": True}})
 '''

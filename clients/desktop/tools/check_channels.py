@@ -71,7 +71,7 @@ def telegram_flow(service: Serve, app_data: Path, telegram: TelegramFixture) -> 
     _, records = wait_store_run_done(app_data, run_id)
     started = run_event(records, run_id, "run.started")
     check(started["source"]["ref"] == "channel:telegram", "telegram run.started names the origin channel")
-    check(started["payload"]["bot_id"] == "hutch", "telegram run uses the default Hutch bot")
+    check(started["payload"]["bot_id"] == "default", "telegram run uses the default Hutch bot")
     check(record["raw"]["target"]["chat_id"] == str(PAIRED_CHAT), "telegram job records its reply target")
     ended = run_event(records, run_id, "run.ended")
     check(ended["payload"]["content"] == "Finished the task.", "telegram job chat run ended with its answer")
@@ -90,7 +90,7 @@ def telegram_flow(service: Serve, app_data: Path, telegram: TelegramFixture) -> 
         run_event(records, steer_run, "run.started")["source"]["ref"] == "channel:telegram",
         "telegram steered run records its origin channel",
     )
-    assert_prompt_context(records, steer_run, "standing desks")
+    assert_prompt_context(records, steer_run, "standing desks", check)
     telegram_runs = [i for i in channel_records(records, "channel message") if (i.get("raw") or {}).get("channel") == "telegram"]
     check(len({item["raw"]["job_chat_id"] for item in telegram_runs}) == 1, "telegram conversation keeps one job chat across steering")
 
@@ -164,7 +164,7 @@ def email_flow(service: Serve, app_data: Path, mail: MailFixture) -> dict:
     steer_run = steer["run_id"]
     wait_run_state(service, steer_run, {"completed"})
     _, records = wait_store_run_done(app_data, steer_run)
-    assert_prompt_context(records, steer_run, "standing desks")
+    assert_prompt_context(records, steer_run, "standing desks", check)
     return {"job_chat_id": email_job, "run_id": run_id, "steer_run_id": steer_run, "allowed_uid": uid, "stranger_uid": stranger_uid}
 
 

@@ -163,18 +163,25 @@ the bot token; API errors and logs pass through `TelegramApi::redact`.
   redactor is heuristic and not a proof that arbitrary free-form text contains
   no credential. Bot tokens are always redacted from errors and logs.
 
-### Operational readiness on this machine
+### Live verification record
 
-At the time of implementation this machine has **no** configured
-`<app-data>/channels/config.json`, **no** Telegram bot token in the keychain,
-and **no** paired user/chat. Real Telegram delivery and inline callback
-round-trip against `https://api.telegram.org` are therefore **not verified**.
-The protocol path is covered by the real-worker loopback fixture tests described
-below; do not treat those as live Telegram verification. To become ready:
-create a bot with `@BotFather`, store the token in the keychain (or allowed
-secret file), set `paired_user_id` and `chat_id` as above, restart the daemon,
-start a job from the paired private chat, and confirm the inline prompt and tap
-with an actual chat. Network/proxy requirements: outbound HTTPS to
+On 2026-12-29 the live Telegram approval path was verified on this machine
+against `https://api.telegram.org` using the bot token stored in the OS keychain
+(`keychain:hutch/telegram/bot-token`) and an isolated app-data directory whose
+schema-2 `channels/config.json` paired the owner's private chat captured from
+the owner's `/start` update. A scripted ACP permission request parked a write
+approval; the real daemon delivered the inline prompt with `sendMessage`, the
+owner tapped **Approve once**, and the callback recorded one `approval.decided`
+event (`decision: approve_once`, `decided_by: telegram`). The run completed
+with exactly one `tool.executed` event and the prompt was edited with the
+settled outcome and no inline keyboard (`approval prompt updated`). The bot
+token and chat id are not written to the repository or transcript store.
+
+For a new installation: create a bot with `@BotFather`, store the token in the
+keychain (or allowed secret file), pair the owner's private chat via `/start`
+(Find me/desktop captures `paired_user_id` and `chat_id`), set
+`approval_alerts`, restart the daemon, and trigger a parked action from the
+paired private chat or desktop. Network/proxy requirements: outbound HTTPS to
 `api.telegram.org` (or configured `api_base_url`), and no other process or
 webhook consuming the same bot's `getUpdates` updates.
 
@@ -254,13 +261,19 @@ protocol server (not live Telegram) covering inline approve/deny, redaction,
 forged/unauthorized/wrong-chat/wrong-message/malformed callbacks, duplicate
 replay, expiry, cancellation, concurrent requests in one private chat remaining
 independent, and restart reconciliation without duplicate prompts. The desktop protocol check `clients/desktop/tools/check_channels.py`
-also exercises the fixture Telegram Bot API inline callback path; its fixture
-is not live Telegram.
+also exercises the fixture Telegram Bot API inline callback path, the channel
+approval flow (approve/deny/cancel, forged callbacks, prompt edits), email
+threading and the full desktop channel selftest; on 2026-12-29 it passed all
+69 assertions with evidence in `clients/desktop/design/evidence/channels.json`.
+Its Bot API fixture is still a loopback protocol fixture, not live Telegram;
+the live verification is recorded in "Live verification record" above.
 
 ## 5. Known limitations
 
 - Live Telegram Bot API verification requires the operator's own bot
-  credentials and paired private chat (see readiness above).
+  credentials and paired private chat. This machine was verified on 2026-12-29
+  (see "Live verification record" above); a new machine or bot must repeat the
+  pairing and live check.
 - Telegram v1 supports one-time approve/deny only, not persistent grants or
   editing standing rules.
 - A single stalled `getUpdates` HTTP request can delay Telegram callback

@@ -89,7 +89,7 @@ def wait_store_run_done(app_data: Path, run_id: str):
     return wait_until(check_done, timeout=25), store_records(app_data)
 
 
-def assert_prompt_context(records: list[dict], run_id: str, needle: str) -> None:
+def assert_prompt_context(records: list[dict], run_id: str, needle: str, check) -> None:
     started = run_event(records, run_id, "run.started")
     check(started is not None, f"run {run_id} has a run.started record")
     prompt = started["payload"]["prompt"]
