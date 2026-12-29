@@ -208,7 +208,10 @@ fn download(
         display: format!("downloads folder file {}", spec.name),
         summary: summary.chars().take(120).collect(),
         reversible: false,
-        sentence: format!("Download {} from {}", spec.name, url.host).chars().take(160).collect(),
+        sentence: format!("Download {} from {}", spec.name, url.host)
+            .chars()
+            .take(160)
+            .collect(),
         target_role: Some(named.role.clone()),
         target_name: Some(named.name.clone()),
         target_url: Some(url.url),

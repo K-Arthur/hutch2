@@ -111,7 +111,7 @@ impl RunDirs {
     }
 }
 
-pub(super) fn select_model(app_data: &Path, bot_id: &str) -> Result<(String, String), CodingError> {
+pub(crate) fn select_model(app_data: &Path, bot_id: &str) -> Result<(String, String), CodingError> {
     use crate::provider::Difficulty;
 
     let config = crate::provider::load_config(app_data).map_err(|error| {

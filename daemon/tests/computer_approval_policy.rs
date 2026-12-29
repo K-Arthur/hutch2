@@ -158,3 +158,83 @@ fn a_computer_approval_offers_allow_run_and_the_grant_ends_with_the_run() {
         .expect("evaluate after end");
     assert!(matches!(again, GateOutcome::Parked { .. }));
 }
+
+fn action_proposal(
+    class: hutch_policy::ActionClass,
+    tool: &str,
+    kind: hutch_policy::TargetKind,
+    value: &str,
+) -> ActionProposal {
+    ActionProposal {
+        action: hutch_policy::Action {
+            class,
+            tool: tool.to_string(),
+            target: hutch_policy::Target {
+                kind,
+                value: value.to_string(),
+                display: None,
+            },
+            intent: "check the oak desk".to_string(),
+            content_summary: Some("a browser action".to_string()),
+            recipients: Vec::new(),
+            attachments: Vec::new(),
+            amount: None,
+            reversible: false,
+        },
+        summary: "a browser action".to_string(),
+        summary_truncated: false,
+        source_approval_id: "bridge-1".to_string(),
+        correlated_tool_call_id: Some("bridge-1".to_string()),
+    }
+}
+
+#[test]
+fn computer_upload_and_download_never_offer_a_standing_rule_or_allow_run() {
+    let download_target = "/tmp/computer/downloads/bot-1/file.txt".to_string();
+    let upload = action_proposal(
+        hutch_policy::ActionClass::Send,
+        "hutch.computer_upload",
+        hutch_policy::TargetKind::Url,
+        "http://127.0.0.1:8080/form",
+    );
+    let write = action_proposal(
+        hutch_policy::ActionClass::Write,
+        "hutch.computer_download",
+        hutch_policy::TargetKind::Path,
+        &download_target,
+    );
+    let payload = computer_payload();
+    for (name, proposal) in [
+        ("gate-computer-upload", upload),
+        ("gate-computer-download", write),
+    ] {
+        let fixture = fixture(name);
+        let workspace = fixture.app_data.join("workspace");
+        support::write_agent_with_tools(
+            &fixture.app_data,
+            "bot-1",
+            &workspace,
+            &["hutch.computer_upload", "hutch.computer_download"],
+        );
+        let store = store_of(&fixture.app_data);
+        start_computer_run(&store);
+        let gate = PolicyGate::open(&fixture.app_data, Arc::clone(&store)).expect("gate");
+        let now = hutch_daemon::time::now_rfc3339();
+        let outcome = gate
+            .evaluate_action_previewed("run-computer", &proposal, &now, || Some(payload.clone()))
+            .expect("evaluate computer action");
+        let GateOutcome::Parked { approval, .. } = outcome else {
+            panic!("{name}: expected the action to park");
+        };
+        assert_eq!(approval.kind.as_deref(), Some("computer"), "{name}");
+        assert_eq!(approval.computer, Some(payload.clone()), "{name}");
+        assert!(
+            !approval
+                .options
+                .iter()
+                .any(|o| o == "approve_class" || o == "allow_run"),
+            "{name}: unexpected options {:?}",
+            approval.options
+        );
+    }
+}

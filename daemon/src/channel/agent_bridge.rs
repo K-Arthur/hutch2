@@ -92,7 +92,6 @@ impl Runner for Services {
                         .approval_preview(run_id, &bot_id, judged, prompt)
                 }),
         )
-
     }
 
     fn revalidate(

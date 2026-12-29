@@ -31,6 +31,10 @@ async function loadApprovals(api, practice = false, scope = "full", focus = null
 }
 
 export async function loadScreen(route, state, api) {
+  if (route.name === "code" || route.name === "code-new" || route.name === "code-engines" || route.name === "code-sessions" || route.name === "code-session") {
+    const { loadCodingScreen } = await import("./coding-screen.js");
+    return loadCodingScreen(route, state, api);
+  }
   const { ABC_ROUTES, loadAbcScreen } = await import("./abc-screens.js");
   if (ABC_ROUTES.has(route.name)) return loadAbcScreen(route, api);
   switch (route.name) {

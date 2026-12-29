@@ -28,6 +28,7 @@ const PREFIXES: &[&str] = &[
     "/v1/conversations",
     "/v1/bot-packages",
     "/v1/computer",
+    "/v1/coding",
 ];
 /// The largest bot package file the app reads, matching the daemon's limit.
 const MAX_PACKAGE_BYTES: u64 = 256 * 1024;

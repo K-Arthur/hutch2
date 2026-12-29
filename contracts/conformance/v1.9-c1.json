@@ -1,83 +1,42 @@
 [
   {
-    "schema": "Approval",
+    "schema": "CodingEngine",
     "value": {
-      "id": "hutch-approval-v19",
-      "run_id": "run-v19-computer",
-      "state": "pending",
-      "action": {
-        "class": "network",
-        "tool": "hutch.computer_click"
-      },
-      "target": {
-        "kind": "url",
-        "value": "https://shop.example.com/item/42"
-      },
-      "command": null,
-      "summary": "click button \"Add to cart\"",
-      "summary_truncated": false,
-      "cost_so_far": {
-        "known": false,
-        "amount_usd": null,
-        "basis": "unknown"
-      },
-      "source": {
-        "backend": "zeroclaw",
-        "source_approval_id": "approval-v19",
-        "correlated_tool_call_id": "bridge-1",
-        "correlation": "sequence"
-      },
-      "options": [
-        {
-          "decision": "approve_once",
-          "label": "Allow once"
-        },
-        {
-          "decision": "allow_run",
-          "label": "Allow on this site for this run"
-        },
-        {
-          "decision": "deny",
-          "label": "Deny"
-        }
-      ],
-      "requested_at": "2026-12-28T12:00:00Z",
-      "expires_at": "2026-12-28T12:05:00Z",
-      "decided_at": null,
-      "decision": null,
-      "standing_rule_id": null,
-      "policy_reason": "park_new_consequential_action",
-      "decision_id": "policy-decision-v19",
-      "decided_by": null,
-      "intent_flag": null,
-      "kind": "computer",
-      "computer": {
-        "sentence": "Click \u201cAdd to cart\u201d on shop.example.com",
-        "class": "network",
-        "actor": "Research",
-        "intent": "check if the oak desk is in stock and put it in the cart",
-        "target": {
-          "role": "button",
-          "name": "Add to cart",
-          "url": "https://shop.example.com/item/42"
-        },
-        "box": {
-          "x": 410,
-          "y": 80,
-          "width": 80,
-          "height": 22
-        },
-        "screenshot": {
-          "artifact_id": "shot-1-1",
-          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "bytes": 1024,
-          "width": 1280,
-          "height": 720,
-          "mime": "image/png",
-          "expires_at": "2027-01-04T12:00:00Z",
-          "redacted": true
-        }
-      }
+      "id": "opencode",
+      "display_name": "OpenCode",
+      "installed": true,
+      "authenticated": true,
+      "status": "ready",
+      "version": "2.6.7",
+      "auth_modes": [{"id": "proxy", "available": true, "note": "Hutch router"}]
+    }
+  },
+  {
+    "schema": "CodingWorkspace",
+    "value": {
+      "id": "ws-0123456789ab",
+      "name": "hutch",
+      "path": "/home/example/hutch",
+      "trusted": false,
+      "git": {"is_repo": true, "branch": "main", "clean": true}
+    }
+  },
+  {
+    "schema": "CodingSession",
+    "value": {
+      "session_id": "cs-1798526818521-2",
+      "engine": "opencode",
+      "workspace_id": "ws-0123456789ab",
+      "workspace": "/home/example/hutch",
+      "engine_session_id": "ses_example",
+      "status": "done",
+      "title": "Fix the upload test",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "mode": "build",
+      "model_source": "hutch_router",
+      "auth_mode": "proxy",
+      "trusted": true,
+      "run_count": 1
     }
   }
 ]

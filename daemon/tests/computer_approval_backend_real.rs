@@ -72,6 +72,55 @@ fn gone(app_data: &std::path::Path) -> bool {
     false
 }
 
+fn assert_preview(payload: &Json) {
+    let sentence = payload
+        .get("sentence")
+        .and_then(Json::as_str)
+        .expect("sentence");
+    assert!(
+        sentence.contains("Click") && sentence.contains("Save"),
+        "{sentence}"
+    );
+    let target = payload.get("target").expect("target");
+    assert_eq!(target.get("role").and_then(Json::as_str), Some("button"));
+    assert_eq!(target.get("name").and_then(Json::as_str), Some("Save"));
+    assert!(
+        payload
+            .get("box")
+            .is_some_and(|value| !matches!(value, Json::Null))
+    );
+    let shot = payload.get("screenshot").expect("screenshot");
+    assert_eq!(shot.get("redacted").and_then(Json::as_bool), Some(true));
+    assert_eq!(shot.get("width").and_then(Json::as_u64), Some(1280));
+    assert!(
+        shot.get("height")
+            .and_then(Json::as_u64)
+            .is_some_and(|height| height > 0),
+        "{shot}"
+    );
+}
+
+fn assert_picture_file(app_data: &std::path::Path, payload: &Json) {
+    let id = payload
+        .get("screenshot")
+        .and_then(|shot| shot.get("artifact_id"))
+        .and_then(Json::as_str)
+        .expect("artifact id");
+    let path = app_data
+        .join("computer/screenshots")
+        .join(format!("{id}.png"));
+    let bytes = std::fs::read(&path).expect("picture saved");
+    assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&path).expect("meta").permissions().mode() & 0o777,
+            0o600
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs HUTCH_AGENT_BROWSER_BIN and HUTCH_CHROME_BIN"]
 fn an_approval_preview_takes_one_redacted_picture_and_keeps_it_private() {
@@ -105,42 +154,8 @@ fn an_approval_preview_takes_one_redacted_picture_and_keeps_it_private() {
     let payload = computer
         .approval_preview("run-1", "alpha", &judged, "save the draft")
         .expect("preview");
-    let sentence = payload
-        .get("sentence")
-        .and_then(Json::as_str)
-        .expect("sentence");
-    assert!(
-        sentence.contains("Click") && sentence.contains("Save"),
-        "{sentence}"
-    );
-    let target = payload.get("target").expect("target");
-    assert_eq!(target.get("role").and_then(Json::as_str), Some("button"));
-    assert_eq!(target.get("name").and_then(Json::as_str), Some("Save"));
-    assert!(payload.get("box").is_some_and(|value| !matches!(value, Json::Null)));
-    let shot = payload.get("screenshot").expect("screenshot");
-    assert_eq!(shot.get("redacted").and_then(Json::as_bool), Some(true));
-    assert_eq!(shot.get("width").and_then(Json::as_u64), Some(1280));
-    assert!(
-        shot.get("height")
-            .and_then(Json::as_u64)
-            .is_some_and(|height| height > 0),
-        "{shot}"
-    );
-    let id = shot
-        .get("artifact_id")
-        .and_then(Json::as_str)
-        .expect("artifact id");
-    let path = app_data
-        .join("computer/screenshots")
-        .join(format!("{id}.png"));
-    let bytes = std::fs::read(&path).expect("picture saved");
-    assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
-    let meta = std::fs::metadata(&path).expect("meta");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        assert_eq!(meta.permissions().mode() & 0o777, 0o600);
-    }
+    assert_preview(&payload);
+    assert_picture_file(&app_data, &payload);
     let private = computer
         .approval_preview("private-1", "alpha", &judged, "private")
         .expect_err("private runs never take a picture");

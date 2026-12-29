@@ -6,6 +6,7 @@ pub mod bridge;
 pub mod carve_out;
 pub mod config;
 mod decide;
+mod decide_grants;
 mod delegation_guard;
 pub use delegation_guard::{AgentRuns, MAX_FAN_OUT, delegate_targets};
 mod evaluate;

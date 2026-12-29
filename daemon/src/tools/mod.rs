@@ -1,4 +1,5 @@
 mod cost;
+mod previewed;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -9,7 +10,7 @@ use crate::json::Json;
 use crate::policy::{ActionProposal, ApprovalState, GateOutcome, PolicyGate};
 use crate::provider::multimodal::ContentBlock;
 use crate::store::{EventType, RecordDraft, Source, Store, payload};
-use crate::time::{now_rfc3339, unix_millis};
+use crate::time::unix_millis;
 
 pub struct ToolHost {
     pub(super) store: Arc<Store>,
@@ -126,52 +127,6 @@ impl ToolHost {
         F: FnOnce() -> Result<ToolExecution, String>,
     {
         self.run_guarded_previewed(call, revalidate, executor, || None)
-    }
-
-    /// As `run_guarded`, with `prepare` called once when the gate parks the
-    /// action (never in a private run), so the approval record can carry a
-    /// computer payload and picture id.
-    pub fn run_guarded_previewed<G, F, P>(
-        &self,
-        call: &ProposedCall,
-        revalidate: G,
-        executor: F,
-        prepare: P,
-    ) -> Result<CallResult, String>
-    where
-        G: FnOnce() -> Result<(), String>,
-        F: FnOnce() -> Result<ToolExecution, String>,
-        P: FnOnce() -> Option<Json>,
-    {
-        let now = now_rfc3339();
-        self.record_proposal(call, &now)?;
-        if let Some(reason) = crate::policy::carve_out::sensitive_class_refusal(call.action.class) {
-            return self.deny_with(
-                call,
-                Decision::Deny,
-                ReasonCode::DeniedBarredClass,
-                None,
-                &now,
-                reason.to_string(),
-            );
-        }
-        let proposal = proposal_for(call);
-        let outcome =
-            self.gate
-                .evaluate_action_previewed(&call.run_id, &proposal, &now, prepare)?;
-        let mut executor = Some(executor);
-        match outcome {
-            GateOutcome::Immediate(decision) if decision.decision == Decision::Allow => {
-                let executor = executor.take().ok_or("executor missing")?;
-                self.execute(call, &decision, None, &now, executor)
-            }
-            GateOutcome::Immediate(decision) => {
-                self.deny(call, &decision, None, &now, decision.explanation.clone())
-            }
-            GateOutcome::Parked { decision, approval } => {
-                self.complete_parked(call, &decision, &approval, revalidate, executor, &now)
-            }
-        }
     }
 
     fn complete_parked<G, F>(

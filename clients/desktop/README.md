@@ -605,3 +605,14 @@ The shell adds `tauri`, `tauri-build`, `serde` and `serde_json`, named in
 `docs/dependencies.md` with what they replace. There is no npm project. Fonts
 are assets under the SIL OFL; the reusable components are native custom
 elements; the gallery is plain ES modules and CSS.
+
+## Coding workspace
+
+The desktop shell includes the **Code** section (`#/code`, `#/code/new`,
+`#/code/sessions`, `#/code/sessions/:id`, `#/code/engines`) for OpenCode and
+Command Code through the daemon's `/v1/coding/*` routes. The webview reaches
+only declared routes through Tauri; coding runs reuse the existing run event
+stream (`subscribe_run`) for real conversation/tool/approval updates. Session
+drafts and per-screen UI state live in `state.codingUi`; all displayed counts,
+diffs, checks, approvals and costs come from daemon responses and the
+transcript store. See [docs/coding-workspace.md](../../docs/coding-workspace.md).

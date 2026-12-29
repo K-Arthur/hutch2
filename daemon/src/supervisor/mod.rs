@@ -9,6 +9,7 @@ use std::time::Duration;
 mod acp;
 mod agents;
 mod approvals;
+mod bootstrap;
 pub mod coding;
 mod health;
 mod install;
@@ -97,6 +98,7 @@ pub struct StopReceipt {
 pub struct Supervisor {
     shared: Arc<runtime::Shared>,
     coding: Arc<CodingLane>,
+    coding_workspace: Arc<crate::coding::CodingWorkspace>,
     private: Arc<crate::private::PrivateRuns>,
 }
 
@@ -119,20 +121,8 @@ impl Supervisor {
             Ok(value) => value,
             Err(error) => return Err(record_proxy_failure(&config, installed, &log, error)),
         };
-        let coding_settings = CodingSettings {
-            binary: config.coding_binary.clone(),
-            start_timeout: config.coding_start_timeout,
-            turn_timeout: config.coding_turn_timeout,
-            teardown_timeout: config.coding_teardown_timeout,
-        };
-        let coding = Arc::new(CodingLane::new(
-            Arc::clone(&store),
-            Arc::clone(&policy),
-            Arc::clone(&attribution),
-            proxy_base.clone(),
-            config.app_data.clone(),
-            coding_settings,
-        ));
+        let (coding, coding_workspace) =
+            bootstrap::coding_stack(&config, &store, &policy, &attribution, proxy_base.clone());
         let tracker = Tracker::new(config.max_restarts, installed);
         let runs = Arc::clone(&attribution);
         policy.set_agent_runs(Some(Arc::new(move |agent: &str| runs.busy(agent))));
@@ -156,8 +146,13 @@ impl Supervisor {
         Ok(Self {
             shared,
             coding,
+            coding_workspace,
             private,
         })
+    }
+
+    pub fn coding_workspace(&self) -> Arc<crate::coding::CodingWorkspace> {
+        Arc::clone(&self.coding_workspace)
     }
 
     pub fn private_runs(&self) -> Arc<crate::private::PrivateRuns> {
@@ -269,6 +264,7 @@ impl Supervisor {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.changed.notify_all();
         self.coding.shutdown();
+        self.coding_workspace.shutdown();
         let outcome = self.stop();
         self.shared.proxy.shutdown();
         outcome.map(|_| ())
@@ -280,6 +276,7 @@ impl Drop for Supervisor {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.changed.notify_all();
         self.coding.shutdown();
+        self.coding_workspace.shutdown();
         let _ = self.stop();
         self.shared.proxy.shutdown();
     }

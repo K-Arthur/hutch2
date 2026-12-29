@@ -55,6 +55,9 @@ impl Supervisor {
         {
             return Ok(());
         }
+        if self.coding_workspace.cancel_run(run_id) {
+            return Ok(());
+        }
         cancel(&self.shared, run_id)
     }
 

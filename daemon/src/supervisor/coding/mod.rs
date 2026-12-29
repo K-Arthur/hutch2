@@ -1,18 +1,18 @@
-mod checks;
-mod checks_config;
+pub(crate) mod checks;
+pub(crate) mod checks_config;
 mod config;
 pub(crate) mod diff;
 mod finalize;
 mod gate;
 mod gate_record;
 mod gate_retry;
-mod permission;
+pub(crate) mod permission;
 mod process;
 mod protocol;
 mod record;
 mod review;
 mod session;
-mod settings;
+pub(crate) mod settings;
 mod trace;
 
 use std::fmt;

@@ -378,4 +378,3 @@ fn a_browser_left_by_a_stopped_daemon_is_stopped_when_the_next_one_starts() {
     assert!(still.is_empty(), "the old Chrome survived: {still:?}");
     drop(second);
 }
-

@@ -6,11 +6,11 @@ carries the typed target and, when a page is open in a non-private run, a
 redacted screenshot of the page with the target outlined. The person decides
 in the same approval queue as every other parked action.
 
-Contracts move additively: C1 1.18.0, C2 1.4.0, C3 1.9.0
+Contracts move additively: C1 1.19.0 (on top of 1.18.0 coding workspace routes), C2 1.4.0, C3 1.9.0
 ([c1-client-api.yaml](../../contracts/c1-client-api.yaml),
 [c2-policy-decision.json](../../contracts/c2-policy-decision.json),
 [c3-transcript-events.json](../../contracts/c3-transcript-events.json)).
-Conformance records: `contracts/conformance/v1.9-*`.
+Conformance records: `contracts/conformance/v1.9-records.jsonl` and `contracts/conformance/v1.10-c1.json`.
 
 ## What is recorded
 
@@ -68,7 +68,8 @@ The agent bridge offers none of these routes.
 
 For a computer approval of a network action, the options list offers
 `allow_run` (`Allow on this site for this run`) instead of `approve_class`
-(`Always allow this class`). Choosing it:
+(`Always allow this class`); for every other computer approval `approve_class`
+is not offered at all. Choosing `allow_run`:
 
 - records the client decision and override as usual, with no standing rule
   created (`standing_rule_id` is null);
@@ -86,10 +87,15 @@ is network. Private runs never get computer payloads or grants.
 
 ## Screens
 
-- **Desktop AH02/AH03:** the computer approval card shows the redacted data
-  URI picture, the sentence, target role/name/site and the daemon's option
-  labels and order. Computer cards are never batched. The Approvals rail
-  lists active run grants with an End action and says what is never allowed.
+- **Desktop AH02/AH03:** integrated into the HITL approvals screens from
+  `main` (`approval-inbox-view.js`, `approval-detail-view.js`,
+  `approval-format.js`, `approvals-binding.js`) through
+  `approval-computer-view.js`: inbox card, detail panel and rail all show the
+  redacted data URI picture, sentence, target role/name/site and the daemon's
+  option labels and order. Computer cards are never batched. The Approvals
+  rail lists active run grants with an End action (`data-grant-end`) and says
+  what is never allowed; the settlement lines and outcome copy understand
+  `allow_run`.
 - **Terminal 64:** words only — sentence, target, site, what was on the page
   as text, and keys `a` allow once, `s` this site/this run, `d` deny,
   `v` open picture. `v` fetches the PNG and opens it in the system image
@@ -98,25 +104,31 @@ is network. Private runs never get computer payloads or grants.
   never offers `allow_run` and says "Allow on this site for this run is on
   the computer only."
 
-## Browser downloads and uploads (research result: deferred)
+## Browser downloads and uploads (now on the same path)
 
-Researched the pinned agent-browser 0.45.1 source (`cli/src/mcp.rs`) and its
-real MCP server profile. `agent_browser_screenshot` and `agent_browser_eval`
-are in the 36-tool core profile and work in real calls. `agent_browser_upload`,
-`agent_browser_download` and `agent_browser_wait_for_download` are only in the
-debug/all profile; with the daemon's actual call the MCP server answers:
-`Tool agent_browser_upload is not enabled by the active MCP tools profile(s): core`.
+The earlier core-profile research for this slice found `agent_browser_upload`,
+`agent_browser_download` and `agent_browser_wait_for_download` in agent-browser
+0.45.1's debug profile only. Main's `CU_M3_BREADTH` now starts agent-browser
+with `mcp --tools core,debug` and calls only the fixed tool names, adding
+`computer_forward`, `computer_reload`, `computer_scroll`, `computer_select`,
+`computer_wait`, `computer_tabs`, `computer_upload` and `computer_download` on
+the same PolicyGate and agent bridge. They fit the computer approval path:
 
-Deferred list (not on the same approval path today):
+- **Uploads** are parsed by `classify_parse`, confined to regular files inside
+  the policy workspace, and always classified `Send`. A parked upload gets
+  kind `computer`, the sentence/target from the chosen field and page, the
+  redacted picture when the browser is open, and options `Send once` / `Deny`
+  (no `allow_run` and no standing rule).
+- **Downloads** write one new 0600 file under the assistant's downloads
+  folder with size cap and SHA-256, classified `Write` against the download
+  path while the approval target carries the clicked element role/name and
+  page URL. A parked download gets kind `computer`, its sentence/target and
+  picture, and options `Allow once` / `Deny` (no standing rule).
+- **Revalidation** still runs before an approved upload/download executes; a
+  changed page or target refuses as stale.
 
-1. **Downloads** — need a download destination policy (per-run folder,
-   filename sanitisation, size cap, expiry, sync exclusion) plus model tools
-   and a decision on when a download is consequential; not implemented.
-2. **Uploads** — need a file-picker target class, workspace-confined source
-   path rules, redacted filename/size in the approval, and explicit user
-   consent for sending a local file to a site; not implemented.
-3. Neither is needed for the computer approval picture path, so both are
-   explicitly deferred rather than switched on by widening the profile.
+Nothing about downloads/uploads is deferred now; the approval picture path
+covers all 14 `hutch.computer_*` tools.
 
 ## Tests and verification
 
@@ -131,12 +143,14 @@ Deferred list (not on the same approval path today):
   false, malformed grant path refused.
 - `daemon/tests/computer_approval_policy.rs`: computer click parks once with
   prepared payload, offers `allow_run` and not `approve_class`, creates a
-  run grant, next click is immediate, grant ends with `end_run_grant`.
+  run grant, next click is immediate, grant ends with `end_run_grant`; upload
+  and download computer approvals park with a picture payload and never offer
+  `approve_class` or `allow_run`.
 - Desktop/mobile node tests (`computer-approval.test.js`,
   `approvals.test.mjs`) and Rust unit tests; TUI `t12_computer_approval.rs`.
-- Real browser (`computer_backend_real::an_approval_preview...`, ignored):
-  pinned agent-browser 0.45.1 + Chrome, page with a password field, real
-  redacted preview PNG on disk mode 0600, private run refused.
+- Real browser (`computer_approval_backend_real::an_approval_preview...`,
+  ignored): pinned agent-browser 0.45.1 + Chrome, page with a password field,
+  real redacted preview PNG on disk mode 0600, private run refused.
 - Real engine (`computer_approval_real::a_parked_browser_step...`, ignored):
   pinned ZeroClaw 0.9.0 + agent-browser + Chrome; Send parks as kind
   `computer` with target "Send", sentence, box, redacted PNG readable from

@@ -50,7 +50,6 @@ pub trait Runner: Send + Sync {
         _prompt: &str,
     ) -> Option<Result<Json, String>> {
         None
-
     }
 
     /// Called after a person approves a parked call and before it runs: the
