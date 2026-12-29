@@ -35,6 +35,8 @@ mod files_view;
 mod frame;
 mod keychain;
 mod keychain_file;
+#[cfg(windows)]
+mod keychain_windows;
 mod local_models;
 mod media_limits;
 mod models;

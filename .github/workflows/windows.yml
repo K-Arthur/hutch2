@@ -1,0 +1,27 @@
+name: windows
+
+# Builds and lints the Windows apps and runs the tests that only mean
+# something on Windows (Credential Manager, process checks) on a real
+# Windows runner.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: clippy
+      - name: Lint the daemon, terminal app and desktop app for Windows
+        run: cargo clippy -p hutch-daemon -p hutch-tui -p hutch-desktop --bins -- -D warnings
+      - name: Credential Manager and process tests (daemon)
+        run: cargo test -p hutch-daemon --lib -- keychain_windows presence_windows channel::token mcp::process
+      - name: Credential Manager test (desktop)
+        run: cargo test -p hutch-desktop --bin hutch-desktop -- keychain_windows

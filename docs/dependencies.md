@@ -216,3 +216,13 @@ person installs with `hutch-daemon computer install`; Hutch ships neither.
 - Chrome for Testing (Google, BSD-3-Clause and others), the browser
   agent-browser drives. Its hash is recorded at install and checked again.
 
+## Windows Credential Manager (S5.1c)
+
+- `keyring` 3 with only the `windows-native` feature, as a Windows-only
+  dependency of the daemon and the desktop shell. It stores provider keys and
+  channel tokens in Windows Credential Manager, which Linux reaches through
+  `secret-tool`. It replaces calling the Win32 credential functions directly,
+  which the workspace's `unsafe_code = "forbid"` bars, and replaces the
+  permissioned file store as the Windows default (S2.7 follow-up 5). It pulls in
+  `windows-sys` and `byteorder` on Windows only; nothing changes on Linux or
+  macOS.

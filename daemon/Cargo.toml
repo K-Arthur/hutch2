@@ -11,6 +11,9 @@ ed25519-dalek = "2"
 getrandom = "0.3"
 chacha20poly1305 = "0.10"
 
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+
 [dev-dependencies]
 hutch-accounts = { path = "../accounts" }
 hutch-attach = { path = "../clients/attach" }

@@ -63,6 +63,11 @@ def main() -> int:
             document = tomllib.load(handle)
         for table in DEPENDENCY_TABLES:
             declared |= collect(document, table)
+        # Platform-only dependencies ([target.'cfg(windows)'.dependencies]).
+        for target in document.get("target", {}).values():
+            if isinstance(target, dict):
+                for table in DEPENDENCY_TABLES:
+                    declared |= collect(target, table)
     declared -= workspace_members()
 
     manifest = (ROOT / "docs" / "dependencies.md").read_text(encoding="utf-8")
