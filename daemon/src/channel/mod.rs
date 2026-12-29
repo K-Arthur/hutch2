@@ -129,6 +129,8 @@ pub(crate) struct ChannelState {
     pub agent_bridge: Arc<crate::agent_bridge::Registry>,
     pub agent_gate: Arc<crate::policy::PolicyGate>,
     pub skills_sessions: Arc<Mutex<HashMap<String, crate::skills::SkillSession>>>,
+    /// Each assistant's Hutch browser (computer use, level 0).
+    pub computer: Arc<crate::computer::Computer>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
     pub stop: AtomicBool,
@@ -180,6 +182,10 @@ impl Channel {
             agent_bridge,
             agent_gate,
             skills_sessions: Arc::new(Mutex::new(HashMap::new())),
+            computer: Arc::new(crate::computer::Computer::new(
+                app_data.to_path_buf(),
+                Arc::clone(&store_handle),
+            )),
             mcp: Arc::clone(&services.mcp),
             conversations: crate::conversations::Conversations::new(
                 Arc::clone(&store_handle),
@@ -334,6 +340,7 @@ impl ChannelState {
     pub fn request_stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
         self.mcp.close_all();
+        self.computer.shutdown();
         self.hub.stop();
         self.private.wake();
         self.studio.notify_changed();

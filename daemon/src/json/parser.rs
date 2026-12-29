@@ -229,6 +229,18 @@ impl<'a> Parser<'a> {
         Ok(value)
     }
 
+    /// An integer past i64 (a u64 hash, say) keeps its magnitude as a float,
+    /// the way `Json::from(u64)` stores one.
+    fn integer(&self, text: &str) -> Result<Json, JsonError> {
+        text.parse::<i64>().map(Json::Int).or_else(|_| {
+            text.parse::<f64>()
+                .ok()
+                .filter(|value| value.is_finite())
+                .map(Json::Float)
+                .ok_or_else(|| self.error("number out of range"))
+        })
+    }
+
     fn parse_number(&mut self) -> Result<Json, JsonError> {
         let start = self.position;
         if self.peek() == Some(b'-') {
@@ -282,9 +294,7 @@ impl<'a> Parser<'a> {
             }
             Ok(Json::Float(value))
         } else {
-            text.parse::<i64>()
-                .map(Json::Int)
-                .map_err(|_| self.error("number out of range"))
+            self.integer(text)
         }
     }
 }
