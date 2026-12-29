@@ -133,18 +133,12 @@ fn start_or_steer(
         Some(item) => item.job_chat_id.clone(),
         None => format!("job-{conversation}"),
     };
-    let first_turn = state
-        .conversations
-        .get(&conversation)
-        .map(|meta| meta.message_count == 0)
-        .unwrap_or(true);
     let action = if existing { "steer" } else { "start" };
     let request = PostRequest {
         author_kind: "peer",
         author_id: Some(peer),
         text: incoming.message.clone(),
-        prompt: (existing && first_turn)
-            .then(|| build_prompt(records, &job_id, true, &incoming.message)),
+        prompt: existing.then(|| build_prompt(records, &job_id, true, &incoming.message)),
         in_reply_to: None,
         deadline: None,
         extras: TurnExtras {
