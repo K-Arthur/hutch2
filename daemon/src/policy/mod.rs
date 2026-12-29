@@ -7,6 +7,7 @@ pub mod carve_out;
 pub mod config;
 mod decide;
 mod delegation_guard;
+pub mod direct;
 pub use delegation_guard::{AgentRuns, MAX_FAN_OUT, delegate_targets};
 mod evaluate;
 mod evaluate_record;

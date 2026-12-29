@@ -14,6 +14,7 @@ pub mod feed;
 pub mod hooks;
 pub mod instance;
 pub mod json;
+pub mod mail;
 pub mod mcp;
 pub(crate) mod media;
 pub mod oauth;

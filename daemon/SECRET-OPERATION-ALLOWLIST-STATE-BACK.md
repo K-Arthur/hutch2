@@ -54,6 +54,8 @@ new operation was added for them, and their storage is unchanged per the brief's
 credentials for paired Telegram/email channel surfaces, they are covered by the
 `channel_credential.*` operations in the table above.
 
+- **Mail accounts (EMAIL_ACCOUNTS):** `mail_credential.resolve`, `mail_credential.store`, `mail_credential.remove` and `mail_credential.present` serve `keychain:hutch/mail/<account-id>/{oauth,password,smtp}` and `keychain:hutch/mail/_app-{provider}/app` references only (no env references). Account files hold reference names only; token bundles and passwords never enter config, API responses, logs or transcripts.
+
 ## Final allowlist and mechanism
 
 The allowlist is exactly 13 named operations in

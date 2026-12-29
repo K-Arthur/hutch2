@@ -26,6 +26,7 @@ pub(super) struct RunContext {
     pub(super) stated_intent: String,
     pub(super) channel: Option<intent::ChannelOrigin>,
     pub(super) files: Arc<PolicyFiles>,
+    pub(super) direct_send: bool,
 }
 
 pub(super) struct ProposalMeta {
@@ -132,6 +133,7 @@ impl PolicyGate {
             stated_intent,
             channel,
             files,
+            direct_send: false,
         })
     }
 
@@ -145,7 +147,7 @@ impl PolicyGate {
         }
     }
 
-    fn evaluate_action_with(
+    pub(super) fn evaluate_action_with(
         &self,
         run_id: &str,
         action: Action,
@@ -209,12 +211,16 @@ impl PolicyGate {
     ) -> hutch_policy::PolicyRequest {
         intent::prepare_send(&mut action, context.channel.as_ref());
         action.intent = context.stated_intent.clone();
-        let thread = intent::send_thread(
-            &action,
-            context.channel.as_ref(),
-            self.rules.list().as_slice(),
-            now,
-        );
+        let thread = if context.direct_send || is_mail_send_tool(&action.tool) {
+            None
+        } else {
+            intent::send_thread(
+                &action,
+                context.channel.as_ref(),
+                self.rules.list().as_slice(),
+                now,
+            )
+        };
         bridge::build_request_from_action(
             action,
             &bridge::RequestFacts {
@@ -355,6 +361,12 @@ impl PolicyGate {
         self.rules
             .record_use(rule_id, run_id, &decision.decision_id)
     }
+}
+
+/// Mail sends always park for a person, so no thread standing rule or channel
+/// exception may turn one into an automatic send.
+fn is_mail_send_tool(tool: &str) -> bool {
+    matches!(tool, "mail.send" | "hutch.mail_send")
 }
 
 pub(super) fn command_for(

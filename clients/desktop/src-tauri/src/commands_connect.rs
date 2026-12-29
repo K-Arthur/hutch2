@@ -15,7 +15,7 @@ const READ_TIMEOUT: Duration = Duration::from_secs(4);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(8);
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(30);
 
-fn encode_segment(value: &str) -> String {
+pub(crate) fn encode_segment(value: &str) -> String {
     let mut out = String::new();
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
@@ -27,7 +27,7 @@ fn encode_segment(value: &str) -> String {
     out
 }
 
-fn call(
+pub(crate) fn call(
     state: &AppState,
     method: &str,
     path: &str,

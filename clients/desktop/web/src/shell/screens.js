@@ -274,6 +274,23 @@ export async function loadScreen(route, state, api) {
           relay: accountLoad,
         });
         const activeTab = route.tab || "general";
+        const call = (name, fallback) =>
+          typeof api[name] === "function"
+            ? attempt(api[name](), fallback)
+            : Promise.resolve({ value: fallback, error: "" });
+        let mailExtras = null;
+        if (activeTab === "email") {
+          const [providersLoad, accountsLoad] = await Promise.all([
+            call("mailProviders", {}),
+            call("mailAccounts", { accounts: [], default_account_id: null }),
+          ]);
+          mailExtras = {
+            providers: Array.isArray(providersLoad.value?.providers) ? providersLoad.value.providers : [],
+            accounts: Array.isArray(accountsLoad.value?.accounts) ? accountsLoad.value.accounts : [],
+            default_account_id: accountsLoad.value?.default_account_id ?? null,
+            errors: failures({ accounts: accountsLoad, providers: providersLoad }),
+          };
+        }
         const creatorExtras = activeTab === "creator"
           ? await (await import("./screens-studio.js")).loadCreatorSettings(api)
           : null;
@@ -301,6 +318,8 @@ export async function loadScreen(route, state, api) {
           pairedPhones: Array.isArray(pairedPhones?.phones) ? pairedPhones.phones : [],
           assistants: state.assistants,
           account,
+          mail: mailExtras || { accounts: [], providers: [] },
+          mailErrors: mailExtras?.errors || {},
           creator: creatorExtras,
           voice: {
             status: voiceStatusLoad.value,
@@ -315,7 +334,7 @@ export async function loadScreen(route, state, api) {
           loadErrors,
         };
         return {
-          data: { settings, standingRules: extras.standingRules, channels, modelsCatalog, creator: creatorExtras, videoEditor: videoEditorExtras },
+          data: { settings, standingRules: extras.standingRules, channels, modelsCatalog, mail: extras.mail, creator: creatorExtras, videoEditor: videoEditorExtras },
           html: renderSettings(state.info, state.daemon, state.theme, settings, state.settingsUi || {}, "", extras),
         };
       } catch (error) {

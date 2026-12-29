@@ -232,6 +232,14 @@ person installs with `hutch-daemon computer install`; Hutch ships neither.
 - Chrome for Testing (Google, BSD-3-Clause and others), the browser
   agent-browser drives. Its hash is recorded at install and checked again.
 
+## Email accounts and assistant (EMAIL_ACCOUNTS)
+
+No new third-party dependency was added. Gmail REST, Microsoft Graph and OAuth
+use the existing daemon `HttpTransport` (`curl`/std); IMAP/SMTP reuse the
+existing `curl` subprocess pattern; PKCE, base64url, SHA-256 and randomness use
+existing crates/std. The mail provider layer replaces no dependency and adds
+none to the declared total.
+
 ## Windows Credential Manager (S5.1c)
 
 - `keyring` 3 with only the `windows-native` feature, as a Windows-only

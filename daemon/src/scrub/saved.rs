@@ -33,6 +33,7 @@ enum SecretKind {
     Fcm,
     Platform,
     VideoGen,
+    Mail,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,6 +64,16 @@ impl SecretScrubber {
         let mut values = Vec::new();
         for item in refs {
             self.resolve_ref(&item, &mut values)?;
+        }
+        for name in [
+            "HUTCH_MAIL_GOOGLE_CLIENT_SECRET",
+            "HUTCH_MAIL_MICROSOFT_CLIENT_SECRET",
+        ] {
+            if let Ok(value) = std::env::var(name)
+                && !value.trim().is_empty()
+            {
+                values.push(value);
+            }
         }
         Ok(SecretScrub::new(values))
     }
@@ -129,6 +140,14 @@ impl SecretScrubber {
                     values.push(secret);
                 }
             }
+            SecretKind::Mail => {
+                if self.credentials.mail_credential_present(&item.reference)? {
+                    let raw = self.credentials.mail_credential_resolve(&item.reference)?;
+                    if collect_json_secret_values(&raw, values).is_err() {
+                        values.push(raw);
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -152,6 +171,7 @@ fn configured_refs(app_data: &Path) -> Result<Vec<SecretRef>, String> {
     collect_subscription_refs(app_data, &mut refs)?;
     collect_platform_refs(app_data, &mut refs)?;
     collect_videogen_refs(app_data, &mut refs)?;
+    collect_mail_refs(app_data, &mut refs)?;
     let devices = app_data.join("push").join("devices.json");
     if devices.exists() && has_devices(&devices)? {
         push_ref(
@@ -215,6 +235,34 @@ fn collect_videogen_refs(app_data: &Path, refs: &mut Vec<SecretRef>) -> Result<(
                 push_ref(refs, SecretKind::VideoGen, reference);
             }
         }
+    }
+    Ok(())
+}
+
+fn collect_mail_refs(app_data: &Path, refs: &mut Vec<SecretRef>) -> Result<(), String> {
+    let path = app_data.join("mail").join("accounts.json");
+    if let Some(value) = read_json_if_exists(&path)? {
+        for account in value
+            .get("accounts")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+        {
+            for key in ["credential_ref", "smtp_credential_ref"] {
+                if let Some(reference) = account.get(key).and_then(Json::as_str)
+                    && !reference.is_empty()
+                {
+                    push_ref(refs, SecretKind::Mail, reference);
+                }
+            }
+        }
+    }
+    for provider in ["google", "microsoft"] {
+        push_ref(
+            refs,
+            SecretKind::Mail,
+            &format!("keychain:hutch/mail/_app-{provider}/app"),
+        );
     }
     Ok(())
 }

@@ -44,6 +44,7 @@ impl PolicyGate {
             stated_intent: prompt,
             channel: None,
             files,
+            direct_send: false,
         })
     }
 

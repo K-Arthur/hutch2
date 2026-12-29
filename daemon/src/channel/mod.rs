@@ -27,6 +27,7 @@ mod http;
 mod hub;
 mod ingest;
 mod leases;
+mod mail;
 mod mcp;
 mod mcp_manage;
 mod media;
@@ -36,7 +37,7 @@ mod plugins;
 #[cfg(any(target_os = "windows", test))]
 mod presence_windows;
 mod private_route;
-mod problem;
+pub(crate) mod problem;
 mod proposals;
 mod provider;
 mod ready_made;
@@ -140,40 +141,30 @@ pub(crate) struct ChannelState {
     pub skills_sessions: Arc<Mutex<HashMap<String, crate::skills::SkillSession>>>,
     /// Each assistant's Hutch browser (computer use, level 0).
     pub computer: Arc<crate::computer::Computer>,
+    pub mail: Arc<crate::mail::MailService>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
-    pub stop: AtomicBool,
+    pub stop: Arc<AtomicBool>,
     pub vault: Result<Arc<crate::vault::Vault>, String>,
 }
 
 impl Channel {
     pub fn start(supervisor: Supervisor, config: ChannelConfig) -> io::Result<Self> {
-        let app_data = supervisor.app_data();
-        let store = supervisor.store();
-        let agent_gate = supervisor.policy();
-        let agent_bridge = supervisor.bridge_registry();
-        let policy = agent_gate.snapshot();
-        let private = supervisor.private_runs();
-        let (hub, ingest) = build_ingest(&supervisor, &store, &private);
-        let services = services::build_services(&app_data, &policy, &store);
-        let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
-        let addr = listener.local_addr()?;
-        let port = addr.port();
-        crate::agent_bridge::publish_address(&app_data, port)?;
-        let store_handle = Arc::clone(&store);
+        let ctx = attach::StartContext::new(supervisor, config)?;
+        let store_handle = Arc::clone(&ctx.store);
         let state = Arc::new(ChannelState {
-            supervisor: Arc::new(Mutex::new(supervisor)),
-            store,
-            policy,
+            supervisor: Arc::new(Mutex::new(ctx.supervisor)),
+            store: ctx.store,
+            policy: ctx.policy,
             config_cache: crate::provider::config_cache::ConfigCache::default(),
-            ingest,
-            hub: Arc::clone(&hub),
-            private,
-            app_data: app_data.to_path_buf(),
+            ingest: ctx.ingest,
+            hub: Arc::clone(&ctx.hub),
+            private: ctx.private,
+            app_data: ctx.app_data.to_path_buf(),
             scheduler_lock: Mutex::new(()),
-            token: config.token,
-            provider: config.provider,
-            model: config.model,
+            token: ctx.config.token,
+            provider: ctx.config.provider,
+            model: ctx.config.model,
             live_runs: Mutex::new(Vec::new()),
             idempotency: Mutex::new(HashMap::new()),
             conversation_mutations: Mutex::new(()),
@@ -181,32 +172,34 @@ impl Channel {
             approval_keys: Mutex::new(HashMap::new()),
             decision_nonces: Mutex::new(HashMap::new()),
             pairing: crate::push::PairingSessions::new(),
-            port: addr.port(),
+            port: ctx.addr.port(),
             push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
             hook_limits: crate::hooks::limits::Limiter::default(),
             cap_writes: Mutex::new(HashMap::new()),
             subscriptions: crate::subscription::flow::SignInFlow::new(),
-            voice: Arc::clone(&services.voice),
-            media: Arc::clone(&services.media),
-            studio: Arc::clone(&services.studio),
-            agent_bridge,
-            agent_gate,
+            voice: Arc::clone(&ctx.services.voice),
+            media: Arc::clone(&ctx.services.media),
+            studio: Arc::clone(&ctx.services.studio),
+            agent_bridge: ctx.agent_bridge,
+            agent_gate: ctx.agent_gate,
             skills_sessions: Arc::new(Mutex::new(HashMap::new())),
             computer: Arc::new(crate::computer::Computer::new(
-                app_data.to_path_buf(),
+                ctx.app_data.clone(),
                 Arc::clone(&store_handle),
             )),
-            mcp: Arc::clone(&services.mcp),
+            mail: Arc::clone(&ctx.services.mail),
+            mcp: Arc::clone(&ctx.services.mcp),
             conversations: crate::conversations::Conversations::new(
                 Arc::clone(&store_handle),
-                app_data.to_path_buf(),
+                ctx.app_data.clone(),
             ),
-            stop: AtomicBool::new(false),
-            vault: services.vault,
+            stop: Arc::clone(&ctx.stop),
+            vault: ctx.services.vault,
         });
-        Self::launch(state, listener, addr, &hub)
+        crate::mail::send::resume(&state.mail);
+        Self::launch(state, ctx.listener, ctx.addr, &ctx.hub)
     }
 
     fn launch(
@@ -364,23 +357,6 @@ impl ChannelState {
     fn wake_accept(&self) {
         let _ = std::net::TcpStream::connect(("127.0.0.1", self.port));
     }
-}
-
-fn build_ingest(
-    supervisor: &Supervisor,
-    store: &Arc<crate::store::Store>,
-    private: &Arc<crate::private::PrivateRuns>,
-) -> (Arc<hub::Hub>, Arc<ingest::Ingest>) {
-    let hub = Arc::new(hub::Hub::new(Arc::clone(store)));
-    let ingest = Arc::new(ingest::Ingest::new_with_private(
-        Arc::clone(store),
-        Arc::clone(private),
-        supervisor.persistent_registry(),
-        supervisor.scrubber(),
-    ));
-    let ingress = Arc::clone(&ingest);
-    supervisor.set_inbound_observer(Some(Arc::new(move |line| ingress.observe_line(line))));
-    (hub, ingest)
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

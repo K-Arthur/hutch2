@@ -276,6 +276,7 @@ export function renderChat(data) {
           ${codingDiff ? renderCodeDiffCard(codingDiff) : ""}
           <div data-run-slot>${runView.htmlFor(chat.summary.id)}</div>
           <div data-studio-slot class="sc-slot"></div>
+          <div data-mail-slot class="mail-slot"></div>
           ${stoppedRetryBar(chat, runView.run)}
           ${proposalPending.map((c) => renderProposalCard(c, approvalNotices[c.id]?.message || "")).join("")}
           ${chat.task && chat.task.origin !== "chat" ? renderTaskPanel(chat.task) : ""}

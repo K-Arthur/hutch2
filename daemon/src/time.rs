@@ -105,7 +105,7 @@ fn format_rfc3339(total: i64, fraction: &str) -> String {
     }
 }
 
-fn rfc3339_from_unix(seconds: u64) -> String {
+pub fn rfc3339_from_unix(seconds: u64) -> String {
     let days = (seconds / 86_400) as i64;
     let remainder = seconds % 86_400;
     let (year, month, day) = civil_from_days(days);
