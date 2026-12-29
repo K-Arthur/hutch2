@@ -127,7 +127,7 @@ fn help_grid_themes_settings_and_palette_frames() {
 
     app.overlay = Overlay::None;
     app.open_themes();
-    assert_clean_frame(&app, 120, 40, &["THEMES", "LIVE PREVIEW", "1-5 switch"]);
+    assert_clean_frame(&app, 120, 40, &["THEMES", "LIVE PREVIEW", "1-6 · tab next"]);
     assert_clean_frame(&app, 80, 24, &["THEMES"]);
 
     app.open_settings();

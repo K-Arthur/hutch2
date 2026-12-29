@@ -39,7 +39,12 @@ def soak(binary: Path, records: int, token: str, seconds: int, args) -> dict:
 
 
 def _parked_approval(daemon, token: str) -> str:
-    call(daemon.port, token, "POST", "/v1/daemon/start", {})
+    try:
+        call(daemon.port, token, "POST", "/v1/daemon/start", {})
+    except RuntimeError as error:
+        # The daemon now starts its engine by itself; 409 already_running is fine.
+        if "already_running" not in str(error):
+            raise
     _wait_state(daemon, token, "running")
     _, created = call(
         daemon.port, token, "POST", "/v1/runs",

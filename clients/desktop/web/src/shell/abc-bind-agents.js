@@ -170,4 +170,9 @@ export function bindAgent(main, ctx) {
   const client = abcClient(ctx.api);
   bindForms(main, ctx, client, agent);
   bindLifecycle(main, ctx, client, agent);
+  if (main.querySelector("[data-computer-access]")) {
+    import("./computer-load.js")
+      .then((module) => module.bindComputerAccess(main, ctx, agent))
+      .catch((error) => ctx.showError?.(error));
+  }
 }

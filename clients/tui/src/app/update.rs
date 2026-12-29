@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::computer::ComputerPart;
 use crate::events::AppEvent;
 
 mod setup;
@@ -98,6 +99,26 @@ impl App {
             AppEvent::CreatorPlanSnapshot(result) => self.apply_creator_plan_snapshot(result),
             AppEvent::CreatorPlanOutcome(result) => self.apply_creator_plan_outcome(result),
             AppEvent::SkillsAction { verb, result } => self.apply_skills_action(&verb, result),
+            AppEvent::RoutineFiles(result) => self.apply_routine_files(result),
+            AppEvent::RoutineChanged { id, verb, result } => {
+                self.apply_routine_changed(&id, &verb, result)
+            }
+            AppEvent::RoutineHistory { id, result } => self.apply_routine_history(&id, result),
+            AppEvent::Hooks(result) => self.apply_hooks(result),
+            AppEvent::RoutineSaved(result) => self.apply_routine_saved(result),
+            AppEvent::RoutinePreview(result) => self.apply_routine_preview(result),
+            AppEvent::HookTokenIssued(result) => self.apply_hook_token_issued(result),
+            AppEvent::HookTokenRevoked(result) => self.apply_hook_token_revoked(result),
+            AppEvent::ComputerDiagnostics(result) => {
+                self.apply_computer(ComputerPart::Diagnostics, result)
+            }
+            AppEvent::ComputerSessions(result) => {
+                self.apply_computer(ComputerPart::Sessions, result)
+            }
+            AppEvent::ComputerAccess(result) => self.apply_computer(ComputerPart::Access, result),
+            AppEvent::ComputerChanged { verb, result } => {
+                self.apply_computer_changed(&verb, result)
+            }
             _ => {}
         }
     }

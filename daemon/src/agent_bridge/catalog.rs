@@ -31,6 +31,8 @@ pub enum Origin {
     Media,
     Studio,
     Skills,
+    /// Browser use through `computer/`.
+    Computer,
 }
 
 pub const SKILL_TOOL_NAMES: &[&str] = &["skill_catalog", "skill_use", "skill_read"];
@@ -113,7 +115,10 @@ pub fn offered_for_bot(
             }
         }
     }
-    for name in SKILL_TOOL_NAMES {
+    let direct = SKILL_TOOL_NAMES
+        .iter()
+        .chain(crate::computer::catalog::NAMES.iter());
+    for name in direct {
         let granted = bot.tools.iter().any(|tool| *tool == action_tool(name));
         if granted && catalog.iter().any(|tool| tool.name == *name) {
             offered.insert((*name).to_string());

@@ -99,10 +99,22 @@ pub struct RealHarness {
     pub model: StubModel,
     pub channel: Option<Channel>,
     pub port: u16,
+    bridge: bool,
 }
 
 impl RealHarness {
     pub fn new(name: &str) -> Self {
+        Self::build(name, false)
+    }
+
+    /// As `new`, with Hutch's agent bridge offered to the engine, so granted
+    /// Hutch tools (browser use among them) reach the agent.
+    #[allow(dead_code)]
+    pub fn with_bridge(name: &str) -> Self {
+        Self::build(name, true)
+    }
+
+    fn build(name: &str, bridge: bool) -> Self {
         let binary = real_binary();
         let dir = TestDir::new(name);
         let app_data = dir.app_data();
@@ -128,13 +140,14 @@ impl RealHarness {
             vec![provider],
             router_config(&["stub"], rules, Default::default()),
         );
-        let (channel, port) = launch(&app_data, &binary);
+        let (channel, port) = launch(&app_data, &binary, bridge);
         Self {
             dir,
             app_data,
             model: stub,
             channel: Some(channel),
             port,
+            bridge,
         }
     }
 
@@ -144,7 +157,7 @@ impl RealHarness {
             channel.shutdown();
             channel.wait();
         }
-        let (channel, port) = launch(&self.app_data, &real_binary());
+        let (channel, port) = launch(&self.app_data, &real_binary(), self.bridge);
         self.channel = Some(channel);
         self.port = port;
     }
@@ -178,11 +191,21 @@ impl RealHarness {
 
     /// Creates an agent with its own workspace holding `secret.txt`.
     pub fn create_agent(&self, id: &str) -> PathBuf {
+        self.create_agent_with_tools(id, &["file_read"])
+    }
+
+    /// Creates an agent with these tools and its own workspace.
+    pub fn create_agent_with_tools(&self, id: &str, tools: &[&str]) -> PathBuf {
+        let tools = tools
+            .iter()
+            .map(|tool| format!("\"{tool}\""))
+            .collect::<Vec<_>>()
+            .join(",");
         let workspace = self.dir.path().join(format!("ws-{id}"));
         std::fs::create_dir_all(&workspace).expect("workspace");
         std::fs::write(workspace.join("secret.txt"), format!("secret of {id}\n")).expect("secret");
         let body = format!(
-            r#"{{"id":"{id}","name":"{id}","face":"robot","job_description":"{id} work","persona":"Be brief.","tools":["file_read"],"workspace":"{}","schedule":{{"kind":"manual"}}}}"#,
+            r#"{{"id":"{id}","name":"{id}","face":"robot","job_description":"{id} work","persona":"Be brief.","tools":[{tools}],"workspace":"{}","schedule":{{"kind":"manual"}}}}"#,
             workspace.display()
         );
         let (status, view) = self.call(
@@ -209,7 +232,12 @@ impl RealHarness {
     }
 
     pub fn wait_terminal(&self, run_id: &str) -> String {
-        let deadline = Instant::now() + Duration::from_secs(90);
+        self.wait_terminal_within(run_id, Duration::from_secs(90))
+    }
+
+    /// For runs that start a real browser, which a debug build starts slowly.
+    pub fn wait_terminal_within(&self, run_id: &str, limit: Duration) -> String {
+        let deadline = Instant::now() + limit;
         loop {
             let (_, run) = self.call("GET", &format!("/v1/runs/{run_id}"), None, "");
             let state = run
@@ -273,13 +301,16 @@ impl RealHarness {
     }
 }
 
-fn launch(app_data: &Path, binary: &Path) -> (Channel, u16) {
+fn launch(app_data: &Path, binary: &Path, bridge: bool) -> (Channel, u16) {
     let size = std::fs::metadata(binary).expect("binary").len();
     let digest = hutch_daemon::sha256::sha256_file(binary).expect("hash");
     let pin = hutch_daemon::supervisor::Pin::new("0.9.0", "6c78ba59", size, &digest).expect("pin");
     let mut settings = hutch_daemon::supervisor::SupervisorConfig::new(app_data.to_path_buf());
     settings.binary = Some(binary.to_path_buf());
     settings.pin = pin;
+    if bridge {
+        settings.bridge_command = Some(PathBuf::from(env!("CARGO_BIN_EXE_hutch-daemon")));
+    }
     settings.start_timeout = Duration::from_secs(60);
     settings.health_interval = Duration::from_secs(30);
     settings.health_timeout = Duration::from_secs(5);

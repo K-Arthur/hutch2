@@ -3,6 +3,9 @@ use serde_json::{Value, json};
 use super::*;
 use crate::daemon_mock as mock;
 
+/// `GET /v1/routines` with no routine files.
+const NO_FILES: &str = "[]";
+
 fn cron() -> Value {
     json!({"kind": "cron", "expression": "0 9 * * 1-5", "timezone": "UTC"})
 }
@@ -24,7 +27,7 @@ fn row<'a>(rows: &'a Value, id: &str) -> &'a Value {
 }
 
 fn list_with(bots: Value, name: &str) -> Value {
-    let (client, _server) = mock::serve(vec![(200, bots.to_string())]);
+    let (client, _server) = mock::serve(vec![(200, bots.to_string()), (200, NO_FILES.to_string())]);
     list_routines(Some(&client), &mock::scratch(name)).expect("routines")
 }
 
@@ -59,6 +62,15 @@ fn an_assistants_schedule_and_triggers_follow_its_pause() {
     let rows = list_with(json!([assistant("mail", false)]), "a-running");
     assert_eq!(row(&rows, "bot-cron-mail")["enabled"], true);
     assert_eq!(row(&rows, "bot-trigger-mail-0")["status"], "Active");
+    assert_eq!(
+        row(&rows, "bot-trigger-mail-0")["hook_path"],
+        "/x",
+        "a webhook row names its path"
+    );
+    assert_eq!(
+        row(&rows, "bot-trigger-mail-0")["schedule"],
+        "When something posts to /hooks/x"
+    );
     let rows = list_with(json!([routine(false, cron())]), "r-scope");
     assert_eq!(row(&rows, "routine-1")["toggle_scope"], "routine");
 }
@@ -69,6 +81,7 @@ fn pausing_a_routine_sends_paused_and_leaves_its_schedule_alone() {
     let (client, server) = mock::serve(vec![
         (200, routine(true, cron()).to_string()),
         (200, json!([routine(true, cron())]).to_string()),
+        (200, NO_FILES.to_string()),
     ]);
     let rows = toggle_routine(Some(&client), &dir, "routine-1", false).expect("pause");
     assert_eq!(row(&rows, "routine-1")["enabled"], false);
@@ -95,6 +108,7 @@ fn resuming_a_routine_paused_the_old_way_restores_its_schedule_too() {
         (200, json!([manual]).to_string()),
         (200, routine(false, cron()).to_string()),
         (200, json!([routine(false, cron())]).to_string()),
+        (200, NO_FILES.to_string()),
     ]);
     let rows = toggle_routine(Some(&client), &dir, "routine-1", true).expect("resume");
     assert_eq!(row(&rows, "routine-1")["enabled"], true);
@@ -117,6 +131,7 @@ fn resuming_a_routine_that_still_has_its_schedule_only_clears_the_pause() {
         (200, json!([routine(true, cron())]).to_string()),
         (200, routine(false, cron()).to_string()),
         (200, json!([routine(false, cron())]).to_string()),
+        (200, NO_FILES.to_string()),
     ]);
     toggle_routine(Some(&client), &dir, "routine-1", true).expect("resume");
     let seen = server.join().expect("server");
@@ -129,6 +144,7 @@ fn an_assistants_schedule_row_pauses_the_whole_assistant() {
     let (client, server) = mock::serve(vec![
         (200, assistant("mail", true).to_string()),
         (200, json!([assistant("mail", true)]).to_string()),
+        (200, NO_FILES.to_string()),
     ]);
     let rows = toggle_routine(Some(&client), &dir, "bot-cron-mail", false).expect("pause");
     assert_eq!(row(&rows, "bot-trigger-mail-0")["enabled"], false);
@@ -147,6 +163,7 @@ fn a_trigger_row_for_an_assistant_with_a_dashed_id_targets_that_assistant() {
     let (client, server) = mock::serve(vec![
         (200, assistant("mail-research", true).to_string()),
         (200, json!([assistant("mail-research", true)]).to_string()),
+        (200, NO_FILES.to_string()),
     ]);
     toggle_routine(Some(&client), &dir, "bot-trigger-mail-research-2", false).expect("pause");
     let seen = server.join().expect("server");
@@ -227,4 +244,27 @@ fn a_toggle_that_was_made_is_not_reported_as_failed_when_the_refresh_fails() {
         "the pause did happen: {error}"
     );
     assert!(error.contains("could not be refreshed"), "{error}");
+}
+
+#[test]
+fn with_hutch_stopped_every_row_is_read_from_disk_and_marked_unchangeable() {
+    let dir = mock::scratch("r-stopped");
+    std::fs::create_dir_all(dir.join("routines")).expect("dir");
+    std::fs::write(
+        dir.join("routines/digest.json"),
+        json!({"id": "digest", "name": "Digest", "agent": "mail", "enabled": true,
+               "schedule": {"kind": "manual"}, "steps": []})
+        .to_string(),
+    )
+    .expect("routine file");
+    let rows = list_routines(None, &dir).expect("rows from disk");
+    let rows = rows.as_array().expect("array");
+    assert!(
+        rows.iter().any(|row| row["id"] == "file:digest"),
+        "{rows:?}"
+    );
+    assert!(
+        rows.iter().all(|row| row["can_change"] == false),
+        "{rows:?}"
+    );
 }
