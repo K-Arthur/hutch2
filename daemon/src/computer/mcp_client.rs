@@ -2,7 +2,7 @@
 //! its stdio. Every read has a deadline, so a stuck child fails the call
 //! instead of holding the run.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufReader, Write};
 use std::process::{Child, ChildStdin};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -29,16 +29,10 @@ impl McpClient {
             .name("hutch-computer-mcp".into())
             .spawn(move || {
                 let mut reader = BufReader::new(stdout);
-                loop {
-                    let mut line = String::new();
-                    match reader.read_line(&mut line) {
-                        Ok(0) | Err(_) => break,
-                        Ok(_) if line.len() > MAX_LINE => break,
-                        Ok(_) => {
-                            if sender.send(line).is_err() {
-                                break;
-                            }
-                        }
+                let mut buffer = Vec::new();
+                while let Ok(Some(line)) = read_line_limited(&mut reader, &mut buffer, MAX_LINE) {
+                    if sender.send(line).is_err() {
+                        break;
                     }
                 }
             })
@@ -173,4 +167,67 @@ pub fn data(result: &Json) -> Option<&Json> {
         .get("structuredContent")
         .and_then(|value| value.get("response"))
         .and_then(|value| value.get("data"))
+}
+
+/// Reads one line without ever holding more than `limit` bytes: a broken or
+/// hostile child cannot make Hutch allocate an unbounded line.
+fn read_line_limited<R: std::io::BufRead>(
+    reader: &mut R,
+    buffer: &mut Vec<u8>,
+    limit: usize,
+) -> std::io::Result<Option<String>> {
+    buffer.clear();
+    loop {
+        let available = reader.fill_buf()?;
+        if available.is_empty() {
+            if buffer.is_empty() {
+                return Ok(None);
+            }
+            break;
+        }
+        let (take, newline) = match available.iter().position(|byte| *byte == b'\n') {
+            Some(at) => (at + 1, true),
+            None => (available.len(), false),
+        };
+        if buffer.len() + take > limit {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "line too long",
+            ));
+        }
+        buffer.extend_from_slice(&available[..take]);
+        reader.consume(take);
+        if newline {
+            break;
+        }
+    }
+    String::from_utf8(buffer.clone())
+        .map(Some)
+        .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "line is not UTF-8"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_over_the_limit_is_an_error_not_unbounded_memory() {
+        let mut reader = std::io::Cursor::new(b"short\nabcdef\n".to_vec());
+        let mut buffer = Vec::new();
+        assert_eq!(
+            read_line_limited(&mut reader, &mut buffer, 10).expect("short"),
+            Some("short\n".to_string())
+        );
+        assert!(read_line_limited(&mut reader, &mut buffer, 3).is_err());
+        assert!(buffer.len() <= 3, "the buffer grew past the limit");
+        let mut unfiltered = std::io::Cursor::new(b"ok".to_vec());
+        assert_eq!(
+            read_line_limited(&mut unfiltered, &mut buffer, 10).expect("no newline"),
+            Some("ok".to_string())
+        );
+        assert_eq!(
+            read_line_limited(&mut unfiltered, &mut buffer, 10).expect("eof"),
+            None
+        );
+    }
 }

@@ -69,7 +69,17 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
         receipt_target: format!("hutch:{}", ctx.tool.name),
     };
     let receipt_target = call.receipt_target.clone();
-    let result = host.run(&call, || run_tool(ctx, receipt_target));
+    let result = host.run_guarded(
+        &call,
+        || match &judged {
+            Some(expected) => {
+                ctx.runner
+                    .revalidate(&ctx.grant.run_id, ctx.tool, &ctx.arguments, expected)
+            }
+            None => Ok(()),
+        },
+        || run_tool(ctx, receipt_target),
+    );
     match result {
         Ok(done) => Outcome {
             is_error: !done.executed,

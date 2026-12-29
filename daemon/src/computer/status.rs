@@ -90,6 +90,7 @@ impl ChromeCheck {
             return;
         }
         *locked(&self.verified) = None;
+        backend::forget_chrome(&installed.chrome);
         *running = true;
         drop(running);
         let background = Arc::clone(self);
@@ -248,17 +249,23 @@ impl Computer {
     /// Whether the assistant's profile folder exists, and its size on disk.
     pub fn profile(&self, bot_id: &str) -> Json {
         let [profile, _] = self.profile_dirs(bot_id);
+        let closing = locked(&self.closing).contains(bot_id);
         Json::object(vec![
             ("exists", Json::from(profile.is_dir())),
             ("bytes", Json::from(folder_bytes(&profile))),
-            ("open", Json::from(self.existing(bot_id).is_some())),
+            (
+                "open",
+                Json::from(self.existing(bot_id).is_some() || closing),
+            ),
         ])
     }
 
     /// Deletes the assistant's profile and home folders, which signs it out
-    /// of every site. Refused while its browser is open.
+    /// of every site. Refused while its browser is open or still closing;
+    /// the start lock stops a browser from opening while the folders go.
     pub fn clear_profile(&self, bot_id: &str) -> Result<bool, Failure> {
-        if self.existing(bot_id).is_some() {
+        let _starting = locked(&self.starting);
+        if self.existing(bot_id).is_some() || locked(&self.closing).contains(bot_id) {
             return Err(fail(
                 409,
                 "browser_open",

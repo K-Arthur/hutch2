@@ -87,7 +87,14 @@ pub fn due(routine: &Routine, cursor: i64, now: i64) -> Result<Option<Due>, Stri
         latest = Some(next);
         count += 1;
         if count > MAX_MISSED {
-            return Err("routine has more than 10000 missed occurrences".to_string());
+            let Some(latest) = latest_near(&routine.schedule, horizon)? else {
+                return Ok(None);
+            };
+            return Ok(Some(Due {
+                latest,
+                missed: count,
+                late_seconds: now - (latest + offset),
+            }));
         }
     }
     Ok(latest.map(|latest| Due {
@@ -95,6 +102,28 @@ pub fn due(routine: &Routine, cursor: i64, now: i64) -> Result<Option<Due>, Stri
         missed: count - 1,
         late_seconds: now - (latest + offset),
     }))
+}
+
+/// Finds the latest occurrence before `horizon` without walking every missed
+/// occurrence from an old cursor: a one-minute schedule down for a week has
+/// more than 10,000 missed runs, and still only its latest is due.
+fn latest_near(schedule: &RoutineSchedule, horizon: i64) -> Result<Option<i64>, String> {
+    let mut width = 3_600i64;
+    loop {
+        let mut position = horizon.saturating_sub(width);
+        let mut latest = None;
+        while let Some(next) = next_after(schedule, position)? {
+            if next > horizon {
+                break;
+            }
+            position = next;
+            latest = Some(next);
+        }
+        if latest.is_some() || width >= 366 * 24 * 3_600 * 10 {
+            return Ok(latest);
+        }
+        width = width.saturating_mul(2);
+    }
 }
 
 pub fn verdict(routine: &Routine, due: &Due) -> Verdict {
