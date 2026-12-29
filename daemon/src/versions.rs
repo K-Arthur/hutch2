@@ -43,6 +43,8 @@ pub const MCP_CONFIG_VERSION: &str = "1.0.0";
 pub const SKILL_CONFIG_VERSION: &str = "1.0.0";
 /// `<app-data>/skills/managed.json`, the record of skills Hutch installed.
 pub const SKILL_MANAGED_VERSION: &str = "1.0.0";
+/// `<app-data>/plugins/trust.json`, the publisher keys the person trusts.
+pub const PLUGIN_TRUST_VERSION: &str = "1.0.0";
 /// Built-in local MCP dry-run / export-bundle document schema version.
 pub const MCP_LOCAL_BUNDLE_VERSION: &str = "1.0.0";
 

@@ -47,6 +47,10 @@ pub enum Screen {
     Feed,
     PrivateChat,
     BotSettings,
+    Conversations,
+    Conversation,
+    BotPackages,
+    AgentInstructions,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

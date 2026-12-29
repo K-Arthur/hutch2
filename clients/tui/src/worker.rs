@@ -56,6 +56,7 @@ fn handled_early(
         || voice::handle(client, tx, work, command)
         || creator::handle(client, tx, work, command)
         || creator_plan::handle(client, tx, command)
+        || crate::abc::worker::early(client, tx, &mut work.abc, command)
 }
 
 fn handle_command(

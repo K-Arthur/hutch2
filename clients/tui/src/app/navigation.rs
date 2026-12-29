@@ -238,6 +238,8 @@ impl App {
             .and_then(|id| self.bots.iter().position(|bot| bot.id == id))
             .unwrap_or(0);
         self.work.roster_selected = index.min(self.bots.len().saturating_sub(1));
+        self.work.abc.show_archived = false;
+        self.refresh_agents();
         self.dispatch_refresh_work();
         self.dirty = true;
     }
