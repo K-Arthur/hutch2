@@ -29,9 +29,7 @@ impl PolicyGate {
             .decision
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        validate_decision(decision, decided_by, rule.as_ref())?;
-        self.reconcile(&crate::time::now_rfc3339())
-            .map_err(|message| GateError::new("approval_decision_failed", message))?;
+        validate_origin(decided_by)?;
         if let Some(reason) = crate::policy::carve_out::private_approval_refusal(
             approval_id,
             decision,
@@ -42,6 +40,9 @@ impl PolicyGate {
                 reason,
             ));
         }
+        validate_rule_for_decision(decision, rule.as_ref())?;
+        self.reconcile(&crate::time::now_rfc3339())
+            .map_err(|message| GateError::new("approval_decision_failed", message))?;
         if let Some(result) = self.decide_private(approval_id, decision, decided_by, rule.is_some())
         {
             return result;
@@ -306,17 +307,17 @@ impl PolicyGate {
     }
 }
 
-fn validate_decision(
-    decision: &str,
-    decided_by: &str,
-    rule: Option<&RuleSpec>,
-) -> Result<(), GateError> {
+fn validate_origin(decided_by: &str) -> Result<(), GateError> {
     if decided_by.trim().is_empty() {
         return Err(GateError::new(
             "invalid_decision_origin",
             "an approval decision needs an origin",
         ));
     }
+    Ok(())
+}
+
+fn validate_rule_for_decision(decision: &str, rule: Option<&RuleSpec>) -> Result<(), GateError> {
     if rule.is_some() && decision != "approve_class" {
         return Err(GateError::new(
             "invalid_standing_rule",
