@@ -10,6 +10,13 @@ both the local daemon (`daemon/`) and the web accounts service (`accounts/`).
 > account sign-in and verification results are recorded in sections 6-10 below
 > (including the replacement of the plaintext file credential fallback with the
 > authenticated Vault store).
+> **Follow-up IDENTITY_AUTH (2026-12-29):** the accounts service now also has
+> TOTP MFA with single-use recovery codes, verified email change, account
+> deletion, session/device management, reauthentication coverage, shared-store
+> cross-instance consistency, expanded functional account pages and a 62-test
+> plus 34-check real-binary verification matrix. See
+> [authentication.md](authentication.md) and
+> [accounts/README.md](../accounts/README.md).
 
 ## 1. What the repository actually does today
 
@@ -469,12 +476,16 @@ controls.
   Argon2id, server-side cookie sessions with access/refresh rotation, CSRF,
   email verification, password reset, logout/global revocation, throttling and
   reauthentication for sensitive operations.
+- Methods implemented in the follow-up: TOTP MFA (RFC 6238 HMAC-SHA1) with
+  single-use hashed recovery codes, sign-in challenges, reauthentication and
+  lockout; see [authentication.md](authentication.md) for the full identity
+  lifecycle, edge-case matrix, deployment runbook and adversarial review.
 - Methods deliberately deferred and documented: WebAuthn/passkeys (needs a
   vetted RP/origin/attestation stack and browser registration UI), web
-  OAuth/OIDC (no configured identity provider), SMS/email MFA (needs an email
-  provider and secret storage that this service does not yet have). The
-  existing daemon provider OAuth (ChatGPT) remains PKCE/state/nonce checked and
-  is not part of web sign-in.
+  OAuth/OIDC (no configured identity provider), SMS/email OTP (needs an
+  external messaging provider and weakens recovery). The existing daemon
+  provider OAuth (ChatGPT) remains PKCE/state/nonce checked and is not part of
+  web sign-in.
 - **Password storage:** Argon2id PHC strings using `argon2` 0.5.3 with explicit
   memory/time/parallelism parameters. Container/session partner: none stored.
 - **Sessions:** random 256-bit identifiers; only hashes stored in the accounts

@@ -62,8 +62,15 @@ What is built and merged today:
   is next. The push-only relay forwarder is built: a stateless content-free
   wake path through FCM/APNs while direct connections carry the data path.
   Accounts and Relay + Sync subscriptions live in `accounts/` (Stripe test-mode
-  checkout, signed webhook entitlement, encrypted sync blobs) and the desktop
-  Settings > Relay and sharing surface renders the active and lapsed states.
+  checkout, signed webhook entitlement, encrypted sync blobs) with a complete
+  secure sign-in system: Argon2id passwords, email verification, server-side
+  cookie sessions with refresh rotation/replay revocation, CSRF/Origin checks,
+  TOTP two-step verification with single-use recovery codes, password reset,
+  verified email change, account deletion, session/device management,
+  throttling, audit and functional sign-in/account pages in the Hutch palette.
+  The desktop Settings > Relay and sharing surface renders the active and
+  lapsed states. See [docs/authentication.md](docs/authentication.md) and
+  [accounts/README.md](accounts/README.md).
 
 - **Approvals:** the full human-in-the-loop loop is wired: ACP permission
   requests create real pending approvals (including ZeroClaw's native

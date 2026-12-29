@@ -1,92 +1,130 @@
-# hutch-accounts: web accounts, secure sign-in, entitlement and encrypted sync (S4.2)
+# hutch-accounts: web accounts, secure sign-in, entitlement and encrypted sync
 
-A standalone service for the web side of Relay + Sync. It stores accounts,
-Argon2id password hashes, server-side sessions, Stripe identifiers and
-entitlement state, serves the checkout and sign-in pages, receives signed
-Stripe webhooks, and holds only opaque ciphertext for encrypted sync. Card data
-never touches this service; checkout is Stripe-hosted in test mode and live
-keys are refused at startup.
+A standalone loopback service for the web side of Relay + Sync. It stores
+accounts, Argon2id password hashes, server-side sessions, TOTP MFA state,
+Stripe identifiers and entitlement state; serves the checkout, sign-in,
+recovery and account-management pages; receives signed Stripe webhooks; and
+holds only opaque ciphertext for encrypted sync. Card data never touches this
+service; checkout is Stripe-hosted in test mode and live keys are refused at
+startup.
+
+Architecture, threat model, deployment guide, edge-case matrix and the
+adversarial review live in [docs/authentication.md](../docs/authentication.md).
 
 ## Routes
 
+### Pages and session forms
+
 | Method and path | Purpose |
 | --- | --- |
-| `GET /checkout` (and `/`) | One-screen pricing page with the lapse sentence, $9/month and $90/year, trial, student, founder, supporter and referral terms, plus the email + password sign-up form |
-| `GET /plans` | The plan catalog and ruled terms as JSON |
-| `GET /signup`, `POST /web/signup` | Create an account with email + password (Argon2id), set session cookies, redirect `/account`; when verification is required, send a link and wait for verification |
-| `GET /signin`, `POST /web/signin` | Password sign-in with session cookies (generic failures, throttled) |
-| `POST /web/signout` | CSRF-protected sign-out of the current session |
-| `GET /account` | Session-based account page: entitlement, CSRF-protected plan and trial forms, sign-out; no bearer token in HTML or URLs |
-| `POST /web/checkout`, `POST /web/trial` | Session + CSRF checkout/trial forms (303 to Stripe hosted checkout or back to `/account`) |
-| `GET /forgot`, `POST /web/forgot` | Password-reset request (generic response; requires a configured mail transport) |
-| `GET /reset`, `POST /web/reset` | One-time, time-limited password reset form (`Referrer-Policy: no-referrer`) |
+| `GET /`, `GET /checkout` | One-screen pricing page with the lapse sentence, plans and trial terms, plus sign-up/sign-in links |
+| `GET /plans` | Plan catalog and ruled terms as JSON |
+| `GET /signup`, `POST /web/signup` | Create account with email + password; generic response, redirects to `/signin?signup=1` (never auto-signed-in) |
+| `GET /signin`, `POST /web/signin` | Password sign-in; sets session cookies or redirects to `/mfa` when MFA is enabled (generic failures, throttled) |
+| `POST /web/signout` | CSRF-protected current-session sign-out |
+| `GET /mfa`, `POST /web/mfa` | Two-step verification challenge (TOTP code or single-use recovery code) |
+| `GET /forgot`, `POST /web/forgot` | Password reset request (generic response; requires configured mail transport) |
+| `GET /reset`, `POST /web/reset` | One-time, one-hour password reset form (`Referrer-Policy: no-referrer`) |
 | `GET /verify` | Consume a one-time email verification token |
-| `POST /v1/accounts` | Legacy API: create an account (`email` -> account id, bearer token, referral code); no password, kept for daemon/desktop linking |
-| `POST /v1/auth/signup`, `POST /v1/auth/signin` | JSON sign-up/sign-in; access/refresh cookies are set, JSON returns account/session metadata and the CSRF token only |
-| `POST /v1/auth/refresh` | Rotate access and refresh cookies (refresh cookie + CSRF + Origin check); replay of a rotated refresh token revokes the session |
-| `POST /v1/auth/signout` | Revoke the current session and clear cookies (CSRF) |
-| `POST /v1/auth/logout-all` | Revoke every session for the account (CSRF + recent reauthentication) |
-| `POST /v1/auth/reauth` | Confirm the password again; unlocks sensitive operations for 5 minutes |
-| `GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/{id}` | List own sessions with metadata; revoke one (own current session directly, others after reauth) |
-| `POST /v1/auth/password/change` | Change the password (current password required); revokes all sessions |
-| `POST /v1/auth/password/reset/request`, `POST /v1/auth/password/reset/confirm` | Request/confirm a single-use reset token via the configured mail command |
-| `POST /v1/auth/email/verify/request`, `POST /v1/auth/email/verify` | Resend verification (session + CSRF) or consume a verification token |
-| `POST /v1/auth/account-token/rotate` | Replace the legacy `hat_...` bearer token once, after CSRF + recent reauth |
-| `GET /v1/auth/audit` | Account-scoped authentication audit events (no secrets or tokens) |
-| `POST /v1/accounts/{id}/checkout`, `/trial`, `/student/reverify` | Legacy bearer-token JSON entitlement operations |
-| `GET /v1/accounts/{id}/entitlement` | Entitlement state for the desktop/daemon |
-| `POST /v1/accounts/{id}/devices`, `DELETE /v1/accounts/{id}/devices/{device_id}` | Count a paired desktop or phone against household limits (3 / 5) |
-| `GET /v1/accounts/{id}/referral`, `POST /v1/accounts/{id}/referrals/redeem` | Referral code, earned months and redemption |
+| `POST /web/verify/resend` | Generic resend of a verification link |
+| `GET /verify-email` | Consume an email-change token; revokes sessions and redirects to sign-in |
+| `GET /account` | Session-based account page: identity status, plan/trial, reauthentication, MFA enrollment/recovery codes, password/email change, sessions, household devices, token rotation, audit, account deletion, sign-out |
+| `POST /web/reauth` | Confirm password (+ MFA factor) for sensitive actions |
+| `POST /web/password/change`, `/web/email/change` | Password change (revokes sessions) and verified email change request |
+| `POST /web/mfa/enroll`, `/web/mfa/confirm`, `/web/mfa/disable`, `/web/mfa/recovery-codes` | MFA enrollment (one-time secret/URI), confirmation (one-time recovery codes), disable, rotate recovery codes |
+| `POST /web/sessions/revoke`, `/web/sessions/revoke-others`, `/web/logout-all` | Revoke one session, all others, or everywhere |
+| `POST /web/devices/remove` | Remove a household device |
+| `POST /web/account-token/rotate` | Rotate the legacy desktop/daemon bearer token (shown once) |
+| `POST /web/account/delete` | Delete account after typing the email + password (+ MFA factor) |
+| `POST /web/checkout`, `POST /web/trial` | Session + CSRF checkout/trial forms |
+
+### JSON API
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /v1/auth/signup` | Generic sign-up (`email`, `password`); never sets a session or reveals whether the address exists |
+| `POST /v1/auth/signin` | Password sign-in -> 200 session cookies + CSRF, or 202 `mfa_required` + challenge cookie |
+| `POST /v1/auth/mfa/verify` | Verify TOTP `code` or `recovery_code` against the challenge cookie and issue a session |
+| `POST /v1/auth/refresh` | Rotate access/refresh cookies (refresh cookie + CSRF + Origin); replay after grace revokes the session |
+| `POST /v1/auth/signout` | Revoke current session and clear cookies (CSRF) |
+| `GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/{id}`, `POST /v1/auth/sessions/revoke-others` | List own sessions; revoke one/others (reauth for others) |
+| `POST /v1/auth/logout-all` | Revoke every session for the account (CSRF + reauth) |
+| `POST /v1/auth/reauth` | Password + MFA factor confirmation recorded for 5 minutes |
+| `POST /v1/auth/password/change` | Current password + MFA factor; replaces hash, revokes sessions/tokens |
+| `POST /v1/auth/password/reset/request`, `/confirm` | Generic request; single-use one-hour token confirmation; preserves MFA |
+| `POST /v1/auth/email/verify/request`, `/verify` | Generic resend; single-use verification token |
+| `POST /v1/auth/email/change`, `/email/change/confirm` | Reauth-protected change request; confirmation token to the new address |
+| `GET /v1/auth/mfa`, `POST /v1/auth/mfa/enroll`, `/confirm`, `/disable`, `/recovery-codes` | MFA status, enrollment (secret/URI once), confirmation (recovery codes once), disable, rotate codes |
+| `POST /v1/auth/account/delete` | Reauth + password + MFA factor + typed email confirmation; erases identity data |
+| `GET /v1/auth/devices`, `DELETE /v1/auth/devices/{id}` | List/remove household devices (reauth for removal) |
+| `POST /v1/auth/account-token/rotate` | Rotate legacy bearer token after reauth (returned once) |
+| `GET /v1/auth/audit` | Own recent security events (no passwords/tokens/codes) |
+| `POST /v1/accounts` | Legacy API: create email-only account -> account id, bearer token, referral code (kept for daemon/desktop linking) |
+| `POST /v1/accounts/{id}/checkout`, `/trial`, `/student/reverify`, `/devices`, `/referrals/redeem` | Legacy bearer-token entitlement operations |
+| `GET /v1/accounts/{id}/entitlement`, `/referral` | Entitlement and referral state for the daemon/desktop |
+| `DELETE /v1/accounts/{id}/devices/{device_id}` | Remove a device from the household count |
 | `POST /v1/stripe/webhook` | Signature-verified, idempotent entitlement transitions |
 | `POST /v1/sync/{id}`, `GET /v1/sync/{id}` | Store/read opaque encrypted sync ciphertext while Relay + Sync is active |
 
 ## Security model
 
-- **Passwords:** Argon2id (19 MiB memory, 2 iterations, 1 lane, 32-byte output)
-  with random 16-byte salts, encoded as PHC strings. Passwords must be 12-256
-  bytes. Sign-in runs a dummy Argon2id verification for unknown emails so
-  timing does not distinguish registered addresses, and returns one generic
-  error for bad credentials.
-- **Throttling:** failed attempts are tracked per normalized email hash
-  (registered and unknown alike) with progressive lockouts (30 s after 5, 5 min
-  after 8, 15 min after 11, 1 h after 15) persisted in the accounts store and
-  bounded in size.
-- **Sessions:** 256-bit random tokens; only SHA-256 hashes are stored. Access
-  tokens live 15 minutes, refresh tokens rotate on every refresh (14-day window,
-  30-day absolute cap) and a replayed old refresh token revokes the whole
-  session. Sessions are server-side records bound to the account id; logging
-  out, password change/reset and `logout-all` remove them.
-- **Cookies:** access cookie `hutch_session` (`HttpOnly`, `SameSite=Lax`,
-  `Path=/`), refresh cookie `hutch_refresh` (`HttpOnly`, `SameSite=Strict`,
-  `Path=/v1/auth`), both `Secure` when `secure_cookies` is enabled (required
-  for an https `public_origin`). Tokens never appear in URLs, HTML or hidden
-  fields; the old `account_id`/`token` query/form flow is gone.
-- **CSRF and origins:** cookie-authenticated mutations require the session CSRF
-  token in `X-CSRF-Token` or the `csrf_token` form field, and a matching
-  `Origin`/`Referer` when the browser sends one (against `public_origin`, or
-  the request `Host` in local development). Bearer-token API calls are not
-  cookie-ambient and stay CSRF-free.
-- **Reauthentication:** session revocation, logout-all, password change and
-  legacy token rotation require a password confirmation recorded on the
-  session within 5 minutes (`reauth_required` otherwise).
-- **Email verification and reset:** 32-byte random tokens stored only hashed,
-  single-use, atomic consumption, 1-hour reset TTL, 24-hour verification TTL.
-  Request responses are generic. Delivery runs the configured `mail_command`
-  argv (message on stdin, e.g. `["/usr/sbin/sendmail", "-t"]`); if no command is
-  configured the endpoint returns `503 mail_unavailable` rather than pretending
-  to send.
-- **Deployment config:** `public_origin` (https, or http loopback only),
+- **Passwords:** Argon2id (19 MiB, 2 iterations, 1 lane, 32-byte output,
+  16-byte random salt, PHC string) via the `argon2` crate; 12-256 byte policy.
+  Unknown/password-less accounts get a dummy Argon2id verification so sign-in
+  timing does not distinguish addresses.
+- **Sessions:** 256-bit random tokens; only SHA-256 hashes stored. Access TTL
+  15 min; refresh rotates on every refresh (14-day window, 30-day absolute
+  cap); max 20 sessions/account. Previous refresh token reuse within a 5-second
+  grace window returns `refresh_in_progress` without revoking (concurrent
+  tabs); reuse after grace revokes the session. Previous access token stays
+  valid only until its original expiry.
+- **Cookies and CSRF:** `hutch_session` (`HttpOnly; SameSite=Lax; Path=/`),
+  `hutch_refresh` (`HttpOnly; SameSite=Strict; Path=/`), `hutch_mfa`
+  (`HttpOnly; SameSite=Strict; Path=/`, 5 min). All get `Secure` when
+  `secure_cookies` is enabled (required for HTTPS `public_origin`). Mutations
+  require `X-CSRF-Token` or `csrf_token` plus matching Origin/Referer. No CORS
+  headers; CSP, nosniff, frame deny, no-referrer, COOP/CORP and HSTS (TLS)
+  are sent on every response.
+- **MFA:** TOTP (RFC 6238 HMAC-SHA1, 6 digits, 30 s, ±1 step skew, used-step
+  replay tracking) plus ten single-use 80-bit recovery codes (stored hashed),
+  five-minute signed challenge cookie, five wrong codes invalidate the
+  challenge, per-account lockout. Enrollment/disable/rotation require recent
+  reauthentication (which itself requires the factor); password reset never
+  bypasses MFA; no email-only MFA reset exists.
+- **Reauthentication:** 5-minute window recorded on the session after password
+  (+ MFA factor); required for logout-all, revoking other sessions, token
+  rotation, email change, MFA changes, device removal. Password change, email
+  change and deletion also confirm credentials inline.
+- **Recovery and verification tokens:** 32-byte random tokens stored hashed,
+  single-use atomic consumption, 1-hour reset / 24-hour email TTL, superseded
+  by newer requests. Delivery runs the configured `mail_command` argv (message
+  on stdin); no fake delivery (`503 mail_unavailable` if unconfigured or the
+  command fails).
+- **Enumeration and throttling:** generic signup/reset/verification responses,
+  uniform lockouts keyed by normalized email hash (30 s / 5 min / 15 min /
+  1 h) for known and unknown addresses, client-address key behind
+  `trusted_proxy`; shared file store synchronizes throttles and revocations
+  across instances.
+- **Storage and concurrency:** single atomic 0600 JSON store plus 0600 lock
+  file; every read/write reloads under an in-process mutex and OS file lock.
+  Mutations performed before a refused result (throttle/audit/challenge
+  attempts/consumed tokens) are committed.
+- **Audit:** account-scoped persisted events (bounded 2,000) never contain
+  passwords, tokens, codes or request bodies.
+- **Deployment config:** `public_origin` (HTTPS, or HTTP loopback only),
   `secure_cookies`, `require_email_verification`, `mail_command`,
-  `trusted_proxy`. Startup refuses an http non-loopback origin, an https origin
-  without `secure_cookies`, and `trusted_proxy` without `public_origin`.
-  Forwarded headers are never trusted for identity; the service still binds
-  loopback only.
-- **Audit:** authentication events (sign-in success/denial, refresh rotation
-  and reuse, session revocation, password/reset, reauth, email verification,
-  token rotation) are persisted in the accounts store without passwords, tokens
-  or request bodies.
+  `trusted_proxy`. Startup refuses an HTTP non-loopback origin, an HTTPS
+  origin without `secure_cookies`, and `trusted_proxy` without
+  `public_origin`. Forwarded headers are never trusted for identity; the
+  listener stays loopback-only. Email links use `public_origin` or loopback
+  Host fallback to prevent Host-header poisoning.
+- **Deferred with rationale:** passkeys/WebAuthn (no vetted stack/browser
+  registration UI; hand-rolled crypto barred) and web OAuth/OIDC (no
+  configured identity provider). Existing daemon provider OAuth keeps
+  PKCE/state/nonce/loopback redirect validation. The account page exposes no
+  non-functional passkey/OAuth controls.
 
-## Run
+## Config, run and deployment
 
 ```sh
 cargo run -p hutch-accounts -- serve --config accounts-config.json
@@ -98,19 +136,49 @@ optional `clock_file` (test-only unix-second clock), optional `public_origin`,
 `secure_cookies`, `require_email_verification`, `mail_command` (argv array) and
 `trusted_proxy`.
 
-## Tests and real-environment proof
+For HTTPS behind a reverse proxy set the exact external `https://` origin as
+`public_origin` with `secure_cookies: true`, forward only to the loopback
+listener, never inject identity headers, keep cookies/tokens out of proxy logs,
+and rate-limit at the proxy as a second layer. Back up `data_file`; restore
+with mode 0600 while the service is stopped. See
+[docs/authentication.md](../docs/authentication.md) for the full runbook and
+incident response.
+
+## Tests and verification (2026-12-29)
 
 ```sh
 cargo test -p hutch-accounts
-python3 scripts/vault_signin_smoke.py
-python3 clients/desktop/tools/check_relay_subscription.py
+cargo clippy -p hutch-accounts --all-targets -- -D warnings
+cargo build -p hutch-accounts
+python3 scripts/accounts_signin_smoke.py
 ```
 
-The scripted proof drives the real accounts service, real relay forwarder
-(against a scripted FCM endpoint), real daemon channel and real desktop shell:
-purchase via signed webhook, relay delivery, encrypted sync between two
-computers with planted-secret exclusion, refund locking registration and
-delivery, Desktop 19/19b rendering, local features/transcript/memory use while
-lapsed, student annual re-verification lapse/re-verify under the test clock,
-and the day-30 trial stop with no card and no charge attempt. Evidence lands in
+- **PASS:** `cargo test -p hutch-accounts` — 62 unit/integration tests over the
+  real TCP server, real files and test clock: encoding/TOTP vectors, signup
+  generic/Argon2id, cookie flags, CSRF/Origin, security headers/no CORS, Host
+  poisoning, verification, reset expiry/single-use, password change, token
+  rotation, MFA enrollment/challenge/recovery/reuse/lockout/skew/reauth,
+  email change, deletion, devices, audit, session auto-refresh/expiry, shared
+  store across instances, concurrent refresh/reset/recovery/revocation races,
+  and web form lifecycles.
+- **PASS:** `python3 scripts/accounts_signin_smoke.py` — 34 checks against the
+  built `hutch-accounts` binary with fresh temporary data/clock and a real
+  configured local `tee -a` mail command; proves signup/verification/session
+  cookies/refresh grace+replay/MFA TOTP+recovery/reset preserving MFA/reauth
+  with MFA/deletion/security headers.
+- **PASS:** `cargo clippy -p hutch-accounts --all-targets -- -D warnings` and
+  scoped `check_limits` for `accounts/` and the smoke script.
+- **BLOCKED:** live external SMTP delivery (no relay configured; local command
+  delivery verified), live Stripe checkout (not needed for auth), web
+  OAuth/OIDC (no configured IdP), passkeys/WebAuthn (no vetted stack/browser
+  flow), multi-host distributed rate limiting (single-host shared-file design;
+  proxy rate limiting documented).
+- **NOT VERIFIED:** browser automation of the server-rendered pages (HTTP form
+  flows are exercised; no browser binary automation run), live proxy TLS
+  termination (config validation, cookie flags and HSTS tested).
+
+The existing scripted relay proof
+(`clients/desktop/tools/check_relay_subscription.py`) continues to drive the
+legacy bearer-token API, Stripe webhook, relay delivery, encrypted sync,
+Desktop 19/19b rendering and trial stop; evidence lands in
 `clients/desktop/design/evidence/relay-subscription.json`.
