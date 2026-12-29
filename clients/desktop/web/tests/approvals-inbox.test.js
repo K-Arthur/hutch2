@@ -4,6 +4,7 @@ import { renderApprovals } from "../src/shell/views/approvals.js";
 import { detailView } from "../src/shell/approval-detail-view.js";
 import { permissionDialogHtml } from "../src/shell/approval-permission-dialog.js";
 import { inboxCard } from "../src/shell/approval-inbox-view.js";
+import { permissionScope, standingRuleFor } from "../src/shell/approval-format.js";
 
 function future(minutes = 5) {
   return new Date(Date.now() + minutes * 60000).toISOString();
@@ -120,6 +121,31 @@ test("permission dialog shows one-time versus seven-day scope semantics", () => 
   assert.match(html, /Pay, sign, delete and new sends can never be remembered/);
   assert.match(html, /data-dialog-decision="approve_once"/);
   assert.match(html, /data-dialog-decision="approve_class"/);
+
+  const execute = card({ action_class: "execute", action_tool: "shell", target_kind: "command", target_value: "rm -rf cache", scope: "rm -rf cache", options: ["approve_once", "approve_class", "deny"] });
+  const classDialog = permissionDialogHtml(execute);
+  assert.match(classDialog, /Allow future execute actions\?/);
+  assert.match(classDialog, /any execute action on this computer/);
+  assert.doesNotMatch(classDialog, /rm -rf cache only/);
+});
+
+test("standing rule payload matches the scope the dialog shows", () => {
+  const write = card();
+  assert.deepEqual(permissionScope(write), { kind: "path", value: "notes.txt", label: "notes.txt" });
+  const rule = standingRuleFor(write, Date.parse("2026-12-28T00:00:00Z"));
+  assert.equal(rule.action_class, "write");
+  assert.equal(rule.scope_kind, "path");
+  assert.equal(rule.scope_value, "notes.txt");
+  assert.equal(rule.max_uses, 100);
+  assert.equal(rule.expires_at, "2027-01-04T00:00:00.000Z");
+
+  const execute = card({ action_class: "execute", target_kind: "command", target_value: "rm -rf cache" });
+  assert.equal(permissionScope(execute).kind, "action_class");
+  assert.equal(standingRuleFor(execute).scope_kind, "action_class");
+  assert.equal(standingRuleFor(execute).scope_value, "execute");
+
+  const network = card({ action_class: "network", target_kind: "url", target_value: "https://example.test/status" });
+  assert.deepEqual(permissionScope(network), { kind: "domain", value: "example.test", label: "example.test" });
 });
 
 test("settled rows and error states use real state words without inventing a decision", () => {

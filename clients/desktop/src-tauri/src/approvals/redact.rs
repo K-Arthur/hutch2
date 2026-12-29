@@ -12,34 +12,62 @@ pub struct Redacted {
 }
 
 pub fn redact_text(text: &str) -> Redacted {
+    let tokens: Vec<&str> = text.split_whitespace().collect();
     let mut out = Vec::new();
     let mut hidden = 0;
-    let mut hide_next = false;
-    for token in text.split_whitespace() {
-        if hide_next {
-            out.push("[hidden]".to_string());
-            hidden += 1;
-            hide_next = false;
-            continue;
-        }
+    let mut index = 0;
+    while index < tokens.len() {
+        let token = tokens[index];
         if token.eq_ignore_ascii_case("Bearer") {
             out.push("Bearer".to_string());
-            hide_next = true;
+            if index + 1 < tokens.len() {
+                out.push("[hidden]".to_string());
+                hidden += 1;
+                index += 2;
+            } else {
+                index += 1;
+            }
+            continue;
+        }
+        if is_secret_flag(token) || is_secret_header_prefix(token) {
+            out.push(token.to_string());
+            if index + 2 < tokens.len() && tokens[index + 1].eq_ignore_ascii_case("Bearer") {
+                out.push("Bearer".to_string());
+                out.push("[hidden]".to_string());
+                hidden += 1;
+                index += 3;
+            } else if index + 1 < tokens.len() {
+                out.push("[hidden]".to_string());
+                hidden += 1;
+                index += 2;
+            } else {
+                index += 1;
+            }
             continue;
         }
         if is_secret_env_ref(token) || has_secret_prefix(token) {
             out.push("[hidden]".to_string());
             hidden += 1;
+            index += 1;
             continue;
         }
         let (cleaned, count) = redact_assignment(token);
         hidden += count;
         out.push(cleaned);
+        index += 1;
     }
     Redacted {
         text: out.join(" "),
         hidden,
     }
+}
+
+fn is_secret_flag(token: &str) -> bool {
+    token.starts_with("--") && looks_like_secret_key(token.trim_start_matches('-'))
+}
+
+fn is_secret_header_prefix(token: &str) -> bool {
+    token.ends_with(':') && looks_like_secret_key(token.trim_end_matches(':'))
 }
 
 pub fn redact_json(value: &Value) -> (Value, usize) {
@@ -84,16 +112,19 @@ fn is_placeholder(value: &Value) -> bool {
 }
 
 fn redact_assignment(token: &str) -> (String, usize) {
-    let Some((key, value)) = token.split_once('=') else {
-        return (token.to_string(), 0);
-    };
-    if value.is_empty()
-        || is_placeholder(&Value::String(value.to_string()))
-        || !looks_like_secret_key(key)
-    {
-        return (token.to_string(), 0);
+    for separator in ['=', ':'] {
+        let Some((key, value)) = token.split_once(separator) else {
+            continue;
+        };
+        if value.is_empty()
+            || is_placeholder(&Value::String(value.to_string()))
+            || !looks_like_secret_key(key)
+        {
+            continue;
+        }
+        return (format!("{key}{separator}[hidden]"), 1);
     }
-    (format!("{key}=[hidden]"), 1)
+    (token.to_string(), 0)
 }
 
 fn looks_like_secret_key(key: &str) -> bool {
@@ -175,6 +206,17 @@ mod tests {
         assert_eq!(value["path"], "notes.txt");
         assert_eq!(value["api_key"], "[hidden]");
         assert_eq!(value["nested"]["token"], "[hidden]");
+    }
+
+    #[test]
+    fn header_flags_colons_and_json_shaped_tokens_are_hidden() {
+        let result = redact_text(
+            "Authorization: Bearer abc --token secret API_KEY: value {\"api_key\":\"xyz\"}",
+        );
+        assert!(result.hidden >= 4, "{}", result.text);
+        assert!(!result.text.contains("abc"));
+        assert!(!result.text.contains("secret"));
+        assert!(!result.text.contains("xyz"));
     }
 
     #[test]

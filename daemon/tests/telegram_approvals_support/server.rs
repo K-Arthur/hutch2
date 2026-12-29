@@ -277,6 +277,15 @@ fn send_message(payload: &Json, state: &Arc<Mutex<ServerState>>) -> Json {
 }
 
 fn edit_message(payload: &Json, state: &Arc<Mutex<ServerState>>) -> Json {
+    if payload.get("message_id").and_then(Json::as_i64).is_none() {
+        return Json::object(vec![
+            ("ok", Json::from(false)),
+            (
+                "description",
+                Json::string("Bad Request: message_id must be an integer"),
+            ),
+        ]);
+    }
     state.lock().expect("state").edits.push(payload.clone());
     ok_result(Json::object(vec![(
         "message_id",

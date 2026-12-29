@@ -159,9 +159,13 @@ impl TelegramApi {
         message_id: &str,
         text: &str,
     ) -> Result<(), TelegramError> {
+        let message_id = message_id
+            .parse::<i64>()
+            .map(Json::Int)
+            .unwrap_or_else(|_| Json::String(message_id.to_string()));
         let body = Json::object(vec![
             ("chat_id", Json::String(chat_id.to_string())),
-            ("message_id", Json::String(message_id.to_string())),
+            ("message_id", message_id),
             ("text", Json::String(text.to_string())),
             (
                 "reply_markup",

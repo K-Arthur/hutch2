@@ -5,7 +5,7 @@
 //! still converge. Prompts are one-time only; persistent grants are never
 //! offered here.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -80,15 +80,35 @@ impl ApprovalWorker {
         let sent = prompts::sent_prompts(&records);
         let updated = prompts::updated_markers(&records);
         let approvals = self.state.agent_gate.approvals(None)?;
+        self.prune_failures(&sent, &updated, &approvals);
         self.reconcile_sent(&sent, &updated, &approvals);
         self.send_missing(&sent, &approvals);
         Ok(())
     }
 
-    fn reconcile_sent(
-        &self,
+    fn prune_failures(
+        &mut self,
         sent: &[PromptRecord],
-        updated: &std::collections::HashSet<(String, String)>,
+        updated: &HashSet<(String, String)>,
+        approvals: &[Approval],
+    ) {
+        let mut live: HashSet<String> = approvals
+            .iter()
+            .filter(|approval| approval.is_pending())
+            .map(|approval| approval.id.clone())
+            .collect();
+        for prompt in sent {
+            if !updated.contains(&(prompt.approval_id.clone(), prompt.message_id.clone())) {
+                live.insert(edit_failure_key(prompt));
+            }
+        }
+        self.failures.retain(|key, _| live.contains(key));
+    }
+
+    fn reconcile_sent(
+        &mut self,
+        sent: &[PromptRecord],
+        updated: &HashSet<(String, String)>,
         approvals: &[Approval],
     ) {
         for prompt in sent {
@@ -99,6 +119,10 @@ impl ApprovalWorker {
                 .iter()
                 .find(|approval| approval.id == prompt.approval_id);
             if approval.is_some_and(|approval| approval.is_pending()) {
+                continue;
+            }
+            let key = edit_failure_key(prompt);
+            if self.backing_off(&key) {
                 continue;
             }
             let text = match approval {
@@ -117,8 +141,10 @@ impl ApprovalWorker {
                     prompt.approval_id,
                     self.api.redact(&error.message)
                 );
+                self.note_failure(&key, error.retry_after);
                 continue;
             }
+            self.failures.remove(&key);
             if let Err(error) = prompts::record_prompt_updated(&self.state.store, prompt, outcome) {
                 eprintln!("hutch telegram approvals: {error}");
             }
@@ -233,6 +259,10 @@ impl ApprovalWorker {
         }
         let _ = prompts::record_prompt_updated(&self.state.store, prompt, current.state.as_str());
     }
+}
+
+fn edit_failure_key(prompt: &PromptRecord) -> String {
+    format!("edit:{}:{}", prompt.chat_id, prompt.message_id)
 }
 
 fn json_id(value: &Json) -> Option<String> {

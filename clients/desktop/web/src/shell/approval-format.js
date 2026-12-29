@@ -176,11 +176,50 @@ export function outcomeSentence(card) {
   return "Waiting for a decision.";
 }
 
+export function permissionScope(card) {
+  const cls = card.action_class || "";
+  const kind = card.target_kind || "";
+  const value = String(card.target_value || "").trim();
+  if (["write", "read"].includes(cls) && kind === "path" && value) {
+    return { kind: "path", value, label: value };
+  }
+  if (kind === "domain" && value) {
+    return { kind: "domain", value, label: value };
+  }
+  if (kind === "app" && value) {
+    return { kind: "app", value, label: value };
+  }
+  if (kind === "url" && value) {
+    try {
+      const host = new URL(value).hostname;
+      if (host) return { kind: "domain", value: host, label: host };
+    } catch {
+      // A malformed URL falls back to the class-wide scope the daemon accepts.
+    }
+  }
+  return {
+    kind: "action_class",
+    value: cls,
+    label: `any ${cls || "action"} action`,
+  };
+}
+
+export function standingRuleFor(card, now = Date.now()) {
+  const scope = permissionScope(card);
+  return {
+    action_class: card.action_class,
+    scope_kind: scope.kind,
+    scope_value: scope.value,
+    expires_at: new Date(now + 7 * 24 * 3600 * 1000).toISOString(),
+    max_uses: 100,
+  };
+}
+
 export function permissionSummary(card) {
-  const scope = scopeText(card);
+  const scope = permissionScope(card);
   return [
     ["Action class", card.action_class || "not recorded"],
-    ["Scope", scope],
+    ["Scope", scope.label],
     ["Maximum uses", "100"],
     ["Expires", "7 days from approval"],
   ];

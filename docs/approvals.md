@@ -63,12 +63,16 @@ components` (`1127:66509`).
 - Pending approvals are in the transcript store with their expiry. On daemon
   restart the policy gate reconciles them: a run that ended or is missing
   becomes `withdrawn`; a past expiry becomes `expired`; nothing is released.
-- Telegram prompt markers are also in the store. A restarted worker never
-  resends a prompt for an approval that already has one; it edits any prompt
+- Telegram prompt markers are also in the store. A restarted worker does not
+  resend a prompt for an approval that already has one; it edits any prompt
   whose approval settled while the worker was down to remove the inline
-  keyboard and show the outcome.
-- Approvals never hold unbounded memory; only current pending records and
-  bounded prompt/serialization state are kept.
+  keyboard and show the outcome. A crash between `sendMessage` and writing the
+  prompt marker can send one duplicate prompt after restart; its buttons then
+  answer "no longer available" without executing twice.
+- Prompt/edit failure backoff state is pruned to current pending approvals and
+  un-updated prompts; the worker still scans the transcript store on its
+  bounded reconcile tick to find prompt markers, so this is not a claim of
+  constant memory over the store history.
 
 ## 2. Telegram configuration and setup
 
@@ -95,10 +99,11 @@ permissioned secret file (`HUTCH_CREDENTIAL_STORE=file`), or from an allowlisted
 
 - `paired_user_id` (required, numeric) is the only Telegram account allowed to
   start jobs or press approval buttons.
-- `chat_id` (numeric, optional for migration, required for approval prompts) is
-  the authorized **private** chat id captured from `message.chat.id` with
-  `chat.type == "private"`. Group chats and any other chat id are refused for
-  jobs and callbacks.
+- `chat_id` (numeric, required to authorize the channel; legacy v1 files that
+  omit it still parse but fail closed and refuse messages/callbacks until a
+  private chat id is captured) is the authorized **private** chat id captured
+  from `message.chat.id` with `chat.type == "private"`. Group chats and any
+  other chat id are refused for jobs and callbacks.
 - `approval_alerts` (boolean, default true when `chat_id` is set) enables
   one-time inline prompts. Without it the channel keeps the old "decide on
   desktop or phone" notice and never offers approval buttons.
@@ -143,11 +148,15 @@ the bot token; API errors and logs pass through `TelegramApi::redact`.
   after restart) answer with the current state ("Already approved", "Expired.
   Nothing ran.", "Withdrawn. Nothing ran.") and never execute again.
 - Every accepted or stale tap edits the prompt with `editMessageText` to show
-  the outcome and removes the inline keyboard; prompt sends/edits retry with
-  bounded exponential backoff (honoring Telegram `retry_after` on 429).
-- Private-run approvals are never sent to Telegram. Argument text is redacted
-  (`API_KEY=[hidden]`, bearer tokens, secret env refs, known key prefixes) and
-  truncated before sending. No credential ever appears in prompts or logs.
+  the outcome (numeric `message_id`) and removes the inline keyboard; prompt
+  sends and stale-prompt edits retry with bounded exponential backoff (honoring
+  Telegram `retry_after` on 429), and retry state is pruned when the prompt is
+  updated.
+- Private-run approvals are never sent to Telegram. Argument text is
+  best-effort redacted (`API_KEY=[hidden]`, bearer tokens, secret env refs,
+  `--token`-style flags, known key prefixes) and truncated before sending; the
+  redactor is heuristic and not a proof that arbitrary free-form text contains
+  no credential. Bot tokens are always redacted from errors and logs.
 
 ### Operational readiness on this machine
 
@@ -182,8 +191,12 @@ pending/focused cards, never cached counts:
   policy recommendation; right rail risk/scope, one-time vs remembered
   semantics, and request details/expiry.
 - Always allow opens the Figma scope dialog (Only this request vs Allow future
-  actions on the scope; 100 uses, 7 days; barred classes listed). Barred
-  destructive requests never show Always allow and use a danger action.
+  actions on the explicit scope; 100 uses, 7 days; barred classes listed). The
+  desktop sends an explicit `standing_rule` derived from the card: path scope
+  for file paths, domain scope for URLs, app scope for apps, and action-class
+  scope otherwise, so the consent text matches the rule that is created. The
+  daemon rejects `approve_class` without a rule from the desktop IPC command.
+  Barred destructive requests never show Always allow and use a danger action.
 - Settled rows show Approved/Denied/Expired/Withdrawn with who decided (desktop,
   phone, Telegram) and what happened; expired/withdrawn requests never offer
   decisions.
@@ -194,9 +207,10 @@ pending/focused cards, never cached counts:
   guards, so deciding one does not block another; duplicate clicks for the same
   approval are ignored while in flight and backend idempotency/state rejects
   replays after refresh/navigation.
-- Sensitive tool arguments are redacted in `approvals/what.rs` with a hidden
-  count; the transcript store still holds the original record, and no secret is
-  rendered on cards, dialogs, notifications or Telegram prompts.
+- Sensitive tool arguments are best-effort redacted in `approvals/what.rs`
+  with a hidden count; the transcript store still holds the original record.
+  Treat the redactor as a safety net, not a guarantee for arbitrary textual
+  secrets.
 
 `desktop-approval.png` audit: the file is not in this repository. It lives in
 the sibling portfolio repository (`K-Arthur/kevin-arthur-portfolio`,

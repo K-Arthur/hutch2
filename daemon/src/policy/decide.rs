@@ -106,10 +106,23 @@ impl PolicyGate {
             .rules
             .create(&spec, decided_by, Some(&approval.run_id))
             .map_err(GateError::from)?;
-        let decided = self
-            .queue
-            .decide_with_rule(approval_id, "approve_class", decided_by, Some(&created.id))
-            .map_err(|message| GateError::new("approval_decision_failed", message))?;
+        let decided = match self.queue.decide_with_rule(
+            approval_id,
+            "approve_class",
+            decided_by,
+            Some(&created.id),
+        ) {
+            Ok(decided) => decided,
+            Err(message) => {
+                if let Err(error) = self.rules.revoke(&created.id, decided_by) {
+                    eprintln!(
+                        "hutch policy: cannot revoke orphaned standing rule: {}",
+                        error.message
+                    );
+                }
+                return Err(GateError::new("approval_decision_failed", message));
+            }
+        };
         self.record_override(&decided, "approve_class", decided_by)?;
         Ok(decided)
     }

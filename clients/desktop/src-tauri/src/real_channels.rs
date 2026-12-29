@@ -131,9 +131,9 @@ fn save_telegram(doc: &mut Value, payload: &Value) -> Result<(), String> {
         return Err("The authorized Telegram chat ID must be numeric.".to_string());
     }
     let approval_alerts = bool_field(payload, "approval_alerts", !chat_id.is_empty());
-    if enabled && approval_alerts && chat_id.is_empty() {
+    if enabled && chat_id.is_empty() {
         return Err(
-            "Press Find me to capture the authorized private chat ID before enabling Telegram approval buttons."
+            "Press Find me to capture the authorized private chat ID before enabling the channel."
                 .to_string(),
         );
     }

@@ -1,9 +1,14 @@
 import { permissionDialogHtml } from "./approval-permission-dialog.js";
+import { standingRuleFor } from "./approval-format.js";
 
 function closePermissionDialog(restoreFocus) {
   const dialog = document.querySelector("[data-permission-dialog]");
   if (dialog) dialog.remove();
   if (restoreFocus) restoreFocus.focus?.();
+}
+
+export function openApprovalScopeDialog(card, trigger, onDecision) {
+  openPermissionDialog(card, trigger, onDecision);
 }
 
 function openPermissionDialog(card, trigger, onDecision) {
@@ -23,20 +28,13 @@ function openPermissionDialog(card, trigger, onDecision) {
     if (!choice) return;
     const decision = choice.dataset.dialogDecision;
     closePermissionDialog(trigger);
-    onDecision(decision);
+    onDecision(decision, decision === "approve_class" ? standingRuleFor(card) : null);
   });
   dialog.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
       closePermissionDialog(trigger);
     }
-  });
-  dialog.addEventListener("change", (event) => {
-    if (event.target?.name !== "permission-scope") return;
-    dialog.querySelectorAll(".permission-option").forEach((option) => {
-      const input = option.querySelector("input");
-      option.classList.toggle("permission-option--selected", Boolean(input?.checked));
-    });
   });
 }
 
@@ -46,11 +44,17 @@ export function bindApprovals(main, ctx) {
   const practice = ctx.route.query.get("practice") === "1";
   const inFlight = new Set();
   const cards = () => ctx.data?.approvals?.cards || [];
-  const applyDecision = async (approvalId, decision) => {
+  const applyDecision = async (approvalId, decision, standingRule = null) => {
     if (!approvalId || !decision || inFlight.has(approvalId)) return;
+    if (decision === "approve_class" && !standingRule) return;
     inFlight.add(approvalId);
     try {
-      const result = await ctx.api.decideApprovalResult(approvalId, decision, practice);
+      const result = await ctx.api.decideApprovalResult(
+        approvalId,
+        decision,
+        practice,
+        standingRule,
+      );
       const notices = (ctx.state.approvalNotices ||= {});
       if (result?.ok) {
         delete notices[approvalId];
@@ -74,9 +78,11 @@ export function bindApprovals(main, ctx) {
     if (decision === "approve_class") {
       const card = cards().find((item) => item.id === approvalId);
       if (card) {
-        openPermissionDialog(card, trigger, (choice) => applyDecision(approvalId, choice));
-        return;
+        openPermissionDialog(card, trigger, (choice, rule) =>
+          applyDecision(approvalId, choice, rule),
+        );
       }
+      return;
     }
     applyDecision(approvalId, decision);
   };

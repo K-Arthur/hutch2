@@ -13,7 +13,7 @@ Commands:
       Set the single paired Telegram user ID (and optional authorized chat).
   pair email <address> [--app-data PATH]
       Set the paired email address on an existing email config.
-  add telegram --paired-user-id ID [--chat-id ID] [--approval-alerts true|false]
+  add telegram --paired-user-id ID --chat-id ID [--approval-alerts true|false]
         [--api-base-url URL] [--credential-ref REF]
         [--poll-timeout-secs N] [--app-data PATH]
       Configure the local Telegram Bot API adapter (token lives in the keychain).
@@ -132,6 +132,8 @@ fn telegram_from_options(options: &Options) -> Result<TelegramSettings, String> 
     {
         return Err("--paired-user-id must be a numeric Telegram user ID".to_string());
     }
+    let chat_id = optional_numeric_option(options, "chat-id")?
+        .ok_or("--chat-id is required for a Telegram channel")?;
     let defaults = default_telegram();
     Ok(TelegramSettings {
         enabled: true,
@@ -144,12 +146,8 @@ fn telegram_from_options(options: &Options) -> Result<TelegramSettings, String> 
             .unwrap_or(&defaults.credential_ref)
             .to_string(),
         paired_user_id,
-        chat_id: optional_numeric_option(options, "chat-id")?,
-        approval_alerts: bool_value(
-            options,
-            "approval-alerts",
-            options.value("chat-id").is_some(),
-        )?,
+        chat_id: Some(chat_id),
+        approval_alerts: bool_value(options, "approval-alerts", true)?,
         poll_timeout_secs: options.u64("poll-timeout-secs", 1)?,
     })
 }

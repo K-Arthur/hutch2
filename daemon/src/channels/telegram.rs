@@ -125,6 +125,13 @@ impl TelegramWorker {
                 telegram_callback::handle(&self.state, &self.api, &self.settings, callback)
             {
                 eprintln!("hutch telegram channel: {}", self.api.redact(&error));
+                if let Some(callback_id) = callback.get("id").and_then(Json::as_str) {
+                    let _ = self.api.answer_callback_query(
+                        callback_id,
+                        "That decision could not be recorded. Nothing ran.",
+                        true,
+                    );
+                }
             }
             return self.advance(update_id);
         }
@@ -151,7 +158,7 @@ impl TelegramWorker {
         self.settings
             .chat_id
             .as_deref()
-            .is_none_or(|authorized| authorized == chat_id)
+            .is_some_and(|authorized| !authorized.is_empty() && authorized == chat_id)
     }
 
     fn handle_paired(

@@ -131,41 +131,83 @@ fn expires_phrase(approval: &Approval) -> String {
     }
 }
 
-/// Hide credential-shaped tokens and count how many values were hidden.
+/// Hide credential-shaped tokens; this is a bounded best-effort scrub, not a
+/// proof that no secret can ever appear in free-form arguments.
 pub fn redact_sensitive(text: &str) -> String {
+    redact_tokens(text).0
+}
+
+fn redact_tokens(text: &str) -> (String, usize) {
+    let tokens: Vec<&str> = text.split_whitespace().collect();
     let mut out = Vec::new();
-    let mut hide_next = false;
-    for token in text.split_whitespace() {
-        if hide_next {
-            out.push("[hidden]".to_string());
-            hide_next = false;
-            continue;
-        }
+    let mut hidden = 0;
+    let mut index = 0;
+    while index < tokens.len() {
+        let token = tokens[index];
         if token.eq_ignore_ascii_case("Bearer") {
             out.push("Bearer".to_string());
-            hide_next = true;
+            if index + 1 < tokens.len() {
+                out.push("[hidden]".to_string());
+                hidden += 1;
+                index += 2;
+            } else {
+                index += 1;
+            }
+            continue;
+        }
+        if is_secret_flag(token) || is_secret_header_prefix(token) {
+            out.push(token.to_string());
+            if index + 2 < tokens.len() && tokens[index + 1].eq_ignore_ascii_case("Bearer") {
+                out.push("Bearer".to_string());
+                out.push("[hidden]".to_string());
+                hidden += 1;
+                index += 3;
+            } else if index + 1 < tokens.len() {
+                out.push("[hidden]".to_string());
+                hidden += 1;
+                index += 2;
+            } else {
+                index += 1;
+            }
             continue;
         }
         if is_secret_env_ref(token) || has_secret_prefix(token) {
             out.push("[hidden]".to_string());
+            hidden += 1;
+            index += 1;
             continue;
         }
-        out.push(redact_assignment(token));
+        let (cleaned, count) = redact_assignment(token);
+        hidden += count;
+        out.push(cleaned);
+        index += 1;
     }
-    out.join(" ")
+    (out.join(" "), hidden)
 }
 
-fn redact_assignment(token: &str) -> String {
-    let Some((key, value)) = token.split_once('=') else {
-        return token.to_string();
-    };
-    if value.is_empty() || !looks_like_secret_key(key) {
-        return token.to_string();
+fn is_secret_flag(token: &str) -> bool {
+    token.starts_with("--") && looks_like_secret_key(token.trim_start_matches('-'))
+}
+
+fn is_secret_header_prefix(token: &str) -> bool {
+    token.ends_with(':') && looks_like_secret_key(token.trim_end_matches(':'))
+}
+
+fn redact_assignment(token: &str) -> (String, usize) {
+    for separator in ['=', ':'] {
+        let Some((key, value)) = token.split_once(separator) else {
+            continue;
+        };
+        if value.is_empty() || !looks_like_secret_key(key) || is_placeholder(value) {
+            continue;
+        }
+        return (format!("{key}{separator}[hidden]"), 1);
     }
-    if value.starts_with('[') && value.ends_with(']') {
-        return token.to_string();
-    }
-    format!("{key}=[hidden]")
+    (token.to_string(), 0)
+}
+
+fn is_placeholder(value: &str) -> bool {
+    value.starts_with('[') && value.ends_with(']')
 }
 
 fn looks_like_secret_key(key: &str) -> bool {
@@ -241,5 +283,23 @@ fn capitalize(text: &str) -> String {
     match characters.next() {
         Some(first) => format!("{}{}", first.to_uppercase(), characters.as_str()),
         None => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redacts_header_flags_colons_and_secret_values() {
+        let redacted = redact_sensitive(
+            "Authorization: Bearer abc123 --token secret KEY: value API_KEY=xyz env.GITHUB_TOKEN",
+        );
+        assert!(!redacted.contains("abc123"), "{redacted}");
+        assert!(!redacted.contains("secret"), "{redacted}");
+        assert!(!redacted.contains("value"), "{redacted}");
+        assert!(!redacted.contains("xyz"), "{redacted}");
+        assert!(!redacted.contains("env.GITHUB_TOKEN"), "{redacted}");
+        assert!(redacted.contains("[hidden]"), "{redacted}");
     }
 }

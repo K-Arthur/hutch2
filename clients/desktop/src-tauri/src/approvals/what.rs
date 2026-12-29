@@ -41,10 +41,15 @@ pub fn build(proposal: &Proposal<'_>) -> Value {
     ))
     .text;
     let missing = phrase.is_empty();
-    let safe_summary = redact::redact_text(&summary).text;
+    let summary_redaction = redact::redact_text(&summary);
+    let safe_summary = summary_redaction.text;
     let (text, title) = summary_and_title(&tool, &phrase, &safe_summary, missing);
     let preview = preview_text(command.as_deref(), raw_input.as_ref(), &summary);
-    let safe_target = redact::redact_text(&target_value).text;
+    let target_redaction = redact::redact_text(&target_value);
+    let safe_target = target_redaction.text;
+    let hidden = preview
+        .hidden
+        .max(summary_redaction.hidden + target_redaction.hidden);
     json!({
         "title": title,
         "text": text,
@@ -60,7 +65,7 @@ pub fn build(proposal: &Proposal<'_>) -> Value {
         "preview": preview.text,
         "preview_full": preview.full,
         "preview_more_chars": preview.more,
-        "sensitive": presentation::sensitive_json(preview.hidden),
+        "sensitive": presentation::sensitive_json(hidden),
         "missing": missing,
         "source": "approval.requested + tool.proposed + run.started",
     })

@@ -73,22 +73,14 @@ pub fn approval_decide(
     approval_id: String,
     decision: String,
     practice: Option<bool>,
+    standing_rule: Option<Value>,
     state: State<'_, AppState>,
 ) -> Value {
-    if !matches!(decision.as_str(), "approve_once" | "approve_class" | "deny") {
-        return json!({
-            "ok": false,
-            "error": {
-                "status": 400,
-                "code": "invalid_decision",
-                "message": format!("unknown approval decision {decision}"),
-                "retryable": false,
-                "details": Value::Null,
-            }
-        });
+    if let Some(error) = decision_error(&decision, standing_rule.as_ref()) {
+        return error;
     }
     if practice.unwrap_or(false) {
-        return practice_decision(&state, &approval_id, &decision);
+        return practice_decision(&state, &approval_id, &decision, standing_rule.as_ref());
     }
     let client = match client_wait(&state, Duration::from_secs(2)) {
         Ok(client) => client,
@@ -106,14 +98,69 @@ pub fn approval_decide(
         }
     };
     let path = format!("/v1/approvals/{approval_id}/decision");
-    let body = json!({ "decision": decision });
+    let body = decision_body(&decision, standing_rule.as_ref());
     match client.request_problem("POST", &path, Some(&body), DECISION_TIMEOUT) {
         Ok(approval) => json!({ "ok": true, "approval": approval }),
         Err(problem) => json!({ "ok": false, "error": problem.to_json() }),
     }
 }
 
-fn practice_decision(state: &AppState, approval_id: &str, decision: &str) -> Value {
+fn decision_error(decision: &str, standing_rule: Option<&Value>) -> Option<Value> {
+    if !matches!(decision, "approve_once" | "approve_class" | "deny") {
+        return Some(json!({
+            "ok": false,
+            "error": {
+                "status": 400,
+                "code": "invalid_decision",
+                "message": format!("unknown approval decision {decision}"),
+                "retryable": false,
+                "details": Value::Null,
+            }
+        }));
+    }
+    if decision != "approve_class" && standing_rule.is_some() {
+        return Some(json!({
+            "ok": false,
+            "error": {
+                "status": 400,
+                "code": "invalid_standing_rule",
+                "message": "a standing rule is only valid with approve_class; one-time decisions never persist",
+                "retryable": false,
+                "details": Value::Null,
+            }
+        }));
+    }
+    if decision == "approve_class" && standing_rule.is_none() {
+        return Some(json!({
+            "ok": false,
+            "error": {
+                "status": 400,
+                "code": "invalid_standing_rule",
+                "message": "approve_class requires an explicit scope from the permission dialog",
+                "retryable": false,
+                "details": Value::Null,
+            }
+        }));
+    }
+    None
+}
+
+fn decision_body(decision: &str, standing_rule: Option<&Value>) -> Value {
+    let mut body = json!({ "decision": decision });
+    if let Some(rule) = standing_rule
+        && let Some(map) = body.as_object_mut()
+    {
+        map.insert("standing_rule".to_string(), rule.clone());
+    }
+    body
+}
+
+fn practice_decision(
+    state: &AppState,
+    approval_id: &str,
+    decision: &str,
+    standing_rule: Option<&Value>,
+) -> Value {
     let session = match state.practice.lock() {
         Ok(slot) => slot,
         Err(error) => {
@@ -142,12 +189,11 @@ fn practice_decision(state: &AppState, approval_id: &str, decision: &str) -> Val
         });
     };
     let path = format!("/v1/approvals/{approval_id}/decision");
-    match session.client().request_problem(
-        "POST",
-        &path,
-        Some(&json!({ "decision": decision })),
-        DECISION_TIMEOUT,
-    ) {
+    let body = decision_body(decision, standing_rule);
+    match session
+        .client()
+        .request_problem("POST", &path, Some(&body), DECISION_TIMEOUT)
+    {
         Ok(approval) => {
             let _ = crate::setup::update_marker(
                 &state.app_data,
