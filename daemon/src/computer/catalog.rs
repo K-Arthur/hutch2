@@ -151,7 +151,7 @@ fn basic_tools() -> Vec<BridgeTool> {
         ),
         tool(
             PRESS,
-            "Press a key such as Tab or Enter on the page. Enter counts as sending.",
+            "Press a navigation, editing or function key such as Tab, Escape or Enter on the page; text typing uses computer_fill. Enter and Space count as sending.",
             ActionClass::Network,
             &[field("key", "A key name such as Enter or Tab.")],
             &["key"],

@@ -1,5 +1,6 @@
 # PLAN
 
+- [x] CU_QA_AUDIT_2026_12_29 — Second independent adversarial QA of computer use and automation, including PR #157 computer-approvals merge audit: real browser/engine/scheduler/store validation, keyboard/secret-field/redaction/link-target/grant/screenshot hardening, real adversarial suites, performance measurements, desktop/Wayland limits and unmerged M6 routine/agent-site status
 - [x] EMAIL_ACCOUNTS — Email connections and email-management capabilities (Gmail, Microsoft 365, IMAP/SMTP, OAuth, drafts, approval-gated send, actions, agent tools, Desktop/TUI approvals)
 - [x] EMAIL_AUDIT — Production verification and hardening audit of the email integration (live provider checks BLOCKED: no configured accounts or credentials; no emails sent or real mailboxes changed)
 - [x] IDENTITY_AUTH — Hardened identity/authentication/sessions follow-up: TOTP MFA + single-use recovery codes, verified email change, account deletion, reauthentication matrix, session/device management, refresh grace + replay, cross-instance shared store, hardened UI/headers, 62 tests + 34-check real-binary smoke; WebAuthn/OIDC deferred, external SMTP blocked

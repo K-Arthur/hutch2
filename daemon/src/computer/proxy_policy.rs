@@ -67,6 +67,8 @@ fn private_v4(ip: Ipv4Addr) -> bool {
         || ip.is_unspecified()
         || ip.is_broadcast()
         || ip.is_multicast()
+        || octets[0] == 0
+        || octets[0] >= 240
         || (octets[0] == 100 && (64..=127).contains(&octets[1]))
 }
 

@@ -20,6 +20,7 @@ mod proxy_policy;
 mod reap;
 pub mod screen;
 pub mod screenshots;
+mod scripts;
 #[cfg(test)]
 #[path = "security_tests.rs"]
 mod security_tests;
