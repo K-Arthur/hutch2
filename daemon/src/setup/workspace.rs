@@ -132,7 +132,7 @@ fn policy_document(existing: Option<Json>, workspace: &str) -> Json {
         set_entry(
             &mut entries,
             "barred_classes",
-            Json::Array(vec![Json::string("sign")]),
+            Json::Array(vec![Json::string("pay"), Json::string("sign")]),
         );
     }
     if !has_key(&entries, "caps") {
