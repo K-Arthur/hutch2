@@ -221,6 +221,16 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   a second firing while one waits is skipped (`already_queued`). A message
   while a job waits for an approval is still refused, so a channel reply can
   never be taken as the decision.
+- Approvals and channels: ACP `session/request_permission` payloads are parsed
+  by `src/policy/bridge/permission.rs` (explicit `rawInput.tool` / toolCall
+  `name` / `_meta.zeroclaw.toolName`, ZeroClaw `file_write`/`file_edit` shapes,
+  fail-closed otherwise), parked through `PolicyGate`/`PolicyQueue`, and
+  settled by `POST /v1/approvals/{id}/decision` or the Telegram callback
+  adapter in `src/channels/{telegram,telegram_api,telegram_approval,telegram_callback,prompts,approval_prompt}.rs`.
+  Telegram config is `<app-data>/channels/config.json` schema 2 with
+  `paired_user_id`, authorized private `chat_id` and `approval_alerts`; the bot
+  token resolves through the credential seam (`channel_credential.*`) and never
+  enters config or logs. See `docs/approvals.md`.
 - Import: `POST /v1/conversations/import` turns the desktop's `chats.json` and
   the TUI's run-derived chats into conversations once (`src/conversations/import.rs`).
 - Budget: at 22,200 records startup p95 is 165 ms, the list 1.2 ms and a post
