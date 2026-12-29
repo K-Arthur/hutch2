@@ -103,6 +103,7 @@ pub(super) struct StartContext {
     pub(super) agent_bridge: Arc<crate::agent_bridge::Registry>,
     pub(super) agent_gate: Arc<crate::policy::PolicyGate>,
     pub(super) services: super::services::ChannelServices,
+    pub(super) coding: super::coding_workspace::CodingRoute,
     pub(super) stop: Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -127,6 +128,7 @@ impl StartContext {
             Arc::clone(&stop),
             supervisor.credentials(),
         );
+        let coding = super::coding_workspace::CodingRoute::new(supervisor.coding_workspace());
         let listener = std::net::TcpListener::bind(("127.0.0.1", config.port))?;
         let addr = listener.local_addr()?;
         crate::agent_bridge::publish_address(&app_data, addr.port())?;
@@ -144,6 +146,7 @@ impl StartContext {
             agent_bridge,
             agent_gate,
             services,
+            coding,
             stop,
         })
     }

@@ -459,6 +459,32 @@ Full provider and subscription details live in
 [docs/providers/README.md](docs/providers/README.md) and
 [docs/subscriptions/README.md](docs/subscriptions/README.md).
 
+## Coding workspace (OpenCode and Command Code)
+
+Hutch includes a first-class **Code** section for real coding work with two
+operator-installed engines: OpenCode (`opencode acp`) and Command Code
+(`command-code acp` / `cmd acp`). Both speak native ACP over stdio behind one
+Hutch session manager, policy gate, approval queue and transcript store; engines
+are not C4 providers or model catalog entries. Install the binaries on `PATH`
+(or set `HUTCH_OPENCODE_BIN` / `HUTCH_COMMAND_CODE_BIN`), open **Code**, add a
+local folder, choose engine/auth/model/mode/effort, and start a session.
+
+- Plan mode reads only; Build can edit files and run shell commands after
+  Hutch's PolicyGate approval (`/v1/approvals`). Every engine permission prompt
+  is normalized and fail-closed; `git push`, force push, credential paths,
+  shell indirection and unknown permission shapes are denied, never bypassed.
+- OpenCode uses the Hutch router when a provider is connected (isolated XDG +
+  proxy token) or an existing OpenCode login (`engine_native`). Command Code
+  uses an isolated HOME + keychain plan key (`COMMAND_CODE_API_KEY`) or an
+  explicit opt-in external `~/.commandcode` login; Hutch never passes `--yolo`
+  or `--trust`.
+- Project config, hooks, MCP and `.hutch/checks.json` stay off until the
+  workspace is explicitly trusted. Changes are reviewed through real Git diffs
+  with a conflict guard; commit is a separate policy-gated action and nothing
+  is pushed. Nothing resets or switches your checkout.
+- See [docs/coding-workspace.md](docs/coding-workspace.md) for setup,
+  authentication, routes, security model, troubleshooting and verification.
+
 ## Ports, sockets and environment variables
 
 - App-data defaults: `HUTCH_APP_DATA`; otherwise Linux

@@ -30,3 +30,11 @@ references only (no substantial portions copied); their copyright and license
 notices remain with their respective repositories. External tools invoked by
 the media host (FFmpeg, FFprobe, optional whisper.cpp) are pinned and attributed
 in `media/THIRD_PARTY_NOTICES.md` and `media/licenses/`.
+
+## Coding engine references (not distributed)
+
+Hutch's Coding Workspace launches operator-installed OpenCode (MIT) and Command
+Code (proprietary, UNLICENSED) binaries over their native ACP protocols. No
+source or binary from either project is bundled, vendored, copied or
+redistributed in this repository or its release artifacts; users install and
+license them separately. See `docs/coding-workspace.md`.

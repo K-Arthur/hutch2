@@ -7,7 +7,7 @@ use crate::json::{self, Json};
 const CONFIG_PATH: &str = ".hutch/checks.json";
 
 #[derive(Clone, Debug)]
-pub(super) struct ChecksConfig {
+pub(crate) struct ChecksConfig {
     pub lint: Vec<Vec<String>>,
     pub test: Vec<Vec<String>>,
 }
@@ -18,7 +18,7 @@ impl ChecksConfig {
     }
 }
 
-pub(super) fn load(workspace: &Path) -> Result<Option<ChecksConfig>, String> {
+pub(crate) fn load(workspace: &Path) -> Result<Option<ChecksConfig>, String> {
     let path = workspace.join(CONFIG_PATH);
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,

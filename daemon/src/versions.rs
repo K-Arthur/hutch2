@@ -28,6 +28,10 @@ pub const BOT_CONFIG_VERSION: &str = "1.2.0";
 /// Earlier bot config versions still read; 1.0.0 loads with a user origin
 /// and both load with no delegates.
 pub const BOT_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
+/// Coding session index schema (`<app-data>/coding/sessions.json`).
+pub const CODING_SESSION_INDEX_VERSION: &str = "1.0.0";
+/// Coding workspace registry schema (`<app-data>/coding/workspaces.json`).
+pub const CODING_WORKSPACE_INDEX_VERSION: &str = "1.0.0";
 /// Version of the shipped ready-made agent templates; an agent made from
 /// one records it as its origin version. Bump when a template's spec changes.
 pub const READY_MADE_TEMPLATE_VERSION: &str = "1.0.0";

@@ -636,3 +636,14 @@ drafts with the same approval/receipt rules. All calls use the loopback daemon
 `/v1/mail/*` routes through Tauri commands; the shell never contacts a mail
 provider and never reads a secret value. See
 [../../docs/email-accounts.md](../../docs/email-accounts.md).
+
+## Coding workspace
+
+The desktop shell includes the **Code** section (`#/code`, `#/code/new`,
+`#/code/sessions`, `#/code/sessions/:id`, `#/code/engines`) for OpenCode and
+Command Code through the daemon's `/v1/coding/*` routes. The webview reaches
+only declared routes through Tauri; coding runs reuse the existing run event
+stream (`subscribe_run`) for real conversation/tool/approval updates. Session
+drafts and per-screen UI state live in `state.codingUi`; all displayed counts,
+diffs, checks, approvals and costs come from daemon responses and the
+transcript store. See [docs/coding-workspace.md](../../docs/coding-workspace.md).

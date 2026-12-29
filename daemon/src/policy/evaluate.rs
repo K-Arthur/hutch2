@@ -26,7 +26,6 @@ pub(super) struct RunContext {
     pub(super) stated_intent: String,
     pub(super) channel: Option<intent::ChannelOrigin>,
     pub(super) files: Arc<PolicyFiles>,
-    pub(super) direct_send: bool,
 }
 
 pub(super) struct ProposalMeta {
@@ -60,6 +59,21 @@ impl PolicyGate {
         self.evaluate_action_with(run_id, action, meta, context, now)
     }
 
+    /// Evaluates a coding engine action in an explicit workspace.
+    pub fn evaluate_coding_action(
+        &self,
+        run_id: &str,
+        workspace: &std::path::Path,
+        proposal: &ActionProposal,
+        now: &str,
+    ) -> Result<GateOutcome, String> {
+        let mut context = self.context(run_id, now, true)?;
+        context.workspace = workspace.to_string_lossy().to_string();
+        context.allowed_tools = None;
+        let meta = proposal_meta(proposal);
+        self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
+    }
+
     pub fn evaluate_action(
         &self,
         run_id: &str,
@@ -71,13 +85,7 @@ impl PolicyGate {
         } else {
             self.context(run_id, now, true)?
         };
-        let meta = ProposalMeta {
-            summary: proposal.summary.clone(),
-            summary_truncated: proposal.summary_truncated,
-            source_approval_id: proposal.source_approval_id.clone(),
-            correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
-            command: None,
-        };
+        let meta = proposal_meta(proposal);
         self.evaluate_action_with(run_id, proposal.action.clone(), meta, context, now)
     }
 
@@ -133,7 +141,6 @@ impl PolicyGate {
             stated_intent,
             channel,
             files,
-            direct_send: false,
         })
     }
 
@@ -211,16 +218,12 @@ impl PolicyGate {
     ) -> hutch_policy::PolicyRequest {
         intent::prepare_send(&mut action, context.channel.as_ref());
         action.intent = context.stated_intent.clone();
-        let thread = if context.direct_send || is_mail_send_tool(&action.tool) {
-            None
-        } else {
-            intent::send_thread(
-                &action,
-                context.channel.as_ref(),
-                self.rules.list().as_slice(),
-                now,
-            )
-        };
+        let thread = intent::send_thread(
+            &action,
+            context.channel.as_ref(),
+            self.rules.list().as_slice(),
+            now,
+        );
         bridge::build_request_from_action(
             action,
             &bridge::RequestFacts {
@@ -363,12 +366,6 @@ impl PolicyGate {
     }
 }
 
-/// Mail sends always park for a person, so no thread standing rule or channel
-/// exception may turn one into an automatic send.
-fn is_mail_send_tool(tool: &str) -> bool {
-    matches!(tool, "mail.send" | "hutch.mail_send")
-}
-
 pub(super) fn command_for(
     request: &hutch_policy::PolicyRequest,
     truncated: bool,
@@ -381,6 +378,16 @@ pub(super) fn command_for(
         hutch_policy::TargetKind::Command | hutch_policy::TargetKind::Url
     )
     .then(|| request.action.target.value.clone())
+}
+
+fn proposal_meta(proposal: &ActionProposal) -> ProposalMeta {
+    ProposalMeta {
+        summary: proposal.summary.clone(),
+        summary_truncated: proposal.summary_truncated,
+        source_approval_id: proposal.source_approval_id.clone(),
+        correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
+        command: None,
+    }
 }
 
 fn resolve_workspace(app_data: &Path, workspace: &str) -> String {

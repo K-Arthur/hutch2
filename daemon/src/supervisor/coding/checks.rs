@@ -10,13 +10,13 @@ use std::time::{Duration, Instant};
 
 use crate::json::Json;
 
-pub(super) use super::checks_config::ChecksConfig;
+pub(crate) use super::checks_config::ChecksConfig;
 
 const MAX_CAPTURE_BYTES: u64 = 64 * 1024;
 const MAX_TAIL_CHARS: usize = 2000;
 
 #[derive(Clone, Debug)]
-pub(super) struct CommandResult {
+pub(crate) struct CommandResult {
     pub kind: &'static str,
     pub command: Vec<String>,
     pub exit_code: Option<i32>,
@@ -24,11 +24,11 @@ pub(super) struct CommandResult {
     pub output_tail: String,
 }
 
-pub(super) fn load(workspace: &Path) -> Result<Option<ChecksConfig>, String> {
+pub(crate) fn load(workspace: &Path) -> Result<Option<ChecksConfig>, String> {
     super::checks_config::load(workspace)
 }
 
-pub(super) fn run_commands(
+pub(crate) fn run_commands(
     workspace: &Path,
     deadline: Instant,
     config: &ChecksConfig,
@@ -211,11 +211,11 @@ pub(super) fn tail(text: &str) -> String {
     text.chars().skip(skip).collect()
 }
 
-pub(super) fn all_passed(results: &[CommandResult]) -> bool {
+pub(crate) fn all_passed(results: &[CommandResult]) -> bool {
     results.iter().all(|result| result.passed)
 }
 
-pub(super) fn results_json(results: &[CommandResult]) -> Json {
+pub(crate) fn results_json(results: &[CommandResult]) -> Json {
     Json::Array(
         results
             .iter()

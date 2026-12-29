@@ -31,7 +31,6 @@ impl PolicyGate {
         let now = now_rfc3339();
         let mut context = self.context(run_id, &now, false)?;
         context.allowed_tools = None;
-        context.direct_send = true;
         let meta = ProposalMeta {
             summary: proposal.summary.clone(),
             summary_truncated: proposal.summary_truncated,

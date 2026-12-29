@@ -9,6 +9,7 @@ mod bot_packages;
 mod bots;
 mod caps;
 mod coding;
+mod coding_workspace;
 mod computer;
 mod conversation_body;
 mod conversation_events;
@@ -144,6 +145,7 @@ pub(crate) struct ChannelState {
     pub mail: Arc<crate::mail::MailService>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
+    pub coding: coding_workspace::CodingRoute,
     pub stop: Arc<AtomicBool>,
     pub vault: Result<Arc<crate::vault::Vault>, String>,
 }
@@ -153,6 +155,7 @@ impl Channel {
         let ctx = attach::StartContext::new(supervisor, config)?;
         let store_handle = Arc::clone(&ctx.store);
         let state = Arc::new(ChannelState {
+            coding: ctx.coding,
             supervisor: Arc::new(Mutex::new(ctx.supervisor)),
             store: ctx.store,
             policy: ctx.policy,
