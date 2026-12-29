@@ -17,6 +17,16 @@ pub struct ToolHost {
     counter: AtomicU64,
 }
 
+fn proposal_for(call: &ProposedCall) -> ActionProposal {
+    ActionProposal {
+        action: call.action.clone(),
+        summary: call.summary.clone(),
+        summary_truncated: false,
+        source_approval_id: call.tool_call_id.clone(),
+        correlated_tool_call_id: Some(call.tool_call_id.clone()),
+    }
+}
+
 pub struct ProposedCall {
     pub run_id: String,
     pub tool_call_id: String,
@@ -99,6 +109,22 @@ impl ToolHost {
     where
         F: FnOnce() -> Result<ToolExecution, String>,
     {
+        self.run_guarded(call, || Ok(()), executor)
+    }
+
+    /// Like `run`, and when a parked call was approved by a person, checks
+    /// `revalidate` before running it. A call whose target changed while it
+    /// waited is refused, never run against the new target.
+    pub fn run_guarded<G, F>(
+        &self,
+        call: &ProposedCall,
+        revalidate: G,
+        executor: F,
+    ) -> Result<CallResult, String>
+    where
+        G: FnOnce() -> Result<(), String>,
+        F: FnOnce() -> Result<ToolExecution, String>,
+    {
         let now = now_rfc3339();
         self.record_proposal(call, &now)?;
         if let Some(reason) = crate::policy::carve_out::sensitive_class_refusal(call.action.class) {
@@ -111,13 +137,7 @@ impl ToolHost {
                 reason.to_string(),
             );
         }
-        let proposal = ActionProposal {
-            action: call.action.clone(),
-            summary: call.summary.clone(),
-            summary_truncated: false,
-            source_approval_id: call.tool_call_id.clone(),
-            correlated_tool_call_id: Some(call.tool_call_id.clone()),
-        };
+        let proposal = proposal_for(call);
         let outcome = self.gate.evaluate_action(&call.run_id, &proposal, &now)?;
         let mut executor = Some(executor);
         match outcome {
@@ -129,20 +149,45 @@ impl ToolHost {
                 self.deny(call, &decision, None, &now, decision.explanation.clone())
             }
             GateOutcome::Parked { decision, approval } => {
-                let decided = self.wait_for(&approval, &decision)?;
-                if decided.state == ApprovalState::Approved {
-                    let executor = executor.take().ok_or("executor missing")?;
-                    self.execute(call, &decision, Some(&decided.id), &now, executor)
-                } else {
-                    let reason = format!(
-                        "approval {} ended as {}; the tool did not run",
-                        decided.id,
-                        decided.state.as_str()
-                    );
-                    self.deny(call, &decision, Some(&decided.id), &now, reason)
-                }
+                self.complete_parked(call, &decision, &approval, revalidate, executor, &now)
             }
         }
+    }
+
+    fn complete_parked<G, F>(
+        &self,
+        call: &ProposedCall,
+        decision: &PolicyDecision,
+        approval: &crate::policy::Approval,
+        revalidate: G,
+        executor: Option<F>,
+        now: &str,
+    ) -> Result<CallResult, String>
+    where
+        G: FnOnce() -> Result<(), String>,
+        F: FnOnce() -> Result<ToolExecution, String>,
+    {
+        let decided = self.wait_for(approval, decision)?;
+        if decided.state == ApprovalState::Approved {
+            if let Err(reason) = revalidate() {
+                return self.deny_with(
+                    call,
+                    Decision::Deny,
+                    ReasonCode::DeniedInvalidRequest,
+                    Some(&decided.id),
+                    now,
+                    format!("approval {} is stale: {reason}", decided.id),
+                );
+            }
+            let executor = executor.ok_or("executor missing")?;
+            return self.execute(call, decision, Some(&decided.id), now, executor);
+        }
+        let reason = format!(
+            "approval {} ended as {}; the tool did not run",
+            decided.id,
+            decided.state.as_str()
+        );
+        self.deny(call, decision, Some(&decided.id), now, reason)
     }
 
     fn record_proposal(&self, call: &ProposedCall, now: &str) -> Result<(), String> {

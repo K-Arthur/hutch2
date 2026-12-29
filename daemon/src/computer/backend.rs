@@ -2,8 +2,11 @@
 //! Chrome, copied into Hutch's data folder by `hutch-daemon computer install`
 //! and hash-checked every time a session starts, the way the ZeroClaw pin is.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
+use super::locked;
 use crate::json::{self, Json};
 use crate::sha256::sha256_file;
 use crate::versions::COMPUTER_BACKEND_VERSION;
@@ -210,10 +213,45 @@ pub fn set_mode(path: &Path, mode: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// A private folder: created if missing, mode 0700.
+/// Chrome hashes verified in this process, keyed by path and expected digest.
+/// One daemon has one Computer, so this is the once-per-daemon check; tests
+/// and tools that open several Computers in one process share the reading.
+fn chrome_cache() -> &'static Mutex<HashMap<PathBuf, String>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, String>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn chrome_cached(path: &Path, expected: &str) -> bool {
+    locked(chrome_cache())
+        .get(path)
+        .is_some_and(|hash| hash == expected)
+}
+
+pub fn remember_chrome(path: &Path, expected: &str) {
+    locked(chrome_cache()).insert(path.to_path_buf(), expected.to_string());
+}
+
+pub fn forget_chrome(path: &Path) {
+    locked(chrome_cache()).remove(path);
+}
+
+/// A private folder: created if missing, mode 0700. A symbolic link where a
+/// plain directory belongs is refused, so a planted link cannot redirect a
+/// profile, log or download outside Hutch's data folder.
 pub fn private_dir(path: &Path) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(path)
-        .map_err(|error| format!("cannot create {}: {error}", path.display()))?;
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_dir() => {}
+        Ok(_) => {
+            return Err(format!("{} is not a plain directory", path.display()));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            std::fs::create_dir_all(path)
+                .map_err(|error| format!("cannot create {}: {error}", path.display()))?;
+        }
+        Err(error) => {
+            return Err(format!("cannot inspect {}: {error}", path.display()));
+        }
+    }
     set_mode(path, 0o700)?;
     Ok(path.to_path_buf())
 }
@@ -239,6 +277,21 @@ mod tests {
             missing.contains("not installed") || missing.contains("no pinned"),
             "{missing}"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symbolic_link_is_not_a_private_folder() {
+        let dir = std::env::temp_dir().join(format!("hutch-private-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let target = dir.join("elsewhere");
+        std::fs::create_dir_all(&target).expect("target");
+        let link = dir.join("profile");
+        std::os::unix::fs::symlink(&target, &link).expect("link");
+        let refused = private_dir(&link).expect_err("refused");
+        assert!(refused.contains("plain directory"), "{refused}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

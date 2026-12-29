@@ -47,7 +47,11 @@ pub fn web_url(text: &str) -> Result<WebUrl, String> {
     } else {
         authority.split(':').next().unwrap_or("").to_string()
     };
-    if host.is_empty() || text.chars().any(char::is_whitespace) {
+    if host.is_empty()
+        || text
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control() || ch == '\\')
+    {
         return Err(format!("{text:?} has no host"));
     }
     Ok(WebUrl {
@@ -64,6 +68,7 @@ pub fn read_snapshot(refs: &crate::json::Json, text: &str, protected: Option<&[S
         ..Page::default()
     };
     let protected = protected.unwrap_or(&[]);
+    let mut matched = vec![false; protected.len()];
     if let Some(entries) = refs.as_object() {
         for (key, entry) in entries {
             let field = |name: &str| {
@@ -74,16 +79,34 @@ pub fn read_snapshot(refs: &crate::json::Json, text: &str, protected: Option<&[S
                     .to_string()
             };
             let name = field("name");
-            let protected = protected.iter().any(|label| same_label(label, &name));
+            let mut is_protected = false;
+            for (index, label) in protected.iter().enumerate() {
+                if same_label(label, &name) {
+                    matched[index] = true;
+                    is_protected = true;
+                }
+            }
             page.refs.insert(
                 key.clone(),
                 Element {
                     role: field("role"),
                     name,
                     url: None,
-                    protected,
+                    protected: is_protected,
                 },
             );
+        }
+    }
+    // A protected field whose label could not be matched to a snapshot ref
+    // (an unlabeled password input, say) means every field on this page stays
+    // untyped, because Hutch cannot tell which ref it is.
+    let unmatched = protected
+        .iter()
+        .enumerate()
+        .any(|(index, label)| label.trim().is_empty() || !matched[index]);
+    if unmatched {
+        for element in page.refs.values_mut() {
+            element.protected = true;
         }
     }
     for line in text.lines() {

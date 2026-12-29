@@ -27,6 +27,12 @@ same path each need their own. Every answered call to a path some trigger
 uses leaves a `webhook delivery` record; calls over the rate limit and calls
 to unused paths do not, so a caller cannot fill the record store.
 
+The idempotency check, the dispatch and the accepted delivery record are
+made under the scheduler lock, so two simultaneous calls with one
+`Idempotency-Key` produce one `202` and one `200 {duplicate: true}` and start
+one run, never two. Issuing a hook token is serialized with the same lock so
+a replayed key cannot rotate another caller's token.
+
 The daemon still listens on loopback only, so webhooks stay local to the
 computer (open question 4, safer default). Reaching them from outside goes
 through the relay design, which is not part of this work.
@@ -75,8 +81,9 @@ can see which callers still use it.
   without a token, with a wrong one, with the daemon's bearer token as the
   hook token, with the token in the query, over 64 KB and on an unknown path,
   none of which starts a run or records the token; a repeated
-  `Idempotency-Key` starts nothing; the 31st call in a minute is `429` with a
-  retry time; the bearer route still works and is marked deprecated.
+  `Idempotency-Key` starts nothing; two calls at once with one key start one
+  run; the 31st call in a minute is `429` with a retry time; the bearer route
+  still works and is marked deprecated.
 - `cargo test -p hutch-daemon --lib hooks::` — the limiter, the wrapper, and
   that a token is stored only as a digest (mode 0600), matches only its path,
   stops working when replaced and when revoked.
