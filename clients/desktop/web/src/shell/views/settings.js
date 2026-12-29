@@ -16,6 +16,7 @@ import {
 } from "./settings-work.js";
 import { renderRelayTab } from "./settings-relay.js";
 import { renderVoiceTab } from "./settings-voice.js";
+import { renderVaultTab } from "./settings-vault.js";
 import { renderCreatorTab } from "./settings-creator.js";
 import { renderVideoEditorTab } from "./settings-video-editor.js";
 
@@ -27,6 +28,7 @@ const SETTINGS_TABS = [
   { id: "channels", label: "Channels", title: "Channels", subtitle: "Start work from Telegram or email while you're away. A channel can ask for things. It can never approve one." },
   { id: "models", label: "Models", title: "Models", subtitle: "Where assistants may run, and which models new chats start with." },
   { id: "voice", label: "Voice", title: "Voice", subtitle: "How Hutch listens and speaks on this computer. Voice never approves an action." },
+  { id: "vault", label: "Vault", title: "Vault", subtitle: "Secrets encrypted at rest with a master key outside the store. Values are write-only here." },
   { id: "creator", label: "Creator & Social", title: "Creator & Social", subtitle: "Connect social accounts, check token health, and set publishing safety and encoding defaults." },
   { id: "video-editor", label: "Video editor", title: "Video editor", subtitle: "Your style profile, the things Studio must never do, and how it renders drafts. Studio never posts without you." },
   { id: "phone", label: "Phone", title: "Phone", subtitle: "Paired phones and how they approve." },
@@ -139,6 +141,7 @@ export function renderSettings(info, daemon, choice, settings = null, ui = {}, e
           ${wrap("channels", renderChannelsTab(extras.channels))}
           ${wrap("models", renderModelsTab(prefs, extras.modelsCatalog))}
           ${wrap("voice", renderVoiceTab(extras, prefs, ui))}
+          ${wrap("vault", activeTab === "vault" ? renderVaultTab(extras.vault, extras.vaultError || "", ui.vaultUi || {}, !extras.vault && !extras.vaultError) : "")}
           ${wrap("creator", renderCreatorTab(extras, prefs, ui))}
           ${wrap("video-editor", activeTab === "video-editor" ? renderVideoEditorTab({ ...(extras.videoEditor || {}), prefs: prefs.creator || {}, loadError: Object.values(extras.videoEditor?.errors || {})[0] || "", runningJobs: extras.videoEditor?.runningJobs || 0 }) : "")}
           ${wrap("phone", renderPhoneTab(extras.pairedPhones, ui))}

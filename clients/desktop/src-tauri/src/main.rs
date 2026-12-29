@@ -19,6 +19,7 @@ mod commands_run;
 mod commands_settings;
 mod commands_spend;
 mod commands_studio;
+mod commands_vault;
 mod commands_videogen;
 mod commands_voice;
 mod commands_voice_stream;

@@ -333,6 +333,11 @@ export function bindSettings(main, ctx) {
       .then((module) => module.bindVideoEditor(main, ctx))
       .catch((error) => ctx.showError?.(error));
   }
+  if (main.querySelector("[data-vault-settings]")) {
+    import("./settings-vault-bind.js")
+      .then((module) => module.bindVault(main, ctx))
+      .catch((error) => ctx.showError?.(error));
+  }
   bindPhoneEvents(main, ctx);
   bindRelayEvents(main, ctx);
 }
