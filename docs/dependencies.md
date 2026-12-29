@@ -204,3 +204,14 @@ depends on it only in its tests. The desktop shell declares it as a path
 dependency too, replacing its own copy of the spawn, handshake and token code
 (`daemon_service/stderr.rs` and the random-token code are gone). Declared total is
 unchanged.
+
+## Windows Credential Manager (S5.1c)
+
+- `keyring` 3 with only the `windows-native` feature, as a Windows-only
+  dependency of the daemon and the desktop shell. It stores provider keys and
+  channel tokens in Windows Credential Manager, which Linux reaches through
+  `secret-tool`. It replaces calling the Win32 credential functions directly,
+  which the workspace's `unsafe_code = "forbid"` bars, and replaces the
+  permissioned file store as the Windows default (S2.7 follow-up 5). It pulls in
+  `windows-sys` and `byteorder` on Windows only; nothing changes on Linux or
+  macOS.

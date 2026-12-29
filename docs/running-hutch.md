@@ -60,7 +60,8 @@ Hutch.
    it first for [section 5](#5-both-apps-on-one-daemon).
 
 3. Pick where credentials live. The default is your operating system's keychain
-   (on Linux that needs `secret-tool` and an unlocked Secret Service). On a
+   (on Linux that needs `secret-tool` and an unlocked Secret Service; on Windows
+   it is Credential Manager, under Windows Credentials as `<slot>.Hutch`). On a
    machine without one, set this in **every** terminal you use for Hutch:
 
    ```sh

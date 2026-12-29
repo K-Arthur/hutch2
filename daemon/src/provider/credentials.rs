@@ -10,6 +10,8 @@ mod allowlist;
 mod backend;
 mod file_store;
 mod keychain_tool;
+#[cfg(windows)]
+mod keychain_windows;
 
 use std::path::{Path, PathBuf};
 

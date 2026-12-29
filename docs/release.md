@@ -46,9 +46,9 @@ through every packager untouched.
   engine was checked, installed and started, and setup opened. Screenshots are
   kept with the pull request.
 - Windows: the release workflow builds NSIS and MSI installers, but they have
-  not been run on a Windows machine yet. Before a Windows release, provider keys
-  need the Windows Credential Manager (today they fall back to the permissioned
-  file store), as BUILD-PLAN S2.7 follow-up 5 says.
+  not been run on a Windows machine yet. Provider keys go to Windows Credential
+  Manager (S2.7 follow-up 5); a key an older build left in the permissioned file
+  store is still read, and moves to Credential Manager the next time it is saved.
 
 ## Not here yet
 

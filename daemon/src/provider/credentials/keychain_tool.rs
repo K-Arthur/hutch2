@@ -1,7 +1,15 @@
-//! Linux Secret Service access through the `secret-tool` command.
+//! The OS keychain: the Secret Service through the `secret-tool` command on
+//! Linux and other Unix systems, and Windows Credential Manager on Windows
+//! (`keychain_windows.rs`). Both keep the same slot names, so a key stored on
+//! one path is found by the same reference.
 
+#[cfg(not(windows))]
 use std::io::Write;
+#[cfg(not(windows))]
 use std::process::{Command, Stdio};
+
+#[cfg(windows)]
+pub(super) use super::keychain_windows::{clear, lookup, present, store};
 
 pub(super) struct Slot<'a> {
     pub service: &'a str,
@@ -10,6 +18,7 @@ pub(super) struct Slot<'a> {
 }
 
 impl Slot<'_> {
+    /// Also the Credential Manager account name on Windows.
     pub(super) fn file_key(&self) -> String {
         match self.bot {
             Some(bot) => format!("{}/{}/{}", self.service, self.provider, bot),
@@ -18,6 +27,7 @@ impl Slot<'_> {
     }
 }
 
+#[cfg(not(windows))]
 fn lookup_command(slot: &Slot<'_>) -> Command {
     let mut command = Command::new("secret-tool");
     command.args(["lookup", "service", slot.service, "provider", slot.provider]);
@@ -27,6 +37,7 @@ fn lookup_command(slot: &Slot<'_>) -> Command {
     command
 }
 
+#[cfg(not(windows))]
 pub(super) fn lookup(slot: &Slot<'_>, reference: &str) -> Result<String, String> {
     let output = lookup_command(slot)
         .stdin(Stdio::null())
@@ -46,6 +57,7 @@ pub(super) fn lookup(slot: &Slot<'_>, reference: &str) -> Result<String, String>
     Ok(secret)
 }
 
+#[cfg(not(windows))]
 pub(super) fn store(slot: &Slot<'_>, reference: &str, secret: &str) -> Result<(), String> {
     let label = match slot.bot {
         Some(bot) => format!("Hutch {} {bot} provisioning key", slot.provider),
@@ -82,6 +94,7 @@ pub(super) fn store(slot: &Slot<'_>, reference: &str, secret: &str) -> Result<()
     Ok(())
 }
 
+#[cfg(not(windows))]
 fn write_secret(
     child: &mut std::process::Child,
     reference: &str,
@@ -96,6 +109,7 @@ fn write_secret(
     Ok(())
 }
 
+#[cfg(not(windows))]
 pub(super) fn clear(slot: &Slot<'_>, reference: &str) -> Result<bool, String> {
     let mut command = Command::new("secret-tool");
     command.args(["clear", "service", slot.service, "provider", slot.provider]);
@@ -111,6 +125,7 @@ pub(super) fn clear(slot: &Slot<'_>, reference: &str) -> Result<bool, String> {
     Ok(status.success())
 }
 
+#[cfg(not(windows))]
 pub(super) fn present(slot: &Slot<'_>) -> bool {
     lookup_command(slot)
         .stdin(Stdio::null())
