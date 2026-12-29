@@ -230,3 +230,96 @@ fn editing_a_rule_expiry_takes_effect_on_the_next_evaluation() {
     assert_eq!(status, 200);
     wait_for_state(harness.port, &run_two, "completed");
 }
+
+#[test]
+fn one_time_decision_with_a_standing_rule_is_refused_and_stays_pending() {
+    let (raw, summary) = execute("shell", "echo hi");
+    let harness = Harness::new("s1-6-once-rule", "shell", &raw, &summary, 60);
+    let run_id = create_run(harness.port, "echo hi", "idem-once-rule-run-1");
+    wait_for_state(harness.port, &run_id, "waiting_approval");
+    let approval = wait_for_approval(harness.port);
+    let approval_id = approval
+        .get("id")
+        .and_then(Json::as_str)
+        .expect("approval id")
+        .to_string();
+    let body = rule_body("", "action_class", "execute", &future(3_600), 5, None);
+    let (status, problem) = decide(
+        harness.port,
+        &approval_id,
+        "idem-once-rule-decision-1",
+        "approve_once",
+        Some(&body),
+    );
+    assert_eq!(status, 400, "{problem}");
+    assert_eq!(
+        problem.get("code").and_then(Json::as_str),
+        Some("invalid_standing_rule")
+    );
+    let current = crate::harness::get(harness.port, &format!("/v1/approvals/{approval_id}"));
+    assert_eq!(
+        current.get("state").and_then(Json::as_str),
+        Some("pending"),
+        "one-time refusal decided the approval anyway"
+    );
+    assert!(rules(harness.port).is_empty(), "a standing rule was stored");
+    let (status, _) = decide(
+        harness.port,
+        &approval_id,
+        "idem-once-rule-decision-2",
+        "approve_once",
+        None,
+    );
+    assert_eq!(status, 200);
+    wait_for_state(harness.port, &run_id, "completed");
+}
+
+#[test]
+fn approve_class_with_explicit_path_scope_creates_a_path_rule() {
+    let raw = Json::object(vec![
+        ("tool", Json::string("write_file")),
+        ("path", Json::string("notes.txt")),
+    ]);
+    let harness = Harness::new("s1-6-path-scope", "write_file", &raw, "path: notes.txt", 60);
+    let run_id = create_run(harness.port, "write notes", "idem-path-scope-run-1");
+    wait_for_state(harness.port, &run_id, "waiting_approval");
+    let approval = wait_for_approval(harness.port);
+    let approval_id = approval
+        .get("id")
+        .and_then(Json::as_str)
+        .expect("approval id")
+        .to_string();
+    let body = rule_body(
+        "write",
+        "path",
+        "notes.txt",
+        &future(7 * 24 * 3_600),
+        100,
+        None,
+    );
+    let (status, decided) = decide(
+        harness.port,
+        &approval_id,
+        "idem-path-scope-decision-1",
+        "approve_class",
+        Some(&body),
+    );
+    assert_eq!(status, 200, "{decided}");
+    let listed = rules(harness.port);
+    assert_eq!(listed.len(), 1);
+    assert_eq!(
+        listed[0]
+            .get("scope")
+            .and_then(|scope| scope.get("kind"))
+            .and_then(Json::as_str),
+        Some("path")
+    );
+    assert_eq!(
+        listed[0]
+            .get("scope")
+            .and_then(|scope| scope.get("value"))
+            .and_then(Json::as_str),
+        Some("notes.txt")
+    );
+    wait_for_state(harness.port, &run_id, "completed");
+}

@@ -31,6 +31,9 @@ edit them here. Dated performance baselines live in
   sign-in/session model, threat model and operator verification contract.
 - [tui/TUI-KEYBOARD-AND-INTERACTION.md](tui/TUI-KEYBOARD-AND-INTERACTION.md) —
   shipped keyboard map.
+- [approvals.md](approvals.md) — approval lifecycle and ACP adapter, Telegram
+  one-time inline approvals and authorization, desktop approval screens,
+  security semantics, troubleshooting and verification commands.
 - [computer-use/README.md](computer-use/README.md) — browser use at level 0,
   routines and webhook triggers, their real-environment QA record and limits.
 - [extensions/README.md](extensions/README.md) — connectors, integrations,

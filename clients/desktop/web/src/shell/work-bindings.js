@@ -41,11 +41,15 @@ export function bindActivity(main, ctx) {
       }
     }
   });
-  view.addEventListener("hutch-approval", async (event) => {
-    const { approvalId, decision } = event.detail || {};
+  const decide = async (approvalId, decision, standingRule = null) => {
     if (!approvalId || !decision) return;
     try {
-      const res = await ctx.api.decideApprovalResult(approvalId, decision, false);
+      const res = await ctx.api.decideApprovalResult(
+        approvalId,
+        decision,
+        false,
+        standingRule,
+      );
       const notices = (ctx.state.approvalNotices ||= {});
       if (res?.ok) delete notices[approvalId];
       else notices[approvalId] = { message: res?.error?.message || "Decision refused." };
@@ -53,6 +57,21 @@ export function bindActivity(main, ctx) {
     } catch (error) {
       ctx.showError(error);
     }
+  };
+  view.addEventListener("hutch-approval", (event) => {
+    const { approvalId, decision } = event.detail || {};
+    if (decision === "approve_class") {
+      const card = (ctx.data?.approvals?.cards || []).find((item) => item.id === approvalId);
+      if (!card) {
+        ctx.showError("Open Approvals to review this request before allowing a future permission.");
+        return;
+      }
+      openApprovalScopeDialog(card, null, (choice, rule) =>
+        decide(approvalId, choice, rule),
+      );
+      return;
+    }
+    decide(approvalId, decision);
   });
 }
 

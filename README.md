@@ -65,6 +65,15 @@ What is built and merged today:
   checkout, signed webhook entitlement, encrypted sync blobs) and the desktop
   Settings > Relay and sharing surface renders the active and lapsed states.
 
+- **Approvals:** the full human-in-the-loop loop is wired: ACP permission
+  requests create real pending approvals (including ZeroClaw's native
+  `file_write`/`file_edit` payloads), decisions resume or deny execution
+  exactly once, persistent permissions stay desktop/phone-only, Telegram can
+  send one-time Approve once / Deny buttons to the paired private chat, and the
+  desktop inbox/detail/scope dialog follow the approved Figma AN designs. See
+  [docs/approvals.md](docs/approvals.md) for configuration, Telegram setup,
+  security rules, readiness and tests.
+
 The build order and every slice card live in [BUILD-PLAN.md](BUILD-PLAN.md).
 The product direction lives in [HUTCH-REBOOT-PLAN.md](HUTCH-REBOOT-PLAN.md).
 Both are working documents, kept in the open on purpose.

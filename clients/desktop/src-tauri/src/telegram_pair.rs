@@ -10,16 +10,18 @@ use serde_json::{Value, json};
 
 const TELEGRAM_API: &str = "https://api.telegram.org";
 
-/// The sender of the newest private message to the bot, and the update id to
-/// acknowledge. `None` when nobody has written yet.
+/// The sender and authorized private chat of the newest private message to
+/// the bot, plus the update id to acknowledge. `None` when nobody has written.
 pub fn latest_sender(updates: &Value) -> Option<(Value, i64)> {
     let items = updates.get("result")?.as_array()?;
     items.iter().rev().find_map(|item| {
         let update_id = item.get("update_id")?.as_i64()?;
         let message = item.get("message")?;
-        if message.get("chat")?.get("type")?.as_str()? != "private" {
+        let chat = message.get("chat")?;
+        if chat.get("type")?.as_str()? != "private" {
             return None;
         }
+        let chat_id = chat.get("id")?.as_i64()?;
         let from = message.get("from")?;
         let id = from.get("id")?.as_i64()?;
         let name = from
@@ -33,7 +35,11 @@ pub fn latest_sender(updates: &Value) -> Option<(Value, i64)> {
             })
             .unwrap_or_default();
         Some((
-            json!({ "user_id": id.to_string(), "name": name }),
+            json!({
+                "user_id": id.to_string(),
+                "chat_id": chat_id.to_string(),
+                "name": name
+            }),
             update_id,
         ))
     })
@@ -108,12 +114,13 @@ mod tests {
     fn the_newest_private_sender_is_the_one_to_pair() {
         let updates = json!({ "ok": true, "result": [
             { "update_id": 10, "message": { "chat": { "type": "private" }, "from": { "id": 111, "first_name": "Old" } } },
-            { "update_id": 11, "message": { "chat": { "type": "private" }, "from": { "id": 222, "first_name": "Sam", "username": "sam_k" } } },
+            { "update_id": 11, "message": { "chat": { "type": "private", "id": 9001 }, "from": { "id": 222, "first_name": "Sam", "username": "sam_k" } } },
             { "update_id": 12, "message": { "chat": { "type": "group" }, "from": { "id": 333 } } },
             { "update_id": 13, "edited_message": { "chat": { "type": "private" }, "from": { "id": 444 } } }
         ]});
         let (sender, update_id) = latest_sender(&updates).expect("a sender");
         assert_eq!(sender["user_id"], "222");
+        assert_eq!(sender["chat_id"], "9001");
         assert_eq!(sender["name"], "@sam_k");
         assert_eq!(update_id, 11);
         assert!(latest_sender(&json!({ "ok": true, "result": [] })).is_none());

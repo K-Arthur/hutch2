@@ -1,6 +1,7 @@
 //! Local messaging channel surfaces: the user's own Telegram bot and mailbox
 //! as request surfaces over Hutch's existing run, policy and approval path.
 
+mod approval_prompt;
 mod compose;
 pub mod config;
 mod email;
@@ -8,9 +9,13 @@ mod identity;
 mod jobs;
 mod mail;
 mod mime;
+mod prompts;
 mod records;
 mod state;
 mod telegram;
+mod telegram_api;
+mod telegram_approval;
+mod telegram_callback;
 #[cfg(test)]
 mod tests;
 
@@ -23,7 +28,7 @@ use crate::channel::ChannelState;
 
 pub use config::{
     ChannelsConfig, EmailSettings, TelegramSettings, clear_credential, load_config,
-    resolve_credential, save_config,
+    resolve_credential, resolve_credential_for, save_config,
 };
 pub use jobs::Incoming;
 pub use records::ChannelTarget;
@@ -39,7 +44,7 @@ pub(crate) fn spawn(state: Arc<ChannelState>, app_data: &Path) -> io::Result<Vec
         .as_ref()
         .filter(|item| item.enabled)
         .map(|item| {
-            resolve_credential(&item.credential_ref)
+            resolve_credential_for(app_data, &item.credential_ref)
                 .map_err(|error| io::Error::other(format!("telegram channel: {error}")))
                 .map(|token| (item.clone(), token))
         })
@@ -49,11 +54,11 @@ pub(crate) fn spawn(state: Arc<ChannelState>, app_data: &Path) -> io::Result<Vec
         .as_ref()
         .filter(|item| item.enabled)
         .map(|item| -> io::Result<_> {
-            let password = resolve_credential(&item.password_ref)
+            let password = resolve_credential_for(app_data, &item.password_ref)
                 .map_err(|error| io::Error::other(format!("email channel: {error}")))?;
             let smtp_password = match &item.smtp_password_ref {
                 Some(reference) => Some(
-                    resolve_credential(reference)
+                    resolve_credential_for(app_data, reference)
                         .map_err(|error| io::Error::other(format!("email smtp: {error}")))?,
                 ),
                 None => None,
@@ -63,7 +68,7 @@ pub(crate) fn spawn(state: Arc<ChannelState>, app_data: &Path) -> io::Result<Vec
         .transpose()?;
     let mut handles = Vec::new();
     if let Some((settings, token)) = telegram {
-        handles.push(telegram::spawn(
+        handles.extend(telegram::spawn(
             Arc::clone(&state),
             app_data.to_path_buf(),
             settings,
@@ -96,6 +101,11 @@ pub fn status_json(app_data: &Path) -> Result<crate::json::Json, String> {
                     (
                         "paired_user_id",
                         crate::json::Json::string(&item.paired_user_id),
+                    ),
+                    ("chat_id", crate::json::Json::from(item.chat_id.clone())),
+                    (
+                        "approval_alerts",
+                        crate::json::Json::from(item.approval_alerts),
                     ),
                     (
                         "api_base_url",
