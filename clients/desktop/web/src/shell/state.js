@@ -184,6 +184,14 @@ export const api = {
   decideApprovalResult: (approvalId, decision, practice = false, standingRule = null) =>
     invoke("approval_decide", { approvalId, decision, practice, standingRule }),
   settingsView: () => invoke("settings_view"),
+  vaultView: () => invoke("vault_view"),
+  vaultCreate: (payload) => invoke("vault_create", { payload }),
+  vaultUpdate: (id, payload) => invoke("vault_update", { id, payload }),
+  vaultRevoke: (id) => invoke("vault_revoke", { id }),
+  vaultDelete: (id) => invoke("vault_delete", { id }),
+  vaultVerify: () => invoke("vault_verify"),
+  vaultRotate: () => invoke("vault_rotate"),
+  vaultCapabilityRevoke: (id) => invoke("vault_capability_revoke", { id }),
   accountView: () => invoke("account_view"),
   accountRefresh: () => invoke("account_refresh"),
   settingsSaveKey: (providerId, key, model) =>

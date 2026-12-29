@@ -12,6 +12,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::auth::model::AuthStore;
 use crate::plans;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -26,6 +27,8 @@ pub struct StoreData {
     pub pending_founder_sessions: Vec<String>,
     #[serde(default)]
     pub sync_blobs: BTreeMap<String, SyncBlob>,
+    #[serde(default)]
+    pub auth: AuthStore,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -74,6 +77,12 @@ pub struct Account {
     pub devices: Vec<Device>,
     #[serde(default)]
     pub referral_months: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub password_hash: Option<String>,
+    #[serde(default)]
+    pub email_verified: bool,
+    #[serde(default)]
+    pub email_verified_at: Option<u64>,
 }
 
 fn default_status() -> String {
@@ -157,46 +166,7 @@ impl Store {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct ApiError {
-    pub status: u16,
-    pub code: &'static str,
-    pub message: String,
-}
-
-impl ApiError {
-    pub fn new(status: u16, code: &'static str, message: impl Into<String>) -> Self {
-        Self {
-            status,
-            code,
-            message: message.into(),
-        }
-    }
-
-    pub fn bad_request(message: impl Into<String>) -> Self {
-        Self::new(400, "invalid_request", message)
-    }
-
-    pub fn unauthorized(message: impl Into<String>) -> Self {
-        Self::new(401, "unauthorized", message)
-    }
-
-    pub fn not_found(message: impl Into<String>) -> Self {
-        Self::new(404, "not_found", message)
-    }
-
-    pub fn conflict(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(409, code, message)
-    }
-
-    pub fn internal(message: &str) -> Self {
-        Self::new(500, "internal_error", message)
-    }
-
-    pub fn to_json(&self) -> String {
-        serde_json::json!({"error": {"code": self.code, "message": self.message}}).to_string()
-    }
-}
+pub use crate::error::ApiError;
 
 fn write_private(path: &PathBuf, text: &str) -> Result<(), ApiError> {
     use std::io::Write;
@@ -228,6 +198,14 @@ pub fn random_token(prefix: &str, bytes: usize) -> Result<String, ApiError> {
 }
 
 pub fn new_account(email: &str, now: u64) -> Result<(Account, String), ApiError> {
+    new_account_with_password(email, None, now)
+}
+
+pub fn new_account_with_password(
+    email: &str,
+    password_hash: Option<String>,
+    now: u64,
+) -> Result<(Account, String), ApiError> {
     let email = email.trim();
     if email.is_empty() || email.len() > 320 || !email.contains('@') {
         return Err(ApiError::bad_request("a valid email address is required"));
@@ -261,6 +239,9 @@ pub fn new_account(email: &str, now: u64) -> Result<(Account, String), ApiError>
         updated_at: now,
         devices: Vec::new(),
         referral_months: BTreeMap::new(),
+        password_hash,
+        email_verified: false,
+        email_verified_at: None,
     };
     Ok((account, token))
 }

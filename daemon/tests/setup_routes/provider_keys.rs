@@ -1,3 +1,5 @@
+const TEST_VAULT_KEY: &str = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+
 use hutch_daemon::json::{self, Json};
 use hutch_daemon::provider::{
     AuthMethod, FetchOptions, ModelSpec, ProviderKind, SystemCredentials, SystemHttp, Tier,
@@ -47,7 +49,8 @@ fn seed_provider(harness: &Harness, base: &str) {
         }],
         sort: None,
     };
-    let credentials = SystemCredentials::file_store(harness.app_data());
+    let credentials = SystemCredentials::file_store_with_master(harness.app_data(), TEST_VAULT_KEY)
+        .expect("vault");
     fetch_provider(harness.app_data(), options, &SystemHttp, &credentials)
         .expect("seed provider record");
 }

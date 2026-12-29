@@ -17,6 +17,7 @@ pub(super) struct Slot<'a> {
     pub bot: Option<&'a str>,
 }
 
+#[cfg(windows)]
 impl Slot<'_> {
     /// Also the Credential Manager account name on Windows.
     pub(super) fn file_key(&self) -> String {

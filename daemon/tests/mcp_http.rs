@@ -1,3 +1,5 @@
+const TEST_VAULT_KEY: &str = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+
 #[path = "support/mod.rs"]
 mod support;
 
@@ -28,7 +30,9 @@ fn registry_for(
     let path = hutch_daemon::mcp::server_path(app_data, name);
     std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
     std::fs::write(&path, config).expect("config");
-    let credentials: Arc<dyn CredentialStore> = Arc::new(SystemCredentials::file_store(app_data));
+    let credentials: Arc<dyn CredentialStore> = Arc::new(
+        SystemCredentials::file_store_with_master(app_data, TEST_VAULT_KEY).expect("vault"),
+    );
     credentials
         .mcp_credential_store(secret_ref, secret)
         .expect("secret");

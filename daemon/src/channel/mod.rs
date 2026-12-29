@@ -137,6 +137,7 @@ pub(crate) struct ChannelState {
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
     pub stop: AtomicBool,
+    pub vault: Result<Arc<crate::vault::Vault>, String>,
 }
 
 impl Channel {
@@ -172,7 +173,7 @@ impl Channel {
             approval_keys: Mutex::new(HashMap::new()),
             decision_nonces: Mutex::new(HashMap::new()),
             pairing: crate::push::PairingSessions::new(),
-            port,
+            port: addr.port(),
             push_keys: Mutex::new(HashMap::new()),
             rule_keys: Mutex::new(HashMap::new()),
             bot_keys: Mutex::new(HashMap::new()),
@@ -195,6 +196,7 @@ impl Channel {
                 app_data.to_path_buf(),
             ),
             stop: AtomicBool::new(false),
+            vault: services.vault,
         });
         Self::launch(state, listener, addr, &hub)
     }

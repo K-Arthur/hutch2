@@ -1,3 +1,5 @@
+const TEST_VAULT_KEY: &str = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+
 use super::*;
 
 #[test]
@@ -109,7 +111,8 @@ fn file_store_round_trips_through_the_allowlisted_seam() {
         std::process::id()
     ));
     std::fs::create_dir_all(&dir).expect("scratch");
-    let credentials = SystemCredentials::file_store(&dir);
+    let credentials =
+        SystemCredentials::file_store_with_master(&dir, TEST_VAULT_KEY).expect("vault");
     let reference = format!("keychain:{}/file-test", allowlist_service());
     assert!(
         !credentials
@@ -145,10 +148,10 @@ fn file_store_present_surfaces_corruption_instead_of_absent() {
         "hutch-system-credentials-corrupt-{}",
         std::process::id()
     ));
-    std::fs::create_dir_all(nanosecond_dir.join("secrets")).expect("dir");
+    std::fs::create_dir_all(nanosecond_dir.join("vault")).expect("dir");
     std::fs::write(
-        nanosecond_dir.join("secrets/credentials.json"),
-        "{not-json secret-value",
+        nanosecond_dir.join("vault/store.json"),
+        "not-json secret-value",
     )
     .expect("write");
     let credentials = SystemCredentials::file_store(&nanosecond_dir);
@@ -162,4 +165,63 @@ fn file_store_present_surfaces_corruption_instead_of_absent() {
 
 fn allowlist_service() -> String {
     "hutch".to_string()
+}
+
+#[test]
+fn vault_references_resolve_through_the_allowlisted_seam_and_stay_encrypted() {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "hutch-vault-credentials-{}-{nanos}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&dir).expect("scratch");
+    let credentials =
+        SystemCredentials::file_store_with_master(&dir, TEST_VAULT_KEY).expect("vault");
+    credentials
+        .provider_key_store("vault:user/openai", "vault-secret-marker")
+        .expect("store vault ref");
+    assert_eq!(
+        credentials
+            .provider_key_resolve("vault:user/openai")
+            .expect("resolve"),
+        "vault-secret-marker"
+    );
+    assert!(
+        credentials
+            .provider_key_present("vault:user/openai")
+            .expect("present")
+    );
+    let stored = std::fs::read_to_string(dir.join("vault/store.json")).expect("store");
+    assert!(!stored.contains("vault-secret-marker"));
+    let error = credentials
+        .mcp_credential_resolve("vault:user/openai")
+        .expect_err("kind mismatch");
+    assert!(error.contains("vault_access_denied"), "{error}");
+    assert!(
+        credentials
+            .provider_key_remove("vault:user/openai")
+            .expect("remove")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn malformed_vault_references_are_refused_by_the_allowlist() {
+    for bad in [
+        "vault:",
+        "vault:user/",
+        "vault:user/UPPER",
+        "vault:bot/x",
+        "vault:other/x",
+    ] {
+        let error = SecretRequest::new("provider_key.resolve", bad, None)
+            .expect_err("malformed vault reference");
+        assert!(error.contains("vault"), "{bad}: {error}");
+    }
+    let request = SecretRequest::new("provider_key.resolve", "vault:bot/alpha/openai", None)
+        .expect("bot-owned vault reference");
+    assert_eq!(request.reference(), "vault:bot/alpha/openai");
 }

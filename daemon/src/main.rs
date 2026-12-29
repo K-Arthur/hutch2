@@ -45,6 +45,7 @@ fn dispatch(command: &str, rest: &[String]) -> Result<(), String> {
         "agent-bridge" => cli::bridge::run(rest),
         "websearch" => cli::websearch::run(rest),
         "status" => cli::commands::status(rest),
+        "vault" => cli::vault::run(rest),
         "logs" => cli::commands::logs(rest),
         "version" => {
             print_version();
@@ -124,6 +125,9 @@ Commands:
       Built-in zero-auth dry-run / export-bundle stdio MCP server.
   websearch --run-id ID --skill ID --query TEXT [--max-results N] [--app-data PATH]
       Run OpenRouter's openrouter:web_search server tool through policy and spend.
+  vault <status|list|verify|audit|init|rotate> [...]
+      Inspect the encrypted Vault, install its master key file/keychain entry,
+      verify every envelope, or rewrap records under the active key.
   computer install --source PATH --chrome PATH [--app-data PATH] | computer status
       Install or check the pinned browser backend for browser use.
   status [--app-data PATH] [--json]

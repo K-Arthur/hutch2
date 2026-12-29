@@ -135,6 +135,7 @@ pub(super) fn link_active_account(
         stripe_secret: None,
         stripe_webhook_secret: None,
         clock_file: None,
+        ..Default::default()
     };
     let (handle, accounts) = hutch_accounts::serve(config).expect("accounts service");
     let (account_id, token, _) =

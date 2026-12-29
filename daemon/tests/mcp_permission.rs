@@ -1,3 +1,5 @@
+const TEST_VAULT_KEY: &str = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
+
 #[path = "support/mod.rs"]
 mod support;
 
@@ -121,7 +123,9 @@ fn write_permission_fixture(app_data: &Path, log: &Path) {
     std::fs::write(&path, server_config(log)).expect("config");
     write_policy(app_data);
     bot_config::save(app_data, &bot("alpha", &["mcp.media.publish_reel"])).expect("alpha");
-    let credentials: Arc<dyn CredentialStore> = Arc::new(SystemCredentials::file_store(app_data));
+    let credentials: Arc<dyn CredentialStore> = Arc::new(
+        SystemCredentials::file_store_with_master(app_data, TEST_VAULT_KEY).expect("vault"),
+    );
     credentials
         .mcp_credential_store(SECRET_REF, SECRET)
         .expect("secret");
@@ -131,7 +135,9 @@ fn build_permission_services(
     app_data: &Path,
     workspace: PathBuf,
 ) -> (Arc<Store>, Arc<PolicyGate>, Arc<McpRegistry>) {
-    let credentials: Arc<dyn CredentialStore> = Arc::new(SystemCredentials::file_store(app_data));
+    let credentials: Arc<dyn CredentialStore> = Arc::new(
+        SystemCredentials::file_store_with_master(app_data, TEST_VAULT_KEY).expect("vault"),
+    );
     let store = Arc::new(Store::open(paths::transcript_path(app_data)).expect("store"));
     let gate = Arc::new(PolicyGate::open(app_data, Arc::clone(&store)).expect("gate"));
     let scrubber = Arc::new(SecretScrubber::new(app_data, Arc::clone(&credentials)));
