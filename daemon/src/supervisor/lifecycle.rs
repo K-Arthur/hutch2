@@ -69,8 +69,7 @@ pub(crate) fn stop_locked(shared: &Arc<Shared>) -> Result<StopReceipt, Superviso
             | DaemonState::Restarting
             | DaemonState::Stopping
     );
-    let session = begin_stopping(shared);
-    if let Some(session) = session {
+    for session in begin_stopping(shared) {
         let _ = request(
             shared,
             "session/stop",
@@ -86,10 +85,13 @@ pub(crate) fn stop_locked(shared: &Arc<Shared>) -> Result<StopReceipt, Superviso
     Ok(StopReceipt { was_running })
 }
 
-fn begin_stopping(shared: &Arc<Shared>) -> Option<String> {
-    let session = {
+fn begin_stopping(shared: &Arc<Shared>) -> Vec<String> {
+    let sessions = {
         let state = lock(&shared.inner);
-        state.active_run().and_then(|run| run.session_id.clone())
+        state
+            .live_runs()
+            .filter_map(|run| run.session_id.clone())
+            .collect()
     };
     {
         let mut state = lock(&shared.inner);
@@ -98,7 +100,7 @@ fn begin_stopping(shared: &Arc<Shared>) -> Option<String> {
     }
     shared.changed.notify_all();
     shared.log.note("stopping");
-    session
+    sessions
 }
 
 fn stop_child(shared: &Arc<Shared>, current: runtime::CurrentChild) -> Result<(), SupervisorError> {
@@ -160,7 +162,7 @@ pub(crate) fn begin_run_locked(
             shared.run_counter.fetch_add(1, Ordering::SeqCst)
         )
     };
-    shared.attribution.clear();
+    let agent = super::agents::prepare_locked(shared, &turn.bot_id)?;
     let occurred_at = crate::time::now_rfc3339();
     let index = {
         let mut state = lock(&shared.inner);
@@ -172,10 +174,10 @@ pub(crate) fn begin_run_locked(
         persist_locked(shared, &mut state);
         state.runs.len() - 1
     };
-    let session = open_acp_session(shared, &run_id, &turn, &occurred_at, index)?;
+    let (session, opening) = open_acp_session(shared, &run_id, &turn, &agent, &occurred_at, index)?;
     let record = {
         let mut state = lock(&shared.inner);
-        state.run_opened(index, session.clone());
+        state.run_opened(index, session.clone(), opening);
         persist_locked(shared, &mut state);
         state.runs.get(index).cloned()
     };
@@ -200,77 +202,47 @@ fn bind_run(shared: &Arc<Shared>, run_id: &str, turn: &PromptTurn, session: Stri
         shared.attribution.set_with_mode(run_id, &turn.bot_id, true);
         return;
     }
-    shared.attribution.set(run_id, &turn.bot_id);
+    match &turn.conversation {
+        Some(conversation) => {
+            shared
+                .attribution
+                .set_conversation(run_id, &turn.bot_id, &conversation.conversation_id)
+        }
+        None => shared.attribution.set(run_id, &turn.bot_id),
+    }
 }
 
 fn open_acp_session(
     shared: &Arc<Shared>,
     run_id: &str,
     turn: &PromptTurn,
+    agent: &super::agents::AgentSession,
     occurred_at: &str,
     index: usize,
-) -> Result<String, SupervisorError> {
-    let slot = open_bridge_slot(shared, run_id, turn);
-    let result = request(
-        shared,
-        "session/new",
-        acp::session_new_params("default"),
-        shared.config.start_timeout,
-    );
+) -> Result<(String, super::SessionOpening), SupervisorError> {
+    let slot = super::agents::open_bridge_slot(shared, run_id, turn);
+    let result = super::sessions::open_for_run(shared, run_id, turn, agent);
     drop(slot);
-    let session = match result {
-        Ok(result) => acp::session_id(&result),
+    let (session, opening) = match result {
+        Ok(opened) => opened,
         Err(error) => {
-            let message = format!("session/new failed: {error}");
             if turn.private.is_none()
                 && let Err(store) = store_start(shared, run_id, turn, None, occurred_at)
             {
                 eprintln!("hutch supervisor: {store}");
             }
-            fail_run(shared, index, message.clone());
-            return Err(SupervisorError::Acp { message });
+            fail_run(shared, index, error.to_string());
+            return Err(error);
         }
     };
     if turn.private.is_none()
-        && let Err(error) = store_start(shared, run_id, turn, session.clone(), occurred_at)
+        && let Err(error) = store_start(shared, run_id, turn, Some(session.clone()), occurred_at)
     {
         fail_run(shared, index, error.to_string());
+        super::sessions::release_run(shared, run_id);
         return Err(error);
     }
-    session.ok_or_else(|| {
-        let message = "session/new returned no sessionId".to_string();
-        fail_run(shared, index, message.clone());
-        SupervisorError::Acp { message }
-    })
-}
-
-/// Open the single bridge claim window for this run's offered tools.
-fn open_bridge_slot<'a>(
-    shared: &'a Arc<Shared>,
-    run_id: &str,
-    turn: &PromptTurn,
-) -> Option<crate::agent_bridge::SlotGuard<'a>> {
-    shared.config.bridge_command.as_ref()?;
-    let tools = crate::agent_bridge::offered_for_bot(
-        &shared.config.app_data,
-        &shared.store,
-        crate::agent_bridge::catalog(),
-        &turn.bot_id,
-    )
-    .unwrap_or_else(|error| {
-        let message = format!("agent bridge: no tools offered: {error}");
-        shared.log.line("supervisor", &message);
-        Vec::new()
-    });
-    match shared.bridge.open_slot(run_id, &turn.bot_id, tools) {
-        Ok(guard) => Some(guard),
-        Err(error) => {
-            shared
-                .log
-                .line("supervisor", &format!("agent bridge: {error}"));
-            None
-        }
-    }
+    Ok((session, opening))
 }
 
 fn fail_run(shared: &Arc<Shared>, index: usize, message: String) {

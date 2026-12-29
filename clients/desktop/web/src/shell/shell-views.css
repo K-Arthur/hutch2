@@ -137,11 +137,6 @@
   width: 100%;
 }
 
-.chat-empty {
-  color: var(--color-text-tertiary);
-  font: var(--font-body);
-}
-
 .composer-wrap {
   position: relative;
   flex: none;

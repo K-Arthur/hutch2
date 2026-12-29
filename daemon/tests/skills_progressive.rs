@@ -40,6 +40,8 @@ fn bot(id: &str, tools: &[&str]) -> BotConfig {
         schedule: Schedule::Manual,
         triggers: Vec::new(),
         memory: MemoryConfig::default(),
+        origin: Default::default(),
+        delegates: Vec::new(),
     }
 }
 fn gate_skill(app_data: &Path, store: &Store, id: &str) {

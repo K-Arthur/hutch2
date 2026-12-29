@@ -60,7 +60,8 @@ Hutch.
    it first for [section 5](#5-both-apps-on-one-daemon).
 
 3. Pick where credentials live. The default is your operating system's keychain
-   (on Linux that needs `secret-tool` and an unlocked Secret Service). On a
+   (on Linux that needs `secret-tool` and an unlocked Secret Service; on Windows
+   it is Credential Manager, under Windows Credentials as `<slot>.Hutch`). On a
    machine without one, set this in **every** terminal you use for Hutch:
 
    ```sh
@@ -100,7 +101,13 @@ The data folder is `HUTCH_APP_DATA` if set; otherwise:
 Inside it: `installed.json` and `bin/` (the installed engine), `state/`
 (`channel-token`, `supervisor.json`), `logs/zeroclaw.log`, and
 `vault/store.json` and `vault/audit.jsonl` for the encrypted credential store
-(plus the separate master key file outside this folder). Some screens
+(plus the separate master key file outside this folder). Agents made
+by cloning or by installing a bot package get their own folder under
+`agent-workspaces/`, and installed packages are listed in `bot-packages/`. A
+bot package file you export is signed with a publisher key kept in your OS
+keychain (or the encrypted Vault fallback); back the keychain up if you want to
+publish updates to a package later, since an update must carry the same key.
+Some screens
 in the apps (for example Files) read this folder directly, so always point the
 apps at the same folder as the daemon they use.
 
@@ -394,9 +401,9 @@ Things worth knowing:
   refuse while a daemon holds the folder (and a daemon refuses while one of
   them runs); `update` also refuses if `supervisor.json` names a live process,
   which catches a daemon from before the lock existed. These commands do not
-  take it: `install`, and the ones that open the transcript (`handoff`, `mcp`,
-  `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`, `websearch`,
-  and the readers `runs`, `run`, `rollups`). Two processes writing at once has
+  take it: `install`, and the ones that open the transcript (`mcp`, `memory`,
+  `policy`, `proposals`, `provider`, `setup`, `skills`, `websearch`, and the
+  readers `runs`, `run`, `rollups`). `handoff` asks the running daemon. Two processes writing at once has
   not been tested, so do not run the writing ones, or ever `install`, while a
   daemon is serving the folder.
 - If a daemon is killed with `kill -9`, the engine it was supervising can keep

@@ -1,4 +1,4 @@
-# C1: Client API contract (v1.4)
+# C1: Client API contract (v1.10)
 
 Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
@@ -542,6 +542,415 @@ defaults to `markdown`) returns the same response shape. Problems:
 `export_too_large` over 32 MiB (422) and `scrub_unavailable` (503). Existing
 clients that ignore the new routes remain correct.
 
+## v1.9 amendment (December 27, 2026)
+
+C1 moves to `1.9.0` additively with agents, the first stage of the agents,
+bots and conversations blueprint. An agent is what `/v1/bots` serves: the same
+config files and memory, now rendered as one ZeroClaw agent each, so a run
+opens its session with the agent's alias and its workspace as the file and
+shell boundary.
+
+- `GET /v1/agents` lists agents, the main agent first then by id. Each
+  `AgentView` is the bot view plus `state` (`active` or `archived`),
+  `archived_at` and `origin` (`kind` `user|template|clone|package`, `source`,
+  `version`). `?state=` filters by lifecycle.
+- `POST /v1/agents` takes a `BotCreateRequest`, or `{"template_id": ...}` to
+  add a ready-made template, whose origin records the template version.
+- `PATCH /v1/agents/{agent_id}` with `{"state": "archived"|"active"}` alone
+  archives or restores; any other body edits as `PATCH /v1/bots` does.
+  Archiving withdraws the agent's proxy token and cancels its live turn at
+  once, refuses new runs (`409 agent_archived`), and skips its scheduled and
+  triggered firings (reason `archived`); its config, memory and history stay.
+  The main agent cannot be archived (`409 main_agent_not_archivable`).
+- `POST /v1/agents/{agent_id}/clone` copies the spec under a new `id` with an
+  empty memory file, no memory grants, a new workspace under
+  `agent-workspaces/<id>` unless one is named, and the source's model choice.
+  A clone with a schedule or triggers starts paused.
+- `GET /v1/agent-templates` lists the ready-made catalog with each template's
+  `version`.
+
+`/v1/bots` keeps serving bot views unchanged and now answers with
+`Deprecation: true` and `Link: </v1/agents>; rel="successor-version"`.
+`POST /v1/runs` now refuses an agent id with no config (`404 unknown_bot`), an
+agent whose workspace folder is missing (`409 workspace_missing`) and an agent
+that already has a live run (`409 agent_busy`), instead of running it on the
+main agent's session with no tool scoping. The implicit main agent before
+setup still runs. All mutating agent routes take `Idempotency-Key`.
+
+### Conversations (same amendment)
+
+A conversation is a persistent thread stored as C3 1.6 records. Each agent in
+it keeps its own ZeroClaw session, reused while live, reopened with
+`session/load` after an idle close or a restart, and replaced (with the last
+six messages sent ahead of the next prompt) when it cannot reload.
+
+- `GET /v1/conversations` lists conversations, newest activity first, with
+  `kind`, `agent_id`, `archived` (`false` by default, `true` or `all`),
+  `limit` and an opaque `cursor`.
+- `POST /v1/conversations` creates a direct conversation (`kind: dm`) with
+  `agent_id` (the main agent when omitted) and an optional `title`. Routine
+  and channel conversations are made by Hutch; `group` answered
+  `400 unsupported_kind` in 1.9 and is accepted from 1.10.
+- `GET` and `PATCH /v1/conversations/{id}`: `{title}` renames, `{archived}`
+  archives or restores. Archiving cancels running turns, drops waiting ones and
+  closes the conversation's engine sessions; posting into an archived
+  conversation answers `409 conversation_archived`.
+- `GET /v1/conversations/{id}/messages?after=<conv_seq>&limit=` pages
+  messages oldest first; `next_after` resumes.
+- `POST /v1/conversations/{id}/messages {text, in_reply_to?}` answers `202`
+  with the message id and one queued turn per answering agent. An agent
+  answers one turn at a time across all conversations; a message for a busy
+  agent waits (up to 20 per agent per conversation, then `429 queue_full`).
+  Text is at most 32 KiB (`413 message_too_large`). The agent's answer is a
+  `message.posted` record authored by the agent.
+- `POST /v1/conversations/{id}/cancel` answers `202` with the runs being
+  cancelled and the waiting turns dropped; `turn.ended` is terminal.
+- `POST /v1/conversations/import {source, chats}` imports the desktop's
+  `chats.json` or the TUI's run-derived chats once: each chat becomes a direct
+  conversation keyed `import:<source>:<id>`, and its runs become the user's
+  prompt and the agent's final text with the runs' own times. Importing again
+  answers `already_imported`. An imported conversation's next turn opens a new
+  engine session with its last six messages sent ahead.
+- `GET /v1/conversations/{id}/events?after=<conv_seq>` streams the
+  conversation's C3 records as server-sent events; streamed text and tool
+  calls stay on `/v1/runs/{run_id}/events` for the `run_id` in `turn.started`.
+
+Hutch keeps two kinds of conversation itself. A Telegram or email peer posts
+into its own `channel` conversation (author `peer`), keyed by channel, sender
+and chat; a message that arrives while the main agent is answering something
+else is queued and answered, and the peer is told it was queued. Schedules,
+watchers and triggers post into the agent's `routine` conversation (author
+`hutch`); a firing that comes due while the agent is busy waits up to 30
+minutes and runs after the turn, and the scheduler records `queued` with the
+turn id. A further firing while one is still waiting is skipped with reason
+`already_queued`.
+
+Every mutating conversation route except cancel takes `Idempotency-Key`; a
+replayed key answers with the first response. `POST /v1/runs` no longer
+answers `409 run_active` because another agent is running; runs for different
+agents proceed together, and the engine keeps at most four sessions open by
+default (`409 session_pool_full` when all are answering).
+
+## v1.10 amendment (December 27, 2026)
+
+C1 moves to `1.10.0` additively with group conversations, hand-off and
+delegation, stored as C3 1.7 records.
+
+- `POST /v1/conversations {kind: "group", lead_agent_id, member_ids,
+  mention_rule?, title?}` creates a group of 2 to 8 agents, the lead included
+  (`400 invalid_roster` otherwise). `mention_rule` is `lead` (default) or
+  `mentions_only`.
+- A message in a group goes to the agents it mentions (`@id` or `@name`, not
+  inside a word or an address); with no mention it goes to the lead, or, under
+  `mentions_only`, to nobody and is shown to each agent on its next turn. The
+  `202` lists the turns it queued, possibly none.
+- An agent's reply that mentions other agents in the group queues a turn for
+  each, in its own engine session, for at most three rounds per person's
+  message; a reply that mentions nobody settles the round. Past the third
+  round Hutch posts a `hutch` message instead. Each group turn's prompt names
+  the group's agents and carries what was said since that agent last spoke.
+- Every group turn is checked by policy against the person's message that
+  started it. An agent's message never stands as intent and never approves an
+  action; approvals stay with the approval routes and the person.
+- `PATCH /v1/conversations/{id}` also takes `{lead_agent_id}` (an agent in
+  the group) or `{mention_rule}`; on a direct conversation they answer
+  `409 not_a_group`.
+- `POST /v1/conversations/{id}/participants {agent_id}` adds an agent (at most
+  8; `409 roster_full`); adding a member again changes nothing.
+  `DELETE /v1/conversations/{id}/participants/{agent_id}` removes one: its
+  waiting turns there are dropped and its running one cancelled. The lead
+  cannot leave (`409 lead_cannot_leave`).
+- A participant's `role` follows the current lead.
+- `POST /v1/conversations/{id}/handoff {agent_id, task, item_ids?}` answers
+  `202` with a new `job` conversation (`parent_id` the source), the task
+  message and its turn, and the hand-off view (`from_chat`, `to_bot`, `task`,
+  `items`). Only the declared messages of the source travel, appended to the
+  agent's prompt; an unknown or repeated item answers `400 invalid_handoff`,
+  more than 20 items `400 too_many_items`, items over 64 KiB together
+  `413 handoff_too_large`. The job's turn runs through the engine, the agent's
+  tools and policy like any turn, and policy reads the task as its intent. The
+  source conversation gets a `hutch` message naming the job. `hutch-daemon
+  handoff` now calls this route; its `--chat FILE` form, which called the
+  provider with no tools or policy, is removed.
+
+Delegation lets an agent hand a sub-task to another agent inside its own
+turn, with ZeroClaw's `delegate` tool:
+
+- `delegates` on `POST`/`PATCH /v1/agents` (and `/v1/bots`) lists up to 3
+  agents this one may delegate to; the `AgentView` shows it. Each must exist
+  (`400 unknown_delegate`), be active (`409 delegate_archived`) and use no tool
+  the delegating agent cannot (`409 delegate_wider`). A clone starts with none.
+- Every `delegate` call is decided by Hutch's delegation gate, recorded as a
+  `policy.decision` matched to `bot-delegates:<agent>`. It is refused with
+  `denied_barred_class` when the target is not on the list, is archived, is
+  answering another turn, has become wider than the delegating agent since the
+  list was saved, when the call reaches more than 3 agents or more than 3 are
+  already working in the turn, when it asks for background or task-management
+  actions, in a private run, and when the call cannot be read in full.
+- An allowed call runs in ZeroClaw's bounded mode, capped by the delegating
+  agent's own tools and workspace, and its model calls bill the delegating run.
+  It shows as `delegation.started` and `delegation.ended` under that run, not
+  as a new participant. Cancelling the turn cancels the delegate. ZeroClaw caps
+  chains at depth 2; a bounded delegate cannot itself delegate under Hutch's
+  supervised profiles, so in practice a chain stops at one level.
+
+Channel peers still post only into their own `channel` conversation; a
+Telegram or email group chat with several peers is not a group conversation
+yet.
+
+## v1.11 amendment (December 27, 2026)
+
+C1 moves to `1.11.0` additively with bot packages, stored as C3 1.8 records.
+A bot package is a signed `hutch.bot-package` file holding up to 8 agent
+templates, an entry conversation preset (`dm` or `group`, lead, members,
+mention rule, opening message), the permission profile those templates imply
+and skill references. Sharing means passing the file on; there is no hosted
+catalog.
+
+- `POST /v1/bot-packages/export {id, name, version, agent_ids, entry,
+  skills?}` signs the named agents and preset with the user's Ed25519
+  publisher key, made in the OS keychain on first use, and answers the file
+  and its `digest`. Only the spec travels: name, face, job, persona, tools,
+  schedule, and delegates within the export. Memory, memory grants,
+  workspace paths, triggers, model choice, credentials, transcripts and rules
+  never do. An agent whose text holds a saved secret answers
+  `422 package_contains_secret`.
+- `POST /v1/bot-packages/review {package}` verifies the signature and the
+  file and answers what installing it would do, with nothing created: the
+  `action` (`install`, `update`, `already_installed`, `older_version`,
+  `publisher_changed`), the publisher key, its fingerprint and whether it is
+  the user's own, each agent with the id it would get, the entry preset, the
+  permission profile, `permission_words` (the same in plain sentences),
+  `missing_skills` and `conflicts`. A file whose signature fails answers
+  `422 invalid_signature`; one with an unknown key, a repeated key, a
+  permission profile its agents do not imply, a delegate wider than its
+  parent or an entry naming an agent it does not hold answers
+  `422 invalid_package`; one over 256 KiB answers `413 package_too_large`.
+- `POST /v1/bot-packages {package, digest}` installs the file the review
+  showed. A digest that no longer matches answers `409 digest_mismatch`.
+  Each template becomes agent `<package id>-<template id>` with a new empty
+  workspace under app data, empty memory, no triggers, the default model and
+  origin `package`; a scheduled agent is added paused. The entry conversation
+  is created and the opening message posted as a `hutch` message, never as a
+  person's turn. Installing never changes policy: every agent's actions go
+  through the person's own rules and approvals. The first install trusts the
+  publisher key for that package id; another key answers
+  `409 publisher_changed`.
+- A newer version from the same key answers `202 update_offered` and changes
+  no agent. `POST /v1/bot-packages/{id}/update` accepts it: existing agents
+  take the new spec and keep their workspace, memory, triggers and model, new
+  templates become agents, and agents whose template is gone are archived and
+  stopped. `GET /v1/bot-packages` lists installed packages with
+  `update_available`.
+- `DELETE /v1/bot-packages/{id}` archives and stops the package's agents and
+  archives its entry conversation.
+- Mutating routes take `Idempotency-Key`; a replayed key answers the first
+  response. `/v1/bot-packages/review` changes nothing and takes none.
+
+## v1.12 amendment (December 27, 2026)
+
+C1 moves to `1.12.0` additively with MCP server management. It also contracts
+`GET /v1/mcp/servers`, which shipped before without a C1 entry. No existing
+route changes shape, except that `POST /v1/mcp/servers/{name}/cancel` now
+closes that server only instead of every server.
+
+- A server has a lifecycle `state`: `configured`, `needs_consent`,
+  `needs_sign_in`, `verifying`, `ready`, `degraded`, `failed` or `disabled`.
+  Saving a config never makes a server `ready`; only
+  `POST /v1/mcp/servers/{name}/verify`, which starts it fresh and runs
+  `initialize` and `tools/list`, does. A config file that does not load is
+  listed as `failed` with `config_error`, and the others still list.
+- `POST /v1/mcp/servers/inspect {config}` answers the preview a person
+  consents to and starts nothing. `POST /v1/mcp/servers {config,
+  consent_digest, replace?}` saves it only when the digest matches the
+  current preview (`409 consent_mismatch` carries the fresh preview in
+  `details.preview`), the preview has no refusals (`422 refused`) and the name
+  is free (`409 mcp_server_exists`).
+- A tool whose name, description or input schema changed since review, or
+  that is new, is parked: not offered and refused on call until
+  `POST /v1/mcp/servers/{name}/tools/{tool}/review {decision}` accepts it,
+  keeps it parked or switches it off. A server with parked tools is
+  `degraded`.
+- `POST /v1/mcp/servers/{name}/oauth/start` begins an OAuth 2.1 sign-in
+  (PKCE S256, `resource`, `iss` check) and answers the browser address and a
+  flow; `GET /v1/mcp/oauth/{flow}` reads it and
+  `POST /v1/mcp/oauth/{flow}/cancel` stops it.
+  `POST /v1/mcp/servers/{name}/disconnect` revokes where offered and removes
+  the tokens.
+- `POST /v1/mcp/import {document, dry_run?}` imports `mcpServers` or VS Code
+  `servers` all or nothing; imported servers start `needs_consent` with an
+  empty allowlist, and `GET /v1/mcp/servers/{name}/preview`,
+  `POST /v1/mcp/servers/{name}/consent` and
+  `PUT /v1/mcp/servers/{name}/grants` finish the review.
+- `POST /v1/mcp/servers/{name}/enable|disable` and
+  `DELETE /v1/mcp/servers/{name}?forget_credentials=` complete the set.
+
+## v1.13 amendment (December 27, 2026)
+
+C1 moves to `1.13.0` additively with managed skill installs. Existing skill
+routes keep their shape; the new routes match before the per-skill ones, so
+`catalog`, `install`, `managed` and `recovery` are not read as skill ids.
+
+- `POST /v1/skills/catalog {repo, reference?}` lists the folders holding a
+  `SKILL.md` in an `https` git repository at one commit, each marked
+  `unverified`. Nothing is installed or run.
+- `POST /v1/skills/install/stage {repo, reference?, folder}` fetches that
+  folder without a checkout, checks it without running anything and stages
+  it. `422 refused` lists every reason. The `201` review shows the commit,
+  digest, scripts with interpreter and class (every script is at least
+  `execute`), declared tools (offered only if the assistant already has them),
+  `requested_permissions` (granting nothing), `missing_connectors` (never
+  installed), `shadowed_by`, `flags` for text that tries to change the rules,
+  and for an update a file and line `diff`.
+- `POST /v1/skills/install/{stage}/commit {digest}` installs exactly the
+  reviewed files (`409 digest_mismatch` otherwise); a new install starts
+  switched off. A folder Hutch did not install answers `409 not_managed` and
+  is never written or deleted. `DELETE /v1/skills/install/{stage}` drops it.
+- `POST /v1/skills/{skill_id}/update`, `POST /v1/skills/{skill_id}/rollback`
+  and `DELETE /v1/skills/{skill_id}` act only on skills Hutch installed
+  (`GET /v1/skills/managed`). An interrupted change answers
+  `409 recovery_needed` until `GET /v1/skills/recovery` and
+  `POST /v1/skills/recovery/{op} {action: finish|undo}` settle it.
+
+## v1.14 amendment (December 28, 2026)
+
+C1 moves to `1.14.0` additively with plugins, signed sources and the source
+list. ZeroClaw is the plugin host; Hutch does not load plugins itself.
+
+- `GET /v1/plugins/host` says whether the engine Hutch runs has ZeroClaw's
+  plugin host: `available`, `reason` (`built_without_plugins`,
+  `engine_not_verified`, `engine_missing`, `probe_failed`), the engine's
+  version and commit, and `required_feature` (`plugins-wasm-cranelift`). The
+  binary is checked against its pin before it is run. The official v0.9.0
+  release binary has the host; the S0.1 source build does not.
+- `POST /v1/plugins/catalog {registry}` lists a ZeroClaw `registry.json` at an
+  `https` URL the person names. Each package shows `trust` (`unverified`:
+  the signature is checked by ZeroClaw at install), the policy classes it
+  needs (`install` always), `unsupported_capabilities`, `installable`,
+  `blocked_by` and the `digest` to approve it with. Entries that do not parse
+  are left out and listed in `issues`.
+- `POST /v1/plugins/install {registry, name, version, digest}` installs the
+  entry through ZeroClaw if it still matches `digest` (`409 digest_mismatch`).
+  ZeroClaw refuses an unsigned, untrusted or altered package
+  (`422 plugin_refused` with its reason). `GET /v1/plugins`,
+  `POST /v1/plugins/{name}/verify` and `DELETE /v1/plugins/{name}` list,
+  load-check and remove. Installed plugins stay off for the agent
+  (`enabled_for_agent: false`). All of these answer `409
+  plugin_host_unavailable` without a host and `409 plugin_config_not_ready`
+  until ZeroClaw's config holds Hutch's closed plugin settings.
+  `POST /v1/plugins/{name}/update` answers `501 plugin_update_not_built`.
+- `GET`, `POST {publisher_key, label}` and `DELETE /v1/plugins/trust/{key}`
+  keep the Ed25519 public keys written into ZeroClaw's
+  `trusted_publisher_keys` under `signature_mode = "strict"`.
+- `GET`, `POST {principal, public_key}` and
+  `DELETE /v1/skills/trust/{principal}` keep the `ssh-ed25519` public keys
+  whose signed commits make a skill source `trust: signed` with `signed_by`
+  in the catalog and the review.
+- `GET /v1/extensions/sources` lists known sources; only the signed Hutch
+  catalog is `default_on`.
+
+## v1.15 amendment (December 28, 2026)
+
+C1 moves to `1.15.0` additively with routines. A routine is a person-owned
+definition under `<app-data>/routines/<id>.json` (schema `1.0.0`) that
+Hutch's one scheduler fires, with the same records, pause gate and routine
+conversation as an assistant's own schedule. No agent-bridge tool reaches
+these routes, and ZeroClaw's own scheduler tools are not offered to agents.
+
+- `GET /v1/routines` lists routine files, then each assistant's cron schedule
+  as a read-only routine (`id` `assistant:<agent>`, `source`
+  `assistant_schedule`, `editable: false`). That schedule still fires from
+  the assistant and is changed there; `PUT`, `PATCH` and `DELETE` on it answer
+  `409 not_editable`.
+- `POST /v1/routines`, `PUT /v1/routines/{id}`, `PATCH /v1/routines/{id}
+  {enabled}` and `DELETE /v1/routines/{id}` take an `Idempotency-Key`. A new
+  routine is off unless the body says `enabled: true`. Validation failures
+  answer `422` with `details.field`: `invalid_field`, `invalid_cron`,
+  `unknown_tz`, `unknown_agent`, `agent_archived`, `field_not_supported`,
+  `steps_not_supported` (one `agent_turn` step for now).
+- Schedules are `manual`, `cron` (expression and time zone), `every`
+  (`seconds` from `starts_at`) or `at` (once). `stagger_seconds` spreads a
+  routine by a fixed offset from its id. A routine is armed from the time its
+  schedule was saved. Missed occurrences fire once, the latest, when they are
+  within `missed.late_limit_seconds` (policy `run_latest`) or within two
+  minutes (policy `skip`); otherwise the firing is recorded as skipped with
+  `outside_late_limit`.
+- `overlap: queue_one` (the default) lets one firing wait in the agent's
+  routine conversation, as assistant schedules do; `skip` skips the firing
+  while that conversation has a turn open.
+- Retries: a firing whose run never started (a 5xx refusal, or a queue that
+  expired) or whose run failed with no call the gate allowed, no approval
+  granted and no tool beyond a local read goes back after
+  `retry.backoff_seconds`, up to `retry.max_attempts`. Anything else ends
+  `completion_status: unknown` and is never retried on its own; an attempt
+  cut off by a daemon stop reads `interrupted`.
+- `POST /v1/routines/{id}/run` fires the routine now under the same rules; a
+  run by hand does not move the schedule.
+- `GET /v1/routines/{id}/runs` projects firings from the scheduler records:
+  `run_status`, `completion_status`, `skip_reason`, `retry_at` and each
+  attempt. `POST /v1/routines/preview` validates a body and lists its next
+  five fire times.
+- New scheduler record reasons (C3 `unmapped`, source `hutch:scheduler`):
+  `routine armed`, `routine attempt`, `routine fired`, `routine queued`,
+  `routine skipped`, `routine failed`, `routine interrupted`,
+  `routine retry scheduled`, `routine finished`, `routine changed`, and
+  `routine run` on the run itself.
+
+## v1.16 amendment (December 28, 2026)
+
+C1 moves to `1.16.0` additively with webhook tokens of their own.
+
+- `POST /hooks/{path}` is the one route reached without the daemon's bearer
+  token. The caller sends the trigger's own token in `X-Hutch-Hook-Token`;
+  it fires only the triggers that token was issued for. Checks, in order: a
+  token anywhere in the query (`400 token_in_query`); 30 calls a minute per
+  path (`429 rate_limited`, `details.retry_after_seconds`); a body of at most
+  64 KB (`413 payload_too_large`); the token (`401 hook_token_required` or
+  `invalid_hook_token`, the same answer for a path no trigger uses); a
+  `private: true` body (`400`). An `Idempotency-Key` seen on an accepted
+  delivery to the same path in the last 24 hours answers
+  `200 {duplicate: true}` and starts nothing. A delivery that fires answers
+  `202`.
+- The event reaches the agent inside an `<untrusted-event>` wrapper that
+  tells it not to follow instructions in it; the run's stated intent for the
+  gate stays the agent's job description.
+- `POST /v1/hooks/token {bot_id, path}` issues or replaces a trigger's token
+  and returns it once; Hutch keeps only its SHA-256 digest
+  (`<app-data>/hooks/tokens.json`, mode 0600). `DELETE
+  /v1/hooks/token?bot_id=&path=` revokes it. `GET /v1/hooks` lists webhook
+  triggers with `token_set` and their last delivery; `GET
+  /v1/hooks/deliveries` lists deliveries. Neither ever shows a token.
+- `POST /v1/triggers/webhook/{path}` with the bearer token still works for
+  one release and answers `deprecated: true`; each use is recorded as a
+  delivery with `route: bearer`.
+- New scheduler record reason (C3 `unmapped`, source `hutch:scheduler`):
+  `webhook delivery`.
+
+## v1.17 amendment (December 28, 2026)
+
+C1 moves to `1.17.0` additively with the computer use routes the person's
+screens read. All are behind the daemon's bearer token; the agent bridge
+offers none of them.
+
+- `GET /v1/computer/diagnostics` lists what browser use needs here, one row
+  each (`this_computer`, `desktop`, `browser_helper`, `chrome`) with
+  `state` `ok`, `needs`, `checking` or `unavailable` and a `detail` in words.
+  `POST /v1/computer/diagnostics/refresh` checks Chrome's hash again.
+- `GET /v1/computer/sessions` lists the browsers open now;
+  `POST /v1/computer/sessions/{agent_id}/stop` closes one.
+- `GET /v1/agents/{agent_id}/computer` reads an assistant's computer access:
+  `browser`, `desktop` (always false in this version), `level` 0, its
+  profile folder, and the sites the policy allows, or `policy_unavailable`
+  with the reason when the policy cannot be read (then every site is
+  refused). `PUT` with
+  `{browser: bool}` grants or removes the six `hutch.computer_*` tools;
+  `{desktop: true}` answers `422 desktop_not_available`.
+  `POST .../computer/profile/clear` deletes the profile (`409 browser_open`
+  while it is open).
+- `GET /v1/runs/{run_id}/screen` lists a run's browser steps with what
+  each was judged to be and what came of it, refusals before the gate, and
+  the browser starting and closing. A private run answers no rows.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -557,7 +966,7 @@ clients that ignore the new routes remain correct.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.8.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.17.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -581,7 +990,11 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 `GET /v1/runs/{run_id}/export`), the `TranscriptExportRequest`,
 `TranscriptExportSession` and `TranscriptExportResponse` schemas, the
 `hutch.transcript.export` 1.0.0 document, and the `private_run_not_exportable`,
-`export_too_large` and `scrub_unavailable` problems. Additive fields may land in `/v1`
+`export_too_large` and `scrub_unavailable` problems. The v1.9 amendment adds the
+agent routes and direct, routine and channel conversations; the v1.10 amendment
+adds group conversations, their participant routes, the hand-off route and
+agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
+adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

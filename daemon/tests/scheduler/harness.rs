@@ -102,6 +102,10 @@ impl Harness {
         call(self.port, "POST", path, key, body)
     }
 
+    pub fn send(&self, method: &str, path: &str, key: Option<&str>, body: &str) -> (u16, String) {
+        call(self.port, method, path, key, body)
+    }
+
     /// Pauses or resumes an assistant through the public route.
     pub fn set_paused(&self, bot_id: &str, paused: bool) {
         let key = format!("pause-{bot_id}-{paused}-{}", self.next_key());
@@ -156,6 +160,16 @@ fn open_channel(app_data: &Path, binary: &Path, pin: &Pin) -> Channel {
         },
     )
     .expect("channel")
+}
+
+pub fn call_port(
+    port: u16,
+    method: &str,
+    path: &str,
+    key: Option<&str>,
+    body: &str,
+) -> (u16, String) {
+    call(port, method, path, key, body)
 }
 
 fn call(port: u16, method: &str, path: &str, key: Option<&str>, body: &str) -> (u16, String) {

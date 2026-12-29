@@ -143,6 +143,7 @@ fn renaming_the_main_assistant_is_configuration_only() {
     ]);
     let harness = Harness::new("s19-rename", "shell", &raw, "command: echo hi", 60);
     let app_data = harness.app_data();
+    std::fs::create_dir_all(app_data.join("workspace")).expect("main agent workspace");
     create_main_bot(harness.port);
 
     let memory_dir = app_data.join("memory/bots");

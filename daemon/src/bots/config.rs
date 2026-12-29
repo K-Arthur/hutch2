@@ -4,6 +4,7 @@ use crate::json::{self, Json};
 use crate::supervisor::paths;
 use crate::versions::BOT_CONFIG_VERSION;
 
+use super::origin::Origin;
 use super::triggers::{self, EventTrigger};
 
 pub const MAIN_BOT_ID: &str = "default";
@@ -34,6 +35,9 @@ pub struct BotConfig {
     pub schedule: Schedule,
     pub triggers: Vec<EventTrigger>,
     pub memory: MemoryConfig,
+    pub origin: Origin,
+    /// Agents this one may hand a sub-task to (`bots::delegates`).
+    pub delegates: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -43,14 +47,14 @@ pub struct BotError {
 }
 
 impl BotError {
-    pub(super) fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
         }
     }
 
-    pub(super) fn invalid(message: impl Into<String>) -> Self {
+    pub(crate) fn invalid(message: impl Into<String>) -> Self {
         Self::new("invalid_bot", message)
     }
 }
@@ -61,6 +65,33 @@ pub fn bots_dir(app_data: &Path) -> PathBuf {
 
 pub fn bot_path(app_data: &Path, bot_id: &str) -> PathBuf {
     bots_dir(app_data).join(format!("{bot_id}.json"))
+}
+
+/// The agent's workspace folder: relative paths resolve under app data. It
+/// must already exist as a directory; Hutch never creates it silently, since
+/// it becomes the agent's file and shell boundary.
+pub fn workspace_dir(app_data: &Path, config: &BotConfig) -> Result<PathBuf, String> {
+    let path = Path::new(&config.workspace);
+    let joined = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        app_data.join(path)
+    };
+    let canonical = std::fs::canonicalize(&joined).map_err(|error| {
+        format!(
+            "workspace {} of agent {} is not accessible: {error}",
+            joined.display(),
+            config.id
+        )
+    })?;
+    if !canonical.is_dir() {
+        return Err(format!(
+            "workspace {} of agent {} is not a directory",
+            canonical.display(),
+            config.id
+        ));
+    }
+    Ok(canonical)
 }
 
 pub fn validate_bot_id(bot_id: &str) -> Result<(), String> {
@@ -155,17 +186,11 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
             "schedule",
             "triggers",
             "memory",
+            "origin",
+            "delegates",
         ],
     )?;
-    match value.get("schema_version").and_then(Json::as_str) {
-        Some(BOT_CONFIG_VERSION) => {}
-        Some(other) => {
-            return Err(format!(
-                "bot config schema_version must be {BOT_CONFIG_VERSION}, got {other}"
-            ));
-        }
-        None => return Err("bot config is missing schema_version".to_string()),
-    }
+    super::config_version::check(value)?;
     let config = BotConfig {
         id: required_string(value, "id")?,
         name: required_string(value, "name")?,
@@ -177,6 +202,8 @@ pub fn parse_config(value: &Json) -> Result<BotConfig, String> {
         schedule: parse_schedule(value.get("schedule"))?,
         triggers: triggers::parse_list(value.get("triggers"))?,
         memory: parse_memory(value.get("memory"))?,
+        origin: Origin::parse(value.get("origin"))?,
+        delegates: super::delegates::parse_list(value.get("delegates"))?,
     };
     validate_config(&config)?;
     Ok(config)
@@ -203,6 +230,11 @@ pub fn config_to_json(config: &BotConfig) -> Json {
                 "shared_with",
                 Json::Array(config.memory.shared_with.iter().map(Json::string).collect()),
             )]),
+        ),
+        ("origin", config.origin.to_json()),
+        (
+            "delegates",
+            Json::Array(config.delegates.iter().map(Json::string).collect()),
         ),
     ])
 }
@@ -252,7 +284,7 @@ pub fn validate_config(config: &BotConfig) -> Result<(), String> {
             return Err(format!("bot {} cannot grant memory to itself", config.id));
         }
     }
-    Ok(())
+    super::delegates::validate(config)
 }
 
 fn distinct_count(values: &[String]) -> usize {
@@ -270,7 +302,7 @@ pub(super) fn required_string(value: &Json, key: &str) -> Result<String, String>
         .ok_or_else(|| format!("bot config: {key} must be a string"))
 }
 
-pub(super) fn parse_tools(value: Option<&Json>) -> Result<Vec<String>, String> {
+pub(crate) fn parse_tools(value: Option<&Json>) -> Result<Vec<String>, String> {
     let items = value
         .and_then(Json::as_array)
         .ok_or_else(|| "bot config: tools must be an array".to_string())?;
@@ -284,7 +316,7 @@ pub(super) fn parse_tools(value: Option<&Json>) -> Result<Vec<String>, String> {
         .collect()
 }
 
-pub(super) fn parse_schedule(value: Option<&Json>) -> Result<Schedule, String> {
+pub(crate) fn parse_schedule(value: Option<&Json>) -> Result<Schedule, String> {
     let schedule = value.ok_or_else(|| "bot config: schedule is required".to_string())?;
     let object = schedule
         .as_object()
@@ -328,7 +360,7 @@ pub(super) fn parse_memory(value: Option<&Json>) -> Result<MemoryConfig, String>
     Ok(MemoryConfig { shared_with })
 }
 
-pub(super) fn schedule_json(schedule: &Schedule) -> Json {
+pub(crate) fn schedule_json(schedule: &Schedule) -> Json {
     match schedule {
         Schedule::Manual => Json::object(vec![("kind", Json::string("manual"))]),
         Schedule::Cron {
@@ -342,7 +374,7 @@ pub(super) fn schedule_json(schedule: &Schedule) -> Json {
     }
 }
 
-pub(super) fn reject_unknown(object: &[(String, Json)], allowed: &[&str]) -> Result<(), String> {
+pub(crate) fn reject_unknown(object: &[(String, Json)], allowed: &[&str]) -> Result<(), String> {
     for (key, _) in object {
         if !allowed.contains(&key.as_str()) {
             return Err(format!("unknown field {key}"));

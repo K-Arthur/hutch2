@@ -12,6 +12,12 @@ async function goto(hash) {
   if (window.location.hash !== hash) window.location.hash = hash;
   await waitFor(() => window.location.hash === hash, 5000);
   await wait(150);
+  // These selftests drive the full setup steps, which the quick start offers
+  // behind "Set things up myself".
+  if (hash === "#/onboarding" && document.querySelector("[data-quick-advanced]")) {
+    document.querySelector("[data-quick-advanced]").click();
+    await waitFor(() => document.querySelector("[data-onboarding-view][data-step]"), 10000);
+  }
 }
 
 async function waitStep(step, timeout = 90000) {

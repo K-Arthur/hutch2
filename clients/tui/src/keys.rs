@@ -16,7 +16,7 @@ const fn entry(key: &'static str, action: &'static str) -> KeyEntry {
     KeyEntry { key, action }
 }
 
-pub use crate::keys_extra::{ACTIONS, GO_TO_ENTRIES};
+pub use crate::keys_extra::{ACTIONS, ASSISTANTS, GO_TO_ENTRIES};
 
 pub const GLOBAL: &[KeyEntry] = &[
     entry("ctrl+k", "command palette"),
@@ -131,15 +131,6 @@ pub const HANDOFF: &[KeyEntry] = &[
     entry("v", "view the hand-off items in full"),
 ];
 
-pub const ASSISTANTS: &[KeyEntry] = &[
-    entry("j / k / h / l", "move between bots"),
-    entry("enter", "open a chat with the bot"),
-    entry("c", "open bot settings"),
-    entry("a", "review the bot's pending approval"),
-    entry("n", "create a new bot"),
-    entry("esc", "back"),
-];
-
 pub const ALL_BOTS: &[KeyEntry] = &[
     entry("j / k or arrows", "move between active runs"),
     entry("1-4", "filter: all, active, needs you, errors"),
@@ -241,15 +232,6 @@ pub const SETTINGS: &[KeyEntry] = &[
     entry("tab", "next settings tab or caps field"),
     entry("1-5", "switch settings tabs"),
     entry("esc", "cancel an edit; else back"),
-];
-
-pub const THEMES: &[KeyEntry] = &[
-    entry("j / k or arrows", "move between themes"),
-    entry("enter", "apply and save the selected theme"),
-    entry("/", "filter themes by name"),
-    entry("r", "reset to Hutch Dark"),
-    entry("1-5 / tab", "switch settings tabs"),
-    entry("esc", "clear filter; else back"),
 ];
 
 pub const PROVIDERS: &[KeyEntry] = &[
@@ -378,14 +360,15 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         Screen::Coding => Some(("Coding run", CODING)),
         Screen::Feed => Some(("Feed", FEED)),
         Screen::Settings => Some(("Settings", SETTINGS)),
-        Screen::Themes => Some(("Themes", THEMES)),
+        Screen::Themes => Some(("Themes", crate::keys_extra::THEMES)),
+        Screen::Computer => Some(("Computer use", crate::keys_extra::COMPUTER)),
         Screen::Providers => Some(("Providers", PROVIDERS)),
         Screen::Routines => Some(("Routines", ROUTINES)),
         Screen::Files => Some(("Files", FILES)),
         Screen::Creator => Some(("Creator studio", crate::keys_extra::CREATOR)),
         Screen::PrivateChat => Some(("Private chat", PRIVATE)),
         Screen::BotSettings => Some(("Bot settings", crate::keys_extra::BOT_SETTINGS)),
-        _ => None,
+        other => crate::keys_extra::abc_section(other),
     };
     if let Some((title, entries)) = section {
         sections.push(KeySection { title, entries });

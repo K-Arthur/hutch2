@@ -4,9 +4,11 @@ use super::content::{McpCallResult, ParseOptions};
 use super::http_client::HttpMcpClient;
 use super::protocol::{McpClient, McpTool};
 
+/// Both clients are boxed: a stdio client holds a `Child`, which is much larger
+/// on Windows than on Unix, so leaving it inline trips `large_enum_variant` there.
 pub enum McpConnection {
-    Stdio(McpClient),
-    Http(HttpMcpClient),
+    Stdio(Box<McpClient>),
+    Http(Box<HttpMcpClient>),
 }
 
 impl McpConnection {

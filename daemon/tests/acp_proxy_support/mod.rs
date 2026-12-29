@@ -34,6 +34,15 @@ impl Harness {
         let app_data = dir.app_data();
         setup(&app_data, vec![provider], router);
         std::fs::create_dir_all(app_data.join("zeroclaw")).expect("config dir");
+        for agent in ["bot-a", "bot-b"] {
+            let workspace = dir.path().join("workspace");
+            crate::harness_support::write_agent_with_tools(
+                &app_data,
+                agent,
+                &workspace,
+                &["write_file"],
+            );
+        }
         std::fs::write(app_data.join("zeroclaw/request.json"), request.to_string())
             .expect("request spec");
         let credentials = Arc::new(

@@ -27,6 +27,8 @@ fn bot(id: &str, tools: &[&str]) -> BotConfig {
         schedule: Schedule::Manual,
         triggers: Vec::new(),
         memory: MemoryConfig::default(),
+        origin: Default::default(),
+        delegates: Vec::new(),
     }
 }
 

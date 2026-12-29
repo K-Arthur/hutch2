@@ -1,5 +1,5 @@
 use std::fs::{self, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::Path;
 
 const TOKEN_BYTES: usize = 32;
@@ -134,30 +134,15 @@ pub(crate) fn matches(expected: &str, candidate: &str) -> bool {
     difference == 0
 }
 
+/// A fresh 64-hex-character token from the operating system's random source,
+/// the same on every platform. There is deliberately no fallback: a token
+/// derived from the process id and the clock can be guessed by any local
+/// program, and this token is what guards the daemon's channel and approvals.
 pub(crate) fn mint() -> String {
-    if let Some(token) = from_urandom() {
-        return token;
-    }
-    let seed = format!(
-        "hutch-channel-{}-{}-{}",
-        std::process::id(),
-        crate::time::unix_millis(),
-        std::env::consts::OS
-    );
-    crate::sha256::sha256_hex(seed.as_bytes())
-}
-
-#[cfg(unix)]
-fn from_urandom() -> Option<String> {
     let mut bytes = [0u8; TOKEN_BYTES];
-    let mut file = fs::File::open("/dev/urandom").ok()?;
-    file.read_exact(&mut bytes).ok()?;
-    Some(crate::sha256::sha256_hex(&bytes))
-}
-
-#[cfg(not(unix))]
-fn from_urandom() -> Option<String> {
-    None
+    getrandom::fill(&mut bytes)
+        .expect("the system random source is unavailable; refusing to make a guessable token");
+    crate::sha256::sha256_hex(&bytes)
 }
 
 #[cfg(test)]
@@ -169,6 +154,21 @@ mod tests {
         assert!(matches("abc", "abc"));
         assert!(!matches("abc", "abd"));
         assert!(!matches("abc", "abcd"));
+    }
+
+    #[test]
+    fn minted_tokens_are_random_hex_and_never_repeat() {
+        let first = mint();
+        let second = mint();
+        assert_eq!(first.len(), 64);
+        assert!(
+            first.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "{first}"
+        );
+        assert_ne!(
+            first, second,
+            "two mints in the same process and millisecond"
+        );
     }
 
     #[test]

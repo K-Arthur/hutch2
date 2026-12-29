@@ -75,7 +75,25 @@ session object), a `TranscriptExportSession` and a `TranscriptExportResponse`
 carrying the `hutch.transcript.export` 1.0.0 document metadata, slugged
 filename and record count.
 
-The checker validates the v1.1 through v1.4 JSONL records against C3 (and
+`v1.6-records.jsonl` adds the C3 1.6 agent and conversation records: an
+`agent.cloned`, then one direct conversation from `conversation.created`
+through a user message, a queued and started turn, the agent's reply, the
+ended turn, a `session.reopened` with its replay count, a rename and an
+archive. `conv_seq` rises by one across every record of the conversation.
+
+`v1.7-records.jsonl` adds the C3 1.7 group records: a group of three agents,
+a person's message the lead answers in round 1, the lead's reply mentioning
+the editor, the editor's round-2 turn with `round` and `root_message_id`
+naming the person's message, a lead change and the old lead leaving, then a
+run's `delegation.started` and its `delegation.ended`.
+
+`v1.8-records.jsonl` adds the C3 1.8 bot package records: an installed
+package's group entry conversation with Hutch's opening note, its two
+`agent.created` records with a `package` origin, `bot.installed`, a newer
+version `offered`, the changed agent's `agent.updated`, the update `applied`,
+then `bot.removed`.
+
+The checker validates the v1.1 through v1.8 JSONL records against C3 (and
 nested C2 `PolicyDecision` payloads), validates the v1.2 through v1.4 and v1.8
 C1 records against the C1 component schemas, validates the v1.4 C4 records, and
 meta-validates C1-C4.

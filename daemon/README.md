@@ -56,9 +56,10 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   refuses to start rather than run unprotected. Only `serve`, `probe` and
   `update` take it (`update` also refuses if `supervisor.json` names a live
   process, which catches a daemon from a build that predates the lock). These do
-  not: `install`, and the subcommands that open the transcript (`handoff`,
-  `mcp`, `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`,
-  `websearch`, and the readers `runs`, `run`, `rollups`). The store re-reads the
+  not: `install`, and the subcommands that open the transcript (`mcp`,
+  `memory`, `policy`, `proposals`, `provider`, `setup`, `skills`, `websearch`,
+  and the readers `runs`, `run`, `rollups`). `handoff` asks the running daemon
+  instead. The store re-reads the
   end of the transcript before each append, but two processes writing at once
   has not been tested, so do not run the writing ones while a daemon serves the
   folder, and never run `install` then. A daemon killed with `kill -9` leaves no
@@ -186,6 +187,119 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
 - Scripted evidence against the real pinned binary:
   `scripts/check_supervisor.py crash` and
   `scripts/check_supervisor.py metrics`.
+
+## Agents (agents, bots and conversations, phase 1)
+
+- Every agent (`bots/<id>.json`, the main agent always) renders its own
+  ZeroClaw block: `[agents.<id>]`, its own provider entry
+  `[providers.models.custom.hutch_<hex of id>]` pointing at the proxy, and its
+  own risk profile with `workspace_only = true`. A run opens its session with
+  `agentAlias = <id>` and the agent's workspace as `cwd`, which ZeroClaw uses
+  as the file and shell jail (`src/provider/zeroclaw.rs`,
+  `src/supervisor/agents.rs`). An agent created after the engine started is
+  loaded by restarting the engine while no other run is live.
+- Proxy authentication: the provider proxy refuses any request whose bearer
+  token Hutch did not mint (`401`). Each agent's token is minted at every engine
+  start and reaches ZeroClaw only through its environment
+  (`ZEROCLAW_providers__models__custom__hutch_<hex>__api_key`); it never enters
+  `config.toml`, a log or the transcript. A coding run gets its own token for
+  its lifetime. Only SHA-256 digests are held (`src/provider/proxy/attribution.rs`).
+  Attribution is keyed by agent, so one agent has at most one live run
+  (`409 agent_busy`); the old daemon-wide slot is gone.
+- A run for an agent id with no config is refused (`404 unknown_bot`) rather
+  than run on the main agent with no tool scoping; a missing workspace folder is
+  `409 workspace_missing`.
+- Lifecycle: `<app-data>/bot-state/<id>.archived.json` marks an archived agent
+  (`src/bots/lifecycle.rs`). Archiving revokes the agent's token, cancels its
+  live turn, drops it from the next engine config and skips its scheduled and
+  triggered firings; memory and history stay. Origin (`user`, `template`,
+  `clone`, `package`) is part of the bot config from schema 1.1.0; 1.0.0 files
+  load as user agents.
+- Routes: `/v1/agents`, `/v1/agents/{id}`, `/v1/agents/{id}/clone`,
+  `/v1/agent-templates` (C1 1.9.0, `src/channel/agents.rs`, `src/agents/`).
+  `/v1/bots` answers with a `Deprecation` header.
+- Evidence against the real pinned binary: `HUTCH_ZEROCLAW_BIN=... cargo test
+  -p hutch-daemon --test zeroclaw_real -- --ignored --test-threads=1`, with the
+  scripted model in `scripts/spike/p0_stub_model.py`. Phase 0 findings are in
+  `docs/spike/P0-agents-sessions.md`.
+
+## Conversations (agents, bots and conversations, phase 2)
+
+- Storage: conversations are C3 1.6 store-scoped records (`conversation.*`,
+  `participant.*`, `message.posted`, `turn.*`, `session.*`); the store assigns
+  `conv_seq` per conversation and keeps an in-memory projection rebuilt at open
+  (`src/store/conversations.rs`, `src/store/conversation_index.rs`). Agent
+  changes through `/v1/agents` write `agent.*` records.
+- `src/conversations/` decides who answers and when, never how: a posted
+  message queues one turn per answering agent; the dispatcher thread starts a
+  turn as an ordinary run (through `src/channel/conversation_runner.rs`) when
+  its agent is free, and turns the run's `run.ended` into the agent's reply and
+  `turn.ended`. An agent answers one turn at a time across conversations
+  (attribution is per agent); 20 turns may wait per agent per conversation.
+  Turns an earlier daemon left open are ended at start (`dropped` or `error`).
+- Sessions: `src/supervisor/sessions.rs` reuses a conversation's live
+  ZeroClaw session, reopens a saved one with `session/load` after an idle close
+  or restart (replayed `session/update`s are counted and dropped before ingest),
+  replaces one that cannot reload and seeds the new session with the last six
+  messages. One-turn runs close their session at the end. At most four sessions
+  are open by default (`set_session_cap`, up to ZeroClaw's 10); the least
+  recently used idle one is closed to make room. Conversation sessions idle for
+  15 minutes close within 20.
+- Runs: the tracker holds every live run, so `POST /v1/runs` and the scheduler
+  no longer refuse with `409 run_active` while another agent runs. A cancel that
+  arrives before the prompt is sent stops the run instead of reaching an idle
+  session (`src/supervisor/turn.rs`). A conversation turn tells the proxy its
+  conversation id, so plan-route session headers stay the same across turns.
+- Channels and routines: a Telegram or email message posts into the peer's
+  `channel` conversation (`src/channels/jobs.rs`), and schedules and triggers
+  post into the agent's `routine` conversation (`src/scheduler/run_bridge.rs`).
+  Both start at once when the agent is free and otherwise wait in the queue
+  instead of being refused or skipped; a routine waits at most 30 minutes, and
+  a second firing while one waits is skipped (`already_queued`). A message
+  while a job waits for an approval is still refused, so a channel reply can
+  never be taken as the decision.
+- Import: `POST /v1/conversations/import` turns the desktop's `chats.json` and
+  the TUI's run-derived chats into conversations once (`src/conversations/import.rs`).
+- Budget: at 22,200 records startup p95 is 165 ms, the list 1.2 ms and a post
+  0.5 ms (`docs/performance/2026-12-27-conversations.md`,
+  `scripts/perf/conversations_budget.py`). The real engine answers a follow-up
+  with its full history after a daemon restart (`tests/zeroclaw_real.rs`).
+- Routes: `/v1/conversations`, `/{id}`, `/{id}/messages`, `/{id}/cancel`,
+  `/{id}/events`, `/import` (C1 1.9.0, `src/channel/conversations.rs`,
+  `src/channel/conversation_events.rs`).
+- Groups (C1 1.10.0, C3 1.7.0): 2 to 8 agents with a lead and a mention rule
+  (`src/conversations/group.rs`, `src/conversations/mentions.rs`). A message
+  goes to the agents it mentions, else the lead (or nobody under
+  `mentions_only`); an agent's mention hands the next agent a turn for at most
+  three rounds per person's message. Each agent keeps its own engine session;
+  its prompt carries what was said since it last spoke. Every group turn's run
+  starts with the origin `conversation:<id>:<message id>`, and policy reads that
+  person's message as the stated intent (`src/policy/evaluate.rs`), so another
+  agent's words never become intent. `/{id}/participants` adds and removes
+  agents; the lead cannot leave.
+- Hand-off (C1 1.10.0): `POST /v1/conversations/{id}/handoff {agent_id, task,
+  item_ids}` opens a `job` conversation (`parent_id` the source) and posts the
+  task as the person's message, with only the declared messages appended to
+  the agent's prompt (`Handoff::resolve` rules, at most 20 items and 64 KiB).
+  The job turn runs through the engine, tools and policy like any turn; its
+  stated intent is the task, and its run keeps the `hutch:handoff` record
+  (`src/conversations/handoff.rs`). `hutch-daemon handoff --conversation ID
+  --agent ID --task TEXT --item MESSAGE_ID` calls this route; the old `--chat`
+  form, which called the provider with no tools or policy, is gone.
+- Delegation (C1 1.10.0, C3 1.7.0, bot config 1.2.0): `delegates` lists up to
+  three agents an agent may hand a sub-task to (`src/bots/delegates.rs`; a
+  delegate is never wider than the agent listing it). The engine config gives
+  such an agent `delegates` in bounded mode and `delegation_policy.mode =
+  "allow"`, every agent `delegate_same_risk_profile = false`, and the runtime
+  profile `max_delegation_depth = 2` (`src/provider/zeroclaw.rs`). Each
+  `delegate` call is decided by the delegation gate
+  (`src/policy/delegation_guard.rs`): on the list, active, not busy elsewhere,
+  not wider, at most three at once, inside the turn, readable. An allowed call
+  binds the delegate's proxy token to the delegating run, so its model calls
+  bill that run and stop with its cancel (`provider/proxy/attribution.rs`).
+  `delegation.started` comes from policy and `delegation.ended` from ingest
+  (`src/channel/ingest/delegation.rs`). Verified on the real engine
+  (`tests/zeroclaw_delegation.rs`).
 
 ## Transcript store (S1.4)
 
@@ -579,10 +693,48 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
 - Evidence: `cargo test -p hutch-daemon --test coding_lane` (failing check
   feedback/fix path, self-review facts, and no-command plain statement).
 
+## Bot packages (agents, bots and conversations, phase 4)
+
+- `src/bot_packages/` exports, reviews, installs, updates and removes signed
+  `hutch.bot-package` 1.0.0 files (C1 1.11.0, C3 1.8.0). A package holds up to
+  8 agent templates, an entry conversation preset, the permission profile the
+  templates imply, skill references and an Ed25519 signature over the file's
+  canonical bytes (`canonical.rs`: no `signature`, keys sorted, compact).
+- The publisher key is 32 random bytes kept only at
+  `keychain:<service>/publisher` through the `publisher_key.*` allowlist
+  operations (`signing.rs`); it is made on the first export and never written
+  to a file, log or package.
+- `format.rs` parses strictly: every object rejects unknown and repeated
+  keys, so memory, credentials, workspace paths, triggers, model choice,
+  transcripts or rules cannot ride along, and the stated permission profile
+  must equal what the templates imply. A delegate is never wider than its
+  parent and a `skill.<id>` tool must name a listed skill. Files over 256 KiB
+  are refused.
+- Review (`review.rs`) verifies the signature and reports the action
+  (`install`, `update`, `already_installed`, `older_version`,
+  `publisher_changed`), the publisher fingerprint, each agent's new id, the
+  entry preset, the permission profile in plain sentences, missing skills and
+  id conflicts. Install (`install.rs`) takes the review's digest and creates
+  nothing for a file that fails its signature or no longer matches it.
+  Agents are `<package>-<template>` with new empty workspaces under
+  `agent-workspaces/`, empty memory, no triggers and the default model;
+  scheduled ones start paused; delegates are linked once all exist
+  (`agents.rs`). The entry conversation's opening message is a `hutch`
+  message. A failed install removes the agents it made.
+- The first install trusts the publisher key per package id; a newer version
+  from that key is only offered (`<app-data>/bot-packages/<id>.pending.json`,
+  `bot.updated` `offered`) until `POST /v1/bot-packages/{id}/update` applies
+  it. Removing archives and stops the agents and archives the conversation.
+  `registry.rs` keeps one file per installed package; the transcript keeps
+  the history. Routes: `src/channel/bot_packages.rs`.
+- Evidence: `cargo test -p hutch-daemon --lib bot_packages`,
+  `--test bot_packages_routes`, and on the real engine
+  `--test zeroclaw_real an_installed_bot_package -- --ignored`.
+
 ## Secret operation allowlist (item 9)
 
 - `provider/credentials.rs` is the daemon's one credential seam. It exposes a
-  named allowlist of 13 operations (`provider_key.resolve/store/remove/present`,
+  named allowlist of operations, among them (`provider_key.resolve/store/remove/present`,
   `plan_key.resolve/store/remove`, `chatgpt_tokens.resolve/store/remove`,
   `fcm_credential.resolve`, `channel_credential.resolve/remove`) and no raw
   reference read/write/delete method. `SecretRequest::new` refuses any operation
@@ -594,7 +746,8 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   refused; plan keys are only `keychain:<service>/opencode-go|commandcode`;
   ChatGPT tokens only `keychain:<service>/chatgpt`; FCM only `env:<NAME>` or
   `keychain:<service>/fcm`; channel credentials only `env:<NAME>` or
-  `keychain:<service>/telegram|email[/<slot>]`.
+  `keychain:<service>/telegram|email[/<slot>]`; the bot package publisher key
+  only `keychain:<service>/publisher` (`publisher_key.resolve/store/present`).
 - `provider/credentials/backend.rs` is the only code that runs `secret-tool`
   (lookup/store/clear/presence) or reads `env:` values. The old direct
   `secret-tool clear` in `channels/config.rs` and the direct `keychain_present`

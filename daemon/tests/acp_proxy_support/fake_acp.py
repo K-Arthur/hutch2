@@ -10,11 +10,20 @@ from pathlib import Path
 def emit(value):
     print(json.dumps(value), flush=True)
 
+AGENT = {"alias": "default"}
+
+def provider_alias():
+    return "hutch_" + AGENT["alias"].encode().hex()
+
 def proxy_uri():
     path = Path(os.environ["ZEROCLAW_CONFIG_DIR"]) / "config.toml"
     with path.open("rb") as handle:
         config = tomllib.load(handle)
-    return config["providers"]["models"]["custom"]["hutch_proxy"]["uri"]
+    return config["providers"]["models"]["custom"][provider_alias()]["uri"]
+
+def proxy_headers():
+    key = os.environ.get("ZEROCLAW_providers__models__custom__%s__api_key" % provider_alias(), "")
+    return {"Content-Type": "application/json", "Authorization": "Bearer %s" % key}
 
 def content_from_body(body):
     parts = []
@@ -42,7 +51,7 @@ def call_proxy():
     request = urllib.request.Request(
         url,
         data=spec.encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=proxy_headers(),
         method="POST",
     )
     try:
@@ -65,6 +74,7 @@ for line in sys.stdin:
     if method == "initialize":
         emit({"jsonrpc": "2.0", "id": request_id, "result": {"agentCapabilities": {}}})
     elif method == "session/new":
+        AGENT["alias"] = message.get("params", {}).get("agentAlias", "default")
         session = "sess-%s" % request_id
         emit({"jsonrpc": "2.0", "id": request_id, "result": {"sessionId": session}})
     elif method == "session/prompt":

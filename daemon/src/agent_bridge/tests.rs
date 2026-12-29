@@ -142,12 +142,19 @@ fn the_real_catalog_offers_the_creator_tools_and_none_of_the_decisions() {
         );
     }
     for tool in catalog() {
-        assert!(
-            matches!(tool.class, ActionClass::Read | ActionClass::Write),
-            "{} has class {}",
-            tool.name,
-            tool.class
-        );
+        // A browser tool's listed class is only its default: each call is
+        // classed from the page at call time (computer/classify.rs), which
+        // can make it Send, Pay, Sign or Delete. Upload always sends and
+        // download always writes, so those listed defaults are allowed too;
+        // no listed tool is ever Pay, Sign or Delete.
+        let allowed = match tool.origin {
+            Origin::Computer => matches!(
+                tool.class,
+                ActionClass::Read | ActionClass::Network | ActionClass::Send | ActionClass::Write
+            ),
+            _ => matches!(tool.class, ActionClass::Read | ActionClass::Write),
+        };
+        assert!(allowed, "{} has class {}", tool.name, tool.class);
     }
 }
 

@@ -51,7 +51,7 @@ fn every_call_says_so_when_the_daemon_is_not_connected() {
         save_instructions(None, "x", ""),
         restore_version(None, "v-1"),
     ] {
-        assert!(result.expect_err("offline").contains("not connected"));
+        assert!(result.expect_err("offline").contains("isn't running"));
     }
 }
 

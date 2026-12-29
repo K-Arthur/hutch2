@@ -147,7 +147,7 @@ impl Harness {
     pub fn create_run(&self, prompt: &str, key: &str) -> String {
         let body = Json::object(vec![
             ("prompt", Json::string(prompt)),
-            ("bot_id", Json::string("test")),
+            ("bot_id", Json::string("default")),
         ])
         .to_string();
         let (status, value) = self.post("/v1/runs", Some(key), &body);

@@ -41,6 +41,10 @@ pub fn exists(reference: &str) -> bool {
     if !force_file() && cfg!(target_os = "linux") && secret_tool_exists(&parsed) {
         return true;
     }
+    #[cfg(windows)]
+    if !force_file() && crate::keychain_windows::exists(&parsed.slot()) {
+        return true;
+    }
     keychain_file::exists(&root(), &parsed.slot()).unwrap_or(false)
 }
 
@@ -50,6 +54,13 @@ pub fn remove(reference: &str) -> Result<bool, String> {
     let mut errors = Vec::new();
     if !force_file() && cfg!(target_os = "linux") {
         match secret_tool_clear(&parsed) {
+            Ok(result) => removed |= result,
+            Err(error) => errors.push(error),
+        }
+    }
+    #[cfg(windows)]
+    if !force_file() {
+        match crate::keychain_windows::remove(&parsed.slot()) {
             Ok(result) => removed |= result,
             Err(error) => errors.push(error),
         }
@@ -91,6 +102,21 @@ pub fn store_secret(reference: &str, label: &str, secret: &str) -> Result<(), St
             }
         }
     }
+    #[cfg(windows)]
+    return match crate::keychain_windows::store(&parsed.slot(), secret) {
+        Ok(()) => {
+            if let Err(error) = keychain_file::remove(&root(), &parsed.slot()) {
+                crate::frame::log(&format!(
+                    "keychain_file stale_secret_cleanup_error={}",
+                    error.replace('\n', " ")
+                ));
+            }
+            Ok(())
+        }
+        Err(keychain_error) => keychain_file::store(&root(), &parsed.slot(), secret)
+            .map_err(|file_error| format!("{keychain_error}; {file_error}")),
+    };
+    #[cfg(not(windows))]
     keychain_file::store(&root(), &parsed.slot(), secret)
 }
 

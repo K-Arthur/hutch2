@@ -110,6 +110,7 @@ pub(super) fn start(
             private: create.private,
             persistent: create.persistent,
             verification: create.verification,
+            conversation: None,
         },
     )
     .map_err(|(status, code, message)| {

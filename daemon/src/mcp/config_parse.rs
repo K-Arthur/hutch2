@@ -32,10 +32,12 @@ const FIELDS: &[&str] = &[
     "env_refs",
     "header_refs",
     "oauth_ref",
+    "oauth_client_id",
     "permission_tier",
     "tool_tiers",
     "permission_tiers",
     "allow_remote",
+    "allow_private_network",
     "allowlist",
     "tool_classes",
     "prices",
@@ -62,6 +64,7 @@ pub(super) fn parse_server(value: &Json) -> Result<McpServerConfig, String> {
     let (command, url) = parse_transport(value, &name, &transport)?;
     let allow_remote = optional_bool(value, "allow_remote", false)?;
     check_remote(&name, &url, allow_remote)?;
+    let allow_private_network = optional_bool(value, "allow_private_network", false)?;
     let launch = parse_launch(value, &name)?;
     let allowlist = string_array(value, "allowlist")?;
     let policy = parse_policy(value, &name, &allowlist)?;
@@ -90,9 +93,11 @@ pub(super) fn parse_server(value: &Json) -> Result<McpServerConfig, String> {
         env_refs: refs.env_refs,
         header_refs: refs.header_refs,
         oauth_ref: refs.oauth_ref,
+        oauth_client_id: optional_string(value, "oauth_client_id")?,
         permission_tier: policy.permission_tier,
         tool_tiers: policy.tool_tiers,
         allow_remote,
+        allow_private_network,
         allowlist,
         tool_classes: policy.tool_classes,
         prices: policy.prices,

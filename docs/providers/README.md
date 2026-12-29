@@ -19,8 +19,8 @@ Prerequisites: build `hutch-daemon` (`cargo build -p hutch-daemon`) or run the
 CLI with `cargo run -p hutch-daemon -- ...`; the desktop onboarding and
 Settings use the live daemon `GET /v1/setup/options` catalog (the CLI
 `setup options` prints the same catalog for scripts). On Linux, keys need
-`secret-tool` and a running, unlocked Secret Service, or set
-`HUTCH_CREDENTIAL_STORE=file`. `curl` and `openssl` must be on `PATH` for live
+`secret-tool` and a running, unlocked Secret Service; on Windows they go to
+Credential Manager. Or set `HUTCH_CREDENTIAL_STORE=file`. `curl` and `openssl` must be on `PATH` for live
 provider calls. Connect a key from the CLI by piping it on standard input
 (never `--key`):
 

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use hutch_policy::{Action, ActionClass, Target, TargetKind};
 
+use crate::computer::classify::Classified;
 use crate::json::Json;
 use crate::policy::PolicyGate;
 use crate::provider::multimodal::ContentBlock;
@@ -40,20 +41,45 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
         Ok(_) => return refused("this run has ended, so its tools are closed"),
         Err(error) => return refused(&format!("the run could not be read: {error}")),
     };
+    let judged = match ctx
+        .runner
+        .classify(&ctx.grant.run_id, ctx.tool, &ctx.arguments)
+    {
+        Some(Ok(judged)) => Some(judged),
+        Some(Err(reason)) => return refused_before_gate(ctx, &reason),
+        None => None,
+    };
     let host = ToolHost::new(Arc::clone(ctx.store), Arc::clone(ctx.gate));
     let name = action_tool(&ctx.tool.name);
+    let (action, summary) = match &judged {
+        Some(judged) => (
+            judged_action(judged, &name, &prompt),
+            judged.summary.clone(),
+        ),
+        None => (build_action(ctx, &name, &prompt), summary(ctx)),
+    };
     let call = ProposedCall {
         run_id: ctx.grant.run_id.clone(),
         tool_call_id: host.mint_call_id("bridge"),
         tool_name: name.clone(),
         source_ref: SOURCE_REF.to_string(),
-        raw_input: raw_input(ctx, &name),
-        action: build_action(ctx, &name, &prompt),
-        summary: summary(ctx),
+        raw_input: raw_input(ctx, &name, action.class, &summary),
+        action,
+        summary,
         receipt_target: format!("hutch:{}", ctx.tool.name),
     };
     let receipt_target = call.receipt_target.clone();
-    let result = host.run(&call, || run_tool(ctx, receipt_target));
+    let result = host.run_guarded(
+        &call,
+        || match &judged {
+            Some(expected) => {
+                ctx.runner
+                    .revalidate(&ctx.grant.run_id, ctx.tool, &ctx.arguments, expected)
+            }
+            None => Ok(()),
+        },
+        || run_tool(ctx, receipt_target),
+    );
     match result {
         Ok(done) => Outcome {
             is_error: !done.executed,
@@ -127,10 +153,10 @@ fn path_argument(arguments: &Json) -> Option<String> {
         })
 }
 
-fn raw_input(ctx: &CallContext<'_>, name: &str) -> Json {
+fn raw_input(ctx: &CallContext<'_>, name: &str, class: ActionClass, summary: &str) -> Json {
     Json::object(vec![
         ("tool", Json::string(name)),
-        ("class", Json::string(ctx.tool.class.as_str())),
+        ("class", Json::string(class.as_str())),
         ("arguments", ctx.arguments.clone()),
         (
             "card",
@@ -139,10 +165,47 @@ fn raw_input(ctx: &CallContext<'_>, name: &str) -> Json {
                     "title",
                     Json::string(format!("Hutch tool: {}", ctx.tool.name)),
                 ),
-                ("class", Json::string(ctx.tool.class.as_str())),
+                ("class", Json::string(class.as_str())),
+                ("summary", Json::string(summary)),
             ]),
         ),
     ])
+}
+
+/// A browser action as classify.rs judged it from the page Hutch saw.
+fn judged_action(judged: &Classified, name: &str, prompt: &str) -> Action {
+    Action {
+        class: judged.class,
+        tool: name.to_string(),
+        target: Target {
+            kind: judged.target_kind,
+            value: judged.target.clone(),
+            display: Some(judged.display.clone()),
+        },
+        intent: prompt.to_string(),
+        content_summary: Some(judged.summary.clone()),
+        recipients: Vec::new(),
+        attachments: Vec::new(),
+        amount: None,
+        reversible: judged.reversible,
+    }
+}
+
+/// A call classify.rs refused (a password field, an address that is not a
+/// web page, a ref Hutch never saw): nothing ran, and the refusal is recorded.
+fn refused_before_gate(ctx: &CallContext<'_>, reason: &str) -> Outcome {
+    let raw = Json::object(vec![
+        ("event", Json::string("tool_refused")),
+        ("tool", Json::string(&ctx.tool.name)),
+        ("reason", Json::string(reason)),
+    ]);
+    if let Err(error) = ctx
+        .store
+        .append_unmapped(&ctx.grant.run_id, SOURCE_REF, reason, raw)
+    {
+        eprintln!("hutch agent bridge: cannot record a refusal: {error}");
+    }
+    refused(reason)
 }
 
 fn summary(ctx: &CallContext<'_>) -> String {

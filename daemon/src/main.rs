@@ -39,6 +39,7 @@ fn dispatch(command: &str, rest: &[String]) -> Result<(), String> {
         "handoff" => cli::handoff::run(rest),
         "channel" => cli::channel::run(rest),
         "skills" => cli::skills::run(rest),
+        "computer" => cli::computer::run(rest),
         "mcp" => cli::mcp::run(rest),
         "mcp-local" => cli::mcp_local::run(rest),
         "agent-bridge" => cli::bridge::run(rest),
@@ -70,6 +71,9 @@ fn print_version() {
 const HELP: &str = "hutch-daemon <command>
 
 Commands:
+  install --release [--app-data PATH]
+      Download ZeroClaw's official release for this target, check it against
+      the pins built into Hutch, and install it into app-data.
   install --source PATH [--app-data PATH] [pin flags]
       Copy and hash-verify the pinned ZeroClaw binary into Hutch app-data.
   probe [--source PATH] [--reinstall] [--app-data PATH] [--config-dir PATH]
@@ -102,8 +106,9 @@ Commands:
       stored-key validation, and key/login removal.
   memory <show|write> [...]
       Show a bot's memory files or record a run's memory write as transcript events.
-  handoff --chat FILE --bot ID --task TEXT --item ID [...]
-      Run a job-chat hand-off carrying only its declared items and show what passed.
+  handoff --conversation ID --agent ID --task TEXT [--item MESSAGE_ID ...]
+      Hand work to an agent in a job conversation through the running daemon,
+      carrying only the named messages.
   channel <status|pair|add|remove> [...]
       Configure Telegram and email as request surfaces (secrets stay in the OS keychain).
   skills <list|show|gate|run> [...]
@@ -123,6 +128,8 @@ Commands:
   vault <status|list|verify|audit|init|rotate> [...]
       Inspect the encrypted Vault, install its master key file/keychain entry,
       verify every envelope, or rewrap records under the active key.
+  computer install --source PATH --chrome PATH [--app-data PATH] | computer status
+      Install or check the pinned browser backend for browser use.
   status [--app-data PATH] [--json]
       Print the supervisor state file.
   logs [--app-data PATH] [--lines N]

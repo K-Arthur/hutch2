@@ -47,6 +47,7 @@ impl VoiceRunHost for ChannelVoiceRuns {
             private,
             persistent: None,
             verification: None,
+            conversation: None,
         };
         start_run(&state, start)
             .map_err(|(status, code, message)| (status, code.to_string(), message))

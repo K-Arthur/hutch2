@@ -202,13 +202,29 @@ fn email_matches(trigger: &EventTrigger, subject: &str) -> bool {
     }
 }
 
+/// Fires the webhook triggers on `path`. `only` limits it to the assistants
+/// whose hook token the caller presented; `None` is the deprecated
+/// bearer-token route, which fires every trigger on the path.
 pub(crate) fn webhook_received(
     state: &Arc<ChannelState>,
     path: &str,
     body: &str,
     now: &str,
+    only: Option<&[String]>,
 ) -> Result<Json, String> {
     let _guard = state.scheduler_guard();
+    webhook_received_locked(state, path, body, now, only)
+}
+
+/// As `webhook_received`, with the caller already holding `scheduler_guard`
+/// so an idempotency check and the dispatch cannot interleave.
+pub(crate) fn webhook_received_locked(
+    state: &Arc<ChannelState>,
+    path: &str,
+    body: &str,
+    now: &str,
+    only: Option<&[String]>,
+) -> Result<Json, String> {
     let store = state.ingest.store().clone();
     let mut records = store.records().map_err(|error| error.to_string())?;
     let bots = crate::bots::config::list(&state.app_data)?;
@@ -220,6 +236,9 @@ pub(crate) fn webhook_received(
     let wanted = normalize_path(path);
     let mut results = Vec::new();
     for bot in &bots {
+        if only.is_some_and(|holders| !holders.contains(&bot.id)) {
+            continue;
+        }
         for (index, trigger) in bot.triggers.iter().enumerate() {
             if !webhook_matches(trigger, &wanted) {
                 continue;

@@ -39,6 +39,7 @@ enum SlotFamily {
     PlatformTokens,
     VideoGenKey,
     McpCredential,
+    PublisherKey,
 }
 
 impl SlotFamily {
@@ -75,7 +76,7 @@ const fn op(name: &'static str, action: SecretAction, family: SlotFamily) -> Ope
     }
 }
 
-const OPERATIONS: [OperationSpec; 25] = [
+const OPERATIONS: [OperationSpec; 28] = [
     op(
         "provider_key.resolve",
         SecretAction::Resolve,
@@ -192,6 +193,21 @@ const OPERATIONS: [OperationSpec; 25] = [
         "mcp_credential.present",
         SecretAction::Present,
         SlotFamily::McpCredential,
+    ),
+    op(
+        "publisher_key.resolve",
+        SecretAction::Resolve,
+        SlotFamily::PublisherKey,
+    ),
+    op(
+        "publisher_key.store",
+        SecretAction::Store,
+        SlotFamily::PublisherKey,
+    ),
+    op(
+        "publisher_key.present",
+        SecretAction::Present,
+        SlotFamily::PublisherKey,
     ),
 ];
 

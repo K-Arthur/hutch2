@@ -12,15 +12,32 @@ pub const DIGEST_SESSION: &str = "digest";
 pub const SCHEDULE_ARMED: &str = "schedule armed";
 pub const SCHEDULE_ATTEMPT: &str = "schedule attempt";
 pub const SCHEDULE_FIRED: &str = "schedule fired";
+pub const SCHEDULE_QUEUED: &str = "schedule queued";
 pub const SCHEDULE_SKIPPED: &str = "schedule skipped";
 pub const SCHEDULE_FAILED: &str = "schedule failed";
 pub const SCHEDULE_INTERRUPTED: &str = "schedule interrupted";
 pub const TRIGGER_ARMED: &str = "trigger armed";
 pub const TRIGGER_ATTEMPT: &str = "trigger attempt";
 pub const TRIGGER_FIRED: &str = "trigger fired";
+pub const TRIGGER_QUEUED: &str = "trigger queued";
 pub const TRIGGER_SKIPPED: &str = "trigger skipped";
 pub const TRIGGER_FAILED: &str = "trigger failed";
 pub const TRIGGER_INTERRUPTED: &str = "trigger interrupted";
+pub const ROUTINE_ARMED: &str = "routine armed";
+pub const ROUTINE_ATTEMPT: &str = "routine attempt";
+pub const ROUTINE_FIRED: &str = "routine fired";
+pub const ROUTINE_QUEUED: &str = "routine queued";
+pub const ROUTINE_SKIPPED: &str = "routine skipped";
+pub const ROUTINE_FAILED: &str = "routine failed";
+pub const ROUTINE_INTERRUPTED: &str = "routine interrupted";
+pub const ROUTINE_RETRY: &str = "routine retry scheduled";
+pub const ROUTINE_FINISHED: &str = "routine finished";
+/// Recorded on the run itself when a routine firing's run starts.
+pub const ROUTINE_RUN: &str = "routine run";
+/// A person created, changed, enabled, disabled or deleted a routine.
+pub const ROUTINE_CHANGED: &str = "routine changed";
+/// One inbound webhook call: accepted, a duplicate, or why it was refused.
+pub const WEBHOOK_DELIVERY: &str = "webhook delivery";
 pub const DIGEST_ARMED: &str = "digest armed";
 pub const DIGEST_PRODUCED: &str = "morning digest";
 pub const BRIEF_SOURCE: &str = "hutch:brief";
@@ -92,8 +109,10 @@ pub fn schedule_cursor(records: &[Json], bot_id: &str, fingerprint: &str) -> Opt
         let reason = record.get("reason").and_then(Json::as_str).unwrap_or("");
         let stamp = match reason {
             SCHEDULE_ARMED => raw.get("armed_at").and_then(Json::as_str),
-            SCHEDULE_ATTEMPT | SCHEDULE_FIRED | SCHEDULE_SKIPPED | SCHEDULE_FAILED
-            | SCHEDULE_INTERRUPTED => raw.get("scheduled_for").and_then(Json::as_str),
+            SCHEDULE_ATTEMPT | SCHEDULE_FIRED | SCHEDULE_QUEUED | SCHEDULE_SKIPPED
+            | SCHEDULE_FAILED | SCHEDULE_INTERRUPTED => {
+                raw.get("scheduled_for").and_then(Json::as_str)
+            }
             _ => None,
         };
         if let Some(stamp) = stamp.and_then(|value| parse_utc(value).ok()) {
@@ -195,7 +214,8 @@ pub fn reconcile_attempts(store: &Store, records: &mut Vec<Json>, now: &str) -> 
             let reason = record.get("reason").and_then(Json::as_str)?;
             let raw = raw(record)?.clone();
             let firing_id = text(&raw, "firing_id")?.to_string();
-            if reason == SCHEDULE_ATTEMPT || reason == TRIGGER_ATTEMPT {
+            if reason == SCHEDULE_ATTEMPT || reason == TRIGGER_ATTEMPT || reason == ROUTINE_ATTEMPT
+            {
                 (!resolved.contains(&firing_id)).then_some((reason.to_string(), raw))
             } else {
                 None
@@ -204,10 +224,10 @@ pub fn reconcile_attempts(store: &Store, records: &mut Vec<Json>, now: &str) -> 
         .collect();
     for (reason, attempt) in attempts {
         let interrupted = interrupt_record(&reason, &attempt, now);
-        let record_reason = if reason == SCHEDULE_ATTEMPT {
-            SCHEDULE_INTERRUPTED
-        } else {
-            TRIGGER_INTERRUPTED
+        let record_reason = match reason.as_str() {
+            SCHEDULE_ATTEMPT => SCHEDULE_INTERRUPTED,
+            ROUTINE_ATTEMPT => ROUTINE_INTERRUPTED,
+            _ => TRIGGER_INTERRUPTED,
         };
         let stored = append(
             store,
@@ -236,10 +256,10 @@ fn interrupt_record(attempt_reason: &str, attempt: &Json, now: &str) -> Json {
     set(
         &mut entries,
         "attempt_kind",
-        Json::string(if attempt_reason == SCHEDULE_ATTEMPT {
-            "schedule"
-        } else {
-            "trigger"
+        Json::string(match attempt_reason {
+            SCHEDULE_ATTEMPT => "schedule",
+            ROUTINE_ATTEMPT => "routine",
+            _ => "trigger",
         }),
     );
     Json::Object(entries)
@@ -260,13 +280,20 @@ fn outcomes(records: &[Json]) -> std::collections::HashSet<String> {
         let outcome = matches!(
             reason,
             SCHEDULE_FIRED
+                | SCHEDULE_QUEUED
                 | SCHEDULE_SKIPPED
                 | SCHEDULE_FAILED
                 | SCHEDULE_INTERRUPTED
                 | TRIGGER_FIRED
+                | TRIGGER_QUEUED
                 | TRIGGER_SKIPPED
                 | TRIGGER_FAILED
                 | TRIGGER_INTERRUPTED
+                | ROUTINE_FIRED
+                | ROUTINE_QUEUED
+                | ROUTINE_SKIPPED
+                | ROUTINE_FAILED
+                | ROUTINE_INTERRUPTED
         );
         if !outcome {
             continue;

@@ -114,12 +114,7 @@ impl PolicyGate {
         } else {
             self.bot_scope(&run.bot_id, &files)?
         };
-        let stated_intent = intent::stated_intent(
-            &self.app_data,
-            &run.bot_id,
-            &run.prompt,
-            origin_ref.as_deref(),
-        );
+        let stated_intent = self.run_intent(&run.bot_id, &run.prompt, origin_ref.as_deref());
         let channel = intent::channel_origin(&records, run_id);
         Ok(RunContext {
             session_id: run.session_id,
@@ -140,6 +135,16 @@ impl PolicyGate {
         })
     }
 
+    /// A group turn's prompt holds other agents' words; its intent is the
+    /// person's message that started the turn, and nothing an agent wrote.
+    fn run_intent(&self, bot_id: &str, prompt: &str, origin_ref: Option<&str>) -> String {
+        match origin_ref.and_then(|origin| crate::conversations::stated_intent(&self.store, origin))
+        {
+            Some(intent) => intent,
+            None => intent::stated_intent(&self.app_data, bot_id, prompt, origin_ref),
+        }
+    }
+
     fn evaluate_action_with(
         &self,
         run_id: &str,
@@ -154,13 +159,20 @@ impl PolicyGate {
             day: context.spend.day,
             by_class: context.spend.by_class.clone(),
         };
-        let (decision, intent_outcome) = if let Some(deny) =
+        let (decision, intent_outcome) = if let Some(decided) =
+            self.delegation_decision(&request, &context, &meta.summary, run_id, now)
+        {
+            (decided, None)
+        } else if let Some(deny) =
             super::proposal_guard::protected_write_decision(self, &request, &context, now)
         {
             (deny, None)
         } else {
             self.checked_decision(run_id, &request, &meta, &context, &snapshot, now)
         };
+        let delegated = (request.action.tool == super::delegation_guard::TOOL
+            && decision.decision == hutch_policy::Decision::Allow)
+            .then(|| decision.clone());
         let outcome = if context.private {
             self.record_private(run_id, &request, &meta, decision, now)?
         } else {
@@ -175,6 +187,15 @@ impl PolicyGate {
         };
         if !context.private {
             self.count_use(run_id, &outcome)?;
+        }
+        if let Some(decision) = delegated {
+            self.record_delegation(
+                run_id,
+                &context,
+                &decision,
+                &meta.source_approval_id,
+                &meta.summary,
+            )?;
         }
         Ok(outcome)
     }

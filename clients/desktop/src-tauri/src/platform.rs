@@ -318,6 +318,12 @@ pub fn find_zeroclaw(app_data: &Path) -> Option<PathBuf> {
     {
         return Some(path);
     }
+    if let Some(path) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| crate::bundled_engine::bundled_engine(&exe))
+    {
+        return Some(path);
+    }
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
         let cargo = PathBuf::from(home).join(".cargo/bin/zeroclaw");
         if cargo.exists() {

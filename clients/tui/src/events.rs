@@ -37,6 +37,50 @@ pub enum WorkerCommand {
     RefreshSettings,
     RefreshProviders,
     RefreshRoutines,
+    SetRoutineEnabled {
+        id: String,
+        enabled: bool,
+        key: String,
+    },
+    RunRoutineNow {
+        id: String,
+        key: String,
+    },
+    FetchRoutineHistory {
+        id: String,
+    },
+    SaveRoutine {
+        id: String,
+        create: bool,
+        body: Value,
+        key: String,
+    },
+    PreviewRoutine {
+        body: Value,
+    },
+    IssueHookToken {
+        bot_id: String,
+        path: String,
+        key: String,
+    },
+    RevokeHookToken {
+        bot_id: String,
+        path: String,
+    },
+    /// Settings · Computer use: the checks, the browsers open now and, when
+    /// given, one agent's access.
+    RefreshComputer {
+        agent: Option<String>,
+    },
+    ComputerCheckAgain,
+    SetBrowser {
+        bot_id: String,
+        on: bool,
+        key: String,
+    },
+    StopBrowser {
+        bot_id: String,
+    },
     StartDaemon,
     StopDaemon,
     RestartDaemon,
@@ -225,6 +269,7 @@ pub enum WorkerCommand {
         id: Option<String>,
         path: Option<String>,
     },
+    Abc(crate::abc::AbcCommand),
     Stop,
 }
 
@@ -260,6 +305,28 @@ pub enum AppEvent {
     Spend(Result<SpendSummary, Problem>),
     Brief(Result<Value, Problem>),
     Digest(Result<Value, Problem>),
+    RoutineFiles(Result<Vec<crate::work::routines::RoutineFile>, Problem>),
+    RoutineChanged {
+        id: String,
+        verb: String,
+        result: Result<Value, Problem>,
+    },
+    RoutineHistory {
+        id: String,
+        result: Result<Value, Problem>,
+    },
+    Hooks(Result<Vec<crate::work::routines::HookView>, Problem>),
+    RoutineSaved(Result<Value, Problem>),
+    RoutinePreview(Result<Value, Problem>),
+    HookTokenIssued(Result<Value, Problem>),
+    HookTokenRevoked(Result<Value, Problem>),
+    ComputerDiagnostics(Result<Value, Problem>),
+    ComputerSessions(Result<Value, Problem>),
+    ComputerAccess(Result<Value, Problem>),
+    ComputerChanged {
+        verb: String,
+        result: Result<Value, Problem>,
+    },
     FeedInstructions(Result<FeedInstructionsView, Problem>),
     FeedInstructionsSaved(Result<FeedInstructionsView, Problem>),
     FeedInstructionsRestored(Result<FeedInstructionsView, Problem>),
@@ -317,4 +384,5 @@ pub enum AppEvent {
         verb: String,
         result: Result<Value, Problem>,
     },
+    Abc(crate::abc::AbcEvent),
 }

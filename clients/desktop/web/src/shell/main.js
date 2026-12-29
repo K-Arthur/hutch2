@@ -29,7 +29,7 @@ const state = {
   info: null,
   chats: [],
   assistants: [],
-  daemon: { connection: "connecting", state: "connecting", word: "Connecting to daemon", detail: "Starting the local Hutch daemon service…" },
+  daemon: { connection: "connecting", state: "connecting", word: "Starting Hutch", detail: "Hutch is starting in the background…" },
   route: parseHash(),
   priorNav: "",
   folded: false,
@@ -139,7 +139,7 @@ async function renderRoute() {
     if (!outlet) return;
     outlet.innerHTML = `<div data-connection-slot>${connectionBanner(state.daemon)}</div>${setupBanner(state)}${html}`;
     const isSplit = Boolean(
-      outlet.querySelector(".chat-shell-split, .assistants-layout, .settings-layout, .feed-layout, .file-layout, hutch-private-chat"),
+      outlet.querySelector(".chat-shell-split, .abc-thread-layout, .assistants-layout, .settings-layout, .feed-layout, .file-layout, hutch-private-chat"),
     );
     outlet.dataset.layout = isSplit ? "split" : "scroll";
     applyPresenceDom(outlet);

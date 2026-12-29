@@ -203,7 +203,7 @@ fn assert_upstream_request(server: MockServer) {
 fn assert_config_and_rollups(harness: &Harness) {
     let config_text = std::fs::read_to_string(harness.app_data.join("zeroclaw/config.toml"))
         .expect("config.toml");
-    assert!(config_text.contains("model_provider = \"custom.hutch_proxy\""));
+    assert!(config_text.contains("model_provider = \"custom.hutch_64656661756c74\""));
     assert!(config_text.contains("uri = \"http://127.0.0.1:"));
     assert!(!config_text.contains("providers.models.openrouter"));
     assert!(!config_text.contains("api_key"));

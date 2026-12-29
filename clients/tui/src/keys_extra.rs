@@ -18,7 +18,7 @@ pub const ACTIONS: [(&str, &str); 11] = [
     ("bot settings", "open settings for the active bot"),
 ];
 
-pub const GO_TO_ENTRIES: [(&str, &str); 12] = [
+pub const GO_TO_ENTRIES: [(&str, &str); 14] = [
     ("1", "Main chat"),
     ("2", "Activity"),
     ("3", "Assistants"),
@@ -31,6 +31,8 @@ pub const GO_TO_ENTRIES: [(&str, &str); 12] = [
     ("0", "Settings"),
     ("p", "Providers"),
     ("t", "Themes"),
+    ("o", "Conversations"),
+    ("k", "Bot packages"),
 ];
 
 pub const BOT_SETTINGS: &[KeyEntry] = &[
@@ -101,3 +103,104 @@ pub const CREATOR: &[KeyEntry] = &[
     entry("enter", "run selected workflow"),
     entry("r / esc", "refresh / back (0 req/s idle)"),
 ];
+
+pub const THEMES: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between themes"),
+    entry("enter", "apply and save the selected theme"),
+    entry("/", "filter themes by name"),
+    entry("r", "reset to Hutch Dark"),
+    entry("1-6 / tab", "switch settings tabs"),
+    entry("esc", "clear filter; else back"),
+];
+
+pub const COMPUTER: &[KeyEntry] = &[
+    entry("k", "check this computer again"),
+    entry("a", "show the next agent's access"),
+    entry("space", "turn this agent's browser on or off"),
+    entry("s", "stop the first browser open now"),
+    entry("1-6 / tab", "switch settings tabs"),
+    entry("esc", "back"),
+];
+
+pub const CONVERSATIONS: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between conversations"),
+    entry("enter", "open the conversation"),
+    entry("n / g", "new direct conversation / new group"),
+    entry("f", "next kind: all, direct, groups, jobs"),
+    entry("a", "show archived conversations, or not"),
+    entry("/", "filter by title or last message"),
+    entry("i", "bring in this terminal's older chats"),
+    entry("esc", "back"),
+];
+
+pub const CONVERSATION: &[KeyEntry] = &[
+    entry("enter", "send, or run a /action"),
+    entry("@", "address a member; tab or enter inserts"),
+    entry("alt+up / alt+down", "pick a message"),
+    entry(
+        "space (empty composer)",
+        "mark the picked message for a hand-off",
+    ),
+    entry("/handoff @agent task", "hand the marked messages to a job"),
+    entry(
+        "/add /remove /lead @agent",
+        "change who is in a group and who leads",
+    ),
+    entry(
+        "/answers lead|mentions /rename /archive /stop",
+        "group rule, title, archive, stop",
+    ),
+    entry("alt+p", "open the conversation a job came from"),
+    entry(
+        "esc",
+        "clear marks, then the draft, then stop turns, then back",
+    ),
+];
+
+pub const PACKAGES: &[KeyEntry] = &[
+    entry("j / k or arrows", "move between packages"),
+    entry("i", "review and install a package file"),
+    entry("u", "accept the offered update"),
+    entry("e", "export chosen agents as a signed package"),
+    entry("x", "remove: archive its agents and conversation"),
+    entry("esc", "back to Assistants"),
+];
+
+pub const ASSISTANTS: &[KeyEntry] = &[
+    entry("j / k / h / l", "move between bots"),
+    entry("enter", "open a chat with the bot"),
+    entry("c", "open bot settings"),
+    entry("a", "review the bot's pending approval"),
+    entry("n", "create a new bot"),
+    entry("t", "add an agent from a template"),
+    entry("d", "duplicate the selected agent"),
+    entry("x", "archive the selected agent"),
+    entry("v", "archived agents; r restores"),
+    entry("m", "message the agent in a direct conversation"),
+    entry("e", "edit the agent's job, instructions and delegates"),
+    entry("p", "bot packages"),
+    entry("esc", "back"),
+];
+
+const INSTRUCTIONS: &[KeyEntry] = &[
+    entry("tab", "job, instructions, delegates"),
+    entry(
+        "enter",
+        "new line in the instructions; saves on the job line",
+    ),
+    entry("space", "pick or drop a delegate (up to 3)"),
+    entry("ctrl+s", "save what changed"),
+    entry("esc", "close; twice when there are unsaved edits"),
+];
+
+/// Help for the agents, conversations and bot-package screens.
+pub fn abc_section(screen: crate::app::Screen) -> Option<(&'static str, &'static [KeyEntry])> {
+    use crate::app::Screen;
+    match screen {
+        Screen::Conversations => Some(("Conversations", CONVERSATIONS)),
+        Screen::Conversation => Some(("Conversation", CONVERSATION)),
+        Screen::BotPackages => Some(("Bot packages", PACKAGES)),
+        Screen::AgentInstructions => Some(("Agent instructions", INSTRUCTIONS)),
+        _ => None,
+    }
+}

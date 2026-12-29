@@ -47,6 +47,11 @@ pub enum Screen {
     Feed,
     PrivateChat,
     BotSettings,
+    Computer,
+    Conversations,
+    Conversation,
+    BotPackages,
+    AgentInstructions,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,8 +153,7 @@ pub struct App {
     pub active_chat_id: String,
     pub active_bot_id: String,
     pub performance_mode: bool,
-    /// Desktop `appearance.screen_reader` resolved for this TUI session:
-    /// explicit On/Off wins; Auto follows HUTCH_SCREEN_READER and otherwise Off.
+    /// Desktop `appearance.screen_reader` here: On/Off wins; Auto follows HUTCH_SCREEN_READER.
     pub screen_reader_mode: bool,
     /// A provider key is being tested by the daemon. Each test is a real call to the provider.
     pub provider_key_pending: bool,
@@ -362,16 +366,20 @@ impl App {
 mod actions;
 pub(crate) mod bot_settings;
 mod composer;
+pub(crate) mod computer;
 mod creator;
 mod creator_check;
 mod creator_plan;
 pub(crate) mod engine;
 mod export;
+mod hook_tokens;
 mod models_nav;
 mod navigation;
 pub(crate) mod pickers;
 mod private;
 mod provider_setup;
+mod routine_edit;
+mod routine_files;
 mod search_nav;
 mod setup;
 mod skills;

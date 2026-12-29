@@ -50,6 +50,12 @@ pub(crate) struct Shared {
     pub proxy: ProxyServer,
     pub persistent: Arc<crate::persistent::PersistentRegistry>,
     pub bridge: Arc<crate::agent_bridge::Registry>,
+    /// Agent ids the running child's config renders and holds tokens for.
+    pub rendered_agents: Mutex<Vec<String>>,
+    pub sessions: Mutex<super::sessions::SessionPool>,
+    /// Prompt state per run, so a cancel that arrives before the prompt is
+    /// sent stops the run instead of reaching an idle session.
+    pub prompts: Mutex<super::turn::PromptGate>,
 }
 
 impl Shared {
@@ -88,6 +94,9 @@ impl Shared {
             proxy,
             persistent: Arc::new(crate::persistent::PersistentRegistry::new()),
             bridge: Arc::new(crate::agent_bridge::Registry::new()),
+            rendered_agents: Mutex::new(Vec::new()),
+            sessions: Mutex::new(Default::default()),
+            prompts: Mutex::new(Default::default()),
         }
     }
 
@@ -141,11 +150,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
-    if shared.attribution.current().is_some()
-        && state.active_run().is_none_or(|run| run.state.is_terminal())
-    {
-        shared.attribution.clear();
-    }
+    release_finished_attribution(shared, state);
     state.state_error = sync_terminal_runs(shared, state);
     finish_private_runs(shared, state);
     let text = state
@@ -156,6 +161,20 @@ pub(crate) fn persist_locked(shared: &Arc<Shared>, state: &mut Tracker) {
         let message = format!("cannot write supervisor state: {error}");
         eprintln!("hutch supervisor: {message}");
         state.state_error = Some(message);
+    }
+}
+
+/// Drops proxy attribution for agent runs that ended or that this tracker no
+/// longer knows, so a late model call is never billed to a finished run.
+fn release_finished_attribution(shared: &Arc<Shared>, state: &Tracker) {
+    for run_id in shared.attribution.agent_runs() {
+        let live = state
+            .runs
+            .iter()
+            .any(|run| run.run_id == run_id && !run.state.is_terminal());
+        if !live {
+            shared.attribution.finish(&run_id);
+        }
     }
 }
 
@@ -209,6 +228,18 @@ fn finish_private_runs(shared: &Arc<Shared>, state: &Tracker) {
     }
 }
 
+/// The engine binary, its pin and the config directory ZeroClaw reads, for
+/// probes that run the same binary the supervisor starts.
+pub(crate) fn engine(shared: &Arc<Shared>) -> Result<(PathBuf, Pin, PathBuf), SupervisorError> {
+    let (binary, pin) = resolve_binary(shared)?;
+    let config_dir = shared
+        .config
+        .config_dir
+        .clone()
+        .unwrap_or_else(|| crate::supervisor::paths::config_dir(&shared.config.app_data));
+    Ok((binary, pin, config_dir))
+}
+
 fn resolve_binary(shared: &Arc<Shared>) -> Result<(PathBuf, Pin), SupervisorError> {
     if let Some(binary) = &shared.config.binary {
         return Ok((binary.clone(), shared.config.pin.clone()));
@@ -246,6 +277,19 @@ pub(crate) fn request(
     params: Json,
     timeout: std::time::Duration,
 ) -> Result<Json, AcpError> {
+    let pending = submit(shared, method, params)?;
+    await_reply(shared, pending, timeout)
+}
+
+pub(crate) type PendingReply = (u64, std::sync::mpsc::Receiver<Result<Json, AcpError>>);
+
+/// Queues a request for the child and returns its pending reply. The line is
+/// written in submission order, so a later notification follows it.
+pub(crate) fn submit(
+    shared: &Arc<Shared>,
+    method: &str,
+    params: Json,
+) -> Result<PendingReply, AcpError> {
     let id = shared
         .next_id
         .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -263,6 +307,14 @@ pub(crate) fn request(
         lock(&shared.pending).remove(&id);
         return Err(AcpError::Disconnected);
     }
+    Ok((id, receiver))
+}
+
+pub(crate) fn await_reply(
+    shared: &Arc<Shared>,
+    (id, receiver): PendingReply,
+    timeout: std::time::Duration,
+) -> Result<Json, AcpError> {
     match receiver.recv_timeout(timeout) {
         Ok(outcome) => outcome,
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
@@ -291,6 +343,9 @@ fn deliver(shared: &Arc<Shared>, id: &Json, result: Option<Json>, error: Option<
 }
 
 pub(crate) fn handle_incoming(shared: &Arc<Shared>, line: &str) {
+    if super::sessions::absorb_replay(shared, line) {
+        return;
+    }
     shared.observe_inbound(line);
     match acp::parse_message(line) {
         Ok(AcpMessage::Response { id, result, error }) => deliver(shared, &id, result, error),

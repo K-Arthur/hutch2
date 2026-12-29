@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": [
+      "binaries/hutch-daemon",
+      "binaries/hutch-tui"
+    ],
+    "resources": {
+      "binaries/engine/": "engine/"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["curl"],
+        "recommends": ["libsecret-tools"]
+      },
+      "rpm": {
+        "depends": ["curl"]
+      }
+    }
+  }
+}

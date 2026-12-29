@@ -1,4 +1,6 @@
 import { runView } from "./run-view.js";
+import { readyMadeTask } from "./ready-made-tasks.js";
+import { openPrivateChat } from "./new-chat-action.js";
 import { setupAttachments } from "./attachment-view.js";
 import { bindComposerInteractions } from "./chat-composer-bind.js";
 import { createCardHook } from "./chat-card-hook.js";
@@ -41,7 +43,7 @@ export function bindChat(main, ctx) {
   const drafts = (ctx.state.composerDrafts ||= {});
   const sendPrompt = async (rawText) => {
     if (needsSetup) {
-      ctx.showError(new Error("Setup is not finished. Connect a provider or choose a local model first."));
+      ctx.showError(new Error("Hutch isn't ready yet. Choose an AI service in setup first."));
       return;
     }
     try {
@@ -63,6 +65,7 @@ export function bindChat(main, ctx) {
       delete drafts[draftKey];
       ctx.state.chats = await ctx.api.listChats();
       ctx.refreshSidebar();
+      main.querySelector("[data-ready-tasks]")?.remove();
       await runView.begin(run, prompt);
     } catch (error) {
       if (rawText) {
@@ -122,7 +125,7 @@ export function bindChat(main, ctx) {
 
   if (needsSetup && composer) {
     composer.setAttribute("disabled", "");
-    composer.setAttribute("placeholder", "Finish setup to connect a provider");
+    composer.setAttribute("placeholder", "Finish getting Hutch ready to start");
   }
 
   composerCtl = bindComposerInteractions({
@@ -183,8 +186,27 @@ export function bindChat(main, ctx) {
     handleDecision(approvalId, decision);
   });
 
+  const startReadyMade = (taskId) => {
+    const task = readyMadeTask(taskId);
+    if (!task) return;
+    if (task.start === "private") return openPrivateChat(ctx.state, ctx.refreshSidebar, ctx.navigate);
+    if (task.start === "draft") {
+      composer?.setValue?.(task.prompt);
+      composer?.focus?.();
+      return;
+    }
+    return sendPrompt(task.prompt);
+  };
+  const pending = isMain ? ctx.state.pendingStart : null;
+  if (pending) {
+    delete ctx.state.pendingStart;
+    startReadyMade(pending.taskId);
+  }
+
   main.addEventListener("click", async (event) => {
     const path = event.composedPath();
+    const ready = path.find((item) => item?.dataset?.readyTask);
+    if (ready) return startReadyMade(ready.dataset.readyTask);
     const stop = path.find((item) => item?.dataset?.action === "stop-run");
     if (stop) return runView.cancel();
     const retry = path.find((item) => item?.dataset?.action === "retry-run");

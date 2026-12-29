@@ -19,7 +19,7 @@ use crate::subscription::encoding::{base64url, random_bytes};
 mod apps;
 mod begin;
 mod exchange;
-mod listener;
+use crate::oauth::listener;
 mod profile;
 
 pub use apps::{list as list_apps, put as put_app, remove as remove_app};

@@ -328,6 +328,11 @@ export function bindSettings(main, ctx) {
       .then((module) => module.bindCreatorSettings(main, ctx))
       .catch((error) => ctx.showError?.(error));
   }
+  if (main.querySelector("[data-computer-settings]")) {
+    import("./computer-load.js")
+      .then((module) => module.bindComputerSettings(main, ctx))
+      .catch((error) => ctx.showError?.(error));
+  }
   if (main.querySelector("[data-video-editor]")) {
     import("./settings-video-editor-bind.js")
       .then((module) => module.bindVideoEditor(main, ctx))

@@ -7,6 +7,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 mod acp;
+mod agents;
 mod approvals;
 pub mod coding;
 mod health;
@@ -16,7 +17,9 @@ mod logs;
 mod persistent;
 mod pin;
 mod pin_cache;
+pub mod release;
 mod runtime;
+mod sessions;
 mod settings;
 mod state;
 mod turn;
@@ -27,6 +30,7 @@ pub mod paths;
 pub use coding::{CodingError, CodingLane, CodingSettings, CodingStart};
 pub use install::{InstalledRecord, UpdateReceipt, install_binary, installed_record};
 pub use pin::Pin;
+pub use sessions::{ConversationSession, DEFAULT_POOL_CAP, IDLE_CLOSE, SessionOpening};
 pub use settings::{SupervisorConfig, SupervisorError};
 
 pub type InboundObserver = Arc<dyn Fn(&str) + Send + Sync>;
@@ -51,6 +55,8 @@ pub struct PromptTurn {
     pub origin_channel: Option<String>,
     pub origin_ref: Option<String>,
     pub persistent: Option<crate::persistent::PersistentRun>,
+    /// The conversation this turn answers, so its session is kept and reused.
+    pub conversation: Option<ConversationSession>,
 }
 
 impl PromptTurn {
@@ -67,6 +73,7 @@ impl PromptTurn {
             origin_channel: None,
             origin_ref: None,
             persistent: None,
+            conversation: None,
         }
     }
 
@@ -127,6 +134,8 @@ impl Supervisor {
             coding_settings,
         ));
         let tracker = Tracker::new(config.max_restarts, installed);
+        let runs = Arc::clone(&attribution);
+        policy.set_agent_runs(Some(Arc::new(move |agent: &str| runs.busy(agent))));
         let shared = Arc::new(runtime::Shared::new(
             config,
             tracker,
@@ -230,6 +239,11 @@ impl Supervisor {
     pub fn update(&mut self, source: &Path, pin: &Pin) -> Result<UpdateReceipt, SupervisorError> {
         let _guard = runtime::lock(&self.shared.operation);
         lifecycle::update_locked(&self.shared, source, pin)
+    }
+
+    /// The engine binary, its pin and ZeroClaw's config directory.
+    pub fn engine(&self) -> Result<(PathBuf, Pin, PathBuf), SupervisorError> {
+        runtime::engine(&self.shared)
     }
 
     pub fn status(&self) -> Status {

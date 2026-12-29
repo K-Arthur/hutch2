@@ -65,6 +65,14 @@ export const api = {
   routines: () => invoke("list_routines"),
   routineCreate: (payload) => invoke("routine_create", { payload }),
   routineToggle: (routineId, enabled) => invoke("routine_toggle", { routineId, enabled }),
+  routineRun: (routineId) => invoke("routine_run", { routineId }),
+  routineGet: (routineId) => invoke("routine_get", { routineId }),
+  routinePreview: (form) => invoke("routine_preview", { form }),
+  routineSave: (form) => invoke("routine_save", { form }),
+  routineHistory: (routineId) => invoke("routine_history", { routineId }),
+  hookView: (botId, path) => invoke("hook_view", { botId, path }),
+  hookIssue: (botId, path, key) => invoke("hook_issue", { botId, path, key }),
+  hookRevoke: (botId, path) => invoke("hook_revoke", { botId, path }),
   studioView: () => invoke("studio_view"),
   studioPlanCreate: (payload) => invoke("studio_plan_create", { payload }),
   studioItemAdd: (planId, payload) => invoke("studio_item_add", { planId, payload }),
@@ -219,6 +227,7 @@ export const api = {
   codingDiffAction: (runId, action) => invoke("coding_diff_action", { runId, action }),
   channelsList: () => invoke("channels_list"),
   channelSave: (payload) => invoke("channel_save", { payload }),
+  telegramFindSender: (token) => invoke("telegram_find_sender", { token }),
   modelsCatalog: () => invoke("models_catalog"),
   windowCloseOrHide: () => invoke("window_close_or_hide"),
   appQuitNow: () => invoke("app_quit_now"),
@@ -231,6 +240,8 @@ export const api = {
   connectPlanKey: (planId, key) => invoke("onboarding_connect_plan_key", { planId, key }),
   connectLocal: (providerId, apiBase, model) =>
     invoke("onboarding_connect_local", { providerId, apiBase, model }),
+  onboardingStarter: () => invoke("onboarding_starter"),
+  onboardingOpenSite: (site) => invoke("onboarding_open_site", { site }),
   detectLocal: () => invoke("onboarding_local_detect"),
   localSize: (model) => invoke("onboarding_local_size", { model }),
   localDownload: (model) => invoke("onboarding_local_download", { model }),
@@ -238,6 +249,7 @@ export const api = {
   workspaceDefault: () => invoke("onboarding_workspace_default"),
   chooseWorkspace: () => invoke("onboarding_choose_workspace"),
   setWorkspace: (path) => invoke("onboarding_set_workspace", { path }),
+  useDefaultWorkspace: () => invoke("onboarding_use_default_workspace"),
   permissions: () => invoke("onboarding_permissions"),
   practiceStart: () => invoke("onboarding_practice_start"),
   practiceStatus: () => invoke("onboarding_practice_status"),
@@ -282,4 +294,14 @@ export const api = {
     window.__TAURI__.event.listen("preview-changed", (event) => handler(event.payload)),
   onMediaEvent: (handler) =>
     window.__TAURI__.event.listen("media-event", (event) => handler(event.payload)),
+  abcRequest: (method, path, body = null, key = null) =>
+    invoke("abc_request", { method, path, body, key }),
+  botPackageOpen: () => invoke("bot_package_open"),
+  botPackageSave: (name, pkg) => invoke("bot_package_save", { name, package: pkg }),
+  conversationWatch: (conversationId, after = 0) =>
+    invoke("conversation_watch", { conversationId, after }),
+  conversationUnwatch: () => invoke("conversation_unwatch"),
+  conversationsImportDesktop: () => invoke("conversations_import_desktop"),
+  onConversationEvent: (handler) =>
+    window.__TAURI__.event.listen("conversation-event", (event) => handler(event.payload)),
 };

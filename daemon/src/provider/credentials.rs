@@ -9,6 +9,8 @@
 mod allowlist;
 mod backend;
 mod keychain_tool;
+#[cfg(windows)]
+mod keychain_windows;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -234,6 +236,30 @@ pub trait CredentialStore: Send + Sync {
         present_reply(
             self.invoke("mcp_credential.present", reference, None)?,
             "mcp_credential.present",
+        )
+    }
+
+    /// Read the Ed25519 key that signs this user's bot packages.
+    fn publisher_key_resolve(&self, reference: &str) -> Result<String, String> {
+        resolve_reply(
+            self.invoke("publisher_key.resolve", reference, None)?,
+            "publisher_key.resolve",
+        )
+    }
+
+    /// Store the bot package publisher key, made once on first export.
+    fn publisher_key_store(&self, reference: &str, secret: &str) -> Result<(), String> {
+        store_reply(
+            self.invoke("publisher_key.store", reference, Some(secret))?,
+            "publisher_key.store",
+        )
+    }
+
+    /// Report whether the publisher key exists without reading it.
+    fn publisher_key_present(&self, reference: &str) -> Result<bool, String> {
+        present_reply(
+            self.invoke("publisher_key.present", reference, None)?,
+            "publisher_key.present",
         )
     }
 }

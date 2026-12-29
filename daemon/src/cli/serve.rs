@@ -93,9 +93,17 @@ fn prepare_engine(
     if let Some(source) = options.value("source") {
         let installed = installed_record(app_data).map_err(|error| error.to_string())?;
         if options.flag("reinstall") || installed.is_none() {
-            supervisor
-                .install(Path::new(source), pin)
-                .map_err(|error| error.to_string())?;
+            let (binary, unpacked) = hutch_daemon::supervisor::release::binary_from_source(
+                Path::new(source),
+                &app_data.join("bin"),
+            )?;
+            let result = supervisor
+                .install(&binary, pin)
+                .map_err(|error| error.to_string());
+            if let Some(dir) = unpacked {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+            result?;
         }
     }
     if installed_record(app_data)

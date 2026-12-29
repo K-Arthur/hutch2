@@ -46,10 +46,43 @@ fn respond(shared: &Arc<Shared>, id: &Json, params: Json) -> Result<(), String> 
             }
         }
     };
+    let decision = bind_delegates(shared, &permission, &run_id, decision);
     let response =
         bridge::acp_response(decision, &permission.option_ids, &permission.option_kinds)?;
     send_line(shared, acp::response(id, response));
     Ok(())
+}
+
+/// An allowed `delegate` call: each delegate's model calls bill this run and
+/// stop with it. A delegate that became busy meanwhile turns the allow into a
+/// deny, so its calls never land in two runs.
+fn bind_delegates(
+    shared: &Arc<Shared>,
+    permission: &bridge::AcpPermission,
+    run_id: &str,
+    decision: Decision,
+) -> Decision {
+    if decision != Decision::Allow || permission.tool != "delegate" {
+        return decision;
+    }
+    let parent = shared
+        .attribution
+        .active(run_id)
+        .map(|active| active.bot_id);
+    let (Some(parent), Some(targets)) =
+        (parent, crate::policy::delegate_targets(&permission.summary))
+    else {
+        return Decision::Deny;
+    };
+    for target in targets {
+        if let Err(error) = shared.attribution.bind_delegate(run_id, &parent, &target) {
+            shared
+                .log
+                .line("supervisor", &format!("delegate refused: {error}"));
+            return Decision::Deny;
+        }
+    }
+    decision
 }
 
 /// A bridge tool is gated by the daemon when the call arrives, with the full
@@ -94,17 +127,20 @@ fn respond_bridge(
 
 fn run_for(shared: &Arc<Shared>, session_id: Option<&str>) -> Result<String, String> {
     let state = lock(&shared.inner);
-    if let Some(session) = session_id
-        && let Some(run) = state
-            .runs
-            .iter()
-            .rev()
-            .find(|run| run.session_id.as_deref() == Some(session) && !run.state.is_terminal())
-    {
-        return Ok(run.run_id.clone());
+    if let Some(session) = session_id {
+        return state
+            .live_runs()
+            .filter(|run| run.session_id.as_deref() == Some(session))
+            .last()
+            .map(|run| run.run_id.clone())
+            .ok_or_else(|| format!("no live run owns session {session}"));
     }
-    state
-        .active_run()
-        .map(|run| run.run_id.clone())
-        .ok_or_else(|| "no active run matches the permission request".to_string())
+    let mut live = state.live_runs();
+    match (live.next(), live.next()) {
+        (Some(run), None) => Ok(run.run_id.clone()),
+        (None, _) => Err("no active run matches the permission request".to_string()),
+        (Some(_), Some(_)) => Err(
+            "a permission request without a session cannot name one of several runs".to_string(),
+        ),
+    }
 }

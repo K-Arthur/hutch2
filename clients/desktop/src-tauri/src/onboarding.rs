@@ -125,6 +125,25 @@ pub fn onboarding_connect_local(
 }
 
 #[tauri::command(async)]
+pub fn onboarding_starter() -> Value {
+    crate::starter::describe()
+}
+
+/// Opens one of the sites the guided setups send people to. Only these
+/// fixed addresses can be opened, never one passed in.
+#[tauri::command(async)]
+pub fn onboarding_open_site(site: String) -> Result<Value, String> {
+    let url = match site.as_str() {
+        "ollama" => "https://ollama.com/download",
+        "groq" => "https://console.groq.com/keys",
+        "botfather" => "https://t.me/BotFather",
+        other => return Err(format!("no site called {other} can be opened here")),
+    };
+    platform::open_url(url)?;
+    Ok(json!({ "opened": url }))
+}
+
+#[tauri::command(async)]
 pub fn onboarding_local_detect() -> Value {
     local_models::detect()
 }
@@ -152,6 +171,25 @@ pub fn onboarding_workspace_default() -> Value {
         "path": path.to_string_lossy(),
         "exists": path.exists(),
     })
+}
+
+/// The quick start's folder: the default Hutch folder, made if it is missing,
+/// then set as the workspace exactly as the full setup's workspace step does.
+#[tauri::command(async)]
+pub fn onboarding_use_default_workspace(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    let path = setup::default_workspace();
+    std::fs::create_dir_all(&path)
+        .map_err(|error| format!("cannot make the Hutch folder {}: {error}", path.display()))?;
+    let client = connected_client(&app, &state)?;
+    let policy = provider_setup::set_workspace(&client, &path.to_string_lossy())?;
+    Ok(json!({
+        "path": path.to_string_lossy(),
+        "policy": policy,
+        "status": setup::status(&state.app_data),
+    }))
 }
 
 #[tauri::command(async)]

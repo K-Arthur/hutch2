@@ -22,7 +22,7 @@ pub(crate) fn spawn_child_locked(
     restarted: bool,
 ) -> Result<StartReceipt, SupervisorError> {
     let (binary, pin) = prepare_binary(shared)?;
-    let config_dir = prepare_config(shared)?;
+    let (config_dir, agents) = prepare_config(shared)?;
     {
         let mut state = lock(&shared.inner);
         state.daemon = DaemonState::Starting;
@@ -30,13 +30,14 @@ pub(crate) fn spawn_child_locked(
         persist_locked(shared, &mut state);
     }
     shared.changed.notify_all();
-    let current = match spawn_process(shared, &binary, &config_dir) {
+    let current = match spawn_process(shared, &binary, &config_dir, &agents) {
         Ok(current) => current,
         Err(error) => {
             record_failure(shared, FailureKind::SpawnFailed, error.to_string());
             return Err(error);
         }
     };
+    *lock(&shared.rendered_agents) = agents;
     {
         let mut state = lock(&shared.inner);
         state.pid = Some(current.pid);
@@ -65,30 +66,32 @@ fn prepare_binary(shared: &Arc<Shared>) -> Result<(PathBuf, Pin), SupervisorErro
     Ok((binary, pin))
 }
 
-fn prepare_config(shared: &Arc<Shared>) -> Result<PathBuf, SupervisorError> {
+fn prepare_config(shared: &Arc<Shared>) -> Result<(PathBuf, Vec<String>), SupervisorError> {
     let config_dir = shared
         .config
         .config_dir
         .clone()
         .unwrap_or_else(|| crate::supervisor::paths::config_dir(&shared.config.app_data));
-    if let Err(error) = ensure_config_dir(
+    match ensure_config_dir(
         &config_dir,
         &shared.config.app_data,
         &shared.proxy_base,
         shared.config.bridge_command.as_deref(),
         &shared.log,
     ) {
-        let message = format!(
-            "cannot prepare ZeroClaw config at {}: {error}",
-            config_dir.display()
-        );
-        record_failure(shared, FailureKind::SpawnFailed, message);
-        return Err(SupervisorError::Io {
-            context: "prepare ZeroClaw config".to_string(),
-            source: error,
-        });
+        Ok((_, agents)) => Ok((config_dir, agents)),
+        Err(error) => {
+            let message = format!(
+                "cannot prepare ZeroClaw config at {}: {error}",
+                config_dir.display()
+            );
+            record_failure(shared, FailureKind::SpawnFailed, message);
+            Err(SupervisorError::Io {
+                context: "prepare ZeroClaw config".to_string(),
+                source: error,
+            })
+        }
     }
-    Ok(config_dir)
 }
 
 fn await_ready(
@@ -147,6 +150,7 @@ fn spawn_process(
     shared: &Arc<Shared>,
     binary: &Path,
     config_dir: &Path,
+    agents: &[String],
 ) -> Result<CurrentChild, SupervisorError> {
     let mut command = Command::new(binary);
     command
@@ -155,6 +159,7 @@ fn spawn_process(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    crate::supervisor::agents::add_agent_tokens(shared, binary, agents, &mut command)?;
     if shared.config.bridge_command.is_some() {
         // The bridge reads these from its environment, which it inherits from
         // ZeroClaw. They never go into a file.

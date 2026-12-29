@@ -31,6 +31,8 @@ async function loadApprovals(api, practice = false, scope = "full", focus = null
 }
 
 export async function loadScreen(route, state, api) {
+  const { ABC_ROUTES, loadAbcScreen } = await import("./abc-screens.js");
+  if (ABC_ROUTES.has(route.name)) return loadAbcScreen(route, api);
   switch (route.name) {
     case "chat": {
       const chat = await api.getChat(route.id);
@@ -168,7 +170,10 @@ export async function loadScreen(route, state, api) {
       try {
         const detail = await api.runDetail(route.id);
         const receipts = buildReceipts(detail);
-        return { data: { detail, receipts }, html: renderReceipts(receipts) };
+        const screen = await (await import("./computer-load.js")).screenSection(api, detail);
+        // Browser steps sit under the run's heading, ahead of its receipts.
+        const html = renderReceipts(receipts).replace("</header>", `</header>${screen}`);
+        return { data: { detail, receipts }, html };
       } catch (error) {
         const message = error?.message || String(error);
         return { data: { error: message }, html: renderRunList([], message) };
@@ -272,6 +277,9 @@ export async function loadScreen(route, state, api) {
         const creatorExtras = activeTab === "creator"
           ? await (await import("./screens-studio.js")).loadCreatorSettings(api)
           : null;
+        const computerExtras = activeTab === "computer"
+          ? await (await import("./computer-load.js")).loadComputerSettings(api)
+          : null;
         const videoEditorExtras = activeTab === "video-editor"
           ? await (await import("./screens-studio.js")).loadVideoEditorSettings(api, state)
           : null;
@@ -283,6 +291,7 @@ export async function loadScreen(route, state, api) {
           videoEditor: videoEditorExtras,
           vault: vaultLoad.value,
           vaultError: vaultLoad.error,
+          computer: computerExtras,
           preferences: state.preferences,
           screenReader: state.screenReader || {},
           shortcutsCount,

@@ -109,6 +109,7 @@ impl App {
                 scroll,
             } => self.scroll_record_overlay(key, approval_id, scroll),
             Overlay::RuleEdit(edit) => self.rule_edit_overlay_key(key, edit),
+            Overlay::RoutineEdit(edit) => self.routine_edit_key(key, edit),
             Overlay::RunRecord { run_id, scroll } => {
                 self.scroll_run_record_overlay(key, run_id, scroll)
             }

@@ -22,6 +22,12 @@ export function parseHash(hash = window.location.hash) {
       return rest[0] ? { name: "run", id: rest[0], query } : { name: "runs", query };
     case "assistants":
       return rest[0] ? { name: "assistant", id: rest[0], query } : { name: "assistants", query };
+    case "agents":
+      return rest[0] ? { name: "agent", id: rest[0], query } : { name: "agents", query };
+    case "conversations":
+      return rest[0] ? { name: "conversation", id: rest[0], query } : { name: "conversations", query };
+    case "bots":
+      return { name: "bots", query };
     case "addons":
       return { name: "addons", query };
     case "routines":
@@ -75,7 +81,14 @@ export function navForRoute(route, priorNav) {
     case "assistants":
     case "assistant":
     case "addons":
-      return "assistants";
+    case "agents":
+    case "agent":
+      return "agents";
+    case "conversations":
+    case "conversation":
+      return "conversations";
+    case "bots":
+      return "bots";
     case "routines":
     case "studio":
       return "routines";
@@ -113,6 +126,16 @@ export function routeLabel(route, data) {
       return "Assistants";
     case "addons":
       return "Add-ons";
+    case "agents":
+      return "Agents";
+    case "agent":
+      return data?.agent?.name || "Agent";
+    case "conversations":
+      return "Conversations";
+    case "conversation":
+      return data?.conversation?.title || "Conversation";
+    case "bots":
+      return "Bots";
     case "routines":
       return "Routines";
     case "studio":

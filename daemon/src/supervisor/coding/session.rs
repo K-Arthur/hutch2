@@ -5,8 +5,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use crate::json::Json;
+use crate::provider::proxy::Principal;
 use crate::store::{TerminalRun, TerminalState};
-use crate::supervisor::coding::config::proxy_key_sentinel;
 use crate::supervisor::coding::diff::snapshot;
 use crate::supervisor::coding::finalize::{self, FinalizeInput};
 use crate::supervisor::coding::gate::{self, GateDecision};
@@ -30,6 +30,7 @@ pub fn spawn(context: Arc<LaneContext>, payload: StartPayload) -> Spawned {
     let join = std::thread::spawn(move || {
         let mut ready = Some(ready_tx);
         let outcome = run_actor(&context, &payload, control_rx, &mut ready);
+        context.attribution.retire_run(&payload.run_id);
         if let Err(error) = outcome {
             if let Some(sender) = ready.take() {
                 let _ = sender.send(Err(error));
@@ -71,7 +72,6 @@ fn run_actor(
             abort_run(context, payload, &mut active, state, detail)?
         }
     }
-    context.attribution.clear();
     active
         .child
         .shutdown_child(context.settings.teardown_timeout);
@@ -122,7 +122,12 @@ fn start_session(
     payload: &StartPayload,
     ready: &mut Option<Sender<Result<Started, CodingError>>>,
 ) -> Result<Active, CodingError> {
-    let env = payload.dirs.environment(proxy_key_sentinel());
+    // OpenCode's proxy calls carry a token minted for this run alone.
+    let token = context
+        .attribution
+        .mint(Principal::Run(payload.run_id.clone()))
+        .map_err(|message| CodingError::new("backend_error", message))?;
+    let env = payload.dirs.environment(&token);
     let (child, inbound) = AcpChild::spawn(
         &payload.binary,
         &payload.workspace,
@@ -133,6 +138,9 @@ fn start_session(
         open_session(&child, &inbound, payload, context)?;
     trace.set_session_id(&session_id);
     let snapshot = snapshot::capture(&payload.workspace, &payload.dirs.baseline_dir)?;
+    context
+        .attribution
+        .set_coding(&payload.run_id, &payload.bot_id, &payload.chat_id);
     process::send_request(
         &child,
         &mut trace,
@@ -140,10 +148,7 @@ fn start_session(
         "session/prompt",
         protocol::session_prompt_params(&session_id, &payload.prompt),
     )?;
-    context
-        .attribution
-        .set_conversation(&payload.run_id, &payload.bot_id, &payload.chat_id);
-    notify_ready(ready, &session_id, child.pid, context)?;
+    notify_ready(ready, &session_id, child.pid)?;
     Ok(Active {
         child,
         inbound,
@@ -195,7 +200,6 @@ fn notify_ready(
     ready: &mut Option<Sender<Result<Started, CodingError>>>,
     session_id: &str,
     pid: u32,
-    context: &Arc<LaneContext>,
 ) -> Result<(), CodingError> {
     let Some(sender) = ready.take() else {
         return Ok(());
@@ -205,10 +209,7 @@ fn notify_ready(
             session_id: session_id.to_string(),
             pid,
         }))
-        .map_err(|_| {
-            context.attribution.clear();
-            CodingError::new("backend_error", "coding starter disappeared")
-        })
+        .map_err(|_| CodingError::new("backend_error", "coding starter disappeared"))
 }
 
 pub(super) fn turn_loop(

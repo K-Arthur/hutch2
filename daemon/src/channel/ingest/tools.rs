@@ -141,6 +141,7 @@ fn append_terminal(
     } else {
         "completed"
     };
+    let delegated = super::delegation::outcome(tool_status, output.as_deref());
     let mut receipt = ingest.receipt(
         &proposal.tool_call_id,
         "execution",
@@ -162,6 +163,9 @@ fn append_terminal(
         receipt,
     });
     store_event(ingest, run, EventType::ToolExecuted, payload);
+    if proposal.tool_name == super::delegation::TOOL {
+        super::delegation::end_one(ingest, run, &proposal.tool_call_id, delegated);
+    }
 }
 
 fn store_denial(

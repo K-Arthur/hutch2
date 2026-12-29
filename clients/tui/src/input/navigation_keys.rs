@@ -6,6 +6,13 @@ use crate::work::RunPane;
 use crate::work::chats::runs_in_chat;
 
 impl App {
+    /// The agent lifecycle keys first, then the roster's own.
+    pub(super) fn key_assistants_or_lifecycle(&mut self, key: KeyEvent) {
+        if !self.abc_roster_key(key) {
+            self.key_assistants(key);
+        }
+    }
+
     pub(super) fn key_assistants(&mut self, key: KeyEvent) {
         let count = self.bots.len();
         let current = self.work.roster_selected.min(count.saturating_sub(1));
@@ -167,7 +174,7 @@ impl App {
                 self.set_notice("provider metadata reloaded from the router records");
             }
             KeyCode::Tab => self.switch_settings_tab(3),
-            KeyCode::Char(digit @ '1'..='5') => {
+            KeyCode::Char(digit @ '1'..='6') => {
                 self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
             }
             _ => {}

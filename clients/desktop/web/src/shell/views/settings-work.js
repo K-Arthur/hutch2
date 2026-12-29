@@ -1,6 +1,7 @@
 import { escapeHtml } from "../util.js";
 import { renderPermissions } from "../settings-sections.js";
 import { BARRED_CLASSES } from "../permissions-model.js";
+import { renderAiServiceAdvanced, renderAiServiceNow } from "./settings-ai-service.js";
 
 const RULE_FILTERS = [
   ["all", "All"],
@@ -96,7 +97,7 @@ export function renderRulesTab(rules, filter = "all") {
 }
 
 function channelHint(enabled, hasCredential, target, targetLabel) {
-  if (!enabled) return "Off — nothing is being polled.";
+  if (!enabled) return "Off. Hutch isn't listening here.";
   if (!hasCredential) return "Needs a credential stored in the OS keychain.";
   return target ? `${targetLabel} ${escapeHtml(target)} · credential in the OS keychain` : "Credential in the OS keychain.";
 }
@@ -132,7 +133,7 @@ export function renderChannelsTab(channels) {
           <div><hutch-button size="sm" variant="secondary" data-channel-open="email">${em.enabled ? "Manage" : "Configure email"}</hutch-button></div>
         </div>
       </div>
-      <p class="settings-hint">Channel changes are read by the daemon worker at startup; restart Hutch after saving.</p>
+      <p class="settings-hint">Hutch picks up changes here the next time it starts.</p>
     </hutch-panel>
     <hutch-panel>
       <span slot="header" class="panel-title">What a channel can do</span>
@@ -140,7 +141,7 @@ export function renderChannelsTab(channels) {
     </hutch-panel>`;
 }
 
-export function renderModelsTab(prefs, catalog) {
+export function renderModelsTab(prefs, catalog, daemon = null) {
   const m = prefs?.models || {};
   const mode = m.run_mode || "hybrid";
   const modeBtns = RUN_MODES.map(
@@ -165,7 +166,7 @@ export function renderModelsTab(prefs, catalog) {
     if (id) modelOpts.push({ id, label: `${id} (${lm.provider})` });
   }
   const makeSelect = (key, current) => {
-    const opts = ['<option value="">Workspace auto-route</option>']
+    const opts = ['<option value="">Let Hutch choose</option>']
       .concat(modelOpts.map((o) => `<option value="${escapeHtml(o.id)}"${current === o.id ? " selected" : ""}>${escapeHtml(o.label)}</option>`));
     return `<select class="settings-select" data-pref-input="${escapeHtml(key)}">${opts.join("")}</select>`;
   };
@@ -174,7 +175,8 @@ export function renderModelsTab(prefs, catalog) {
     ? localModels.map((lm) => `<div class="limit-row" data-local-model-row="${escapeHtml(lm.id || "")}"><span class="mono">${escapeHtml(lm.id || lm.name)}</span><span>${escapeHtml(`${lm.provider} · ${lm.size || "size unknown"}`)}</span></div>`).join("")
     : `<p class="settings-hint">No local models are answering right now. Ollama and LM Studio are checked on their default ports.</p>`;
 
-  return `<hutch-panel>
+  return `${renderAiServiceNow(catalog)}
+    <hutch-panel>
       <span slot="header" class="panel-title">Where assistants may run</span>
       <div class="setting-row">
         <div class="setting-copy"><span class="setting-name">Run mode</span><span class="setting-note">Hybrid uses connected cloud services or local models. Local only keeps every job on this computer. Strict offline also stops web pages and update checks.</span></div>
@@ -184,11 +186,11 @@ export function renderModelsTab(prefs, catalog) {
     <hutch-panel>
       <span slot="header" class="panel-title">New chats</span>
       <div class="setting-row">
-        <div class="setting-copy"><span class="setting-name">Start with</span><span class="setting-note">Preference stored on this computer for new chat defaults.</span></div>
+        <div class="setting-copy"><span class="setting-name">Start with</span><span class="setting-note">The AI new chats start with.</span></div>
         ${makeSelect("models.default_model", m.default_model || "")}
       </div>
       <div class="setting-row">
-        <div class="setting-copy"><span class="setting-name">If it's unavailable</span><span class="setting-note">Preference stored on this computer for fallback routing.</span></div>
+        <div class="setting-copy"><span class="setting-name">If it's unavailable</span><span class="setting-note">What Hutch uses when that one doesn't answer.</span></div>
         ${makeSelect("models.fallback_model", m.fallback_model || "")}
       </div>
     </hutch-panel>
@@ -199,8 +201,9 @@ export function renderModelsTab(prefs, catalog) {
         <div class="setting-copy"><span class="setting-name">Download another model</span><span class="setting-note">The size is read from the Ollama registry before anything downloads.</span></div>
         <a class="row-action" href="#/onboarding">Open model setup</a>
       </div>
-      <p class="view-note">Cloud services and keys are in Connections. In any chat, the model list only offers what your run mode allows.</p>
-    </hutch-panel>`;
+      <p class="view-note">In any chat, the model list only offers what your run mode allows.</p>
+    </hutch-panel>
+    ${renderAiServiceAdvanced(daemon)}`;
 }
 
 export function renderBriefTab(prefs) {

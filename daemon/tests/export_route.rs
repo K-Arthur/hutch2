@@ -102,7 +102,7 @@ fn post_export(port: u16, body: &str) -> (u16, Json) {
 }
 
 fn create_run(port: u16) -> String {
-    let body = r#"{"prompt":"Export my chat","bot_id":"test"}"#;
+    let body = r#"{"prompt":"Export my chat","bot_id":"default"}"#;
     let (status, response) = call_headers(
         port,
         "POST",
@@ -154,7 +154,7 @@ fn export_body(format: &str, run_id: &str, title: &str) -> String {
                 ("id", Json::string("local-export")),
                 ("title", Json::string(title)),
                 ("kind", Json::string("chat")),
-                ("assistant_id", Json::string("test")),
+                ("assistant_id", Json::string("default")),
                 ("assistant_name", Json::string("Hutch")),
             ]),
         ),

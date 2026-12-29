@@ -11,7 +11,7 @@ function engineControl(daemon) {
   const connection =
     daemon?.connection || (daemon?.channel === false ? "disconnected" : "connected");
   if (connection === "connecting") {
-    return `<button class="menu-item" type="button" disabled>Connecting to daemon…</button>`;
+    return `<button class="menu-item" type="button" disabled>Starting Hutch…</button>`;
   }
   if (connection !== "connected") {
     return `<button class="menu-item" type="button" data-action="daemon-retry">Retry daemon connection</button>`;
@@ -29,7 +29,9 @@ function engineControl(daemon) {
 const NAV = [
   ["feed", "compass", "Feed", "#/feed"],
   ["activity", "activity", "Activity", "#/activity"],
-  ["assistants", "users", "Assistants", "#/assistants"],
+  ["agents", "users", "Agents", "#/agents"],
+  ["bots", "tag", "Bots", "#/bots"],
+  ["conversations", "message", "Conversations", "#/conversations"],
   ["routines", "clock", "Routines", "#/routines"],
   ["files", "folder", "Files", "#/files"],
 ];
@@ -166,6 +168,12 @@ function topbarContextActions(route, data) {
   if (route.name === "feed-instructions") {
     return `<a class="row-action" href="#/feed">Cancel</a>
       <hutch-button kind="primary" size="sm" data-action="save-feed-instructions">Save</hutch-button>`;
+  }
+  if (route.name === "agents") {
+    return `<button class="row-action" type="button" data-action="open-new-agent">New agent</button>`;
+  }
+  if (route.name === "conversations" || route.name === "conversation") {
+    return `<button class="row-action" type="button" data-action="open-new-conversation">New conversation</button>`;
   }
   if (route.name === "assistants" || route.name === "assistant") {
     return `<button class="row-action" type="button" data-action="open-add-assistant">New assistant</button>`;

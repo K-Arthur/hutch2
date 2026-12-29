@@ -217,7 +217,7 @@ pub fn get(port: u16, path: &str) -> Json {
 pub fn create_run(port: u16, prompt: &str, key: &str) -> String {
     let body = Json::object(vec![
         ("prompt", Json::string(prompt)),
-        ("bot_id", Json::string("test")),
+        ("bot_id", Json::string("default")),
     ])
     .to_string();
     let (status, body) = call(port, "POST", "/v1/runs", Some(key), &body);

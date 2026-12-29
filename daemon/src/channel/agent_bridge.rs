@@ -10,6 +10,7 @@ use std::sync::Arc;
 use crate::agent_bridge::{self, BridgeTool, Context, Origin, Runner};
 use crate::json::Json;
 use crate::media::MediaService;
+use crate::policy::PolicyGate;
 use crate::studio::StudioService;
 
 use super::{ChannelState, http};
@@ -22,6 +23,14 @@ struct Services {
     app_data: std::path::PathBuf,
     store: Arc<crate::store::Store>,
     sessions: Arc<std::sync::Mutex<std::collections::HashMap<String, crate::skills::SkillSession>>>,
+    computer: Arc<crate::computer::Computer>,
+    gate: Arc<PolicyGate>,
+}
+
+impl Services {
+    fn workspace(&self) -> std::path::PathBuf {
+        self.gate.files().workspace.clone()
+    }
 }
 
 impl Runner for Services {
@@ -35,7 +44,49 @@ impl Runner for Services {
             Origin::Media => self.media.call_tool(&tool.name, arguments),
             Origin::Studio => self.studio.call_tool(&tool.name, arguments),
             Origin::Skills => self.run_skill(run_id, &tool.name, arguments),
+            Origin::Computer => {
+                let bot_id = self.run_bot(run_id)?;
+                let workspace = self.workspace();
+                self.computer
+                    .call(run_id, &bot_id, &tool.name, arguments, &workspace)
+            }
         }
+    }
+
+    fn classify(
+        &self,
+        run_id: &str,
+        tool: &BridgeTool,
+        arguments: &Json,
+    ) -> Option<Result<crate::computer::classify::Classified, String>> {
+        if tool.origin != Origin::Computer {
+            return None;
+        }
+        let workspace = self.workspace();
+        Some(
+            self.run_bot(run_id)
+                .map_err(|(_, _, message)| message)
+                .and_then(|bot_id| {
+                    self.computer
+                        .classify(&bot_id, &tool.name, arguments, &workspace)
+                }),
+        )
+    }
+
+    fn revalidate(
+        &self,
+        run_id: &str,
+        tool: &BridgeTool,
+        arguments: &Json,
+        expected: &crate::computer::classify::Classified,
+    ) -> Result<(), String> {
+        if tool.origin != Origin::Computer {
+            return Ok(());
+        }
+        let bot_id = self.run_bot(run_id).map_err(|(_, _, message)| message)?;
+        let workspace = self.workspace();
+        self.computer
+            .revalidate(&bot_id, &tool.name, arguments, expected, &workspace)
     }
 }
 
@@ -165,6 +216,8 @@ pub(super) fn serve(
         app_data: state.app_data.clone(),
         store: Arc::clone(&state.store),
         sessions: Arc::clone(&state.skills_sessions),
+        computer: Arc::clone(&state.computer),
+        gate: Arc::clone(&state.agent_gate),
     };
     let context = Context {
         registry: &state.agent_bridge,

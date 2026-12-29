@@ -1,0 +1,44 @@
+{
+  "records": 22200,
+  "conversations": 100,
+  "load": {
+    "load1": 0.39,
+    "load5": 1.45,
+    "load15": 1.139,
+    "load_per_cpu": 0.097,
+    "cpu_busy_fraction": 0.0
+  },
+  "results": {
+    "startup": {
+      "median": 143.433,
+      "p95": 165.523,
+      "min": 137.565,
+      "max": 165.523,
+      "n": 9
+    },
+    "list": {
+      "median": 0.81,
+      "p95": 1.155,
+      "min": 0.753,
+      "max": 1.155,
+      "n": 9
+    },
+    "post": {
+      "median": 0.353,
+      "p95": 0.543,
+      "min": 0.264,
+      "max": 0.543,
+      "n": 9
+    }
+  },
+  "budget_ms": {
+    "startup": 200.0,
+    "list": 60.0,
+    "post": 50.0
+  },
+  "within_budget": {
+    "startup": true,
+    "list": true,
+    "post": true
+  }
+}

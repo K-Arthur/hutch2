@@ -47,7 +47,7 @@ fn client(state: &AppState) -> Result<DaemonClient, String> {
         .map_err(|error| format!("the channel is unavailable: {error}"))?
         .clone()
         .ok_or_else(|| {
-            "The Hutch daemon service is not connected. Choose Retry to start it.".to_string()
+            "Hutch's background service isn't running. Choose Retry to start it.".to_string()
         })
 }
 

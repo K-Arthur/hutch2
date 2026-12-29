@@ -27,6 +27,37 @@ pub trait Runner: Send + Sync {
         tool: &BridgeTool,
         arguments: &Json,
     ) -> Result<Json, (u16, String, String)>;
+
+    /// For tools whose class depends on what they act on (browser use): the
+    /// class and target judged now. `None` keeps the catalog's class.
+    fn classify(
+        &self,
+        _run_id: &str,
+        _tool: &BridgeTool,
+        _arguments: &Json,
+    ) -> Option<Result<crate::computer::classify::Classified, String>> {
+        None
+    }
+
+    /// Called after a person approves a parked call and before it runs: the
+    /// action must still be the one they approved. A changed target refuses.
+    fn revalidate(
+        &self,
+        run_id: &str,
+        tool: &BridgeTool,
+        arguments: &Json,
+        expected: &crate::computer::classify::Classified,
+    ) -> Result<(), String> {
+        match self.classify(run_id, tool, arguments) {
+            Some(Ok(now)) if &now == expected => Ok(()),
+            Some(Ok(now)) => Err(format!(
+                "the action changed after approval: approved {} on {}, now {} on {}",
+                expected.summary, expected.target, now.summary, now.target
+            )),
+            Some(Err(reason)) => Err(reason),
+            None => Ok(()),
+        }
+    }
 }
 
 pub struct Context<'a> {

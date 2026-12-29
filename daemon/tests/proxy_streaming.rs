@@ -122,7 +122,7 @@ fn seed_run(app_data: &std::path::Path) -> Arc<Store> {
     store
 }
 
-fn stream_request(proxy: &ProxyServer) -> HttpRequest {
+fn stream_request(proxy: &ProxyServer, token: &str) -> HttpRequest {
     let body = Json::object(vec![
         ("model", Json::string("cloud-model")),
         ("stream", Json::from(true)),
@@ -137,12 +137,15 @@ fn stream_request(proxy: &ProxyServer) -> HttpRequest {
     HttpRequest {
         method: "POST".to_string(),
         url: format!("{}/chat/completions", proxy.base_url()),
-        headers: vec![("Content-Type".to_string(), "application/json".to_string())],
+        headers: vec![
+            ("Content-Type".to_string(), "application/json".to_string()),
+            ("Authorization".to_string(), format!("Bearer {token}")),
+        ],
         body: Some(body.to_string()),
     }
 }
 
-fn proxy_fixture(name: &str, upstream: &str) -> (TestDir, Arc<Store>, ProxyServer) {
+fn proxy_fixture(name: &str, upstream: &str) -> (TestDir, Arc<Store>, ProxyServer, String) {
     let dir = TestDir::new(name);
     let app_data = dir.app_data();
     let provider = provider_record(
@@ -169,6 +172,11 @@ fn proxy_fixture(name: &str, upstream: &str) -> (TestDir, Arc<Store>, ProxyServe
     let credentials = Arc::new(MemoryCredentials::new().with("env:STREAM_KEY", "stream-secret"));
     let attribution = Arc::new(ProxyAttribution::new());
     attribution.set("run-stream", "default");
+    let token = attribution
+        .mint(hutch_daemon::provider::proxy::Principal::Agent(
+            "default".to_string(),
+        ))
+        .expect("proxy token");
     let proxy = ProxyServer::start(
         app_data,
         Arc::clone(&store),
@@ -178,15 +186,15 @@ fn proxy_fixture(name: &str, upstream: &str) -> (TestDir, Arc<Store>, ProxyServe
         None,
     )
     .expect("proxy");
-    (dir, store, proxy)
+    (dir, store, proxy, token)
 }
 
 #[test]
 fn streamed_provider_tokens_reach_the_proxy_caller_before_completion() {
     let gate = Arc::new(Gate::new());
     let upstream = streaming_upstream(Arc::clone(&gate));
-    let (_dir, _store, proxy) = proxy_fixture("proxy-stream", &upstream);
-    let request = stream_request(&proxy);
+    let (_dir, _store, proxy, token) = proxy_fixture("proxy-stream", &upstream);
+    let request = stream_request(&proxy, &token);
     let started = Instant::now();
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));
     let callback_seen = Arc::clone(&seen);

@@ -1,4 +1,5 @@
-import { providerById, providerModel, resolveStep } from "./onboarding-model.js";
+import { providerModel, resolveStep } from "./onboarding-model.js";
+import { bindQuickStart } from "./quick-start-bindings.js";
 
 let downloadTimer = 0;
 
@@ -13,6 +14,7 @@ function uiFor(ctx) {
   const ui = (ctx.state.onboardingUi ||= {});
   ui.step = resolveStep(ctx.data.status, ui.step);
   ui.path ||= "key";
+  ui.quick ||= { phase: "welcome", taskId: "plan-week" };
   return ui;
 }
 
@@ -235,6 +237,10 @@ export function bindOnboarding(main, ctx) {
   const ui = uiFor(ctx);
   const view = main.querySelector("[data-onboarding-view]");
   if (!view) return;
+  if (main.querySelector("[data-quick-start]")) {
+    bindQuickStart(main, ctx);
+    return;
+  }
   main.dataset.onboardingBusy = ui.busy ? "true" : "false";
   main.querySelector("[data-provider-select]")?.addEventListener("change", async (event) => {
     ui.provider = event.target.value;

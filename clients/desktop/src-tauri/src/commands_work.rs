@@ -232,6 +232,67 @@ pub fn routine_toggle(
 }
 
 #[tauri::command(async)]
+pub fn routine_run(routine_id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    let client = client_opt(&state);
+    crate::real_routine_files::run_routine(client.as_ref(), &state.app_data, &routine_id)
+}
+
+fn routine_client(state: &State<'_, AppState>) -> Result<crate::channel::DaemonClient, String> {
+    client_opt(state).ok_or_else(|| {
+        "The Hutch engine is stopped. Start the engine to change a routine.".to_string()
+    })
+}
+
+#[tauri::command(async)]
+pub fn routine_get(routine_id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    crate::real_routine_edit::get(&routine_client(&state)?, &routine_id)
+}
+
+#[tauri::command(async)]
+pub fn routine_preview(form: Value, state: State<'_, AppState>) -> Result<Value, String> {
+    crate::real_routine_edit::preview(&routine_client(&state)?, &form)
+}
+
+#[tauri::command(async)]
+pub fn hook_view(
+    bot_id: String,
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    crate::real_hooks::hook_view(&routine_client(&state)?, &bot_id, &path)
+}
+
+/// The answer carries the new token once; nothing on this side keeps it.
+#[tauri::command(async)]
+pub fn hook_issue(
+    bot_id: String,
+    path: String,
+    key: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    crate::real_hooks::issue_token(&routine_client(&state)?, &bot_id, &path, &key)
+}
+
+#[tauri::command(async)]
+pub fn hook_revoke(
+    bot_id: String,
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    crate::real_hooks::revoke_token(&routine_client(&state)?, &bot_id, &path)
+}
+
+#[tauri::command(async)]
+pub fn routine_history(routine_id: String, state: State<'_, AppState>) -> Result<Value, String> {
+    crate::real_routine_history::history(&routine_client(&state)?, &routine_id)
+}
+
+#[tauri::command(async)]
+pub fn routine_save(form: Value, state: State<'_, AppState>) -> Result<Value, String> {
+    crate::real_routine_edit::save(&routine_client(&state)?, &form)
+}
+
+#[tauri::command(async)]
 pub fn memory_save(
     memory_id: String,
     content: String,
@@ -253,6 +314,13 @@ pub fn channels_list(state: State<'_, AppState>) -> Value {
 #[tauri::command(async)]
 pub fn channel_save(payload: Value, state: State<'_, AppState>) -> Result<Value, String> {
     crate::real_channels::save_channel(&state.app_data, &payload)
+}
+
+/// Reads who said hello to the person's new Telegram bot, so the guide can
+/// pair that account without asking for a numeric ID.
+#[tauri::command(async)]
+pub fn telegram_find_sender(token: String) -> Result<Value, String> {
+    crate::telegram_pair::find_sender(&token)
 }
 
 #[tauri::command(async)]

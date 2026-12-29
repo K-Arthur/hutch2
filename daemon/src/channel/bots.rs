@@ -8,7 +8,7 @@ use crate::channel::http::Request;
 use crate::channel::problem::Problem;
 use crate::json::Json;
 
-use super::routes::{self, respond, respond_problem};
+use super::routes;
 
 pub(super) fn route(
     state: &Arc<ChannelState>,
@@ -175,20 +175,34 @@ fn idempotency_key(request: &Request) -> Option<String> {
 fn status(code: &str) -> u16 {
     match code {
         "unknown_bot" => 404,
-        "bot_exists" | "router_config_unavailable" => 409,
+        "bot_exists" | "router_config_unavailable" | "delegate_archived" | "delegate_wider" => 409,
         "internal_error" => 500,
         _ => 400,
     }
 }
 
+/// `/v1/bots` keeps serving agent views through C1 1.x; every response says
+/// it is deprecated and names `/v1/agents` as its successor.
+const DEPRECATION: [(&str, &str); 2] = [
+    ("Deprecation", "true"),
+    ("Link", "</v1/agents>; rel=\"successor-version\""),
+];
+
 fn send(stream: &mut TcpStream, status: u16, value: &Json) -> Result<(), String> {
-    respond(stream, status, value);
+    if let Err(error) = crate::channel::http::respond_with_headers(
+        stream,
+        status,
+        "application/json; charset=utf-8",
+        &DEPRECATION,
+        value.to_string().as_bytes(),
+    ) {
+        eprintln!("hutch channel: cannot write the response: {error}");
+    }
     Ok(())
 }
 
 fn fail(stream: &mut TcpStream, status: u16, problem: Problem) -> Result<(), String> {
-    respond_problem(stream, status, problem);
-    Ok(())
+    send(stream, status, &problem.to_json())
 }
 
 fn not_allowed(stream: &mut TcpStream) -> Result<(), String> {

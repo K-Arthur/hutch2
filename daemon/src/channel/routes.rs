@@ -70,6 +70,12 @@ fn extension_route(
     parts: &[&str],
 ) -> Option<Result<(), String>> {
     super::automation::route(state, request, stream, parts)
+        .or_else(|| super::computer::route(state, request, stream, parts))
+        .or_else(|| super::agents::route(state, request, stream, parts))
+        .or_else(|| super::routines::route(state, request, stream, parts))
+        .or_else(|| super::hooks::route(state, request, stream, parts))
+        .or_else(|| super::conversations::route(state, request, stream, parts))
+        .or_else(|| super::bot_packages::route(state, request, stream, parts))
         .or_else(|| super::export::route(state, request, stream, parts))
         .or_else(|| lifecycle_route(state, request, stream, parts))
         .or_else(|| account::route(state, request, stream, parts))

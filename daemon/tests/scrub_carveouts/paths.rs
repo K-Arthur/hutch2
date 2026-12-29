@@ -21,7 +21,7 @@ use crate::provider::{
 use crate::scrub::{REF, SECRET, credentials, start_run};
 use crate::support::{TestDir, config, pin_for, write_fake};
 
-fn proxy_fixture(name: &str) -> (TestDir, Arc<Store>, MockServer, ProxyServer) {
+fn proxy_fixture(name: &str) -> (TestDir, Arc<Store>, MockServer, ProxyServer, String) {
     let server = MockServer::start(Arc::new(|_request| {
         MockResponse::json(chat_body(
             "gen-1",
@@ -62,6 +62,11 @@ fn proxy_fixture(name: &str) -> (TestDir, Arc<Store>, MockServer, ProxyServer) {
     start_run(&store, "run-proxy");
     let attribution = Arc::new(ProxyAttribution::new());
     attribution.set("run-proxy", "default");
+    let token = attribution
+        .mint(hutch_daemon::provider::proxy::Principal::Agent(
+            "default".to_string(),
+        ))
+        .expect("proxy token");
     let proxy = ProxyServer::start(
         app_data.clone(),
         Arc::clone(&store),
@@ -71,12 +76,12 @@ fn proxy_fixture(name: &str) -> (TestDir, Arc<Store>, MockServer, ProxyServer) {
         None,
     )
     .expect("proxy");
-    (dir, store, server, proxy)
+    (dir, store, server, proxy, token)
 }
 
 #[test]
 fn proxied_request_redacts_tool_result_before_the_model() {
-    let (_dir, store, server, proxy) = proxy_fixture("scrub-proxy");
+    let (_dir, store, server, proxy, token) = proxy_fixture("scrub-proxy");
     let body = Json::object(vec![
         ("model", Json::string("cloud-model")),
         ("stream", Json::from(false)),
@@ -105,7 +110,10 @@ fn proxied_request_redacts_tool_result_before_the_model() {
     let request = HttpRequest {
         method: "POST".to_string(),
         url: format!("{}/chat/completions", proxy.base_url()),
-        headers: vec![("Content-Type".to_string(), "application/json".to_string())],
+        headers: vec![
+            ("Content-Type".to_string(), "application/json".to_string()),
+            ("Authorization".to_string(), format!("Bearer {token}")),
+        ],
         body: Some(body.to_string()),
     };
     let response = SystemHttp.send(&request).expect("proxy call");

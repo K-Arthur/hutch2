@@ -15,6 +15,7 @@ const FLAGS: &[&str] = &[
     "zdr",
     "force",
     "keychain",
+    "release",
 ];
 
 pub struct Options {
@@ -82,13 +83,28 @@ impl Options {
         }
     }
 
+    /// The known pin (the release for this target, or the S0.1 source build)
+    /// whose size matches `source`. Install still checks the full hash.
+    fn known_pin_for(source: &str) -> Pin {
+        let size = std::fs::metadata(source).map(|m| m.len()).ok();
+        let known = [Pin::zeroclaw_spike(), Pin::source_build()];
+        known
+            .iter()
+            .find(|pin| Some(pin.size) == size)
+            .cloned()
+            .unwrap_or_else(Pin::zeroclaw_spike)
+    }
+
     pub fn pin(&self) -> Result<Pin, String> {
         let version = self.value("version");
         let commit = self.value("commit");
         let size = self.value("size");
         let sha256 = self.value("sha256");
         if version.is_none() && commit.is_none() && size.is_none() && sha256.is_none() {
-            return Ok(Pin::zeroclaw_spike());
+            return Ok(match self.value("source") {
+                Some(source) => Self::known_pin_for(source),
+                None => Pin::zeroclaw_spike(),
+            });
         }
         let version = version.ok_or("--version is required with a custom pin")?;
         let commit = commit.ok_or("--commit is required with a custom pin")?;

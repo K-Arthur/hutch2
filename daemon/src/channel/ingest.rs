@@ -7,6 +7,7 @@ use crate::store::payload::{CostSummary, Receipt};
 use crate::store::{Direction, EventType, RecordDraft, Source, SourceKind, Store, StoreError};
 use crate::time::now_rfc3339;
 
+mod delegation;
 mod stream;
 mod tools;
 
@@ -244,6 +245,7 @@ impl Ingest {
                 .and_then(Json::as_str)
                 .unwrap_or("error"),
         );
+        delegation::end_open(self, run, stop_reason);
         let now = now_rfc3339();
         let payload = crate::store::payload::run_ended(
             stop_reason,

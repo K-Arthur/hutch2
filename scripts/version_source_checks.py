@@ -49,6 +49,8 @@ OWNER_CONSTANTS = {
     "clients/tui/src/work/creator_style.rs": ("STYLE_PROFILE_SCHEMA_VERSION",),
     "daemon/src/bots/config.rs": ("BOT_CONFIG_VERSION",),
     "daemon/src/watchers/config.rs": ("WATCHER_CONFIG_VERSION",),
+    "daemon/src/routines/model.rs": ("ROUTINE_CONFIG_VERSION",),
+    "daemon/src/computer/backend.rs": ("COMPUTER_BACKEND_VERSION",),
     "daemon/src/mcp/config.rs": ("MCP_CONFIG_VERSION",),
     "daemon/src/skills/parse.rs": ("SKILL_CONFIG_VERSION",),
 }
@@ -71,7 +73,7 @@ def rust_constants(
     arrays = {
         match.group(1): re.findall(r'"([^"]*)"', match.group(2))
         for match in re.finditer(
-            r"pub const (\w+): &\[&str\] = &\[(.*?)\];", text, re.S
+            r"pub const (\w+): &\[&str\] =\s*&\[(.*?)\];", text, re.S
         )
     }
     return strings, arrays
@@ -123,6 +125,8 @@ def check_rust_constants(
             "C4_CONTRACT_VERSION",
             "BOT_CONFIG_VERSION",
             "WATCHER_CONFIG_VERSION",
+            "ROUTINE_CONFIG_VERSION",
+            "COMPUTER_BACKEND_VERSION",
             "MCP_CONFIG_VERSION",
             "SKILL_CONFIG_VERSION",
         ),

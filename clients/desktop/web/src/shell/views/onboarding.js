@@ -1,7 +1,9 @@
 import { escapeHtml } from "../util.js";
 import { brandMark } from "../brand.js";
+import { renderQuickStart } from "./quick-start.js";
 import {
   STEP_LABELS,
+  quickStartApplies,
   providerById,
   providerModel,
   resolveStep,
@@ -288,6 +290,7 @@ function footer(status, step) {
 }
 
 export function renderOnboarding(status, options, ui = {}, practice = null) {
+  if (quickStartApplies(status, ui)) return renderQuickStart(ui.quick || {});
   const step = resolveStep(status, ui.step);
   let body;
   if (ui.firstRun) body = renderFirstRunStep(status, options, ui);

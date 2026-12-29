@@ -2,7 +2,10 @@
 //! rewritten; `store_seq` is monotonic and assigned here.
 
 mod approvals;
+mod conversation_index;
+mod conversations;
 pub(crate) mod cost;
+mod error;
 mod index;
 mod join;
 mod log;
@@ -18,14 +21,12 @@ mod spend;
 mod validate;
 
 use std::collections::{HashMap, HashSet};
-use std::fmt;
 use std::fs::{self, OpenOptions};
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
-use crate::json::{Json, JsonError};
+use crate::json::Json;
 use crate::policy::projection::ApprovalIndex;
 
 use self::log::RecordLog;
@@ -37,10 +38,12 @@ pub type AppendListener = Arc<dyn Fn(&Json) + Send + Sync>;
 pub use crate::versions::{
     C3_LEGACY_SCHEMA_VERSIONS as LEGACY_SCHEMA_VERSIONS, C3_SCHEMA_VERSION as SCHEMA_VERSION,
 };
+pub use conversation_index::{AgentSession, ConversationMeta, OpenTurn, Participant};
 pub use cost::{
     CostInput, NonTokenCostInput, Reconciliation, Total, UnitPrices, money_json, pico_to_usd,
     rounded_usd, stored_input_cost_usd, usd_to_pico,
 };
+pub use error::StoreError;
 pub use join::{ApprovalJoin, ReceiptJoin, ToolCallJoin};
 pub use payload::{CostSummary, Money, Receipt};
 pub use projections::{ContextAccounting, RunOrigin, context_accounting_json};
@@ -51,50 +54,6 @@ pub use spend::{
     PROVIDER_GROUPING, ProviderSpend, SpendAggregation, SpendGroup, aggregate_spend,
     derive_provider,
 };
-
-#[derive(Debug)]
-pub enum StoreError {
-    Io { context: String, source: io::Error },
-    Json { context: String, source: JsonError },
-    Invalid(String),
-    DuplicateRunStart(String),
-    AlreadyEnded(String),
-    UnknownRun(String),
-}
-
-impl fmt::Display for StoreError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io { context, source } => write!(formatter, "{context}: {source}"),
-            Self::Json { context, source } => write!(formatter, "{context}: {source}"),
-            Self::Invalid(message) => write!(formatter, "invalid transcript record: {message}"),
-            Self::DuplicateRunStart(run_id) => {
-                write!(formatter, "run {run_id} has already started")
-            }
-            Self::AlreadyEnded(run_id) => write!(formatter, "run {run_id} has already ended"),
-            Self::UnknownRun(run_id) => write!(formatter, "run {run_id} has not started"),
-        }
-    }
-}
-
-impl std::error::Error for StoreError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io { source, .. } => Some(source),
-            Self::Json { source, .. } => Some(source),
-            _ => None,
-        }
-    }
-}
-
-impl From<JsonError> for StoreError {
-    fn from(error: JsonError) -> Self {
-        Self::Json {
-            context: "parse transcript record".to_string(),
-            source: error,
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalState {
@@ -164,6 +123,7 @@ struct Inner {
     scheduler_records: Vec<Json>,
     records: RecordLog,
     run_index: RunIndex,
+    conversations: conversation_index::ConversationIndex,
     spend: SpendIndex,
     read_offset: u64,
     last_sync: Instant,
@@ -200,6 +160,7 @@ impl Store {
             scheduler_records: Vec::new(),
             records: RecordLog::new(),
             run_index: RunIndex::default(),
+            conversations: Default::default(),
             spend: SpendIndex::new(),
             read_offset: text.len() as u64,
             last_sync: Instant::now(),

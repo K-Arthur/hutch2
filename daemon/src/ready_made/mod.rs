@@ -56,6 +56,7 @@ pub fn list(app_data: &Path) -> Json {
                 ("name", Json::string(template.name)),
                 ("face", Json::string(template.face)),
                 ("summary", Json::string(template.summary)),
+                ("version", Json::string(template.version)),
                 (
                     "added",
                     Json::from(bot_path(app_data, template.id).is_file()),
@@ -88,12 +89,23 @@ pub fn add(app_data: &Path, store: &Store, id: &str) -> Result<Json, ReadyMadeEr
         remove_all(&written);
         return Err(ReadyMadeError::new(error.code, error.message));
     }
+    record_origin(app_data, template)?;
     let skills = skill_views(app_data, store, template)?;
     Ok(Json::object(vec![
         ("bot_id", Json::string(template.id)),
         ("name", Json::string(template.name)),
         ("skills", Json::Array(skills)),
     ]))
+}
+
+/// Marks the new agent as made from this template version.
+fn record_origin(app_data: &Path, template: &Template) -> Result<(), ReadyMadeError> {
+    let fail = |message: String| ReadyMadeError::new("ready_made_write_failed", message);
+    let mut config = bots::config::load_optional(app_data, template.id)
+        .map_err(fail)?
+        .ok_or_else(|| fail(format!("{} was not saved", template.name)))?;
+    config.origin = bots::origin::Origin::template(template.id, template.version);
+    bots::config::save(app_data, &config).map_err(fail)
 }
 
 fn install_skills(app_data: &Path, template: &Template) -> Result<Vec<PathBuf>, ReadyMadeError> {

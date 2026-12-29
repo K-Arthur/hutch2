@@ -9,9 +9,11 @@
 //! legacy field transformation belongs in `provider/migrate.rs`.
 
 /// C3 transcript record schema version written for every new record.
-pub const C3_SCHEMA_VERSION: &str = "1.5.0";
+pub const C3_SCHEMA_VERSION: &str = "1.8.0";
 /// Earlier C3 schema versions still accepted on read.
-pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"];
+pub const C3_LEGACY_SCHEMA_VERSIONS: &[&str] = &[
+    "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0",
+];
 /// Session transcript export document schema identifier and version.
 pub const EXPORT_SCHEMA: &str = "hutch.transcript.export";
 pub const EXPORT_SCHEMA_VERSION: &str = "1.0.0";
@@ -20,14 +22,36 @@ pub const C4_CONTRACT_VERSION: &str = "1.2.0";
 /// Earlier C4 contract versions migrated to `C4_CONTRACT_VERSION` on load.
 pub const C4_LEGACY_CONTRACT_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
 
-/// Internal bot config schema version.
-pub const BOT_CONFIG_VERSION: &str = "1.0.0";
+/// Internal bot config schema version. 1.1.0 adds the agent's origin and
+/// 1.2.0 the agents it may delegate to.
+pub const BOT_CONFIG_VERSION: &str = "1.2.0";
+/// Earlier bot config versions still read; 1.0.0 loads with a user origin
+/// and both load with no delegates.
+pub const BOT_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
+/// Version of the shipped ready-made agent templates; an agent made from
+/// one records it as its origin version. Bump when a template's spec changes.
+pub const READY_MADE_TEMPLATE_VERSION: &str = "1.0.0";
+/// Signed bot package file format version (`hutch.bot-package`).
+pub const BOT_PACKAGE_FORMAT_VERSION: &str = "1.0.0";
 /// Internal watchers config schema version.
 pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
+/// Routine definition file schema version (`<app-data>/routines/*.json`).
+pub const ROUTINE_CONFIG_VERSION: &str = "1.0.0";
+/// Webhook token digests file schema version (`<app-data>/hooks/tokens.json`).
+pub const HOOK_TOKENS_VERSION: &str = "1.0.0";
+/// Browser backend record schema version (`<app-data>/computer/backend.json`).
+pub const COMPUTER_BACKEND_VERSION: &str = "1.0.0";
+/// The agent-browser release browser use runs, pinned by SHA-256 in
+/// `computer/backend.rs`.
+pub const AGENT_BROWSER_VERSION: &str = "0.45.1";
 /// Internal MCP server config schema version.
 pub const MCP_CONFIG_VERSION: &str = "1.0.0";
 /// Internal skills config schema version.
 pub const SKILL_CONFIG_VERSION: &str = "1.0.0";
+/// `<app-data>/skills/managed.json`, the record of skills Hutch installed.
+pub const SKILL_MANAGED_VERSION: &str = "1.0.0";
+/// `<app-data>/plugins/trust.json`, the publisher keys the person trusts.
+pub const PLUGIN_TRUST_VERSION: &str = "1.0.0";
 /// Built-in local MCP dry-run / export-bundle document schema version.
 pub const MCP_LOCAL_BUNDLE_VERSION: &str = "1.0.0";
 
