@@ -34,7 +34,7 @@ pub(crate) use routine_runner::{
     record_change as record_routine_change, run_now as run_routine_now,
 };
 pub(crate) use runner::{spawn, tick};
-pub(crate) use triggers::{email_arrived, webhook_received};
+pub(crate) use triggers::{email_arrived, webhook_received, webhook_received_locked};
 
 pub(crate) fn latest_digest(store: &Store) -> Result<Option<Json>, String> {
     digest::latest(store)

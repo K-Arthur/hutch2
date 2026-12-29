@@ -154,7 +154,7 @@ fn access(state: &Arc<ChannelState>, agent: &str, stream: &mut TcpStream) -> Res
     }
 }
 
-/// `{"browser": bool}` grants or removes the six browser tools; the other
+/// `{"browser": bool}` grants or removes the browser tools; the other
 /// tools stay as they are. `{"desktop": true}` is refused: level 1 is not
 /// in this version.
 fn change(
@@ -184,14 +184,42 @@ fn change(
     {
         return fail(stream, 400, "invalid_body", format!("unknown field {name}"));
     }
-    if body.get("desktop").and_then(Json::as_bool) == Some(true) {
+    match body.get("desktop") {
+        Some(Json::Bool(true)) => {
+            return fail(
+                stream,
+                422,
+                "desktop_not_available",
+                "agents working on your own screen and apps (level 1) is not in this version",
+            );
+        }
+        Some(Json::Bool(false)) | None => {}
+        Some(_) => {
+            return fail(stream, 400, "invalid_body", "desktop must be true or false");
+        }
+    }
+    let Some(browser) = body.get("browser").and_then(Json::as_bool) else {
         return fail(
             stream,
             422,
-            "desktop_not_available",
-            "agents working on your own screen and apps (level 1) is not in this version",
+            "invalid_field",
+            "browser must be true or false",
         );
-    }
+    };
+    grant(state, agent, key, browser, stream)
+}
+
+/// Saves the browser tools into the assistant's tools, once per key. The
+/// replay check, tool list read, patch and record are serialized with the
+/// scheduler so two callers with one key cannot interleave.
+fn grant(
+    state: &Arc<ChannelState>,
+    agent: &str,
+    key: &str,
+    browser: bool,
+    stream: &mut TcpStream,
+) -> Result<(), String> {
+    let _guard = state.scheduler_guard();
     let tools = match tools_of(state, agent) {
         Ok(Some(tools)) => tools,
         Ok(None) => {
@@ -204,30 +232,14 @@ fn change(
         }
         Err(error) => return fail(stream, 502, "bot_config_unavailable", error),
     };
-    grant(state, agent, key, &body, tools, stream)
-}
-
-/// Saves the browser tools into the assistant's tools, once per key.
-fn grant(
-    state: &Arc<ChannelState>,
-    agent: &str,
-    key: &str,
-    body: &Json,
-    tools: Vec<String>,
-    stream: &mut TcpStream,
-) -> Result<(), String> {
     let replay = format!("computer:{agent}:{key}");
     let seen = state
         .bot_keys
         .lock()
         .is_ok_and(|keys| keys.contains_key(&replay));
-    let Some(browser) = body
-        .get("browser")
-        .and_then(Json::as_bool)
-        .filter(|_| !seen)
-    else {
+    if seen {
         return send(stream, 200, &view(state, agent, &tools));
-    };
+    }
     let mut next: Vec<String> = tools
         .iter()
         .filter(|tool| !has_browser(std::slice::from_ref(tool)))

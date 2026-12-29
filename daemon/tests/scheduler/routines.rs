@@ -206,6 +206,49 @@ fn a_disabled_routine_never_fires_and_run_now_still_works() {
 }
 
 #[test]
+fn two_run_now_calls_at_once_with_one_key_start_one_run() {
+    let harness = setup("routine-run-race", QUIET_ACP);
+    create(
+        &harness,
+        &routine_body("tidy", manual_schedule(), vec![]),
+        "routine-run-race-create",
+    );
+    let barrier = std::sync::Barrier::new(3);
+    let port = harness.port;
+    let results: Vec<(u16, String)> = std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for _ in 0..2 {
+            let barrier = &barrier;
+            handles.push(scope.spawn(move || {
+                barrier.wait();
+                crate::harness::call_port(
+                    port,
+                    "POST",
+                    "/v1/routines/tidy/run",
+                    Some("same-run-key"),
+                    "{}",
+                )
+            }));
+        }
+        barrier.wait();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("join"))
+            .collect()
+    });
+    let accepted = results.iter().filter(|(status, _)| *status == 202).count();
+    let replayed = results
+        .iter()
+        .filter(|(status, text)| *status == 200 && text.contains("\"replayed\":true"))
+        .count();
+    assert_eq!((accepted, replayed), (1, 1), "{results:?}");
+    assert!(support::wait_until(Duration::from_secs(10), || {
+        harness.open_store().runs().expect("runs").len() == 1
+    }));
+    assert_eq!(harness.open_store().runs().expect("runs").len(), 1);
+}
+
+#[test]
 fn bad_routines_get_field_errors_the_editor_can_mark() {
     let harness = setup("routine-invalid", QUIET_ACP);
     let cases = [

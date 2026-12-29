@@ -12,7 +12,11 @@ use crate::routines::QUIET_ACP;
 
 /// A raw call with no bearer token, as an outside caller makes it.
 fn hook(harness: &Harness, path: &str, headers: &[(&str, &str)], body: &str) -> (u16, Json) {
-    let mut stream = TcpStream::connect(("127.0.0.1", harness.port)).expect("connect");
+    hook_at(harness.port, path, headers, body)
+}
+
+fn hook_at(port: u16, path: &str, headers: &[(&str, &str)], body: &str) -> (u16, Json) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect");
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .expect("timeout");
@@ -179,6 +183,47 @@ fn a_hook_is_refused_without_its_token_or_with_the_token_in_the_url() {
         !recorded
             .iter()
             .any(|delivery| delivery.to_string().contains(&token))
+    );
+}
+
+#[test]
+fn two_calls_at_once_with_one_key_fire_only_one_run() {
+    let harness = setup("hooks-race");
+    let token = issue(&harness, "alpha", "hooks-race-issue");
+    let barrier = std::sync::Barrier::new(3);
+    let port = harness.port;
+    let results: Vec<(u16, Json)> = std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for _ in 0..2 {
+            let token = token.clone();
+            let barrier = &barrier;
+            handles.push(scope.spawn(move || {
+                barrier.wait();
+                hook_at(
+                    port,
+                    "/hooks/deploy",
+                    &[
+                        ("X-Hutch-Hook-Token", token.as_str()),
+                        ("Idempotency-Key", "same-key"),
+                    ],
+                    "{}",
+                )
+            }));
+        }
+        barrier.wait();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("join"))
+            .collect()
+    });
+    let accepted = results.iter().filter(|(status, _)| *status == 202).count();
+    let duplicates = results.iter().filter(|(status, _)| *status == 200).count();
+    assert_eq!((accepted, duplicates), (1, 1), "{results:?}");
+    wait_run(&harness, "completed");
+    assert_eq!(
+        harness.open_store().runs().expect("runs").len(),
+        1,
+        "two runs started for one key"
     );
 }
 

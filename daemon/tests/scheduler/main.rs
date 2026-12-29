@@ -6,6 +6,7 @@ mod harness;
 mod helpers;
 mod hooks;
 mod routines;
+mod routines_isolation;
 mod routines_retry;
 mod schedule_completed_digest;
 mod schedule_park;

@@ -78,12 +78,19 @@ pub(super) fn serve(state: &Arc<ChannelState>, request: &Request, stream: &mut T
         bytes: request.body.len(),
         request,
     };
-    let (status, body, record) = answer(state, &delivery);
-    if let Some(entry) = record
-        && let Err(error) = crate::scheduler::hook_deliveries::record(state, entry)
-    {
-        eprintln!("hutch hooks: cannot record a delivery: {error}");
-    }
+    // The idempotency check, the dispatch and the accepted delivery record
+    // share the scheduler lock, so two calls with one key cannot both fire.
+    let outcome = {
+        let _guard = state.scheduler_guard();
+        let outcome = answer(state, &delivery);
+        if let Some(entry) = outcome.2.clone()
+            && let Err(error) = crate::scheduler::hook_deliveries::record(state, entry)
+        {
+            eprintln!("hutch hooks: cannot record a delivery: {error}");
+        }
+        outcome
+    };
+    let (status, body, _) = outcome;
     match body {
         Ok(value) => respond(stream, status, &value),
         Err(problem) => respond_problem(stream, status, problem),
@@ -200,7 +207,8 @@ fn accept(
     if let Some(answer) = duplicate(state, delivery) {
         return answer;
     }
-    match crate::scheduler::webhook_received(state, &delivery.path, body, now, Some(holders)) {
+    match crate::scheduler::webhook_received_locked(state, &delivery.path, body, now, Some(holders))
+    {
         Ok(result) => {
             let matched = result.get("matched").cloned().unwrap_or(Json::from(0u64));
             let results = result

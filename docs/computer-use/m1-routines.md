@@ -65,15 +65,28 @@ into a routine file is left to the person; nothing is migrated on its own.
 - A routine's run is an ordinary run: every tool call goes through the gate.
 - Every create, update, enable, disable and delete leaves a
   `routine changed` record with the definition.
+- A replayed create, update, enable or run-now request is answered once per
+  Idempotency-Key under the scheduler lock, so two simultaneous calls with
+  one key cannot start two runs or return a conflict for the same key.
+- One routine that fails while being evaluated is logged and skipped for that
+  tick; other routines and the rest of the scheduler still run. A routine
+  with more than 10,000 missed occurrences (a minute schedule down for days)
+  no longer errors: only its latest missed occurrence is found and caught up,
+  without walking every missed run.
+- A cancelled run is settled as failed with `run_state: cancelled`, has no
+  side effects possible according to the record and is never retried.
 
 ## Verification
 
 - `cargo test -p hutch-daemon --test scheduler` — routine firing at its
   time, `every` catch-up to the latest time only, late skip, disabled
-  routines, run-now and key replay, field errors, read-only assistant
-  schedules, change records, retry after backoff, unknown after a tool ran,
-  interrupted after a restart; the existing schedule, trigger and digest
-  tests are unchanged.
+  routines, run-now and key replay (also two calls at once with one key),
+  field errors, read-only assistant schedules, change records, retry after
+  backoff, unknown after a tool ran, interrupted after a restart, a
+  cancelled run never retried, overlap `skip` leaving a busy agent alone,
+  one failing routine not starving another, and the tick/dispatch
+  measurement; the existing schedule, trigger and digest tests are
+  unchanged.
 - `cargo test -p hutch-daemon --lib routines::` — parsing defaults, backoff,
   `every` and cron occurrences, stagger, the missed policy, field names.
 - `HUTCH_ZEROCLAW_BIN=... cargo test -p hutch-daemon --test routines_real --

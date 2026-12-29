@@ -111,6 +111,7 @@ fn keyed(
         Ok(key) => key,
         Err(problem) => return fail(stream, 400, problem),
     };
+    let _guard = state.scheduler_guard();
     if let Some(id) = replayed(state, &key) {
         return get(state, &id, stream);
     }
@@ -185,7 +186,6 @@ fn save(state: &Arc<ChannelState>, routine: &Routine, change: &str) -> Result<()
 }
 
 fn create(state: &Arc<ChannelState>, body: &Json) -> Outcome {
-    let _guard = state.scheduler_guard();
     let now = crate::time::now_rfc3339();
     let mut routine = checked(state, body, &now)?;
     routine.created_at = now.clone();
@@ -222,7 +222,6 @@ fn existing(state: &Arc<ChannelState>, id: &str) -> Result<Routine, (u16, Proble
 }
 
 fn replace(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
-    let _guard = state.scheduler_guard();
     let current = existing(state, id)?;
     let now = crate::time::now_rfc3339();
     let mut routine = checked(state, body, &now)?;
@@ -240,7 +239,6 @@ fn replace(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
 }
 
 fn enable(state: &Arc<ChannelState>, id: &str, body: &Json) -> Outcome {
-    let _guard = state.scheduler_guard();
     let mut routine = existing(state, id)?;
     let wanted = match (body.as_object().map(<[_]>::len), body.get("enabled")) {
         (Some(1), Some(Json::Bool(wanted))) => *wanted,
@@ -326,6 +324,7 @@ fn run(
         Ok(key) => key,
         Err(problem) => return fail(stream, 400, problem),
     };
+    let _guard = state.scheduler_guard();
     if replayed(state, &key).is_some() {
         return send(
             stream,
