@@ -53,6 +53,7 @@ impl SlotFamily {
             Self::PlatformTokens => "platform_tokens",
             Self::VideoGenKey => "videogen_key",
             Self::McpCredential => "mcp_credential",
+            Self::PublisherKey => "publisher_key",
         }
     }
 }
