@@ -9,11 +9,12 @@ const HELP: &str = "hutch-daemon channel <command>
 Commands:
   status [--app-data PATH] [--json]
       Show configured channel surfaces (secrets are never printed).
-  pair telegram <numeric-user-id> [--app-data PATH]
-      Set the single paired Telegram user ID.
+  pair telegram <numeric-user-id> [chat-id] [--app-data PATH]
+      Set the single paired Telegram user ID (and optional authorized chat).
   pair email <address> [--app-data PATH]
       Set the paired email address on an existing email config.
-  add telegram --paired-user-id ID [--api-base-url URL] [--credential-ref REF]
+  add telegram --paired-user-id ID [--chat-id ID] [--approval-alerts true|false]
+        [--api-base-url URL] [--credential-ref REF]
         [--poll-timeout-secs N] [--app-data PATH]
       Configure the local Telegram Bot API adapter (token lives in the keychain).
   add email --imap-host HOST --username USER --paired-address ADDR
@@ -58,7 +59,9 @@ fn status(args: &[String]) -> Result<(), String> {
 
 fn pair(args: &[String]) -> Result<(), String> {
     let (positional, app_data) = split_positional_and_app_data(args)?;
-    if positional.len() != 2 {
+    let telegram_pair = positional.first().is_some_and(|kind| kind == "telegram");
+    let expected = if telegram_pair { 2..=3 } else { 2..=2 };
+    if !expected.contains(&positional.len()) {
         return Err("pair needs <telegram|email> <identity>".to_string());
     }
     let mut config = load_config(&app_data)?;
@@ -70,6 +73,13 @@ fn pair(args: &[String]) -> Result<(), String> {
             {
                 let mut telegram = config.telegram.clone().unwrap_or_else(default_telegram);
                 telegram.paired_user_id = positional[1].clone();
+                if let Some(chat_id) = positional.get(2) {
+                    if chat_id.is_empty() || !chat_id.chars().all(|c| c.is_ascii_digit()) {
+                        return Err("Telegram chat ID must be numeric".to_string());
+                    }
+                    telegram.chat_id = Some(chat_id.clone());
+                    telegram.approval_alerts = true;
+                }
                 telegram.enabled = true;
                 config.telegram = Some(telegram);
             } else {
@@ -134,6 +144,12 @@ fn telegram_from_options(options: &Options) -> Result<TelegramSettings, String> 
             .unwrap_or(&defaults.credential_ref)
             .to_string(),
         paired_user_id,
+        chat_id: optional_numeric_option(options, "chat-id")?,
+        approval_alerts: bool_value(
+            options,
+            "approval-alerts",
+            options.value("chat-id").is_some(),
+        )?,
         poll_timeout_secs: options.u64("poll-timeout-secs", 1)?,
     })
 }
@@ -208,6 +224,8 @@ fn default_telegram() -> TelegramSettings {
         api_base_url: "https://api.telegram.org".to_string(),
         credential_ref: "keychain:hutch/telegram/bot-token".to_string(),
         paired_user_id: String::new(),
+        chat_id: None,
+        approval_alerts: false,
         poll_timeout_secs: 1,
     }
 }
@@ -244,6 +262,16 @@ fn split_positional_and_app_data(
 fn port(options: &Options, key: &str, default: u16) -> Result<u16, String> {
     let value = options.u64(key, u64::from(default))?;
     u16::try_from(value).map_err(|_| format!("--{key} is out of range"))
+}
+
+fn optional_numeric_option(options: &Options, key: &str) -> Result<Option<String>, String> {
+    let Some(value) = options.value(key) else {
+        return Ok(None);
+    };
+    if value.is_empty() || !value.chars().all(|character| character.is_ascii_digit()) {
+        return Err(format!("--{key} must be a numeric ID"));
+    }
+    Ok(Some(value.to_string()))
 }
 
 fn bool_value(options: &Options, key: &str, default: bool) -> Result<bool, String> {

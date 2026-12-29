@@ -62,7 +62,7 @@ impl EmailWorker {
             }
             let state = Arc::clone(&self.state);
             let mut send = |target: &ChannelTarget, text: &str| self.send_reply(target, text);
-            if let Err(error) = jobs::poll_notifications(&state, "email", &mut send) {
+            if let Err(error) = jobs::poll_notifications_with(&state, "email", true, &mut send) {
                 eprintln!("hutch email channel: {error}");
             }
             self.pause(Duration::from_millis(self.settings.poll_interval_ms));
