@@ -239,10 +239,12 @@ impl App {
                     's' => Some(9),
                     'p' => Some(10),
                     't' => Some(11),
-                    'm' => Some(12),
+                    'o' => Some(12),
+                    'k' => Some(13),
+                    'm' => Some(14),
                     _ => None,
                 };
-                if index == Some(12) {
+                if index == Some(14) {
                     self.open_models();
                     return;
                 }
@@ -270,7 +272,9 @@ impl App {
             9 => self.open_settings(),
             10 => self.open_providers(),
             11 => self.open_themes(),
-            12 => self.open_models(),
+            12 => self.open_conversations(),
+            13 => self.open_packages(),
+            14 => self.open_models(),
             _ => self.overlay = Overlay::None,
         }
     }
