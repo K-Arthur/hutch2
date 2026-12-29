@@ -109,6 +109,19 @@ fn an_assistants_computer_access_is_its_browser_tools() {
 #[test]
 fn desktop_control_is_refused_in_this_version() {
     let harness = setup("computer-desktop");
+    let (_, body) = harness.get("/v1/agents/alpha/computer");
+    let access = response_json(&body);
+    assert_eq!(
+        access.get("policy_unavailable"),
+        Some(&Json::Null),
+        "{access}"
+    );
+    assert!(
+        access
+            .get("allowed_sites")
+            .and_then(Json::as_array)
+            .is_some()
+    );
     let (status, _) = harness.get("/v1/agents/nobody/computer");
     assert_eq!(status, 404);
     let (status, body) = harness.send(
