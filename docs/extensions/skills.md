@@ -86,9 +86,24 @@ cleared environment with only the pass-through names, `HUTCH_SKILL_ID`,
 `HUTCH_SKILL_DIR` and `HUTCH_WORKSPACE`, is killed with everything it started
 after 120 seconds, and keeps at most 1 MiB of output.
 
+## Signed sources
+
+A source is `signed` when the fetched commit carries an SSH signature (git's
+`gpg.format=ssh`) from a key in `<app-data>/skills/allowed_signers`, which
+`/v1/skills/trust` keeps. git and ssh-keygen check it; the catalog shows
+`trust: signed` and `signed_by`, and so does the review. Anything else is
+`unverified`. Only public keys are kept; [signing.md](signing.md) says who
+holds the private key. A signature says who published the commit, not that
+the skill is safe: the review and the first-use gate still apply.
+
+## Sources
+
+`GET /v1/extensions/sources` lists the sources Hutch knows. Only the Hutch
+catalog, signed by Kevin's key, is on by default (ADR decision 2), and it is
+not published yet. `zeroclaw-skills` is offered, off, `unverified`. ClawHub
+is listed as not supported.
+
 ## Not built yet
 
 - ClawHub packages, which come as zip archives; no zip reader is approved.
-- A curated or default catalog (ADR open question 2). Hutch lists only a
-  source the person names.
-- Signature checks on skill sources; every outside skill is `unverified`.
+- The Hutch catalog itself, which waits for Kevin's catalog key.
