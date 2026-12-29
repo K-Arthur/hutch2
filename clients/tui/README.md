@@ -38,7 +38,7 @@ HUTCH_DAEMON_URL=http://127.0.0.1:8787 cargo run -p hutch-tui
 ```
 
 Flags: `--app-data PATH` and
-`--screen start|first-run|chat|activity|feed|routines|files|settings|providers|themes`;
+`--screen start|first-run|chat|activity|feed|routines|files|settings|providers|themes|conversations|packages`;
 `cargo run -p hutch-tui -- --help` prints them. `HUTCH_APP_DATA` selects the
 same app-data folder the daemon and desktop use. Provider keys use the OS
 keychain by default; on headless Linux set `HUTCH_CREDENTIAL_STORE=file` to use
@@ -361,6 +361,51 @@ your style with its hard-no rules.
 - `clients/tui/tests/t7_perf_frames.rs` holds the headless flat-cost, burst,
   per-record and parked-motion proofs; see
   `clients/tui/PERF-TUI-FRAMES-STATE-BACK.md` for the design and residuals.
+
+## Agents, bots and conversations
+
+Design section 11 on the 08 TUI page (screens 46 to 58) is the spec. Every key
+calls a daemon route; nothing is kept only in the terminal.
+
+- **Assistants (2):** `m` message the selected agent (opens or makes its
+  direct conversation), `t` add from a template, `d` duplicate with its own
+  workspace, `x` archive after a yes (never the main agent), `v` archived
+  agents with `r` restore, `p` bot packages, `e` the agent's instructions.
+- **Agent instructions (`e` on the roster, design 66 and 67):** the editor
+  reads the agent fresh from `GET /v1/agents/{id}`, then edits its job line,
+  its instructions (a multi-line editor) and up to 3 delegates; `tab` moves
+  between them. `ctrl+s` sends one keyed `PATCH /v1/agents/{id}` with only
+  the fields that changed. A delegate with tools the agent lacks, a fourth
+  delegate or the agent itself cannot be picked, and the daemon's own refusal
+  (for example an archived delegate) shows on the screen with the edits kept.
+  `esc` with unsaved edits asks once before discarding them.
+- **Conversations (go to `o`):** direct, group and job conversations from
+  `/v1/conversations`, filtered with `f` and `/`. `n` new direct, `g` new
+  group (pick two or more; the first picked leads), `a` archived, `i` brings
+  old chats in through `/v1/conversations/import` after a yes.
+- **A conversation:** the composer posts to `/messages`; `@` offers only
+  members; `/handoff @agent task`, `/add`, `/remove`, `/lead`, `/answers
+  lead|mentions`, `/rename` and `/archive` go through the conversation's own
+  routes. `alt+↑↓` picks a message and `space` on an empty composer marks it
+  (up to 20) for a hand-off. `esc` clears marks, then the draft, then stops
+  running turns, then goes back. A job shows the hand-off card with only what
+  was passed, and `alt+p` goes back to where it came from.
+- **Live state:** one watcher per open conversation follows
+  `/events?after=<conv_seq>`, reconnects with backoff from the last record it
+  applied, and applies each record once by `conv_seq`, so repeats and late
+  records never double a message. A lost stream shows on the screen; tool
+  activity comes from the running turn's own run stream.
+- **Bot packages (go to `k`):** `i` reads a `.hutchbot` file (256 KiB at
+  most) and shows the daemon's review; `y` installs with the reviewed digest.
+  `u` accepts an offered update, `x` removes after a yes, `e` exports signed
+  agents to a new file and never overwrites one.
+
+`tests/abc_screens.rs` covers the keys, routes and frames headlessly.
+`tests/abc_real.rs` (ignored) drives the same screens against a real daemon on
+ZeroClaw (including an instructions edit read back fresh): start `cargo test -p hutch-daemon --test desktop_e2e_host -- --ignored`
+with `HUTCH_ZEROCLAW_BIN` and `HUTCH_E2E_HOST_FILE` set, then run
+`cargo test -p hutch-tui --test abc_real -- --ignored` with the same
+`HUTCH_E2E_HOST_FILE`, and touch `<file>.done` when it ends.
 
 ## Checks
 

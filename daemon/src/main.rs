@@ -69,6 +69,9 @@ fn print_version() {
 const HELP: &str = "hutch-daemon <command>
 
 Commands:
+  install --release [--app-data PATH]
+      Download ZeroClaw's official release for this target, check it against
+      the pins built into Hutch, and install it into app-data.
   install --source PATH [--app-data PATH] [pin flags]
       Copy and hash-verify the pinned ZeroClaw binary into Hutch app-data.
   probe [--source PATH] [--reinstall] [--app-data PATH] [--config-dir PATH]
