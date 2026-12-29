@@ -9,15 +9,6 @@ pub(super) struct Slot<'a> {
     pub bot: Option<&'a str>,
 }
 
-impl Slot<'_> {
-    pub(super) fn file_key(&self) -> String {
-        match self.bot {
-            Some(bot) => format!("{}/{}/{}", self.service, self.provider, bot),
-            None => format!("{}/{}", self.service, self.provider),
-        }
-    }
-}
-
 fn lookup_command(slot: &Slot<'_>) -> Command {
     let mut command = Command::new("secret-tool");
     command.args(["lookup", "service", slot.service, "provider", slot.provider]);

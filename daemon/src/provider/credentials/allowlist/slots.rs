@@ -13,6 +13,9 @@ pub(crate) enum SecretSlot {
         provider: String,
         bot: Option<String>,
     },
+    Vault {
+        reference: String,
+    },
 }
 
 impl SecretSlot {
@@ -27,6 +30,7 @@ impl SecretSlot {
                 Some(bot) => format!("keychain:{service}/{provider}/{bot}"),
                 None => format!("keychain:{service}/{provider}"),
             },
+            Self::Vault { reference } => reference.clone(),
         }
     }
 }
@@ -35,6 +39,16 @@ pub(super) fn validate_reference(
     family: SlotFamily,
     reference: &str,
 ) -> Result<SecretSlot, String> {
+    if reference.starts_with("vault:") {
+        let parsed = crate::vault::SecretRef::parse(reference)
+            .map_err(|error| format!("the vault reference is invalid: {error}"))?;
+        if !parsed.is_vault() {
+            return Err("the vault reference is malformed".to_string());
+        }
+        return Ok(SecretSlot::Vault {
+            reference: parsed.canonical(),
+        });
+    }
     if let Some(name) = reference.strip_prefix("env:") {
         if !family_allows_env(family) {
             return Err("this operation accepts keychain references only".to_string());
@@ -45,7 +59,8 @@ pub(super) fn validate_reference(
         });
     }
     let rest = reference.strip_prefix("keychain:").ok_or_else(|| {
-        "the reference must be env:<NAME> or keychain:<service>/<provider>[/<slot>]".to_string()
+        "the reference must be vault:..., env:<NAME> or keychain:<service>/<provider>[/<slot>]"
+            .to_string()
     })?;
     let parts: Vec<&str> = rest.split('/').collect();
     if parts.len() < 2 || parts.len() > 3 || parts.iter().any(|part| part.is_empty()) {
