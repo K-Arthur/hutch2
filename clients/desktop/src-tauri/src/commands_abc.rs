@@ -305,6 +305,8 @@ mod tests {
             "POST",
             "/v1/agents/research/computer/profile/clear"
         ));
+        assert!(allowed("GET", "/v1/computer/grants"));
+        assert!(allowed("POST", "/v1/computer/grants/run-1/end"));
         assert!(allowed("GET", "/v1/runs/run-1/screen"));
         assert!(!allowed("POST", "/v1/runs/run-1/screen"));
         assert!(!allowed("POST", "/v1/runs/run-1/cancel"));

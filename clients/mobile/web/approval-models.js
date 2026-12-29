@@ -13,8 +13,38 @@
     if (fallback) return String(fallback);
     if (decision === "approve_once") return "Approve once";
     if (decision === "approve_class") return "Always allow this class";
+    if (decision === "allow_run") return "Allow on this site for this run";
     if (decision === "deny") return "Deny";
     return String(decision || "Choose");
+  }
+
+  function isComputer(approval) {
+    return Boolean(approval) && (approval.kind === "computer" || Boolean(approval.computer));
+  }
+
+  function computerVerb(approval) {
+    if (!approval) return "do a step";
+    const cls = String((approval.action && approval.action.class) || approval.computer?.class || "");
+    if (cls === "send") return "send";
+    if (cls === "pay") return "make a payment";
+    const tool = String((approval.action && approval.action.tool) || "").replace(/^hutch\./, "");
+    switch (tool) {
+      case "computer_click": return "click";
+      case "computer_fill": return "type";
+      case "computer_press": return "press a key";
+      case "computer_back": return "go back";
+      case "computer_open": return "open a page";
+      case "computer_snapshot": return "read a page";
+      default: return "use the browser";
+    }
+  }
+
+  function computerAlt(approval) {
+    const computer = approval?.computer || {};
+    const target = computer.target || {};
+    const page = target.url || approval?.target?.value || "";
+    if (!target.name && !target.role) return `Screenshot of ${page || "the page"}`;
+    return `Screenshot of ${page} with the ${target.name || ""} ${target.role || "element"} outlined`;
   }
 
   function optionOffered(approval, decision) {
@@ -27,15 +57,16 @@
    * Two options sit side by side; three or more put the primary first.
    */
   function optionLayout(approval) {
-    const options = (approval && Array.isArray(approval.options) ? approval.options : [])
+    const all = (approval && Array.isArray(approval.options) ? approval.options : [])
       .filter((option) => option && typeof option.decision === "string")
       .map((option) => ({
         decision: option.decision,
         label: optionLabel(option.decision, option.label),
       }));
+    const options = all.filter((option) => option.decision !== "allow_run");
     if (!options.length) return { primary: null, pair: [] };
-    if (options.length === 1) return { primary: options[0], pair: [] };
-    if (options.length === 2) return { primary: null, pair: options };
+    if (all.length === 1) return { primary: options[0], pair: [] };
+    if (all.length === 2) return { primary: null, pair: options };
     const primaryIndex = Math.max(0, options.findIndex((option) => option.decision === "approve_once"));
     const primary = options[primaryIndex];
     const pair = options.filter((_, index) => index !== primaryIndex);
@@ -82,6 +113,10 @@
   function approvalTitle(approval, botName) {
     const name = botName || "Hutch";
     if (isPractice(approval)) return `${name} wants to add a reminder`;
+    if (isComputer(approval)) {
+      const actor = approval.computer?.actor || name;
+      return `${actor} wants to ${computerVerb(approval)}`;
+    }
     return `${name} wants to ${actionPhrase(approval)}`;
   }
 
@@ -114,7 +149,10 @@
   function approvalSubtitle(approval, run, nowMs) {
     if (!approval) return "";
     if (isPractice(approval)) return "Practice · nothing will happen";
-    const context = run && run.prompt ? String(run.prompt) : String((approval.target && approval.target.value) || "");
+    const computerPage = isComputer(approval)
+      ? String(approval.computer?.target?.url || approval.target?.value || "")
+      : "";
+    const context = run && run.prompt ? String(run.prompt) : computerPage;
     const waiting = waitingLabel(approval.requested_at, nowMs);
     return [context ? truncate(context, 42) : "Your computer", waiting].filter(Boolean).join(" · ");
   }
@@ -255,6 +293,9 @@
     optionLabel,
     optionOffered,
     optionLayout,
+    isComputer,
+    computerVerb,
+    computerAlt,
     isPractice,
     isPrivateApproval,
     humanize,

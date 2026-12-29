@@ -17,3 +17,4 @@
 - [x] CREATOR_PHASE4 — Benchmarks, hardening, licensing & merge readiness
 - [x] VAULT_SECURE_SIGNIN — Encrypted Vault (XChaCha20-Poly1305 key hierarchy, rotation, audit chain, capabilities, SecretRef resolver, allowlist/fallback integration, channel routes, CLI, Desktop Settings > Vault) and secure accounts sign-in (Argon2id, rotating cookie sessions, CSRF/Origin, throttling, reauth, email verification/reset, audit, hardened config) with real-binary verification
 - [x] HITL_APPROVALS — Production human-in-the-loop approvals: ACP permission adapter fix, approval lifecycle hardening, Telegram inline one-time approvals, desktop Figma inbox/detail/dialog/states and integration tests
+- [x] CU_M6 — Computer approvals with a redacted page picture + typed target, run-scoped `allow_run` grants, desktop AH02/AH03 in the HITL approvals screens, terminal 64, phone AJ04/AJ05; uploads/downloads on the same path across all 14 browser tools

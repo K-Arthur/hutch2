@@ -112,3 +112,13 @@ impl CacheCounter {
         VALUE.fetch_add(1, Ordering::SeqCst)
     }
 }
+
+#[test]
+fn the_phone_never_sends_allow_run_and_encodes_a_picture() {
+    assert!(validate_decision("approve_once").is_ok());
+    assert!(validate_decision("deny").is_ok());
+    assert!(validate_decision("allow_run").is_err());
+    assert_eq!(base64_encode(b"f"), "Zg==");
+    assert_eq!(base64_encode(b"foo"), "Zm9v");
+    assert_eq!(base64_encode(&[251, 255, 254]), "+//+");
+}

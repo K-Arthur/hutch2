@@ -83,6 +83,7 @@ def check_records() -> None:
         "v1.6-records.jsonl",
         "v1.7-records.jsonl",
         "v1.8-records.jsonl",
+        "v1.9-records.jsonl",
     ):
         records = CONTRACTS / "conformance" / name
         count = 0
@@ -121,7 +122,7 @@ def check_c1_approvals(document: dict) -> None:
 
 def check_c1_shapes(document: dict) -> None:
     """Validate the committed C1 component conformance records."""
-    for name in ("v1.3-c1.json", "v1.4-c1.json", "v1.8-c1.json", "v1.9-c1.json"):
+    for name in ("v1.3-c1.json", "v1.4-c1.json", "v1.8-c1.json", "v1.9-c1.json", "v1.10-c1.json"):
         entries = load_json(CONTRACTS / "conformance" / name)
         for number, entry in enumerate(entries, start=1):
             validator = c1_validator(document, entry["schema"])

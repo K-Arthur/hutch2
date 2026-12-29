@@ -7,6 +7,7 @@ import "./panel.js";
 import "./kbd.js";
 import "./bubble.js";
 import "./approval-card.js";
+import "./computer-approval-card.js";
 import "./composer.js";
 import "./tool-card.js";
 import "./nav-item.js";

@@ -37,7 +37,9 @@ impl PolicyGate {
             source_approval_id: proposal.source_approval_id.clone(),
             correlated_tool_call_id: proposal.correlated_tool_call_id.clone(),
             command: proposal.command.clone(),
+            kind: None,
+            computer: None,
         };
-        self.evaluate_action_with(run_id, action, meta, context, &now)
+        self.evaluate_action_with(run_id, action, meta, context, &now, || None)
     }
 }

@@ -6,11 +6,14 @@ pub mod bridge;
 pub mod carve_out;
 pub mod config;
 mod decide;
+mod decide_grants;
 mod delegation_guard;
 pub mod direct;
 pub use delegation_guard::{AgentRuns, MAX_FAN_OUT, delegate_targets};
 mod evaluate;
+mod evaluate_preview;
 mod evaluate_record;
+mod grants;
 mod intent;
 mod private;
 pub(crate) mod projection;
@@ -23,6 +26,7 @@ pub mod rules;
 pub(crate) mod snapshot;
 pub(crate) mod spend;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -30,6 +34,7 @@ use std::time::Duration;
 
 use hutch_policy::is_expired;
 
+use crate::json::Json;
 use crate::provider::{CredentialStore, HttpTransport, Router, SystemCredentials, SystemHttp};
 use crate::scrub::SecretScrubber;
 use crate::store::Store;
@@ -55,6 +60,7 @@ pub struct PolicyGate {
     counter: AtomicU64,
     park_hook: Mutex<Option<proof::ParkHook>>,
     agent_runs: Mutex<Option<delegation_guard::AgentRuns>>,
+    run_grants: Mutex<HashMap<String, grants::RunGrant>>,
     decision: Mutex<()>,
 }
 
@@ -151,6 +157,7 @@ impl PolicyGate {
             counter: AtomicU64::new(1),
             park_hook: Mutex::new(None),
             agent_runs: Mutex::new(None),
+            run_grants: Mutex::new(HashMap::new()),
             decision: Mutex::new(()),
         };
         gate.reconcile(&crate::time::now_rfc3339())?;
@@ -258,12 +265,31 @@ impl PolicyGate {
         Ok(approval)
     }
 
+    /// Active `allow_run` computer site grants, one per live run.
+    pub fn run_grants(&self) -> Vec<Json> {
+        grants::list(&self.run_grants)
+    }
+
+    /// Ends one run's site grant; false when it was not active.
+    pub fn end_run_grant(&self, run_id: &str) -> bool {
+        grants::end(&self.run_grants, run_id)
+    }
+
+    pub(super) fn run_grant(&self, run_id: &str) -> Option<grants::RunGrant> {
+        self.run_grants
+            .lock()
+            .ok()
+            .and_then(|map| map.get(run_id).cloned())
+    }
+
     pub fn withdraw_run(&self, run_id: &str, reason: &str) -> Result<(), String> {
+        grants::clear_run(&self.run_grants, run_id);
         self.private.withdraw_run(run_id, reason)?;
         self.queue.withdraw_run(run_id, reason)
     }
 
     pub fn withdraw_all(&self, reason: &str) -> Result<(), String> {
+        grants::end_all(&self.run_grants);
         self.private.withdraw_all(reason);
         self.queue.withdraw_all(reason)
     }
@@ -281,6 +307,19 @@ impl PolicyGate {
                 )?,
                 _ => {}
             }
+        }
+        let ended: Vec<String> = self
+            .run_grants
+            .lock()
+            .map(|map| {
+                map.keys()
+                    .filter(|run_id| self.store.run_terminal(run_id) != Some(false))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !ended.is_empty() {
+            grants::clear_terminal(&self.run_grants, &ended);
         }
         Ok(())
     }

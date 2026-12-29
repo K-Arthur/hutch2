@@ -50,6 +50,18 @@
         render(true);
         return;
       }
+      if (AM.isComputer(data) && data.computer && data.computer.screenshot) {
+        try {
+          const shot = await A.invoke("get_approval_screenshot", { approvalId: id });
+          if (token !== loadToken || !state.approval || state.approval.id !== id) return;
+          if (shot && typeof shot.data_uri === "string" && shot.data_uri.startsWith("data:image/png;base64,")) {
+            data.computer.screenshot.data_uri = shot.data_uri;
+          }
+        } catch (_) {
+          /* The card stays honest: no picture when the phone cannot read one. */
+        }
+      }
+      if (token !== loadToken || !state.approval || state.approval.id !== id) return;
       state.approval.data = data;
       state.approval.practice = AM.isPractice(data);
       if (data.state === "pending") {

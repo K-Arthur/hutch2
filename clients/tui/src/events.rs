@@ -156,6 +156,9 @@ pub enum WorkerCommand {
         decision: String,
         key: String,
     },
+    OpenApprovalPicture {
+        approval_id: String,
+    },
     RevokeRule {
         rule_id: String,
         key: String,
@@ -296,6 +299,7 @@ pub enum AppEvent {
         key: String,
         result: Result<ApprovalView, Problem>,
     },
+    ApprovalPicture(String, Result<String, Problem>),
     Rules(Result<Vec<StandingRule>, Problem>),
     RuleChanged {
         rule_id: String,

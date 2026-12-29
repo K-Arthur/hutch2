@@ -8,6 +8,7 @@ import {
   waitingNowPanel,
 } from "../approval-inbox-view.js";
 import { detailView } from "../approval-detail-view.js";
+import { computerNeverPanel, computerUsePanel } from "../approval-computer-view.js";
 
 function settingPanel(settings) {
   const on = settings?.batch_low_risk !== false;
@@ -162,9 +163,18 @@ export function renderApprovals(view, route, notices, error = "", practice = fal
         ${emptyWaitingPanel()}
       </section>`;
   const main = `${pendingHtml}${settledSection(settled, notices)}`;
+  const hasComputer =
+    cards.some((card) => card.kind === "computer") ||
+    (Array.isArray(view.grants) && view.grants.length > 0);
+  const onlyComputer =
+    hasComputer && cards.every((card) => card.kind === "computer") && cards.length > 0;
+  const computerRail = hasComputer && !practice ? `${computerUsePanel(view.grants)}${computerNeverPanel()}` : "";
+  const genericPanels = onlyComputer
+    ? ""
+    : `${rememberedPanel()}${waitingNowPanel(pending)}`;
   const rail = practice
     ? `${practicePanel(view)}`
-    : `${rememberedPanel()}${waitingNowPanel(pending)}
+    : `${computerRail}${genericPanels}
       <details class="approval-more-settings">
         <summary>Approval settings</summary>
         ${settingPanel(view.settings)}

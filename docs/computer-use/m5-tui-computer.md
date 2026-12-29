@@ -37,10 +37,9 @@ agent id is never sent.
 
 ## Not in this part
 
-Terminal screen 64 (a computer step waiting for approval with what was on
-the page) and the rest of 65 (take over and hand back) need daemon parts
-that do not exist yet; the profile size and Clear are on the desktop only.
-See the build report.
+Terminal screen 64 arrived in M6 ([m6-computer-approvals.md](m6-computer-approvals.md));
+the rest of 65 (take over and hand back) needs daemon parts that do not exist
+yet, and the profile size and Clear are on the desktop only.
 
 ## Verification
 

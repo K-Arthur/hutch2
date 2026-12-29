@@ -9,7 +9,7 @@ use hutch_policy::{ActionClass, TargetKind};
 
 use super::catalog;
 use super::classify::{
-    CallContext, Classified, SECRET_FIELDS, classified, element, has_phrase, on_page,
+    CallContext, Classified, SECRET_FIELDS, classified, element, has_phrase, on_page, with_element,
 };
 use super::classify_parse::{
     TabAction, WaitSpec, optional_string, parse_download, parse_scroll, parse_select, parse_tabs,
@@ -20,7 +20,22 @@ use crate::json::Json;
 
 fn current(page: &Page, class: ActionClass, summary: String) -> Result<Classified, String> {
     let url = on_page(page)?;
-    Ok(classified(class, &url.url, &url.host, summary))
+    let mut judged = classified(class, &url.url, &url.host, summary.clone());
+    let mut chars = summary.chars();
+    let sentence = match chars.next() {
+        Some(first) => format!("{}{} on {}", first.to_uppercase(), chars.as_str(), url.host),
+        None => format!("On {}", url.host),
+    };
+    judged.sentence = sentence.chars().take(160).collect();
+    Ok(judged)
+}
+
+fn page_sentence(summary: &str, host: &str) -> String {
+    let mut chars = summary.chars();
+    match chars.next() {
+        Some(first) => format!("{}{} on {}", first.to_uppercase(), chars.as_str(), host),
+        None => format!("On {host}"),
+    }
 }
 
 pub(super) fn classify_other(
@@ -68,6 +83,7 @@ pub(super) fn ensure_same(expected: &Classified, now: &Classified) -> Result<(),
 }
 
 fn scroll(page: &Page, spec: &super::classify_parse::ScrollSpec) -> Result<Classified, String> {
+    let url = on_page(page)?;
     let summary = match &spec.reference {
         Some(reference) => {
             let named = element(page, reference)?;
@@ -78,10 +94,19 @@ fn scroll(page: &Page, spec: &super::classify_parse::ScrollSpec) -> Result<Class
         }
         None => format!("scroll {} {} px", spec.direction, spec.amount),
     };
-    current(page, ActionClass::Network, summary)
+    let judged = classified(ActionClass::Network, &url.url, &url.host, summary.clone());
+    let sentence = page_sentence(&summary, &url.host);
+    match &spec.reference {
+        Some(reference) => {
+            let named = element(page, reference)?;
+            Ok(with_element(judged, named, &url.url, sentence))
+        }
+        None => Ok(Classified { sentence, ..judged }),
+    }
 }
 
 fn select(page: &Page, spec: &super::classify_parse::SelectSpec) -> Result<Classified, String> {
+    let url = on_page(page)?;
     let field = element(page, &spec.reference)?;
     if !page.fields_checked || field.protected || has_phrase(&field.name, SECRET_FIELDS) {
         return Err(format!(
@@ -97,10 +122,13 @@ fn select(page: &Page, spec: &super::classify_parse::SelectSpec) -> Result<Class
         format!("\"{first}\"")
     };
     let summary = format!("choose {listed} in \"{}\"", field.name);
-    current(page, ActionClass::Network, summary)
+    let judged = classified(ActionClass::Network, &url.url, &url.host, summary.clone());
+    let sentence = page_sentence(&summary, &url.host);
+    Ok(with_element(judged, field, &url.url, sentence))
 }
 
 fn wait(page: &Page, spec: &WaitSpec) -> Result<Classified, String> {
+    let url = on_page(page)?;
     let summary = match spec {
         WaitSpec::Text(text) => {
             let short: String = text.chars().take(60).collect();
@@ -113,7 +141,15 @@ fn wait(page: &Page, spec: &WaitSpec) -> Result<Classified, String> {
         WaitSpec::Load(state) => format!("wait for the page to reach {state}"),
         WaitSpec::Ms(ms) => format!("wait {ms} ms"),
     };
-    current(page, ActionClass::Read, summary)
+    let judged = classified(ActionClass::Read, &url.url, &url.host, summary.clone());
+    let sentence = page_sentence(&summary, &url.host);
+    match spec {
+        WaitSpec::Selector { reference, .. } => {
+            let named = element(page, reference)?;
+            Ok(with_element(judged, named, &url.url, sentence))
+        }
+        _ => Ok(Classified { sentence, ..judged }),
+    }
 }
 
 fn tabs(page: &Page, action: &TabAction) -> Result<Classified, String> {
@@ -121,12 +157,10 @@ fn tabs(page: &Page, action: &TabAction) -> Result<Classified, String> {
         TabAction::List => current(page, ActionClass::Read, "list the open tabs".to_string()),
         TabAction::New(url) => {
             let url = super::page::web_url(url)?;
-            Ok(classified(
-                ActionClass::Network,
-                &url.url,
-                &url.host,
-                format!("open {} in a new tab", url.url),
-            ))
+            let summary = format!("open {} in a new tab", url.url);
+            let mut judged = classified(ActionClass::Network, &url.url, &url.host, summary.clone());
+            judged.sentence = page_sentence(&summary, &url.host);
+            Ok(judged)
         }
         TabAction::Switch(tab) => {
             current(page, ActionClass::Network, format!("switch to tab {tab}"))
@@ -152,7 +186,9 @@ fn upload(page: &Page, arguments: &Json, workspace: &Path) -> Result<Classified,
         field.name
     );
     let url = on_page(page)?;
-    Ok(classified(ActionClass::Send, &url.url, &url.host, summary))
+    let judged = classified(ActionClass::Send, &url.url, &url.host, summary.clone());
+    let sentence = page_sentence(&summary, &url.host);
+    Ok(with_element(judged, field, &url.url, sentence))
 }
 
 fn download(
@@ -162,14 +198,22 @@ fn download(
     bot_id: &str,
 ) -> Result<Classified, String> {
     let spec = parse_download(arguments, app_data, bot_id, true)?;
-    element(page, &spec.reference)?;
+    let named = element(page, &spec.reference)?;
     let url = on_page(page)?;
+    let summary = format!("download {} from {}", spec.name, url.host);
     Ok(Classified {
         class: ActionClass::Write,
         target_kind: TargetKind::Path,
         target: spec.dest.to_string_lossy().to_string(),
         display: format!("downloads folder file {}", spec.name),
-        summary: format!("download {} from {}", spec.name, url.host),
+        summary: summary.chars().take(120).collect(),
         reversible: false,
+        sentence: format!("Download {} from {}", spec.name, url.host)
+            .chars()
+            .take(160)
+            .collect(),
+        target_role: Some(named.role.clone()),
+        target_name: Some(named.name.clone()),
+        target_url: Some(url.url),
     })
 }

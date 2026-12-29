@@ -20,9 +20,17 @@ import {
   timeText,
   waitingLabel,
 } from "./approval-format.js";
+import {
+  computerActionButtons,
+  computerDetailMain,
+  computerDetailRail,
+  computerRememberText,
+  isComputer,
+} from "./approval-computer-view.js";
 
 function actions(card) {
   if (card.state !== "pending") return "";
+  if (isComputer(card)) return computerActionButtons(card);
   const title = card.what?.title || "approval";
   const danger = ["delete", "pay", "sign"].includes(card.action_class);
   const remember = canRemember(card)
@@ -157,6 +165,14 @@ function riskRail(card) {
 }
 
 function rememberRail(card) {
+  if (isComputer(card)) {
+    return `<section class="approval-rail-card" aria-label="One time or remembered">
+      <div class="approval-rail-head"><h2>For this run only</h2></div>
+      <p><strong>Allow once</strong><br>Applies to this request only. Nothing is remembered and no standing rule is saved.</p>
+      <p><strong>Allow on this site for this run</strong><br>${escapeHtml(computerRememberText())}</p>
+      <p class="approval-mono-meta">${escapeHtml(permissionLine(card))}</p>
+    </section>`;
+  }
   const rememberText = canRemember(card)
     ? `Opens a scope dialog for ${card.action_class} actions on ${scopeText(card)}: up to 100 uses, 7 days; editable and revocable in Settings · Rules.`
     : ["delete", "pay", "sign"].includes(card.action_class)
@@ -184,26 +200,26 @@ function requestRail(card) {
 }
 
 export function detailView(card, notice = "", practice = false) {
-  const footer = canRemember(card)
+  const footer = isComputer(card)
     ? "Nothing runs until a decision is recorded in the transcript store."
-    : `Always allow is not offered for ${card.action_class || "this"} actions. Only a one-time decision or denial is available.`;
-  return `<div class="approval-detail" data-approval-card="${escapeHtml(card.id)}" data-approval-id="${escapeHtml(card.id)}" data-approval-state="${escapeHtml(
+    : canRemember(card)
+      ? "Nothing runs until a decision is recorded in the transcript store."
+      : `Always allow is not offered for ${card.action_class || "this"} actions. Only a one-time decision or denial is available.`;
+  const computer = isComputer(card);
+  const mainPanels = computer
+    ? computerDetailMain(card)
+    : `${whatPanel(card)}${argumentsPanel(card)}${whyPanel(card)}${afterPanel(card)}`;
+  const railPanels = computer
+    ? computerDetailRail(card)
+    : `${riskRail(card)}${rememberRail(card)}${requestRail(card)}`;
+  return `<div class="approval-detail${computer ? " approval-detail-computer" : ""}" data-approval-card="${escapeHtml(card.id)}" data-approval-id="${escapeHtml(card.id)}" data-approval-state="${escapeHtml(
     card.state || "pending",
   )}" data-focused="true"${practice ? ' data-practice="true"' : ""}>
     <a class="approval-back" href="#/approvals">← All approvals</a>
     ${head(card, notice)}
     <div class="approval-detail-grid">
-      <div class="approval-detail-main">
-        ${whatPanel(card)}
-        ${argumentsPanel(card)}
-        ${whyPanel(card)}
-        ${afterPanel(card)}
-      </div>
-      <aside class="approval-detail-rail" aria-label="Risk, permission and request details">
-        ${riskRail(card)}
-        ${rememberRail(card)}
-        ${requestRail(card)}
-      </aside>
+      <div class="approval-detail-main">${mainPanels}</div>
+      <aside class="approval-detail-rail" aria-label="Risk, permission and request details">${railPanels}</aside>
     </div>
     <footer class="approval-detail-foot">${escapeHtml(footer)}</footer>
   </div>`;

@@ -84,6 +84,8 @@ fn request_approval(store: &Store, approval_id: &str, source_id: &str, tool: &st
             action_tool: tool,
             target_kind: "command",
             target_value: "echo hi",
+            kind: None,
+            computer: None,
             command: Some("echo hi"),
             summary: "approval",
             summary_truncated: false,

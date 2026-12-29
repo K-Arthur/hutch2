@@ -6,9 +6,9 @@ what code is built against. Not here: implementations.
 
 | Contract | Prose | Machine file | Version |
 |---|---|---|---|
-| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.18.0` |
-| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.3.0` |
-| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.8.0` |
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.19.0` |
+| C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.4.0` |
+| C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.9.0` |
 | C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.2.0` |
 | C5 Design tokens | [c5-design-tokens.md](./c5-design-tokens.md) | [c5-design-tokens.json](./c5-design-tokens.json) (token values) | `1.1.0` |
 
@@ -116,3 +116,16 @@ else needs a migration note.
 The slice that implements a contract owns its tests, not its shape. A test that
 needs a different shape is a signal to bring the change back here, not to edit
 the schema in the implementation lane.
+
+## v1.19 / v1.9 amendment (December 29, 2026)
+
+C1 moves to `1.19.0` (on top of 1.18.0's coding workspace routes), C2 to `1.4.0`
+and C3 to `1.9.0` additively for computer use approvals with a page picture. Approval records gain optional `kind:
+"computer"` and a `computer` payload (`sentence`, `class`, `actor`, the
+person's `intent`, typed `target`, optional `box` and redacted screenshot
+metadata). `GET /v1/approvals/{approval_id}/screenshot` serves the redacted PNG
+from this computer for seven days; it is never synced, never exported and never
+taken in a private run. `allow_run` joins the approval options and decision
+values for run-scoped computer site grants, with `GET /v1/computer/grants` and
+`POST /v1/computer/grants/{run_id}/end`. Conformance: `v1.9-records.jsonl` and
+`v1.10-c1.json` (the C1 1.18.0 coding workspace evidence stays in `v1.9-c1.json`).

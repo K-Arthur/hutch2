@@ -21,7 +21,7 @@ pub struct Problem {
 }
 
 impl Problem {
-    fn new(status: u16, code: &str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(status: u16, code: &str, message: impl Into<String>) -> Self {
         Self {
             status,
             code: code.to_string(),
@@ -198,6 +198,31 @@ impl DaemonClient {
         parse_response(&response)
     }
 
+    /// Raw GET returning the content type and body bytes, for binary routes
+    /// like a computer approval picture. Non-2xx answers keep their problem.
+    pub fn get_bytes(&self, path: &str, timeout: Duration) -> Result<(String, Vec<u8>), Problem> {
+        let (host, port) = self
+            .address()
+            .map_err(|message| Problem::new(0, "bad_daemon_url", message))?;
+        let mut stream = connect(&host, port, timeout)
+            .map_err(|message| Problem::new(0, "connect_failed", message))?;
+        stream
+            .set_read_timeout(Some(timeout))
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+        let request = format!(
+            "GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n",
+            self.token
+        );
+        stream
+            .write_all(request.as_bytes())
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+        let mut response = Vec::new();
+        stream
+            .read_to_end(&mut response)
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+        parse_bytes_response(&response)
+    }
+
     pub fn connect_stream(&self, path: &str) -> Result<TcpStream, String> {
         let (host, port) = self.address()?;
         let mut stream = connect(&host, port, CONNECT_TIMEOUT)?;
@@ -288,7 +313,11 @@ fn parse_response(response: &str) -> Result<Value, Problem> {
     Ok(value)
 }
 
-fn problem_from_body(status: u16, value: &Value) -> Problem {
+fn parse_bytes_response(response: &[u8]) -> Result<(String, Vec<u8>), Problem> {
+    super::channel_bytes::parse_response(response)
+}
+
+pub(crate) fn problem_from_body(status: u16, value: &Value) -> Problem {
     Problem {
         status,
         code: value

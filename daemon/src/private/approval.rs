@@ -248,4 +248,6 @@ fn redact(approval: &mut Approval) {
     approval.intent_flag = None;
     approval.options.clear();
     approval.cost_so_far = Money::unknown();
+    approval.kind = None;
+    approval.computer = None;
 }

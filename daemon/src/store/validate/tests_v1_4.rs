@@ -80,12 +80,12 @@ fn accepts_v14_conformance_records_and_all_schema_versions() {
         }
     }
     for version in [
-        "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0",
+        "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0",
     ] {
         let record = envelope("run.started", version, parse(RUN_STARTED));
         validate_event(&record).expect("prior schema version accepted");
     }
-    let future = envelope("run.started", "1.9.0", parse(RUN_STARTED));
+    let future = envelope("run.started", "1.10.0", parse(RUN_STARTED));
     assert!(validate_event(&future).is_err());
 }
 

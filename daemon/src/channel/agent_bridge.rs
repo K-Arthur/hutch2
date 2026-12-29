@@ -76,6 +76,27 @@ impl Runner for Services {
         )
     }
 
+    fn approval_preview(
+        &self,
+        run_id: &str,
+        tool: &BridgeTool,
+        _arguments: &Json,
+        judged: &crate::computer::classify::Classified,
+        prompt: &str,
+    ) -> Option<Result<Json, String>> {
+        if tool.origin != Origin::Computer {
+            return None;
+        }
+        Some(
+            self.run_bot(run_id)
+                .map_err(|(_, _, message)| message)
+                .and_then(|bot_id| {
+                    self.computer
+                        .approval_preview(run_id, &bot_id, judged, prompt)
+                }),
+        )
+    }
+
     fn revalidate(
         &self,
         run_id: &str,

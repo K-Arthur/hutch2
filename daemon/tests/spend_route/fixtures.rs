@@ -127,6 +127,8 @@ fn append_approval(store: &Store, run_id: &str, occurred_at: &str, class: &str) 
         action_tool: "write_file",
         target_kind: "path",
         target_value: "notes.txt",
+        kind: None,
+        computer: None,
         command: None,
         summary: "path: notes.txt",
         summary_truncated: false,

@@ -1,0 +1,184 @@
+/* Computer approvals: AH02/AH03 card, browser frame, rail and detail. */
+
+.approval-item-computer {
+  gap: var(--space-12);
+  padding: var(--space-16) var(--space-20);
+  border-color: var(--color-warning-line);
+}
+
+.approval-computer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.approval-computer-title {
+  margin: 0;
+  font: var(--font-title-item-small);
+  letter-spacing: var(--track-title-item-small);
+}
+
+.approval-computer-since {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+}
+
+.approval-computer-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--space-20);
+  padding: var(--space-2) var(--space-8);
+  border: var(--border-width) solid var(--color-warning-line);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-wash);
+  color: var(--color-warning);
+  font: var(--font-micro-strong);
+}
+
+.approval-computer-tag.bad { border-color: var(--color-error, var(--color-warning-line)); color: var(--color-error, var(--color-warning)); }
+.approval-computer-tag.quiet { border-color: var(--color-line); background: var(--color-surface-raised); color: var(--color-text-secondary); }
+
+.approval-computer-body,
+.approval-computer-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: var(--space-24);
+  align-items: start;
+}
+
+.approval-computer-browser {
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-10);
+  background: var(--color-surface-sunken);
+  overflow: hidden;
+}
+
+.approval-computer-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 24px;
+  padding: 0 var(--space-8);
+  border-bottom: var(--border-width) solid var(--color-line);
+  background: var(--color-surface-raised);
+}
+
+.approval-computer-dots { display: inline-flex; gap: 4px; flex: none; }
+.approval-computer-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--color-text-tertiary); opacity: 0.6; }
+
+.approval-computer-url {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font: var(--font-mono-meta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.approval-computer-url span { overflow: hidden; text-overflow: ellipsis; }
+
+.approval-computer-shot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  background: var(--color-surface-sunken);
+}
+
+.approval-computer-shot img { display: block; width: 100%; height: auto; }
+
+.approval-computer-shot.none {
+  padding: var(--space-16);
+  color: var(--color-text-tertiary);
+  font: var(--font-meta);
+  text-align: center;
+}
+
+.approval-computer-copy { display: grid; gap: var(--space-6); min-width: 0; align-content: start; }
+.approval-computer-sentence { margin: 0; color: var(--color-text-primary); font: var(--font-body); line-height: 1.45; overflow-wrap: anywhere; }
+.approval-computer-target { margin: 0; color: var(--color-text-tertiary); font: var(--font-mono-meta); overflow-wrap: anywhere; }
+.approval-computer-intent { margin: 0; color: var(--color-text-secondary); font: var(--font-body-small); line-height: 1.5; overflow-wrap: anywhere; }
+.approval-computer-copy .approval-actions { margin-top: var(--space-8); }
+
+.approval-computer-refuse {
+  margin: 0;
+  padding: var(--space-10) var(--space-12);
+  border: var(--border-width) solid var(--color-warning-line);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised) !important;
+  font: var(--font-body-small) !important;
+}
+
+.approval-computer-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+  align-items: stretch;
+  padding-top: var(--space-12);
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.approval-computer-section { display: grid; gap: var(--space-6); align-content: start; min-width: 0; }
+.approval-computer-section h3 { margin: 0; color: var(--color-text-primary); font: var(--font-label-strong); }
+.approval-computer-section p { margin: 0; color: var(--color-text-secondary); font: var(--font-body-small); line-height: 1.5; }
+.approval-computer-section .approval-recommendation { background: var(--color-surface-raised); border-radius: var(--radius-8); padding: var(--space-8) var(--space-10); }
+
+.approval-computer-never .approval-never-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--space-10);
+  align-items: start;
+}
+
+.approval-never-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-8);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+}
+
+.approval-never-row strong { display: block; color: var(--color-text-primary); font: var(--font-label-small); }
+.approval-never-row span:not(.approval-never-icon) { display: block; color: var(--color-text-secondary); font: var(--font-body-small); line-height: 1.45; }
+
+.approval-grant-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+}
+
+.approval-grant-copy { display: grid; gap: var(--space-2); min-width: 0; }
+.approval-grant-copy strong { font: var(--font-label-small); overflow-wrap: anywhere; }
+.approval-grant-copy span { color: var(--color-text-tertiary); font: var(--font-meta); }
+
+@media (max-width: 900px) {
+  .approval-computer-body,
+  .approval-computer-detail,
+  .approval-computer-sections { grid-template-columns: minmax(0, 1fr); }
+}
+
+.approval-computer-run-note {
+  display: grid;
+  gap: var(--space-6);
+  padding-top: var(--space-12);
+  border-top: var(--border-width) solid var(--color-line);
+}
+.approval-computer-run-note h3 { margin: 0; color: var(--color-text-primary); font: var(--font-label-strong); }
+.approval-computer-run-note p { margin: 0; color: var(--color-text-secondary); font: var(--font-body-small); line-height: 1.5; }
+
+.approval-detail-computer .approval-detail-grid { align-items: stretch; }
+.approval-detail-computer .approval-detail-main,
+.approval-detail-computer .approval-detail-rail { grid-template-rows: 1fr; height: 100%; }
+.approval-detail-computer .approval-computer-detail-card,
+.approval-detail-computer .approval-detail-rail > .approval-rail-card { height: 100%; align-content: start; }

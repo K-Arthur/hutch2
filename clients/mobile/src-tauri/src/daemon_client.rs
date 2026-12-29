@@ -80,6 +80,59 @@ pub fn request(
     read_response(&mut stream)
 }
 
+/// Raw GET for a binary route (a computer approval picture): the status,
+/// content type and body bytes; problem JSON stays parseable by the caller.
+pub fn request_bytes(
+    base_url: &str,
+    path: &str,
+    bearer: &str,
+) -> Result<(u16, String, Vec<u8>), String> {
+    let address = DaemonAddress::parse(base_url)?;
+    validate_header_value(bearer)?;
+    if !path.starts_with('/') || path.contains('\r') || path.contains('\n') {
+        return Err("daemon path is malformed".to_string());
+    }
+    let mut stream = connect(&address)?;
+    let text = format!(
+        "GET {path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {bearer}\r\nConnection: close\r\n\r\n",
+        address.authority()
+    );
+    stream
+        .write_all(text.as_bytes())
+        .map_err(|error| format!("cannot send the daemon request: {error}"))?;
+    let mut bytes = Vec::new();
+    stream
+        .take(MAX_RESPONSE_BYTES)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("cannot read the daemon response: {error}"))?;
+    split_raw(&bytes)
+}
+
+fn split_raw(bytes: &[u8]) -> Result<(u16, String, Vec<u8>), String> {
+    let split = bytes
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .ok_or_else(|| "the daemon response has no header terminator".to_string())?;
+    let head = String::from_utf8_lossy(&bytes[..split]);
+    let status = head
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|value| value.parse::<u16>().ok())
+        .ok_or_else(|| "the daemon response has no status".to_string())?;
+    let content_type = head
+        .lines()
+        .skip(1)
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.trim()
+                .eq_ignore_ascii_case("content-type")
+                .then(|| value.trim().to_string())
+        })
+        .unwrap_or_default();
+    Ok((status, content_type, bytes[split + 4..].to_vec()))
+}
+
 /// Open the C1 server-sent event stream for one run. The caller owns the
 /// socket and reads it incrementally; the bearer token never appears in a URL.
 pub fn stream_request(base_url: &str, path: &str, bearer: &str) -> Result<TcpStream, String> {

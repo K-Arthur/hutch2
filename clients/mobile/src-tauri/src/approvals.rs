@@ -17,8 +17,9 @@ use crate::session;
 use crate::shell;
 
 use support::{
-    clean_detail, confirmation_prompt_text, fallback, is_private_approval, private_id,
-    private_refusal, standing_expires_at, text_at, validate_approval_id, validate_decision,
+    base64_encode, clean_detail, confirmation_prompt_text, fallback, is_private_approval,
+    private_id, private_refusal, standing_expires_at, text_at, validate_approval_id,
+    validate_decision,
 };
 
 mod cache;
@@ -59,6 +60,25 @@ pub fn get_approval(app: AppHandle, approval_id: String) -> Result<Value, String
         return Err(private_refusal());
     }
     Ok(approval)
+}
+
+/// Fetch a computer approval's redacted picture as a data URI for the sheet.
+/// Private approvals never reach this command.
+#[tauri::command]
+pub fn get_approval_screenshot(app: AppHandle, approval_id: String) -> Result<Value, String> {
+    validate_approval_id(&approval_id)?;
+    if private_id(&approval_id) {
+        return Err(private_refusal());
+    }
+    let ctx = shell::context(&app)?;
+    let bytes = ctx
+        .api
+        .approval_screenshot(&approval_id)
+        .map_err(ApiError::into_command_string)?;
+    Ok(json!({
+        "mime": "image/png",
+        "data_uri": format!("data:image/png;base64,{}", base64_encode(&bytes)),
+    }))
 }
 
 /// Fetch, confirm when needed and submit one signed in-app decision.

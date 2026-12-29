@@ -73,12 +73,10 @@ impl PolicyGate {
             }
         }
         if decision != "approve_class" {
-            let approval = self
-                .queue
-                .decide(approval_id, decision, decided_by)
-                .map_err(|message| GateError::new("approval_decision_failed", message))?;
-            self.record_override(&approval, decision, decided_by)?;
-            return Ok(approval);
+            if decision == "allow_run" {
+                return self.decide_allow_run(approval_id, decided_by, rule.is_some());
+            }
+            return self.decide_plain(approval_id, decision, decided_by);
         }
         self.decide_class(approval_id, decided_by, rule)
     }
@@ -126,6 +124,20 @@ impl PolicyGate {
         };
         self.record_override(&decided, "approve_class", decided_by)?;
         Ok(decided)
+    }
+
+    fn decide_plain(
+        &self,
+        approval_id: &str,
+        decision: &str,
+        decided_by: &str,
+    ) -> Result<Approval, GateError> {
+        let approval = self
+            .queue
+            .decide(approval_id, decision, decided_by)
+            .map_err(|message| GateError::new("approval_decision_failed", message))?;
+        self.record_override(&approval, decision, decided_by)?;
+        Ok(approval)
     }
 
     fn decide_proposal(
@@ -207,7 +219,7 @@ impl PolicyGate {
             .map_err(|message| GateError::new("approval_decision_failed", message))
     }
 
-    fn record_override(
+    pub(super) fn record_override(
         &self,
         approval: &Approval,
         decision: &str,
@@ -217,7 +229,7 @@ impl PolicyGate {
             .map_err(|message| GateError::new("approval_decision_failed", message))
     }
 
-    fn pending_approval(&self, approval_id: &str) -> Result<Approval, GateError> {
+    pub(super) fn pending_approval(&self, approval_id: &str) -> Result<Approval, GateError> {
         self.queue
             .get(approval_id)
             .map_err(|message| GateError::new("approval_decision_failed", message))?

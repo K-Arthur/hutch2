@@ -10,6 +10,7 @@ mod records;
 mod redact;
 mod regret;
 mod settings;
+mod shot;
 mod view;
 mod what;
 mod why;
@@ -119,7 +120,10 @@ fn decision_error_payload(code: &str, message: impl Into<String>) -> Value {
 }
 
 fn decision_error(decision: &str, standing_rule: Option<&Value>) -> Option<Value> {
-    if !matches!(decision, "approve_once" | "approve_class" | "deny") {
+    if !matches!(
+        decision,
+        "approve_once" | "approve_class" | "allow_run" | "deny"
+    ) {
         return Some(decision_error_payload(
             "invalid_decision",
             format!("unknown approval decision {decision}"),
@@ -263,5 +267,7 @@ mod tests {
         assert!(decision_error("deny", Some(&rule())).is_some());
         assert!(decision_error("approve_once", None).is_none());
         assert!(decision_error("deny", None).is_none());
+        assert!(decision_error("allow_run", None).is_none());
+        assert!(decision_error("allow_run", Some(&rule())).is_some());
     }
 }

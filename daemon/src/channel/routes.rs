@@ -163,6 +163,9 @@ fn lifecycle_route(
         if parts.len() == 4 && parts[3] == "decision" && request.method == "POST" {
             return Some(approvals::decide(state, approval_id, request, stream));
         }
+        if parts.len() == 4 && parts[3] == "screenshot" && request.method == "GET" {
+            return Some(approvals::screenshot(state, approval_id, stream));
+        }
     }
     if parts.len() == 2 && parts[0] == "v1" && parts[1] == "standing-rules" {
         return Some(rules::collection(state, request, stream));

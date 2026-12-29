@@ -50,7 +50,19 @@ pub fn build_card(approval: &Value, detail: &Value, settings: &Settings) -> Resu
         run_started,
     );
     finish_card(&mut card, detail, &fields, what, assessed, options, &cost);
+    apply_computer_fields(&mut card, approval, payload, settings);
     Ok(card)
+}
+
+fn apply_computer_fields(card: &mut Value, approval: &Value, payload: &Value, settings: &Settings) {
+    let batching = card.get("batching").cloned().unwrap_or(Value::Null);
+    let (kind, computer, batching) = computer_parts(approval, payload, batching, settings);
+    let Some(map) = card.as_object_mut() else {
+        return;
+    };
+    map.insert("kind".to_string(), kind);
+    map.insert("computer".to_string(), computer);
+    map.insert("batching".to_string(), batching);
 }
 
 fn finish_card(
@@ -87,6 +99,36 @@ fn finish_card(
     if let (Some(target), Some(source)) = (card.as_object_mut(), interpretation.as_object()) {
         target.extend(source.clone());
     }
+}
+
+fn computer_parts(
+    approval: &Value,
+    payload: &Value,
+    batching: Value,
+    settings: &Settings,
+) -> (Value, Value, Value) {
+    let kind = approval
+        .get("kind")
+        .or_else(|| payload.get("kind"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    let computer = approval
+        .get("computer")
+        .or_else(|| payload.get("computer"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    let batching = if kind.as_str() == Some("computer") {
+        json!({
+            "low_risk": false,
+            "batched": false,
+            "text": "Interrupts now — shows the page",
+            "reason": "a computer approval shows the picture and is never batched",
+            "setting": settings.batch_low_risk,
+        })
+    } else {
+        batching
+    };
+    (kind, computer, batching)
 }
 
 fn state_of(approval: &Value) -> &str {

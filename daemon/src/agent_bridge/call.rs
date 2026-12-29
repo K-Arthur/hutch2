@@ -40,13 +40,9 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
         Ok(prompt) => prompt,
         Err(reason) => return refused(&reason),
     };
-    let judged = match ctx
-        .runner
-        .classify(&ctx.grant.run_id, ctx.tool, &ctx.arguments)
-    {
-        Some(Ok(judged)) => Some(judged),
-        Some(Err(reason)) => return refused_before_gate(ctx, &reason),
-        None => None,
+    let judged = match classify_for_gate(ctx) {
+        Ok(judged) => judged,
+        Err(outcome) => return outcome,
     };
     let host = ToolHost::new(Arc::clone(ctx.store), Arc::clone(ctx.gate));
     let name = action_tool(&ctx.tool.name);
@@ -75,7 +71,7 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
         receipt_target: format!("hutch:{}", ctx.tool.name),
     };
     let receipt_target = call.receipt_target.clone();
-    let result = host.run_guarded(
+    let result = host.run_guarded_previewed(
         &call,
         || match &judged {
             Some(expected) => {
@@ -85,6 +81,7 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
             None => Ok(()),
         },
         || run_tool(ctx, receipt_target, &arguments),
+        || prepare_preview(ctx, judged.as_ref(), &prompt),
     );
     match result {
         Ok(done) => Outcome {
@@ -93,6 +90,39 @@ pub(super) fn execute(ctx: &CallContext<'_>) -> Outcome {
             content: done.content,
         },
         Err(error) => refused(&format!("the call could not be recorded: {error}")),
+    }
+}
+
+fn prepare_preview(
+    ctx: &CallContext<'_>,
+    judged: Option<&Classified>,
+    prompt: &str,
+) -> Option<Json> {
+    let judged = judged?;
+    if ctx.gate.is_private_run(&ctx.grant.run_id) {
+        return None;
+    }
+    match ctx
+        .runner
+        .approval_preview(&ctx.grant.run_id, ctx.tool, &ctx.arguments, judged, prompt)
+    {
+        Some(Ok(value)) => Some(value),
+        Some(Err(reason)) => {
+            eprintln!("hutch agent bridge: approval picture skipped: {reason}");
+            None
+        }
+        None => None,
+    }
+}
+
+fn classify_for_gate(ctx: &CallContext<'_>) -> Result<Option<Classified>, Outcome> {
+    match ctx
+        .runner
+        .classify(&ctx.grant.run_id, ctx.tool, &ctx.arguments)
+    {
+        Some(Ok(judged)) => Ok(Some(judged)),
+        Some(Err(reason)) => Err(refused_before_gate(ctx, &reason)),
+        None => Ok(None),
     }
 }
 

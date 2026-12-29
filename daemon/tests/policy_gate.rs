@@ -319,6 +319,8 @@ fn an_expired_approval_refuses_a_late_decision() {
             action_tool: "shell".to_string(),
             target_kind: "command".to_string(),
             target_value: "rm -f x".to_string(),
+            kind: None,
+            computer: None,
             command: None,
             summary: "command: rm -f x".to_string(),
             summary_truncated: false,

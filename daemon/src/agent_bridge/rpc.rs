@@ -39,6 +39,19 @@ pub trait Runner: Send + Sync {
         None
     }
 
+    /// The computer approval payload (sentence, target, picture), prepared
+    /// only when the gate parks a browser action for a person.
+    fn approval_preview(
+        &self,
+        _run_id: &str,
+        _tool: &BridgeTool,
+        _arguments: &Json,
+        _judged: &crate::computer::classify::Classified,
+        _prompt: &str,
+    ) -> Option<Result<Json, String>> {
+        None
+    }
+
     /// Called after a person approves a parked call and before it runs: the
     /// action must still be the one they approved. A changed target refuses.
     fn revalidate(

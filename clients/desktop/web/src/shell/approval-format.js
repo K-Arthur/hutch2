@@ -91,6 +91,7 @@ export function metaLine(card) {
 }
 
 export function canRemember(card) {
+  if (card?.kind === "computer") return false;
   return approveClassOffered(card);
 }
 
@@ -104,6 +105,9 @@ export function permissionLine(card) {
   }
   if (card.action_class === "send") {
     return `${level} risk · one-time only — new sends are never remembered`;
+  }
+  if (card.kind === "computer" && Array.isArray(card.options) && card.options.includes("allow_run")) {
+    return `${level} risk · this site for this run only`;
   }
   return `${level} risk · one-time only`;
 }
@@ -135,6 +139,7 @@ export function previewMore(card) {
 export function decisionLabel(decision) {
   if (decision === "approve_once") return "Approved once";
   if (decision === "approve_class") return "Allowed for 7 days";
+  if (decision === "allow_run") return "Allowed on this site for this run";
   if (decision === "deny") return "Denied";
   return "";
 }
@@ -150,6 +155,9 @@ export function decidedByLabel(card, decisionWord) {
 export function settledLine(card) {
   const when = timeText(card.decided_at || card.expires_at || card.requested_at);
   const decision = card.decision;
+  if (card.state === "approved" && decision === "allow_run") {
+    return `${decidedByLabel(card, "Allowed on this site for this run")} at ${when} · grant ended with the run`;
+  }
   if (card.state === "approved") {
     return `${decidedByLabel(card, decisionLabel(decision) || "Approved")} at ${when} · executed once`;
   }
@@ -168,6 +176,9 @@ export function settledLine(card) {
 export function outcomeSentence(card) {
   if (card.state === "approved" && card.decision === "approve_class") {
     return `Allowed for 7 days. A standing rule${card.standing_rule_id ? ` (${card.standing_rule_id})` : ""} was created.`;
+  }
+  if (card.state === "approved" && card.decision === "allow_run") {
+    return "Allowed on this site for this run. The grant ended when the run ended and no standing rule was created.";
   }
   if (card.state === "approved") return "Approved once. Hutch ran it once and recorded a receipt.";
   if (card.state === "denied") return "Denied. Nothing ran and a denial receipt is recorded.";

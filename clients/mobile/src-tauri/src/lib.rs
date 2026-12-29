@@ -6,6 +6,7 @@
 
 pub mod approvals;
 pub mod c1;
+mod c1_picture;
 pub mod commands;
 pub mod cursors;
 pub mod daemon_client;
@@ -43,6 +44,7 @@ pub fn run() {
             commands::show_approval_notification,
             commands::last_action_result,
             approvals::get_approval,
+            approvals::get_approval_screenshot,
             approvals::decide_in_app,
             approvals::create_practice_approval,
             approvals::take_pending_approval,

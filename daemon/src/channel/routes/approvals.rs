@@ -75,6 +75,64 @@ pub(super) fn get(
     }
 }
 
+/// `GET /v1/approvals/{id}/screenshot`: the redacted PNG of a computer
+/// approval, read from the local store; private runs have none.
+pub(super) fn screenshot(
+    state: &std::sync::Arc<crate::channel::ChannelState>,
+    approval_id: &str,
+    stream: &mut TcpStream,
+) -> Result<(), String> {
+    let approval = supervisor(state)?
+        .approval(approval_id)
+        .map_err(|error| error.to_string())?;
+    let Some(approval) = approval else {
+        respond_problem(
+            stream,
+            404,
+            Problem::new("approval_not_found", "approval not found"),
+        );
+        return Ok(());
+    };
+    let Some(shot) = approval
+        .computer
+        .as_ref()
+        .and_then(|computer| computer.get("screenshot"))
+        .filter(|shot| !matches!(shot, Json::Null))
+    else {
+        respond_problem(
+            stream,
+            404,
+            Problem::new("screenshot_not_found", "this approval has no picture"),
+        );
+        return Ok(());
+    };
+    let artifact_id = shot.get("artifact_id").and_then(Json::as_str).unwrap_or("");
+    let expires_at = shot.get("expires_at").and_then(Json::as_str).unwrap_or("");
+    let now = crate::time::now_rfc3339();
+    let bytes = if approval.is_computer() {
+        state
+            .computer
+            .read_screenshot(artifact_id, expires_at, &now)
+    } else {
+        None
+    };
+    match bytes {
+        Some(bytes) => crate::channel::http::respond(stream, 200, "image/png", &bytes)
+            .map_err(|error| error.to_string()),
+        None => {
+            respond_problem(
+                stream,
+                404,
+                Problem::new(
+                    "screenshot_not_found",
+                    "the picture is gone, expired or was never kept",
+                ),
+            );
+            Ok(())
+        }
+    }
+}
+
 fn wait_pause(deadline: Instant, expires_at: &str) -> Duration {
     let remaining = deadline.saturating_duration_since(Instant::now());
     let expiry = crate::time::duration_until(expires_at).unwrap_or(remaining);

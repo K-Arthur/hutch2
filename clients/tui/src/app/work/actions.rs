@@ -36,6 +36,10 @@ impl App {
             ));
             return;
         }
+        if decision == "allow_run" && !approval.allow_run_offered() {
+            self.set_notice("allow on this site is not offered for this approval");
+            return;
+        }
         if !approval.options.is_empty() && !approval.has_option(decision) {
             self.set_notice(format!("{decision} is not offered by this approval"));
             return;
@@ -63,6 +67,32 @@ impl App {
         self.set_notice(format!(
             "decision sent: {decision} · outcome is read from the store"
         ));
+    }
+
+    pub fn dispatch_open_approval_picture(&mut self, approval_id: &str) {
+        let Some(approval) = self
+            .work
+            .approvals
+            .iter()
+            .find(|approval| approval.id == approval_id)
+        else {
+            self.set_notice("approval is not in the channel snapshot");
+            return;
+        };
+        if !approval.is_computer() || !approval.screenshot_available() {
+            self.set_notice("this approval has no picture; showing its record instead");
+            self.open_approval_record(approval_id);
+            return;
+        }
+        let Some(tx) = &self.worker_tx else {
+            self.set_notice("Channel is not connected");
+            return;
+        };
+        let _ = tx.send(WorkerCommand::OpenApprovalPicture {
+            approval_id: approval_id.to_string(),
+        });
+        self.set_notice("reading the redacted picture for your image viewer");
+        self.dirty = true;
     }
 
     pub fn dispatch_batch_approve(&mut self) {
