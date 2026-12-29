@@ -40,6 +40,14 @@ export function abcClient(api) {
     exportPackage: (body, key) => write("POST", "/v1/bot-packages/export", body, key),
     applyUpdate: (id, key) => write("POST", `/v1/bot-packages/${enc(id)}/update`, {}, key),
     removePackage: (id, key) => write("DELETE", `/v1/bot-packages/${enc(id)}`, {}, key),
+    computerDiagnostics: () => call("GET", "/v1/computer/diagnostics"),
+    computerRefresh: () => write("POST", "/v1/computer/diagnostics/refresh", {}, null),
+    computerSessions: () => call("GET", "/v1/computer/sessions"),
+    computerStop: (agentId) => write("POST", `/v1/computer/sessions/${enc(agentId)}/stop`, {}, null),
+    computerAccess: (agentId) => call("GET", `/v1/agents/${enc(agentId)}/computer`),
+    setComputerAccess: (agentId, body, key) => write("PUT", `/v1/agents/${enc(agentId)}/computer`, body, key),
+    clearBrowserProfile: (agentId, key) => write("POST", `/v1/agents/${enc(agentId)}/computer/profile/clear`, {}, key),
+    runScreen: (runId) => call("GET", `/v1/runs/${enc(runId)}/screen`),
   };
 }
 

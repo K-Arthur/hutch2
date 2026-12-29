@@ -43,6 +43,9 @@ impl App {
                 if self.screen == Screen::Providers {
                     self.refresh_providers_view();
                 }
+                if self.screen == Screen::Computer && self.work.computer.access.is_none() {
+                    self.refresh_computer_access();
+                }
             }
             Err(problem) => self.bots_error = Some(problem.text()),
         }

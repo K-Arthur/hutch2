@@ -35,7 +35,10 @@ export async function loadAbcScreen(route, api) {
       const { renderAgent } = await import("./views/agent.js");
       const [agent, agents] = await Promise.all([client.agent(route.id), safe(client.agents(), [])]);
       const tab = route.query.get("tab") || "overview";
-      return { data: { agent, agents: agents.value }, html: renderAgent(agent, agents.value, tab) };
+      const computer = tab === "computer"
+        ? await (await import("./computer-load.js")).loadComputerAccess(api, agent, (await import("./views/agent.js")).agentEditable(agent))
+        : "";
+      return { data: { agent, agents: agents.value }, html: renderAgent(agent, agents.value, tab, null, computer) };
     }
     case "conversations": {
       const { renderConversations } = await import("./views/conversations.js");

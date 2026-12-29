@@ -14,7 +14,7 @@ use super::records::SCHEDULER_SOURCE;
 pub(super) type StartError = (u16, &'static str, String);
 
 /// How long a routine or trigger firing may wait for a busy agent.
-const ROUTINE_WAIT: u64 = 30 * 60;
+pub(super) const ROUTINE_WAIT: u64 = 30 * 60;
 
 pub(super) enum BotStart {
     Started(String),
@@ -101,4 +101,14 @@ pub(super) fn queued_entries(conversation_id: &str, turn_id: &str) -> Vec<(&'sta
         ("conversation_id", Json::string(conversation_id)),
         ("turn_id", Json::string(turn_id)),
     ]
+}
+
+/// Whether the agent's routine conversation has a turn open, running or
+/// waiting, so a routine that skips on overlap leaves it alone.
+pub(super) fn agent_busy(state: &Arc<ChannelState>, bot_id: &str) -> Result<bool, String> {
+    let routine = state
+        .store
+        .conversation_by_key(&format!("routine:{bot_id}"))
+        .map_err(|error| error.to_string())?;
+    Ok(routine.is_some_and(|meta| !meta.open_turns.is_empty()))
 }

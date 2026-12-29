@@ -74,7 +74,14 @@ pub fn settings_tabs(
         return 0;
     }
     let mut line = Line::new();
-    let names = ["General", "Models", "Providers", "Themes", "Policy"];
+    let names = [
+        "General",
+        "Models",
+        "Providers",
+        "Themes",
+        "Policy",
+        "Computer use",
+    ];
     for (index, name) in names.iter().enumerate() {
         if index > 0 {
             push_span(&mut line, "  ", Style::new().fg(Role::Secondary));
@@ -91,7 +98,7 @@ pub fn settings_tabs(
             );
         }
     }
-    let right = "1-5 switch · tab next";
+    let right = "1-6 · tab next";
     let used = line_width(&line);
     if used + 2 + right.chars().count() <= width {
         push_span(

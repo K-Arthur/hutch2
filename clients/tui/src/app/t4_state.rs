@@ -191,6 +191,9 @@ impl App {
                 }
             }
         }
+        if let Some(due) = self.computer_recheck_due_ms() {
+            deadlines.push(due.max(now));
+        }
         deadlines.into_iter().min()
     }
 }
