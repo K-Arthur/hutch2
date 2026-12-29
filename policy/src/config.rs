@@ -115,7 +115,7 @@ impl PolicyConfig {
             park_ttl_seconds: 300,
             allowlists: Allowlists::empty(),
             caps: Caps::none(),
-            barred_classes: BTreeSet::from([ActionClass::Sign]),
+            barred_classes: BTreeSet::from([ActionClass::Pay, ActionClass::Sign]),
         }
     }
 

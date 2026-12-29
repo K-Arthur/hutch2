@@ -1,8 +1,11 @@
 # Hutch
 
 Hutch is a local-first assistant that runs on your own machine. It can act
-for you, and it asks before anything consequential: sending, paying,
-deleting and signing are never covered by a standing rule. Private chats
+for you, and it asks before anything consequential. Some things it will
+not do at all: Hutch never signs for you, and it does not pay, because
+paying stays off until it can run through a capped card. Sending and
+deleting always stop for your yes and are never covered by a standing
+rule. Private chats
 save nothing but their cost. Your data stays on your device unless you
 choose a cloud model, and then Hutch tells you plainly which provider sees
 the chat.

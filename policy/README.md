@@ -23,6 +23,20 @@ file I/O, the transcript store and the ACP channel.
 - `src/standing.rs` applies standing rules with expiry, use counters, scope and
   the C2 send exception; `pay`, `sign` and `delete` are never covered by a
   standing rule.
+
+## Default barred classes
+
+A fresh policy file bars `pay` and `sign` by default, and the fail-closed
+config bars the same two. A barred class is denied with
+`denied_barred_class`; no approval can authorise it. `sign` is barred for
+good: Hutch prepares documents and the person signs. `pay` is barred until
+payments can run through a capped, single-purpose credential enforced
+outside the model; the caps in `src/caps.rs` still govern the cost-bearing
+classes that do run. `delete` is not barred at the gate: it parks for
+approval, is never covered by a standing rule, and the daemon's execution
+carve-out refuses deletes on tool paths today; the recoverable half of
+the split (trash-first, executable after approval, permanent deletes
+still refused) is built as its own slice (Dec 28, 2026 decision).
 - `src/matching.rs` holds the typed matchers: workspace-confined paths, URL
   parsing, private-host detection, domain allowlists and conservative shell
   command confinement.
