@@ -812,27 +812,42 @@ routes keep their shape; the new routes match before the per-skill ones, so
   `409 recovery_needed` until `GET /v1/skills/recovery` and
   `POST /v1/skills/recovery/{op} {action: finish|undo}` settle it.
 
-## v1.14 amendment (December 27, 2026)
+## v1.14 amendment (December 28, 2026)
 
-C1 moves to `1.14.0` additively with the plugin adapter. ZeroClaw is the
-plugin host; Hutch does not load plugins itself.
+C1 moves to `1.14.0` additively with plugins, signed sources and the source
+list. ZeroClaw is the plugin host; Hutch does not load plugins itself.
 
 - `GET /v1/plugins/host` says whether the engine Hutch runs has ZeroClaw's
   plugin host: `available`, `reason` (`built_without_plugins`,
   `engine_not_verified`, `engine_missing`, `probe_failed`), the engine's
   version and commit, and `required_feature` (`plugins-wasm-cranelift`). The
-  binary is checked against its pin before it is run.
+  binary is checked against its pin before it is run. The official v0.9.0
+  release binary has the host; the S0.1 source build does not.
 - `POST /v1/plugins/catalog {registry}` lists a ZeroClaw `registry.json` at an
-  `https` URL the person names. Each package is `unverified`, lists the policy
-  classes it would need (`install` always; a capability Hutch does not know is
-  listed under `unsupported_capabilities`), and says `installable: false` with
-  `blocked_by`. Entries that do not parse are left out and listed in `issues`.
-- `GET /v1/plugins`, `POST /v1/plugins/install`,
-  `POST /v1/plugins/{name}/verify`, `POST /v1/plugins/{name}/update` and
-  `DELETE /v1/plugins/{name}` answer `409 plugin_host_unavailable` while the
-  engine has no plugin host, which is the case for the pinned ZeroClaw 0.9.0,
-  and `501 plugin_install_not_built` on an engine that has one, until Hutch's
-  use of ZeroClaw's plugin commands is built and tested against that build.
+  `https` URL the person names. Each package shows `trust` (`unverified`:
+  the signature is checked by ZeroClaw at install), the policy classes it
+  needs (`install` always), `unsupported_capabilities`, `installable`,
+  `blocked_by` and the `digest` to approve it with. Entries that do not parse
+  are left out and listed in `issues`.
+- `POST /v1/plugins/install {registry, name, version, digest}` installs the
+  entry through ZeroClaw if it still matches `digest` (`409 digest_mismatch`).
+  ZeroClaw refuses an unsigned, untrusted or altered package
+  (`422 plugin_refused` with its reason). `GET /v1/plugins`,
+  `POST /v1/plugins/{name}/verify` and `DELETE /v1/plugins/{name}` list,
+  load-check and remove. Installed plugins stay off for the agent
+  (`enabled_for_agent: false`). All of these answer `409
+  plugin_host_unavailable` without a host and `409 plugin_config_not_ready`
+  until ZeroClaw's config holds Hutch's closed plugin settings.
+  `POST /v1/plugins/{name}/update` answers `501 plugin_update_not_built`.
+- `GET`, `POST {publisher_key, label}` and `DELETE /v1/plugins/trust/{key}`
+  keep the Ed25519 public keys written into ZeroClaw's
+  `trusted_publisher_keys` under `signature_mode = "strict"`.
+- `GET`, `POST {principal, public_key}` and
+  `DELETE /v1/skills/trust/{principal}` keep the `ssh-ed25519` public keys
+  whose signed commits make a skill source `trust: signed` with `signed_by`
+  in the catalog and the review.
+- `GET /v1/extensions/sources` lists known sources; only the signed Hutch
+  catalog is `default_on`.
 
 ## v1.15 amendment (December 28, 2026)
 

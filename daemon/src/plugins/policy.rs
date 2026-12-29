@@ -6,6 +6,8 @@
 //! package's capabilities; its manifest permissions and egress are inside the
 //! package and are read by ZeroClaw's host, which Hutch does not have yet.
 
+use std::path::Path;
+
 use hutch_policy::ActionClass;
 
 /// The policy classes a capability needs, or `None` when Hutch does not
@@ -44,11 +46,27 @@ pub fn needs(capabilities: &[String]) -> (Vec<ActionClass>, Vec<String>) {
 }
 
 /// ZeroClaw's `[plugins]` settings as Hutch writes them: the plugin system
-/// off, nothing discovered, and signatures required from a trusted
-/// publisher. The trusted list is empty until it is decided who holds the
-/// signing key, so even a build with the host would load nothing. Without
-/// this, ZeroClaw's default signature mode is `disabled`.
-pub const ZEROCLAW_SECTION: &str = "\n[plugins]\nenabled = false\nauto_discover = false\n\n[plugins.security]\nsignature_mode = \"strict\"\ntrusted_publisher_keys = []\n";
+/// off for the agent, nothing discovered, and signatures required from a
+/// publisher the person trusts (`trust.rs`). With no trusted key, ZeroClaw
+/// refuses every plugin. Without this, ZeroClaw's default signature mode is
+/// `disabled`. Keys are already checked as hex, so they need no escaping.
+pub fn zeroclaw_section(trusted_keys: &[String]) -> String {
+    let keys: Vec<String> = trusted_keys
+        .iter()
+        .map(|key| format!("\"{key}\""))
+        .collect();
+    format!(
+        "\n[plugins]\nenabled = false\nauto_discover = false\n\n[plugins.security]\nsignature_mode = \"strict\"\ntrusted_publisher_keys = [{}]\n",
+        keys.join(", ")
+    )
+}
+
+/// Whether ZeroClaw's config in `config_dir` holds exactly this section, so
+/// a plugin command run against it checks signatures with these keys.
+pub fn config_is_closed(config_dir: &Path, trusted_keys: &[String]) -> bool {
+    std::fs::read_to_string(config_dir.join("config.toml"))
+        .is_ok_and(|text| text.contains(&zeroclaw_section(trusted_keys)))
+}
 
 #[cfg(test)]
 mod tests {
@@ -65,9 +83,15 @@ mod tests {
 
     #[test]
     fn the_zeroclaw_section_keeps_plugins_off_and_strict() {
-        assert!(ZEROCLAW_SECTION.contains("[plugins]\nenabled = false\n"));
-        assert!(ZEROCLAW_SECTION.contains("auto_discover = false"));
-        assert!(ZEROCLAW_SECTION.contains("signature_mode = \"strict\""));
-        assert!(ZEROCLAW_SECTION.contains("trusted_publisher_keys = []"));
+        let section = zeroclaw_section(&[]);
+        assert!(section.contains("[plugins]\nenabled = false\n"));
+        assert!(section.contains("auto_discover = false"));
+        assert!(section.contains("signature_mode = \"strict\""));
+        assert!(section.contains("trusted_publisher_keys = []"));
+        let one = zeroclaw_section(&["ab".repeat(32)]);
+        assert!(one.contains(&format!(
+            "trusted_publisher_keys = [\"{}\"]",
+            "ab".repeat(32)
+        )));
     }
 }

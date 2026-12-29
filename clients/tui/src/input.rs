@@ -42,7 +42,10 @@ impl App {
                 self.dirty = true;
             }
             InputEvent::Paste(text) => {
-                if !self.paste_feed_editor(&text) && !self.paste_provider_key(&text) {
+                if !self.abc_paste(&text)
+                    && !self.paste_feed_editor(&text)
+                    && !self.paste_provider_key(&text)
+                {
                     self.insert_paste(&text);
                 }
                 self.dirty = true;
@@ -90,7 +93,7 @@ impl App {
             Screen::Activity => self.key_activity(key, ctrl, alt),
             Screen::RunDetail => self.key_run_detail(key, ctrl, alt),
             Screen::Coding => self.key_coding(key, ctrl, alt),
-            Screen::Assistants => self.key_assistants(key),
+            Screen::Assistants => self.key_assistants_or_lifecycle(key),
             Screen::AllBots => self.key_all_bots(key),
             Screen::Runs => self.key_runs(key),
             Screen::Models => self.key_models(key),
@@ -106,6 +109,10 @@ impl App {
             Screen::PrivateChat => self.key_private(key, ctrl, alt, shift),
             Screen::BotSettings => self.key_bot_settings(key, ctrl, alt),
             Screen::Computer => self.key_computer(key),
+            Screen::Conversations => self.key_conversations(key),
+            Screen::Conversation => self.key_conversation(key, ctrl, alt),
+            Screen::BotPackages => self.key_packages(key),
+            Screen::AgentInstructions => self.key_agent_editor(key),
         }
         self.dirty = true;
     }
@@ -124,7 +131,10 @@ impl App {
     }
 
     fn global_tab_key(&mut self, key: KeyEvent, ctrl: bool, alt: bool, shift: bool) -> bool {
-        if matches!(self.screen, Screen::FirstRun | Screen::PrivateChat) {
+        if matches!(
+            self.screen,
+            Screen::FirstRun | Screen::PrivateChat | Screen::Conversation
+        ) {
             return false;
         }
         if ctrl && alt && matches!(key.code, KeyCode::Char('t' | 'T')) {
@@ -245,7 +255,7 @@ impl App {
             Screen::Settings => self.work.settings_caps_edit.is_some(),
             Screen::Themes => self.work.t6.themes_filtering,
             Screen::BotSettings => self.work.t6.bot_settings_edit.is_some(),
-            _ => false,
+            _ => self.abc_typing(),
         }
     }
 

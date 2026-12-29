@@ -10,4 +10,6 @@
 
 pub mod catalog;
 pub mod host;
+pub mod ops;
 pub mod policy;
+pub mod trust;

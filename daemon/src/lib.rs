@@ -9,6 +9,7 @@ pub mod channels;
 pub mod computer;
 pub mod conversations;
 pub mod exports;
+pub mod extension_sources;
 pub mod feed;
 pub mod hooks;
 pub mod instance;

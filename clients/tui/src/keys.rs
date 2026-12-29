@@ -16,7 +16,7 @@ const fn entry(key: &'static str, action: &'static str) -> KeyEntry {
     KeyEntry { key, action }
 }
 
-pub use crate::keys_extra::{ACTIONS, GO_TO_ENTRIES};
+pub use crate::keys_extra::{ACTIONS, ASSISTANTS, GO_TO_ENTRIES};
 
 pub const GLOBAL: &[KeyEntry] = &[
     entry("ctrl+k", "command palette"),
@@ -129,15 +129,6 @@ pub const POSTURE_MODELS: &[KeyEntry] = &[
 pub const HANDOFF: &[KeyEntry] = &[
     entry("esc", "move focus from the composer to the stream"),
     entry("v", "view the hand-off items in full"),
-];
-
-pub const ASSISTANTS: &[KeyEntry] = &[
-    entry("j / k / h / l", "move between bots"),
-    entry("enter", "open a chat with the bot"),
-    entry("c", "open bot settings"),
-    entry("a", "review the bot's pending approval"),
-    entry("n", "create a new bot"),
-    entry("esc", "back"),
 ];
 
 pub const ALL_BOTS: &[KeyEntry] = &[
@@ -377,7 +368,7 @@ fn push_other_screen(sections: &mut Vec<KeySection>, screen: Screen) {
         Screen::Creator => Some(("Creator studio", crate::keys_extra::CREATOR)),
         Screen::PrivateChat => Some(("Private chat", PRIVATE)),
         Screen::BotSettings => Some(("Bot settings", crate::keys_extra::BOT_SETTINGS)),
-        _ => None,
+        other => crate::keys_extra::abc_section(other),
     };
     if let Some((title, entries)) = section {
         sections.push(KeySection { title, entries });

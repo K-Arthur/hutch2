@@ -1,3 +1,10 @@
+pub mod abc_common;
+pub mod abc_dialog;
+mod abc_editor;
+pub mod abc_list;
+pub mod abc_packages;
+pub mod abc_thread;
+mod abc_thread_boxes;
 pub mod activity;
 pub mod all_bots;
 pub mod approval;
@@ -76,6 +83,9 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::Activity => activity::render(&mut buffer, app, width, height),
         Screen::RunDetail => run_detail::render(&mut buffer, app, width, height),
         Screen::Coding => coding::render(&mut buffer, app, width, height),
+        Screen::Assistants if app.work.abc.show_archived => {
+            abc_packages::render_archived(&mut buffer, app, width, height)
+        }
         Screen::Assistants => roster::render(&mut buffer, app, width, height),
         Screen::AllBots => all_bots::render(&mut buffer, app, width, height),
         Screen::Runs => runs::render(&mut buffer, app, width, height),
@@ -92,6 +102,16 @@ pub fn render(app: &App, width: usize, height: usize) -> CellBuffer {
         Screen::PrivateChat => private::render(&mut buffer, app, width, height),
         Screen::BotSettings => bot_settings::render(&mut buffer, app, width, height),
         Screen::Computer => computer::render(&mut buffer, app, width, height),
+        Screen::Conversations => abc_list::render(&mut buffer, app, width, height),
+        Screen::Conversation => abc_thread::render(&mut buffer, app, width, height),
+        Screen::BotPackages => abc_packages::render(&mut buffer, app, width, height),
+        Screen::AgentInstructions => abc_editor::render(&mut buffer, app, width, height),
+    }
+    if matches!(
+        app.screen,
+        Screen::Assistants | Screen::Conversations | Screen::Conversation | Screen::BotPackages
+    ) {
+        abc_dialog::render(&mut buffer, app, width, height);
     }
     overlays::render(&mut buffer, app, width, height);
     buffer
