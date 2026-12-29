@@ -31,6 +31,11 @@ pub const SKILL_CONFIG_VERSION: &str = "1.0.0";
 /// Built-in local MCP dry-run / export-bundle document schema version.
 pub const MCP_LOCAL_BUNDLE_VERSION: &str = "1.0.0";
 
+/// Vault encrypted store document schema version.
+pub const VAULT_STORE_VERSION: &str = "1.0.0";
+/// Vault master key-ring JSON document version.
+pub const VAULT_KEY_RING_VERSION: &str = "1.0.0";
+
 /// Hutch Edit Project (Creator Studio media) document schema version.
 pub const MEDIA_PROJECT_SCHEMA_VERSION: &str = "1.0.0";
 /// Creator Studio content plan / campaign document schema version.

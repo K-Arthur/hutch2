@@ -16,7 +16,7 @@ use super::crypto::{encode_hex, parse_key_hex};
 use super::error::VaultError;
 use super::key_source;
 
-pub const KEY_RING_VERSION: &str = "1.0.0";
+pub const KEY_RING_VERSION: &str = crate::versions::VAULT_KEY_RING_VERSION;
 pub const KEYCHAIN_SERVICE: &str = "hutch";
 pub const KEYCHAIN_PROVIDER: &str = "vault-master";
 pub(super) const KEY_BYTES: usize = 32;

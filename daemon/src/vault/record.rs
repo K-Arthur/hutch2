@@ -6,7 +6,7 @@ use super::crypto::{self, Envelope};
 use super::error::VaultError;
 pub use super::record_validate::*;
 
-pub const STORE_VERSION: &str = "1.0.0";
+pub const STORE_VERSION: &str = crate::versions::VAULT_STORE_VERSION;
 pub const MAX_SECRET_BYTES: usize = 64 * 1024;
 pub(super) const MAX_ID_LEN: usize = 64;
 pub(super) const MAX_LABEL_LEN: usize = 128;
