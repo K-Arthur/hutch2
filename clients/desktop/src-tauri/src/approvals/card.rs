@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use super::batching;
 use super::consequence;
 use super::cost;
+use super::presentation;
 use super::recommend;
 use super::records;
 use super::settings::Settings;
@@ -48,6 +49,26 @@ pub fn build_card(approval: &Value, detail: &Value, settings: &Settings) -> Resu
         policy_reason,
         run_started,
     );
+    finish_card(&mut card, detail, &fields, what, assessed, options, &cost);
+    Ok(card)
+}
+
+fn finish_card(
+    card: &mut Value,
+    detail: &Value,
+    fields: &Fields,
+    what: Value,
+    assessed: Assessed,
+    options: Vec<String>,
+    cost: &cost::CostSummary,
+) {
+    let sensitive = what.get("sensitive").cloned().unwrap_or(Value::Null);
+    let risk = presentation::risk_json(&fields.class);
+    let scope = presentation::scope_text(
+        &fields.target_kind,
+        &fields.target_value,
+        fields.command.as_deref(),
+    );
     let interpretation = json!({
         "options": options,
         "run_state": detail.get("run").and_then(|run| run.get("state")).cloned().unwrap_or(Value::Null),
@@ -58,12 +79,14 @@ pub fn build_card(approval: &Value, detail: &Value, settings: &Settings) -> Resu
         "consequence": assessed.consequence,
         "recommendation": assessed.recommendation,
         "batching": assessed.batching,
+        "risk": risk,
+        "scope": scope,
+        "sensitive": sensitive,
         "trace": assessed.trace,
     });
     if let (Some(target), Some(source)) = (card.as_object_mut(), interpretation.as_object()) {
         target.extend(source.clone());
     }
-    Ok(card)
 }
 
 fn state_of(approval: &Value) -> &str {

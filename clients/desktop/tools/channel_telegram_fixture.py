@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixture Telegram Bot API speaking the real HTTP getUpdates/sendMessage protocol."""
+"""Fixture Telegram Bot API speaking the real HTTP Bot API protocol."""
 
 from __future__ import annotations
 
@@ -15,13 +15,16 @@ class TelegramFixture:
         self.sock = socket.socket()
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(("127.0.0.1", 0))
-        self.sock.listen(16)
+        self.sock.listen(32)
         self.port = self.sock.getsockname()[1]
         self.lock = threading.Lock()
         self.updates: list[dict] = []
         self.sent: list[dict] = []
+        self.callback_answers: list[dict] = []
+        self.edits: list[dict] = []
         self.next_update = 1
         self.next_message = 1
+        self.next_callback = 1
         threading.Thread(target=self._serve, daemon=True).start()
 
     def _serve(self) -> None:
@@ -79,15 +82,39 @@ class TelegramFixture:
         elif action == "sendMessage":
             payload = json.loads(body.decode("utf-8") or "{}")
             with self.lock:
+                message_id = self.next_message
+                self.next_message += 1
                 self.sent.append({
                     "chat_id": str(payload.get("chat_id", "")),
                     "text": str(payload.get("text", "")),
+                    "message_id": message_id,
+                    "reply_markup": payload.get("reply_markup"),
                 })
-                message_id = self.next_message
-                self.next_message += 1
             self._send(conn, 200, {
                 "ok": True,
                 "result": {"message_id": message_id, "chat": {"id": payload.get("chat_id")}},
+            })
+        elif action == "answerCallbackQuery":
+            payload = json.loads(body.decode("utf-8") or "{}")
+            with self.lock:
+                self.callback_answers.append({
+                    "callback_query_id": str(payload.get("callback_query_id", "")),
+                    "text": str(payload.get("text", "")),
+                    "show_alert": bool(payload.get("show_alert", False)),
+                })
+            self._send(conn, 200, {"ok": True, "result": True})
+        elif action == "editMessageText":
+            payload = json.loads(body.decode("utf-8") or "{}")
+            with self.lock:
+                self.edits.append({
+                    "chat_id": str(payload.get("chat_id", "")),
+                    "message_id": int(payload.get("message_id", 0)),
+                    "text": str(payload.get("text", "")),
+                    "reply_markup": payload.get("reply_markup"),
+                })
+            self._send(conn, 200, {
+                "ok": True,
+                "result": {"message_id": int(payload.get("message_id", 0)), "chat": {"id": payload.get("chat_id")}},
             })
         else:
             self._send(conn, 404, {"ok": False, "description": "unknown method"})
@@ -119,6 +146,34 @@ class TelegramFixture:
             })
             return update_id
 
+    def push_callback(
+        self,
+        sender: int,
+        chat_id: int,
+        message_id: int,
+        data: str,
+        chat_type: str = "private",
+    ) -> int:
+        with self.lock:
+            update_id = self.next_update
+            self.next_update += 1
+            callback_id = f"cb-{self.next_callback}"
+            self.next_callback += 1
+            self.updates.append({
+                "update_id": update_id,
+                "callback_query": {
+                    "id": callback_id,
+                    "from": {"id": sender},
+                    "message": {
+                        "message_id": message_id,
+                        "chat": {"id": chat_id, "type": chat_type},
+                        "text": "approval prompt",
+                    },
+                    "data": data,
+                },
+            })
+            return update_id
+
     def sent_texts(self, chat_id: int | None = None) -> list[str]:
         with self.lock:
             return [
@@ -126,6 +181,35 @@ class TelegramFixture:
                 for item in self.sent
                 if chat_id is None or item["chat_id"] == str(chat_id)
             ]
+
+    def messages(self, chat_id: int | None = None) -> list[dict]:
+        with self.lock:
+            return [
+                dict(item)
+                for item in self.sent
+                if chat_id is None or item["chat_id"] == str(chat_id)
+            ]
+
+    def approval_prompts(self, chat_id: int | None = None) -> list[dict]:
+        with self.lock:
+            return [
+                dict(item)
+                for item in self.sent
+                if (chat_id is None or item["chat_id"] == str(chat_id))
+                and item.get("reply_markup")
+            ]
+
+    def callback_button(self, message_id: int, label: str) -> str:
+        with self.lock:
+            for item in self.sent:
+                if item["message_id"] != message_id:
+                    continue
+                markup = item.get("reply_markup") or {}
+                for row in markup.get("inline_keyboard") or []:
+                    for button in row:
+                        if button.get("text") == label:
+                            return button.get("callback_data", "")
+        raise AssertionError(f"no {label!r} button on message {message_id}")
 
     def stop(self) -> None:
         try:

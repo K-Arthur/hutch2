@@ -181,8 +181,8 @@ export const api = {
   approvalsView: (practice = false, scope = "full", focus = null) =>
     invoke("approvals_view", { practice, scope, focus }),
   setApprovalSettings: (batchLowRisk) => invoke("set_approval_settings", { batchLowRisk }),
-  decideApprovalResult: (approvalId, decision, practice = false) =>
-    invoke("approval_decide", { approvalId, decision, practice }),
+  decideApprovalResult: (approvalId, decision, practice = false, standingRule = null) =>
+    invoke("approval_decide", { approvalId, decision, practice, standingRule }),
   settingsView: () => invoke("settings_view"),
   accountView: () => invoke("account_view"),
   accountRefresh: () => invoke("account_refresh"),

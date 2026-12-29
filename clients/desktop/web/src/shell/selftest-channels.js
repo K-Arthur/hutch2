@@ -66,10 +66,9 @@ export async function channelsTest(api, ctx, steps) {
       const node = document.querySelector(`[data-approval-card="${data.approval_id}"]`);
       return node?.dataset.approvalState === "pending" ? node : null;
     });
-    const host = card.querySelector("hutch-approval-card");
     assert(card.dataset.approvalState === "pending", "approval is not pending on the desktop surface");
     assert(
-      host?.shadowRoot?.querySelector('[data-decision="approve_once"]'),
+      card.querySelector('[data-decision="approve_once"]'),
       "pending approval has no decision control on the desktop surface",
     );
     steps.push(`desktop approval surface shows ${data.approval_id} still pending`);

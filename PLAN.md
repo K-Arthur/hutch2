@@ -10,3 +10,4 @@
 - [x] FEAT_PHASE5 — End-to-end QA, code review and merge-readiness handoff
 - [x] CREATOR_PHASE2 — Track B Phase 2: Content planning, multi-platform creation & social scheduling
 - [x] CREATOR_PHASE4 — Benchmarks, hardening, licensing & merge readiness
+- [x] HITL_APPROVALS — Production human-in-the-loop approvals: ACP permission adapter fix, approval lifecycle hardening, Telegram inline one-time approvals, desktop Figma inbox/detail/dialog/states and integration tests

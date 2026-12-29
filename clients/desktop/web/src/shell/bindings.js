@@ -1,3 +1,4 @@
+import { bindApprovals } from "./approvals-binding.js";
 import { bindChat } from "./chat-bindings.js";
 import { bindFilePreview } from "./file-preview-bind.js";
 
@@ -196,52 +197,6 @@ function bindBriefSource(main, ctx) {
       ctx.showError(error);
     }
   });
-}
-
-function bindApprovals(main, ctx) {
-  const view = main.querySelector("[data-approvals-view]");
-  if (!view) return;
-  const practice = ctx.route.query.get("practice") === "1";
-  let busy = false;
-  view.addEventListener("click", async (event) => {
-    const choice = event.composedPath().find((node) => node?.dataset?.batchSetting);
-    if (!choice || busy) return;
-    busy = true;
-    try {
-      await ctx.api.setApprovalSettings(choice.dataset.batchSetting === "on");
-      ctx.state.approvalNotices = {};
-      await ctx.refreshRoute();
-    } catch (error) {
-      ctx.showError(error);
-    } finally {
-      busy = false;
-    }
-  });
-  view.addEventListener("hutch-approval", async (event) => {
-    const { approvalId, decision } = event.detail || {};
-    if (!approvalId || !decision || busy) return;
-    busy = true;
-    try {
-      const result = await ctx.api.decideApprovalResult(approvalId, decision, practice);
-      const notices = (ctx.state.approvalNotices ||= {});
-      if (result?.ok) {
-        delete notices[approvalId];
-      } else {
-        const error = result?.error || {};
-        notices[approvalId] = {
-          code: error.code || "refused",
-          message: error.message || "The decision was refused.",
-        };
-      }
-      await ctx.refreshRoute();
-    } catch (error) {
-      ctx.showError(error);
-    } finally {
-      busy = false;
-    }
-  });
-  const focused = view.querySelector('[data-focused="true"]');
-  if (focused) focused.scrollIntoView({ block: "center" });
 }
 
 export async function bindScreen(ctx) {

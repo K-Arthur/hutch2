@@ -439,11 +439,13 @@ flags). Keys are keychain references only, never raw secrets in a response.
 
 ### Approval origin and context fields
 
-`Approval` gains optional nullable `decided_by` (`client` or `phone`, default
-null) and `intent_flag`. Phone origin is earned only by a verified signature
-from a live paired device; the unsigned `X-Hutch-Client: android` claim is
-refused. The shipped `Approval::to_json` omits `decided_by` today; serializing
-it is a named follow-up.
+`Approval` gains optional nullable `decided_by` (`client`, `phone` or
+`telegram`, default null) and `intent_flag`. Phone origin is earned only by a
+verified signature from a live paired device; the unsigned
+`X-Hutch-Client: android` claim is refused. Telegram origin is recorded only
+when an authorized callback from the paired user in the configured private chat
+matched the exact prompt and offered action. `Approval::to_json` serializes
+`decided_by`.
 
 ## v1.4 amendment (December 18, 2026)
 
