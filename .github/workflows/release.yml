@@ -56,7 +56,7 @@ jobs:
             libssl-dev libasound2-dev pkg-config file
       - name: Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
-      - name: Stage the daemon, terminal app, practice engine and pinned ZeroClaw archive
+      - name: Stage the daemon, terminal app and pinned ZeroClaw archive
         shell: bash
         run: |
           PY="$(command -v python3 || command -v python)"

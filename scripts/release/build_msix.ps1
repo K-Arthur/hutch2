@@ -26,9 +26,11 @@ if (Test-Path $layout) { Remove-Item -Recurse -Force $layout }
 New-Item -ItemType Directory -Force -Path (Join-Path $layout "engine"), (Join-Path $layout "Assets") | Out-Null
 
 Copy-Item (Join-Path $root "target/release/hutch-desktop.exe") (Join-Path $layout "Hutch.exe")
-foreach ($sidecar in "hutch-daemon", "hutch-tui", "hutch-practice-acp") {
+foreach ($sidecar in "hutch-daemon", "hutch-tui") {
   Copy-Item (Join-Path $binaries "$sidecar-$triple.exe") (Join-Path $layout "$sidecar.exe")
 }
+# The practice helper is a binary of the desktop crate, built beside it.
+Copy-Item (Join-Path $root "target/release/hutch-practice-acp.exe") (Join-Path $layout "hutch-practice-acp.exe")
 $engine = Get-ChildItem (Join-Path $binaries "engine") -Filter "zeroclaw-*"
 if ($engine.Count -ne 1) { throw "expected one pinned engine archive in binaries/engine, found $($engine.Count)" }
 Copy-Item $engine.FullName (Join-Path $layout "engine")
