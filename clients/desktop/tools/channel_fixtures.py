@@ -107,12 +107,14 @@ def write_channel_config(app_data: Path, telegram_port: int, mail: MailFixture,
     directory = app_data / "channels"
     directory.mkdir(parents=True, exist_ok=True)
     document = {
-        "version": 1,
+        "version": 2,
         "telegram": {
             "enabled": True,
             "api_base_url": f"http://127.0.0.1:{telegram_port}",
             "credential_ref": f"env:{token_env}",
             "paired_user_id": "111111",
+            "chat_id": "5001",
+            "approval_alerts": True,
             "poll_timeout_secs": 0,
         },
         "email": {

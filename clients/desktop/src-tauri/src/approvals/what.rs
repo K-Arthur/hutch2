@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 
+use super::presentation;
 use super::records;
+use super::redact;
 
 pub struct Proposal<'a> {
     pub request_payload: &'a Value,
@@ -31,39 +33,60 @@ pub fn build(proposal: &Proposal<'_>) -> Value {
         .and_then(|payload| payload.get("prompt"))
         .and_then(Value::as_str)
         .map(str::to_string);
-    let phrase = action_phrase(&class, &tool, &target_value, command.as_deref());
+    let phrase = redact::redact_text(&action_phrase(
+        &class,
+        &tool,
+        &target_value,
+        command.as_deref(),
+    ))
+    .text;
     let missing = phrase.is_empty();
+    let safe_summary = redact::redact_text(&summary).text;
+    let (text, title) = summary_and_title(&tool, &phrase, &safe_summary, missing);
+    let preview = preview_text(command.as_deref(), raw_input.as_ref(), &summary);
+    let safe_target = redact::redact_text(&target_value).text;
+    json!({
+        "title": title,
+        "text": text,
+        "phrase": phrase,
+        "summary": safe_summary,
+        "summary_truncated": summary_truncated,
+        "tool": tool,
+        "target_kind": target_kind,
+        "target_value": safe_target,
+        "command": command.as_ref().map(|value| redact::redact_text(value).text),
+        "raw_input": raw_input.as_ref().map(|value| redact::redact_json(value).0),
+        "prompt": prompt.map(|value| redact::redact_text(&value).text),
+        "preview": preview.text,
+        "preview_full": preview.full,
+        "preview_more_chars": preview.more,
+        "sensitive": presentation::sensitive_json(preview.hidden),
+        "missing": missing,
+        "source": "approval.requested + tool.proposed + run.started",
+    })
+}
+
+fn summary_and_title(
+    tool: &str,
+    phrase: &str,
+    safe_summary: &str,
+    missing: bool,
+) -> (String, String) {
     let text = if missing {
         "Not recorded in the store: the proposal has no action, target or summary.".to_string()
-    } else if summary.is_empty() || summary == phrase {
-        phrase.clone()
+    } else if safe_summary.is_empty() || safe_summary == phrase {
+        phrase.to_string()
     } else {
-        format!("{phrase} — {summary}")
+        format!("{phrase} — {safe_summary}")
     };
     let title = if missing {
         "Approval requested".to_string()
     } else if phrase.is_empty() {
         format!("Hutch wants to use {tool}")
     } else {
-        format!("Hutch wants to {}", lower_first(&phrase))
+        format!("Hutch wants to {}", lower_first(phrase))
     };
-    let preview = preview_text(command.as_deref(), raw_input.as_ref(), &summary);
-    json!({
-        "title": title,
-        "text": text,
-        "phrase": phrase,
-        "summary": summary,
-        "summary_truncated": summary_truncated,
-        "tool": tool,
-        "target_kind": target_kind,
-        "target_value": target_value,
-        "command": command,
-        "raw_input": raw_input,
-        "prompt": prompt,
-        "preview": preview,
-        "missing": missing,
-        "source": "approval.requested + tool.proposed + run.started",
-    })
+    (text, title)
 }
 
 fn action_phrase(class: &str, tool: &str, target: &str, command: Option<&str>) -> String {
@@ -94,20 +117,36 @@ fn action_phrase(class: &str, tool: &str, target: &str, command: Option<&str>) -
     .to_string()
 }
 
-fn preview_text(command: Option<&str>, raw_input: Option<&Value>, summary: &str) -> String {
-    if let Some(command) = command {
-        return command.to_string();
+struct Preview {
+    text: String,
+    full: String,
+    more: usize,
+    hidden: usize,
+}
+
+fn preview_text(command: Option<&str>, raw_input: Option<&Value>, summary: &str) -> Preview {
+    let (full, hidden) = if let Some(command) = command {
+        let redacted = redact::redact_text(command);
+        (redacted.text, redacted.hidden)
+    } else if let Some(raw) = raw_input.filter(|value| !empty_input(value)) {
+        let (cleaned, hidden) = redact::redact_json(raw);
+        let text = serde_json::to_string_pretty(&cleaned).unwrap_or_else(|_| cleaned.to_string());
+        (text, hidden)
+    } else {
+        let redacted = redact::redact_text(summary);
+        (redacted.text, redacted.hidden)
+    };
+    let (text, _, more) = presentation::command_overview(&full, 260);
+    Preview {
+        text: text.clone(),
+        full,
+        more,
+        hidden,
     }
-    if let Some(raw) = raw_input {
-        let empty = raw.as_object().is_some_and(|object| object.is_empty());
-        if !empty
-            && !raw.is_null()
-            && let Ok(text) = serde_json::to_string_pretty(raw)
-        {
-            return text;
-        }
-    }
-    summary.to_string()
+}
+
+fn empty_input(value: &Value) -> bool {
+    value.is_null() || value.as_object().is_some_and(|object| object.is_empty())
 }
 
 fn lower_first(value: &str) -> String {

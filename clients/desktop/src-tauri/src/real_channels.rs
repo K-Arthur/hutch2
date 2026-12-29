@@ -46,6 +46,11 @@ pub fn list_channels(app_data: &Path) -> Value {
         "telegram": {
             "enabled": telegram.get("enabled").and_then(Value::as_bool).unwrap_or(false),
             "paired_user_id": telegram.get("paired_user_id").and_then(Value::as_str).unwrap_or(""),
+            "chat_id": telegram.get("chat_id").and_then(Value::as_str).unwrap_or(""),
+            "approval_alerts": telegram.get("approval_alerts").and_then(Value::as_bool).unwrap_or(false),
+            "approval_alerts_ready": telegram.get("approval_alerts").and_then(Value::as_bool).unwrap_or(false)
+                && telegram.get("chat_id").and_then(Value::as_str).is_some_and(|id| !id.is_empty())
+                && telegram.get("paired_user_id").and_then(Value::as_str).is_some_and(|id| !id.is_empty()),
             "api_base_url": telegram.get("api_base_url").and_then(Value::as_str).unwrap_or("https://api.telegram.org"),
             "credential_ref": tg_ref,
             "token_in_keychain": credential_present(tg_ref),
@@ -70,7 +75,7 @@ pub fn list_channels(app_data: &Path) -> Value {
         },
         "rules": [
             { "label": "Start a job", "value": "Yes", "note": "Your message becomes a job chat. Never auto-approves." },
-            { "label": "Answer an approval", "value": "Never", "note": "A reply like \"yes\" is ignored. Approvals stay on desktop or paired phone." },
+            { "label": "Answer an approval", "value": "Buttons only", "note": "One tap in the paired private chat approves one time only. Typed replies never approve; lasting permissions stay on this computer or paired phone." },
             { "label": "Send results back", "value": "Summary only", "note": "Files and drafts open only on your devices." }
         ]
     })
@@ -121,6 +126,17 @@ fn save_telegram(doc: &mut Value, payload: &Value) -> Result<(), String> {
     if !paired.is_empty() && !paired.chars().all(|ch| ch.is_ascii_digit()) {
         return Err("The paired Telegram user ID must be numeric.".to_string());
     }
+    let chat_id = text_field(payload, "chat_id");
+    if !chat_id.is_empty() && !chat_id.chars().all(|ch| ch.is_ascii_digit()) {
+        return Err("The authorized Telegram chat ID must be numeric.".to_string());
+    }
+    let approval_alerts = bool_field(payload, "approval_alerts", !chat_id.is_empty());
+    if enabled && approval_alerts && chat_id.is_empty() {
+        return Err(
+            "Press Find me to capture the authorized private chat ID before enabling Telegram approval buttons."
+                .to_string(),
+        );
+    }
     let reference = text_field(payload, "credential_ref");
     let reference = if reference.is_empty() {
         TELEGRAM_REF.to_string()
@@ -143,6 +159,8 @@ fn save_telegram(doc: &mut Value, payload: &Value) -> Result<(), String> {
         "api_base_url": if api_base.is_empty() { "https://api.telegram.org".to_string() } else { api_base },
         "credential_ref": reference,
         "paired_user_id": paired,
+        "chat_id": if chat_id.is_empty() { Value::Null } else { json!(chat_id) },
+        "approval_alerts": approval_alerts,
         "poll_timeout_secs": number_field(payload, "poll_timeout_secs", 1),
     });
     if let Some(map) = doc.as_object_mut() {
@@ -208,7 +226,7 @@ pub fn save_channel(app_data: &Path, payload: &Value) -> Result<Value, String> {
         doc = json!({});
     }
     if let Some(map) = doc.as_object_mut() {
-        map.insert("version".to_string(), json!(1));
+        map.insert("version".to_string(), json!(2));
     }
     match kind {
         "telegram" => save_telegram(&mut doc, payload)?,
@@ -263,15 +281,22 @@ mod tests {
                 "kind": "telegram",
                 "enabled": false,
                 "paired_user_id": "123456",
+                "chat_id": "5001",
+                "approval_alerts": true,
                 "api_base_url": "https://api.telegram.org"
             }),
         )
         .expect("save");
         assert_eq!(view["telegram"]["paired_user_id"], "123456");
+        assert_eq!(view["telegram"]["chat_id"], "5001");
+        assert_eq!(view["telegram"]["approval_alerts"], true);
+        assert_eq!(view["telegram"]["approval_alerts_ready"], true);
         let text = fs::read_to_string(config_path(&dir)).expect("config");
         let parsed: Value = serde_json::from_str(&text).expect("json");
-        assert_eq!(parsed["version"], 1);
+        assert_eq!(parsed["version"], 2);
         assert_eq!(parsed["telegram"]["paired_user_id"], "123456");
+        assert_eq!(parsed["telegram"]["chat_id"], "5001");
+        assert_eq!(parsed["telegram"]["approval_alerts"], true);
         assert_eq!(parsed["telegram"]["credential_ref"], TELEGRAM_REF);
         assert!(!text.contains("bot-token\": \"1"));
     }
@@ -286,6 +311,16 @@ mod tests {
             &json!({ "kind": "telegram", "enabled": true, "paired_user_id": "@alice" }),
         );
         assert!(bad_pair.expect_err("numeric").contains("numeric"));
+        let bad_chat = save_channel(
+            &dir,
+            &json!({ "kind": "telegram", "enabled": false, "paired_user_id": "123", "chat_id": "abc" }),
+        );
+        assert!(bad_chat.expect_err("chat numeric").contains("chat ID"));
+        let no_chat = save_channel(
+            &dir,
+            &json!({ "kind": "telegram", "enabled": true, "paired_user_id": "123", "approval_alerts": true }),
+        );
+        assert!(no_chat.expect_err("chat required").contains("chat ID"));
         let no_password = save_channel(
             &dir,
             &json!({

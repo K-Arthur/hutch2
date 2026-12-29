@@ -1,6 +1,13 @@
-import { escapeHtml, icon } from "../util.js";
-import { emptyState, pageHeader } from "../rows.js";
-import { approvalCardHtml } from "../approval-view.js";
+import { escapeHtml } from "../util.js";
+import {
+  emptyWaitingPanel,
+  errorState,
+  inboxCard,
+  rememberedPanel,
+  settledRow,
+  waitingNowPanel,
+} from "../approval-inbox-view.js";
+import { detailView } from "../approval-detail-view.js";
 
 function settingPanel(settings) {
   const on = settings?.batch_low_risk !== false;
@@ -27,10 +34,6 @@ function settingPanel(settings) {
       </div>
       <div class="segmented" role="group" aria-label="Batch low-risk approvals">${buttons}</div>
     </div>
-    <div class="approval-rule">
-      <p><strong>Batches into the brief:</strong> read, write and network actions that policy parked for review, when cost, policy availability and intent could all be checked.</p>
-      <p><strong>Always interrupts:</strong> sends, shell commands, deletes, payments, signatures, installs, configuration changes, and anything parked because cost, policy or intent could not be checked.</p>
-    </div>
     <p class="view-note">The setting is saved on this computer and affects the next parked item. Every item still appears in the inbox.</p>
   </hutch-panel>`;
 }
@@ -54,29 +57,6 @@ function regretPanel(regret) {
       regret.source,
     )}.</p>
   </hutch-panel>`;
-}
-
-function cardList(cards, notices, focusId, practice) {
-  return cards
-    .map((card) => {
-      const notice = notices?.[card.id];
-      const text = notice
-        ? `Refused (${notice.code || "refused"}): ${notice.message || "The decision was refused."} The approval stays pending.`
-        : "";
-      return approvalCardHtml(card, text, card.id === focusId, practice);
-    })
-    .join("");
-}
-
-function section(title, cards, notices, focusId, practice) {
-  if (!cards.length) return "";
-  return `<section class="approval-section" aria-label="${escapeHtml(title)}">
-    <div class="approval-section-head">
-      <h2 class="panel-title">${escapeHtml(title)}</h2>
-      <span class="needs-count">${cards.length}</span>
-    </div>
-    <div class="approval-cards">${cardList(cards, notices, focusId, practice)}</div>
-  </section>`;
 }
 
 function practicePanel(view) {
@@ -103,51 +83,101 @@ function practiceBanner(practice) {
   </section>`;
 }
 
+function pendingSection(pending, notices, focusId, practice) {
+  const cards = pending
+    .map((card) => inboxCard(card, notices?.[card.id], card.id === focusId, practice))
+    .join("");
+  return `<section class="approval-section" aria-label="Waiting on you">
+    <div class="approval-section-head">
+      <h2 class="panel-title">Waiting on you</h2>
+      <span class="approval-count">${pending.length} request${pending.length === 1 ? "" : "s"}</span>
+    </div>
+    <div class="approval-cards">${cards}</div>
+  </section>`;
+}
+
+function settledSection(settled, notices) {
+  if (!settled.length) return "";
+  const noticesHtml = settled
+    .filter((card) => notices?.[card.id])
+    .map(
+      (card) =>
+        `<p class="approval-notice" role="alert" data-notice>Refused (${escapeHtml(
+          notices[card.id].code || "refused",
+        )}): ${escapeHtml(notices[card.id].message || "The decision was refused.")}</p>`,
+    )
+    .join("");
+  const rows = settled.map(settledRow).join("");
+  return `<section class="approval-section approval-settled" aria-label="Settled">
+    <div class="approval-section-head">
+      <h2 class="panel-title">Earlier today</h2>
+      <span class="approval-count">${settled.length} settled</span>
+    </div>
+    ${noticesHtml}
+    <div class="approval-settled-list">${rows}</div>
+  </section>`;
+}
+
+function heading(pending, practice) {
+  const title = practice ? "Practice approvals" : "Approvals";
+  const subtitle = practice
+    ? "One practice action, decided through the real approval queue and transcript store."
+    : "Each parked action shows what Hutch wants to do, why it stopped, and what approving allows. Every decision is explicit and recorded.";
+  const status = pending.length
+    ? `<span class="approval-head-status" data-state-kind="waiting"><span class="approval-shape" aria-hidden="true"></span>${pending.length} waiting on you</span>`
+    : `<span class="approval-head-status" data-state-kind="ok"><span class="approval-shape" aria-hidden="true"></span>All caught up</span>`;
+  return `<header class="approvals-head">
+      <h1 class="view-title">${escapeHtml(title)} ${status}</h1>
+      <p class="view-subtitle">${escapeHtml(
+        practice
+          ? subtitle
+          : pending.length
+            ? subtitle
+            : "Nothing is waiting. These are the last outcomes; each row names who decided or why it ended.",
+      )}</p>
+    </header>`;
+}
+
 export function renderApprovals(view, route, notices, error = "", practice = false) {
-  if (error || !view?.available) {
-    const message = error || "The approvals inbox could not read the store.";
-    return `<div class="approvals-view" data-approvals-view data-available="false"${
-      practice ? ' data-practice="true"' : ""
-    }>
-      ${pageHeader("Approvals", "Parked actions that need a person.")}
-      ${practiceBanner(practice)}
-      ${emptyState("The approvals inbox could not load", message)}
-    </div>`;
-  }
+  if (error || !view?.available) return errorState(error || "The approvals inbox could not read the store.", practice);
   const cards = view.cards || [];
   const pending = cards.filter((card) => card.state === "pending");
   const settled = cards.filter((card) => card.state !== "pending");
   const focusId = route?.query?.get?.("approval") || "";
-  const header = pageHeader(
-    practice ? "Practice approvals" : "Approvals",
-    practice
-      ? "One practice action, decided through the real approval queue and transcript store."
-      : "Every parked action with what it is, why it parked, what it costs so far, what happens if approved, and Hutch's recommendation from the policy record.",
-    icon("shield", "sm"),
-  );
+  if (focusId) {
+    const card = cards.find((item) => item.id === focusId);
+    if (card) {
+      return `<div class="approvals-view approvals-detail-view" data-approvals-view data-available="true" data-pending="${
+        pending.length
+      }" data-settled="${settled.length}"${practice ? ' data-practice="true"' : ""}>
+        ${practiceBanner(practice)}
+        ${detailView(card, notices?.[card.id], practice)}
+      </div>`;
+    }
+  }
   const pendingHtml = pending.length
-    ? section("Waiting on you", pending, notices, focusId, practice)
+    ? pendingSection(pending, notices, "", practice)
     : `<section class="approval-section" aria-label="Waiting on you">
-        <div class="approval-section-head"><h2 class="panel-title">Waiting on you</h2><span class="needs-count">0</span></div>
-        ${emptyState(
-          practice ? "The practice approval is not waiting" : "Nothing is waiting for your decision",
-          practice
-            ? "Start the practice approval from Setup, or return to Setup if it was already decided."
-            : "Parked actions appear here with their full card. Low-risk items may collect in the morning brief instead.",
-        )}
+        <div class="approval-section-head"><h2 class="panel-title">Waiting on you</h2><span class="approval-count">0 requests</span></div>
+        ${emptyWaitingPanel()}
       </section>`;
-  const settledHtml = section("Settled", settled, notices, focusId, practice);
+  const main = `${pendingHtml}${settledSection(settled, notices)}`;
+  const rail = practice
+    ? `${practicePanel(view)}`
+    : `${rememberedPanel()}${waitingNowPanel(pending)}
+      <details class="approval-more-settings">
+        <summary>Approval settings</summary>
+        ${settingPanel(view.settings)}
+        ${regretPanel(view.regret)}
+      </details>`;
   return `<div class="approvals-view" data-approvals-view data-available="true" data-pending="${
     pending.length
   }" data-settled="${settled.length}"${practice ? ' data-practice="true"' : ""}>
-    ${header}
+    ${heading(pending, practice)}
     ${practiceBanner(practice)}
     <div class="approvals-layout">
-      <div class="approvals-main">${pendingHtml}${settledHtml}</div>
-      <aside class="approvals-rail" aria-label="${practice ? "Practice approval" : "Approval settings and regret"}">
-        ${practice ? practicePanel(view) : settingPanel(view.settings)}
-        ${practice ? "" : regretPanel(view.regret)}
-      </aside>
+      <div class="approvals-main">${main}</div>
+      <aside class="approvals-rail" aria-label="${practice ? "Practice approval" : "Approval settings"}">${rail}</aside>
     </div>
   </div>`;
 }

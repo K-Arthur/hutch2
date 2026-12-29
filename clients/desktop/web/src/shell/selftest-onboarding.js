@@ -112,10 +112,10 @@ export async function onboardingTest(api, ctx, steps) {
   const practiceView = await api.approvalsView(true);
   const card = practiceView.cards?.find((item) => item.state === "pending");
   assert(card, "the practice approval did not park");
-  const practiceHost = document.querySelector(`[data-approval-card="${card.id}"] hutch-approval-card`);
+  const practiceHost = document.querySelector(`[data-approval-card="${card.id}"]`);
   assert(practiceHost, "the practice card is not in the inbox");
   assert(
-    practiceHost.shadowRoot.querySelector("[data-practice-tag]"),
+    practiceHost.querySelector("[data-practice-tag]") || practiceHost.textContent.includes("Practice"),
     "the practice card does not state that it is practice",
   );
   clickDecision(card.id, "approve_once");
