@@ -106,6 +106,7 @@ fn renders() -> Vec<String> {
             &[entry("main", &["mail"]), entry("mail", &[])],
             "http://127.0.0.1:1/v1",
             Some(bridge),
+            &[],
         )
         .text,
     ]
@@ -139,6 +140,7 @@ fn ask_user_is_always_offered_and_delegate_only_with_delegates() {
         &[entry("main", &["mail"]), entry("mail", &[])],
         "http://127.0.0.1:1/v1",
         None,
+        &[],
     )
     .text;
     assert_eq!(
