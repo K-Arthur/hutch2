@@ -24,17 +24,11 @@ pub(super) enum BotStart {
     },
 }
 
-pub(super) fn start_bot_run(
+pub(super) fn routine_conversation(
     state: &Arc<ChannelState>,
     bot_id: &str,
-    prompt: &str,
-    origin_ref: String,
-    record_reason: &'static str,
-    record_raw: Json,
-) -> Result<BotStart, StartError> {
-    let refused =
-        |error: crate::conversations::ConversationError| (error.status, error.code, error.message);
-    let conversation_id = state
+) -> Result<String, String> {
+    state
         .conversations
         .keyed(CreateRequest {
             kind: "routine".to_string(),
@@ -45,7 +39,21 @@ pub(super) fn start_bot_run(
             members: Vec::new(),
             mention_rule: None,
         })
-        .map_err(refused)?;
+        .map_err(|error| error.message)
+}
+
+pub(super) fn start_bot_run(
+    state: &Arc<ChannelState>,
+    bot_id: &str,
+    prompt: &str,
+    origin_ref: String,
+    record_reason: &'static str,
+    record_raw: Json,
+) -> Result<BotStart, StartError> {
+    let refused =
+        |error: crate::conversations::ConversationError| (error.status, error.code, error.message);
+    let conversation_id = routine_conversation(state, bot_id)
+        .map_err(|message| (502, "routine_conversation_failed", message))?;
     let request = PostRequest {
         author_kind: "hutch",
         author_id: Some(origin_ref.clone()),

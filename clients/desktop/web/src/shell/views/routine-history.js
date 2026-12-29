@@ -5,28 +5,31 @@ import { nextRunWords } from "./routines.js";
 
 function resultWords(result) {
   if (!result) return "";
-  const second = result.result
-    ? ` <span class="routine-dot" data-tone="${result.result === "Succeeded" ? "ok" : "warn"}"></span>${esc(result.result)}`
-    : "";
-  return `<span class="routine-dot" data-tone="${esc(result.tone)}"></span>${esc(result.run)}${second}`;
+  const word = result.result || result.run;
+  const tone = result.result === "Succeeded" ? "ok" : result.tone;
+  return `<span class="routine-dot" data-tone="${esc(tone)}"></span>${esc(word)}`;
 }
 
-function row(item, now) {
+function row(item, now, routineId) {
   const when = item.when ? nextRunWords(item.when, now) : "—";
+  const result = `<span class="routine-result-head">${resultWords(item.result)}</span>`;
+  const linked = routineId && item.firing
+    ? `<button type="button" class="routine-result-link" data-open-routine-run="${esc(routineId)}" data-firing="${esc(item.firing)}" aria-label="Open run ${esc(item.firing)}">${result}</button>`
+    : result;
   return `<div class="routine-row routine-history-row" role="row">
     <span role="cell">${esc(when)}</span>
     <span role="cell">${esc(item.started_by || "")}</span>
-    <span role="cell" class="routine-result-head">${resultWords(item.result)}</span>
+    <span role="cell">${linked}</span>
     <span role="cell">${esc(item.attempt || "—")}</span>
     ${item.note ? `<span role="cell" class="routine-history-note"${item.warn ? ' data-tone="warn"' : ""}>${esc(item.note)}</span>` : ""}
   </div>`;
 }
 
-export function renderHistory(view, now = new Date()) {
+export function renderHistory(view, now = new Date(), routineId = "") {
   const items = Array.isArray(view?.items) ? view.items : [];
   const c = view?.last_30_days || {};
   const rows = items.length
-    ? items.map((item) => row(item, now)).join("")
+    ? items.map((item) => row(item, now, routineId)).join("")
     : '<p class="empty">No runs yet. A run shows here when the schedule fires or you press Run now.</p>';
   return `<div class="routine-history">
     <div class="routine-list" role="table" aria-label="Routine history">

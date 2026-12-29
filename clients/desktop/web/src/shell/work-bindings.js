@@ -227,9 +227,28 @@ export function bindAddons(main, ctx) {
   });
 }
 
+function applyRoutineFilters(view) {
+  const filter = view.dataset.filter || "all";
+  const query = (view.querySelector("[data-routine-search]")?.value || "").trim().toLowerCase();
+  const key = { all: "", on: "on", running: "running", failing: "failing", waiting: "waiting", paused: "paused" }[filter] || "";
+  for (const row of view.querySelectorAll(".routine-row:not(.routine-head)")) {
+    const matchesFilter = !key || row.dataset[key] === "true";
+    const matchesQuery = !query || row.textContent.toLowerCase().includes(query);
+    row.hidden = !(matchesFilter && matchesQuery);
+  }
+}
+
 export function bindRoutines(main, ctx) {
+  const runView = main.querySelector(".routine-run-view");
+  if (runView) {
+    bindRoutineRun(runView, ctx);
+    return;
+  }
   const view = main.querySelector(".routines-view");
   if (!view) return;
+  view.addEventListener("input", (event) => {
+    if (event.target.closest("[data-routine-search]")) applyRoutineFilters(view);
+  });
   view.addEventListener("click", async (event) => {
     const path = event.composedPath();
     if (path.find((n) => n?.dataset?.action === "open-new-routine")) {
@@ -242,6 +261,12 @@ export function bindRoutines(main, ctx) {
       for (const chip of view.querySelectorAll("[data-routine-filter]")) {
         chip.setAttribute("aria-pressed", chip === filter ? "true" : "false");
       }
+      applyRoutineFilters(view);
+      return;
+    }
+    const openRun = path.find((n) => n?.dataset?.openRoutineRun);
+    if (openRun) {
+      window.location.hash = `#/routines?run=${encodeURIComponent(openRun.dataset.openRoutineRun)}&firing=${encodeURIComponent(openRun.dataset.firing || "")}`;
       return;
     }
     const edit = path.find((n) => n?.dataset?.editRoutine);
@@ -274,6 +299,44 @@ export function bindRoutines(main, ctx) {
         await ctx.api.routineToggle(toggle.dataset.toggleRoutine, enabled);
         await ctx.refreshRoute();
       } catch (err) { ctx.showError(err); }
+    }
+  });
+}
+
+function bindRoutineRun(view, ctx) {
+  view.addEventListener("click", async (event) => {
+    const path = event.composedPath();
+    const id = view.dataset.routineRunId;
+    const edit = path.find((n) => n?.dataset?.openRoutineEditor);
+    if (edit) {
+      try {
+        await openNewRoutineModal(ctx.state.assistants, { routineId: edit.dataset.openRoutineEditor, onCreated: () => ctx.refreshRoute() });
+      } catch (err) { ctx.showError(err); }
+      return;
+    }
+    const toggle = path.find((n) => n?.dataset?.toggleRoutineRun);
+    if (toggle) {
+      try {
+        await ctx.api.routineToggle(`file:${id}`, toggle.dataset.toggleRoutineRun === "on");
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError(err); }
+      return;
+    }
+    const cancel = path.find((n) => n?.dataset?.cancelRoutineRun);
+    if (cancel) {
+      try {
+        await ctx.api.cancelRun(cancel.dataset.cancelRoutineRun);
+        await ctx.refreshRoute();
+      } catch (err) { ctx.showError(err); }
+      return;
+    }
+    if (path.find((n) => n?.dataset && "reviewApproval" in n.dataset)) {
+      window.location.hash = "#/approvals";
+      return;
+    }
+    const stepRun = path.find((n) => n?.dataset?.openStepRun);
+    if (stepRun) {
+      window.location.hash = `#/runs/${encodeURIComponent(stepRun.dataset.openStepRun)}`;
     }
   });
 }

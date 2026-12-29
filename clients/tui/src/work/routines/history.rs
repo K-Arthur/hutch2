@@ -17,6 +17,22 @@ pub fn history_lines(firings: &Value) -> Vec<String> {
     let mut lines = Vec::new();
     for firing in items {
         lines.push(firing_line(firing));
+        for step in firing
+            .get("steps")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            lines.push(format!("    {}", step_line(step)));
+        }
+        for delivery in firing
+            .get("deliveries")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            lines.push(format!("    {}", delivery_line(delivery)));
+        }
         for attempt in latest_per_attempt(firing) {
             lines.push(format!("    {}", attempt_line(attempt)));
         }
@@ -40,6 +56,38 @@ fn firing_line(firing: &Value) -> String {
     }
     if let Some(retry_at) = text(firing, "retry_at") {
         line.push_str(&format!(" · retry at {retry_at}"));
+    }
+    line
+}
+
+fn delivery_line(delivery: &Value) -> String {
+    let mut line = format!(
+        "delivery · {} · {} · {}",
+        text(delivery, "kind").unwrap_or("notify"),
+        text(delivery, "target").unwrap_or("?"),
+        text(delivery, "status").unwrap_or("unknown")
+    );
+    if let Some(code) = text(delivery, "code") {
+        line.push_str(&format!(" · {code}"));
+    }
+    line
+}
+
+fn step_line(step: &Value) -> String {
+    let index = step.get("index").and_then(Value::as_u64).unwrap_or(0) + 1;
+    let mut line = format!(
+        "step {index} · {} · {}",
+        text(step, "label").or(text(step, "kind")).unwrap_or("step"),
+        text(step, "status").unwrap_or("queued")
+    );
+    if let Some(code) = text(step, "code") {
+        line.push_str(&format!(" · {code}"));
+    }
+    if let Some(detail) = text(step, "detail") {
+        line.push_str(&format!(" · {detail}"));
+    }
+    if let Some(approval) = text(step, "approval_id") {
+        line.push_str(&format!(" · approval {approval}"));
     }
     line
 }

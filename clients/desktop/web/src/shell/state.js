@@ -70,6 +70,7 @@ export const api = {
   routinePreview: (form) => invoke("routine_preview", { form }),
   routineSave: (form) => invoke("routine_save", { form }),
   routineHistory: (routineId) => invoke("routine_history", { routineId }),
+  routineRunDetail: (routineId, firing) => invoke("routine_run_detail", { routineId, firing }),
   hookView: (botId, path) => invoke("hook_view", { botId, path }),
   hookIssue: (botId, path, key) => invoke("hook_issue", { botId, path, key }),
   hookRevoke: (botId, path) => invoke("hook_revoke", { botId, path }),

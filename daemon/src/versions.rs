@@ -40,9 +40,13 @@ pub const BOT_PACKAGE_FORMAT_VERSION: &str = "1.0.0";
 /// Internal watchers config schema version.
 pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
 /// Routine definition file schema version (`<app-data>/routines/*.json`).
-pub const ROUTINE_CONFIG_VERSION: &str = "1.0.0";
+pub const ROUTINE_CONFIG_VERSION: &str = "1.1.0";
+/// Earlier routine definition versions still read.
+pub const ROUTINE_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0"];
 /// Webhook token digests file schema version (`<app-data>/hooks/tokens.json`).
-pub const HOOK_TOKENS_VERSION: &str = "1.0.0";
+pub const HOOK_TOKENS_VERSION: &str = "1.1.0";
+/// Earlier hook token versions still read.
+pub const HOOK_TOKENS_LEGACY_VERSIONS: &[&str] = &["1.0.0"];
 /// Browser backend record schema version (`<app-data>/computer/backend.json`).
 pub const COMPUTER_BACKEND_VERSION: &str = "1.0.0";
 /// The agent-browser release browser use runs, pinned by SHA-256 in

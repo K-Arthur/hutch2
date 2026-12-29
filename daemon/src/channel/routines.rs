@@ -32,6 +32,7 @@ pub(super) fn route(
         ("GET", []) => list(state, stream),
         ("POST", []) => keyed(state, request, stream, create),
         ("POST", ["preview"]) => preview(state, request, stream),
+        ("GET", ["deliveries"]) => super::routines_deliveries::deliveries(state, request, stream),
         ("GET", [id]) => get(state, id, stream),
         ("PUT", [id]) => keyed(state, request, stream, |state, body| {
             replace(state, id, body)
@@ -42,7 +43,7 @@ pub(super) fn route(
         ("DELETE", [id]) => remove(state, request, stream, id),
         ("POST", [id, "run"]) => run(state, request, stream, id),
         ("GET", [id, "runs"]) => runs(state, request, stream, id),
-        (_, [] | ["preview"] | [_] | [_, "run"] | [_, "runs"]) => fail(
+        (_, [] | ["preview"] | ["deliveries"] | [_] | [_, "run"] | [_, "runs"]) => fail(
             stream,
             405,
             Problem::new("method_not_allowed", "method not allowed"),
@@ -168,7 +169,10 @@ fn checked(state: &Arc<ChannelState>, body: &Json, now: &str) -> Result<Routine,
         Err(error) => return Err((502, Problem::new("bot_config_unavailable", error))),
     }
     match crate::bots::lifecycle::is_archived(&state.app_data, &routine.agent) {
-        Ok(false) => Ok(routine),
+        Ok(false) => {
+            view::check_watcher_sources(state, &routine)?;
+            Ok(routine)
+        }
         Ok(true) => Err(invalid(FieldError::new(
             "agent_archived",
             "agent",
@@ -357,7 +361,7 @@ fn runs(
         crate::scheduler::assistant_firings(&records, bot_id, limit)
     } else {
         match store::load(&state.app_data, id) {
-            Ok(Some(_)) => crate::scheduler::routine_firings(&records, id, limit),
+            Ok(Some(routine)) => crate::scheduler::routine_firings(&records, &routine, limit),
             Ok(None) => return fail(stream, 404, unknown(id)),
             Err(error) => return fail(stream, 502, Problem::new("routines_unavailable", error)),
         }

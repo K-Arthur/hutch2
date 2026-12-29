@@ -7,7 +7,10 @@
 //! never offered (see `provider/zeroclaw.rs`).
 
 use crate::json::Json;
-use crate::versions::ROUTINE_CONFIG_VERSION;
+use crate::versions::{ROUTINE_CONFIG_LEGACY_VERSIONS, ROUTINE_CONFIG_VERSION};
+
+pub use super::extras_parse::{Delivery, FailureAlert, RoutineTrigger};
+pub use super::steps_parse::Step;
 
 pub const MAX_NAME: usize = 80;
 pub const MAX_INSTRUCTION: usize = 8_000;
@@ -25,8 +28,11 @@ const ALLOWED: &[&str] = &[
     "agent",
     "enabled",
     "schedule",
+    "triggers",
     "stagger_seconds",
     "steps",
+    "delivery",
+    "failure_alert",
     "retry",
     "overlap",
     "missed",
@@ -48,11 +54,6 @@ pub enum RoutineSchedule {
     At {
         at: String,
     },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Step {
-    AgentTurn { instruction: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,8 +97,11 @@ pub struct Routine {
     pub agent: String,
     pub enabled: bool,
     pub schedule: RoutineSchedule,
+    pub triggers: Vec<RoutineTrigger>,
     pub stagger_seconds: u32,
     pub steps: Vec<Step>,
+    pub delivery: Delivery,
+    pub failure_alert: FailureAlert,
     pub retry: RetryPolicy,
     pub overlap: Overlap,
     pub missed: Missed,
@@ -122,8 +126,17 @@ impl FieldError {
         }
     }
 
-    fn invalid(field: &str, message: impl Into<String>) -> Self {
+    pub(super) fn invalid(field: &str, message: impl Into<String>) -> Self {
         Self::new("invalid_field", field, message)
+    }
+}
+
+fn version_allowed(value: &Json) -> bool {
+    match value.get("schema_version").and_then(Json::as_str) {
+        None => true,
+        Some(version) => {
+            version == ROUTINE_CONFIG_VERSION || ROUTINE_CONFIG_LEGACY_VERSIONS.contains(&version)
+        }
     }
 }
 
@@ -144,29 +157,29 @@ pub fn parse(value: &Json, now: &str) -> Result<Routine, FieldError> {
             format!("{key} is not a routine field"),
         ));
     }
-    if let Some(version) = value.get("schema_version")
-        && version.as_str() != Some(ROUTINE_CONFIG_VERSION)
-    {
+    if !version_allowed(value) {
         return Err(FieldError::invalid(
             "schema_version",
             format!("schema_version must be {ROUTINE_CONFIG_VERSION}"),
         ));
     }
-    let routine = Routine {
+    Ok(Routine {
         id: id(value)?,
         name: bounded_text(value, "name", MAX_NAME)?,
         agent: agent(value)?,
         enabled: optional_bool(value, "enabled", false)?,
         schedule: super::schedule_parse::parse(value.get("schedule"), now)?,
+        triggers: super::extras_parse::parse_triggers(value.get("triggers"))?,
         stagger_seconds: bounded_u32(value, "stagger_seconds", 0, MAX_STAGGER_SECONDS, 0)?,
-        steps: steps(value.get("steps"))?,
+        steps: super::steps_parse::parse_steps(value.get("steps"))?,
+        delivery: super::extras_parse::parse_delivery(value.get("delivery"))?,
+        failure_alert: super::extras_parse::parse_failure_alert(value.get("failure_alert"))?,
         retry: retry(value.get("retry"))?,
         overlap: overlap(value.get("overlap"))?,
         missed: missed(value.get("missed"))?,
         created_at: stamp(value, "created_at", now)?,
         updated_at: stamp(value, "updated_at", now)?,
-    };
-    Ok(routine)
+    })
 }
 
 fn id(value: &Json) -> Result<String, FieldError> {
@@ -189,7 +202,7 @@ fn agent(value: &Json) -> Result<String, FieldError> {
     Ok(text)
 }
 
-fn string(value: &Json, key: &str) -> Result<String, FieldError> {
+pub(super) fn string(value: &Json, key: &str) -> Result<String, FieldError> {
     value
         .get(key)
         .and_then(Json::as_str)
@@ -197,7 +210,7 @@ fn string(value: &Json, key: &str) -> Result<String, FieldError> {
         .ok_or_else(|| FieldError::invalid(key, format!("{key} must be a string")))
 }
 
-fn bounded_text(value: &Json, key: &str, limit: usize) -> Result<String, FieldError> {
+pub(super) fn bounded_text(value: &Json, key: &str, limit: usize) -> Result<String, FieldError> {
     let text = string(value, key)?;
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -255,42 +268,6 @@ fn stamp(value: &Json, key: &str, now: &str) -> Result<String, FieldError> {
                 })
         }
     }
-}
-
-fn steps(value: Option<&Json>) -> Result<Vec<Step>, FieldError> {
-    let items = value
-        .and_then(Json::as_array)
-        .ok_or_else(|| FieldError::invalid("steps", "steps must be a list"))?;
-    if items.len() != 1 {
-        return Err(FieldError::new(
-            "steps_not_supported",
-            "steps",
-            "a routine has exactly one ask-the-agent step for now; wait and notify steps come later",
-        ));
-    }
-    let step = &items[0];
-    let kind = step.get("kind").and_then(Json::as_str).unwrap_or("");
-    if kind != "agent_turn" {
-        return Err(FieldError::new(
-            "steps_not_supported",
-            "steps[0].kind",
-            format!("step kind {kind:?} is not supported; use agent_turn"),
-        ));
-    }
-    if let Some((key, _)) = step.as_object().and_then(|object| {
-        object
-            .iter()
-            .find(|(key, _)| key != "kind" && key != "instruction")
-    }) {
-        return Err(FieldError::new(
-            "field_not_supported",
-            &format!("steps[0].{key}"),
-            format!("{key} is not a step field"),
-        ));
-    }
-    let instruction = bounded_text(step, "instruction", MAX_INSTRUCTION)
-        .map_err(|error| FieldError::invalid("steps[0].instruction", error.message))?;
-    Ok(vec![Step::AgentTurn { instruction }])
 }
 
 fn retry(value: Option<&Json>) -> Result<RetryPolicy, FieldError> {

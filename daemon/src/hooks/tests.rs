@@ -92,3 +92,54 @@ fn a_token_is_kept_only_as_a_digest_and_matches_only_its_path() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_legacy_token_file_reads_as_assistant_targets_and_routine_tokens_bump_the_file() {
+    let dir = std::env::temp_dir().join(format!(
+        "hutch-hook-migrate-{}-{}",
+        std::process::id(),
+        crate::time::unix_millis()
+    ));
+    std::fs::create_dir_all(dir.join("hooks")).expect("dir");
+    let token = "hk_".to_string() + &"a".repeat(64);
+    let digest = crate::sha256::sha256_hex(token.as_bytes());
+    let legacy = format!(
+        r#"{{"schema_version":"1.0.0","tokens":[{{"bot_id":"alpha","path":"/orders","sha256":"{digest}","created_at":"2030-01-01T00:00:00Z"}}]}}"#
+    );
+    std::fs::write(dir.join("hooks/tokens.json"), legacy).expect("write legacy");
+    assert_eq!(
+        tokens::holders(&dir, "/orders", &token).expect("holders"),
+        ["alpha"]
+    );
+    let routine = tokens::issue_target(
+        &dir,
+        tokens::TARGET_ROUTINE,
+        "build-watch",
+        "build",
+        "2030-01-02T00:00:00Z",
+    )
+    .expect("issue routine");
+    let stored = std::fs::read_to_string(dir.join("hooks/tokens.json")).expect("file");
+    assert!(stored.contains(r#""schema_version":"1.1.0""#));
+    assert!(stored.contains(r#""target_kind":"routine""#));
+    assert!(stored.contains(r#""target_id":"build-watch""#));
+    assert!(!stored.contains(&routine));
+    let holders = tokens::target_holders(&dir, "/build", &routine).expect("holders");
+    assert_eq!(holders.len(), 1);
+    assert_eq!(holders[0].kind, tokens::TARGET_ROUTINE);
+    assert_eq!(holders[0].id, "build-watch");
+    assert_eq!(
+        tokens::holders(&dir, "/build", &routine).expect("bot holders"),
+        Vec::<String>::new()
+    );
+    assert!(
+        tokens::revoke_target(&dir, tokens::TARGET_ROUTINE, "build-watch", "/build")
+            .expect("revoke")
+    );
+    assert!(
+        tokens::target_holders(&dir, "/build", &routine)
+            .expect("holders")
+            .is_empty()
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

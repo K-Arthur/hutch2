@@ -151,3 +151,114 @@ fn field_errors_name_the_field() {
     let named = model::parse(&body(r#"{"kind":"manual"}"#, ""), NOW).expect("ok");
     assert_eq!(named.schedule, RoutineSchedule::Manual);
 }
+
+#[test]
+fn legacy_1_0_routines_still_parse_with_new_defaults() {
+    let legacy = parse(
+        r#"{"schema_version":"1.0.0","id":"r1","name":"R","agent":"alpha","schedule":{"kind":"manual"},"steps":[{"kind":"agent_turn","instruction":"go"}]}"#,
+    )
+    .expect("json");
+    let routine = model::parse(&legacy, NOW).expect("routine");
+    assert!(routine.triggers.is_empty());
+    assert_eq!(routine.delivery, model::Delivery::default());
+    assert_eq!(routine.failure_alert, model::FailureAlert::default());
+    assert_eq!(routine.steps.len(), 1);
+}
+
+#[test]
+fn v1_1_parses_triggers_multi_step_delivery_and_failure_alert() {
+    let value = parse(
+        r#"{"schema_version":"1.1.0","id":"r1","name":"R","agent":"alpha",
+        "schedule":{"kind":"manual"},
+        "triggers":[{"kind":"webhook","path":"build/done"},{"kind":"watcher","source_id":"inbox"}],
+        "steps":[{"kind":"agent_turn","instruction":"ask"},
+          {"kind":"wait","seconds":600},
+          {"kind":"condition","check":"page_changed","url":"https://example.test/orders"},
+          {"kind":"notify"}],
+        "delivery":{"conversation":true,"feed":false,"phone":"off","webhook":"off"},
+        "failure_alert":{"after_failures":2,"cooldown_seconds":3600}}"#,
+    )
+    .expect("json");
+    let routine = model::parse(&value, NOW).expect("routine");
+    assert_eq!(routine.steps.len(), 4);
+    assert_eq!(
+        routine.triggers,
+        vec![
+            model::RoutineTrigger::Webhook {
+                path: "/build/done".to_string()
+            },
+            model::RoutineTrigger::Watcher {
+                source_id: "inbox".to_string()
+            }
+        ]
+    );
+    assert!(!routine.delivery.feed);
+    assert_eq!(routine.failure_alert.after_failures, 2);
+    let saved = super::store::to_json(&routine);
+    assert_eq!(
+        saved.get("schema_version").and_then(Json::as_str),
+        Some(crate::versions::ROUTINE_CONFIG_VERSION)
+    );
+    let reparsed = model::parse(&saved, NOW).expect("round-trip");
+    assert_eq!(reparsed, routine);
+}
+
+#[test]
+fn step_and_trigger_errors_name_the_field_and_copy() {
+    let cases = [
+        (
+            r#""steps":[{"kind":"wait","seconds":0}]"#,
+            "invalid_field",
+            "steps[0].seconds",
+        ),
+        (
+            r#""steps":[{"kind":"notify"}]"#,
+            "notify_needs_answer",
+            "steps[0]",
+        ),
+        (
+            r#""steps":[{"kind":"condition","check":"page_changed"}]"#,
+            "condition_needs_page",
+            "steps[0].url",
+        ),
+        (
+            r#""steps":[{"kind":"condition","check":"script","url":"https://x.test"}]"#,
+            "invalid_condition",
+            "steps[0].check",
+        ),
+        (
+            r#""steps":[{"kind":"agent_turn","instruction":"go"}],"delivery":{"phone":"on_failure"}"#,
+            "delivery_not_supported",
+            "delivery.phone",
+        ),
+        (
+            r#""steps":[{"kind":"agent_turn","instruction":"go"}],"delivery":{"webhook":"on"}"#,
+            "delivery_not_supported",
+            "delivery.webhook",
+        ),
+        (
+            r#""steps":[{"kind":"agent_turn","instruction":"go"}],"triggers":[{"kind":"webhook","path":"a b"}]"#,
+            "invalid_field",
+            "triggers[0].path",
+        ),
+        (
+            r#""steps":[{"kind":"agent_turn","instruction":"go"}],"triggers":[{"kind":"webhook","path":"/a"},{"kind":"webhook","path":"a"}]"#,
+            "invalid_field",
+            "triggers[1]",
+        ),
+        (
+            r#""steps":[{"kind":"agent_turn","instruction":"go"}],"failure_alert":{"after_failures":99}"#,
+            "invalid_field",
+            "failure_alert.after_failures",
+        ),
+    ];
+    for (extra, code, field) in cases {
+        let value = parse(&format!(
+            r#"{{"id":"r1","name":"R","agent":"alpha","schedule":{{"kind":"manual"}},{extra}}}"#
+        ))
+        .expect("json");
+        let error = model::parse(&value, NOW).expect_err(field);
+        assert_eq!(error.code, code, "{}", error.message);
+        assert_eq!(error.field, field, "{}", error.message);
+    }
+}

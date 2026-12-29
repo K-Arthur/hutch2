@@ -13,20 +13,31 @@ use crate::channel::DaemonClient;
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// Keys a routine file may carry (daemon `routines/model.rs`); the list's
 /// derived fields (`source`, `next_fire_at` …) are never sent back.
-const FILE_KEYS: [&str; 13] = [
+const FILE_KEYS: [&str; 16] = [
     "schema_version",
     "id",
     "name",
     "agent",
     "enabled",
     "schedule",
+    "triggers",
     "stagger_seconds",
     "steps",
+    "delivery",
+    "failure_alert",
     "retry",
     "overlap",
     "missed",
     "created_at",
     "updated_at",
+];
+const EDITABLE_KEYS: [&str; 6] = [
+    "triggers",
+    "delivery",
+    "failure_alert",
+    "retry",
+    "overlap",
+    "missed",
 ];
 const MAX_ID: usize = 60;
 const ID_TRIES: u32 = 9;
@@ -101,14 +112,30 @@ fn body(form: &Value, base: Option<&Value>, id: &str) -> Value {
                 .unwrap_or(0)
         ),
     );
-    object.insert(
-        "steps".into(),
-        json!([{"kind": "agent_turn", "instruction": text(form, "instruction")}]),
-    );
+    object.insert("steps".into(), form_steps(form, base));
+    for key in EDITABLE_KEYS {
+        if let Some(value) = form.get(key) {
+            object.insert(key.to_string(), value.clone());
+        }
+    }
     let turn_on = form.get("turn_on").and_then(Value::as_bool) == Some(true);
     let was_on = base.and_then(|b| b.get("enabled")).and_then(Value::as_bool) == Some(true);
     object.insert("enabled".into(), json!(turn_on || was_on));
     Value::Object(object)
+}
+
+/// The editor's steps: a full step list when the form carries one, else the
+/// legacy single `instruction`, else the saved file's steps.
+fn form_steps(form: &Value, base: Option<&Value>) -> Value {
+    if let Some(steps) = form.get("steps").and_then(Value::as_array) {
+        return Value::Array(steps.clone());
+    }
+    if form.get("instruction").is_some() {
+        return json!([{"kind": "agent_turn", "instruction": text(form, "instruction")}]);
+    }
+    base.and_then(|base| base.get("steps"))
+        .cloned()
+        .unwrap_or_else(|| json!([]))
 }
 
 /// The form's schedule. An `every` schedule keeps the saved one's start, so

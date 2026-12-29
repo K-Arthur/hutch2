@@ -62,6 +62,7 @@ pub fn feed_view(client: Option<&DaemonClient>, app_data: &Path) -> Value {
         Err(error) => (Vec::new(), json!(error)),
     };
     collect_run_cards(&runs, &bots, &state, &mut cards);
+    collect_routine_cards(client, &state, &mut cards);
     let interests = extract_interests(&instructions_raw);
     let summary_line = interests
         .first()
@@ -176,6 +177,76 @@ fn collect_run_cards(runs: &[Value], bots: &[Value], state: &FeedState, cards: &
             ],
         }));
     }
+}
+
+/// Routine notifications and failure alerts delivered to the Feed. The text
+/// is scrubbed by the daemon before it is recorded.
+fn collect_routine_cards(client: Option<&DaemonClient>, state: &FeedState, cards: &mut Vec<Value>) {
+    let Some(client) = client else {
+        return;
+    };
+    let Ok(items) = client.get_cached("/v1/routines/deliveries?target=feed&limit=12", TIMEOUT)
+    else {
+        return;
+    };
+    let Some(items) = items.as_array() else {
+        return;
+    };
+    for item in items {
+        if let Some(card) = routine_card(item, state) {
+            cards.push(card);
+        }
+    }
+}
+
+fn routine_card(item: &Value, state: &FeedState) -> Option<Value> {
+    if item.get("status").and_then(Value::as_str) != Some("delivered") {
+        return None;
+    }
+    let text = item
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if text.is_empty() {
+        return None;
+    }
+    let routine_id = item
+        .get("routine_id")
+        .and_then(Value::as_str)
+        .unwrap_or("routine");
+    let firing = item.get("firing").and_then(Value::as_str).unwrap_or("");
+    let kind = item.get("kind").and_then(Value::as_str).unwrap_or("notify");
+    let routine_name = item
+        .get("title")
+        .and_then(Value::as_str)
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or(routine_id);
+    let id = format!("routine-{routine_id}-{firing}-{kind}");
+    if state.dismissed_ids.iter().any(|dismissed| dismissed == &id) {
+        return None;
+    }
+    let source = format!("Routine {routine_id}");
+    if state.muted_sources.iter().any(|muted| muted == &source) {
+        return None;
+    }
+    let href = if firing.is_empty() {
+        "#/routines".to_string()
+    } else {
+        format!("#/routines?run={routine_id}&firing={firing}")
+    };
+    Some(json!({
+        "id": id,
+        "type": if kind == "alert" { "waiting" } else { "facts" },
+        "kind": if kind == "alert" { format!("NEEDS YOU · {routine_name}") } else { format!("ROUTINE · {routine_name}") },
+        "title": real_chats::truncate(text, 72),
+        "body": text,
+        "source": source,
+        "why": format!("Delivered by routine {routine_name}."),
+        "actions": [
+            { "label": "Open run", "href": href },
+        ],
+    }))
 }
 
 pub fn mute_source(app_data: &Path, source: &str, muted: bool) -> Result<FeedState, String> {

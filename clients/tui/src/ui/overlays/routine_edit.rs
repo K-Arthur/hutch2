@@ -10,7 +10,7 @@ use super::panels::draw_scroll_panel;
 
 const HINTS: [(&str, &str); 5] = [
     ("tab", "next field"),
-    ("←/→", "assistant · schedule"),
+    ("←/→", "assistant · schedule · toggles"),
     ("ctrl+o", "preview"),
     ("ctrl+s", "save"),
     ("esc", "cancel"),
@@ -45,6 +45,7 @@ pub(super) fn render(
         lines.push(field(label, &edit.second, edit.field == 5));
     }
     lines.push(field("instruction", &edit.instruction, edit.field == 6));
+    lines.extend(editor_more_fields(edit));
     if let Some(preview) = &edit.preview {
         push_wrapped(
             &mut lines,
@@ -68,6 +69,55 @@ pub(super) fn render(
         "New routine".to_string()
     };
     draw_scroll_panel(buffer, app, width, height, box_w, &title, &lines, 0, &[]);
+}
+
+fn editor_more_fields(edit: &RoutineEdit) -> Vec<Line> {
+    let value = |index: usize, text: &str| field(text_title(index), text, edit.field == index);
+    vec![
+        value(7, &edit.webhook),
+        value(8, &edit.watcher),
+        value(9, &edit.wait_seconds),
+        value(10, &edit.condition_url),
+        value(11, &edit.notify_text),
+        value(12, &edit.alert_after),
+        value(13, &edit.alert_cooldown_hours),
+        value(14, &edit.retry_attempts),
+        value(15, &edit.retry_backoff),
+        value(
+            16,
+            if edit.overlap_skip {
+                "skip"
+            } else {
+                "queue one"
+            },
+        ),
+        value(
+            17,
+            if edit.missed_skip {
+                "skip"
+            } else {
+                "run latest once"
+            },
+        ),
+        value(18, if edit.delivery_feed { "on" } else { "off" }),
+    ]
+}
+
+fn text_title(index: usize) -> &'static str {
+    [
+        "webhook path",
+        "watcher source",
+        "wait (seconds)",
+        "only if page (URL)",
+        "notify text",
+        "alert after failures",
+        "alert cooldown (hours)",
+        "tries",
+        "backoff seconds",
+        "overlap",
+        "missed runs",
+        "results to Feed",
+    ][index - 7]
 }
 
 fn field(label: &str, value: &str, focused: bool) -> Line {

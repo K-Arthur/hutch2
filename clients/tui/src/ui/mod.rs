@@ -42,6 +42,7 @@ pub mod providers;
 pub mod question;
 pub mod roster;
 pub mod routines;
+mod routines_filter;
 pub mod run_detail;
 pub mod runs;
 pub mod search;

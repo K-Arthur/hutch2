@@ -288,6 +288,15 @@ pub fn routine_history(routine_id: String, state: State<'_, AppState>) -> Result
 }
 
 #[tauri::command(async)]
+pub fn routine_run_detail(
+    routine_id: String,
+    firing: String,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
+    crate::real_routine_history::run_detail(&routine_client(&state)?, &routine_id, &firing)
+}
+
+#[tauri::command(async)]
 pub fn routine_save(form: Value, state: State<'_, AppState>) -> Result<Value, String> {
     crate::real_routine_edit::save(&routine_client(&state)?, &form)
 }

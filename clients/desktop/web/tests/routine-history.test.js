@@ -19,7 +19,8 @@ test("history lists when, who started it, the result and the attempt (Figma AI06
   assert.match(html, /Schedule/);
   assert.match(html, /You · Run now/);
   assert.match(html, /2 of 3/);
-  assert.match(html, /Ran <span class="routine-dot" data-tone="warn"><\/span>Result unknown/);
+  assert.match(html, /<span class="routine-dot" data-tone="warn"><\/span>Result unknown/);
+  assert.ok(!html.includes("Ran <span"), "one status indicator only");
   assert.match(html, /data-tone="warn">It may have gone through/);
   assert.match(html, /<dt>Result unknown<\/dt><dd>1<\/dd>/);
 });

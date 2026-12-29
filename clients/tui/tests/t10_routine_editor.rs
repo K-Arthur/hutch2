@@ -9,7 +9,7 @@ use hutch_tui::model::Problem;
 use hutch_tui::work::Overlay;
 use hutch_tui::work::parse_rfc3339_secs;
 use hutch_tui::work::routines::RoutineFile;
-use serde_json::json;
+use serde_json::{Value, json};
 use support::t3::{press, press_mod, wired};
 use support::t5::*;
 
@@ -203,4 +203,78 @@ fn e_on_an_assistants_own_row_opens_no_editor() {
         "{:?}",
         app.notice
     );
+}
+fn lower_half_raw() -> Value {
+    json!({
+        "schema_version": "1.1.0", "id": "order-check", "name": "Order check", "agent": "alpha",
+        "enabled": true, "schedule": {"kind": "manual"},
+        "triggers": [{"kind": "webhook", "path": "/old"}],
+        "steps": [
+            {"kind": "agent_turn", "instruction": "Check"},
+            {"kind": "wait", "seconds": 60},
+            {"kind": "condition", "check": "page_changed", "url": "https://example.test/old"},
+            {"kind": "notify", "text": "old"}
+        ],
+        "delivery": {"conversation": true, "feed": true, "phone": "off", "webhook": "off"},
+        "failure_alert": {"after_failures": 3, "cooldown_seconds": 21600},
+        "retry": {"max_attempts": 3, "backoff_seconds": [30, 120, 600]},
+        "overlap": "queue_one",
+        "missed": {"policy": "run_latest", "late_limit_seconds": 3600}
+    })
+}
+
+#[test]
+fn the_editor_shows_and_saves_the_lower_half_fields() {
+    let (mut app, _rx) = opened();
+    select_file_row(&mut app);
+    press(&mut app, KeyCode::Char('e'));
+    let text = screen(&app);
+    for label in [
+        "webhook path",
+        "watcher source",
+        "wait (seconds)",
+        "only if page (URL)",
+        "notify text",
+        "alert after failures",
+        "alert cooldown (hours)",
+        "tries",
+        "backoff seconds",
+        "overlap",
+        "missed runs",
+        "results to Feed",
+    ] {
+        assert!(text.contains(label), "missing {label:?} in\n{text}");
+    }
+    let raw = lower_half_raw();
+    let mut edit = hutch_tui::work::routines::RoutineEdit::from_raw(&raw);
+    edit.webhook = "/build/done".into();
+    edit.condition_url = "https://example.test/new".into();
+    edit.wait_seconds = "120".into();
+    edit.notify_text = "new".into();
+    edit.alert_after = "2".into();
+    edit.alert_cooldown_hours = "3".into();
+    edit.retry_attempts = "4".into();
+    edit.retry_backoff = "15, 60".into();
+    edit.overlap_skip = true;
+    edit.missed_skip = true;
+    edit.delivery_feed = false;
+    let body = edit.body(Some(&raw)).expect("body");
+    assert_eq!(
+        body["triggers"],
+        json!([{"kind": "webhook", "path": "/build/done"}])
+    );
+    assert_eq!(body["steps"][1], json!({"kind": "wait", "seconds": 120}));
+    assert_eq!(body["steps"][2]["url"], "https://example.test/new");
+    assert_eq!(body["steps"][3]["text"], "new");
+    assert_eq!(
+        body["failure_alert"],
+        json!({"after_failures": 2, "cooldown_seconds": 10800})
+    );
+    assert_eq!(
+        body["retry"],
+        json!({"max_attempts": 4, "backoff_seconds": [15, 60]})
+    );
+    assert_eq!(body["overlap"], "skip");
+    assert_eq!(body["missed"]["policy"], "skip");
+    assert_eq!(body["delivery"]["feed"], false);
 }

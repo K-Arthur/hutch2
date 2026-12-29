@@ -73,6 +73,15 @@ impl App {
                 edit.cycle_kind(if key.code == KeyCode::Left { -1 } else { 1 });
                 edit.preview = None;
             }
+            KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') if edit.field == 16 => {
+                edit.overlap_skip = !edit.overlap_skip;
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') if edit.field == 17 => {
+                edit.missed_skip = !edit.missed_skip;
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') if edit.field == 18 => {
+                edit.delivery_feed = !edit.delivery_feed;
+            }
             KeyCode::Backspace => {
                 if let Some(text) = edit.focused_text() {
                     text.pop();
