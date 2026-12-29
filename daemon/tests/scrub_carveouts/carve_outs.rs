@@ -168,6 +168,134 @@ fn private_proposal_execution_is_refused_even_with_permissive_policy() {
     );
 }
 
+fn revalidation_call() -> ProposedCall {
+    ProposedCall {
+        run_id: "run-carve".to_string(),
+        tool_call_id: "call-revalidate".to_string(),
+        tool_name: "hutch.computer_click".to_string(),
+        source_ref: "hutch:test".to_string(),
+        raw_input: Json::object(vec![]),
+        action: Action {
+            class: ActionClass::Write,
+            tool: "hutch.computer_click".to_string(),
+            target: Target {
+                kind: TargetKind::Path,
+                value: "/tmp/hutch-revalidate-outside-workspace".to_string(),
+                display: None,
+            },
+            intent: "do something".to_string(),
+            content_summary: Some("click Save".to_string()),
+            recipients: Vec::new(),
+            attachments: Vec::new(),
+            amount: None,
+            reversible: false,
+        },
+        summary: "click Save".to_string(),
+        receipt_target: "hutch.computer_click".to_string(),
+    }
+}
+
+fn write_revalidation_bot(dir: &TestDir) {
+    let bots = dir.app_data().join("bots");
+    std::fs::create_dir_all(&bots).expect("bots dir");
+    let workspace = dir.path().join("workspace");
+    let config = Json::object(vec![
+        ("schema_version", Json::string("1.0.0")),
+        ("id", Json::string("default")),
+        ("name", Json::string("Default")),
+        ("face", Json::string("resident-test")),
+        ("job_description", Json::string("test")),
+        ("persona", Json::string("test")),
+        (
+            "tools",
+            Json::Array(vec![Json::string("hutch.computer_click")]),
+        ),
+        ("workspace", Json::string(workspace.to_string_lossy())),
+        (
+            "schedule",
+            Json::object(vec![("kind", Json::string("manual"))]),
+        ),
+        ("triggers", Json::Array(Vec::new())),
+        (
+            "memory",
+            Json::object(vec![("shared_with", Json::Array(Vec::new()))]),
+        ),
+    ]);
+    std::fs::write(bots.join("default.json"), config.to_string()).expect("write bot");
+}
+
+fn wait_for_approval(gate: &PolicyGate) -> hutch_daemon::policy::Approval {
+    use hutch_daemon::policy::ApprovalState;
+    use std::time::{Duration, Instant};
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let pending = gate
+            .approvals(Some(ApprovalState::Pending))
+            .expect("pending");
+        if let Some(found) = pending.into_iter().find(|item| item.run_id == "run-carve") {
+            return found;
+        }
+        assert!(Instant::now() < deadline, "no approval was parked");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn an_approval_whose_target_changes_while_waiting_is_refused() {
+    let (dir, store, gate) = gate_fixture("revalidate");
+    write_revalidation_bot(&dir);
+    let called = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&called);
+    let revalidated = Arc::new(AtomicBool::new(false));
+    let rflag = Arc::clone(&revalidated);
+    let call = revalidation_call();
+    let host = ToolHost::new(Arc::clone(&store), Arc::clone(&gate));
+    let guard_gate = Arc::clone(&gate);
+    let result = std::thread::scope(|scope| {
+        let handle =
+            scope.spawn(move || {
+                host.run_guarded(
+                    &call,
+                    || {
+                        rflag.store(true, Ordering::SeqCst);
+                        Err("the page changed after approval: approved click Save, now click Delete"
+                        .to_string())
+                    },
+                    || {
+                        flag.store(true, Ordering::SeqCst);
+                        Ok(ToolExecution {
+                            output: "must not run".to_string(),
+                            content: Vec::new(),
+                            status: "completed",
+                            command: None,
+                            target: None,
+                            costs: Vec::new(),
+                        })
+                    },
+                )
+            });
+        let approval = wait_for_approval(&guard_gate);
+        guard_gate
+            .decide(&approval.id, "approve_once", "client")
+            .expect("approve");
+        handle.join().expect("join")
+    })
+    .expect("guarded run");
+    assert!(
+        revalidated.load(Ordering::SeqCst),
+        "revalidation did not run"
+    );
+    assert!(!called.load(Ordering::SeqCst), "the stale action ran");
+    assert!(!result.executed, "{result:?}");
+    assert_eq!(result.decision, Decision::Deny, "{result:?}");
+    assert_eq!(result.reason_code.as_str(), "denied_invalid_request");
+    let text = result.output.unwrap_or_default();
+    assert!(
+        text.contains("stale") && text.contains("page changed"),
+        "{text}"
+    );
+}
+
 #[test]
 fn private_approval_class_is_refused_inside_the_decision_path() {
     let (_dir, _store, gate) = gate_fixture("carve-private-approval");
