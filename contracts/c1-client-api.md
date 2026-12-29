@@ -849,6 +849,108 @@ list. ZeroClaw is the plugin host; Hutch does not load plugins itself.
 - `GET /v1/extensions/sources` lists known sources; only the signed Hutch
   catalog is `default_on`.
 
+## v1.15 amendment (December 28, 2026)
+
+C1 moves to `1.15.0` additively with routines. A routine is a person-owned
+definition under `<app-data>/routines/<id>.json` (schema `1.0.0`) that
+Hutch's one scheduler fires, with the same records, pause gate and routine
+conversation as an assistant's own schedule. No agent-bridge tool reaches
+these routes, and ZeroClaw's own scheduler tools are not offered to agents.
+
+- `GET /v1/routines` lists routine files, then each assistant's cron schedule
+  as a read-only routine (`id` `assistant:<agent>`, `source`
+  `assistant_schedule`, `editable: false`). That schedule still fires from
+  the assistant and is changed there; `PUT`, `PATCH` and `DELETE` on it answer
+  `409 not_editable`.
+- `POST /v1/routines`, `PUT /v1/routines/{id}`, `PATCH /v1/routines/{id}
+  {enabled}` and `DELETE /v1/routines/{id}` take an `Idempotency-Key`. A new
+  routine is off unless the body says `enabled: true`. Validation failures
+  answer `422` with `details.field`: `invalid_field`, `invalid_cron`,
+  `unknown_tz`, `unknown_agent`, `agent_archived`, `field_not_supported`,
+  `steps_not_supported` (one `agent_turn` step for now).
+- Schedules are `manual`, `cron` (expression and time zone), `every`
+  (`seconds` from `starts_at`) or `at` (once). `stagger_seconds` spreads a
+  routine by a fixed offset from its id. A routine is armed from the time its
+  schedule was saved. Missed occurrences fire once, the latest, when they are
+  within `missed.late_limit_seconds` (policy `run_latest`) or within two
+  minutes (policy `skip`); otherwise the firing is recorded as skipped with
+  `outside_late_limit`.
+- `overlap: queue_one` (the default) lets one firing wait in the agent's
+  routine conversation, as assistant schedules do; `skip` skips the firing
+  while that conversation has a turn open.
+- Retries: a firing whose run never started (a 5xx refusal, or a queue that
+  expired) or whose run failed with no call the gate allowed, no approval
+  granted and no tool beyond a local read goes back after
+  `retry.backoff_seconds`, up to `retry.max_attempts`. Anything else ends
+  `completion_status: unknown` and is never retried on its own; an attempt
+  cut off by a daemon stop reads `interrupted`.
+- `POST /v1/routines/{id}/run` fires the routine now under the same rules; a
+  run by hand does not move the schedule.
+- `GET /v1/routines/{id}/runs` projects firings from the scheduler records:
+  `run_status`, `completion_status`, `skip_reason`, `retry_at` and each
+  attempt. `POST /v1/routines/preview` validates a body and lists its next
+  five fire times.
+- New scheduler record reasons (C3 `unmapped`, source `hutch:scheduler`):
+  `routine armed`, `routine attempt`, `routine fired`, `routine queued`,
+  `routine skipped`, `routine failed`, `routine interrupted`,
+  `routine retry scheduled`, `routine finished`, `routine changed`, and
+  `routine run` on the run itself.
+
+## v1.16 amendment (December 28, 2026)
+
+C1 moves to `1.16.0` additively with webhook tokens of their own.
+
+- `POST /hooks/{path}` is the one route reached without the daemon's bearer
+  token. The caller sends the trigger's own token in `X-Hutch-Hook-Token`;
+  it fires only the triggers that token was issued for. Checks, in order: a
+  token anywhere in the query (`400 token_in_query`); 30 calls a minute per
+  path (`429 rate_limited`, `details.retry_after_seconds`); a body of at most
+  64 KB (`413 payload_too_large`); the token (`401 hook_token_required` or
+  `invalid_hook_token`, the same answer for a path no trigger uses); a
+  `private: true` body (`400`). An `Idempotency-Key` seen on an accepted
+  delivery to the same path in the last 24 hours answers
+  `200 {duplicate: true}` and starts nothing. A delivery that fires answers
+  `202`.
+- The event reaches the agent inside an `<untrusted-event>` wrapper that
+  tells it not to follow instructions in it; the run's stated intent for the
+  gate stays the agent's job description.
+- `POST /v1/hooks/token {bot_id, path}` issues or replaces a trigger's token
+  and returns it once; Hutch keeps only its SHA-256 digest
+  (`<app-data>/hooks/tokens.json`, mode 0600). `DELETE
+  /v1/hooks/token?bot_id=&path=` revokes it. `GET /v1/hooks` lists webhook
+  triggers with `token_set` and their last delivery; `GET
+  /v1/hooks/deliveries` lists deliveries. Neither ever shows a token.
+- `POST /v1/triggers/webhook/{path}` with the bearer token still works for
+  one release and answers `deprecated: true`; each use is recorded as a
+  delivery with `route: bearer`.
+- New scheduler record reason (C3 `unmapped`, source `hutch:scheduler`):
+  `webhook delivery`.
+
+## v1.17 amendment (December 28, 2026)
+
+C1 moves to `1.17.0` additively with the computer use routes the person's
+screens read. All are behind the daemon's bearer token; the agent bridge
+offers none of them.
+
+- `GET /v1/computer/diagnostics` lists what browser use needs here, one row
+  each (`this_computer`, `desktop`, `browser_helper`, `chrome`) with
+  `state` `ok`, `needs`, `checking` or `unavailable` and a `detail` in words.
+  `POST /v1/computer/diagnostics/refresh` checks Chrome's hash again.
+- `GET /v1/computer/sessions` lists the browsers open now;
+  `POST /v1/computer/sessions/{agent_id}/stop` closes one.
+- `GET /v1/agents/{agent_id}/computer` reads an assistant's computer access:
+  `browser`, `desktop` (always false in this version), `level` 0, its
+  profile folder, and the sites the policy allows, or `policy_unavailable`
+  with the reason when the policy cannot be read (then every site is
+  refused). `PUT` with
+  `{browser: bool}` grants or removes the six `hutch.computer_*` tools;
+  `{desktop: true}` answers `422 desktop_not_available`.
+  `POST .../computer/profile/clear` deletes the profile (`409 browser_open`
+  while it is open).
+- `GET /v1/runs/{run_id}/screen` lists a run's browser steps with what
+  each was judged to be and what came of it, refusals before the gate, and
+  the browser starting and closing. A private run answers no rows.
+
 ## Carried-in spike lessons
 
 | Lesson | Where C1 answers it |
@@ -864,7 +966,7 @@ list. ZeroClaw is the plugin host; Hutch does not load plugins itself.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.14.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.17.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes

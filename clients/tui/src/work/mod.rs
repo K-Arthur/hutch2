@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod approval;
 pub mod chats;
+pub mod computer;
 pub mod creator;
 pub mod creator_actions;
 pub mod creator_flow;

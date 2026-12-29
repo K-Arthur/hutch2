@@ -58,6 +58,7 @@ pub fn list_routines(client: Option<&DaemonClient>, app_data: &Path) -> Result<V
             bot_routine_rows(bot, &mut rows);
         }
     }
+    crate::real_routine_files::add_rows(&mut rows, client, app_data, &bots)?;
     Ok(Value::Array(rows))
 }
 
@@ -144,30 +145,7 @@ fn bot_routine_rows(bot: &Value, rows: &mut Vec<Value>) {
             "toggle_scope": "assistant",
         }));
     }
-    for (idx, trigger) in bot
-        .get("triggers")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .enumerate()
-    {
-        let kind = trigger
-            .get("kind")
-            .and_then(Value::as_str)
-            .unwrap_or("event");
-        rows.push(json!({
-            "id": format!("bot-trigger-{id}-{idx}"),
-            "source": "trigger",
-            "name": format!("{name} ({kind} trigger)"),
-            "assistant_id": id,
-            "assistant_name": name,
-            "resident": resident,
-            "schedule": format!("When {kind} fires"),
-            "status": status,
-            "enabled": enabled,
-            "toggle_scope": "assistant",
-        }));
-    }
+    crate::real_hooks::trigger_rows(bot, id, name, resident, (status, enabled), rows);
 }
 
 fn now_secs() -> u64 {
@@ -362,6 +340,9 @@ pub fn toggle_routine(
     let client = client.ok_or_else(|| {
         "The Hutch engine is stopped. Start the engine to change a routine.".to_string()
     })?;
+    if crate::real_routine_files::toggle_file(client, routine_id, enabled)?.is_some() {
+        return refreshed(client, app_data, "The routine was changed");
+    }
     let target = pause_target(routine_id)
         .ok_or_else(|| format!("{routine_id} is not something that can be paused."))?;
     let mut body = json!({ "paused": !enabled });
@@ -382,7 +363,11 @@ pub fn toggle_routine(
 
 /// Re-reads the list after a change. The change already happened, so a failed
 /// re-read must not be reported as a failed change.
-fn refreshed(client: &DaemonClient, app_data: &Path, what: &str) -> Result<Value, String> {
+pub(crate) fn refreshed(
+    client: &DaemonClient,
+    app_data: &Path,
+    what: &str,
+) -> Result<Value, String> {
     list_routines(Some(client), app_data)
         .map_err(|error| format!("{what}, but the list could not be refreshed: {error}"))
 }

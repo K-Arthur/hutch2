@@ -18,6 +18,7 @@ impl App {
             Screen::Settings
                 | Screen::Providers
                 | Screen::Themes
+                | Screen::Computer
                 | Screen::Routines
                 | Screen::Files
                 | Screen::Feed
@@ -37,6 +38,7 @@ impl App {
                 self.work.activity_focus = crate::work::ActivityPane::Rules;
                 self.focus = Focus::RulesList;
             }
+            6 => self.open_computer(),
             _ => {}
         }
     }
@@ -127,6 +129,10 @@ impl App {
             self.set_notice("no routine selected");
             return;
         };
+        if routine.kind == crate::work::routines::RoutineKind::Routine {
+            self.toggle_routine_file(&routine);
+            return;
+        }
         let Some(bot) = self.bot_by_id(&routine.bot_id).cloned() else {
             self.set_notice(format!(
                 "bot {} is not in the channel snapshot; nothing changed",
@@ -154,6 +160,8 @@ impl App {
             &self.work.routines_watchers,
             now_epoch,
         );
+        let files = crate::work::routines::file_rows(&self.work.routine_files, &self.bots);
+        self.work.routines.extend(files);
         let count = self.work.routines.len();
         self.work.routines_selected = self.work.routines_selected.min(count.saturating_sub(1));
     }

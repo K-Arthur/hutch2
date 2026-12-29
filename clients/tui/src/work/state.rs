@@ -84,6 +84,7 @@ pub enum Overlay {
         scroll: usize,
     },
     RuleEdit(RuleEdit),
+    RoutineEdit(crate::work::routines::RoutineEdit),
     RunRecord {
         run_id: String,
         scroll: usize,
@@ -196,6 +197,7 @@ pub struct WorkState {
     pub spend_store_records: Vec<serde_json::Value>,
     pub voice: VoiceView,
     pub creator: crate::work::creator::CreatorView,
+    pub computer: crate::work::computer::ComputerView,
     pub t5: T5Work,
     pub t6: T6Work,
 }
@@ -217,6 +219,9 @@ pub struct T5Work {
     pub routines: Vec<RoutineView>,
     pub routines_selected: usize,
     pub routines_watchers: WatchersView,
+    pub routine_files: Vec<crate::work::routines::RoutineFile>,
+    pub hooks: Option<Vec<crate::work::routines::HookView>>,
+    pub hook_confirm: Option<(String, char)>,
     pub digest: Option<DigestView>,
     pub digest_error: Option<String>,
     pub digest_not_ready: Option<String>,
@@ -294,6 +299,7 @@ impl Default for WorkState {
             spend_store_records: Vec::new(),
             voice: VoiceView::default(),
             creator: crate::work::creator::CreatorView::default(),
+            computer: crate::work::computer::ComputerView::default(),
             t5: T5Work::default(),
             t6: T6Work::default(),
         }

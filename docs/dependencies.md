@@ -205,6 +205,17 @@ dependency too, replacing its own copy of the spawn, handshake and token code
 (`daemon_service/stderr.rs` and the random-token code are gone). Declared total is
 unchanged.
 
+## Browser use (CU_M3)
+
+No new Cargo dependency. Browser use runs two external programs that the
+person installs with `hutch-daemon computer install`; Hutch ships neither.
+
+- `agent-browser` 0.45.1 (vercel-labs/agent-browser, Apache-2.0), run as a
+  child in its MCP mode. It replaces writing a Chrome DevTools client in the
+  daemon. Pinned by SHA-256 per platform in `daemon/src/computer/backend.rs`.
+- Chrome for Testing (Google, BSD-3-Clause and others), the browser
+  agent-browser drives. Its hash is recorded at install and checked again.
+
 ## Windows Credential Manager (S5.1c)
 
 - `keyring` 3 with only the `windows-native` feature, as a Windows-only

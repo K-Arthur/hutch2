@@ -198,10 +198,10 @@ pub fn get_memory(memory_id: String, state: State<'_, AppState>) -> Result<Value
 
 #[tauri::command(async)]
 pub fn list_routines(state: State<'_, AppState>) -> Result<Value, String> {
-    let client = daemon_client(&state).ok_or_else(|| {
-        "Hutch's background service isn't running. Choose Retry to start it.".to_string()
-    })?;
-    real_routines::list_routines(Some(&client), &state.app_data)
+    // With Hutch stopped the list is read from disk and cannot be changed
+    // (Figma AJ01), rather than not shown at all.
+    let client = daemon_client(&state);
+    real_routines::list_routines(client.as_ref(), &state.app_data)
 }
 
 #[tauri::command(async)]
