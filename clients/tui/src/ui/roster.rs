@@ -17,6 +17,17 @@ const HINTS: [(&str, &str); 6] = [
     ("esc", "back"),
 ];
 
+/// The agent lifecycle keys, on their own row above the footer.
+const LIFECYCLE: [(&str, &str); 7] = [
+    ("m", "message"),
+    ("e", "instructions"),
+    ("t", "template"),
+    ("d", "duplicate"),
+    ("x", "archive"),
+    ("v", "archived"),
+    ("p", "packages"),
+];
+
 const CARD_H: usize = 7;
 const CARD_GAP: usize = 1;
 const FACE_W: usize = 9;
@@ -26,7 +37,15 @@ pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {
     if frame.width < 16 || frame.height < 8 {
         return;
     }
-    let content_bottom = reserve_footer(buffer, app, &frame, &HINTS, false);
+    let content_bottom = reserve_footer(buffer, app, &frame, &HINTS, false).saturating_sub(1);
+    let lifecycle = crate::ui::text::chips_line(frame.width.saturating_sub(4), &LIFECYCLE, &[]);
+    draw_line(
+        buffer,
+        frame.x + 2,
+        content_bottom,
+        &fit_line(&lifecycle, frame.width.saturating_sub(4)),
+        frame.width.saturating_sub(4),
+    );
     let inner_x = frame.x + 2;
     let inner_w = frame.width.saturating_sub(4);
     let header_h = draw_header(buffer, app, inner_x, frame.y, inner_w);
@@ -229,6 +248,13 @@ fn card_content(app: &App, bot: &BotView, selected: bool, width: usize) -> Vec<L
         push_span(
             &mut memory_line,
             format!(" · {} tools", bot.tools.as_ref().map_or(0, Vec::len)),
+            Style::new().fg(Role::Tertiary),
+        );
+    }
+    if let Some(origin) = crate::ui::abc_common::origin_label(app, &bot.id) {
+        push_span(
+            &mut memory_line,
+            format!(" · {origin}"),
             Style::new().fg(Role::Tertiary),
         );
     }

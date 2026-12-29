@@ -149,6 +149,7 @@ impl App {
                 Screen::Feed => self.open_feed(),
                 Screen::Activity => self.open_activity(),
                 Screen::Assistants => self.open_assistants(None),
+                Screen::Conversations => self.open_conversations(),
                 Screen::Routines => self.open_routines(),
                 Screen::Files => self.open_files(),
                 Screen::Search => self.open_search(),
