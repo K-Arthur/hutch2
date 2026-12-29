@@ -6,7 +6,8 @@ The Tauri bundler copies each `externalBin` from
 installer and places it next to `hutch-desktop`, where the app already looks
 for its helpers. This script fills that folder:
 
-- builds `hutch-daemon`, `hutch-tui` and `hutch-practice-acp` in release mode;
+- builds `hutch-daemon` and `hutch-tui` in release mode (`hutch-practice-acp` is
+  a binary of the desktop crate itself, so `cargo tauri build` bundles it);
 - downloads the pinned ZeroClaw release archive for the target into
   `binaries/engine/` (bundled as a resource, copied byte for byte), checks the
   archive's SHA-256 and the engine's size and SHA-256 against the pins in
@@ -38,7 +39,6 @@ OUT = ROOT / "clients" / "desktop" / "src-tauri" / "binaries"
 PROGRAMS = [
     ("hutch-daemon", ["-p", "hutch-daemon", "--bin", "hutch-daemon"]),
     ("hutch-tui", ["-p", "hutch-tui", "--bin", "hutch-tui"]),
-    ("hutch-practice-acp", ["-p", "hutch-desktop", "--bin", "hutch-practice-acp"]),
 ]
 
 
