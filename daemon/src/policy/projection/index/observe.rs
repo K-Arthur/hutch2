@@ -262,6 +262,11 @@ fn requested_approval(record: &Json, payload: &Json, id: &str, flag: Option<Stri
         policy_reason: string_option(payload, "policy_reason"),
         decision_id: string_option(payload, "decision_id"),
         intent_flag: flag,
+        kind: string_option(payload, "kind"),
+        computer: payload
+            .get("computer")
+            .filter(|value| !matches!(value, Json::Null))
+            .cloned(),
         run_seq: record.get("run_seq").and_then(Json::as_u32).unwrap_or(0),
         store_seq: record.get("store_seq").and_then(Json::as_u64).unwrap_or(0),
     }

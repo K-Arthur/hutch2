@@ -25,14 +25,13 @@ fn mock_provider() -> MockServer {
 }
 
 fn file_secret(harness: &Harness, value: &str) {
+    use hutch_daemon::provider::credentials::CredentialStore;
     let reference = hutch_daemon::setup::catalog::key_ref_for("openrouter");
-    let slot = reference
-        .strip_prefix("keychain:")
-        .expect("keychain reference");
-    let path = harness.app_data().join("secrets/credentials.json");
-    std::fs::create_dir_all(path.parent().expect("secrets dir")).expect("secrets dir");
-    let body = format!("{{\"{slot}\":\"{value}\"}}\n");
-    std::fs::write(&path, body).expect("secret file");
+    let credentials = SystemCredentials::file_store_with_master(harness.app_data(), TEST_VAULT_KEY)
+        .expect("vault");
+    credentials
+        .provider_key_store(&reference, value)
+        .expect("provider key stored in the encrypted file fallback");
 }
 
 fn seed_provider(harness: &Harness, base: &str) {

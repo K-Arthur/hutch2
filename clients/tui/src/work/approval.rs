@@ -42,6 +42,52 @@ pub struct ApprovalSource {
     pub correlation: String,
 }
 
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct ComputerTarget {
+    #[serde(default)]
+    pub role: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct ComputerScreenshot {
+    #[serde(default)]
+    pub artifact_id: String,
+    #[serde(default)]
+    pub sha256: String,
+    #[serde(default)]
+    pub bytes: u64,
+    #[serde(default)]
+    pub width: u32,
+    #[serde(default)]
+    pub height: u32,
+    #[serde(default)]
+    pub expires_at: String,
+    #[serde(default)]
+    pub redacted: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+pub struct ComputerApproval {
+    #[serde(default)]
+    pub sentence: String,
+    #[serde(default)]
+    pub class: String,
+    #[serde(default)]
+    pub actor: String,
+    #[serde(default)]
+    pub intent: String,
+    #[serde(default)]
+    pub target: ComputerTarget,
+    #[serde(default, rename = "box")]
+    pub box_rect: Option<Value>,
+    #[serde(default)]
+    pub screenshot: Option<ComputerScreenshot>,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct ApprovalView {
     #[serde(default)]
@@ -80,6 +126,10 @@ pub struct ApprovalView {
     pub policy_reason: Option<String>,
     #[serde(default)]
     pub decision_id: Option<String>,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub computer: Option<ComputerApproval>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -117,8 +167,29 @@ impl ApprovalView {
             .any(|option| option.decision == decision)
     }
 
+    pub fn is_computer(&self) -> bool {
+        self.kind == "computer" || self.computer.is_some()
+    }
+
+    pub fn screenshot_available(&self) -> bool {
+        self.computer
+            .as_ref()
+            .and_then(|computer| computer.screenshot.as_ref())
+            .is_some()
+    }
+
+    pub fn allow_run_offered(&self) -> bool {
+        self.is_computer()
+            && self.has_option("allow_run")
+            && !matches!(
+                self.action.class.as_str(),
+                "pay" | "sign" | "delete" | "send"
+            )
+    }
+
     pub fn approve_class_offered(&self) -> bool {
-        self.has_option("approve_class")
+        !self.is_computer()
+            && self.has_option("approve_class")
             && !matches!(
                 self.action.class.as_str(),
                 "pay" | "sign" | "delete" | "send"
@@ -140,6 +211,11 @@ impl ApprovalView {
     }
 
     pub fn action_title(&self) -> String {
+        if let Some(computer) = &self.computer
+            && !computer.sentence.trim().is_empty()
+        {
+            return computer.sentence.clone();
+        }
         let target = if !self.target.value.is_empty() {
             self.target.value.as_str()
         } else if let Some(command) = &self.command {

@@ -35,6 +35,8 @@ impl PolicyGate {
             action_tool: "push.proof".to_string(),
             target_kind: "other".to_string(),
             target_value: "push-proof".to_string(),
+            kind: None,
+            computer: None,
             command: None,
             summary: summary.to_string(),
             summary_truncated: false,

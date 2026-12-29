@@ -62,6 +62,48 @@ pub fn set_browser(
     client.put_keyed(&path, Some(&json!({ "browser": on })), WRITE_TIMEOUT, key)
 }
 
+/// Downloads a computer approval's redacted PNG to a private temp file and
+/// opens it in the system viewer. The terminal itself never draws it.
+pub fn open_approval_picture(client: &DaemonClient, approval_id: &str) -> Result<String, Problem> {
+    let valid = !approval_id.is_empty()
+        && approval_id.len() <= 128
+        && approval_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+    if !valid {
+        return Err(Problem::new(
+            400,
+            "invalid_approval_id",
+            "malformed approval id",
+        ));
+    }
+    let path = client.get_bytes(
+        &format!("/v1/approvals/{approval_id}/screenshot"),
+        QUERY_TIMEOUT,
+    );
+    let (content_type, bytes) = path?;
+    if !content_type.to_ascii_lowercase().starts_with("image/png")
+        || bytes.is_empty()
+        || bytes.len() > 8 * 1024 * 1024
+    {
+        return Err(Problem::new(
+            502,
+            "invalid_picture",
+            "the daemon did not return a PNG picture",
+        ));
+    }
+    let dir = std::env::temp_dir().join("hutch-tui-pictures");
+    std::fs::create_dir_all(&dir)
+        .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+    let file = crate::ui::approval::computer::picture_path(&dir, approval_id)
+        .ok_or_else(|| Problem::new(400, "invalid_approval_id", "malformed approval id"))?;
+    std::fs::write(&file, &bytes)
+        .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+    crate::ui::approval::computer::open_in_viewer(&file)
+        .map_err(|message| Problem::new(0, "viewer_unavailable", message))?;
+    Ok(file.display().to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::agent_path;

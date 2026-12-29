@@ -1,7 +1,7 @@
 # PLAN
 
-- [x] PROVIDER_INTEGRATIONS — Provider integration matrix (60 registered first-party/coding-runtime/enterprise/gateway/local entries, explicit auth routes and billing, native vs compatible protocols, live model discovery, SSRF-safe custom endpoints, normalized errors/Retry-After/idempotency, C4 v1.4/C1 v1.19, docs/provider-integration-matrix.md)
-- [x] PROVIDER_ARCH — Foundational model-provider architecture (model identity/capabilities, provider definitions, account profiles, execution runtimes, catalog read model, C4 v1.3/v1.4/C1 v1.19)
+- [x] PROVIDER_INTEGRATIONS — Provider integration matrix (60 registered first-party/coding-runtime/enterprise/gateway/local entries, explicit auth routes and billing, native vs compatible protocols, live model discovery, SSRF-safe custom endpoints, normalized errors/Retry-After/idempotency, C4 v1.4/C1 v1.20, docs/provider-integration-matrix.md)
+- [x] PROVIDER_ARCH — Foundational model-provider architecture (model identity/capabilities, provider definitions, account profiles, execution runtimes, catalog read model, C4 v1.3/v1.4/C1 v1.20)
 - [x] MEDIA_PROVIDERS — Media/speech/music/search provider ecosystem: media provider registry (10 providers, capability matrices, accounts, verification, independent selection, ComfyUI endpoint/workflow validation), async generation jobs/artifacts/recovery/cancellation, provider-selectable web search (Brave/Exa/Tavily/OpenRouter) under existing policy, Desktop/TUI provider experience, docs/tests (live cloud/ComfyUI/search checks BLOCKED/UNVERIFIED: no configured keys or local ComfyUI)
 - [ ] MEDIA_PROVIDERS_LIVE_VERIFY — Live checks against real media/search provider accounts and an installed ComfyUI server (blocked in this environment: no API keys/sessions and ComfyUI not running; no billable smoke executed)
 - [x] PROVIDER_AUDIT — Provider integration audit, upstream research, capability matrix and Figma provider experience
@@ -22,3 +22,4 @@
 - [x] CREATOR_PHASE4 — Benchmarks, hardening, licensing & merge readiness
 - [x] VAULT_SECURE_SIGNIN — Encrypted Vault (XChaCha20-Poly1305 key hierarchy, rotation, audit chain, capabilities, SecretRef resolver, allowlist/fallback integration, channel routes, CLI, Desktop Settings > Vault) and secure accounts sign-in (Argon2id, rotating cookie sessions, CSRF/Origin, throttling, reauth, email verification/reset, audit, hardened config) with real-binary verification
 - [x] HITL_APPROVALS — Production human-in-the-loop approvals: ACP permission adapter fix, approval lifecycle hardening, Telegram inline one-time approvals, desktop Figma inbox/detail/dialog/states and integration tests
+- [x] CU_M6 — Computer approvals with a redacted page picture + typed target, run-scoped `allow_run` grants, desktop AH02/AH03 in the HITL approvals screens, terminal 64, phone AJ04/AJ05; uploads/downloads on the same path across all 14 browser tools

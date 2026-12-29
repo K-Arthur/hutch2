@@ -1,4 +1,5 @@
 .approvals-view {
+  width: min(calc(100% - 80px), 1112px);
   padding: var(--space-20) 0 var(--space-40);
 }
 
@@ -66,7 +67,7 @@
 .approval-shape.is-high { background: var(--color-warning); }
 
 .approvals-layout {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 344px);
+  grid-template-columns: minmax(0, 1fr) 336px;
   gap: var(--space-24);
 }
 
@@ -254,5 +255,3 @@
   display: grid;
   gap: var(--space-8);
 }
-
-

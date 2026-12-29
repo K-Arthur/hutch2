@@ -177,3 +177,33 @@ test("receipts name the decision and the device that made it", () => {
     assert.equal(/\bsign(ed|ing)?\b/i.test(text), false, text);
   }
 });
+
+
+test("a computer approval keeps the picture and hides allow_run on the phone", () => {
+  const item = sample({
+    kind: "computer",
+    action: { class: "network", tool: "hutch.computer_click" },
+    options: [
+      { decision: "approve_once", label: "Allow once" },
+      { decision: "allow_run", label: "Allow on this site for this run" },
+      { decision: "deny", label: "Deny" },
+    ],
+    computer: {
+      sentence: "Click “Add to cart” on shop.example.com",
+      class: "network",
+      actor: "Research",
+      intent: "check the oak desk",
+      target: { role: "button", name: "Add to cart", url: "https://shop.example.com/item/42" },
+      screenshot: null,
+    },
+  });
+  assert.equal(AM.isComputer(item), true);
+  assert.equal(AM.approvalTitle(item, "Research"), "Research wants to click");
+  assert.equal(AM.computerAlt(item), "Screenshot of https://shop.example.com/item/42 with the Add to cart button outlined");
+  const layout = AM.optionLayout(item);
+  assert.equal(layout.primary.decision, "approve_once");
+  assert.equal(layout.primary.label, "Allow once");
+  assert.deepEqual(layout.pair.map((option) => option.decision), ["deny"]);
+  assert.equal(AM.optionOffered(item, "allow_run"), true);
+  assert.equal(AM.optionLayout(sample({ options: [{ decision: "allow_run", label: "x" }] })).primary, null);
+});

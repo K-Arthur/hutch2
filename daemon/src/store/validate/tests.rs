@@ -95,3 +95,14 @@ fn rejects_unpriced_cost_with_a_zero() {
     ]);
     assert!(validate_cost_record(&cost).is_err());
 }
+
+#[test]
+fn accepts_the_v19_computer_approval_conformance_records() {
+    for line in include_str!("../../../../contracts/conformance/v1.9-records.jsonl").lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let record = crate::json::parse(line).expect("v1.9 conformance json");
+        validate_event(&record).expect("v1.9 computer approval record");
+    }
+}

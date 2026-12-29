@@ -3,6 +3,7 @@ mod attachments;
 mod brief;
 mod bundled_engine;
 mod channel;
+mod channel_bytes;
 mod channel_jobs;
 mod commands;
 mod commands_abc;

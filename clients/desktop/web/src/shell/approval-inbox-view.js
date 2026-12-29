@@ -10,6 +10,7 @@ import {
   timeText,
 } from "./approval-format.js";
 import { canRemember } from "./approval-format.js";
+import { computerInboxCard, isComputer } from "./approval-computer-view.js";
 
 function noticeText(notice) {
   if (!notice) return "";
@@ -32,6 +33,7 @@ function decisionButtons(card, { compact = false } = {}) {
 }
 
 export function inboxCard(card, notice = "", focused = false, practice = false) {
+  if (isComputer(card)) return computerInboxCard(card, notice, focused, practice);
   const title = card.what?.title || "Approval requested";
   const sentence = card.what?.text || "Not recorded in the store";
   const risk = riskLevel(card);

@@ -14,7 +14,10 @@ pub(super) fn parse_decision(body: &Json) -> Result<(&str, Option<RuleSpec>), Pr
         .get("decision")
         .and_then(Json::as_str)
         .ok_or_else(|| Problem::new("decision_required", "decision is required"))?;
-    if !matches!(decision, "approve_once" | "approve_class" | "deny") {
+    if !matches!(
+        decision,
+        "approve_once" | "approve_class" | "allow_run" | "deny"
+    ) {
         return Err(Problem::new(
             "invalid_decision",
             format!("unknown approval decision {decision}"),

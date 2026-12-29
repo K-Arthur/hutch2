@@ -163,6 +163,29 @@ impl DaemonClient {
         parse_http_response(&response)
     }
 
+    /// Raw GET for a binary route such as a computer approval picture.
+    pub fn get_bytes(&self, path: &str, timeout: Duration) -> Result<(String, Vec<u8>), Problem> {
+        if !path.starts_with('/') || path.contains('\r') || path.contains('\n') {
+            return Err(Problem::new(0, "bad_request", "daemon path is malformed"));
+        }
+        let mut stream = self.connect(timeout)?;
+        stream
+            .set_read_timeout(Some(timeout))
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+        let request = format!(
+            "GET {path} HTTP/1.1\r\nHost: {}:{}\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n",
+            self.host, self.port, self.token
+        );
+        stream
+            .write_all(request.as_bytes())
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+        let mut response = Vec::new();
+        stream
+            .read_to_end(&mut response)
+            .map_err(|error| Problem::new(0, "io_error", error.to_string()))?;
+        parse_bytes_response(&response)
+    }
+
     pub fn connect_stream(&self, path: &str, timeout: Duration) -> Result<TcpStream, Problem> {
         let mut stream = self.connect(timeout)?;
         stream
@@ -246,6 +269,31 @@ fn request_key() -> String {
         .unwrap_or(0);
     let counter = REQUEST_COUNTER.fetch_add(1, Ordering::Relaxed);
     format!("tui-{}-{millis}-{counter}", std::process::id())
+}
+
+fn parse_bytes_response(raw: &[u8]) -> Result<(String, Vec<u8>), Problem> {
+    let split = raw
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .ok_or_else(|| Problem::new(0, "bad_response", "the daemon sent no HTTP headers"))?;
+    let head = String::from_utf8_lossy(&raw[..split]);
+    let status = parse_status(&head)?;
+    let body = &raw[split + 4..];
+    if status >= 400 {
+        let value = serde_json::from_slice::<Value>(body).unwrap_or(Value::Null);
+        return Err(problem_from_body(status, &value));
+    }
+    let content_type = head
+        .lines()
+        .skip(1)
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.trim()
+                .eq_ignore_ascii_case("content-type")
+                .then(|| value.trim().to_string())
+        })
+        .unwrap_or_default();
+    Ok((content_type, body.to_vec()))
 }
 
 fn parse_http_response(raw: &[u8]) -> Result<Value, Problem> {

@@ -108,6 +108,8 @@ fn append_approval_flow(store: &Store) {
             action_tool: "shell",
             target_kind: "command",
             target_value: "echo hi",
+            kind: None,
+            computer: None,
             command: Some("echo hi"),
             summary: "run echo hi",
             summary_truncated: false,

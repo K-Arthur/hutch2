@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hutch.dev/contracts/c3-transcript-events.json",
-  "title": "Hutch transcript event contract v1.8",
+  "title": "Hutch transcript event contract v1.9",
   "description": "Append-only transcript records: fifty event types plus explicit unmapped records. Approvals join to tool calls by sequence, never by id. Cost is Hutch-computed and unknown is never zero.",
-  "x-contract-version": "1.8.0",
+  "x-contract-version": "1.9.0",
   "$ref": "#/$defs/Record",
   "$defs": {
     "Source": {"type": "object", "additionalProperties": false, "required": ["kind", "ref"], "properties": {"kind": {"type": "string", "enum": ["acp", "zeroclaw_ledger", "hutch", "client", "provider"]}, "ref": {"type": "string", "minLength": 1}, "seq": {"type": ["integer", "null"]}, "direction": {"type": ["string", "null"], "enum": ["in", "out", null]}}},
@@ -120,13 +120,15 @@
         "summary": {"type": "string"},
         "summary_truncated": {"type": "boolean"},
         "cost_so_far": {"$ref": "#/$defs/Money"},
-        "options": {"type": "array", "items": {"type": "string", "enum": ["approve_once", "approve_class", "deny"]}},
+        "options": {"type": "array", "items": {"type": "string", "enum": ["approve_once", "approve_class", "allow_run", "deny"]}},
         "expires_at": {"type": "string", "format": "date-time"},
         "policy_reason": {"type": ["string", "null"], "description": "C2 reason code that produced the park; null when the record predates policy decisions."},
         "decision_id": {"type": ["string", "null"], "description": "C2 decision id; null when the record predates policy decisions."},
         "requested_at": {"type": ["string", "null"], "format": "date-time", "description": "Park time; null means the envelope occurred_at is the park time."},
         "private": {"type": "boolean", "default": false, "description": "True for a private-run approval; private approvals are memory-only and carry no content fields when redacted."},
-        "intent_flag": {"type": ["string", "null"], "default": null, "description": "Intent checker flag reason when one flagged this approval."}
+        "intent_flag": {"type": ["string", "null"], "default": null, "description": "Intent checker flag reason when one flagged this approval."},
+        "kind": {"type": "string", "enum": ["computer"], "description": "Computer use approval: carries the page picture and typed element target. Absent for ordinary approvals."},
+        "computer": {"type": ["object", "null"], "additionalProperties": false, "required": ["sentence", "class", "actor", "intent", "target", "box", "screenshot"], "properties": {"sentence": {"type": "string"}, "class": {"type": "string"}, "actor": {"type": "string"}, "intent": {"type": "string"}, "target": {"type": "object", "additionalProperties": false, "required": ["role", "name", "url"], "properties": {"role": {"type": "string"}, "name": {"type": "string"}, "url": {"type": "string"}}}, "box": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["x", "y", "width", "height"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}}, {"type": "null"}]}, "screenshot": {"oneOf": [{"type": "object", "additionalProperties": false, "required": ["artifact_id", "sha256", "bytes", "width", "height", "mime", "expires_at", "redacted"], "properties": {"artifact_id": {"type": "string"}, "sha256": {"type": "string"}, "bytes": {"type": "integer", "minimum": 0}, "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}, "mime": {"const": "image/png"}, "expires_at": {"type": "string", "format": "date-time"}, "redacted": {"const": true}}}, {"type": "null"}]}}}
       }
     },
     "RunInterruptedPayload": {"type": "object", "additionalProperties": false, "required": ["detail", "ended_at"], "properties": {"detail": {"type": "string", "minLength": 1}, "ended_at": {"type": "string", "format": "date-time"}}},
@@ -137,7 +139,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["approval_id", "decision", "option_id", "decided_by", "decided_at", "standing_rule_id"],
-      "properties": {"approval_id": {"type": "string"}, "decision": {"type": "string", "enum": ["approve_once", "approve_class", "deny"]}, "option_id": {"type": "string"}, "decided_by": {"type": "string", "description": "Decision origin: client, phone (verified paired device) or telegram (authorized private-chat callback)."}, "decided_at": {"type": "string", "format": "date-time"}, "standing_rule_id": {"type": ["string", "null"]}, "intent_override": {"type": "boolean", "default": false, "description": "True when the user approved a flagged item, recording the override (S1.13)."}, "private": {"type": "boolean", "default": false, "description": "True for a private-run decision; redacted approvals carry no content fields."}}
+      "properties": {"approval_id": {"type": "string"}, "decision": {"type": "string", "enum": ["approve_once", "approve_class", "allow_run", "deny"]}, "option_id": {"type": "string"}, "decided_by": {"type": "string", "description": "Decision origin: client, phone (verified paired device) or telegram (authorized private-chat callback)."}, "decided_at": {"type": "string", "format": "date-time"}, "standing_rule_id": {"type": ["string", "null"]}, "intent_override": {"type": "boolean", "default": false, "description": "True when the user approved a flagged item, recording the override (S1.13)."}, "private": {"type": "boolean", "default": false, "description": "True for a private-run decision; redacted approvals carry no content fields."}}
     },
     "ToolExecutedPayload": {
       "type": "object",
@@ -239,7 +241,7 @@
     "DelegationEndedPayload": {"type": "object", "required": ["approval_id", "tool_call_id", "outcome"], "description": "1.7.0. Written when the delegate call finishes, or for any still open when the run ends (tool_call_id null).", "properties": {"approval_id": {"type": "string", "minLength": 1}, "tool_call_id": {"type": ["string", "null"]}, "outcome": {"type": "string", "enum": ["completed", "failed", "cancelled"]}}},
     "DelegationStartedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "delegation.started"}, "payload": {"$ref": "#/$defs/DelegationStartedPayload"}}}]},
     "DelegationEndedEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "delegation.ended"}, "payload": {"$ref": "#/$defs/DelegationEndedPayload"}}}]},
-    "ConversationEnvelope": {"type":"object","additionalProperties":false,"description":"C3 1.6 agent and conversation records are store-scoped: they never carry run_id or run_seq.","required":["event_id","schema_version","store_seq","type","occurred_at","recorded_at","source","payload"],"properties":{"event_id":{"type":"string","minLength":1},"schema_version":{"type":"string","enum":["1.0.0","1.1.0","1.2.0","1.3.0","1.4.0","1.5.0","1.6.0","1.7.0","1.8.0"]},"store_seq":{"type":"integer","minimum":1},"session_id":{"type":["string","null"]},"type":{"type":"string","enum":["agent.created","agent.updated","agent.archived","agent.cloned","conversation.created","conversation.updated","conversation.archived","participant.joined","participant.left","message.posted","turn.queued","turn.started","turn.ended","session.opened","session.reopened","session.lost","bot.installed","bot.updated","bot.removed"]},"occurred_at":{"type":"string","format":"date-time"},"recorded_at":{"type":"string","format":"date-time"},"source":{"$ref":"#/$defs/Source"},"payload":{"type":"object"}}},
+    "ConversationEnvelope": {"type":"object","additionalProperties":false,"description":"C3 1.6 agent and conversation records are store-scoped: they never carry run_id or run_seq.","required":["event_id","schema_version","store_seq","type","occurred_at","recorded_at","source","payload"],"properties":{"event_id":{"type":"string","minLength":1},"schema_version":{"type":"string","enum":["1.0.0","1.1.0","1.2.0","1.3.0","1.4.0","1.5.0","1.6.0","1.7.0","1.8.0","1.9.0"]},"store_seq":{"type":"integer","minimum":1},"session_id":{"type":["string","null"]},"type":{"type":"string","enum":["agent.created","agent.updated","agent.archived","agent.cloned","conversation.created","conversation.updated","conversation.archived","participant.joined","participant.left","message.posted","turn.queued","turn.started","turn.ended","session.opened","session.reopened","session.lost","bot.installed","bot.updated","bot.removed"]},"occurred_at":{"type":"string","format":"date-time"},"recorded_at":{"type":"string","format":"date-time"},"source":{"$ref":"#/$defs/Source"},"payload":{"type":"object"}}},
     "AgentRecordPayload": {"type":"object","additionalProperties":true,"required":["agent_id"],"properties":{"agent_id":{"type":"string","minLength":1},"origin":{"type":"object"},"changed":{"type":"array","items":{"type":"string"}},"archived":{"type":"boolean"},"source_id":{"type":"string","minLength":1}}},
     "ConversationScope": {"type":"object","required":["conversation_id","conv_seq"],"properties":{"conversation_id":{"type":"string","minLength":1},"conv_seq":{"type":"integer","minimum":1,"description":"Assigned by the store, monotonic per conversation across every conversation record."}}},
     "ConversationCreatedPayload": {"allOf":[{"$ref":"#/$defs/ConversationScope"},{"type":"object","required":["kind","title","lead_agent_id","mention_rule","parent_id"],"properties":{"kind":{"type":"string","enum":["dm","group","routine","channel","job"]},"title":{"type":"string"},"lead_agent_id":{"type":["string","null"]},"mention_rule":{"type":"string","enum":["lead","mentions_only"]},"parent_id":{"type":["string","null"]},"origin":{"type":["object","null"],"description":"Where the conversation came from; origin.key (chan:<channel>:<account>:<peer>, routine:<agent>, import:<id>) finds it again."}}}]},
@@ -372,7 +374,7 @@
       "required": ["event_id", "schema_version", "store_seq", "type", "occurred_at", "recorded_at", "source", "payload"],
       "properties": {
         "event_id": {"type": "string", "minLength": 1},
-        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.4.0."},
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.9.0."},
         "store_seq": {"type": "integer", "minimum": 1},
         "run_id": {"type": "string", "minLength": 1},
         "run_seq": {"type": "integer", "minimum": 1},
@@ -391,7 +393,7 @@
       "required": ["event_id", "schema_version", "store_seq", "run_id", "run_seq", "session_id", "type", "occurred_at", "recorded_at", "source", "payload"],
       "properties": {
         "event_id": {"type": "string", "minLength": 1},
-        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.4.0."},
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.9.0."},
         "store_seq": {"type": "integer", "minimum": 1},
         "run_id": {"type": "string"},
         "run_seq": {"type": "integer", "minimum": 1},
@@ -423,7 +425,7 @@
       "additionalProperties": false,
       "required": ["schema_version", "store_seq", "record_kind", "source", "reason", "raw", "mapped", "recorded_at"],
       "properties": {
-        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.4.0."},
+        "schema_version": {"type": "string", "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0"], "description": "1.0.0, 1.1.0, 1.2.0 and 1.3.0 records remain valid; new records are written 1.9.0."},
         "store_seq": {"type": "integer", "minimum": 1},
         "run_id": {"type": "string"},
         "run_seq": {"type": "integer", "minimum": 1},
@@ -526,7 +528,7 @@
       }
     },
     "CacheMeasurementEvent": {"allOf": [{"$ref": "#/$defs/Envelope"}, {"properties": {"type": {"const": "cache.measurement"}, "payload": {"$ref": "#/$defs/CacheMeasurementPayload"}}}]},
-    "ScopedEnvelope": {"type":"object","additionalProperties":false,"required":["event_id","schema_version","store_seq","type","occurred_at","recorded_at","source","payload"],"properties":{"event_id":{"type":"string","minLength":1},"schema_version":{"type":"string","enum":["1.0.0","1.1.0","1.2.0","1.3.0","1.4.0","1.5.0","1.6.0","1.7.0","1.8.0"],"description":"Records written before v1.4 remain valid; new records are written 1.4.0."},"store_seq":{"type":"integer","minimum":1},"run_id":{"type":"string","minLength":1},"run_seq":{"type":"integer","minimum":1},"session_id":{"type":["string","null"]},"type":{"type":"string","enum":["memory.write","handoff","skill.gate","mcp.refusal","channel.message","schedule","trigger","digest","brief","watcher","diff.artifact","context.condense","pairing"]},"occurred_at":{"type":"string","format":"date-time"},"recorded_at":{"type":"string","format":"date-time"},"source":{"$ref":"#/$defs/Source"},"payload":{"type":"object","additionalProperties":true}},"allOf":[{"if":{"required":["run_id"]},"then":{"required":["run_seq"]}},{"if":{"required":["run_seq"]},"then":{"required":["run_id"]}}]},
+    "ScopedEnvelope": {"type":"object","additionalProperties":false,"required":["event_id","schema_version","store_seq","type","occurred_at","recorded_at","source","payload"],"properties":{"event_id":{"type":"string","minLength":1},"schema_version":{"type":"string","enum":["1.0.0","1.1.0","1.2.0","1.3.0","1.4.0","1.5.0","1.6.0","1.7.0","1.8.0","1.9.0"],"description":"Records written before v1.4 remain valid; new records are written 1.9.0."},"store_seq":{"type":"integer","minimum":1},"run_id":{"type":"string","minLength":1},"run_seq":{"type":"integer","minimum":1},"session_id":{"type":["string","null"]},"type":{"type":"string","enum":["memory.write","handoff","skill.gate","mcp.refusal","channel.message","schedule","trigger","digest","brief","watcher","diff.artifact","context.condense","pairing"]},"occurred_at":{"type":"string","format":"date-time"},"recorded_at":{"type":"string","format":"date-time"},"source":{"$ref":"#/$defs/Source"},"payload":{"type":"object","additionalProperties":true}},"allOf":[{"if":{"required":["run_id"]},"then":{"required":["run_seq"]}},{"if":{"required":["run_seq"]},"then":{"required":["run_id"]}}]},
     "MemoryWritePayload": {"type":"object","additionalProperties":false,"required":["event","tool_call_id","bot_id","file","diff","approval_id"],"properties":{"event":{"type":"string","enum":["proposed","executed"]},"tool_call_id":{"type":"string","minLength":1},"bot_id":{"type":"string","minLength":1},"file":{"type":"string","minLength":1},"diff":{"type":"string"},"approval_id":{"type":["string","null"]}}},
     "MemoryWriteEvent": {"allOf":[{"$ref":"#/$defs/ScopedEnvelope"},{"required":["run_id","run_seq"],"properties":{"type":{"const":"memory.write"},"payload":{"$ref":"#/$defs/MemoryWritePayload"}}}]},
     "HandoffItem": {"type":"object","additionalProperties":false,"required":["id","label","content"],"properties":{"id":{"type":"string","minLength":1},"label":{"type":"string"},"content":{"type":"string"}}},

@@ -1,4 +1,4 @@
-# C1: Client API contract (v1.19)
+# C1: Client API contract (v1.20)
 
 Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
@@ -989,9 +989,45 @@ offers none of them.
   each was judged to be and what came of it, refusals before the gate, and
   the browser starting and closing. A private run answers no rows.
 
+## Carried-in spike lessons
+
+| Lesson | Where C1 answers it |
+|---|---|
+| Hutch mints its own run id; ACP has no run object | Run lifecycle, `run_id` minted and bound to session + turn |
+| Prompt response is terminal; cancel ack is not | State table and cancel endpoint return `cancelling` |
+| Backend lifecycles differ (`session/stop` vs `session/close`) | Abstract `create`/`cancel`; `backend` is diagnostic only |
+| Approval is a blocking request, not an event | Separate approval queue and decision endpoints |
+| ACP `rawInput` is thin; summary truncates at ~80 chars | Approval `command`, `summary`, `summary_truncated` |
+| Approval ids never equal tool-call ids | `source` carries both ids; `correlation: sequence` |
+| Streaming is bursty with arbitrary boundaries | SSE with per-run `seq`, `after` cursor, terminal content |
+| Cost is Hutch-computed, with generation id and endpoint | Budget entries carry both plus token counts and pricing state |
+
 ## v1.19 amendment (December 29, 2026)
 
-C1 moves to `1.19.0` additively for the model, media and search provider
+C1 moves to `1.19.0` additively for computer use approvals with a page picture
+(on top of the 1.18.0 coding workspace routes).
+
+- `Approval` gains optional nullable `kind` (`"computer"`) and optional
+  nullable `computer`: `sentence`, `class`, `actor`, the person's `intent`, a
+  typed `target` `{role, name, url}`, optional element `box` and optional
+  `screenshot` metadata (`artifact_id`, `sha256`, `bytes`, `width`, `height`,
+  `mime: "image/png"`, `expires_at`, `redacted: true`). Ordinary approvals keep
+  `kind: null` and `computer: null`.
+- `GET /v1/approvals/{approval_id}/screenshot` returns the redacted PNG bytes
+  for a computer approval from this computer's `computer/screenshots/` store.
+  The picture is kept seven days, never synced or exported, never taken in a
+  private run, and answers `404 screenshot_not_found` when absent or expired.
+- `approval` options and `ApprovalDecisionRequest` accept `allow_run` for a
+  computer approval: the person allows click and type steps on that one site
+  for that run only. It creates no standing rule, ends with the run, and is
+  never offered for send, pay, sign or delete.
+- `GET /v1/computer/grants` lists active run-scoped site grants and
+  `POST /v1/computer/grants/{run_id}/end` ends one. None of the new routes is
+  offered to an assistant.
+
+## v1.20 amendment (December 29, 2026)
+
+C1 moves to `1.20.0` additively for the model, media and search provider
 ecosystem. The provider catalog read model adds `GET /v1/providers` (optional
 `category`, `capability` and `group` filters plus counts), `GET
 /v1/providers/{id}` and `GET /v1/providers/{id}/models`; entries include
@@ -1020,22 +1056,9 @@ Problem shapes, credential-store references (secrets never returned) and
 policy/spend enforcement; existing clients that ignore these routes and fields
 remain correct. Unknown capabilities are never advertised as supported.
 
-## Carried-in spike lessons
-
-| Lesson | Where C1 answers it |
-|---|---|
-| Hutch mints its own run id; ACP has no run object | Run lifecycle, `run_id` minted and bound to session + turn |
-| Prompt response is terminal; cancel ack is not | State table and cancel endpoint return `cancelling` |
-| Backend lifecycles differ (`session/stop` vs `session/close`) | Abstract `create`/`cancel`; `backend` is diagnostic only |
-| Approval is a blocking request, not an event | Separate approval queue and decision endpoints |
-| ACP `rawInput` is thin; summary truncates at ~80 chars | Approval `command`, `summary`, `summary_truncated` |
-| Approval ids never equal tool-call ids | `source` carries both ids; `correlation: sequence` |
-| Streaming is bursty with arbitrary boundaries | SSE with per-run `seq`, `after` cursor, terminal content |
-| Cost is Hutch-computed, with generation id and endpoint | Budget entries carry both plus token counts and pricing state |
-
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.19.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.20.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -1063,7 +1086,7 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 agent routes and direct, routine and channel conversations; the v1.10 amendment
 adds group conversations, their participant routes, the hand-off route and
 agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
-adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. The v1.19 amendment adds the model/media/search provider catalog, account, runtime, generation-job and search-config routes along with integration-matrix fields. Additive fields may land in `/v1`
+adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. The v1.20 amendment adds the model/media/search provider catalog, account, runtime, generation-job and search-config routes along with integration-matrix fields. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

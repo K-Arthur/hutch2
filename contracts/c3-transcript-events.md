@@ -25,7 +25,7 @@ v1.6 additions. Adding an event type, or a required field to
 one, is a contract change. Migrations are additive: a new field is optional
 with a documented default, and a reader must ignore fields it does not know.
 `1.0.0` through `1.7.0` records remain valid; new writers write
-`schema_version: 1.8.0`.
+`schema_version: 1.9.0`.
 
 ## Why JSON Schema
 
@@ -39,7 +39,7 @@ event or one explicit unmapped record.
 Every run-scoped event carries:
 
 - `event_id`: unique in the store.
-- `schema_version`: `1.0.0` through `1.7.0` on earlier records and `1.8.0` on
+- `schema_version`: `1.0.0` through `1.8.0` on earlier records and `1.9.0` on
   new records; a reader accepts all nine.
 - `store_seq`: monotonic across the store; the audit order.
 - `run_id` and `run_seq`: Hutch-minted run id and the run-local sequence.
@@ -66,7 +66,7 @@ vs `session/close`) are mapped by the daemon, not encoded in C3.
 |---|---|
 | `run.started` | prompt, bot_id, backend, provider, model, routing (fallback chain and index), request_id, turn; optional run_cap_usd (v1.4 cap snapshot) and origin (v1.4 client platform) |
 | `tool.proposed` | tool_call_id, tool_name, raw_input (full arguments), status, approval_id, proposed_at; optional args_source, args_source_seq when the source split the proposal |
-| `approval.requested` | approval_id, source_approval_id, correlated_tool_call_id, action, target, command, summary, summary_truncated, cost_so_far, options, expires_at; optional policy_reason, decision_id, requested_at |
+| `approval.requested` | approval_id, source_approval_id, correlated_tool_call_id, action, target, command, summary, summary_truncated, cost_so_far, options, expires_at; optional policy_reason, decision_id, requested_at, kind, computer |
 | `approval.decided` | approval_id, decision, option_id, decided_by, decided_at, standing_rule_id |
 | `tool.executed` | tool_call_id, tool_name, status, started_at, ended_at, result, embedded receipt |
 | `receipt.stored` | receipt (standalone denial receipt) |
@@ -483,9 +483,24 @@ record with `origin.kind` `package`, and an applied update writes
 `agent.updated` for each agent whose spec changed. Package files themselves
 are not stored in the transcript.
 
+## v1.9 amendment (December 28, 2026)
+
+C3 moves to `1.9.0` additively for computer use approvals. `approval.requested`
+gains optional `kind: "computer"` and an optional `computer` payload
+(`sentence`, `class`, `actor`, the person's `intent`, typed `target`
+`{role, name, url}`, optional `box` and optional `screenshot` artifact metadata:
+`artifact_id`, `sha256`, `bytes`, `width`, `height`, `mime: "image/png"`,
+`expires_at`, `redacted: true`). No image bytes enter the transcript: the
+artifact stays on this computer in `<app-data>/computer/screenshots/`, never
+synced or exported, and is kept seven days; private runs never take a picture.
+`approval.requested.options` and `approval.decided.decision` also accept
+`allow_run`, a session-scoped site grant that ends with the run and is offered
+only on computer approvals; the record schema accepts `1.0.0` through `1.8.0`
+and writes `1.9.0`.
+
 ## Change rules
 
-C3 is versioned `1.8.0`. The v1.8 amendment adds the `bot.installed`,
+C3 is versioned `1.9.0`. The v1.8 amendment adds the `bot.installed`,
 `bot.updated` and `bot.removed` event types. The v1.7 amendment adds the optional `round` and
 `root_message_id` on `turn.queued` and the `delegation.started` and
 `delegation.ended` event types. The v1.1 amendment is additive: four new event types,

@@ -52,6 +52,10 @@ pub(super) fn handle(
             });
             sessions(client, tx);
         }
+        WorkerCommand::OpenApprovalPicture { approval_id } => {
+            let result = api_computer::open_approval_picture(client, approval_id);
+            let _ = tx.send(AppEvent::ApprovalPicture(approval_id.clone(), result));
+        }
         _ => return false,
     }
     true

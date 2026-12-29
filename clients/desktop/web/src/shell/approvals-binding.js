@@ -120,6 +120,24 @@ export function bindApprovals(main, ctx) {
       await ctx.refreshRoute();
       return;
     }
+    const grant = path.find((node) => node?.dataset?.grantEnd !== undefined);
+    if (grant) {
+      if (inFlight.has("__grant__")) return;
+      inFlight.add("__grant__");
+      try {
+        await ctx.api.abcRequest(
+          "POST",
+          `/v1/computer/grants/${encodeURIComponent(grant.dataset.grantEnd)}/end`,
+          {},
+        );
+        await ctx.refreshRoute();
+      } catch (error) {
+        ctx.showError(error);
+      } finally {
+        inFlight.delete("__grant__");
+      }
+      return;
+    }
     const target = path.find((node) => node?.dataset?.decision);
     if (target) {
       const card = path.find((node) => node?.dataset?.approvalCard);

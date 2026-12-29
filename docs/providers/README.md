@@ -250,7 +250,7 @@ Hutch separates four concerns around the single existing router:
 
 C4 is `1.4.0` (additive explicit compatible/native protocol ids and
 organization/project/api-version provider fields; older records remain valid
-and migrate on load). C1 is `1.19.0` (additive provider catalog, account,
+and migrate on load). C1 is `1.20.0` (additive provider catalog, account,
 runtime and integration-matrix fields plus media, generation-job and search
 routes). Provider errors normalize to stable classes with a bounded retry
 policy (`provider/error.rs`); auth, route-prohibition and request errors fail

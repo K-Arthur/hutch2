@@ -63,6 +63,10 @@ pub struct Approval {
     pub policy_reason: Option<String>,
     pub decision_id: Option<String>,
     pub intent_flag: Option<String>,
+    /// `Some("computer")` for a browser approval with a page picture.
+    pub kind: Option<String>,
+    /// The C1/C3 computer payload (sentence, target, box, screenshot metadata).
+    pub computer: Option<Json>,
     pub run_seq: u32,
     pub store_seq: u64,
 }
@@ -91,18 +95,45 @@ impl Approval {
         self.is_proposal() || self.is_proof()
     }
 
-    pub fn to_json(&self) -> Json {
-        let options = self
-            .options
-            .iter()
-            .map(|option| {
-                Json::object(vec![
-                    ("decision", Json::string(option)),
-                    ("label", Json::string(option_label(option))),
-                ])
-            })
-            .collect();
+    pub fn is_computer(&self) -> bool {
+        self.kind.as_deref() == Some("computer")
+    }
+
+    fn options_json(&self) -> Json {
+        Json::Array(
+            self.options
+                .iter()
+                .map(|option| {
+                    Json::object(vec![
+                        ("decision", Json::string(option)),
+                        (
+                            "label",
+                            Json::string(option_label(
+                                option,
+                                self.kind.as_deref(),
+                                &self.action_class,
+                            )),
+                        ),
+                    ])
+                })
+                .collect(),
+        )
+    }
+
+    fn source_json(&self) -> Json {
         Json::object(vec![
+            ("backend", Json::string(&self.backend)),
+            ("source_approval_id", Json::string(&self.source_approval_id)),
+            (
+                "correlated_tool_call_id",
+                Json::from(self.correlated_tool_call_id.clone()),
+            ),
+            ("correlation", Json::string("sequence")),
+        ])
+    }
+
+    pub fn to_json(&self) -> Json {
+        let mut fields = vec![
             ("id", Json::string(&self.id)),
             ("run_id", Json::string(&self.run_id)),
             ("state", Json::string(self.state.as_str())),
@@ -124,19 +155,8 @@ impl Approval {
             ("summary", Json::string(&self.summary)),
             ("summary_truncated", Json::from(self.summary_truncated)),
             ("cost_so_far", bridge::money_json(self.cost_so_far)),
-            (
-                "source",
-                Json::object(vec![
-                    ("backend", Json::string(&self.backend)),
-                    ("source_approval_id", Json::string(&self.source_approval_id)),
-                    (
-                        "correlated_tool_call_id",
-                        Json::from(self.correlated_tool_call_id.clone()),
-                    ),
-                    ("correlation", Json::string("sequence")),
-                ]),
-            ),
-            ("options", Json::Array(options)),
+            ("source", self.source_json()),
+            ("options", self.options_json()),
             ("requested_at", Json::string(&self.requested_at)),
             ("expires_at", Json::string(&self.expires_at)),
             ("decided_at", Json::from(self.decided_at.clone())),
@@ -149,11 +169,27 @@ impl Approval {
             ("policy_reason", Json::from(self.policy_reason.clone())),
             ("decision_id", Json::from(self.decision_id.clone())),
             ("intent_flag", Json::from(self.intent_flag.clone())),
-        ])
+        ];
+        if let Some(kind) = &self.kind {
+            fields.push(("kind", Json::string(kind)));
+        }
+        if let Some(computer) = &self.computer {
+            fields.push(("computer", computer.clone()));
+        }
+        Json::object(fields)
     }
 }
 
-fn option_label(option: &str) -> &'static str {
+fn option_label(option: &str, kind: Option<&str>, class: &str) -> &'static str {
+    if kind == Some("computer") {
+        return match option {
+            "approve_once" if class == "send" => "Send once",
+            "approve_once" => "Allow once",
+            "allow_run" => "Allow on this site for this run",
+            "deny" => "Deny",
+            _ => "Unknown",
+        };
+    }
     match option {
         "approve_once" => "Approve once",
         "approve_class" => "Always allow this class",
