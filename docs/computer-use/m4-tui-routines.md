@@ -66,10 +66,27 @@ separate panel; on this list `o` already opens a row, and the terminal has
 no clipboard access, so the row uses `w` and `x` and the person copies the
 token from the overlay.
 
-## Not in this slice
+## Routine editor (screen 60)
 
-- Creating and editing a routine (screen 60, the editor) is the next
-  terminal slice.
+`n` opens a new routine for the selected row's assistant; `e` on a
+routine-file row opens it prefilled (an assistant's own schedule is edited
+on the assistant). Fields: id (new routines only), name, assistant (←/→ or
+space among set-up assistants), schedule kind (manual, cron, every, at),
+the kind's one or two values, and the instruction.
+
+- ctrl+o sends the form to `POST /v1/routines/preview` and shows the next
+  times; ctrl+s saves with `POST /v1/routines` (new) or
+  `PUT /v1/routines/{id}` (existing), each with an Idempotency-Key.
+- A new routine is saved off. It fires only after space on its row.
+- An edit starts from the file's own fields (retry, overlap, missed-time
+  settings, stagger, created time, on or off) and replaces only name,
+  assistant, schedule and instruction. The list's derived fields
+  (`source`, `next_fire_at`, `last_firing` …) are never sent back.
+- The daemon checks every field. A refusal (for example `invalid_cron`)
+  stays in the editor with the daemon's message; nothing is saved.
+- Only one agent turn per routine, as in M1.
+
+## Not in this slice
 - The desktop screens need the GTK and WebKit build libraries, which this
   build machine does not have.
 
@@ -77,6 +94,13 @@ token from the overlay.
 
 - `clients/tui/tests/t10_routine_files.rs`: rows, keys, refused change and
   the pending label, on frames of 120×40.
+- `clients/tui/tests/t10_routine_editor.rs`: a new routine's body (saved
+  off, for the selected row's assistant), an edit that keeps the hidden
+  fields and drops the derived ones, preview, a refused save, `e` on an
+  assistant's row.
+- `clients/tui/tests/t10_routine_editor_live.rs` (ignored by default):
+  preview, create (listed off), edit (retry and created time kept) and an
+  invalid cron refused, against a running daemon.
 - `clients/tui/tests/t10_hooks.rs`: token line, `w` once, second presses,
   cancel on another key, replay and error notices, overlay closing.
 - `clients/tui/tests/t10_hooks_live.rs` (ignored by default): a token made

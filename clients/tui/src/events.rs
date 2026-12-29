@@ -49,6 +49,15 @@ pub enum WorkerCommand {
     FetchRoutineHistory {
         id: String,
     },
+    SaveRoutine {
+        id: String,
+        create: bool,
+        body: Value,
+        key: String,
+    },
+    PreviewRoutine {
+        body: Value,
+    },
     IssueHookToken {
         bot_id: String,
         path: String,
@@ -293,6 +302,8 @@ pub enum AppEvent {
         result: Result<Value, Problem>,
     },
     Hooks(Result<Vec<crate::work::routines::HookView>, Problem>),
+    RoutineSaved(Result<Value, Problem>),
+    RoutinePreview(Result<Value, Problem>),
     HookTokenIssued(Result<Value, Problem>),
     HookTokenRevoked(Result<Value, Problem>),
     FeedInstructions(Result<FeedInstructionsView, Problem>),

@@ -377,6 +377,7 @@ mod navigation;
 pub(crate) mod pickers;
 mod private;
 mod provider_setup;
+mod routine_edit;
 mod routine_files;
 mod search_nav;
 mod setup;

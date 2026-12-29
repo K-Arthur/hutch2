@@ -20,6 +20,9 @@ pub(super) fn handle(
             refresh_files(client, tx);
             refresh_hooks(client, tx);
         }
+        WorkerCommand::SaveRoutine { .. } | WorkerCommand::PreviewRoutine { .. } => {
+            edit(client, tx, command);
+        }
         WorkerCommand::IssueHookToken { bot_id, path, key } => {
             let result = api_routines::issue_hook_token(client, bot_id, path, key);
             let ok = result.is_ok();
@@ -59,6 +62,29 @@ pub(super) fn handle(
         _ => return false,
     }
     true
+}
+
+fn edit(client: &DaemonClient, tx: &Sender<AppEvent>, command: &WorkerCommand) {
+    match command {
+        WorkerCommand::SaveRoutine {
+            id,
+            create,
+            body,
+            key,
+        } => {
+            let result = api_routines::save_routine(client, id, *create, body, key);
+            let ok = result.is_ok();
+            let _ = tx.send(AppEvent::RoutineSaved(result));
+            if ok {
+                refresh_files(client, tx);
+            }
+        }
+        WorkerCommand::PreviewRoutine { body } => {
+            let result = api_routines::preview_routine(client, body);
+            let _ = tx.send(AppEvent::RoutinePreview(result));
+        }
+        _ => {}
+    }
 }
 
 fn refresh_hooks(client: &DaemonClient, tx: &Sender<AppEvent>) {

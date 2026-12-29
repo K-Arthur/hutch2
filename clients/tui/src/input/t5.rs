@@ -271,9 +271,8 @@ impl App {
             KeyCode::Char('r') => self.run_selected_routine(),
             KeyCode::Char('h') => self.open_routine_history(),
             KeyCode::Char(pressed @ ('w' | 'x')) => self.hook_token_key(pressed),
-            KeyCode::Char('n') => self.set_notice(
-                "blocked: creating a routine writes bot config, which this screen does not do in this build",
-            ),
+            KeyCode::Char('n') => self.open_new_routine(),
+            KeyCode::Char('e') => self.open_edit_routine(),
             _ => {}
         }
     }
