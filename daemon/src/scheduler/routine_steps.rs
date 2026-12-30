@@ -17,6 +17,7 @@ use super::routine_actions;
 use super::routine_agent;
 use super::routine_notify;
 use super::routine_records::{self, OpenFiring};
+use super::routine_recovery;
 use super::routine_runner::{self, Attempt};
 use super::routine_settle;
 
@@ -64,7 +65,7 @@ pub(super) fn advance(
     let limit = attempt.routine.steps.len() + 2;
     for _ in 0..limit {
         let Some(index) = next_step(records, attempt) else {
-            return finish_success(store, records, attempt).map(Some);
+            return finish_success(state, store, records, attempt).map(Some);
         };
         let flow = match &attempt.routine.steps[index] {
             Step::AgentTurn { .. } => {
@@ -132,6 +133,7 @@ pub(super) fn previous_step_field(latest: &Option<Json>, key: &str) -> Option<St
 }
 
 fn finish_success(
+    state: &Arc<ChannelState>,
     store: &Store,
     records: &mut Vec<Json>,
     attempt: &Attempt<'_>,
@@ -144,6 +146,7 @@ fn finish_success(
         .unwrap_or_else(|| "completed".to_string());
     let side_effects =
         routine_actions::any_side_effects(records, &attempt.routine.id, &attempt.firing);
+    let recovery = routine_recovery::recovery_owed(records, &attempt.routine.id);
     append_finished(
         store,
         records,
@@ -154,6 +157,9 @@ fn finish_success(
         side_effects,
         false,
     )?;
+    if let Some(failures) = recovery {
+        routine_recovery::record_recovery(state, store, records, attempt, failures)?;
+    }
     Ok(report_event(
         "routine",
         &attempt.routine.id,

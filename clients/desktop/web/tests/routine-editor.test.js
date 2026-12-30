@@ -126,6 +126,19 @@ test("a webhook trigger and delivery feed choice serialize and survive a reload"
   assert.equal(form.overlap, "skip");
 });
 
+test("conversation delivery is a checkbox on the editor and serializes both ways (Figma AI04)", () => {
+  const html = renderEditor(fieldsFrom(null, "research"), research);
+  assert.match(html, /name="delivery_conversation" checked/);
+  const saved = { id: "orders", name: "Orders", agent: "research", schedule: { kind: "manual" },
+    steps: [{ kind: "agent_turn", instruction: "Check" }],
+    delivery: { conversation: false, feed: true, phone: "off", webhook: "off" } };
+  const f = fieldsFrom(saved);
+  assert.equal(f.delivery_conversation, false);
+  assert.equal(formFrom(f).delivery.conversation, false);
+  assert.match(renderEditor(f, research), /name="delivery_conversation"> Off/);
+  assert.equal(formFrom({ ...f, delivery_conversation: true }).delivery.conversation, true);
+});
+
 test("a condition with no page shows Fix one thing first with Go to condition", async () => {
   const { problemsFrom } = await import("../src/shell/views/routine-steps.js");
   const f = {

@@ -147,7 +147,7 @@ fn history_shows_each_step_and_alert_delivery() {
         {"firing": "f-3", "scheduled_for": "2026-12-16T13:00:00Z", "manual": false,
          "run_status": "failed", "completion_status": "failed", "trigger_kind": "schedule",
          "steps": [
-             {"index": 0, "kind": "agent_turn", "label": "Ask", "status": "done"},
+             {"index": 0, "kind": "agent_turn", "label": "Ask", "status": "done", "run_id": "run-step-1"},
              {"index": 1, "kind": "condition", "label": "Only if the page text changed", "status": "failed", "code": "page_unavailable"},
              {"index": 2, "kind": "notify", "label": "Notify", "status": "queued"}
          ],
@@ -156,7 +156,7 @@ fn history_shows_each_step_and_alert_delivery() {
     ]));
     let text = lines.join("\n");
     for needle in [
-        "step 1 · Ask · done",
+        "step 1 · Ask · done · run run-step-1",
         "step 2 · Only if the page text changed · failed · page_unavailable",
         "step 3 · Notify · queued",
         "delivery · alert · feed · delivered",

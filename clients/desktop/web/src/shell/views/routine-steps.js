@@ -171,11 +171,13 @@ export function renderWhatHappens(fields) {
 }
 
 export function renderResultsGoTo(fields) {
-  return `<div class="rail-row"><span>Conversation</span><span>This routine</span></div>
-    <label class="rail-row routine-rail-check"><span>Feed</span><span><input type="checkbox" name="delivery_feed"${fields.delivery_feed !== false ? " checked" : ""}> ${fields.delivery_feed !== false ? "On" : "Off"}</span></label>
+  const conversation = fields.delivery_conversation !== false;
+  const feed = fields.delivery_feed !== false;
+  return `<label class="rail-row routine-rail-check"><span>Conversation</span><span><input type="checkbox" name="delivery_conversation"${conversation ? " checked" : ""}> ${conversation ? "On" : "Off"}</span></label>
+    <label class="rail-row routine-rail-check"><span>Feed</span><span><input type="checkbox" name="delivery_feed"${feed ? " checked" : ""}> ${feed ? "On" : "Off"}</span></label>
     <div class="rail-row"><span>Phone</span><span class="routine-muted">Not in this version</span></div>
     <div class="rail-row"><span>Webhook</span><span class="routine-muted">Not in this version</span></div>
-    <p class="routine-rail-note">Results stay in this routine's conversation. Phone alerts and outbound webhooks are not in this version; nothing pretends they are on.</p>`;
+    <p class="routine-rail-note">Results go to this routine's conversation and Feed when on. Phone alerts and outbound webhooks are not in this version; nothing pretends they are on.</p>`;
 }
 
 export function backoffFromText(text) {

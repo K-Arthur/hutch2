@@ -21,7 +21,7 @@ pub(super) struct DeliveryOutcome {
     pub failed: bool,
 }
 
-fn clean_text(state: &Arc<ChannelState>, text: &str) -> String {
+pub(super) fn clean_text(state: &Arc<ChannelState>, text: &str) -> String {
     let scrubbed = state.scrubber.scrub_text(text.trim());
     let mut out: String = scrubbed.chars().take(MAX_NOTIFY_TEXT).collect();
     if scrubbed.chars().count() > MAX_NOTIFY_TEXT {
@@ -30,7 +30,7 @@ fn clean_text(state: &Arc<ChannelState>, text: &str) -> String {
     out
 }
 
-fn append_delivery(
+pub(super) fn append_delivery(
     store: &Store,
     records: &mut Vec<Json>,
     entries: Vec<(&'static str, Json)>,
@@ -93,7 +93,7 @@ pub(super) fn deliver(
     Ok(DeliveryOutcome { delivered, failed })
 }
 
-fn deliver_conversation(
+pub(super) fn deliver_conversation(
     state: &Arc<ChannelState>,
     routine: &Routine,
     text: &str,

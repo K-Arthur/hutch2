@@ -16,6 +16,7 @@ mod routine_deliveries;
 mod routine_history;
 mod routine_notify;
 mod routine_records;
+mod routine_recovery;
 mod routine_runner;
 mod routine_settle;
 mod routine_steps;

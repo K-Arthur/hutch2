@@ -242,6 +242,7 @@ fn the_editor_shows_and_saves_the_lower_half_fields() {
         "overlap",
         "missed runs",
         "results to Feed",
+        "results to conversation",
     ] {
         assert!(text.contains(label), "missing {label:?} in\n{text}");
     }
@@ -258,6 +259,7 @@ fn the_editor_shows_and_saves_the_lower_half_fields() {
     edit.overlap_skip = true;
     edit.missed_skip = true;
     edit.delivery_feed = false;
+    edit.delivery_conversation = false;
     let body = edit.body(Some(&raw)).expect("body");
     assert_eq!(
         body["triggers"],
@@ -277,4 +279,35 @@ fn the_editor_shows_and_saves_the_lower_half_fields() {
     assert_eq!(body["overlap"], "skip");
     assert_eq!(body["missed"]["policy"], "skip");
     assert_eq!(body["delivery"]["feed"], false);
+    assert_eq!(body["delivery"]["conversation"], false);
+}
+
+#[test]
+fn editing_keeps_a_routine_with_conversation_delivery_off_off() {
+    let mut raw = lower_half_raw();
+    raw["delivery"]["conversation"] = json!(false);
+    let edit = hutch_tui::work::routines::RoutineEdit::from_raw(&raw);
+    assert!(!edit.delivery_conversation);
+    let body = edit.body(Some(&raw)).expect("body");
+    assert_eq!(body["delivery"]["conversation"], false);
+    assert_eq!(body["delivery"]["feed"], true);
+}
+
+#[test]
+fn space_toggles_the_conversation_delivery_field() {
+    let (mut app, _rx) = opened();
+    select_file_row(&mut app);
+    press(&mut app, KeyCode::Char('e'));
+    let mut edit = match app.overlay.clone() {
+        Overlay::RoutineEdit(edit) => edit,
+        other => panic!("no editor: {other:?}"),
+    };
+    assert!(edit.delivery_conversation);
+    edit.field = 19;
+    app.overlay = Overlay::RoutineEdit(edit);
+    press(&mut app, KeyCode::Char(' '));
+    match &app.overlay {
+        Overlay::RoutineEdit(edit) => assert!(!edit.delivery_conversation),
+        other => panic!("no editor: {other:?}"),
+    }
 }
