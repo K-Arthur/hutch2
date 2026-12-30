@@ -1,5 +1,6 @@
 # PLAN
 
+- [x] CU_ROUTINE_WORKFLOW_FOLLOWUP — Routine workflow parity: Conversation/Feed delivery toggles in desktop and terminal editors (conversation-off preservation), terminal history step run ids, one working-again notice after an alerted failure streak, and real-engine three-step fail-at-2/alert-once/history proof; phone push and outbound webhook remain not implemented
 - [x] CU_BROWSER_TAKEOVER — Browser take-over, hand-back and live panel: loopback screencast/input via agent-browser stream, session states and C1 1.22.0 routes, waiting runs not stalled, desktop live panel/banner, TUI screen 65, Figma AH01/AH04/TUI 65 updates and real-engine verification
 - [x] CU_QA_AUDIT_2026_12_29 — Second independent adversarial QA of computer use and automation, including PR #157 computer-approvals merge audit: real browser/engine/scheduler/store validation, keyboard/secret-field/redaction/link-target/grant/screenshot hardening, real adversarial suites, performance measurements, desktop/Wayland limits and unmerged M6 routine/agent-site status
 - [x] CU_ROUTINE_WORKFLOW — Routine workflow completion: schema 1.1.0 multi-step Ask/Wait/condition/Notify, webhook and watcher triggers with routine hook tokens, conversation/Feed delivery, failure alerts with threshold and cooldown, C1 1.20.0 routes and desktop/TUI Figma AQ07–AQ09 screens

@@ -100,6 +100,14 @@ fn editor_more_fields(edit: &RoutineEdit) -> Vec<Line> {
             },
         ),
         value(18, if edit.delivery_feed { "on" } else { "off" }),
+        value(
+            19,
+            if edit.delivery_conversation {
+                "on"
+            } else {
+                "off"
+            },
+        ),
     ]
 }
 
@@ -117,6 +125,7 @@ fn text_title(index: usize) -> &'static str {
         "overlap",
         "missed runs",
         "results to Feed",
+        "results to conversation",
     ][index - 7]
 }
 

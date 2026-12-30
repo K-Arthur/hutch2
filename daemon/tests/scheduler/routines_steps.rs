@@ -39,6 +39,38 @@ for line in sys.stdin:
         emit({"jsonrpc": "2.0", "id": request_id, "result": {"stopped": True}})
 "#;
 
+const FAIL_THEN_WORK_ACP: &str = r#"#!/usr/bin/env python3
+import json
+import sys
+
+def emit(value):
+    print(json.dumps(value), flush=True)
+
+prompts = 0
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        message = json.loads(line)
+    except json.JSONDecodeError:
+        continue
+    method = message.get("method")
+    request_id = message.get("id")
+    if method == "initialize":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"agentCapabilities": {}}})
+    elif method == "session/new":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"sessionId": "sess-%s" % request_id}})
+    elif method == "session/prompt":
+        prompts += 1
+        if prompts == 1:
+            emit({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32000, "message": "provider unavailable"}})
+        else:
+            emit({"jsonrpc": "2.0", "id": request_id, "result": {"sessionId": "sess-1", "stopReason": "end_turn", "content": "done"}})
+    elif method == "session/stop":
+        emit({"jsonrpc": "2.0", "id": request_id, "result": {"stopped": True}})
+"#;
+
 fn setup(name: &str, script: &str) -> Harness {
     let harness = Harness::new(name, script, 60);
     harness.write_bot("alpha", manual_schedule(), vec![], "alpha's job");
@@ -281,4 +313,51 @@ fn repeated_failures_alert_once_per_cooldown_and_never_retry_a_side_effect() {
         .filter(|record| field(record, "reason") == Some("routine failure alert"))
         .count();
     assert_eq!(alerts_after, 1, "the cooldown kept a second alert back");
+}
+
+fn recovered_feed(harness: &Harness) -> Vec<Json> {
+    let (status, body) = harness.get("/v1/routines/deliveries?target=feed&kind=notify");
+    assert_eq!(status, 200, "{body}");
+    response_json(&body)
+        .as_array()
+        .map(<[Json]>::to_vec)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|item| field(item, "routine_id") == Some("recovers"))
+        .collect()
+}
+
+#[test]
+fn a_success_after_an_alert_says_it_is_working_again_once() {
+    let harness = setup("routine-recovered", FAIL_THEN_WORK_ACP);
+    let retry = Json::object(vec![
+        ("max_attempts", Json::from(1u32)),
+        ("backoff_seconds", Json::Array(vec![Json::from(30u32)])),
+    ]);
+    let alert = Json::object(vec![
+        ("after_failures", Json::from(1u32)),
+        ("cooldown_seconds", Json::from(3_600u32)),
+    ]);
+    let body = routine_body(
+        "recovers",
+        manual_schedule(),
+        vec![("retry", retry), ("failure_alert", alert)],
+    );
+    create(&harness, &body, "routine-recovered-create");
+    run_now(&harness, "recovers", "routine-recovered-run-1");
+    settle(&harness, "recovers", "2030-01-01T10:00:00Z", "failed");
+    assert!(recovered_feed(&harness).is_empty(), "nothing recovered yet");
+    run_now(&harness, "recovers", "routine-recovered-run-2");
+    settle(&harness, "recovers", "2030-01-01T10:05:00Z", "succeeded");
+    let feed = recovered_feed(&harness);
+    assert_eq!(feed.len(), 1, "one working-again notice: {feed:?}");
+    let text = field(&feed[0], "text").unwrap_or("");
+    assert!(text.contains("working again after 1 failed run"), "{text}");
+    run_now(&harness, "recovers", "routine-recovered-run-3");
+    settle(&harness, "recovers", "2030-01-01T10:10:00Z", "succeeded");
+    assert_eq!(
+        recovered_feed(&harness).len(),
+        1,
+        "delivered once per alert"
+    );
 }

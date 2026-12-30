@@ -86,6 +86,9 @@ fn step_line(step: &Value) -> String {
     if let Some(detail) = text(step, "detail") {
         line.push_str(&format!(" · {detail}"));
     }
+    if let Some(run_id) = text(step, "run_id") {
+        line.push_str(&format!(" · run {run_id}"));
+    }
     if let Some(approval) = text(step, "approval_id") {
         line.push_str(&format!(" · approval {approval}"));
     }

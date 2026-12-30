@@ -1,10 +1,10 @@
 //! The routine editor's form and the body it sends. The daemon checks every
 //! field; this only shapes what was typed into the routine file's JSON.
 //!
-//! Fields 7–18 are the editor's lower half (Figma AI01/AI04 and TUI 60):
+//! Fields 7–19 are the editor's lower half (Figma AI01/AI04 and TUI 60):
 //! triggers, wait/condition/notify steps, failure alert threshold and
-//! cooldown, retry, overlap, missed runs and Feed delivery. A new routine
-//! omits untouched optional fields so the daemon's defaults apply.
+//! cooldown, retry, overlap, missed runs and conversation/Feed delivery. A
+//! new routine omits untouched optional fields so the daemon's defaults apply.
 
 use serde_json::{Map, Value, json};
 
@@ -14,7 +14,7 @@ use super::editor_steps::{
 };
 
 pub const KINDS: [&str; 4] = ["manual", "cron", "every", "at"];
-pub const FIELDS: usize = 19;
+pub const FIELDS: usize = 20;
 /// Keys a routine file may carry (`routines/model.rs` ALLOWED); the list's
 /// derived fields (`source`, `next_fire_at` …) are never sent back.
 const FILE_KEYS: [&str; 16] = [
@@ -61,6 +61,7 @@ pub struct RoutineEdit {
     pub retry_backoff: String,
     pub overlap_skip: bool,
     pub missed_skip: bool,
+    pub delivery_conversation: bool,
     pub delivery_feed: bool,
 }
 
@@ -89,6 +90,7 @@ impl Default for RoutineEdit {
             retry_backoff: "30, 120, 600".to_string(),
             overlap_skip: false,
             missed_skip: false,
+            delivery_conversation: true,
             delivery_feed: true,
         }
     }
@@ -141,6 +143,7 @@ fn extra_fields(raw: &Value) -> RoutineEdit {
         retry_backoff: backoff_text(&retry),
         overlap_skip: text(raw, "overlap") == "skip",
         missed_skip: missed.get("policy").and_then(Value::as_str) == Some("skip"),
+        delivery_conversation: delivery.get("conversation").and_then(Value::as_bool) != Some(false),
         delivery_feed: delivery.get("feed").and_then(Value::as_bool) != Some(false),
         ..RoutineEdit::default()
     }
@@ -368,10 +371,15 @@ impl RoutineEdit {
 
     fn insert_delivery(&self, object: &mut Map<String, Value>, raw: Option<&Value>) {
         let had = raw.and_then(|raw| raw.get("delivery")).is_some();
-        if had || !self.delivery_feed {
+        if had || !self.delivery_feed || !self.delivery_conversation {
             object.insert(
                 "delivery".into(),
-                json!({"conversation": true, "feed": self.delivery_feed, "phone": "off", "webhook": "off"}),
+                json!({
+                    "conversation": self.delivery_conversation,
+                    "feed": self.delivery_feed,
+                    "phone": "off",
+                    "webhook": "off"
+                }),
             );
         }
     }

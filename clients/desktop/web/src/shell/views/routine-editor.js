@@ -171,6 +171,7 @@ function readFields(form, fields) {
     steps,
     instruction: ask?.instruction || "",
     stagger: data.get("stagger") === "on",
+    delivery_conversation: data.get("delivery_conversation") === "on",
     delivery_feed: data.get("delivery_feed") === "on",
     webhook_path: data.has("webhook_path") ? String(data.get("webhook_path")) : fields.webhook_path,
     watcher_source: data.has("watcher_source") ? String(data.get("watcher_source")) : fields.watcher_source,

@@ -54,7 +54,8 @@ Failure alerts count consecutive terminal failed/unknown attempts (retry
 attempts waiting for another try do not count) and, when the threshold and
 cooldown allow, record `routine failure alert` and deliver the alert to the
 same conversation/Feed targets. A success or skipped condition resets the
-streak.
+streak; a success after an alerted streak also delivers one "working again"
+notice to the same targets (Figma AI07).
 
 ## Triggers and hook tokens
 
@@ -103,13 +104,13 @@ C1 moves to `1.20.0` additively:
 - Desktop Routines (AQ08): work heading with counts, All/On/Running/Failing/
   Waiting for you/Paused filters, search, steps count, trigger words, and a
   last-result link that opens the run detail.
-- Desktop editor (AQ09): ordered Ask/Wait/Condition/Notify step cards with
-  add/remove, typed condition URL validation ("Fix one thing first" with
-  "Go to condition"), schedule plus webhook/watcher triggers, execution
-  limits (tries/backoff, alert threshold/cooldown, overlap, missed runs) and
-  a summary rail; delivery offers Conversation/Feed on; Phone and outbound
-  Webhook state "Not in this version" because this version does not deliver
-  them.
+- Desktop editor (AQ09 / AI04 lower half): ordered Ask/Wait/Condition/Notify
+  step cards with add/remove, typed condition URL validation ("Fix one thing
+  first" with "Go to condition"), schedule plus webhook/watcher triggers,
+  execution limits (tries/backoff, alert threshold/cooldown, overlap, missed
+  runs) and a summary rail; delivery has Conversation and Feed checkboxes;
+  Phone and outbound Webhook state "Not in this version" because this version
+  does not deliver them.
 - Desktop run detail (AQ07): firing banner, steps with Done/Running/Waiting/
   Waiting for you/Failed/Skipped/Queued shapes, scrubbed selectable log from
   run events, pending approval panel with Review approval, run facts, Pause/
@@ -117,11 +118,13 @@ C1 moves to `1.20.0` additively:
 - Feed reads `GET /v1/routines/deliveries?target=feed` and adds routine cards
   (alerts under NEEDS YOU, results under NEW FOR YOU) with Open run.
 - Terminal: Routines has `f` filters All → On → Failing → Needs you → Paused
-  with counts from the full list; the editor shows and saves the lower half
-  (webhook/watcher triggers, wait seconds, condition URL, notify text, alert
-  threshold/cooldown, tries/backoff, overlap, missed runs, Feed delivery) while
-  preserving untouched multi-step files; history shows every step's status and
-  each delivery/alert; cadences include webhook/watcher words.
+  with counts from the full list (the TUI design's word for Waiting for you);
+  the editor shows and saves the lower half (webhook/watcher triggers, wait
+  seconds, condition URL, notify text, alert threshold/cooldown,
+  tries/backoff, overlap, missed runs, conversation and Feed delivery) while
+  preserving untouched multi-step files and a delivery target left off;
+  history shows every step's status and run id, and each delivery/alert;
+  cadences include webhook/watcher words.
 
 ## Checks
 
@@ -131,10 +134,14 @@ C1 moves to `1.20.0` additively:
   tokens.
 - `daemon/tests/scheduler/routines_steps.rs`: wait → notify delivery to
   conversation and Feed; page-change condition skips until changed; repeated
-  failures alert once per cooldown.
+  failures alert once per cooldown; a success after an alert delivers one
+  working-again notice.
 - `daemon/tests/scheduler/routines_workflow.rs`: a three-step routine runs,
   fails at step 2, alerts once and its history shows each step; a run that
   may have acted is never retried after a later step fails.
+- `daemon/tests/routines_real.rs` (ignored, real pinned ZeroClaw 0.9.0): the
+  same three-step failure runs on the real engine, step 1's run is in history,
+  the condition makes no model call, and the alert is delivered once.
 - `daemon/tests/scheduler/routines_triggers.rs`: routine webhook token,
   untrusted event wrapper, idempotent replay, wrong path, revoke.
 - `daemon/src/policy/intent.rs` test: event text never becomes stated intent.

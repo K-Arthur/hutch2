@@ -82,6 +82,9 @@ impl App {
             KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') if edit.field == 18 => {
                 edit.delivery_feed = !edit.delivery_feed;
             }
+            KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') if edit.field == 19 => {
+                edit.delivery_conversation = !edit.delivery_conversation;
+            }
             KeyCode::Backspace => {
                 if let Some(text) = edit.focused_text() {
                     text.pop();
