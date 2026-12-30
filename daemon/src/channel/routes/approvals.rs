@@ -108,11 +108,12 @@ pub(super) fn screenshot(
     };
     let artifact_id = shot.get("artifact_id").and_then(Json::as_str).unwrap_or("");
     let expires_at = shot.get("expires_at").and_then(Json::as_str).unwrap_or("");
+    let sha256 = shot.get("sha256").and_then(Json::as_str).unwrap_or("");
     let now = crate::time::now_rfc3339();
     let bytes = if approval.is_computer() {
         state
             .computer
-            .read_screenshot(artifact_id, expires_at, &now)
+            .read_screenshot(artifact_id, expires_at, sha256, &now)
     } else {
         None
     };

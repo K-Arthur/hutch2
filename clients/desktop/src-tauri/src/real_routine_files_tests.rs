@@ -58,6 +58,58 @@ fn routine_files_become_rows_and_assistant_copies_do_not() {
 }
 
 #[test]
+fn rows_and_when_words_include_triggers_and_step_counts() {
+    let mut with_trigger = morning(true);
+    with_trigger["triggers"] = json!([{"kind": "webhook", "path": "build/done"}]);
+    with_trigger["steps"] = json!([
+        {"kind": "agent_turn", "instruction": "Check"},
+        {"kind": "wait", "seconds": 60},
+        {"kind": "notify"}
+    ]);
+    let rows = rows_from(json!([with_trigger]));
+    let row = &rows[0];
+    assert_eq!(row["schedule"], "Every day at 08:00");
+    assert_eq!(
+        row["when"],
+        "Every day at 08:00 · When a webhook calls /hooks/build/done"
+    );
+    assert_eq!(row["steps_count"], 3);
+    assert_eq!(row["last_firing_id"], "f1");
+    assert_eq!(
+        when_words(
+            &json!({"kind": "manual"}),
+            &json!([{"kind": "watcher", "source_id": "inbox"}])
+        ),
+        "When watcher inbox sees a change"
+    );
+}
+
+#[test]
+fn waiting_and_skipped_completions_read_as_their_own_states() {
+    let waiting = last_result(&json!({
+        "run_status": "fired", "completion_status": "pending", "waiting_for_you": true,
+        "approval_id": "ap-1",
+        "steps": [{"label": "Ask", "status": "waiting_for_you", "approval_id": "ap-1"}]
+    }))
+    .expect("waiting");
+    assert_eq!(waiting["run"], "Waiting for you");
+    assert_eq!(waiting["tone"], "warn");
+    let skipped = last_result(&json!({
+        "run_status": "fired", "completion_status": "skipped", "skip_reason": null
+    }))
+    .expect("skipped");
+    assert_eq!(skipped["run"], "Skipped");
+    assert_eq!(skipped["tone"], "none");
+    let running = last_result(&json!({
+        "run_status": "fired", "completion_status": "pending",
+        "steps": [{"label": "Ask", "status": "running"}]
+    }))
+    .expect("running");
+    assert_eq!(running["run"], "Running");
+    assert_eq!(running["detail"], "Ask");
+}
+
+#[test]
 fn an_id_that_is_not_a_plain_routine_id_never_becomes_a_row() {
     let mut odd = morning(true);
     odd["id"] = json!("../../v1/bots");

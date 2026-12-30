@@ -1,12 +1,13 @@
 //! C1 hook routes, behind the daemon's bearer token: list webhook triggers
-//! and their deliveries, and issue or revoke a trigger's own hook token.
-//! A token is returned once, when it is issued, and never again.
+//! (assistants and routines) and their deliveries, and issue or revoke a
+//! trigger's own hook token. A token is returned once, when it is issued,
+//! and never again.
 
 use std::net::TcpStream;
 use std::sync::Arc;
 
 use crate::bots::triggers::EventTrigger;
-use crate::hooks::tokens;
+use crate::hooks::tokens::{self, TARGET_BOT, TARGET_ROUTINE};
 use crate::json::Json;
 
 use super::ChannelState;
@@ -37,10 +38,49 @@ pub(super) fn route(
     })
 }
 
+fn trigger_entry(
+    target_kind: &str,
+    target_id: &str,
+    path: &str,
+    issued: &[tokens::HookToken],
+    records: &[Json],
+) -> Json {
+    let path = tokens::normalize(path);
+    let token = issued.iter().find(|entry| {
+        entry.target_kind == target_kind && entry.target_id == target_id && entry.path == path
+    });
+    let last = crate::scheduler::hook_deliveries::list(records, Some(&path), 1);
+    let mut entries = vec![
+        ("target_kind", Json::string(target_kind)),
+        ("target_id", Json::string(target_id)),
+        ("path", Json::string(&path)),
+        ("inbound_path", Json::string(format!("/hooks{path}"))),
+        ("token_set", Json::from(token.is_some())),
+        (
+            "token_created_at",
+            Json::from(token.map(|entry| entry.created_at.clone())),
+        ),
+        (
+            "last_delivery",
+            last.into_iter().next().unwrap_or(Json::Null),
+        ),
+    ];
+    if target_kind == TARGET_BOT {
+        entries.push(("bot_id", Json::string(target_id)));
+    } else {
+        entries.push(("routine_id", Json::string(target_id)));
+    }
+    Json::object(entries)
+}
+
 fn list(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), String> {
     let bots = match crate::bots::config::list(&state.app_data) {
         Ok(bots) => bots,
         Err(error) => return fail(stream, 502, Problem::new("bot_config_unavailable", error)),
+    };
+    let routines = match crate::routines::store::list(&state.app_data) {
+        Ok(routines) => routines,
+        Err(error) => return fail(stream, 502, Problem::new("routines_unavailable", error)),
     };
     let issued = match tokens::list(&state.app_data) {
         Ok(issued) => issued,
@@ -53,25 +93,20 @@ fn list(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), String>
             let EventTrigger::Webhook { path } = trigger else {
                 continue;
             };
-            let path = tokens::normalize(path);
-            let token = issued
-                .iter()
-                .find(|entry| entry.bot_id == bot.id && entry.path == path);
-            let last = crate::scheduler::hook_deliveries::list(&records, Some(&path), 1);
-            items.push(Json::object(vec![
-                ("bot_id", Json::string(&bot.id)),
-                ("path", Json::string(&path)),
-                ("inbound_path", Json::string(format!("/hooks{path}"))),
-                ("token_set", Json::from(token.is_some())),
-                (
-                    "token_created_at",
-                    Json::from(token.map(|entry| entry.created_at.clone())),
-                ),
-                (
-                    "last_delivery",
-                    last.into_iter().next().unwrap_or(Json::Null),
-                ),
-            ]));
+            items.push(trigger_entry(TARGET_BOT, &bot.id, path, &issued, &records));
+        }
+    }
+    for routine in &routines {
+        for trigger in &routine.triggers {
+            if let crate::routines::model::RoutineTrigger::Webhook { path } = trigger {
+                items.push(trigger_entry(
+                    TARGET_ROUTINE,
+                    &routine.id,
+                    path,
+                    &issued,
+                    &records,
+                ));
+            }
         }
     }
     send(stream, 200, &Json::Array(items))
@@ -89,17 +124,61 @@ fn deliveries(
     send(stream, 200, &Json::Array(items))
 }
 
-fn target(state: &Arc<ChannelState>, bot_id: &str, path: &str) -> Result<String, (u16, Problem)> {
-    match tokens::trigger_exists(&state.app_data, bot_id, path) {
+struct Target {
+    kind: &'static str,
+    id: String,
+}
+
+fn target_kind(value: Option<&str>) -> Result<&'static str, Problem> {
+    match value {
+        None | Some(TARGET_BOT) => Ok(TARGET_BOT),
+        Some(TARGET_ROUTINE) => Ok(TARGET_ROUTINE),
+        Some(other) => Err(Problem::new(
+            "invalid_target_kind",
+            format!("target_kind must be bot or routine, not {other}"),
+        )),
+    }
+}
+
+fn trigger_exists(state: &Arc<ChannelState>, target: &Target, path: &str) -> Result<bool, String> {
+    match target.kind {
+        TARGET_ROUTINE => {
+            let wanted = tokens::normalize(path);
+            Ok(crate::routines::store::load(&state.app_data, &target.id)?.is_some_and(|routine| {
+                routine.triggers.iter().any(
+                    |trigger| matches!(trigger, crate::routines::model::RoutineTrigger::Webhook { path } if *path == wanted),
+                )
+            }))
+        }
+        _ => tokens::trigger_exists(&state.app_data, &target.id, path),
+    }
+}
+
+fn check_target(
+    state: &Arc<ChannelState>,
+    target: &Target,
+    path: &str,
+) -> Result<String, (u16, Problem)> {
+    match trigger_exists(state, target, path) {
         Ok(true) => Ok(tokens::normalize(path)),
         Ok(false) => Err((
             422,
             Problem::new(
                 "unknown_trigger",
-                format!("assistant {bot_id} has no webhook trigger on {path}"),
+                format!(
+                    "{} {} has no webhook trigger on {path}",
+                    target.kind, target.id
+                ),
             ),
         )),
-        Err(error) => Err((502, Problem::new("bot_config_unavailable", error))),
+        Err(error) => {
+            let code = if target.kind == TARGET_ROUTINE {
+                "routines_unavailable"
+            } else {
+                "bot_config_unavailable"
+            };
+            Err((502, Problem::new(code, error)))
+        }
     }
 }
 
@@ -129,18 +208,14 @@ fn issue(
         Ok(body) => body,
         Err(error) => return fail(stream, 400, Problem::new("invalid_json", error.to_string())),
     };
-    let (Some(bot_id), Some(path)) = (
-        body.get("bot_id").and_then(Json::as_str),
-        body.get("path").and_then(Json::as_str),
-    ) else {
-        let problem = Problem::new("invalid_body", "send bot_id and path");
-        return fail(stream, 400, problem);
+    let (target, path) = match parse_issue_body(&body) {
+        Ok(parsed) => parsed,
+        Err(problem) => return fail(stream, 400, problem),
     };
-    let issued = issue_for(state, bot_id, path);
-    match issued {
+    match issue_for(state, &target, &path) {
         Ok(answer) => {
             if let Ok(mut keys) = state.bot_keys.lock() {
-                keys.insert(key, bot_id.to_string());
+                keys.insert(key, target.id.clone());
             }
             send(stream, 201, &answer)
         }
@@ -148,14 +223,46 @@ fn issue(
     }
 }
 
-fn issue_for(state: &Arc<ChannelState>, bot_id: &str, path: &str) -> Result<Json, (u16, Problem)> {
-    let path = target(state, bot_id, path)?;
+fn parse_issue_body(body: &Json) -> Result<(Target, String), Problem> {
+    let kind = target_kind(body.get("target_kind").and_then(Json::as_str))?;
+    let id = if kind == TARGET_ROUTINE {
+        body.get("target_id")
+            .or_else(|| body.get("routine_id"))
+            .and_then(Json::as_str)
+    } else {
+        body.get("target_id")
+            .or_else(|| body.get("bot_id"))
+            .and_then(Json::as_str)
+    };
+    let path = body.get("path").and_then(Json::as_str);
+    match (id, path) {
+        (Some(id), Some(path)) => Ok((
+            Target {
+                kind,
+                id: id.to_string(),
+            },
+            path.to_string(),
+        )),
+        _ => Err(Problem::new(
+            "invalid_body",
+            "send path and target_id (or bot_id for an assistant)",
+        )),
+    }
+}
+
+fn issue_for(
+    state: &Arc<ChannelState>,
+    target: &Target,
+    path: &str,
+) -> Result<Json, (u16, Problem)> {
+    let path = check_target(state, target, path)?;
     let now = crate::time::now_rfc3339();
-    let token = tokens::issue(&state.app_data, bot_id, &path, &now)
+    let token = tokens::issue_target(&state.app_data, target.kind, &target.id, &path, &now)
         .map_err(|error| (500, Problem::new("hook_token_write_failed", error)))?;
-    audit(state, bot_id, &path, "issued", &now);
-    Ok(Json::object(vec![
-        ("bot_id", Json::string(bot_id)),
+    audit(state, target, &path, "issued", &now);
+    let mut entries = vec![
+        ("target_kind", Json::string(target.kind)),
+        ("target_id", Json::string(&target.id)),
         ("path", Json::string(&path)),
         ("inbound_path", Json::string(format!("/hooks{path}"))),
         ("header", Json::string("X-Hutch-Hook-Token")),
@@ -165,7 +272,40 @@ fn issue_for(state: &Arc<ChannelState>, bot_id: &str, path: &str) -> Result<Json
             "note",
             Json::string("Hutch keeps only a digest of this token; it is not shown again."),
         ),
-    ]))
+    ];
+    if target.kind == TARGET_BOT {
+        entries.push(("bot_id", Json::string(&target.id)));
+    } else {
+        entries.push(("routine_id", Json::string(&target.id)));
+    }
+    Ok(Json::object(entries))
+}
+
+fn revoke_target_from_query(request: &Request) -> Result<(Target, String), Problem> {
+    let kind = target_kind(request.query_value("target_kind"))?;
+    let id = if kind == TARGET_ROUTINE {
+        request
+            .query_value("target_id")
+            .or_else(|| request.query_value("routine_id"))
+    } else {
+        request
+            .query_value("target_id")
+            .or_else(|| request.query_value("bot_id"))
+    };
+    let path = request.query_value("path");
+    match (id, path) {
+        (Some(id), Some(path)) => Ok((
+            Target {
+                kind,
+                id: id.to_string(),
+            },
+            path.to_string(),
+        )),
+        _ => Err(Problem::new(
+            "invalid_query",
+            "send path and target_id (or bot_id for an assistant)",
+        )),
+    }
 }
 
 fn revoke(
@@ -173,17 +313,22 @@ fn revoke(
     request: &Request,
     stream: &mut TcpStream,
 ) -> Result<(), String> {
-    let (Some(bot_id), Some(path)) = (request.query_value("bot_id"), request.query_value("path"))
-    else {
-        let problem = Problem::new("invalid_query", "send bot_id and path");
-        return fail(stream, 400, problem);
+    let (target, path) = match revoke_target_from_query(request) {
+        Ok(parsed) => parsed,
+        Err(problem) => return fail(stream, 400, problem),
     };
     let _guard = state.scheduler_guard();
-    let path = tokens::normalize(path);
-    match tokens::revoke(&state.app_data, bot_id, &path) {
+    let path = tokens::normalize(&path);
+    match tokens::revoke_target(&state.app_data, target.kind, &target.id, &path) {
         Ok(revoked) => {
             if revoked {
-                audit(state, bot_id, &path, "revoked", &crate::time::now_rfc3339());
+                audit(
+                    state,
+                    &target,
+                    &path,
+                    "revoked",
+                    &crate::time::now_rfc3339(),
+                );
             }
             send(
                 stream,
@@ -197,15 +342,19 @@ fn revoke(
 
 /// A record that a token was issued or revoked. The token itself is never
 /// recorded.
-fn audit(state: &Arc<ChannelState>, bot_id: &str, path: &str, change: &str, now: &str) {
-    let entry = Json::object(vec![
+fn audit(state: &Arc<ChannelState>, target: &Target, path: &str, change: &str, now: &str) {
+    let mut entries = vec![
         ("path", Json::string(path)),
         ("route", Json::string("token")),
-        ("bot_id", Json::string(bot_id)),
+        ("target_kind", Json::string(target.kind)),
+        ("target_id", Json::string(&target.id)),
         ("status", Json::string(format!("token_{change}"))),
         ("received_at", Json::string(now)),
-    ]);
-    if let Err(error) = crate::scheduler::hook_deliveries::record(state, entry) {
+    ];
+    if target.kind == TARGET_BOT {
+        entries.push(("bot_id", Json::string(&target.id)));
+    }
+    if let Err(error) = crate::scheduler::hook_deliveries::record(state, Json::object(entries)) {
         eprintln!("hutch hooks: cannot record a token change: {error}");
     }
 }

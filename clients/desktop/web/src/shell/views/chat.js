@@ -9,6 +9,7 @@ import { renderRunDrawer } from "../run-drawer.js";
 import { renderCodeDiffCard } from "./code-diff.js";
 import { isProposalCard, renderProposalCard } from "./proposal-card.js";
 import { renderPasteChips, renderQueuedBanner } from "../composer-flows.js";
+import { renderComputerBanner, renderComputerPanel } from "./computer-panel.js";
 
 const ENGINE_DOWN = new Set([
   "connecting",
@@ -241,8 +242,10 @@ export function syncChatDaemon(root, state, daemon) {
 export function renderChat(data) {
   const {
     chat, chats, daemon, approvals, approvalNotices = {}, brief = null, privateNotice = "",
-    codingDiff = null, runDetail = null, drawerOpen = false, composerUi = {},
+    codingDiff = null, runDetail = null, drawerOpen = false, composerUi = {}, computer = null,
   } = data;
+  const computerSession = computer?.session || null;
+  const computerName = computer?.agentName || chat.assistant?.name || "Agent";
   const messages = chat.messages
     .map((message) => {
       const html = renderMessage(message, chat, chats, daemon);
@@ -268,6 +271,7 @@ export function renderChat(data) {
       <div class="chat-thread" role="log" aria-label="Conversation" aria-live="off">
         <div class="chat-column">
           <div class="chat-date">Today</div>
+          <div class="computer-banner-slot" data-computer-banner-slot>${renderComputerBanner(computerSession, computerName)}</div>
           ${privateNotice ? `<p class="private-closed-notice" data-private-closed-notice role="status">${escapeHtml(privateNotice)}</p>` : ""}
           <div data-brief-slot>${briefSlot}</div>
           ${needsSlot}
@@ -292,6 +296,11 @@ export function renderChat(data) {
         ${composerHtml(chat, daemon, down, busy, composerUi)}
       </div>
     </section>
+    <div class="computer-slot" data-computer-slot${computerSession ? "" : " hidden"}>${renderComputerPanel({
+      session: computerSession,
+      agentName: computerName,
+      actions: computer?.actions ?? null,
+    })}</div>
     ${renderRunDrawer({ detail: activeDetail, open: drawerOpen, activeRun: runView.run })}
   </div>`;
 }

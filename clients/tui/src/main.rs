@@ -121,6 +121,7 @@ fn apply_screen_override(app: &mut App, screen: Screen) {
         Screen::Providers => app.open_providers(),
         Screen::Themes => app.open_themes(),
         Screen::Computer => app.open_computer(),
+        Screen::ComputerLive => app.open_computer_live(),
         Screen::Conversations => app.open_conversations(),
         Screen::BotPackages => app.open_packages(),
         other => {
@@ -193,6 +194,7 @@ fn parse_args(args: &[String]) -> (PathBuf, Option<Screen>) {
                     "providers" => Some(Screen::Providers),
                     "themes" => Some(Screen::Themes),
                     "computer" => Some(Screen::Computer),
+                    "computer-live" => Some(Screen::ComputerLive),
                     "conversations" => Some(Screen::Conversations),
                     "packages" => Some(Screen::BotPackages),
                     _ => screen,

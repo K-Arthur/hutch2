@@ -44,8 +44,15 @@ export function abcClient(api) {
     computerRefresh: () => write("POST", "/v1/computer/diagnostics/refresh", {}, null),
     computerSessions: () => call("GET", "/v1/computer/sessions"),
     computerStop: (agentId) => write("POST", `/v1/computer/sessions/${enc(agentId)}/stop`, {}, null),
+    computerTakeover: (agentId) => write("POST", `/v1/computer/sessions/${enc(agentId)}/takeover`, {}, null),
+    computerHandback: (agentId) => write("POST", `/v1/computer/sessions/${enc(agentId)}/handback`, {}, null),
+    computerPause: (agentId) => write("POST", `/v1/computer/sessions/${enc(agentId)}/pause`, {}, null),
+    computerResume: (agentId) => write("POST", `/v1/computer/sessions/${enc(agentId)}/resume`, {}, null),
+    computerInput: (agentId, message) => call("POST", `/v1/computer/sessions/${enc(agentId)}/input`, message),
     computerAccess: (agentId) => call("GET", `/v1/agents/${enc(agentId)}/computer`),
     setComputerAccess: (agentId, body, key) => write("PUT", `/v1/agents/${enc(agentId)}/computer`, body, key),
+    addComputerSite: (agentId, body, key) => write("POST", `/v1/agents/${enc(agentId)}/computer/sites`, body, key),
+    removeComputerSite: (agentId, body, key) => write("POST", `/v1/agents/${enc(agentId)}/computer/sites/remove`, body, key),
     clearBrowserProfile: (agentId, key) => write("POST", `/v1/agents/${enc(agentId)}/computer/profile/clear`, {}, key),
     runScreen: (runId) => call("GET", `/v1/runs/${enc(runId)}/screen`),
   };
@@ -66,6 +73,10 @@ export function problemText(error) {
     agent_archived: "This agent is archived. Restore it to let it answer.",
     queue_full: "This agent already has 20 messages waiting here. Wait for it to catch up.",
     conversation_archived: "This conversation is archived. Restore it to post.",
+    no_browser: "This assistant's browser is not open.",
+    not_taken_over: "Take over the browser before controlling it.",
+    person_has_control: "You have control of this browser. Hand it back first.",
+    browser_stopped: "The browser was stopped.",
   };
   return known[code] || error.message || String(error);
 }

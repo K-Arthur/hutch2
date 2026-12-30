@@ -11,13 +11,7 @@ use super::super::proxy_policy::{entry_covers, ip_is_private};
 use super::BrowserProxy;
 use crate::json::Json;
 
-fn policy_dir(name: &str, host: &str, private: bool, auto_allow: bool) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "hutch-proxy-{name}-{}-{}",
-        std::process::id(),
-        crate::time::unix_millis()
-    ));
-    std::fs::create_dir_all(dir.join("policy")).expect("policy dir");
+fn write_policy(dir: &std::path::Path, host: &str, private: bool, auto_allow: bool) {
     let workspace = dir.join("workspace");
     std::fs::create_dir_all(&workspace).expect("workspace");
     let config = Json::object(vec![
@@ -49,6 +43,45 @@ fn policy_dir(name: &str, host: &str, private: bool, auto_allow: bool) -> std::p
         ("profile_by_bot", Json::object(Vec::new())),
     ]);
     std::fs::write(dir.join("policy/policy.json"), config.to_string()).expect("policy");
+}
+
+fn write_agent_sites(dir: &std::path::Path, sites: &[&str]) {
+    use crate::bots::config::{AllowedDomain, BotConfig, MemoryConfig, Schedule, save};
+    let domains = sites
+        .iter()
+        .map(|site| AllowedDomain {
+            value: site.to_string(),
+            include_subdomains: false,
+            added_at: "2026-12-20T00:00:00Z".to_string(),
+        })
+        .collect();
+    let config = BotConfig {
+        id: "alpha".to_string(),
+        name: "Alpha".to_string(),
+        face: "robot".to_string(),
+        job_description: "browses".to_string(),
+        persona: String::new(),
+        tools: vec!["hutch.computer_open".to_string()],
+        workspace: dir.join("workspace").to_string_lossy().to_string(),
+        schedule: Schedule::Manual,
+        triggers: Vec::new(),
+        memory: MemoryConfig::default(),
+        origin: Default::default(),
+        delegates: Vec::new(),
+        allowed_domains: domains,
+    };
+    save(dir, &config).expect("agent config");
+}
+
+fn policy_dir(name: &str, host: &str, private: bool, auto_allow: bool) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "hutch-proxy-{name}-{}-{}",
+        std::process::id(),
+        crate::time::unix_millis()
+    ));
+    std::fs::create_dir_all(dir.join("policy")).expect("policy dir");
+    write_policy(&dir, host, private, auto_allow);
+    write_agent_sites(&dir, &[host]);
     dir
 }
 
@@ -89,7 +122,7 @@ fn through(proxy: &BrowserProxy, request: &str) -> String {
 fn an_allowlisted_host_is_forwarded_and_any_other_host_is_refused() {
     let (port, seen) = target("target-ok");
     let dir = policy_dir("allow", "127.0.0.1", true, true);
-    let proxy = BrowserProxy::start(dir.clone()).expect("proxy");
+    let proxy = BrowserProxy::start(dir.clone(), "alpha".to_string()).expect("proxy");
     let allowed = through(
         &proxy,
         &format!("GET http://127.0.0.1:{port}/ok HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"),
@@ -113,7 +146,7 @@ fn an_allowlisted_host_is_forwarded_and_any_other_host_is_refused() {
 fn an_asking_host_needs_an_approved_action_in_this_session() {
     let (port, seen) = target("granted");
     let dir = policy_dir("asking", "127.0.0.1", true, false);
-    let proxy = BrowserProxy::start(dir.clone()).expect("proxy");
+    let proxy = BrowserProxy::start(dir.clone(), "alpha".to_string()).expect("proxy");
     let request =
         format!("GET http://127.0.0.1:{port}/ok HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
     let denied = through(&proxy, &request);
@@ -130,7 +163,7 @@ fn an_asking_host_needs_an_approved_action_in_this_session() {
 fn a_private_address_needs_a_private_allowlist_entry() {
     let (port, seen) = target("never");
     let dir = policy_dir("private", "127.0.0.1", false, true);
-    let proxy = BrowserProxy::start(dir.clone()).expect("proxy");
+    let proxy = BrowserProxy::start(dir.clone(), "alpha".to_string()).expect("proxy");
     let denied = through(
         &proxy,
         &format!("GET http://127.0.0.1:{port}/no HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"),
@@ -148,7 +181,7 @@ fn a_private_address_needs_a_private_allowlist_entry() {
 fn a_connect_tunnel_is_opened_only_for_an_allowlisted_host() {
     let (port, _) = target("ignored");
     let dir = policy_dir("connect", "127.0.0.1", true, true);
-    let proxy = BrowserProxy::start(dir.clone()).expect("proxy");
+    let proxy = BrowserProxy::start(dir.clone(), "alpha".to_string()).expect("proxy");
     let denied = through(
         &proxy,
         &format!("CONNECT localhost:{port} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"),
@@ -180,7 +213,9 @@ fn private_addresses_and_subdomain_patterns_are_classified() {
         "192.168.1.1",
         "169.254.169.254",
         "0.0.0.0",
+        "0.0.0.1",
         "100.64.0.1",
+        "240.0.0.1",
         "::1",
         "::ffff:127.0.0.1",
         "fc00::1",
@@ -204,4 +239,44 @@ fn private_addresses_and_subdomain_patterns_are_classified() {
     assert!(entry_covers(&entry, "example.com"));
     assert!(entry_covers(&entry, "a.example.com"));
     assert!(!entry_covers(&entry, "notexample.com"));
+}
+
+#[test]
+fn a_site_must_be_on_both_the_agent_grant_and_the_policy() {
+    let (port, seen) = target("narrowed");
+    let dir = policy_dir("both-lists", "127.0.0.1", true, true);
+    write_agent_sites(&dir, &["docs.python.org"]);
+    let proxy = BrowserProxy::start(dir.clone(), "alpha".to_string()).expect("proxy");
+    let request =
+        format!("GET http://127.0.0.1:{port}/no HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+    let denied = through(&proxy, &request);
+    assert!(denied.starts_with("HTTP/1.1 403"), "{denied}");
+    assert!(
+        denied.contains("not in the assistant's allowed sites"),
+        "{denied}"
+    );
+    assert_eq!(seen.load(Ordering::SeqCst), 0);
+    drop(proxy);
+
+    write_agent_sites(&dir, &["127.0.0.1"]);
+    let proxy = BrowserProxy::start(dir.clone(), "alpha".to_string()).expect("proxy");
+    let allowed = through(&proxy, &request);
+    assert!(allowed.starts_with("HTTP/1.1 200 OK"), "{allowed}");
+    assert_eq!(seen.load(Ordering::SeqCst), 1);
+    drop(proxy);
+
+    write_policy(&dir, "shop.example.com", false, true);
+    write_agent_sites(&dir, &["127.0.0.1"]);
+    let proxy = BrowserProxy::start(dir.clone(), "alpha".to_string()).expect("proxy");
+    let denied = through(&proxy, &request);
+    assert!(denied.starts_with("HTTP/1.1 403"), "{denied}");
+    assert!(denied.contains("not in the allowed domains"), "{denied}");
+    assert_eq!(seen.load(Ordering::SeqCst), 1);
+    drop(proxy);
+
+    let missing = BrowserProxy::start(dir.clone(), "nobody".to_string()).expect("proxy");
+    let denied = through(&missing, &request);
+    assert!(denied.starts_with("HTTP/1.1 403"), "{denied}");
+    assert!(denied.contains("no allowed sites"), "{denied}");
+    let _ = std::fs::remove_dir_all(dir);
 }

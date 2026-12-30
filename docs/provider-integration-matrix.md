@@ -159,5 +159,5 @@ gap), **restricted** (terms/eligibility or a policy rule blocks the route),
   (`daemon/src/provider/network.rs`).
 - CLI session tests: provider-owned session flags, stdin-only prompts and
   bounded spec validation (`daemon/src/provider/cli_runtime.rs`).
-- Contract amendments: C4 1.4.0 and C1 1.20.0 with conformance evidence in
-  `contracts/conformance/v1.14-c4.json` and `v1.20-c1.json`.
+- Contract amendments: C4 1.4.0 and C1 1.23.0 with conformance evidence in
+  `contracts/conformance/v1.14-c4.json` and `v1.23-c1.json`.

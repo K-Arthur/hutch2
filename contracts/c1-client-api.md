@@ -1,4 +1,4 @@
-# C1: Client API contract (v1.20)
+# C1: Client API contract (v1.23)
 
 Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
@@ -978,9 +978,9 @@ offers none of them.
   `POST /v1/computer/sessions/{agent_id}/stop` closes one.
 - `GET /v1/agents/{agent_id}/computer` reads an assistant's computer access:
   `browser`, `desktop` (always false in this version), `level` 0, its
-  profile folder, and the sites the policy allows, or `policy_unavailable`
-  with the reason when the policy cannot be read (then every site is
-  refused). `PUT` with
+  profile folder, and the sites in its capability grant, or
+  `policy_unavailable` with the reason when the policy cannot be read (then
+  every site is refused). `PUT` with
   `{browser: bool}` grants or removes the six `hutch.computer_*` tools;
   `{desktop: true}` answers `422 desktop_not_available`.
   `POST .../computer/profile/clear` deletes the profile (`409 browser_open`
@@ -1027,7 +1027,92 @@ C1 moves to `1.19.0` additively for computer use approvals with a page picture
 
 ## v1.20 amendment (December 29, 2026)
 
-C1 moves to `1.20.0` additively for the model, media and search provider
+C1 moves to `1.20.0` additively with routine workflows. Routine files move
+to schema `1.1.0` and `1.0.0` files are still read with the new defaults.
+
+- A routine may carry `triggers` (`webhook` with a path, or `watcher` with a
+  configured `source_id`), up to eight; `steps` of 1 to 16 items in order:
+  `agent_turn`, `wait {seconds}`, `notify {text?}` and a typed deterministic
+  `condition {check: "page_changed", url}` (never a script);
+  `delivery {conversation, feed, phone: "off", webhook: "off"}` (phone and
+  outbound webhooks are refused with `422 delivery_not_supported`); and
+  `failure_alert {after_failures, cooldown_seconds}`. Validation codes added:
+  `notify_needs_answer`, `condition_needs_page`, `invalid_condition`,
+  `delivery_not_supported`, `trigger_not_supported`.
+- A firing runs its steps in order on the same scheduler tick and records:
+  `routine step` progress (`running`, `waiting`, `waiting_for_you`, `done`,
+  `failed`, `skipped`), `routine trigger`, `routine delivery`, and
+  `routine failure alert`. A step that may have acted is never retried;
+  `completion_status` adds `skipped` for a false condition.
+- `GET /v1/routines/{id}/runs` adds `trigger_kind`, `run_id`, `attempt`,
+  `max_attempts`, `waiting_for_you`, `approval_id`, `steps` and `deliveries`.
+- `GET /v1/routines/deliveries` lists notification and failure-alert
+  deliveries (`target` `conversation` or `feed`, `kind` `notify` or `alert`);
+  the Feed reads the scrubbed `feed` texts.
+- `POST /v1/hooks/token` accepts `target_kind` (`bot` or `routine`) and
+  `target_id` (or legacy `bot_id`), issues tokens for routine webhook
+  triggers, and `DELETE /v1/hooks/token` revokes them by the same target
+  query. `GET /v1/hooks` adds `target_kind`, `target_id` and `routine_id`
+  alongside the existing `bot_id` rows. The token file moves to schema
+  `1.1.0`; `1.0.0` entries read as `bot` targets. `/hooks/<path>` fires
+  matching routine triggers under the same token, rate, size, idempotency
+  and untrusted-event rules as assistant triggers.
+
+## v1.21 amendment (December 29, 2026)
+
+C1 moves to `1.21.0` additively with per-assistant allowed sites. The global
+policy's domain allowlist still decides what any browser may reach; an
+assistant's own list only narrows it, never widens it. A site must match both
+lists, and a site on neither list stays refused.
+
+- `GET /v1/agents/{agent_id}/computer` now returns `allowed_sites` as the
+  sites in the assistant's capability grant, each `{value,
+  include_subdomains, added_at, allowed_by_policy, auto_allow, private,
+  policy_include_subdomains}`. `allowed_by_policy` is false when the global
+  policy does not cover the site; the site is stored but stays refused.
+  `allowed_sites` is empty until the person adds a site.
+- `POST /v1/agents/{agent_id}/computer/sites` with
+  `{value, include_subdomains?}` and an `Idempotency-Key` adds or updates one
+  site in the assistant's grant (`422 invalid_domain` for anything but a
+  normalized host name or IP literal, `422 too_many_sites` above 200). A
+  replayed key changes nothing and returns the current access view.
+- `POST /v1/agents/{agent_id}/computer/sites/remove` with `{value}` and an
+  `Idempotency-Key` removes one site from the grant; a site not listed leaves
+  the view unchanged.
+- The agent's capability grant (`<app-data>/bots/<id>.json`, schema `1.3.0`)
+  carries `allowed_domains`; the agent bridge offers no route to edit it, so
+  only the person can change the list.
+
+## v1.22 amendment (December 29, 2026)
+
+C1 moves to `1.22.0` additively with browser take-over and the live panel.
+Every route is behind the daemon's bearer token; the agent bridge offers
+none of them.
+
+- `GET /v1/computer/sessions` items gain `state`: `agent_controlled`,
+  `paused` or `take_over`.
+- `POST /v1/computer/sessions/{agent_id}/takeover` moves the browser to the
+  person; the agent's waiting calls pause in the daemon without a browser
+  step (not stalled). `.../handback` refreshes the address, clears refs and
+  marks the next snapshot untrusted. `.../pause` and `.../resume` pause or
+  resume the agent. Repeating the current state returns the same view;
+  invalid controller moves answer 409; a missing browser answers 404
+  `no_browser`.
+- `POST .../input` forwards one validated `input_mouse`, `input_keyboard` or
+  `input_insert_text` event only while `state` is `take_over` (409
+  `not_taken_over` otherwise, 400 `invalid_input` for stream control messages
+  or out-of-range values).
+- `GET .../live` is an SSE stream while a panel is open: initial `state`,
+  then state changes, loopback `frame`, `status`, `url` and `tabs` messages.
+  Frames are never stored and the browser helper's screencast stops when the
+  last viewer leaves unless the person has control.
+- Controller changes are appended to the leased run as unmapped records
+  (`source: hutch:computer`, `reason: computer.session.state`); the panel
+  opens from the run's event stream without polling.
+
+## v1.23 amendment (December 29, 2026)
+
+C1 moves to `1.23.0` additively for the model, media and search provider
 ecosystem. The provider catalog read model adds `GET /v1/providers` (optional
 `category`, `capability` and `group` filters plus counts), `GET
 /v1/providers/{id}` and `GET /v1/providers/{id}/models`; entries include
@@ -1053,14 +1138,14 @@ providers add configuration and key routes (`GET /v1/websearch`, `GET
 /v1/websearch/providers`, `PUT|POST /v1/websearch/config`, `POST|DELETE
 /v1/websearch/providers/{id}/key`; `credential_ref` must be the dedicated search
 slot). `POST /v1/media/generate` is accepted as an alias of `POST
-/v1/media/generation`. All additions use the existing bearer auth,
-Problem shapes, credential-store references (secrets never returned) and
-policy/spend enforcement; existing clients that ignore these routes and fields
-remain correct. Unknown capabilities are never advertised as supported.
+/v1/media/generation`. All additions use the existing bearer auth, Problem
+shapes, credential-store references (secrets never returned) and policy/spend
+enforcement; existing clients that ignore these routes and fields remain
+correct. Unknown capabilities are never advertised as supported.
 
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.20.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.23.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -1088,7 +1173,7 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 agent routes and direct, routine and channel conversations; the v1.10 amendment
 adds group conversations, their participant routes, the hand-off route and
 agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
-adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. The v1.20 amendment adds the model/media/search provider catalog, account, runtime, generation-job and search-config routes along with integration-matrix fields. Additive fields may land in `/v1`
+adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. The v1.23 amendment adds the model/media/search provider catalog, account, runtime, generation-job and search-config routes along with integration-matrix fields. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

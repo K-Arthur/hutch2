@@ -270,6 +270,7 @@ impl App {
             KeyCode::Char('p') | KeyCode::Char(' ') => self.toggle_routine_pause(),
             KeyCode::Char('r') => self.run_selected_routine(),
             KeyCode::Char('h') => self.open_routine_history(),
+            KeyCode::Char('f') => self.cycle_routines_filter(),
             KeyCode::Char(pressed @ ('w' | 'x')) => self.hook_token_key(pressed),
             KeyCode::Char('n') => self.open_new_routine(),
             KeyCode::Char('e') => self.open_edit_routine(),

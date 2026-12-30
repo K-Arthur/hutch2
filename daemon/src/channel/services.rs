@@ -9,6 +9,7 @@ pub(super) struct ChannelServices {
     pub(super) media: Arc<crate::media::MediaService>,
     pub(super) studio: Arc<crate::studio::StudioService>,
     pub(super) mcp: Arc<crate::mcp::McpRegistry>,
+    pub(super) scrubber: Arc<crate::scrub::SecretScrubber>,
     pub(super) vault: Result<Arc<crate::vault::Vault>, String>,
     pub(super) mail: Arc<crate::mail::MailService>,
 }
@@ -29,7 +30,7 @@ pub(super) fn build_services(
         app_data.to_path_buf(),
         policy.files().workspace.clone(),
         Arc::clone(&credentials),
-        scrubber,
+        Arc::clone(&scrubber),
     ));
     let vault = crate::vault::Vault::open(app_data)
         .map(Arc::new)
@@ -60,6 +61,7 @@ pub(super) fn build_services(
             Arc::new(crate::provider::SystemHttp),
         )),
         mcp,
+        scrubber,
         vault,
         mail,
     }

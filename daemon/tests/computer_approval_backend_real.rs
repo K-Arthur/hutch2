@@ -6,7 +6,7 @@ mod page_server_support;
 #[path = "support/mod.rs"]
 mod support;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -45,6 +45,7 @@ fn installed() -> (support::TestDir, PathBuf) {
     );
     std::fs::create_dir_all(app_data.join("policy")).expect("policy dir");
     std::fs::write(app_data.join("policy/policy.json"), policy).expect("policy");
+    support::write_agent_with_site(&app_data, "alpha", "127.0.0.1");
     hutch_daemon::computer::backend::install(
         &app_data,
         &env_path("HUTCH_AGENT_BROWSER_BIN"),
@@ -192,4 +193,115 @@ fn an_approval_preview_takes_one_redacted_picture_and_keeps_it_private() {
         "left running: {:?}",
         browser_processes(&app_data)
     );
+}
+
+const OBSERVER_PAGE: &str = r#"<html><body>
+<label>Secret <input type=password value="hunter2"></label>
+<button type="button">Save</button>
+<script>
+new MutationObserver((mutations) => {
+  for (const mutation of mutations) {
+    for (const node of mutation.addedNodes) {
+      if (node.nodeType === 1 && node.hasAttribute && node.hasAttribute('data-hutch-preview')) {
+        node.remove();
+      }
+    }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+</script></body></html>"#;
+
+const FRAME_PAGE: &str = r#"<html><body>
+<button type="button">Save</button>
+<iframe sandbox srcdoc="<input type=password>"></iframe>
+</body></html>"#;
+
+const SHADOW_PAGE: &str = r#"<html><body>
+<div id="host"></div>
+<button type="button">Save</button>
+<script>
+const root = document.getElementById('host').attachShadow({ mode: 'open' });
+root.innerHTML = '<label>Secret <input type=password value="hunter2"></label>';
+</script></body></html>"#;
+
+fn preview_of(html: &'static str) -> (support::TestDir, PathBuf, Json) {
+    let (dir, app_data) = installed();
+    let computer = computer(&app_data);
+    let server = page_server_support::PageServer::start(html);
+    computer
+        .call(
+            "run-1",
+            "alpha",
+            "computer_open",
+            &Json::object(vec![("url", Json::string(server.url()))]),
+            &app_data,
+        )
+        .unwrap_or_else(|failure| panic!("open failed: {failure:?}"));
+    let snapshot = computer
+        .call(
+            "run-1",
+            "alpha",
+            "computer_snapshot",
+            &Json::object(vec![]),
+            &app_data,
+        )
+        .expect("snapshot");
+    let snapshot = snapshot
+        .get("page")
+        .and_then(Json::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let save = element_ref(&snapshot, "button", "Save");
+    let arguments = Json::object(vec![("ref", Json::string(save))]);
+    let judged = computer
+        .classify("alpha", "computer_click", &arguments, &app_data)
+        .expect("judged click");
+    let payload = computer
+        .approval_preview("run-1", "alpha", &judged, "save the draft")
+        .expect("preview");
+    drop(computer);
+    (dir, app_data, payload)
+}
+
+fn no_picture_files(app_data: &Path) -> bool {
+    let root = app_data.join("computer/screenshots");
+    std::fs::read_dir(root)
+        .map(|entries| {
+            entries
+                .flatten()
+                .all(|entry| entry.path().extension().and_then(|ext| ext.to_str()) != Some("png"))
+        })
+        .unwrap_or(true)
+}
+
+#[test]
+#[ignore = "needs HUTCH_AGENT_BROWSER_BIN and HUTCH_CHROME_BIN"]
+fn a_page_that_removes_the_overlay_gets_no_picture() {
+    let (_dir, app_data, payload) = preview_of(OBSERVER_PAGE);
+    assert!(
+        matches!(payload.get("screenshot"), Some(Json::Null)),
+        "an unredacted picture was kept: {payload}"
+    );
+    assert!(no_picture_files(&app_data), "a PNG was left in the store");
+}
+
+#[test]
+#[ignore = "needs HUTCH_AGENT_BROWSER_BIN and HUTCH_CHROME_BIN"]
+fn a_page_with_an_uninspected_frame_gets_no_picture() {
+    let (_dir, app_data, payload) = preview_of(FRAME_PAGE);
+    assert!(
+        matches!(payload.get("screenshot"), Some(Json::Null)),
+        "a picture was kept without inspecting the frame: {payload}"
+    );
+    assert!(no_picture_files(&app_data), "a PNG was left in the store");
+}
+
+#[test]
+#[ignore = "needs HUTCH_AGENT_BROWSER_BIN and HUTCH_CHROME_BIN"]
+fn a_secret_field_in_a_shadow_root_still_gets_a_picture() {
+    let (_dir, _app_data, payload) = preview_of(SHADOW_PAGE);
+    assert!(
+        !matches!(payload.get("screenshot"), None | Some(Json::Null)),
+        "the shadow-root page picture was refused: {payload}"
+    );
+    assert_picture_file(&_app_data, &payload);
 }

@@ -117,6 +117,11 @@ fn row(file: &Value, bots: &[Value], live: bool) -> Value {
         .filter(|name| !name.trim().is_empty())
         .unwrap_or(id);
     let schedule = file.get("schedule").cloned().unwrap_or(Value::Null);
+    let triggers = file.get("triggers").cloned().unwrap_or(json!([]));
+    let steps_count = file
+        .get("steps")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
     json!({
         "id": format!("{ROW_PREFIX}{id}"),
         "routine_id": id,
@@ -126,14 +131,53 @@ fn row(file: &Value, bots: &[Value], live: bool) -> Value {
         "assistant_name": assistant_name,
         "resident": resident,
         "schedule": schedule_words(&schedule),
+        "when": when_words(&schedule, &triggers),
         "timezone": text(&schedule, "timezone"),
+        "steps_count": steps_count,
         "next_fire_at": if live && enabled { file.get("next_fire_at").cloned().unwrap_or(Value::Null) } else { Value::Null },
         "last_result": file.get("last_firing").and_then(last_result),
+        "last_firing_id": file.pointer("/last_firing/firing").cloned().unwrap_or(Value::Null),
+        "waiting_for_you": file.pointer("/last_firing/waiting_for_you").and_then(Value::as_bool) == Some(true),
         "status": if enabled { "Active" } else { "Paused" },
         "enabled": enabled,
         "toggle_scope": "routine",
         "can_change": live,
     })
+}
+
+/// The schedule together with its webhook and watcher triggers, in words for
+/// the Routines table's When column.
+pub fn when_words(schedule: &Value, triggers: &Value) -> String {
+    let items: Vec<String> = triggers
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|trigger| match text(trigger, "kind") {
+            Some("webhook") => {
+                let path = text(trigger, "path").unwrap_or("");
+                let path = if path.starts_with('/') {
+                    path.to_string()
+                } else {
+                    format!("/{path}")
+                };
+                Some(format!("When a webhook calls /hooks{path}"))
+            }
+            Some("watcher") => Some(format!(
+                "When watcher {} sees a change",
+                text(trigger, "source_id").unwrap_or("?")
+            )),
+            _ => None,
+        })
+        .collect();
+    let manual = text(schedule, "kind") == Some("manual");
+    let schedule = schedule_words(schedule);
+    if items.is_empty() {
+        return schedule;
+    }
+    if manual {
+        return items.join(" · ");
+    }
+    format!("{schedule} · {}", items.join(" · "))
 }
 
 /// The schedule in words. Cron forms that are not a daily, weekday or
@@ -198,35 +242,73 @@ fn every_words(seconds: u64) -> String {
     }
 }
 
-/// What the last firing did and what came of it (Figma AI01, Last result).
-pub fn last_result(firing: &Value) -> Option<Value> {
-    if !firing.is_object() {
-        return None;
-    }
+fn result_word(firing: &Value) -> (&'static str, Option<&'static str>, &'static str) {
     let run = text(firing, "run_status").unwrap_or("");
     let completion = text(firing, "completion_status").unwrap_or("");
-    let (word, result, tone) = match (run, completion) {
+    let waiting = firing.get("waiting_for_you").and_then(Value::as_bool) == Some(true);
+    match (run, completion) {
+        (_, "skipped") => ("Skipped", None, "none"),
+        _ if waiting => ("Waiting for you", None, "warn"),
         (_, "failed") | ("failed", _) => ("Failed", None, "bad"),
         ("fired", "succeeded") => ("Ran", Some("Succeeded"), "ok"),
+        ("fired", "pending") => ("Running", None, "warn"),
         ("fired", _) => ("Ran", Some("Result unknown"), "warn"),
         ("interrupted", _) => ("Interrupted", Some("Result unknown"), "warn"),
         ("skipped", _) => ("Skipped", None, "none"),
         ("retrying", _) => ("Retrying", None, "warn"),
         ("queued", _) => ("Queued", None, "none"),
         _ => ("Starting", None, "none"),
-    };
+    }
+}
+
+fn current_step(firing: &Value) -> Option<String> {
+    firing
+        .get("steps")
+        .and_then(Value::as_array)
+        .and_then(|steps| {
+            steps.iter().find(|step| {
+                matches!(
+                    text(step, "status"),
+                    Some("running" | "waiting" | "waiting_for_you")
+                )
+            })
+        })
+        .and_then(|step| {
+            text(step, "label")
+                .map(str::to_string)
+                .or_else(|| text(step, "kind").map(str::to_string))
+        })
+}
+
+fn result_detail(firing: &Value, word: &str, attempt: Option<u64>) -> Option<String> {
+    let step = current_step(firing);
+    match word {
+        "Waiting for you" => step.map(|label| format!("approval parked · {label}")),
+        "Running" => step,
+        "Skipped" => match text(firing, "skip_reason") {
+            Some("condition_not_met") => Some("condition not met".to_string()),
+            Some(reason) => Some(format!("skipped: {reason}")),
+            None => None,
+        },
+        "Retrying" => Some(format!("attempt {}", attempt.unwrap_or(1))),
+        _ if attempt.unwrap_or(1) > 1 => attempt.map(|number| format!("attempt {number}")),
+        _ => None,
+    }
+}
+
+/// What the last firing did and what came of it (Figma AI01, Last result).
+pub fn last_result(firing: &Value) -> Option<Value> {
+    if !firing.is_object() {
+        return None;
+    }
+    let (word, result, tone) = result_word(firing);
     let attempt = firing
         .get("attempts")
         .and_then(Value::as_array)
         .and_then(|attempts| attempts.last())
         .and_then(|attempt| attempt.get("attempt"))
         .and_then(Value::as_u64);
-    let detail = match word {
-        "Skipped" => text(firing, "skip_reason").map(|reason| format!("skipped: {reason}")),
-        "Retrying" => Some(format!("attempt {}", attempt.unwrap_or(1))),
-        _ if attempt.unwrap_or(1) > 1 => attempt.map(|number| format!("attempt {number}")),
-        _ => None,
-    };
+    let detail = result_detail(firing, word, attempt);
     Some(json!({
         "run": word,
         "result": result,

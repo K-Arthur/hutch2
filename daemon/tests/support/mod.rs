@@ -315,6 +315,19 @@ pub fn write_agent(app_data: &Path, id: &str, workspace: &Path) -> PathBuf {
     write_agent_with_tools(app_data, id, workspace, &[])
 }
 
+/// Writes an agent config whose browser may open `site` under `policy.json`.
+pub fn write_agent_with_site(app_data: &Path, id: &str, site: &str) {
+    let workspace = app_data.join("workspace");
+    write_agent_with_tools(app_data, id, &workspace, &["hutch.computer_open"]);
+    let site = Json::object(vec![
+        ("value", Json::string(site)),
+        ("include_subdomains", Json::from(false)),
+        ("added_at", Json::string("2026-12-20T00:00:00Z")),
+    ]);
+    let patch = Json::object(vec![("allowed_domains", Json::Array(vec![site]))]);
+    hutch_daemon::bots::patch_from_json(app_data, id, &patch).expect("agent site");
+}
+
 /// As [`write_agent`], granting the named tools.
 pub fn write_agent_with_tools(
     app_data: &Path,
@@ -338,6 +351,7 @@ pub fn write_agent_with_tools(
         memory: MemoryConfig::default(),
         origin: Default::default(),
         delegates: Vec::new(),
+        allowed_domains: Vec::new(),
     };
     save(app_data, &config).expect("save agent");
     workspace

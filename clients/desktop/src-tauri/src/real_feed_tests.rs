@@ -104,6 +104,43 @@ fn feed_with_runs(status: u16, body: &str) -> Value {
 }
 
 #[test]
+fn routine_feed_deliveries_become_cards_with_an_open_run_link() {
+    let dir = mock::scratch("feed-routines");
+    let deliveries = json!([{
+        "routine_id": "digest", "firing": "routine:digest:1", "kind": "notify",
+        "target": "feed", "status": "delivered", "title": "Morning digest",
+        "text": "3 new grant calls", "delivered_at": "2026-12-29T10:00:00Z"
+    }]);
+    let (client, _server) = mock::serve_by_path(
+        vec![
+            ("/v1/runs?limit=100", 200, "[]".to_string()),
+            (
+                "/v1/routines/deliveries?target=feed&limit=12",
+                200,
+                deliveries.to_string(),
+            ),
+        ],
+        20,
+    );
+    let view = feed_view(Some(&client), &dir);
+    let cards = view["cards"].as_array().expect("cards");
+    let card = cards
+        .iter()
+        .find(|card| {
+            card["id"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("routine-digest"))
+        })
+        .expect("routine card");
+    assert_eq!(card["title"], "3 new grant calls");
+    assert_eq!(card["body"], "3 new grant calls");
+    assert_eq!(
+        card["actions"][0]["href"],
+        "#/routines?run=digest&firing=routine:digest:1"
+    );
+}
+
+#[test]
 fn the_feed_says_so_when_live_runs_cannot_be_read() {
     let problem = json!({"code": "internal_error", "message": "transcript store is locked"});
     let view = feed_with_runs(503, &problem.to_string());

@@ -96,7 +96,7 @@ then `bot.removed`.
 `v1.3-c4.json` validates a C4 1.3.0 provider record carrying `protocol`,
 `region` and `runtimes`; `v1.14-c4.json` validates a C4 1.4.0 record with
 `organization`, `project`, `api_version` and model `canonical_id`/`aliases`/
-`route_capabilities`; `v1.20-c1.json` validates the `ProviderCatalog` entry
+`route_capabilities`; `v1.23-c1.json` validates the `ProviderCatalog` entry
 and the `MediaProviderEntry`/`GenerationJob` media provider shapes.
 
 The checker validates the v1.1 through v1.8 JSONL records against C3 (and

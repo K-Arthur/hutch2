@@ -37,6 +37,13 @@ fn env_path(name: &str) -> PathBuf {
 fn browser_harness(name: &str, host_auto_allow: bool) -> (RealHarness, PathBuf) {
     let h = RealHarness::with_bridge(name);
     let workspace = h.create_agent_with_tools("shopper", TOOLS);
+    let (status, added) = h.call(
+        "POST",
+        "/v1/agents/shopper/computer/sites",
+        Some("real-site-0001"),
+        r#"{"value":"127.0.0.1","include_subdomains":false}"#,
+    );
+    assert_eq!(status, 200, "add shopper's site: {added}");
     hutch_daemon::computer::backend::install(
         &h.app_data,
         &env_path("HUTCH_AGENT_BROWSER_BIN"),
@@ -51,7 +58,7 @@ fn allow_host(h: &RealHarness, workspace: &Path, host: &str, auto_allow: bool) {
     let dir = h.app_data.join("policy");
     std::fs::create_dir_all(&dir).expect("policy dir");
     let document = format!(
-        r#"{{"policy_version":"1.1.0","workspace":"{}","park_ttl_seconds":60,"barred_classes":["sign"],"allowlists":{{"paths":[],"commands":[],"domains":[{{"id":"shop","value":"{host}","private":true,"include_subdomains":false,"auto_allow":{auto_allow}}}]}},"caps":{{}},"profile_by_bot":{{}}}}"#,
+        r#"{{"policy_version":"1.1.0","workspace":"{}","park_ttl_seconds":60,"barred_classes":["sign"],"allowlists":{{"paths":[],"commands":[],"domains":[{{"id":"shop","value":"{host}","private":true,"include_subdomains":false,"auto_allow":{auto_allow}}},{{"id":"localhost","value":"localhost","private":true,"include_subdomains":false,"auto_allow":{auto_allow}}}]}},"caps":{{}},"profile_by_bot":{{}}}}"#,
         workspace.display()
     );
     std::fs::write(dir.join("policy.json"), document).expect("policy");
@@ -303,13 +310,29 @@ fn a_save_click_on_an_allowed_host_runs_and_place_order_is_refused_as_paying() {
 fn a_host_that_is_not_allowlisted_is_never_opened() {
     let server = page_server_support::PageServer::start(PAGE);
     let (h, _) = browser_harness("zc-computer-denied", true);
-    let url = format!("http://localhost:{}/", server.port);
+    let url = format!("http://not-allowlisted.invalid:{}/", server.port);
     let run = h.start_run("shopper", &format!("BROWSE {url}"), "computer-denied");
     assert_eq!(h.wait_terminal_within(&run, BROWSER_RUN), "completed");
     assert_eq!(verdicts(&h, &run), vec!["deny".to_string()]);
     assert!(
         server.requests().is_empty(),
         "the page was fetched: {:?}",
+        server.requests()
+    );
+}
+
+#[test]
+#[ignore = "needs HUTCH_ZEROCLAW_BIN, HUTCH_AGENT_BROWSER_BIN and HUTCH_CHROME_BIN"]
+fn a_policy_host_missing_from_the_agents_grant_is_never_opened() {
+    let server = page_server_support::PageServer::start(PAGE);
+    let (h, _) = browser_harness("zc-computer-grant-denied", true);
+    let url = format!("http://localhost:{}/", server.port);
+    let run = h.start_run("shopper", &format!("BROWSE {url}"), "computer-grant-denied");
+    assert_eq!(h.wait_terminal_within(&run, BROWSER_RUN), "completed");
+    assert_eq!(verdicts(&h, &run), vec!["deny".to_string()]);
+    assert!(
+        server.requests().is_empty(),
+        "the page was fetched despite the assistant's grant: {:?}",
         server.requests()
     );
 }

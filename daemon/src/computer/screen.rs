@@ -86,6 +86,29 @@ fn note(record: &Json) -> Option<(u64, Json)> {
         )
     } else if source == COMPUTER_SOURCE {
         let reason = text(record, &["reason"]).unwrap_or("");
+        if reason == "computer.session.state" {
+            let state = text(raw, &["state"]).unwrap_or("");
+            let change = text(raw, &["reason"]).unwrap_or("");
+            let sentence = match (state, change) {
+                ("agent_controlled", "start") => "The browser started",
+                ("take_over", _) => "You took over the browser",
+                ("agent_controlled", "handback") => {
+                    "You handed the browser back; the page may have changed"
+                }
+                ("paused", _) => "You paused the browser",
+                ("agent_controlled", "resume") => "You resumed the browser",
+                ("closed", _) => "The browser closed",
+                _ => "The browser's controller changed",
+            };
+            return Some((
+                seq,
+                Json::object(vec![
+                    ("kind", Json::string("session")),
+                    ("at", Json::from(at)),
+                    ("sentence", Json::string(sentence)),
+                ]),
+            ));
+        }
         match (reason, text(raw, &["why"])) {
             ("computer session started", _) => ("session", "The browser started".to_string()),
             (_, Some(why)) => ("session", format!("The browser closed: {why}")),

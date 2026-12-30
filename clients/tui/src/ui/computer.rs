@@ -8,13 +8,14 @@ use crate::app::App;
 use crate::cell::{CellBuffer, Line, Style, draw_line, push_span};
 use crate::theme::Role;
 use crate::ui::chrome::{reserve_footer, screen_frame};
-use crate::ui::components::fit_line;
+use crate::ui::components::{PanelStyle, centered_x, draw_panel, fit_line};
 use crate::ui::t5_common::{draw_header, section_header, settings_tabs};
 
-const HINTS: [(&str, &str); 6] = [
+const HINTS: [(&str, &str); 7] = [
     ("k", "check again"),
     ("a", "next agent"),
     ("space", "browser on/off"),
+    ("n", "add site"),
     ("s", "stop browser"),
     ("1-6", "tabs"),
     ("esc", "back"),
@@ -95,7 +96,13 @@ fn sites_words(access: &Value) -> (String, Role) {
                         } else {
                             ""
                         };
-                    format!("{}{more}", text(site, "value"))
+                    let blocked =
+                        if site.get("allowed_by_policy").and_then(Value::as_bool) == Some(false) {
+                            " (not in your policy)"
+                        } else {
+                            ""
+                        };
+                    format!("{}{more}{blocked}", text(site, "value"))
                 })
                 .collect()
         })
@@ -243,6 +250,107 @@ fn body_lines(app: &App, width: usize) -> Vec<Line> {
         lines.push(fit_line(&line, width));
     }
     lines
+}
+
+fn site_overlay_lines(
+    app: &App,
+    agent: &str,
+    value: &str,
+    include_subdomains: bool,
+    error: Option<&str>,
+) -> Vec<Line> {
+    let text_line = |text: String, role: Role| {
+        let mut line = Line::new();
+        push_span(&mut line, text, Style::new().fg(role));
+        line
+    };
+    let mut lines = Vec::new();
+    let mut title = Line::new();
+    push_span(
+        &mut title,
+        format!("Add a site for {agent}"),
+        Style::new().fg(Role::Text).bold(),
+    );
+    lines.push(title);
+    lines.push(Line::new());
+    let mut field = Line::new();
+    push_span(&mut field, "> ", Style::new().fg(Role::Primary).bold());
+    let shown = if value.is_empty() {
+        "shop.example.com".to_string()
+    } else {
+        format!("{value}{}", if app.unicode { "▌" } else { "|" })
+    };
+    push_span(
+        &mut field,
+        shown,
+        Style::new().fg(if value.is_empty() {
+            Role::Tertiary
+        } else {
+            Role::Text
+        }),
+    );
+    lines.push(field);
+    let box_mark = if include_subdomains { "[x]" } else { "[ ]" };
+    let mut scope = text_line(format!("{box_mark} also allow its subdomains"), Role::Text);
+    push_span(&mut scope, "  (tab)", Style::new().fg(Role::Tertiary));
+    lines.push(scope);
+    lines.push(Line::new());
+    lines.push(text_line(
+        "A site opens only when your policy also allows it. Any other site stays refused."
+            .to_string(),
+        Role::Tertiary,
+    ));
+    if let Some(error) = error {
+        lines.push(text_line(error.to_string(), Role::Error));
+    }
+    lines.push(text_line(
+        "tab subdomains · enter add · esc cancel".to_string(),
+        Role::Tertiary,
+    ));
+    lines
+}
+
+/// The add-a-site dialog over Settings · Computer use: type the site, tab
+/// toggles whether its subdomains are included, enter sends it.
+#[allow(clippy::too_many_arguments)]
+pub fn render_site_overlay(
+    buffer: &mut CellBuffer,
+    app: &App,
+    width: usize,
+    height: usize,
+    agent: &str,
+    value: &str,
+    include_subdomains: bool,
+    error: Option<&str>,
+) {
+    let box_w = width.saturating_sub(4).clamp(40, 72);
+    let box_h = 10.min(height.saturating_sub(2)).max(8);
+    let x = centered_x(width, box_w);
+    let y = centered_x(height, box_h);
+    draw_panel(
+        buffer,
+        x,
+        y,
+        box_w,
+        box_h,
+        PanelStyle::new(Role::Panel, Role::Focus, app.unicode, true),
+    );
+    let inner_w = box_w.saturating_sub(4);
+    for (offset, line) in site_overlay_lines(app, agent, value, include_subdomains, error)
+        .iter()
+        .enumerate()
+    {
+        if y + 1 + offset >= y + box_h - 1 {
+            break;
+        }
+        draw_line(
+            buffer,
+            x + 2,
+            y + 1 + offset,
+            &fit_line(line, inner_w),
+            inner_w,
+        );
+    }
 }
 
 pub fn render(buffer: &mut CellBuffer, app: &App, width: usize, height: usize) {

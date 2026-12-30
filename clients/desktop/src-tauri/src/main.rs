@@ -8,6 +8,7 @@ mod channel_jobs;
 mod commands;
 mod commands_abc;
 mod commands_account;
+mod commands_computer;
 mod commands_connect;
 mod commands_creator_plan;
 mod commands_export;

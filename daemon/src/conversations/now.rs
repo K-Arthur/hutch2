@@ -3,8 +3,11 @@
 //! so the caller can record the run it started, or waits in the queue when
 //! the agent is answering something else.
 
+use crate::store::EventType;
+
 use super::dispatch::Launch;
 use super::ops::{CreateRequest, PostRequest};
+use super::records::{check_post, message_entries};
 use super::{ConversationError, Conversations, lock};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +74,34 @@ impl Conversations {
         };
         self.wake();
         Ok(outcome)
+    }
+
+    /// Posts a message from Hutch itself into a conversation without queuing
+    /// or starting an agent turn. Used for routine results and failure alerts.
+    pub fn post_notice(
+        &self,
+        id: &str,
+        author_id: &str,
+        text: &str,
+    ) -> Result<String, ConversationError> {
+        let meta = self.get(id)?;
+        let request = PostRequest {
+            author_kind: "hutch",
+            author_id: Some(author_id.to_string()),
+            text: text.to_string(),
+            prompt: None,
+            in_reply_to: None,
+            deadline: None,
+            extras: Default::default(),
+        };
+        check_post(&meta, &request)?;
+        let message_id = self.mint("msg");
+        self.append(
+            EventType::MessagePosted,
+            id,
+            message_entries(&message_id, &request, &[]),
+        )?;
+        Ok(message_id)
     }
 
     /// Whether the agent is answering or about to answer a turn.

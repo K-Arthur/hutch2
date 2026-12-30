@@ -18,7 +18,11 @@ pub(crate) fn record(stream: &mut TcpStream, store_seq: u64, value: &Json) -> io
 }
 
 pub(crate) fn state(stream: &mut TcpStream, value: &Json) -> io::Result<()> {
-    let event = format!("event: state\ndata: {value}\n\n");
+    event(stream, "state", value)
+}
+
+pub(crate) fn event(stream: &mut TcpStream, name: &str, value: &Json) -> io::Result<()> {
+    let event = format!("event: {name}\ndata: {value}\n\n");
     stream.write_all(event.as_bytes())?;
     stream.flush()
 }

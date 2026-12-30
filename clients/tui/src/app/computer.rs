@@ -1,7 +1,8 @@
-//! Settings · Computer use (Figma screen 63, and stop from 65): opening it
-//! reads the checks, the browsers open now and the first agent's access;
-//! `k` checks again, `a` shows the next agent, space turns that agent's
-//! browser on or off, `s` stops the first browser open now.
+//! Settings · Computer use (Figma screen 63) and the live session screen
+//! (screen 65): screen 63 reads the checks, the browsers open now and the
+//! first agent's access; screen 65 shows the first open browser's state,
+//! its run's browser steps, take over / hand back / pause keys and refresh.
+//! `k` checks again, `a` next agent, space toggles browser, `n` adds a site.
 
 use crossterm::event::{KeyCode, KeyEvent};
 use serde_json::Value;
@@ -11,7 +12,10 @@ use crate::app::{App, Focus, Overlay, Screen};
 use crate::events::WorkerCommand;
 use crate::model::Problem;
 
-#[derive(Clone, Copy, Debug)]
+/// How often the live session screen reads the sessions and run timeline.
+const LIVE_RECHECK_MS: u64 = 2_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ComputerPart {
     Diagnostics,
     Sessions,
@@ -34,23 +38,36 @@ fn still_checking(diagnostics: &Value) -> bool {
 impl App {
     /// When the screen should read the checks again, while one is running.
     pub(crate) fn computer_recheck_due_ms(&self) -> Option<u64> {
-        if self.screen != Screen::Computer {
-            return None;
+        if self.screen == Screen::Computer {
+            return self
+                .work
+                .computer
+                .checking_since_ms
+                .map(|since| since.saturating_add(RECHECK_MS));
         }
-        self.work
-            .computer
-            .checking_since_ms
-            .map(|since| since.saturating_add(RECHECK_MS))
+        if self.screen == Screen::ComputerLive {
+            return self
+                .work
+                .computer
+                .live_since_ms
+                .map(|since| since.saturating_add(LIVE_RECHECK_MS));
+        }
+        None
     }
 
     pub(crate) fn computer_recheck(&mut self, now_ms: u64) {
         if self
             .computer_recheck_due_ms()
-            .is_some_and(|due| now_ms >= due)
+            .is_none_or(|due| now_ms < due)
         {
-            self.work.computer.checking_since_ms = None;
-            self.send(WorkerCommand::RefreshComputer { agent: None });
+            return;
         }
+        if self.screen == Screen::Computer {
+            self.work.computer.checking_since_ms = None;
+        } else if self.screen == Screen::ComputerLive {
+            self.work.computer.live_since_ms = Some(now_ms);
+        }
+        self.send(WorkerCommand::RefreshComputer { agent: None });
     }
 
     /// The configured agents, in the order `a` steps through them.
@@ -98,21 +115,44 @@ impl App {
     }
 
     pub(crate) fn apply_computer(&mut self, part: ComputerPart, result: Result<Value, Problem>) {
-        let view = &mut self.work.computer;
         match result {
             Ok(value) => {
                 match part {
                     ComputerPart::Diagnostics => {
-                        view.checking_since_ms =
+                        self.work.computer.checking_since_ms =
                             still_checking(&value).then_some(self.motion_time_ms);
-                        view.diagnostics = Some(value);
+                        self.work.computer.diagnostics = Some(value);
                     }
-                    ComputerPart::Sessions => view.sessions = Some(value),
-                    ComputerPart::Access => view.access = Some(value),
+                    ComputerPart::Sessions => self.work.computer.sessions = Some(value),
+                    ComputerPart::Access => self.work.computer.access = Some(value),
                 }
-                view.error = None;
+                self.work.computer.error = None;
+                if part == ComputerPart::Sessions && self.screen == Screen::ComputerLive {
+                    self.refresh_live_screen();
+                }
             }
-            Err(problem) => view.error = Some(problem.text()),
+            Err(problem) => self.work.computer.error = Some(problem.text()),
+        }
+        self.dirty = true;
+    }
+
+    pub fn open_computer_live(&mut self) {
+        self.screen = Screen::ComputerLive;
+        self.overlay = Overlay::None;
+        self.notice = None;
+        self.focus = Focus::Composer;
+        self.work.computer.live_since_ms = Some(self.motion_time_ms);
+        self.send(WorkerCommand::RefreshComputer { agent: None });
+        self.dirty = true;
+    }
+
+    pub(crate) fn apply_computer_screen(&mut self, result: Result<Value, Problem>) {
+        match result {
+            Ok(value) => {
+                self.work.computer.live_screen = Some(value);
+                self.work.computer.live_error = None;
+            }
+            Err(problem) => self.work.computer.live_error = Some(problem.text()),
         }
         self.dirty = true;
     }
@@ -127,13 +167,104 @@ impl App {
         }
     }
 
+    /// The first open browser's session item, as the daemon listed it.
+    pub fn computer_live_session(&self) -> Option<Value> {
+        self.work
+            .computer
+            .sessions
+            .as_ref()
+            .and_then(Value::as_array)
+            .and_then(|items| items.first())
+            .cloned()
+    }
+
+    fn refresh_live_screen(&mut self) {
+        let run_id = self.computer_live_session().and_then(|session| {
+            session
+                .get("run_id")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        });
+        match run_id {
+            Some(run_id) => self.send(WorkerCommand::FetchComputerScreen(run_id)),
+            None => {
+                self.work.computer.live_screen = None;
+                self.work.computer.live_error = None;
+            }
+        }
+    }
+
+    fn live_sessions(&self) -> Vec<Value> {
+        self.work
+            .computer
+            .sessions
+            .as_ref()
+            .and_then(Value::as_array)
+            .map(|items| items.to_vec())
+            .unwrap_or_default()
+    }
+
+    fn live_bot_where(&self, keep: impl Fn(&str) -> bool) -> Option<String> {
+        self.live_sessions().into_iter().find_map(|session| {
+            let id = session.get("bot_id").and_then(Value::as_str)?;
+            let state = session
+                .get("state")
+                .and_then(Value::as_str)
+                .unwrap_or("agent_controlled");
+            keep(state).then(|| id.to_string())
+        })
+    }
+
+    fn live_first_in_state(&self, state: &str) -> Option<String> {
+        self.live_bot_where(|found| found == state)
+    }
+
+    fn computer_live_takeover(&mut self) {
+        match self.live_bot_where(|state| state != "take_over") {
+            Some(bot_id) => self.send(WorkerCommand::TakeoverBrowser(bot_id)),
+            None => self.set_notice("no browser is open; nothing to take over"),
+        }
+    }
+
+    fn computer_live_handback(&mut self) {
+        match self.live_first_in_state("take_over") {
+            Some(bot_id) => self.send(WorkerCommand::HandbackBrowser(bot_id)),
+            None => self.set_notice("you do not have control of a browser"),
+        }
+    }
+
+    fn computer_live_pause_toggle(&mut self) {
+        if let Some(bot_id) = self.live_first_in_state("paused") {
+            self.send(WorkerCommand::ResumeBrowser(bot_id));
+            return;
+        }
+        if self.live_first_in_state("take_over").is_some() {
+            self.set_notice("hand the browser back before pausing it");
+            return;
+        }
+        match self.live_first_in_state("agent_controlled") {
+            Some(bot_id) => self.send(WorkerCommand::PauseBrowser(bot_id)),
+            None => self.set_notice("no browser is open; nothing to pause"),
+        }
+    }
+
     pub(crate) fn apply_computer_changed(&mut self, verb: &str, result: Result<Value, Problem>) {
         match result {
             Ok(body) if body.get("stopped").and_then(Value::as_bool) == Some(false) => {
                 self.set_notice("no browser was open; nothing changed");
             }
-            Ok(_) => self.set_notice(format!("done: {verb}")),
-            Err(problem) => self.set_notice(format!("could not {verb}: {}", problem.text())),
+            Ok(_) => {
+                if matches!(self.overlay, Overlay::ComputerSite { .. }) {
+                    self.overlay = Overlay::None;
+                }
+                self.set_notice(format!("done: {verb}"));
+            }
+            Err(problem) => {
+                if let Overlay::ComputerSite { error, .. } = &mut self.overlay {
+                    *error = Some(problem.text());
+                }
+                self.set_notice(format!("could not {verb}: {}", problem.text()));
+            }
         }
         self.dirty = true;
     }
@@ -197,16 +328,67 @@ impl App {
         self.send(WorkerCommand::RefreshComputer { agent });
     }
 
+    fn computer_add_site(&mut self) {
+        let Some((id, _)) = self.computer_agent() else {
+            self.set_notice("no agents yet; nothing changed");
+            return;
+        };
+        let loaded = self.work.computer.access.as_ref().is_some_and(|access| {
+            access.get("agent_id").and_then(Value::as_str) == Some(id.as_str())
+        });
+        if !loaded {
+            self.set_notice("still reading this agent's access; nothing changed");
+            return;
+        }
+        self.overlay = Overlay::ComputerSite {
+            agent: id,
+            value: String::new(),
+            include_subdomains: false,
+            error: None,
+        };
+        self.dirty = true;
+    }
+
     pub(crate) fn key_computer(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc => self.return_from_sub_screen(),
+            KeyCode::Enter => self.open_computer_live(),
             KeyCode::Char('k') => self.send(WorkerCommand::ComputerCheckAgain),
             KeyCode::Char('a') => self.computer_next_agent(),
             KeyCode::Char(' ') => self.computer_toggle_browser(),
+            KeyCode::Char('n') => self.computer_add_site(),
             KeyCode::Char('s') => self.computer_stop_first(),
             KeyCode::Tab => self.switch_settings_tab(1),
             KeyCode::Char(digit @ '1'..='6') => {
                 self.switch_settings_tab(digit.to_digit(10).unwrap_or(1) as usize);
+            }
+            _ => {}
+        }
+        self.dirty = true;
+    }
+
+    pub(crate) fn key_computer_screen(&mut self, key: KeyEvent) {
+        match self.screen {
+            Screen::Computer => self.key_computer(key),
+            Screen::ComputerLive => self.key_computer_live(key),
+            _ => {}
+        }
+    }
+
+    pub(crate) fn key_computer_live(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Esc => {
+                self.screen = Screen::Computer;
+                self.work.computer.live_since_ms = None;
+                self.send(WorkerCommand::RefreshComputer { agent: None });
+            }
+            KeyCode::Char('t') => self.computer_live_takeover(),
+            KeyCode::Char('h') => self.computer_live_handback(),
+            KeyCode::Char(' ') | KeyCode::Char('p') => self.computer_live_pause_toggle(),
+            KeyCode::Char('s') => self.computer_stop_first(),
+            KeyCode::Char('r') => {
+                self.work.computer.live_since_ms = Some(self.motion_time_ms);
+                self.send(WorkerCommand::RefreshComputer { agent: None });
             }
             _ => {}
         }

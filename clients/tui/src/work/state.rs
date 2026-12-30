@@ -47,6 +47,7 @@ pub struct RuleEdit {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Overlay {
     None,
     Help,
@@ -142,6 +143,12 @@ pub enum Overlay {
         input: String,
         error: Option<String>,
     },
+    ComputerSite {
+        agent: String,
+        value: String,
+        include_subdomains: bool,
+        error: Option<String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -217,6 +224,8 @@ pub struct T5Work {
     pub store_records: Vec<serde_json::Value>,
     pub store_records_error: Option<String>,
     pub routines: Vec<RoutineView>,
+    pub routines_all: Vec<RoutineView>,
+    pub routines_filter: crate::work::routines::RoutineFilter,
     pub routines_selected: usize,
     pub routines_watchers: WatchersView,
     pub routine_files: Vec<crate::work::routines::RoutineFile>,

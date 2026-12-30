@@ -33,6 +33,7 @@ fn bot(id: &str, persona: &str, tools: &[&str], shared: &[&str]) -> BotConfig {
         },
         origin: Default::default(),
         delegates: Vec::new(),
+        allowed_domains: Vec::new(),
     }
 }
 

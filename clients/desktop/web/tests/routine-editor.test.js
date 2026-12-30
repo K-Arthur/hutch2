@@ -78,3 +78,80 @@ test("the preview slot shows a note until there is enough to preview", async () 
   assert.match(previewHtml({ lines: [], error: "", note: "Fill in the name" }), /modal-note">Fill in the name/);
   assert.match(previewHtml({ lines: ["Tue 29 Dec 09:00 MST"], error: "" }), /NEXT THREE RUNS\nTue 29 Dec 09:00 MST/);
 });
+
+test("multi-step Ask, Wait, condition and Notify serialize to the schema (Figma AQ09)", () => {
+  const f = {
+    ...fieldsFrom(null, "research"), name: "Order page check",
+    steps: [
+      { kind: "agent_turn", instruction: "Open the order page" },
+      { kind: "wait", count: "10", unit: "minutes" },
+      { kind: "condition", url: "https://example.test/orders" },
+      { kind: "notify", text: "" },
+    ],
+  };
+  const form = formFrom({ ...f, instruction: "Open the order page" });
+  assert.deepEqual(form.steps, [
+    { kind: "agent_turn", instruction: "Open the order page" },
+    { kind: "wait", seconds: 600 },
+    { kind: "condition", check: "page_changed", url: "https://example.test/orders" },
+    { kind: "notify" },
+  ]);
+  assert.deepEqual(form.delivery, { conversation: true, feed: true, phone: "off", webhook: "off" });
+  assert.deepEqual(form.failure_alert, { after_failures: 3, cooldown_seconds: 21600 });
+  assert.deepEqual(form.triggers, []);
+  assert.equal(form.retry.max_attempts, 3);
+  assert.deepEqual(form.missed, { policy: "run_latest", late_limit_seconds: 3600 });
+});
+
+test("a webhook trigger and delivery feed choice serialize and survive a reload", () => {
+  const saved = {
+    id: "orders", name: "Orders", agent: "research", enabled: true,
+    schedule: { kind: "manual" },
+    triggers: [{ kind: "webhook", path: "/build" }, { kind: "watcher", source_id: "inbox" }],
+    steps: [{ kind: "agent_turn", instruction: "Check" }],
+    delivery: { conversation: true, feed: false, phone: "off", webhook: "off" },
+    failure_alert: { after_failures: 2, cooldown_seconds: 3600 },
+    retry: { max_attempts: 2, backoff_seconds: [30] },
+    overlap: "skip",
+    missed: { policy: "skip", late_limit_seconds: 1200 },
+  };
+  const f = fieldsFrom(saved);
+  assert.equal(f.webhook_path, "/build");
+  assert.equal(f.watcher_source, "inbox");
+  assert.equal(f.delivery_feed, false);
+  const form = formFrom(f);
+  assert.deepEqual(form.triggers, [{ kind: "webhook", path: "/build" }, { kind: "watcher", source_id: "inbox" }]);
+  assert.equal(form.delivery.feed, false);
+  assert.deepEqual(form.failure_alert, { after_failures: 2, cooldown_seconds: 3600 });
+  assert.equal(form.overlap, "skip");
+});
+
+test("conversation delivery is a checkbox on the editor and serializes both ways (Figma AI04)", () => {
+  const html = renderEditor(fieldsFrom(null, "research"), research);
+  assert.match(html, /name="delivery_conversation" checked/);
+  const saved = { id: "orders", name: "Orders", agent: "research", schedule: { kind: "manual" },
+    steps: [{ kind: "agent_turn", instruction: "Check" }],
+    delivery: { conversation: false, feed: true, phone: "off", webhook: "off" } };
+  const f = fieldsFrom(saved);
+  assert.equal(f.delivery_conversation, false);
+  assert.equal(formFrom(f).delivery.conversation, false);
+  assert.match(renderEditor(f, research), /name="delivery_conversation"> Off/);
+  assert.equal(formFrom({ ...f, delivery_conversation: true }).delivery.conversation, true);
+});
+
+test("a condition with no page shows Fix one thing first with Go to condition", async () => {
+  const { problemsFrom } = await import("../src/shell/views/routine-steps.js");
+  const f = {
+    ...fieldsFrom(null, "research"), name: "Order page check",
+    steps: [{ kind: "agent_turn", instruction: "Open" }, { kind: "condition", url: "" }, { kind: "notify" }],
+  };
+  const problems = problemsFrom(f);
+  assert.equal(problems[0].code, "condition_needs_page");
+  assert.equal(problems[0].step, 1);
+  const html = renderEditor(f, research, { lines: [], error: "" }, problems);
+  assert.match(html, /Fix one thing first/);
+  assert.match(html, /needs a page to compare with/i);
+  assert.match(html, /Go to condition/);
+  assert.match(html, /1 thing to fix/);
+  assert.match(html, /Phone<\/span><span class="routine-muted">Not in this version/);
+});

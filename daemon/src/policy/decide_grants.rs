@@ -41,8 +41,15 @@ impl PolicyGate {
                 "allow_run is a run grant; it does not take a standing rule",
             ));
         }
+        if decided_by == "phone" {
+            return Err(GateError::new(
+                "allow_run_computer_only",
+                "Allow on this site for this run is on the computer only",
+            ));
+        }
         let approval = self.pending_approval(approval_id)?;
         if approval.kind.as_deref() != Some("computer")
+            || approval.action_class != "network"
             || !approval.options.iter().any(|option| option == "allow_run")
         {
             return Err(GateError::new(

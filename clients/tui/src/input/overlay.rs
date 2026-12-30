@@ -38,6 +38,13 @@ fn adjust(scroll: usize, op: ScrollOp) -> usize {
 
 impl App {
     pub(super) fn overlay_key(&mut self, key: KeyEvent) {
+        if matches!(
+            self.overlay,
+            Overlay::ProviderKey { .. } | Overlay::ComputerSite { .. }
+        ) {
+            self.text_overlay_key(key);
+            return;
+        }
         if self.overlay_scroll_key(key) {
             return;
         }
@@ -86,11 +93,23 @@ impl App {
                 self.private_model_picker_overlay_key(key, filter, selected)
             }
             Overlay::Engine { selected } => self.engine_overlay_key(key, selected),
+            _ => {}
+        }
+    }
+
+    fn text_overlay_key(&mut self, key: KeyEvent) {
+        match self.overlay.clone() {
             Overlay::ProviderKey {
                 provider,
                 input,
                 error,
             } => self.provider_key_overlay_key(key, provider, input, error),
+            Overlay::ComputerSite {
+                agent,
+                value,
+                include_subdomains,
+                error,
+            } => self.computer_site_overlay_key(key, agent, value, include_subdomains, error),
             _ => {}
         }
     }

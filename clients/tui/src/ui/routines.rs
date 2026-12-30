@@ -6,12 +6,13 @@ use crate::ui::components::{PanelStyle, draw_panel, fit_line};
 use crate::ui::t5_common::{draw_header, keep_visible};
 use crate::work::routines::{RoutineKind, RoutineOutcome, RoutineView};
 
-const HINTS: [(&str, &str); 8] = [
+const HINTS: [(&str, &str); 9] = [
     ("j/k", "move"),
     ("enter", "open run or bot"),
     ("p", "pause / resume"),
     ("r", "run routine once"),
     ("h", "history"),
+    ("f", "filter"),
     ("n/e", "new / edit"),
     ("w/x", "webhook token"),
     ("esc", "back"),
@@ -71,10 +72,21 @@ fn draw_routine_panel(
         PanelStyle::new(Role::Panel, Role::Tertiary, app.unicode, false),
     );
     let content_w = width.saturating_sub(2);
-    let visible_h = panel_h.saturating_sub(2);
+    let filter_line = super::routines_filter::routine_filter_line(app);
+    draw_line(
+        buffer,
+        x + 1,
+        y + 1,
+        &fit_line(&filter_line, content_w),
+        content_w,
+    );
+    let visible_h = panel_h.saturating_sub(3);
     let built = build_lines(app, content_w);
     if built.lines.is_empty() {
-        draw_routine_empty(buffer, x + 1, y + 1, content_w);
+        super::routines_filter::draw_routine_empty(buffer, app, x + 1, y + 2, content_w);
+        return;
+    }
+    if visible_h == 0 {
         return;
     }
     let selected = app
@@ -87,21 +99,11 @@ fn draw_routine_panel(
         draw_line(
             buffer,
             x + 1,
-            y + 1 + offset,
+            y + 2 + offset,
             &fit_line(line, content_w),
             content_w,
         );
     }
-}
-
-fn draw_routine_empty(buffer: &mut CellBuffer, x: usize, y: usize, width: usize) {
-    let mut line = Line::new();
-    push_span(
-        &mut line,
-        "No routines configured: no bot has a cron schedule or event trigger, and no watcher source names a bot.",
-        Style::new().fg(Role::Secondary),
-    );
-    draw_line(buffer, x, y, &fit_line(&line, width), width);
 }
 
 fn draw_digest_line(

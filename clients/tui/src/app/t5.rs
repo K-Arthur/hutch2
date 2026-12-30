@@ -154,14 +154,16 @@ impl App {
     }
 
     fn refresh_routines_view_at(&mut self, now_epoch: i64) {
-        self.work.routines = build_routines(
+        let mut all = build_routines(
             &self.bots,
             &self.work.store_records,
             &self.work.routines_watchers,
             now_epoch,
         );
         let files = crate::work::routines::file_rows(&self.work.routine_files, &self.bots);
-        self.work.routines.extend(files);
+        all.extend(files);
+        self.work.routines = crate::work::routines::filter_rows(&all, self.work.routines_filter);
+        self.work.routines_all = all;
         let count = self.work.routines.len();
         self.work.routines_selected = self.work.routines_selected.min(count.saturating_sub(1));
     }

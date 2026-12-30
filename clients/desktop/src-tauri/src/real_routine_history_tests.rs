@@ -95,6 +95,31 @@ fn the_last_thirty_days_are_counted() {
 }
 
 #[test]
+fn a_run_detail_joins_the_firing_the_run_and_the_pending_approval() {
+    let firing = json!({
+        "firing": "f9", "scheduled_for": "2026-12-29T10:00:00Z", "manual": false,
+        "trigger_kind": "webhook", "run_status": "fired", "completion_status": "pending",
+        "waiting_for_you": true, "approval_id": "ap-1", "run_id": "run-9",
+        "attempts": [],
+        "steps": [{"index": 0, "kind": "agent_turn", "label": "Ask", "status": "waiting_for_you", "approval_id": "ap-1"}]
+    });
+    let (client, server) = mock::serve(vec![
+        (200, json!({"id": "grant-digest", "name": "Grant calls digest", "agent": "research", "enabled": true, "retry": {"max_attempts": 3}}).to_string()),
+        (200, json!([firing]).to_string()),
+        (200, json!({"run": {"id": "run-9", "terminal": false, "cost": {"known": true, "amount_usd": 0.04}}, "events": []}).to_string()),
+        (200, json!({"id": "ap-1", "summary": "open grants.example.org", "state": "pending"}).to_string()),
+    ]);
+    let view = run_detail(&client, "file:grant-digest", "f9").expect("detail");
+    let seen = server.join().expect("server");
+    assert!(seen[1].0.contains("/runs?limit=500"), "{:?}", seen[1]);
+    assert_eq!(view["routine"]["name"], "Grant calls digest");
+    assert_eq!(view["firing"]["started_by"], "Webhook");
+    assert_eq!(view["firing"]["waiting_for_you"], true);
+    assert!(view["run_detail"].is_object());
+    assert_eq!(view["approval"]["summary"], "open grants.example.org");
+}
+
+#[test]
 fn a_row_that_is_not_a_routine_file_sends_nothing() {
     let client = crate::channel::DaemonClient::new("http://127.0.0.1:9", "token");
     for bad in ["routine-1", "file:../x", "bot-cron-mail"] {

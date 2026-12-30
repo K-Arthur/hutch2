@@ -1,8 +1,8 @@
 use crate::app::{App, Overlay};
 use crate::cell::CellBuffer;
 use crate::ui::{
-    feed_editor, handoff, help, navigation_overlays, palette, pickers, provider_key, search, spend,
-    switcher, t5_overlays,
+    computer, feed_editor, handoff, help, navigation_overlays, palette, pickers, provider_key,
+    search, spend, switcher, t5_overlays,
 };
 
 mod panels;
@@ -85,6 +85,21 @@ fn render_surface_overlay(buffer: &mut CellBuffer, app: &App, width: usize, heig
         Overlay::Engine { selected } => {
             crate::ui::engine::render(buffer, app, width, height, *selected)
         }
+        Overlay::ComputerSite {
+            agent,
+            value,
+            include_subdomains,
+            error,
+        } => computer::render_site_overlay(
+            buffer,
+            app,
+            width,
+            height,
+            agent,
+            value,
+            *include_subdomains,
+            error.as_deref(),
+        ),
         _ => return false,
     }
     true

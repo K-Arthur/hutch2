@@ -296,6 +296,14 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   (`src/conversations/handoff.rs`). `hutch-daemon handoff --conversation ID
   --agent ID --task TEXT --item MESSAGE_ID` calls this route; the old `--chat`
   form, which called the provider with no tools or policy, is gone.
+- Allowed browser sites (C1 1.18.0, bot config 1.3.0): `allowed_domains`
+  holds up to 200 normalized hosts with `include_subdomains` and `added_at`
+  in the agent's capability grant. It narrows the global `policy.json`
+  domain allowlist and can never widen it: `PolicyGate` receives the grant as
+  `CheckInput.allowed_domains` for `hutch.computer_*` decisions and the
+  egress proxy reloads both lists on every request (`src/bots/domains.rs`,
+  `src/channel/computer_sites.rs`, `policy/src/targets.rs`; see
+  `docs/computer-use/agent-sites.md`).
 - Delegation (C1 1.10.0, C3 1.7.0, bot config 1.2.0): `delegates` lists up to
   three agents an agent may hand a sub-task to (`src/bots/delegates.rs`; a
   delegate is never wider than the agent listing it). The engine config gives

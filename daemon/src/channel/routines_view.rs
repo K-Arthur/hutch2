@@ -5,11 +5,12 @@ use std::sync::Arc;
 
 use crate::bots::config::{BotConfig, Schedule};
 use crate::json::Json;
-use crate::routines::model::{FieldError, Routine, RoutineSchedule};
+use crate::routines::model::{FieldError, Routine, RoutineSchedule, RoutineTrigger};
 use crate::routines::{store, timing};
 use crate::scheduler::{format_utc, parse_utc};
 
 use super::ChannelState;
+use super::problem::Problem;
 
 pub(super) const ASSISTANT_PREFIX: &str = "assistant:";
 const UPCOMING: usize = 5;
@@ -36,7 +37,7 @@ pub(super) fn routine_view(state: &Arc<ChannelState>, routine: &Routine) -> Json
         _ => Vec::new(),
     };
     let records = state.store.scheduler_records();
-    let last = crate::scheduler::routine_firings(&records, &routine.id, 1)
+    let last = crate::scheduler::routine_firings(&records, routine, 1)
         .into_iter()
         .next()
         .unwrap_or(Json::Null);
@@ -107,7 +108,9 @@ pub(super) fn assistant_view(state: &Arc<ChannelState>, bot: &BotConfig) -> Opti
 }
 
 fn assistant_routine(bot: &BotConfig, expression: &str, timezone: &str, enabled: bool) -> Routine {
-    use crate::routines::model::{Missed, MissedPolicy, Overlap, RetryPolicy, Step};
+    use crate::routines::model::{
+        Delivery, FailureAlert, Missed, MissedPolicy, Overlap, RetryPolicy, Step,
+    };
     Routine {
         id: format!("{ASSISTANT_PREFIX}{}", bot.id),
         name: bot.name.clone(),
@@ -117,10 +120,13 @@ fn assistant_routine(bot: &BotConfig, expression: &str, timezone: &str, enabled:
             expression: expression.to_string(),
             timezone: timezone.to_string(),
         },
+        triggers: Vec::new(),
         stagger_seconds: 0,
         steps: vec![Step::AgentTurn {
             instruction: bot.job_description.clone(),
         }],
+        delivery: Delivery::default(),
+        failure_alert: FailureAlert::default(),
         retry: RetryPolicy {
             max_attempts: 1,
             backoff_seconds: vec![30],
@@ -149,4 +155,29 @@ pub(super) fn preview(routine: &Routine) -> Json {
 pub(super) fn field_problem(error: &FieldError) -> super::problem::Problem {
     super::problem::Problem::new(error.code, error.message.clone())
         .with_details(Json::object(vec![("field", Json::string(&error.field))]))
+}
+pub(super) fn check_watcher_sources(
+    state: &Arc<ChannelState>,
+    routine: &Routine,
+) -> Result<(), (u16, Problem)> {
+    for (index, trigger) in routine.triggers.iter().enumerate() {
+        let RoutineTrigger::Watcher { source_id } = trigger else {
+            continue;
+        };
+        match crate::watchers::source_exists(&state.app_data, source_id) {
+            Ok(true) => {}
+            Ok(false) => {
+                return Err((
+                    422,
+                    field_problem(&FieldError::new(
+                        "unknown_watcher",
+                        &format!("triggers[{index}].source_id"),
+                        format!("no watcher source {source_id}"),
+                    )),
+                ));
+            }
+            Err(error) => return Err((502, Problem::new("watcher_config_unavailable", error))),
+        }
+    }
+    Ok(())
 }

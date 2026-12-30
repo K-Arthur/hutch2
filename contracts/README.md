@@ -6,7 +6,7 @@ what code is built against. Not here: implementations.
 
 | Contract | Prose | Machine file | Version |
 |---|---|---|---|
-| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.20.0` |
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.23.0` |
 | C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.4.0` |
 | C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.9.0` |
 | C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.4.0` |
@@ -130,6 +130,34 @@ values for run-scoped computer site grants, with `GET /v1/computer/grants` and
 `POST /v1/computer/grants/{run_id}/end`. Conformance: `v1.9-records.jsonl` and
 `v1.10-c1.json` (the C1 1.18.0 coding workspace evidence stays in `v1.9-c1.json`).
 
+## v1.20 amendment (December 29, 2026)
+
+C1 moves to `1.20.0` additively with routine workflow completion: multi-step
+routines, typed deterministic page-change conditions, routine webhook and
+watcher triggers, routine-scoped hook tokens, conversation/Feed delivery and
+failure alerts. Conformance: `v1.11-c1.json`.
+
+
+## v1.21 amendment (December 29, 2026)
+
+C1 moves to `1.21.0` additively with per-assistant allowed browser sites:
+`allowed_sites` on `GET /v1/agents/{agent_id}/computer`, `POST
+/v1/agents/{agent_id}/computer/sites`, and `POST
+/v1/agents/{agent_id}/computer/sites/remove`; the assistant capability grant
+(`bots/<id>.json`, schema `1.3.0`) carries `allowed_domains` narrowing the
+global policy allowlist.
+
+## v1.22 amendment (December 29, 2026)
+
+C1 moves to `1.22.0` additively for browser take-over, hand-back and the live
+panel (C2, C3, C4 and C5 are unchanged). `GET /v1/computer/sessions` items gain
+`state` (`agent_controlled`, `paused`, `take_over`); the session control routes
+`POST .../takeover`, `.../handback`, `.../pause`, `.../resume` and `.../input`
+join the stop route; `GET .../live` is an SSE stream of controller state and
+loopback frames while a panel is open. Frames, input and page text are never
+stored, input is accepted only while `take_over`, and controller changes ride
+the leased run as `computer.session.state` unmapped records.
+
 ## Provider and media amendment (December 29, 2026)
 
 C4 moves to 1.4.0 additively: explicit compatible/native protocol ids
@@ -137,8 +165,8 @@ C4 moves to 1.4.0 additively: explicit compatible/native protocol ids
 `bedrock_mantle`, `vertex_anthropic`, `azure_openai`), provider `region` and
 `runtimes`, model identity/alias/route-capability fields, and optional
 provider `organization`, `project` and `api_version` identifiers. C1 moves to
-1.20.0 additively: the provider catalog, account-profile and runtime routes,
+1.23.0 additively: the provider catalog, account-profile and runtime routes,
 integration-matrix catalog fields, media/speech/music provider directory and
 asynchronous generation jobs, and search-provider configuration routes. Prior
 records remain valid; conformance evidence is in `contracts/conformance`
-(`v1.3-c4.json`, `v1.14-c4.json`, `v1.20-c1.json`).
+(`v1.3-c4.json`, `v1.14-c4.json`, `v1.23-c1.json`).

@@ -60,11 +60,17 @@ export async function loadScreen(route, state, api) {
         unavailable_reason: error?.message || String(error),
         caps: { per_run_usd: null, per_day_usd: null, per_action_class_usd: {} },
       }));
-      const [approvals, runDetail, codingDiff] = await Promise.all([
-        awaitApprovals,
-        detailReq,
-        diffReq,
-      ]);
+      const computerReq = api.abcRequest("GET", "/v1/computer/sessions").catch(() => []);
+      const [approvals, runDetail, codingDiff, sessions] = await Promise.all([awaitApprovals, detailReq, diffReq, computerReq]);
+      const agentId = chat.summary.assistant_id || chat.assistant?.id || null;
+      const computerSession = Array.isArray(sessions)
+        ? sessions.find((item) => item.bot_id === agentId) || (runId ? sessions.find((item) => item.run_id === runId) : null)
+        : null;
+      const computer = {
+        session: computerSession,
+        agentId: computerSession?.bot_id || agentId,
+        agentName: chat.assistant?.name || chat.summary.assistant_name || agentId || "Agent",
+      };
       const notices = state.approvalNotices || {};
       const capsView = {
         available: false,
@@ -89,6 +95,7 @@ export async function loadScreen(route, state, api) {
           codingDiff,
           runDetail,
           capsView,
+          computer,
         },
         pending: {
           brief: briefRequest,
@@ -107,6 +114,7 @@ export async function loadScreen(route, state, api) {
           runDetail,
           drawerOpen: Boolean(state.drawerOpen),
           composerUi: { ...composerUi, capsView },
+          computer,
         }),
       };
     }
@@ -202,6 +210,12 @@ export async function loadScreen(route, state, api) {
       return { data: { catalog, error: load.error }, html: renderAddons(catalog, state.selectedSkill || null, load.error) };
     }
     case "routines": {
+      const runId = route.query.get("run");
+      const firingId = route.query.get("firing");
+      if (runId && firingId) {
+        const { loadRoutineRun } = await import("./views/routine-run.js");
+        return loadRoutineRun(api, runId, firingId, state.assistants);
+      }
       const { renderRoutines } = await import("./views/routines.js");
       const routines = await api.routines();
       return { data: { routines }, html: renderRoutines(routines, state.assistants) };
@@ -296,10 +310,7 @@ export async function loadScreen(route, state, api) {
             errors: failures({ accounts: accountsLoad, providers: providersLoad }),
           };
         }
-        const providersLoad = activeTab === "connections"
-          ? await loadProviderOverview(api)
-          : { value: null, error: "" };
-        const providersExtras = { overview: providersLoad.value || null, error: providersLoad.error || "" };
+        const providersExtras = activeTab === "connections" ? await loadProviderOverview(api) : { value: null, error: "" };
         const creatorExtras = activeTab === "creator"
           ? await (await import("./screens-studio.js")).loadCreatorSettings(api)
           : null;
@@ -330,7 +341,7 @@ export async function loadScreen(route, state, api) {
           mail: mailExtras || { accounts: [], providers: [] },
           mailErrors: mailExtras?.errors || {},
           creator: creatorExtras,
-          providers: providersExtras,
+          providers: { overview: providersExtras.value || null, error: providersExtras.error || "" },
           voice: {
             status: voiceStatusLoad.value,
             models: voiceModelsLoad.value,

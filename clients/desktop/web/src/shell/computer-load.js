@@ -89,4 +89,56 @@ export function bindComputerAccess(main, ctx, agent) {
       },
     });
   });
+  panel.querySelector("[data-computer-add-site]:not([disabled])")?.addEventListener("click", () => {
+    const name = agent.name || agent.id;
+    openDialog({
+      title: `Add a site for ${name}`,
+      body: `<form class="abc-form" data-add-site>
+        <label class="abc-field"><span>Site</span><input name="value" required maxlength="253" placeholder="shop.example.com" autocomplete="off" spellcheck="false"></label>
+        <label class="abc-check"><input type="checkbox" name="include_subdomains"> Also allow its subdomains</label>
+        <p class="abc-note">It opens only if your policy’s domain allowlist also allows it. Any other site stays refused.</p>
+      </form>`,
+      confirm: "Add site",
+      onConfirm: async (dialog) => {
+        const form = dialog.querySelector("[data-add-site]");
+        if (!form.reportValidity()) return false;
+        const data = Object.fromEntries(new FormData(form));
+        try {
+          await client.addComputerSite(
+            agent.id,
+            { value: String(data.value || "").trim(), include_subdomains: data.include_subdomains === "on" },
+            newKey("site"),
+          );
+          await ctx.refreshRoute();
+          return true;
+        } catch (error) {
+          const wrapped = new Error(problemText(error));
+          wrapped.userText = problemText(error);
+          throw wrapped;
+        }
+      },
+    });
+  });
+  for (const button of panel.querySelectorAll("[data-computer-remove]:not([disabled])")) {
+    button.addEventListener("click", () => {
+      const value = button.dataset.computerRemove;
+      openDialog({
+        title: `Remove ${value}?`,
+        body: `<p>${agent.name || agent.id}’s browser will stop being able to open ${value}. Any page already open stays until its browser closes.</p>`,
+        confirm: "Remove site",
+        danger: true,
+        onConfirm: async () => {
+          try {
+            await client.removeComputerSite(agent.id, { value }, newKey("site-remove"));
+            await ctx.refreshRoute();
+            return true;
+          } catch (error) {
+            const wrapped = new Error(problemText(error));
+            wrapped.userText = problemText(error);
+            throw wrapped;
+          }
+        },
+      });
+    });
+  }
 }

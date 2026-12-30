@@ -1,15 +1,15 @@
 //! Fires routines from the same tick as assistant schedules, with the same
 //! records, the same pause gate and the same routine conversation per agent.
 //!
-//! One pass per routine: settle firings whose run has ended (and schedule a
-//! retry when the failure cannot have changed anything), then fire a retry
-//! that has come due, or the schedule's latest due occurrence.
+//! One pass per routine: settle firings whose current step has progressed,
+//! then fire a retry that has come due, a due schedule occurrence, or a
+//! webhook/watcher trigger.
 
 use std::sync::Arc;
 
 use crate::channel::ChannelState;
 use crate::json::Json;
-use crate::routines::model::{Overlap, Routine, Step};
+use crate::routines::model::{Overlap, Routine};
 use crate::routines::{schedule_parse, store as routine_store, timing};
 use crate::store::Store;
 
@@ -19,7 +19,8 @@ use super::records::{self, SCHEDULER_SESSION, SCHEDULER_SOURCE};
 use super::report::event as report_event;
 use super::routine_records::{self, PendingRetry};
 use super::routine_settle;
-use super::run_bridge::{self, BotStart};
+use super::routine_steps;
+use super::run_bridge;
 
 /// One attempt of one occurrence of a routine.
 pub(super) struct Attempt<'a> {
@@ -31,11 +32,13 @@ pub(super) struct Attempt<'a> {
     pub scheduled_for: String,
     pub now: &'a str,
     pub manual: bool,
+    pub trigger_kind: String,
+    pub trigger_event: Option<Json>,
 }
 
 impl Attempt<'_> {
     pub(super) fn base(&self, status: &str) -> Vec<(&'static str, Json)> {
-        vec![
+        let mut entries = vec![
             ("routine_id", Json::string(&self.routine.id)),
             ("bot_id", Json::string(&self.routine.agent)),
             ("fingerprint", Json::string(&self.fingerprint)),
@@ -45,9 +48,14 @@ impl Attempt<'_> {
             ("max_attempts", Json::from(self.routine.retry.max_attempts)),
             ("scheduled_for", Json::string(&self.scheduled_for)),
             ("manual", Json::from(self.manual)),
+            ("trigger_kind", Json::string(&self.trigger_kind)),
             ("evaluated_at", Json::string(self.now)),
             ("status", Json::string(status)),
-        ]
+        ];
+        if let Some(event) = &self.trigger_event {
+            entries.push(("trigger_event", event.clone()));
+        }
+        entries
     }
 }
 
@@ -88,7 +96,7 @@ fn process_one(
     now: &str,
     now_epoch: i64,
 ) -> Result<Vec<Json>, String> {
-    let mut events = routine_settle::settle(store, records, routine, now)?;
+    let mut events = routine_settle::settle(state, store, records, routine, now)?;
     if let Some(event) = fire_due(state, store, records, routine, now, now_epoch)? {
         events.push(event);
     }
@@ -129,6 +137,8 @@ fn fire_due(
         scheduled_for,
         now,
         manual: false,
+        trigger_kind: "schedule".to_string(),
+        trigger_event: None,
     };
     if timing::verdict(routine, &due) == timing::Verdict::TooLate {
         let detail = format!("{} s late, past the routine's late limit", due.late_seconds);
@@ -152,6 +162,8 @@ fn retry_attempt<'a>(
         scheduled_for: retry.scheduled_for,
         now,
         manual: retry.manual,
+        trigger_kind: retry.trigger_kind,
+        trigger_event: retry.trigger_event,
     }
 }
 
@@ -172,8 +184,48 @@ pub(crate) fn run_now(state: &Arc<ChannelState>, routine: &Routine) -> Result<Js
         scheduled_for: now.clone(),
         now: &now,
         manual: true,
+        trigger_kind: "manual".to_string(),
+        trigger_event: None,
     };
     start(state, &store, &mut records, &attempt)
+}
+
+/// Fires a routine from a webhook or watcher event. The caller holds the
+/// scheduler lock and has already authenticated the event.
+pub(super) fn trigger_fire(
+    state: &Arc<ChannelState>,
+    store: &Store,
+    records: &mut Vec<Json>,
+    routine: &Routine,
+    kind: &str,
+    event: Json,
+    now: &str,
+) -> Result<Json, String> {
+    let firing = records::next_firing_id("routine", &format!("{}-{}", routine.id, kind));
+    let attempt = Attempt {
+        routine,
+        fingerprint: schedule_parse::fingerprint(&routine.schedule),
+        firing_id: firing.clone(),
+        firing,
+        attempt: 1,
+        scheduled_for: now.to_string(),
+        now,
+        manual: false,
+        trigger_kind: kind.to_string(),
+        trigger_event: Some(event),
+    };
+    let mut triggered = attempt.base("triggered");
+    triggered.push(("triggered_at", Json::string(now)));
+    append(
+        store,
+        records,
+        records::ROUTINE_TRIGGER,
+        Json::object(triggered),
+    )?;
+    if !routine.enabled {
+        return skip(store, records, &attempt, "disabled", "the routine is off");
+    }
+    start(state, store, records, &attempt)
 }
 
 /// Arms a routine from the moment its schedule was saved, so occurrences
@@ -212,7 +264,7 @@ pub(super) fn append(
     Ok(())
 }
 
-fn skip(
+pub(super) fn skip(
     store: &Store,
     records: &mut Vec<Json>,
     attempt: &Attempt<'_>,
@@ -236,8 +288,8 @@ fn skip(
     ))
 }
 
-/// Why this attempt may not start now, if anything stops it.
-fn hold_reason(
+/// Why an agent step may not start now, if anything stops it.
+pub(super) fn hold_reason(
     state: &Arc<ChannelState>,
     attempt: &Attempt<'_>,
 ) -> Result<Option<(&'static str, String)>, String> {
@@ -270,53 +322,16 @@ fn start(
     records: &mut Vec<Json>,
     attempt: &Attempt<'_>,
 ) -> Result<Json, String> {
-    if let Some((reason, detail)) = hold_reason(state, attempt)? {
-        return skip(store, records, attempt, reason, &detail);
-    }
     let starting = Json::object(attempt.base("starting"));
     append(store, records, records::ROUTINE_ATTEMPT, starting)?;
-    let Step::AgentTurn { instruction } = &attempt.routine.steps[0];
-    let run_raw = Json::object(attempt.base("started"));
-    let origin_ref = format!("routine:{}", attempt.routine.id);
-    let agent = &attempt.routine.agent;
-    let started = run_bridge::start_bot_run(
-        state,
-        agent,
-        instruction,
-        origin_ref,
-        records::ROUTINE_RUN,
-        run_raw,
-    );
-    let id = &attempt.routine.id;
-    match started {
-        Ok(BotStart::Started(run_id)) => {
-            let mut entries = attempt.base("fired");
-            entries.push(("run_id", Json::string(&run_id)));
-            append(
-                store,
-                records,
-                records::ROUTINE_FIRED,
-                Json::object(entries),
-            )?;
-            Ok(report_event("routine", id, "fired", Some(&run_id)))
-        }
-        Ok(BotStart::Queued {
-            conversation_id,
-            turn_id,
-        }) => {
-            let mut entries = attempt.base("queued");
-            entries.extend(run_bridge::queued_entries(&conversation_id, &turn_id));
-            append(
-                store,
-                records,
-                records::ROUTINE_QUEUED,
-                Json::object(entries),
-            )?;
-            Ok(report_event("routine", id, "queued", Some(&turn_id)))
-        }
-        Err((status, code, message)) => {
-            routine_settle::start_failed(store, records, attempt, status, code, &message)
-        }
+    match routine_steps::advance(state, store, records, attempt)? {
+        Some(event) => Ok(event),
+        None => Ok(report_event(
+            "routine",
+            &attempt.routine.id,
+            "waiting",
+            None,
+        )),
     }
 }
 

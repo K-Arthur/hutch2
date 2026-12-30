@@ -23,6 +23,7 @@ mod proposal_guard;
 pub mod queue;
 mod rule_audit;
 pub mod rules;
+mod scope;
 pub(crate) mod snapshot;
 pub(crate) mod spend;
 
@@ -267,6 +268,19 @@ impl PolicyGate {
 
     /// Active `allow_run` computer site grants, one per live run.
     pub fn run_grants(&self) -> Vec<Json> {
+        let ended: Vec<String> = self
+            .run_grants
+            .lock()
+            .map(|map| {
+                map.keys()
+                    .filter(|run_id| self.store.run_terminal(run_id) != Some(false))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !ended.is_empty() {
+            grants::clear_terminal(&self.run_grants, &ended);
+        }
         grants::list(&self.run_grants)
     }
 

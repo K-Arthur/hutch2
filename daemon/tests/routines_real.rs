@@ -19,6 +19,34 @@ fn tick(h: &RealHarness, now: &str) {
         .expect("tick");
 }
 
+fn closed_url() -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().expect("addr").port();
+    drop(listener);
+    format!("http://127.0.0.1:{port}/gone")
+}
+
+fn three_step_body(url: &str) -> String {
+    format!(
+        r#"{{"id":"order-check","name":"Order check","agent":"alpha","enabled":true,"schedule":{{"kind":"at","at":"2030-01-01T10:00:00Z"}},"steps":[{{"kind":"agent_turn","instruction":"COUNT"}},{{"kind":"condition","check":"page_changed","url":"{url}"}},{{"kind":"notify","text":"Step three reports"}}],"retry":{{"max_attempts":1,"backoff_seconds":[30]}},"failure_alert":{{"after_failures":1,"cooldown_seconds":3600}}}}"#
+    )
+}
+
+fn alert_feed_count(h: &RealHarness, routine_id: &str) -> usize {
+    let path = format!("/v1/routines/deliveries?kind=alert&routine_id={routine_id}");
+    let (status, deliveries) = h.call("GET", &path, None, "");
+    assert_eq!(status, 200, "{deliveries}");
+    deliveries
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter(|item| item.get("target").and_then(Json::as_str) == Some("feed"))
+                .count()
+        })
+        .unwrap_or(0)
+}
+
 fn newest_firing(h: &RealHarness, id: &str) -> Json {
     let (status, firings) = h.call("GET", &format!("/v1/routines/{id}/runs"), None, "");
     assert_eq!(status, 200, "{firings}");
@@ -72,6 +100,62 @@ fn a_routine_fires_on_the_real_engine_and_its_history_shows_it_succeeded() {
             .any(|call| call.get("last_user").and_then(Json::as_str) == Some("COUNT")),
         "the routine's instruction never reached the model"
     );
+}
+
+#[test]
+#[ignore = "needs HUTCH_ZEROCLAW_BIN: run with --ignored"]
+fn a_three_step_routine_fails_at_step_2_alerts_once_and_shows_each_step_run() {
+    let h = RealHarness::new("zc-routine-three-step");
+    h.create_agent("alpha");
+    let body = three_step_body(&closed_url());
+    let (status, created) = h.call(
+        "POST",
+        "/v1/routines",
+        Some("real-routine-three-step"),
+        &body,
+    );
+    assert_eq!(status, 201, "{created}");
+    tick(&h, "2030-01-01T10:00:05Z");
+    let deadline = Instant::now() + Duration::from_secs(90);
+    let firing = loop {
+        tick(&h, "2030-01-01T10:00:10Z");
+        let firing = newest_firing(&h, "order-check");
+        if firing.get("completion_status").and_then(Json::as_str) == Some("failed") {
+            break firing;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the three-step routine never failed at step 2: {firing}"
+        );
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    let steps = firing.get("steps").and_then(Json::as_array).expect("steps");
+    let kinds: Vec<&str> = steps
+        .iter()
+        .filter_map(|step| step.get("kind").and_then(Json::as_str))
+        .collect();
+    let statuses: Vec<&str> = steps
+        .iter()
+        .filter_map(|step| step.get("status").and_then(Json::as_str))
+        .collect();
+    assert_eq!(kinds, ["agent_turn", "condition", "notify"], "{firing}");
+    assert_eq!(statuses, ["done", "failed", "queued"], "{firing}");
+    let run_id = steps[0]
+        .get("run_id")
+        .and_then(Json::as_str)
+        .expect("step 1 run id");
+    assert!(
+        h.agent_text(run_id).contains("USER_TURNS"),
+        "the model answered step 1"
+    );
+    let model_calls = h
+        .model
+        .calls()
+        .iter()
+        .filter(|call| call.get("last_user").and_then(Json::as_str) == Some("COUNT"))
+        .count();
+    assert_eq!(model_calls, 1, "the condition made no model call");
+    assert_eq!(alert_feed_count(&h, "order-check"), 1, "one failure alert");
 }
 
 #[test]

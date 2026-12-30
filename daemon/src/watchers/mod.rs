@@ -37,6 +37,14 @@ pub struct PollReport {
     pub wakes: Vec<WatchWake>,
 }
 
+/// Whether the watcher config names this source id.
+pub fn source_exists(app_data: &Path, source_id: &str) -> Result<bool, String> {
+    Ok(config::load(app_data)?
+        .sources
+        .iter()
+        .any(|source| source.id == source_id))
+}
+
 pub fn poll(
     app_data: &Path,
     store: &Store,

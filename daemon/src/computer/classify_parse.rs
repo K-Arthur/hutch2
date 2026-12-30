@@ -16,6 +16,8 @@ pub(super) const MAX_DOWNLOAD_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_FILE_NAME: usize = 100;
 pub(super) const MAX_FILL_TEXT: usize = 10_000;
 pub(super) const MAX_KEY_LEN: usize = 64;
+const KEY_MODIFIERS: &str = "control ctrl alt option shift meta cmd command super";
+const KEY_BASES: &str = "enter return numpadenter tab escape esc backspace delete insert home end pageup pagedown arrowup arrowdown arrowleft arrowright space spacebar f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12";
 
 pub(super) struct ScrollSpec {
     pub direction: String,
@@ -96,6 +98,37 @@ pub(super) fn parse_fill(arguments: &Json) -> Result<(String, String), String> {
     Ok((reference, text.to_string()))
 }
 
+/// A navigation, editing or function key, with optional modifier chords.
+/// Printable characters and clipboard chords are refused: typing secrets or
+/// pasting them into a focused field must not bypass `computer_fill`'s
+/// secret-field refusal.
+fn check_key_parts(key: &str) -> Result<(), String> {
+    let parts: Vec<&str> = key.split('+').map(str::trim).collect();
+    let Some((base, modifiers)) = parts.split_last() else {
+        return Err("key must be 1 to 64 characters".to_string());
+    };
+    if base.is_empty() || modifiers.iter().any(|part| part.is_empty()) {
+        return Err(format!("{key:?} is not a usable key or key chord"));
+    }
+    let modifiers_ok = modifiers.iter().all(|part| {
+        KEY_MODIFIERS
+            .split_whitespace()
+            .any(|name| name == part.to_ascii_lowercase())
+    });
+    if !modifiers_ok {
+        return Err(format!(
+            "{key:?} has a modifier that is not Control, Alt, Shift or Meta"
+        ));
+    }
+    let base = base.to_ascii_lowercase();
+    if !KEY_BASES.split_whitespace().any(|name| name == base) {
+        return Err(format!(
+            "{key:?} types text or is not a supported key; use computer_fill to type text and only navigation, editing or function keys here"
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn parse_key(arguments: &Json) -> Result<String, String> {
     let key = string(arguments, "key")?.trim();
     if key.is_empty() || key.chars().count() > MAX_KEY_LEN {
@@ -104,6 +137,7 @@ pub(super) fn parse_key(arguments: &Json) -> Result<String, String> {
     if key.chars().any(char::is_control) {
         return Err("key must not contain control characters".to_string());
     }
+    check_key_parts(key)?;
     Ok(key.to_string())
 }
 

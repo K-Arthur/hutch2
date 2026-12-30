@@ -3,6 +3,7 @@
 pub mod config;
 mod config_version;
 pub mod delegates;
+pub mod domains;
 pub mod handoff;
 pub mod lifecycle;
 pub mod memory;
@@ -20,8 +21,9 @@ use crate::provider::{
 };
 
 use config::{
-    BotConfig, BotError, MemoryConfig, Schedule, bot_path, load_optional, parse_memory,
-    parse_schedule, parse_tools, reject_unknown, required_string, validate_bot_id, validate_config,
+    AllowedDomain, BotConfig, BotError, MemoryConfig, Schedule, bot_path, load_optional,
+    parse_allowed_domains, parse_memory, parse_schedule, parse_tools, reject_unknown,
+    required_string, validate_bot_id, validate_config,
 };
 pub use triggers::EventTrigger;
 pub use view::{get_view, list_views, view_json};
@@ -111,6 +113,7 @@ struct Fields {
     model: Option<ModelEdit>,
     paused: Option<bool>,
     delegates: Option<Vec<String>>,
+    allowed_domains: Option<Vec<AllowedDomain>>,
 }
 
 impl Fields {
@@ -128,6 +131,7 @@ impl Fields {
             && self.memory.is_none()
             && self.model.is_none()
             && self.delegates.is_none()
+            && self.allowed_domains.is_none()
     }
 }
 
@@ -164,6 +168,7 @@ pub fn create_from_json(app_data: &Path, body: &Json) -> Result<Json, BotError> 
         memory: fields.memory.unwrap_or_default(),
         origin: Default::default(),
         delegates: fields.delegates.unwrap_or_default(),
+        allowed_domains: fields.allowed_domains.unwrap_or_default(),
     };
     validate_config(&config).map_err(BotError::invalid)?;
     delegates::check(app_data, &config)?;
@@ -207,6 +212,7 @@ pub fn patch_from_json(app_data: &Path, id: &str, body: &Json) -> Result<Json, B
         memory: fields.memory.unwrap_or(existing.memory),
         origin: existing.origin,
         delegates: fields.delegates.unwrap_or(existing.delegates),
+        allowed_domains: fields.allowed_domains.unwrap_or(existing.allowed_domains),
     };
     validate_config(&config).map_err(BotError::invalid)?;
     delegates::check(app_data, &config)?;
@@ -249,6 +255,7 @@ fn reject_body(body: &Json, create: bool) -> Result<(), BotError> {
         "memory",
         "model",
         "delegates",
+        "allowed_domains",
     ];
     if create {
         allowed.push("id");
@@ -303,6 +310,7 @@ fn parse_fields(body: &Json) -> Result<Fields, BotError> {
         Some(Json::Bool(flag)) => Some(*flag),
         Some(_) => return Err(BotError::invalid("paused must be a boolean")),
     };
+    let allowed_domains = parse_domain_field(body)?;
     Ok(Fields {
         name: string_field("name")?,
         face: string_field("face")?,
@@ -316,7 +324,17 @@ fn parse_fields(body: &Json) -> Result<Fields, BotError> {
         model,
         paused,
         delegates,
+        allowed_domains,
     })
+}
+
+fn parse_domain_field(body: &Json) -> Result<Option<Vec<AllowedDomain>>, BotError> {
+    match body.get("allowed_domains") {
+        None => Ok(None),
+        Some(value) => parse_allowed_domains(Some(value))
+            .map(Some)
+            .map_err(BotError::invalid),
+    }
 }
 
 fn prepare_router(

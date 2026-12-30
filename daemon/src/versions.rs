@@ -22,12 +22,14 @@ pub const C4_CONTRACT_VERSION: &str = "1.4.0";
 /// Earlier C4 contract versions migrated to `C4_CONTRACT_VERSION` on load.
 pub const C4_LEGACY_CONTRACT_VERSIONS: &[&str] = &["1.0.0", "1.1.0", "1.2.0", "1.3.0"];
 
-/// Internal bot config schema version. 1.1.0 adds the agent's origin and
-/// 1.2.0 the agents it may delegate to.
-pub const BOT_CONFIG_VERSION: &str = "1.2.0";
-/// Earlier bot config versions still read; 1.0.0 loads with a user origin
-/// and both load with no delegates.
-pub const BOT_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0", "1.1.0"];
+/// Internal bot config schema version. 1.1.0 adds the agent's origin, 1.2.0
+/// the agents it may delegate to and 1.3.0 its allowed browser sites.
+pub const BOT_CONFIG_VERSION: &str = "1.3.0";
+/// Earlier bot config versions still read; 1.0.0 loads with a user origin,
+/// 1.0.0 and 1.1.0 load with no delegates and all load with no allowed sites.
+pub const BOT_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0", "1.1.0", "1.2.0"];
+/// The bot config version that first carried the `delegates` field.
+pub const BOT_CONFIG_DELEGATES_VERSION: &str = "1.2.0";
 /// Coding session index schema (`<app-data>/coding/sessions.json`).
 pub const CODING_SESSION_INDEX_VERSION: &str = "1.0.0";
 /// Coding workspace registry schema (`<app-data>/coding/workspaces.json`).
@@ -40,9 +42,13 @@ pub const BOT_PACKAGE_FORMAT_VERSION: &str = "1.0.0";
 /// Internal watchers config schema version.
 pub const WATCHER_CONFIG_VERSION: &str = "1.0.0";
 /// Routine definition file schema version (`<app-data>/routines/*.json`).
-pub const ROUTINE_CONFIG_VERSION: &str = "1.0.0";
+pub const ROUTINE_CONFIG_VERSION: &str = "1.1.0";
+/// Earlier routine definition versions still read.
+pub const ROUTINE_CONFIG_LEGACY_VERSIONS: &[&str] = &["1.0.0"];
 /// Webhook token digests file schema version (`<app-data>/hooks/tokens.json`).
-pub const HOOK_TOKENS_VERSION: &str = "1.0.0";
+pub const HOOK_TOKENS_VERSION: &str = "1.1.0";
+/// Earlier hook token versions still read.
+pub const HOOK_TOKENS_LEGACY_VERSIONS: &[&str] = &["1.0.0"];
 /// Browser backend record schema version (`<app-data>/computer/backend.json`).
 pub const COMPUTER_BACKEND_VERSION: &str = "1.0.0";
 /// The agent-browser release browser use runs, pinned by SHA-256 in

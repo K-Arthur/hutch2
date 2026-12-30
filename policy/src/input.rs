@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::config::PolicyConfig;
+use crate::config::{DomainGrant, PolicyConfig};
 use crate::model::{ActionClass, Money, PolicyRequest};
 use crate::profile::ProfileLookup;
 use crate::standing::RuleLookup;
@@ -49,4 +49,7 @@ pub struct CheckInput<'a> {
     pub decision_id: &'a str,
     pub intent_check: IntentCheck,
     pub allowed_tools: Option<&'a [String]>,
+    /// The assistant's own allowed sites, for browser actions. `None` means
+    /// the action is not a browser action; `Some(&[])` refuses every site.
+    pub allowed_domains: Option<&'a [DomainGrant]>,
 }

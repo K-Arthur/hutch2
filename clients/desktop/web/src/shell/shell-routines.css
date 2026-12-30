@@ -59,9 +59,15 @@
   background: var(--color-error);
 }
 
-.routine-flag[data-tone="bad"] {
-  background: var(--color-error-wash);
+.routine-flag[data-tone="bad"],
+.routine-failing-icon[data-tone="bad"] {
   color: var(--color-error);
+}
+
+.routine-failing-icon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
 }
 
 .routine-flag {
@@ -339,7 +345,8 @@
 }
 
 .computer-site {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
 }
 
 .computer-step {
@@ -350,6 +357,29 @@
 .computer-site:first-child,
 .computer-step:first-child {
   border-top: 0;
+}
+
+.computer-site-icon {
+  display: inline-flex;
+  color: var(--color-text-tertiary);
+}
+
+.computer-site-more {
+  min-height: 28px;
+}
+
+.computer-site-any {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-12);
+  padding-top: var(--space-12);
+  border-top: var(--border-width) solid var(--color-line);
+}
+
+.computer-site-any .setting-copy {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .computer-screen {

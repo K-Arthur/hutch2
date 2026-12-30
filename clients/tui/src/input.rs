@@ -5,6 +5,7 @@ use crate::events::{InputEvent, WorkerCommand};
 
 mod bot_settings;
 mod chat;
+mod computer_site;
 mod creator;
 mod creator_plan;
 mod editing;
@@ -45,6 +46,7 @@ impl App {
                 if !self.abc_paste(&text)
                     && !self.paste_feed_editor(&text)
                     && !self.paste_provider_key(&text)
+                    && !self.paste_computer_site(&text)
                 {
                     self.insert_paste(&text);
                 }
@@ -108,7 +110,7 @@ impl App {
             Screen::Feed => self.key_feed(key, ctrl, alt),
             Screen::PrivateChat => self.key_private(key, ctrl, alt, shift),
             Screen::BotSettings => self.key_bot_settings(key, ctrl, alt),
-            Screen::Computer => self.key_computer(key),
+            Screen::Computer | Screen::ComputerLive => self.key_computer_screen(key),
             Screen::Conversations => self.key_conversations(key),
             Screen::Conversation => self.key_conversation(key, ctrl, alt),
             Screen::BotPackages => self.key_packages(key),

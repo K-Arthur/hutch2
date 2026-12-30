@@ -153,7 +153,7 @@ fn answer(state: &Arc<ChannelState>, delivery: &Delivery<'_>) -> Answer {
 }
 
 fn path_in_use(state: &Arc<ChannelState>, path: &str) -> bool {
-    crate::bots::config::list(&state.app_data)
+    let bots = crate::bots::config::list(&state.app_data)
         .map(|bots| {
             bots.iter().any(|bot| {
                 bot.triggers.iter().any(|trigger| {
@@ -162,16 +162,29 @@ fn path_in_use(state: &Arc<ChannelState>, path: &str) -> bool {
                 })
             })
         })
+        .unwrap_or(false);
+    if bots {
+        return true;
+    }
+    crate::routines::store::list(&state.app_data)
+        .map(|routines| {
+            routines.iter().any(|routine| {
+                routine.triggers.iter().any(|trigger| {
+                    matches!(trigger, crate::routines::model::RoutineTrigger::Webhook { path: own }
+                        if own == path)
+                })
+            })
+        })
         .unwrap_or(false)
 }
 
-/// The assistants whose token the caller sent. The same answer for an
-/// unknown path and a wrong token, so a caller learns nothing about paths.
+/// The targets whose token the caller sent. The same answer for an unknown
+/// path and a wrong token, so a caller learns nothing about paths.
 fn presented(
     state: &Arc<ChannelState>,
     request: &Request,
     path: &str,
-) -> Result<Vec<String>, (u16, &'static str, &'static str)> {
+) -> Result<Vec<tokens::HookTarget>, (u16, &'static str, &'static str)> {
     let Some(candidate) = request.header(hooks::TOKEN_HEADER).map(str::trim) else {
         return Err((
             401,
@@ -179,7 +192,7 @@ fn presented(
             "send the hook token in X-Hutch-Hook-Token",
         ));
     };
-    match tokens::holders(&state.app_data, path, candidate) {
+    match tokens::target_holders(&state.app_data, path, candidate) {
         Ok(holders) if !holders.is_empty() => Ok(holders),
         Ok(_) => Err((
             401,
@@ -201,7 +214,7 @@ fn accept(
     state: &Arc<ChannelState>,
     delivery: &Delivery<'_>,
     body: &str,
-    holders: &[String],
+    holders: &[tokens::HookTarget],
 ) -> Answer {
     let now = &delivery.received_at;
     if let Some(answer) = duplicate(state, delivery) {
@@ -215,12 +228,26 @@ fn accept(
                 .get("results")
                 .cloned()
                 .unwrap_or(Json::Array(Vec::new()));
-            let holders_json = Json::Array(holders.iter().map(Json::string).collect());
+            let agents = Json::Array(
+                holders
+                    .iter()
+                    .filter(|target| target.kind == tokens::TARGET_BOT)
+                    .map(|target| Json::string(&target.id))
+                    .collect(),
+            );
+            let routines = Json::Array(
+                holders
+                    .iter()
+                    .filter(|target| target.kind == tokens::TARGET_ROUTINE)
+                    .map(|target| Json::string(&target.id))
+                    .collect(),
+            );
             let entry = delivery.entry(
                 "accepted",
                 202,
                 vec![
-                    ("agents", holders_json),
+                    ("agents", agents),
+                    ("routines", routines),
                     ("matched", matched.clone()),
                     ("results", results.clone()),
                 ],

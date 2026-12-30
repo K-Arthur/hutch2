@@ -22,7 +22,7 @@ impl PolicyGate {
             ProfileLookup::Present(profile) => Some(profile.id.clone()),
             _ => None,
         };
-        let (workspace, allowed_tools) = if strict_tools {
+        let scope = if strict_tools {
             self.bot_scope_strict(&snapshot.bot_id, &files)?
         } else {
             self.bot_scope(&snapshot.bot_id, &files)?
@@ -34,10 +34,11 @@ impl PolicyGate {
             profile_id,
             provider: Some(snapshot.provider_id),
             model: Some(snapshot.model),
-            workspace,
+            workspace: scope.workspace,
             spend,
             profile,
-            allowed_tools,
+            allowed_tools: scope.tools,
+            allowed_domains: scope.domains,
             request_id: self.next_id("policy-request"),
             decision_id: self.next_id("policy-decision"),
             private: true,

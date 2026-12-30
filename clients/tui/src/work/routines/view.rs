@@ -49,6 +49,8 @@ pub struct RoutineView {
     pub paused_since: Option<String>,
     /// The trigger's path, on a webhook trigger row only.
     pub hook_path: Option<String>,
+    /// The last firing is parked on a person's decision or desktop.
+    pub waiting_for_you: bool,
 }
 
 pub fn build_routines(
@@ -121,6 +123,7 @@ fn schedule_routine(
         paused: bot.paused,
         paused_since: bot.paused_since.clone(),
         hook_path: None,
+        waiting_for_you: false,
     });
 }
 
@@ -155,6 +158,7 @@ fn trigger_routines(bot: &BotView, scheduler: &[&Value], routines: &mut Vec<Rout
             paused: bot.paused,
             paused_since: bot.paused_since.clone(),
             hook_path: webhook_path(trigger),
+            waiting_for_you: false,
         });
     }
 }
@@ -191,6 +195,7 @@ fn watch_routines(
             paused: source_bot.is_some_and(|bot| bot.paused),
             paused_since: source_bot.and_then(|bot| bot.paused_since.clone()),
             hook_path: None,
+            waiting_for_you: false,
         });
     }
 }
@@ -209,6 +214,7 @@ fn simple_routine(bot: &BotView, kind: RoutineKind, id: String, error: String) -
         paused: bot.paused,
         paused_since: bot.paused_since.clone(),
         hook_path: None,
+        waiting_for_you: false,
     }
 }
 

@@ -11,6 +11,8 @@ mod caps;
 mod coding;
 mod coding_workspace;
 mod computer;
+mod computer_live;
+mod computer_sites;
 mod conversation_body;
 mod conversation_events;
 mod conversation_groups;
@@ -46,6 +48,7 @@ mod providers;
 mod ready_made;
 mod routes;
 mod routines;
+mod routines_deliveries;
 mod routines_view;
 mod run;
 mod server;
@@ -118,8 +121,7 @@ pub(crate) struct ChannelState {
     /// Runs this channel started that may still be live, oldest first.
     pub live_runs: Mutex<Vec<String>>,
     pub idempotency: Mutex<HashMap<String, String>>,
-    /// Serializes check-then-act for conversation mutations so two requests
-    /// with the same Idempotency-Key cannot both run.
+    /// Serializes conversation mutations so one Idempotency-Key runs once.
     pub conversation_mutations: Mutex<()>,
     /// Serializes agent and bot mutations that share `bot_keys`.
     pub bot_mutations: Mutex<()>,
@@ -137,18 +139,16 @@ pub(crate) struct ChannelState {
     pub voice: Arc<crate::voice::VoiceService>,
     pub media: Arc<crate::media::MediaService>,
     pub studio: Arc<crate::studio::StudioService>,
-    /// The agent tool bridge. Kept here rather than read through `supervisor`
-    /// because starting a run holds that lock for the whole `session/new`, which
-    /// is exactly when the bridge process connects.
+    /// The agent tool bridge, kept out of `supervisor` for the session/new lock.
     pub agent_bridge: Arc<crate::agent_bridge::Registry>,
     pub agent_gate: Arc<crate::policy::PolicyGate>,
     pub skills_sessions: Arc<Mutex<HashMap<String, crate::skills::SkillSession>>>,
-    /// Each assistant's Hutch browser (computer use, level 0).
     pub computer: Arc<crate::computer::Computer>,
     pub mail: Arc<crate::mail::MailService>,
     pub mcp: Arc<crate::mcp::McpRegistry>,
     pub conversations: Arc<crate::conversations::Conversations>,
     pub coding: coding_workspace::CodingRoute,
+    pub scrubber: Arc<crate::scrub::SecretScrubber>,
     pub stop: Arc<AtomicBool>,
     pub vault: Result<Arc<crate::vault::Vault>, String>,
 }
@@ -201,6 +201,7 @@ impl Channel {
                 Arc::clone(&store_handle),
                 ctx.app_data.clone(),
             ),
+            scrubber: Arc::clone(&ctx.services.scrubber),
             stop: Arc::clone(&ctx.stop),
             vault: ctx.services.vault,
         });
