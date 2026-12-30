@@ -33,23 +33,14 @@ pub fn check_provider(
     let record = crate::provider::load_provider_file(&path)
         .map_err(|error| SetupError::unavailable("provider_config_unavailable", error))?;
     let selected = selected_model(app_data, provider_id, &record, model)?;
-    let secret = stored_secret(&record.provider, provider_id, deps.credentials.as_ref())?;
+    let secret = stored_secret(
+        app_data,
+        &record.provider,
+        provider_id,
+        deps.credentials.as_ref(),
+    )?;
     if !run_test {
-        let tier = record
-            .model(&selected)
-            .map(|item| item.tier)
-            .unwrap_or(Tier::Balanced);
-        let specs = vec![ModelSpec {
-            id: selected.clone(),
-            tier,
-        }];
-        metadata::fetch_models(
-            &record.provider,
-            &specs,
-            deps.transport.as_ref(),
-            deps.credentials.as_ref(),
-        )
-        .map_err(|error| provider_failure(error, secret.as_deref().unwrap_or("")))?;
+        verify_live_metadata(&record, &selected, secret.as_deref(), deps)?;
     }
     let test = match run_test {
         true => Some(connection_test(
@@ -72,6 +63,25 @@ pub fn check_provider(
         ("tested", Json::Bool(run_test)),
         ("test", test.unwrap_or(Json::Null)),
     ]))
+}
+
+fn verify_live_metadata(
+    record: &ProviderRecord,
+    selected: &str,
+    secret: Option<&str>,
+    deps: &Deps,
+) -> Result<(), SetupError> {
+    let tier = record
+        .model(selected)
+        .map(|item| item.tier)
+        .unwrap_or(Tier::Balanced);
+    let specs = vec![ModelSpec {
+        id: selected.to_string(),
+        tier,
+    }];
+    metadata::fetch_models_with_secret(&record.provider, &specs, secret, deps.transport.as_ref())
+        .map(|_| ())
+        .map_err(|error| provider_failure(error, secret.unwrap_or("")))
 }
 
 fn selected_model(
@@ -107,6 +117,7 @@ fn selected_model(
 }
 
 fn stored_secret(
+    app_data: &Path,
     provider: &ProviderInfo,
     provider_id: &str,
     credentials: &dyn CredentialStore,
@@ -114,9 +125,7 @@ fn stored_secret(
     if provider.auth.method == AuthMethod::None {
         return Ok(None);
     }
-    credentials
-        .provider_key_resolve(&provider.auth.credential_ref)
-        .map(Some)
+    crate::provider::auth::resolve_provider_secret(app_data, provider, credentials)
         .map_err(|error| {
             SetupError::new(
                 "key_missing",
@@ -185,8 +194,27 @@ pub fn connect_setup_provider(
     model: Option<&str>,
     store: Arc<Store>,
 ) -> Result<ConnectOutcome, SetupError> {
+    connect_setup_provider_account(app_data, deps, profile, raw_key, model, store, None, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn connect_setup_provider_account(
+    app_data: &Path,
+    deps: &Deps,
+    profile: catalog::HostedProfile,
+    raw_key: &str,
+    model: Option<&str>,
+    store: Arc<Store>,
+    account_id: Option<&str>,
+    label: Option<&str>,
+) -> Result<ConnectOutcome, SetupError> {
+    let account_id = account_id.map(str::trim).filter(|value| !value.is_empty());
+    if let Some(id) = account_id {
+        crate::provider::auth::validate_account_id(id)
+            .map_err(|error| SetupError::invalid("invalid_account_id", error))?;
+    }
     let Some(plan) = crate::subscription::plan_key::provider(profile.id) else {
-        return super::provider::connect_hosted(
+        return super::provider::connect_hosted_account(
             app_data,
             store,
             profile,
@@ -194,10 +222,33 @@ pub fn connect_setup_provider(
             model,
             Arc::clone(&deps.transport),
             Arc::clone(&deps.credentials),
+            account_id,
+            label,
         );
     };
-    let (key, _) = crate::subscription::plan_key::verify(deps, &plan, raw_key)?;
-    let outcome = super::provider::connect_hosted(
+    connect_plan_account(
+        app_data, deps, profile, &plan, raw_key, model, store, account_id, label,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn connect_plan_account(
+    app_data: &Path,
+    deps: &Deps,
+    profile: catalog::HostedProfile,
+    plan: &crate::subscription::plan_key::PlanProvider,
+    raw_key: &str,
+    model: Option<&str>,
+    store: Arc<Store>,
+    account_id: Option<&str>,
+    label: Option<&str>,
+) -> Result<ConnectOutcome, SetupError> {
+    let (key, _) = crate::subscription::plan_key::verify(deps, plan, raw_key)?;
+    let reference = match account_id {
+        Some(id) => crate::provider::auth::account_credential_ref(profile.id, id),
+        None => crate::subscription::plan_key::credential_ref(plan),
+    };
+    let outcome = super::provider::connect_hosted_account(
         app_data,
         store,
         profile,
@@ -205,20 +256,26 @@ pub fn connect_setup_provider(
         model,
         Arc::clone(&deps.transport),
         Arc::clone(&deps.credentials),
+        account_id,
+        label,
     )?;
-    if let Err(error) = crate::subscription::plan_key::keep(app_data, deps, &plan, &key) {
-        if let Err(cleanup) = deps
-            .credentials
-            .provider_key_remove(&crate::subscription::plan_key::credential_ref(&plan))
-        {
-            eprintln!("hutch setup: cannot roll back the stored plan key: {cleanup}");
-        }
-        if let Err(cleanup) = clear_connected_marker(app_data, profile.id) {
-            eprintln!(
-                "hutch setup: cannot clear the connected marker during rollback: {cleanup:?}"
-            );
-        }
+    if let Err(error) = crate::subscription::plan_key::keep_at(
+        app_data, deps, plan, &key, &reference, account_id, label,
+    ) {
+        rollback_plan_connect(app_data, deps, profile.id, &reference);
         return Err(error);
     }
     Ok(outcome)
+}
+
+fn rollback_plan_connect(app_data: &Path, deps: &Deps, provider_id: &str, reference: &str) {
+    if let Err(cleanup) = deps.credentials.provider_key_remove(reference) {
+        eprintln!("hutch setup: cannot roll back the stored plan key: {cleanup}");
+    }
+    if let Err(cleanup) = deps.credentials.plan_key_remove(reference) {
+        eprintln!("hutch setup: cannot roll back the stored plan key slot: {cleanup}");
+    }
+    if let Err(cleanup) = clear_connected_marker(app_data, provider_id) {
+        eprintln!("hutch setup: cannot clear the connected marker during rollback: {cleanup:?}");
+    }
 }

@@ -201,6 +201,9 @@ fn reasoning_schema(
     preset: Option<&'static ModelPreset>,
 ) -> ReasoningEffortSchema {
     if let Some(preset) = preset {
+        if preset.canonical_id == DEEPSEEK_CANONICAL_ID {
+            return deepseek_wire_schema(provider);
+        }
         return preset.reasoning_effort_schema;
     }
     if !model
@@ -211,12 +214,30 @@ fn reasoning_schema(
         return ReasoningEffortSchema::None;
     }
     if super::deepseek::is_deepseek_route(&provider.id, &model.id)
-        && provider.kind != ProviderKind::OpenRouter
+        && deepseek_numeric_dialect(provider)
     {
         ReasoningEffortSchema::Int1To100
     } else {
         ReasoningEffortSchema::Discrete
     }
+}
+
+/// The DeepSeek family speaks the integer `1..=100` slider only on a direct
+/// DeepSeek route or a custom DeepSeek-compatible gateway. Named multi-model
+/// gateways (OpenRouter, Command Code, OpenCode Go) and OpenAI/Anthropic
+/// adapters take the discrete effort tiers their live metadata declares.
+fn deepseek_wire_schema(provider: &ProviderInfo) -> ReasoningEffortSchema {
+    if provider.kind == ProviderKind::Other && deepseek_numeric_dialect(provider) {
+        ReasoningEffortSchema::Int1To100
+    } else {
+        ReasoningEffortSchema::Discrete
+    }
+}
+
+fn deepseek_numeric_dialect(provider: &ProviderInfo) -> bool {
+    provider.kind == ProviderKind::Other
+        && (provider.id.eq_ignore_ascii_case("deepseek")
+            || super::directory::entry_for(provider).is_none())
 }
 
 fn parallel_capability(

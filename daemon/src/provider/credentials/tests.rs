@@ -229,3 +229,26 @@ fn malformed_vault_references_are_refused_by_the_allowlist() {
         .expect("bot-owned vault reference");
     assert_eq!(request.reference(), "vault:bot/alpha/openai");
 }
+
+#[test]
+fn account_scoped_plan_and_oauth_slots_are_allowed_for_their_family() {
+    for (operation, reference) in [
+        ("plan_key.resolve", "keychain:hutch/opencode-go/account-a"),
+        ("plan_key.store", "keychain:hutch/commandcode/account-b"),
+        ("chatgpt_tokens.resolve", "keychain:hutch/chatgpt/account-c"),
+    ] {
+        let secret = (operation == "plan_key.store").then_some("secret");
+        SecretRequest::new(operation, reference, secret).expect("account slot is allowed");
+    }
+    assert!(
+        SecretRequest::new("plan_key.resolve", "keychain:hutch/opencode-go/../x", None).is_err()
+    );
+    assert!(
+        SecretRequest::new(
+            "chatgpt_tokens.resolve",
+            "keychain:hutch/openai/account",
+            None
+        )
+        .is_err()
+    );
+}

@@ -4,6 +4,8 @@ pub(super) fn help_text() -> &'static str {
 Commands:
   fetch --provider ID [--kind KIND] [--display-name NAME] [--api-base URL]
         [--auth-method api_key|oauth|none] [--credential-ref REF]
+        [--region REGION] [--organization ID] [--project ID]
+        [--api-version VERSION] [--header NAME=VALUE ...]
         [--model ID=TIER ...] [--sort price|throughput|latency] [--json]
       Fetch live model metadata from the provider models API, then write the
       C4 provider record to <app-data>/providers/ID.json. No context length or

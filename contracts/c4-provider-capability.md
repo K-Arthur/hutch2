@@ -1,6 +1,6 @@
-# C4: Provider capability contract (v1.2)
+# C4: Provider capability contract (v1.4)
 
-Status: v1.2, additive amendment of the v1 capability pack. Machine shape: [c4-provider-capability.json](./c4-provider-capability.json).
+Status: v1.4, additive amendment of the v1 capability pack. Machine shape: [c4-provider-capability.json](./c4-provider-capability.json).
 Owner: Lane A. Consumers: provider router (S1.7), budget and spend display
 (S2.6), onboarding (S2.7), test clients.
 
@@ -173,9 +173,36 @@ the provider kind has a Responses API route, `responses_api.supported`,
 route keep Persistent hidden. `contract_version` accepts `1.0.0`, `1.1.0` and
 `1.2.0`; existing records remain valid.
 
+## v1.3 amendment (December 28, 2026)
+
+C4 moves to `1.3.0` additively for the foundational model-provider
+architecture. `Provider` gains optional `protocol` (the API protocol adapter),
+`region` (a regional or deployment identifier; absence assumes no region), and
+`runtimes` (execution runtime ids supported by the provider, independent of
+model and authentication). `Model` gains optional `canonical_id`, `aliases`
+and `route_capabilities` (`[{runtime, capabilities}]`). Capability names are a
+closed list covering text/streaming, reasoning and effort controls, tools,
+structured output, parallel calls, image/video/audio input and output,
+transcription, speech synthesis, real-time voice, music generation, web
+search, embeddings, reranking and persistent execution. Only `true` advertises
+support; absent or false is never presented as supported. Records written
+before v1.3 remain valid and keep their old shape; readers derive an implicit
+direct route from the provider protocol when `route_capabilities` is absent.
+
+## v1.4 amendment (December 29, 2026)
+
+C4 moves to `1.4.0` additively for the provider integration matrix.
+`ProviderProtocol` gains explicit compatibility and native protocol ids:
+`anthropic_compatible` (an Anthropic Messages-compatible endpoint, not official
+Anthropic), `gemini_native`, `bedrock_converse`, `bedrock_mantle`,
+`vertex_anthropic` and `azure_openai`. `Provider` gains optional
+`organization`, `project` and `api_version` fields for provider-scoped request
+headers and identifiers. Existing v1.0.0–v1.3.0 records remain valid and migrate
+on load.
+
 ## Change rules
 
-C4 is versioned `1.2.0`. After Phase 1 starts, a change needs a PR note, a
+C4 is versioned `1.4.0`. After Phase 1 starts, a change needs a PR note, a
 version bump and the board told. Adding a provider kind, a tool format, a sort
 value or a variant is additive; changing the meaning of `live` metadata, the ZDR
 scope or the per-bot key rule is a major change. A provider declaration that

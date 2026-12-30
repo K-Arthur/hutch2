@@ -7,6 +7,11 @@ pub struct SearchResult {
     pub title: String,
     pub url: String,
     pub snippet: String,
+    pub published_at: Option<String>,
+    pub source: Option<String>,
+    pub author: Option<String>,
+    pub score: Option<f64>,
+    pub language: Option<String>,
 }
 
 impl SearchResult {
@@ -15,12 +20,18 @@ impl SearchResult {
             ("title", Json::string(&self.title)),
             ("url", Json::string(&self.url)),
             ("snippet", Json::string(&self.snippet)),
+            ("published_at", Json::from(self.published_at.clone())),
+            ("source", Json::from(self.source.clone())),
+            ("author", Json::from(self.author.clone())),
+            ("score", Json::from(self.score)),
+            ("language", Json::from(self.language.clone())),
         ])
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct SearchReport {
+    pub provider: String,
     pub answer: String,
     pub results: Vec<SearchResult>,
     pub searches: Option<u64>,
@@ -33,6 +44,7 @@ pub struct SearchReport {
     pub prompt_tokens: u64,
     pub completion_tokens: u64,
     pub cached_input_tokens: u64,
+    pub credits: Option<u64>,
 }
 
 pub fn parse_response(body: &str) -> Result<SearchReport, String> {
@@ -57,6 +69,7 @@ pub fn parse_response(body: &str) -> Result<SearchReport, String> {
         usage.result_count,
     );
     Ok(SearchReport {
+        provider: "openrouter".to_string(),
         answer,
         results,
         searches: usage.searches,
@@ -72,6 +85,7 @@ pub fn parse_response(body: &str) -> Result<SearchReport, String> {
         prompt_tokens: usage.prompt_tokens,
         completion_tokens: usage.completion_tokens,
         cached_input_tokens: usage.cached_input_tokens,
+        credits: None,
     })
 }
 
@@ -214,6 +228,11 @@ fn annotations(message: &Json) -> Vec<SearchResult> {
                     .and_then(Json::as_str)
                     .unwrap_or("")
                     .to_string(),
+                published_at: None,
+                source: None,
+                author: None,
+                score: None,
+                language: None,
             })
         })
         .collect()

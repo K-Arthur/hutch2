@@ -2,25 +2,26 @@
 //! `openrouter:web_search` server tool behind the per-skill allowlist, the
 //! bot's tool set and the C2 policy engine.
 
+pub mod backends;
+mod call;
+pub mod providers;
+mod record;
 mod response;
 mod wire;
+
+use call::{build_call, provider_tool_name};
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::Arc;
-
-use hutch_policy::{Action, ActionClass, Money, Target, TargetKind};
 
 use crate::json::Json;
 use crate::policy::PolicyGate;
 use crate::provider::credentials::CredentialStore;
 use crate::provider::http::{HttpRequest, HttpTransport};
 use crate::provider::types::{ModelMetadata, ProviderKind, ProviderRecord};
-use crate::store::{
-    CostInput, EventType, Reconciliation, RecordDraft, Source, Store, UnitPrices, payload,
-};
-use crate::time::now_rfc3339;
-use crate::tools::{CallResult, ProposedCall, ToolCost, ToolExecution, ToolHost};
+use crate::store::Store;
+use crate::tools::{CallResult, ToolCost, ToolExecution, ToolHost};
 
 use super::skills::gate::gate_status;
 use super::skills::loader::load_skill;
@@ -33,6 +34,26 @@ pub const ZDR_NOTICE: &str = "Web search is run by a third party (OpenRouter) un
 pub struct WebSearchInput {
     pub query: String,
     pub max_results: u32,
+    pub freshness: Option<String>,
+    pub depth: Option<String>,
+}
+
+/// Privacy disclosure for the selected third-party search provider.
+pub fn search_notice(definition: &providers::SearchProviderDef) -> String {
+    if definition.id == providers::DEFAULT_PROVIDER {
+        return ZDR_NOTICE.to_string();
+    }
+    format!(
+        "Web search is run by a third party ({}) under its own retention policy and sits outside Zero Data Retention routing.",
+        definition.display_name
+    )
+}
+
+struct SearchTarget {
+    config: providers::SearchConfig,
+    definition: &'static providers::SearchProviderDef,
+    notice: String,
+    receipt_target: String,
 }
 
 pub struct WebSearchHost {
@@ -76,10 +97,7 @@ impl WebSearchHost {
             .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("run {run_id} is not in the transcript store"))?;
         let max_results = input.max_results.clamp(1, 25);
-        let receipt_target = format!(
-            "openrouter:web_search for skill {} (outside Zero Data Retention routing)",
-            skill.id
-        );
+        let target = self.search_target(&skill.id)?;
         let host = ToolHost::new(Arc::clone(&self.store), Arc::clone(&self.gate));
         let call = build_call(
             &host,
@@ -88,7 +106,9 @@ impl WebSearchHost {
             &detail.run.prompt,
             input,
             max_results,
-            &receipt_target,
+            target.definition,
+            &target.notice,
+            &target.receipt_target,
         );
         let report_slot = RefCell::new(None);
         let bot_id = detail.run.bot_id.clone();
@@ -98,16 +118,42 @@ impl WebSearchHost {
                 &skill.id,
                 input,
                 max_results,
-                &receipt_target,
+                &target,
                 &report_slot,
             )
         })?;
         if result.executed
             && let Some(report) = report_slot.borrow().clone()
         {
-            self.record_report(run_id, skill_id, &bot_id, input, &report)?;
+            self.record_report(
+                run_id,
+                skill_id,
+                &bot_id,
+                input,
+                target.definition,
+                &target.notice,
+                &report,
+            )?;
         }
         Ok(result)
+    }
+
+    fn search_target(&self, skill_id: &str) -> Result<SearchTarget, String> {
+        let config = providers::load_config(&self.app_data)?;
+        let definition = providers::find(&config.provider)
+            .ok_or_else(|| format!("unknown search provider {}", config.provider))?;
+        let notice = search_notice(definition);
+        let receipt_target = format!(
+            "{} for skill {} (outside Zero Data Retention routing)",
+            provider_tool_name(definition),
+            skill_id
+        );
+        Ok(SearchTarget {
+            config,
+            definition,
+            notice,
+            receipt_target,
+        })
     }
 
     fn checked_skill(&self, run_id: &str, skill_id: &str) -> Result<crate::skills::Skill, String> {
@@ -137,9 +183,57 @@ impl WebSearchHost {
         skill_id: &str,
         input: &WebSearchInput,
         max_results: u32,
-        receipt_target: &str,
+        target: &SearchTarget,
         report_slot: &RefCell<Option<response::SearchReport>>,
     ) -> Result<ToolExecution, String> {
+        let definition = target.definition;
+        let report = if definition.id == providers::DEFAULT_PROVIDER {
+            self.execute_openrouter(bot_id, input, max_results)?
+        } else {
+            backends::execute(
+                &self.app_data,
+                &target.config,
+                definition,
+                self.credentials.as_ref(),
+                self.transport.as_ref(),
+                input,
+                max_results,
+            )
+            .map_err(|error| error.message())?
+        };
+        let output = wire::format_output(skill_id, input, &report, &target.notice);
+        let (model_name, serving_endpoint) = if definition.id == providers::DEFAULT_PROVIDER {
+            (SERVER_TOOL.to_string(), Some(ENGINE.to_string()))
+        } else {
+            (
+                format!("{}:web_search", definition.id),
+                Some(definition.host.to_string()),
+            )
+        };
+        let cost = ToolCost {
+            model: model_name,
+            provider: definition.id.to_string(),
+            serving_endpoint,
+            known_usd: report.search_cost_usd,
+            provider_cost_usd: None,
+        };
+        *report_slot.borrow_mut() = Some(report);
+        Ok(ToolExecution {
+            output,
+            content: Vec::new(),
+            status: "completed",
+            command: None,
+            target: Some(target.receipt_target.clone()),
+            costs: vec![cost],
+        })
+    }
+
+    fn execute_openrouter(
+        &self,
+        bot_id: &str,
+        input: &WebSearchInput,
+        max_results: u32,
+    ) -> Result<response::SearchReport, String> {
         let (provider, model) = self.provider_and_model(bot_id)?;
         let secret = crate::provider::metadata::resolve_secret(
             &provider.provider,
@@ -162,24 +256,7 @@ impl WebSearchHost {
                 &response.body,
             ));
         }
-        let report = response::parse_response(&response.body)?;
-        let output = wire::format_output(skill_id, input, &report);
-        let cost = ToolCost {
-            model: SERVER_TOOL.to_string(),
-            provider: "openrouter".to_string(),
-            serving_endpoint: Some(ENGINE.to_string()),
-            known_usd: report.search_cost_usd,
-            provider_cost_usd: None,
-        };
-        *report_slot.borrow_mut() = Some(report);
-        Ok(ToolExecution {
-            output,
-            content: Vec::new(),
-            status: "completed",
-            command: None,
-            target: Some(receipt_target.to_string()),
-            costs: vec![cost],
-        })
+        response::parse_response(&response.body)
     }
 
     fn provider_and_model(&self, bot_id: &str) -> Result<(ProviderRecord, ModelMetadata), String> {
@@ -203,142 +280,6 @@ impl WebSearchHost {
             .or_else(|| provider.models.first().cloned())
             .ok_or_else(|| "OpenRouter provider has no model metadata".to_string())?;
         Ok((provider, model))
-    }
-
-    fn record_report(
-        &self,
-        run_id: &str,
-        skill_id: &str,
-        bot_id: &str,
-        input: &WebSearchInput,
-        report: &response::SearchReport,
-    ) -> Result<(), String> {
-        let raw = self.gate.scrubber().scrub_json(&Json::object(vec![
-            ("tool", Json::string(TOOL_NAME)),
-            ("server_tool", Json::string(SERVER_TOOL)),
-            ("skill_id", Json::string(skill_id)),
-            ("query", Json::string(&input.query)),
-            ("engine", Json::string(ENGINE)),
-            ("searches", Json::from(report.searches)),
-            ("result_count", Json::from(report.result_count)),
-            (
-                "results",
-                Json::Array(report.results.iter().map(|item| item.to_json()).collect()),
-            ),
-            (
-                "per_result_cost_usd",
-                Json::from(report.per_result_cost_usd),
-            ),
-            ("search_cost_usd", Json::from(report.search_cost_usd)),
-            ("pricing_available", Json::from(report.pricing_available)),
-            ("zdr_notice", Json::string(ZDR_NOTICE)),
-        ]));
-        self.store
-            .append_unmapped(
-                run_id,
-                "hutch:web_search",
-                "OpenRouter web_search per-result cost",
-                raw,
-            )
-            .map_err(|error| error.to_string())?;
-        self.record_model_tick(run_id, bot_id, report)?;
-        Ok(())
-    }
-
-    fn record_model_tick(
-        &self,
-        run_id: &str,
-        bot_id: &str,
-        report: &response::SearchReport,
-    ) -> Result<(), String> {
-        let (provider, model) = self.provider_and_model(bot_id)?;
-        if report.prompt_tokens == 0 && report.completion_tokens == 0 {
-            return Ok(());
-        }
-        let prices = UnitPrices {
-            prompt: model.pricing.prompt_per_token,
-            completion: model.pricing.completion_per_token,
-            cache_read: model.pricing.cache_read_per_token.unwrap_or(0.0),
-        };
-        let cost = CostInput {
-            cost_id: format!("cost-{run_id}-websearch-model"),
-            generation_id: report.generation_id.clone(),
-            serving_endpoint: report.serving_endpoint.clone(),
-            model: model.id.clone(),
-            provider: provider.provider.id.clone(),
-            input_tokens: report.prompt_tokens,
-            output_tokens: report.completion_tokens,
-            cached_input_tokens: report.cached_input_tokens,
-            cache_write_input_tokens: 0,
-            cache_write_rate_per_token: None,
-            total_tokens: report
-                .prompt_tokens
-                .saturating_add(report.completion_tokens),
-            unit_prices: Some(prices),
-            provider_cost_usd: None,
-            reconciliation: Reconciliation::Unavailable,
-        };
-        let prior = self
-            .store
-            .run(run_id)
-            .map_err(|error| error.to_string())?
-            .map(|detail| detail.run.cost)
-            .unwrap_or_default();
-        let (_, tick_total) = cost.record();
-        let merged = prior.merged(tick_total);
-        let payload = payload::budget_tick(&cost, merged.spent_usd(), merged.spent_usd()).0;
-        self.store
-            .append(RecordDraft::new(
-                EventType::BudgetTick,
-                run_id,
-                now_rfc3339(),
-                Source::hutch("hutch:web_search"),
-                payload,
-            ))
-            .map(|_| ())
-            .map_err(|error| error.to_string())
-    }
-}
-
-fn build_call(
-    host: &ToolHost,
-    run_id: &str,
-    skill_id: &str,
-    prompt: &str,
-    input: &WebSearchInput,
-    max_results: u32,
-    receipt_target: &str,
-) -> ProposedCall {
-    let action = Action {
-        class: ActionClass::Network,
-        tool: TOOL_NAME.to_string(),
-        target: Target {
-            kind: TargetKind::Domain,
-            value: "openrouter.ai".to_string(),
-            display: Some(format!(
-                "{SERVER_TOOL} (outside Zero Data Retention routing)"
-            )),
-        },
-        intent: prompt.to_string(),
-        content_summary: Some(input.query.chars().take(200).collect()),
-        recipients: Vec::new(),
-        attachments: Vec::new(),
-        amount: Some(Money::unknown()),
-        reversible: true,
-    };
-    ProposedCall {
-        run_id: run_id.to_string(),
-        tool_call_id: host.mint_call_id("websearch"),
-        tool_name: TOOL_NAME.to_string(),
-        source_ref: "hutch:web_search".to_string(),
-        raw_input: wire::raw_input(skill_id, input, max_results),
-        action,
-        summary: format!(
-            "web search for skill {skill_id}: {} — {}",
-            input.query.chars().take(120).collect::<String>(),
-            ZDR_NOTICE
-        ),
-        receipt_target: receipt_target.to_string(),
     }
 }
 

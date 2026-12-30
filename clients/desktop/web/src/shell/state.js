@@ -210,6 +210,28 @@ export const api = {
   decideApprovalResult: (approvalId, decision, practice = false, standingRule = null) =>
     invoke("approval_decide", { approvalId, decision, practice, standingRule }),
   settingsView: () => invoke("settings_view"),
+  providersOverview: (query = {}) => invoke("providers_overview", {
+    category: query.category ?? null,
+    capability: query.capability ?? null,
+    group: query.group ?? null,
+    search: query.search ?? null,
+  }),
+  providerDetail: (kind, providerId) => invoke("provider_detail", { kind, providerId }),
+  providerMediaKeyStore: (providerId, key, accountId = null, label = null) =>
+    invoke("provider_media_key_store", { providerId, key, accountId, label }),
+  providerMediaCheck: (providerId, accountId = null) =>
+    invoke("provider_media_check", { providerId, accountId }),
+  providerMediaEndpoint: (providerId, baseUrl) =>
+    invoke("provider_media_endpoint", { providerId, baseUrl }),
+  providerMediaAccountSelect: (providerId, accountId) =>
+    invoke("provider_media_account_select", { providerId, accountId }),
+  providerMediaAccountRemove: (providerId, accountId) =>
+    invoke("provider_media_account_remove", { providerId, accountId }),
+  providerMediaSelection: (payload) => invoke("provider_media_selection", { payload }),
+  providerSearchConfig: (payload) => invoke("provider_search_config", { payload }),
+  providerSearchKey: (providerId, key) => invoke("provider_search_key", { providerId, key }),
+  providerSearchKeyRemove: (providerId) => invoke("provider_search_key_remove", { providerId }),
+  providerRuntimeSelect: (payload) => invoke("provider_runtime_select", { payload }),
   vaultView: () => invoke("vault_view"),
   vaultCreate: (payload) => invoke("vault_create", { payload }),
   vaultUpdate: (id, payload) => invoke("vault_update", { id, payload }),

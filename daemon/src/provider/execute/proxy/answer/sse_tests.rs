@@ -12,6 +12,7 @@ fn provider() -> ProviderInfo {
             method: AuthMethod::ApiKey,
             credential_ref: "env:TEST".to_string(),
         },
+        ..Default::default()
     }
 }
 

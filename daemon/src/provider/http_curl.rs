@@ -7,7 +7,7 @@ use std::thread;
 use super::http::{HttpRequest, HttpResponse};
 
 pub(super) fn curl_send(request: &HttpRequest) -> Result<HttpResponse, String> {
-    let config = curl_config(request);
+    let config = curl_config(request)?;
     let child = spawn_curl(&config, &[])?;
     let output = child
         .wait_with_output()
@@ -22,7 +22,7 @@ pub(super) fn curl_send_stream(
     request: &HttpRequest,
     on_event: &mut dyn FnMut(Option<u16>, &[u8]),
 ) -> Result<HttpResponse, String> {
-    let config = curl_request_config(request);
+    let config = curl_request_config(request)?;
     let mut child = spawn_curl(&config, &["--no-buffer", "--include"])?;
     let mut stdout = child
         .stdout
@@ -104,15 +104,35 @@ fn curl_error(stderr: &[u8]) -> String {
     )
 }
 
-fn curl_config(request: &HttpRequest) -> String {
-    let mut config = curl_request_config(request);
+fn curl_config(request: &HttpRequest) -> Result<String, String> {
+    let mut config = curl_request_config(request)?;
     config.push_str("write-out = \"\\n%{http_code}\"\n");
-    config
+    Ok(config)
 }
 
-fn curl_request_config(request: &HttpRequest) -> String {
+fn curl_request_config(request: &HttpRequest) -> Result<String, String> {
+    let url = super::http_url::Url::parse(&request.url)?;
+    let (_, addresses) = super::network::resolve_request_endpoint(
+        &request.url,
+        super::network::EndpointPolicy::PublicHttps,
+    )?;
     let mut config = String::new();
     config.push_str("silent\nshow-error\nmax-time = \"120\"\n");
+    config.push_str("proto = \"=https\"\nmax-redirs = \"0\"\n");
+    if let Some(address) = addresses.first() {
+        let ip = address.ip();
+        let pinned = if ip.is_ipv6() {
+            format!("[{ip}]")
+        } else {
+            ip.to_string()
+        };
+        config.push_str(&format!(
+            "resolve = \"{}:{}:{}\"\n",
+            curl_escape(&url.host),
+            url.port,
+            pinned
+        ));
+    }
     config.push_str(&format!("url = \"{}\"\n", curl_escape(&request.url)));
     config.push_str(&format!("request = \"{}\"\n", curl_escape(&request.method)));
     for (name, value) in &request.headers {
@@ -125,7 +145,7 @@ fn curl_request_config(request: &HttpRequest) -> String {
     if let Some(body) = &request.body {
         config.push_str(&format!("data-binary = \"{}\"\n", curl_escape(body)));
     }
-    config
+    Ok(config)
 }
 
 fn curl_escape(value: &str) -> String {

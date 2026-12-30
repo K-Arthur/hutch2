@@ -26,6 +26,10 @@ pub enum EffortDialect {
 }
 
 pub fn dialect(provider: &ProviderInfo, model: &ModelMetadata) -> EffortDialect {
+    let protocol = super::definition::for_provider(provider).protocol;
+    if protocol.is_anthropic_messages() {
+        return EffortDialect::AnthropicThinking;
+    }
     match provider.kind {
         ProviderKind::Anthropic => EffortDialect::AnthropicThinking,
         ProviderKind::OpenAi => EffortDialect::OpenAiDiscrete,

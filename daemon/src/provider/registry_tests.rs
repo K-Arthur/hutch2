@@ -14,6 +14,7 @@ fn provider(id: &str, kind: ProviderKind) -> ProviderInfo {
             method: AuthMethod::ApiKey,
             credential_ref: "env:TEST".to_string(),
         },
+        ..Default::default()
     }
 }
 
@@ -51,6 +52,7 @@ fn model(id: &str, modalities: &[&str], parameters: &[&str]) -> ModelMetadata {
         tool_formats: vec!["openai_functions".to_string()],
         execution_modes: crate::provider::capability::default_execution_modes(),
         responses_api: None,
+        ..Default::default()
     }
 }
 
@@ -79,6 +81,46 @@ fn deepseek_flash_preset_aliases_and_capabilities() {
 }
 
 #[test]
+fn deepseek_capability_schema_follows_the_route_wire_dialect() {
+    let openrouter_model = model(
+        "deepseek/deepseek-v4.1-flash",
+        &["text", "image"],
+        &["tools", "vision", "reasoning"],
+    );
+    let openrouter = model_capabilities(
+        &provider("openrouter", ProviderKind::OpenRouter),
+        &openrouter_model,
+    );
+    assert_eq!(
+        openrouter.reasoning_effort_schema,
+        ReasoningEffortSchema::Discrete
+    );
+    let gateway = model_capabilities(
+        &provider("commandcode", ProviderKind::Other),
+        &openrouter_model,
+    );
+    assert_eq!(
+        gateway.reasoning_effort_schema,
+        ReasoningEffortSchema::Discrete
+    );
+    let direct_model = model(
+        "deepseek-v4.1-flash-1214",
+        &["text", "image"],
+        &["tools", "vision", "reasoning"],
+    );
+    let direct = model_capabilities(&provider("deepseek", ProviderKind::Other), &direct_model);
+    assert_eq!(
+        direct.reasoning_effort_schema,
+        ReasoningEffortSchema::Int1To100
+    );
+    let custom = model_capabilities(&provider("orca", ProviderKind::Other), &direct_model);
+    assert_eq!(
+        custom.reasoning_effort_schema,
+        ReasoningEffortSchema::Int1To100
+    );
+}
+
+#[test]
 fn capabilities_come_from_live_metadata_and_presets() {
     let deepseek = model(
         DEEPSEEK_OPENROUTER_ID,
@@ -90,7 +132,7 @@ fn capabilities_come_from_live_metadata_and_presets() {
     assert_eq!(caps.context_window, 1_048_576);
     assert_eq!(
         caps.reasoning_effort_schema,
-        ReasoningEffortSchema::Int1To100
+        ReasoningEffortSchema::Discrete
     );
     assert!(caps.supports_vision && caps.supports_tool_image_results);
     assert_eq!(
@@ -111,7 +153,7 @@ fn capabilities_come_from_live_metadata_and_presets() {
     );
     assert_eq!(
         json.get("reasoning_effort_schema").and_then(Json::as_str),
-        Some("int_1_100")
+        Some("discrete")
     );
     assert_eq!(json.get("off_peak_window"), Some(&Json::Null));
     let window = OffPeakWindow::new("UTC", &["mon", "tue"], "22:00", "06:00").expect("window");

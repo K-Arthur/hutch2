@@ -12,6 +12,7 @@ fn provider(id: &str, kind: ProviderKind) -> ProviderInfo {
             method: AuthMethod::ApiKey,
             credential_ref: "env:TEST".to_string(),
         },
+        ..Default::default()
     }
 }
 
@@ -49,6 +50,7 @@ fn model(id: &str, parameters: &[&str], modalities: &[&str]) -> ModelMetadata {
         tool_formats: vec!["openai_functions".to_string()],
         execution_modes: crate::provider::capability::default_execution_modes(),
         responses_api: None,
+        ..Default::default()
     }
 }
 
@@ -104,6 +106,28 @@ fn deepseek_direct_translates_to_integer_one_to_hundred() {
         .expect("resolve")
         .expect("effort");
     assert_eq!(resolved.value, ResolvedEffort::Omit);
+}
+
+#[test]
+fn deepseek_gateway_uses_discrete_effort_while_direct_stays_integer() {
+    let gateway = provider("commandcode", ProviderKind::Other);
+    let model = model(
+        "deepseek/deepseek-v4.1-flash",
+        &["tools", "reasoning", "vision"],
+        &["text", "image"],
+    );
+    let mut request = RunRequest::new("qc");
+    request.reasoning_effort = Some("deep".to_string());
+    let resolved = resolve_effort(&gateway, &model, &request)
+        .expect("resolve")
+        .expect("effort");
+    assert_eq!(resolved.value, ResolvedEffort::OpenAi("high".to_string()));
+    assert_eq!(resolved.label, "high");
+    request.reasoning_effort = None;
+    let default = resolve_effort(&gateway, &model, &request)
+        .expect("default")
+        .expect("effort");
+    assert_eq!(default.value, ResolvedEffort::OpenAi("medium".to_string()));
 }
 
 #[test]

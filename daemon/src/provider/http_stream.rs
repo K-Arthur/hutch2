@@ -1,7 +1,7 @@
 //! Streaming HTTP response helpers for the plain-HTTP transport.
 
 use std::io::Read;
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::time::Duration;
 
 use super::http::HttpRequest;
@@ -22,11 +22,14 @@ pub(super) fn stdio_stream(
     on_event: &mut dyn FnMut(Option<u16>, &[u8]),
 ) -> Result<super::http::HttpResponse, String> {
     let address = format!("{}:{}", url.host, url.port);
-    let socket = address
-        .to_socket_addrs()
-        .map_err(|error| format!("cannot resolve {address}: {error}"))?
-        .next()
-        .ok_or_else(|| format!("no address for {address}"))?;
+    let socket = super::network::resolve_request_endpoint(
+        &request.url,
+        super::network::EndpointPolicy::LoopbackOnly,
+    )?
+    .1
+    .into_iter()
+    .next()
+    .ok_or_else(|| format!("no address for {address}"))?;
     let mut stream = TcpStream::connect_timeout(&socket, Duration::from_secs(30))
         .map_err(|error| format!("cannot connect to {address}: {error}"))?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(120)));

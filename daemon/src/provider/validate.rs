@@ -28,9 +28,15 @@ fn validate_provider(provider: &ProviderInfo) -> Result<(), String> {
     if provider.id.is_empty() {
         return Err("provider id must not be empty".to_string());
     }
-    if !(provider.api_base.starts_with("https://") || provider.api_base.starts_with("http://")) {
-        return Err("provider api_base must be an http or https URL".to_string());
-    }
+    let policy = if provider.id == "custom" {
+        super::network::EndpointPolicy::Custom
+    } else if provider.kind.is_local() || provider.api_base.starts_with("http://") {
+        super::network::EndpointPolicy::LoopbackOnly
+    } else {
+        super::network::EndpointPolicy::PublicHttps
+    };
+    super::network::validate_url(&provider.api_base, policy)
+        .map_err(|error| format!("provider api_base: {error}"))?;
     if !(provider.auth.credential_ref.starts_with("keychain:")
         || provider.auth.credential_ref.starts_with("env:"))
     {
@@ -41,6 +47,37 @@ fn validate_provider(provider: &ProviderInfo) -> Result<(), String> {
         && provider.kind != ProviderKind::Other
     {
         return Err("a hosted provider needs an api_key or oauth credential".to_string());
+    }
+    if let Some(protocol) = &provider.protocol
+        && super::definition::ProviderProtocol::parse(protocol).is_none()
+    {
+        return Err(format!("provider protocol {protocol} is unknown"));
+    }
+    if let Some(region) = &provider.region
+        && (region.trim().is_empty() || region.chars().any(char::is_control))
+    {
+        return Err("provider region must be a non-empty string".to_string());
+    }
+    for (kind, value) in [
+        ("organization", provider.organization.as_deref()),
+        ("project", provider.project.as_deref()),
+        ("api_version", provider.api_version.as_deref()),
+    ] {
+        if let Some(value) = value {
+            super::auth_header::validate_header_value(kind, value)?;
+        }
+    }
+    if provider.headers.len() > 32 {
+        return Err("provider.headers supports at most 32 headers".to_string());
+    }
+    for (name, value) in &provider.headers {
+        super::auth_header::validate_custom_header(name, value)?;
+    }
+    unique(&provider.runtimes, "provider runtimes")?;
+    for runtime in &provider.runtimes {
+        if super::runtime::RuntimeId::parse(runtime).is_none() {
+            return Err(format!("provider has unknown runtime {runtime}"));
+        }
     }
     Ok(())
 }
@@ -93,7 +130,38 @@ fn validate_model(kind: &ProviderKind, model: &ModelMetadata) -> Result<(), Stri
     if model.caching.supported && model.caching.modes.is_empty() {
         return Err(format!("model {} declares caching with no mode", model.id));
     }
+    validate_model_identity(model)?;
     super::capability::validate_model_capability(kind, model)?;
+    Ok(())
+}
+
+fn validate_model_identity(model: &ModelMetadata) -> Result<(), String> {
+    if let Some(canonical) = &model.canonical_id
+        && (canonical.trim().is_empty() || canonical.chars().any(char::is_control))
+    {
+        return Err(format!("model {} canonical_id is malformed", model.id));
+    }
+    for alias in &model.aliases {
+        if alias.trim().is_empty() || alias.chars().any(char::is_control) {
+            return Err(format!("model {} alias is malformed", model.id));
+        }
+    }
+    unique(&model.aliases, "model aliases")?;
+    let mut route_runtimes = HashMap::new();
+    for route in &model.route_capabilities {
+        if super::runtime::RuntimeId::parse(&route.runtime).is_none() {
+            return Err(format!(
+                "model {} route has unknown runtime {}",
+                model.id, route.runtime
+            ));
+        }
+        if route_runtimes.insert(route.runtime.clone(), ()).is_some() {
+            return Err(format!(
+                "model {} repeats route runtime {}",
+                model.id, route.runtime
+            ));
+        }
+    }
     Ok(())
 }
 

@@ -19,6 +19,7 @@ mod commands_media_stream;
 mod commands_pairing;
 mod commands_preview;
 mod commands_private;
+mod commands_providers;
 mod commands_registry;
 mod commands_run;
 mod commands_settings;

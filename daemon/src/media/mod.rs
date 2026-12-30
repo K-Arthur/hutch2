@@ -5,6 +5,7 @@
 pub mod config;
 pub mod edit_plan;
 pub(crate) mod events;
+pub mod generation;
 mod host;
 mod ingest;
 mod jobs;
@@ -13,6 +14,7 @@ mod ops;
 mod preflight;
 pub(crate) mod project;
 pub mod provenance;
+pub mod providers;
 pub mod qc;
 mod runner;
 mod service;
@@ -54,6 +56,7 @@ pub struct MediaService {
     pub(crate) policy: Arc<PolicySnapshot>,
     pub(crate) store: Arc<Store>,
     pub(crate) config_cell: std::sync::OnceLock<Result<config::MediaConfig, String>>,
+    pub(crate) generation: generation::GenerationManager,
     pub(crate) inner: Mutex<Inner>,
     pub(crate) changed: Condvar,
     pub(crate) global_events: Arc<EventLog>,
@@ -72,12 +75,13 @@ impl MediaService {
     }
 
     /// Cheap constructor: no filesystem scan, host spawn or worker thread.
-    pub fn new(app_data: PathBuf, policy: Arc<PolicySnapshot>, store: Arc<Store>) -> Self {
+    pub(crate) fn new(app_data: PathBuf, policy: Arc<PolicySnapshot>, store: Arc<Store>) -> Self {
         Self {
             app_data,
             policy,
             store,
             config_cell: std::sync::OnceLock::new(),
+            generation: generation::GenerationManager::new(),
             inner: Mutex::new(Inner {
                 jobs: HashMap::new(),
                 queue: VecDeque::new(),
@@ -122,6 +126,7 @@ impl MediaService {
     }
 
     pub fn shutdown(&self) {
+        self.generation.shutdown();
         let Some((queued_bases, controls)) = self.begin_shutdown() else {
             return;
         };

@@ -3,26 +3,46 @@ use crate::provider::types::{ModelMetadata, ProviderRecord};
 
 use super::WebSearchInput;
 use super::response::SearchReport;
-use super::{ENGINE, SERVER_TOOL, ZDR_NOTICE};
+use super::{ENGINE, SERVER_TOOL};
 
-pub(super) fn raw_input(skill_id: &str, input: &WebSearchInput, max_results: u32) -> Json {
+pub(super) fn raw_input(
+    skill_id: &str,
+    input: &WebSearchInput,
+    max_results: u32,
+    definition: &super::providers::SearchProviderDef,
+    notice: &str,
+) -> Json {
+    let is_openrouter = definition.id == super::providers::DEFAULT_PROVIDER;
+    let server_tool = if is_openrouter {
+        Json::string(SERVER_TOOL)
+    } else {
+        Json::Null
+    };
+    let card_title = if is_openrouter {
+        format!("Web search via OpenRouter ({SERVER_TOOL}) — outside Zero Data Retention routing")
+    } else {
+        format!(
+            "Web search via {} — outside Zero Data Retention routing",
+            definition.display_name
+        )
+    };
     Json::object(vec![
         ("skill_id", Json::string(skill_id)),
+        ("search_provider", Json::string(definition.id)),
+        ("search_host", Json::string(definition.host)),
         ("query", Json::string(&input.query)),
         ("max_results", Json::from(max_results)),
-        ("server_tool", Json::string(SERVER_TOOL)),
-        ("zdr_notice", Json::string(ZDR_NOTICE)),
+        ("freshness", Json::from(input.freshness.clone())),
+        ("depth", Json::from(input.depth.clone())),
+        ("server_tool", server_tool.clone()),
+        ("zdr_notice", Json::string(notice)),
         (
             "card",
             Json::object(vec![
-                (
-                    "title",
-                    Json::string(
-                        "Web search via OpenRouter (openrouter:web_search) — outside Zero Data Retention routing",
-                    ),
-                ),
-                ("body", Json::string(ZDR_NOTICE)),
-                ("server_tool", Json::string(SERVER_TOOL)),
+                ("title", Json::string(card_title)),
+                ("body", Json::string(notice)),
+                ("server_tool", server_tool),
+                ("search_provider", Json::string(definition.id)),
                 ("zero_data_retention", Json::from(false)),
             ]),
         ),
@@ -104,9 +124,13 @@ pub(super) fn format_output(
     skill_id: &str,
     input: &WebSearchInput,
     report: &SearchReport,
+    notice: &str,
 ) -> String {
     let mut lines = vec![
-        format!("Web search for skill {skill_id}: {}", input.query),
+        format!(
+            "Web search via {} for skill {skill_id}: {}",
+            report.provider, input.query
+        ),
         String::new(),
     ];
     if !report.answer.trim().is_empty() {
@@ -116,13 +140,20 @@ pub(super) fn format_output(
     if !report.results.is_empty() {
         lines.push("Results:".to_string());
         for (index, result) in report.results.iter().enumerate() {
-            lines.push(format!(
+            let mut line = format!(
                 "{}. [{}]({}) {}",
                 index + 1,
                 result.title,
                 result.url,
                 result.snippet.trim()
-            ));
+            );
+            if let Some(published) = &result.published_at {
+                line.push_str(&format!(" · published {published}"));
+            }
+            if let Some(source) = &result.source {
+                line.push_str(&format!(" · source {source}"));
+            }
+            lines.push(line);
         }
         lines.push(String::new());
     }
@@ -131,7 +162,7 @@ pub(super) fn format_output(
         money_text(report.per_result_cost_usd),
         money_text(report.search_cost_usd)
     ));
-    lines.push(ZDR_NOTICE.to_string());
+    lines.push(notice.to_string());
     lines.join("\n")
 }
 

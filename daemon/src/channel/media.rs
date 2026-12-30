@@ -31,6 +31,9 @@ fn dispatch(
     if let Some(result) = simple_route(state, request, stream, rest) {
         return result;
     }
+    if let Some(result) = super::media_generation::route(state, request, stream, rest) {
+        return result;
+    }
     if let Some(result) = super::media_assistant::route_extended(state, request, stream, rest) {
         return result;
     }
@@ -268,7 +271,7 @@ pub(super) fn finish(
     }
 }
 
-fn report(stream: &mut TcpStream, error: RouteError) -> Result<(), String> {
+pub(super) fn report(stream: &mut TcpStream, error: RouteError) -> Result<(), String> {
     problem(stream, error.0, &error.1, error.2);
     Ok(())
 }
@@ -278,7 +281,7 @@ pub(super) fn respond(stream: &mut TcpStream, status: u16, value: Json) -> Resul
     Ok(())
 }
 
-fn problem(stream: &mut TcpStream, status: u16, code: &str, message: impl Into<String>) {
+pub(super) fn problem(stream: &mut TcpStream, status: u16, code: &str, message: impl Into<String>) {
     routes::respond_problem(stream, status, Problem::new(code, message));
 }
 

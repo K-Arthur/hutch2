@@ -245,3 +245,17 @@ fn replace_messages(body: &Json, messages: Vec<Json>) -> Json {
 pub(super) fn store_error(error: crate::store::StoreError) -> RouterError {
     RouterError::new(format!("transcript store: {error}"))
 }
+
+use crate::provider::protocol::ProviderProtocol;
+
+pub(super) fn proxy_chat_compatible(protocol: ProviderProtocol) -> bool {
+    use ProviderProtocol as P;
+    matches!(
+        protocol,
+        P::OpenAiChatCompletions
+            | P::OpenAiCompatible
+            | P::Gateway
+            | P::AzureOpenAi
+            | P::BedrockMantle
+    )
+}

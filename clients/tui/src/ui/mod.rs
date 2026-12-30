@@ -38,6 +38,7 @@ pub mod overlays;
 pub mod palette;
 pub mod pickers;
 pub mod private;
+pub mod provider_catalog;
 pub mod provider_key;
 pub mod providers;
 pub mod question;

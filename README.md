@@ -463,7 +463,30 @@ cargo run -p hutch-daemon --release -- setup remove-key --provider openrouter
 
 Full provider and subscription details live in
 [docs/providers/README.md](docs/providers/README.md) and
-[docs/subscriptions/README.md](docs/subscriptions/README.md).
+[docs/subscriptions/README.md](docs/subscriptions/README.md). The provider
+catalog, account profiles and execution runtimes are readable over the loopback
+API (`GET /v1/providers`, `/v1/providers/{id}/accounts`, `GET /v1/runtimes`);
+runtime selection is independent of model and authentication.
+
+**Media, speech, music and search providers:** the same Desktop Settings >
+Connections page (and TUI Providers screen) shows the live media provider
+directory, accounts, capability certainty, local ComfyUI endpoint, search
+provider selection and recent generation jobs. Register media keys with
+`POST /v1/media/providers/{id}/key` (`account_id`/`label` optional, key stored by
+reference), verify read-check providers with
+`POST /v1/media/providers/{id}/check`, configure ComfyUI with
+`PUT /v1/media/providers/comfyui/endpoint` plus a check, and generate through
+`POST /v1/media/generation` (`202` job; poll `GET
+/v1/media/generation/jobs/{job_id}` or cancel with `POST .../cancel`). Paid
+providers require `confirm_billable: true`; MiniMax, fal, Runway and PixVerse have
+no verified read-only check endpoint and remain unverified until an explicit
+billable smoke is performed. Search stays behind the `web_search` skill policy;
+choose the operator-configured provider with `PUT /v1/websearch/config`
+(`openrouter`, `brave`, `exa`, `tavily`) and store search keys with
+`POST /v1/websearch/providers/{id}/key`. Generated media is validated and saved
+under the workspace `.hutch/artifacts/media/` artifact workflow. See
+[docs/media-providers.md](docs/media-providers.md) for the capability matrix,
+limits, verification blockers and troubleshooting.
 
 ## Coding workspace (OpenCode and Command Code)
 

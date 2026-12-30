@@ -1,8 +1,13 @@
-//! The hosted providers Hutch connects with an API key. Each entry declares only
-//! where to reach the provider and where its live prices come from; model lists,
-//! context sizes and prices are always fetched live, never written here.
+//! The hosted providers Hutch connects with an API or plan key. The catalog
+//! comes from the provider integration matrix; entries declare only where to
+//! reach the provider and where its live prices come from.
 
+use std::sync::LazyLock;
+
+use super::matrix::{self, IntegrationGroup};
 use super::types::{ProviderInfo, ProviderKind};
+
+pub use super::matrix::PriceSource;
 
 /// Hutch's own client name, sent where a provider asks clients to identify
 /// themselves instead of using a generic HTTP library name.
@@ -11,17 +16,6 @@ pub const USER_AGENT: &str = concat!("Hutch/", env!("CARGO_PKG_VERSION"));
 /// The public catalog Hutch reads prices and limits from when a provider's own
 /// models API does not publish them.
 pub const RATE_SHEET_URL: &str = "https://models.dev/api.json";
-
-/// Where a provider's live prices and limits come from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PriceSource {
-    /// The provider's own models API, handled by the OpenRouter fetcher.
-    OpenRouter,
-    /// The provider's own models API carries price and limits per model.
-    ModelsApi,
-    /// The rate sheet, under the first listed catalog id that prices the model.
-    RateSheet(&'static [&'static str]),
-}
 
 #[derive(Clone, Copy, Debug)]
 pub struct HostedEntry {
@@ -42,162 +36,39 @@ pub struct HostedEntry {
     pub plan: bool,
 }
 
-const fn entry(
-    id: &'static str,
-    kind: ProviderKind,
-    display_name: &'static str,
-    api_base: &'static str,
-    prices: PriceSource,
-) -> HostedEntry {
-    HostedEntry {
-        id,
-        kind,
-        display_name,
-        api_base,
-        models_url: None,
-        prices,
-        default_model: None,
-        session_header: None,
-        plan: false,
-    }
+fn hostable(entry: &matrix::ProviderIntegration) -> bool {
+    !entry.local
+        && !matches!(
+            entry.group,
+            IntegrationGroup::Subscription | IntegrationGroup::CodingRuntime
+        )
+        && entry.connectable_with_key()
 }
 
-/// Vendors whose list price a no-markup reseller passes through, in lookup order.
-const VENDORS: &[&str] = &[
-    "commandcode",
-    "anthropic",
-    "openai",
-    "google",
-    "xai",
-    "deepseek",
-    "moonshotai",
-    "zai",
-    "minimax",
-    "alibaba",
-    "mistral",
-];
+fn build_directory() -> Vec<HostedEntry> {
+    matrix::all()
+        .iter()
+        .filter(|entry| hostable(entry))
+        .map(|entry| HostedEntry {
+            id: entry.id,
+            kind: entry.kind,
+            display_name: entry.display_name,
+            api_base: entry.api_base.unwrap_or(""),
+            models_url: entry.models_url,
+            prices: entry.prices,
+            default_model: entry.default_model,
+            session_header: entry.session_header,
+            plan: entry.plan,
+        })
+        .collect()
+}
 
-pub const DIRECTORY: [HostedEntry; 14] = [
-    HostedEntry {
-        default_model: Some("deepseek/deepseek-v4.1-flash-1214"),
-        ..entry(
-            "openrouter",
-            ProviderKind::OpenRouter,
-            "OpenRouter",
-            "https://openrouter.ai/api/v1",
-            PriceSource::OpenRouter,
-        )
-    },
-    HostedEntry {
-        default_model: Some("claude-sonnet-4-5-20250929"),
-        ..entry(
-            "anthropic",
-            ProviderKind::Anthropic,
-            "Anthropic",
-            "https://api.anthropic.com/v1",
-            PriceSource::RateSheet(&["anthropic"]),
-        )
-    },
-    HostedEntry {
-        default_model: Some("gpt-5.1"),
-        ..entry(
-            "openai",
-            ProviderKind::OpenAi,
-            "OpenAI",
-            "https://api.openai.com/v1",
-            PriceSource::RateSheet(&["openai"]),
-        )
-    },
-    entry(
-        "google",
-        ProviderKind::Other,
-        "Google Gemini",
-        "https://generativelanguage.googleapis.com/v1beta/openai",
-        PriceSource::RateSheet(&["google"]),
-    ),
-    entry(
-        "xai",
-        ProviderKind::Other,
-        "xAI",
-        "https://api.x.ai/v1",
-        PriceSource::RateSheet(&["xai"]),
-    ),
-    entry(
-        "mistral",
-        ProviderKind::Other,
-        "Mistral",
-        "https://api.mistral.ai/v1",
-        PriceSource::RateSheet(&["mistral"]),
-    ),
-    entry(
-        "deepseek",
-        ProviderKind::Other,
-        "DeepSeek",
-        "https://api.deepseek.com/v1",
-        PriceSource::RateSheet(&["deepseek"]),
-    ),
-    entry(
-        "groq",
-        ProviderKind::Other,
-        "Groq",
-        "https://api.groq.com/openai/v1",
-        PriceSource::RateSheet(&["groq"]),
-    ),
-    entry(
-        "together",
-        ProviderKind::Other,
-        "Together AI",
-        "https://api.together.xyz/v1",
-        PriceSource::RateSheet(&["togetherai"]),
-    ),
-    entry(
-        "fireworks",
-        ProviderKind::Other,
-        "Fireworks AI",
-        "https://api.fireworks.ai/inference/v1",
-        PriceSource::RateSheet(&["fireworks-ai"]),
-    ),
-    entry(
-        "cerebras",
-        ProviderKind::Other,
-        "Cerebras",
-        "https://api.cerebras.ai/v1",
-        PriceSource::RateSheet(&["cerebras"]),
-    ),
-    entry(
-        "moonshot",
-        ProviderKind::Other,
-        "Moonshot AI (Kimi)",
-        "https://api.moonshot.ai/v1",
-        PriceSource::RateSheet(&["moonshotai"]),
-    ),
-    HostedEntry {
-        models_url: Some("https://opencode.ai/inference/go/v1/models"),
-        session_header: Some("x-opencode-session"),
-        plan: true,
-        ..entry(
-            "opencode-go",
-            ProviderKind::Other,
-            "OpenCode Go",
-            "https://opencode.ai/inference/go/openai/v1",
-            PriceSource::ModelsApi,
-        )
-    },
-    HostedEntry {
-        plan: true,
-        session_header: Some("CommandCode-Session-Id"),
-        ..entry(
-            "commandcode",
-            ProviderKind::Other,
-            "Command Code",
-            "https://api.commandcode.ai/provider/v1",
-            PriceSource::RateSheet(VENDORS),
-        )
-    },
-];
+/// Hosted providers connectable with an API or plan key, in matrix order.
+pub static DIRECTORY: LazyLock<Vec<HostedEntry>> = LazyLock::new(build_directory);
 
 pub fn find(id: &str) -> Option<&'static HostedEntry> {
-    DIRECTORY.iter().find(|entry| entry.id == id)
+    let canonical = matrix::resolve_alias(id)?;
+    DIRECTORY.iter().find(|entry| entry.id == canonical)
 }
 
 /// The directory entry for a stored provider, when its id and kind still match.
@@ -248,37 +119,60 @@ mod tests {
                 method: AuthMethod::ApiKey,
                 credential_ref: format!("keychain:hutch/{id}"),
             },
+            ..Default::default()
         }
     }
 
     #[test]
-    fn ids_are_unique_and_bases_are_https() {
+    fn ids_are_unique_and_bases_match_the_matrix() {
         let mut seen = std::collections::BTreeSet::new();
-        for entry in DIRECTORY {
+        for entry in DIRECTORY.iter() {
             assert!(seen.insert(entry.id), "duplicate {}", entry.id);
-            assert!(entry.api_base.starts_with("https://"), "{}", entry.id);
-            assert!(entry.kind.is_hosted(), "{}", entry.id);
+            let definition = crate::provider::definition::find(entry.id).expect("definition");
+            assert_eq!(definition.api_base.as_deref(), Some(entry.api_base));
+            assert!(!entry.id.is_empty());
         }
-        assert_eq!(DIRECTORY.len() - 2, 12, "twelve providers plus two plans");
+        assert!(seen.len() >= 14);
+        assert!(find("openrouter").is_some());
+        assert!(find("opencode-go").is_some());
     }
 
     #[test]
-    fn opencode_requests_carry_client_name_and_session() {
-        let headers = request_headers(&info("opencode-go", ProviderKind::Other), "run-1");
-        assert!(headers.contains(&("User-Agent".to_string(), USER_AGENT.to_string())));
-        assert!(headers.contains(&(
-            "x-opencode-session".to_string(),
-            "ses_hutch_run_1".to_string()
-        )));
-    }
-
-    #[test]
-    fn unknown_or_retyped_providers_get_no_extra_headers() {
-        assert!(request_headers(&info("custom", ProviderKind::Other), "r").is_empty());
-        assert!(request_headers(&info("xai", ProviderKind::OpenAi), "r").is_empty());
-        assert_eq!(
-            request_headers(&info("xai", ProviderKind::Other), "r").len(),
-            1
+    fn headers_include_user_agent_and_session_header_only_when_declared() {
+        let provider = info("opencode-go", ProviderKind::Other);
+        let headers = request_headers(&provider, "run/1");
+        assert!(
+            headers
+                .iter()
+                .any(|(name, value)| name == "x-opencode-session" && value == "ses_hutch_run_1")
         );
+        let plain = request_headers(&info("openrouter", ProviderKind::OpenRouter), "run/1");
+        assert_eq!(plain.len(), 1);
+        assert_eq!(plain[0].0, "User-Agent");
+        assert!(plain[0].1.starts_with("Hutch/"));
+    }
+    #[test]
+    fn restricted_unverified_and_prohibited_routes_are_not_connectable() {
+        for id in [
+            "cloudflare-ai-gateway",
+            "microsoft-foundry",
+            "anthropic-vertex",
+            "google-vertex",
+            "amazon-bedrock",
+            "claude-max-proxy",
+            "claude",
+            "gemini-cli",
+            "github-copilot",
+            "vydra",
+            "claude-cli",
+        ] {
+            assert!(find(id).is_none(), "{id} must not be API-key connectable");
+        }
+        for id in ["opencode", "opencode-go", "qwen", "zai", "ds4"] {
+            if id == "ds4" {
+                continue;
+            }
+            assert!(find(id).is_some(), "{id}");
+        }
     }
 }

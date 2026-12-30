@@ -32,6 +32,9 @@ pub(super) fn extension_route(
     if parts.len() == 3 && parts[0] == "v1" && parts[1] == "providers" && parts[2] == "keys" {
         return Some(route(state, request, stream));
     }
+    if let Some(result) = super::providers::route(state, request, stream, parts) {
+        return Some(result);
+    }
     if parts.len() == 3 && parts[0] == "v1" && parts[1] == "housekeeping" && parts[2] == "routes" {
         return Some(super::housekeeping::route(state, request, stream));
     }
@@ -111,6 +114,7 @@ mod tests {
                         method: AuthMethod::ApiKey,
                         credential_ref: "env:KEY".to_string(),
                     },
+                    ..Default::default()
                 },
                 fetched_at: "2026-12-15T00:00:00Z".to_string(),
                 models: Vec::new(),

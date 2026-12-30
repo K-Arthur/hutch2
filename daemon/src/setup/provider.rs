@@ -12,8 +12,10 @@ use crate::store::Store;
 use super::router::{connection_test, upsert_router, write_connected_marker};
 use super::{SetupError, catalog};
 
+pub use super::provider_connect::{connect_hosted, connect_hosted_account};
 pub use super::provider_keys::{
-    check_provider, clear_connected_marker, connect_setup_provider, disconnect_provider,
+    check_provider, clear_connected_marker, connect_setup_provider, connect_setup_provider_account,
+    disconnect_provider,
 };
 
 pub struct ConnectOutcome {
@@ -58,65 +60,8 @@ pub fn models_json(models: &[LocalModel]) -> Json {
     )
 }
 
-pub fn connect_hosted(
-    app_data: &Path,
-    store: Arc<Store>,
-    profile: catalog::HostedProfile,
-    raw_key: &str,
-    model: Option<&str>,
-    transport: Arc<dyn HttpTransport>,
-    credentials: Arc<dyn CredentialStore>,
-) -> Result<ConnectOutcome, SetupError> {
-    let key = validate_key(raw_key)?;
-    let key_ref = catalog::credential_ref(&profile);
-    let model = hosted_model(profile, &key_ref, model, &key, transport.as_ref())?;
-    let previous = credentials
-        .provider_key_resolve(&key_ref)
-        .ok()
-        .filter(|value| !value.is_empty());
-    credentials
-        .provider_key_store(&key_ref, &key)
-        .map_err(super::storage_error)?;
-    let test_run = match connect_hosted_run(
-        app_data,
-        store,
-        profile,
-        &model,
-        &key,
-        &key_ref,
-        transport,
-        Arc::clone(&credentials),
-    ) {
-        Ok(run) => run,
-        Err(error) => {
-            restore_key(credentials.as_ref(), &key_ref, previous.as_deref());
-            return Err(error);
-        }
-    };
-    if let Err(error) = write_connected_marker(
-        app_data,
-        profile.id,
-        &model,
-        profile.kind.as_str(),
-        &test_run,
-    ) {
-        restore_key(credentials.as_ref(), &key_ref, previous.as_deref());
-        return Err(error);
-    }
-    Ok(ConnectOutcome {
-        provider: profile.id.to_string(),
-        model: Some(model),
-        kind: profile.kind.as_str().to_string(),
-        key_ref: Some(key_ref),
-        local: false,
-        running: true,
-        models: Vec::new(),
-        test_run: Some(test_run),
-    })
-}
-
 #[allow(clippy::too_many_arguments)]
-fn connect_hosted_run(
+pub(super) fn connect_hosted_run(
     app_data: &Path,
     store: Arc<Store>,
     profile: catalog::HostedProfile,
@@ -243,7 +188,7 @@ fn finish_local(
     })
 }
 
-fn validate_key(raw: &str) -> Result<String, SetupError> {
+pub(super) fn validate_key(raw: &str) -> Result<String, SetupError> {
     let key = raw.trim();
     if key.is_empty() {
         return Err(SetupError::invalid(
@@ -270,7 +215,7 @@ fn validate_key(raw: &str) -> Result<String, SetupError> {
 }
 
 /// The named model, or the one Hutch suggests for this provider.
-fn hosted_model(
+pub(super) fn hosted_model(
     profile: catalog::HostedProfile,
     key_ref: &str,
     model: Option<&str>,
@@ -289,12 +234,17 @@ fn hosted_model(
             method: AuthMethod::ApiKey,
             credential_ref: key_ref.to_string(),
         },
+        ..Default::default()
     };
     metadata::directory::default_model(&info, profile, key, transport)
         .map_err(|error| provider_failure(error, key))
 }
 
-fn hosted_fetch(profile: &catalog::HostedProfile, key_ref: &str, model: &str) -> FetchOptions {
+pub(super) fn hosted_fetch(
+    profile: &catalog::HostedProfile,
+    key_ref: &str,
+    model: &str,
+) -> FetchOptions {
     FetchOptions {
         provider_id: profile.id.to_string(),
         kind: Some(profile.kind),
@@ -307,6 +257,7 @@ fn hosted_fetch(profile: &catalog::HostedProfile, key_ref: &str, model: &str) ->
             tier: Tier::Balanced,
         }],
         sort: None,
+        ..Default::default()
     }
 }
 
@@ -323,6 +274,7 @@ fn local_fetch(profile: &catalog::LocalProfile, api_base: &str, model: &str) -> 
             tier: Tier::Local,
         }],
         sort: None,
+        ..Default::default()
     }
 }
 
@@ -336,17 +288,7 @@ fn local_info(profile: &catalog::LocalProfile, api_base: &str) -> ProviderInfo {
             method: AuthMethod::None,
             credential_ref: catalog::local_credential_ref(),
         },
-    }
-}
-
-fn restore_key(credentials: &dyn CredentialStore, key_ref: &str, previous: Option<&str>) {
-    match previous {
-        Some(value) => {
-            let _ = credentials.provider_key_store(key_ref, value);
-        }
-        None => {
-            let _ = credentials.provider_key_remove(key_ref);
-        }
+        ..Default::default()
     }
 }
 
@@ -385,3 +327,18 @@ fn local_failure(profile: &catalog::LocalProfile, api_base: &str, error: String)
 #[cfg(test)]
 #[path = "provider_tests.rs"]
 mod tests;
+
+pub(super) fn restore_key(
+    credentials: &dyn CredentialStore,
+    key_ref: &str,
+    previous: Option<&str>,
+) {
+    match previous {
+        Some(value) => {
+            let _ = credentials.provider_key_store(key_ref, value);
+        }
+        None => {
+            let _ = credentials.provider_key_remove(key_ref);
+        }
+    }
+}

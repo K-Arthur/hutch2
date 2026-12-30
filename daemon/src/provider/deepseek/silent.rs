@@ -96,6 +96,7 @@ pub fn silent_attempt_error(kind: SilentFailureKind) -> AttemptError {
         trigger: Some(FallbackTrigger::Outage),
         billing: false,
         message: silent_error_message(kind),
+        retry_after_seconds: None,
     }
 }
 

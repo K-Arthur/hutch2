@@ -148,9 +148,9 @@ pub fn model(
         tool_formats: tool_formats.iter().map(|value| value.to_string()).collect(),
         execution_modes: hutch_daemon::provider::capability::default_execution_modes(),
         responses_api: None,
+        ..Default::default()
     }
 }
-
 pub fn local_model(id: &str, context_length: u32) -> ModelMetadata {
     let mut value = model(id, Tier::Local, context_length, 0.0, 0.0, &[], &["none"]);
     value.pricing.source = "pinned".to_string();
@@ -181,6 +181,7 @@ pub fn provider_record(
                 },
                 credential_ref: credential_ref.to_string(),
             },
+            ..Default::default()
         },
         fetched_at: "2026-12-15T00:00:00Z".to_string(),
         models,

@@ -4,45 +4,39 @@
 //! on stdin so arbitrary ciphertext bytes are never put in a text config.
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, TcpStream};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use super::http::{BinaryHttpRequest, HttpResponse};
+use super::http_url::Url;
 
 pub(super) fn send(request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
-    let (scheme, rest) = request
-        .url
-        .split_once("://")
-        .ok_or_else(|| "the relay URL is malformed".to_string())?;
-    let scheme = scheme.to_ascii_lowercase();
-    if scheme != "http" && scheme != "https" {
+    let url = Url::parse(&request.url)?;
+    if url.scheme != "http" && url.scheme != "https" {
         return Err("the relay URL scheme is not supported".to_string());
     }
-    if scheme == "https" {
-        curl_send(request)
+    if url.scheme == "https" {
+        curl_send(request, &url)
     } else {
-        tcp_send(request, rest)
+        tcp_send(request, &url)
     }
 }
 
-fn tcp_send(request: &BinaryHttpRequest, rest: &str) -> Result<HttpResponse, String> {
-    let (authority, path) = match rest.find('/') {
-        Some(index) => (&rest[..index], &rest[index..]),
-        None => (rest, "/"),
-    };
-    let (host, port) = parse_authority(authority)?;
-    let address = format!("{host}:{port}");
-    let socket = address
-        .to_socket_addrs()
-        .map_err(|_| "cannot resolve the relay host".to_string())?
-        .next()
-        .ok_or_else(|| "no address for the relay host".to_string())?;
+fn tcp_send(request: &BinaryHttpRequest, url: &Url) -> Result<HttpResponse, String> {
+    let socket = super::network::resolve_request_endpoint(
+        &request.url,
+        super::network::EndpointPolicy::LoopbackOnly,
+    )?
+    .1
+    .into_iter()
+    .next()
+    .ok_or_else(|| "no address for the relay host".to_string())?;
     let mut stream = TcpStream::connect_timeout(&socket, Duration::from_secs(15))
         .map_err(|_| "cannot connect to the relay".to_string())?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(15)));
-    let head = request_head(request, &host, path);
+    let head = request_head(request, &url.host_header(), &url.path);
     stream
         .write_all(head.as_bytes())
         .and_then(|_| stream.write_all(&request.body))
@@ -52,21 +46,6 @@ fn tcp_send(request: &BinaryHttpRequest, rest: &str) -> Result<HttpResponse, Str
         .read_to_end(&mut bytes)
         .map_err(|_| "cannot read the relay response".to_string())?;
     parse_tcp_response(&bytes)
-}
-
-fn parse_authority(authority: &str) -> Result<(String, u16), String> {
-    match authority.rsplit_once(':') {
-        Some((host, port))
-            if !host.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()) =>
-        {
-            Ok((
-                host.to_string(),
-                port.parse::<u16>()
-                    .map_err(|_| "invalid relay port".to_string())?,
-            ))
-        }
-        _ => Ok((authority.to_string(), 80)),
-    }
 }
 
 fn request_head(request: &BinaryHttpRequest, host: &str, path: &str) -> String {
@@ -102,13 +81,21 @@ fn parse_tcp_response(bytes: &[u8]) -> Result<HttpResponse, String> {
     })
 }
 
-fn curl_send(request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
+fn curl_send(request: &BinaryHttpRequest, url: &Url) -> Result<HttpResponse, String> {
+    let (_, addresses) = super::network::resolve_request_endpoint(
+        &request.url,
+        super::network::EndpointPolicy::PublicHttps,
+    )?;
     let mut command = Command::new("curl");
     command
         .args([
             "-sS",
             "--max-time",
             "120",
+            "--proto",
+            "=https",
+            "--max-redirs",
+            "0",
             "-X",
             &request.method,
             "-o",
@@ -119,6 +106,17 @@ fn curl_send(request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
+    if let Some(address) = addresses.first() {
+        let ip: IpAddr = address.ip();
+        let pinned = if ip.is_ipv6() {
+            format!("[{ip}]")
+        } else {
+            ip.to_string()
+        };
+        command
+            .arg("--resolve")
+            .arg(format!("{}:{}:{}", url.host, url.port, pinned));
+    }
     for (name, value) in &request.headers {
         command.arg("-H").arg(format!("{name}: {value}"));
     }

@@ -6,10 +6,10 @@ what code is built against. Not here: implementations.
 
 | Contract | Prose | Machine file | Version |
 |---|---|---|---|
-| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.22.0` |
+| C1 Client API | [c1-client-api.md](./c1-client-api.md) | [c1-client-api.yaml](./c1-client-api.yaml) (OpenAPI 3.1) | `/v1`, `1.23.0` |
 | C2 Policy decision | [c2-policy-decision.md](./c2-policy-decision.md) | [c2-policy-decision.json](./c2-policy-decision.json) (JSON Schema 2020-12) | `1.4.0` |
 | C3 Transcript events | [c3-transcript-events.md](./c3-transcript-events.md) | [c3-transcript-events.json](./c3-transcript-events.json) (JSON Schema 2020-12) | `1.9.0` |
-| C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.2.0` |
+| C4 Provider capability | [c4-provider-capability.md](./c4-provider-capability.md) | [c4-provider-capability.json](./c4-provider-capability.json) (JSON Schema 2020-12) | `1.4.0` |
 | C5 Design tokens | [c5-design-tokens.md](./c5-design-tokens.md) | [c5-design-tokens.json](./c5-design-tokens.json) (token values) | `1.1.0` |
 
 C5's machine file is the token value document, not a JSON Schema: the values are
@@ -157,3 +157,16 @@ join the stop route; `GET .../live` is an SSE stream of controller state and
 loopback frames while a panel is open. Frames, input and page text are never
 stored, input is accepted only while `take_over`, and controller changes ride
 the leased run as `computer.session.state` unmapped records.
+
+## Provider and media amendment (December 29, 2026)
+
+C4 moves to 1.4.0 additively: explicit compatible/native protocol ids
+(`anthropic_compatible`, `gemini_native`, `bedrock_converse`,
+`bedrock_mantle`, `vertex_anthropic`, `azure_openai`), provider `region` and
+`runtimes`, model identity/alias/route-capability fields, and optional
+provider `organization`, `project` and `api_version` identifiers. C1 moves to
+1.23.0 additively: the provider catalog, account-profile and runtime routes,
+integration-matrix catalog fields, media/speech/music provider directory and
+asynchronous generation jobs, and search-provider configuration routes. Prior
+records remain valid; conformance evidence is in `contracts/conformance`
+(`v1.3-c4.json`, `v1.14-c4.json`, `v1.23-c1.json`).

@@ -133,6 +133,18 @@ pub(super) fn required_enum<T>(
     parser(text).map_err(|error| format!("{context}: {key}: {error}"))
 }
 
+pub(super) fn optional_string_array(
+    value: &Json,
+    key: &str,
+    context: &str,
+) -> Result<Vec<String>, String> {
+    match value.get(key) {
+        None | Some(Json::Null) => Ok(Vec::new()),
+        Some(item) if item.as_array().is_some() => string_array(value, key, context),
+        Some(_) => Err(format!("{context}: {key} must be an array")),
+    }
+}
+
 pub(super) fn enum_array(
     value: &Json,
     key: &str,
@@ -146,4 +158,28 @@ pub(super) fn enum_array(
         }
     }
     Ok(items)
+}
+
+pub(super) fn parse_headers(value: &Json) -> Result<Vec<(String, String)>, String> {
+    let Some(field) = value.get("headers") else {
+        return Ok(Vec::new());
+    };
+    if matches!(field, Json::Null) {
+        return Ok(Vec::new());
+    }
+    let entries = field
+        .as_object()
+        .ok_or_else(|| "provider.headers must be an object".to_string())?;
+    if entries.len() > 32 {
+        return Err("provider.headers supports at most 32 headers".to_string());
+    }
+    let mut headers = Vec::with_capacity(entries.len());
+    for (name, value) in entries {
+        let text = value
+            .as_str()
+            .ok_or_else(|| format!("provider.headers.{name} must be a string"))?;
+        super::auth_header::validate_custom_header(name, text)?;
+        headers.push((name.clone(), text.to_string()));
+    }
+    Ok(headers)
 }

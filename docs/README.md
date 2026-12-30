@@ -29,6 +29,14 @@ edit them here. Dated performance baselines live in
 - [providers/README.md](providers/README.md) and
   [subscriptions/README.md](subscriptions/README.md) — API keys, plan keys,
   ChatGPT sign-in and credential storage.
+- [media-providers.md](media-providers.md) — media, speech, music and search provider registry, async generation jobs/artifacts, ComfyUI security/endpoint management, provider-selectable web search, Desktop/TUI provider experience, real verification status and troubleshooting.
+- [provider-integration-audit.md](provider-integration-audit.md) — provider
+  audit, upstream reuse research, full capability matrix, Figma provider
+  experience and slice plan (research deliverable, no product code).
+- [provider-integration-matrix.md](provider-integration-matrix.md) — implemented
+  provider integration matrix: canonical ids, protocols, auth routes and
+  statuses, billing, endpoints, capabilities, local/SSRF rules and research-only
+  entries.
 - [vault-and-secure-sign-in.md](vault-and-secure-sign-in.md) — Vault key
   hierarchy and encryption, SecretRef resolution, audit chain, web account
   sign-in/session model, threat model and operator verification contract.

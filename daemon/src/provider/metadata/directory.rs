@@ -5,12 +5,14 @@
 
 use crate::json::Json;
 use crate::provider::directory::{HostedEntry, PriceSource};
+
+use super::directory_shapes::{chat_capable, find_served, served};
 use crate::provider::http::HttpTransport;
 use crate::provider::types::*;
 
 use super::hosted::{hosted_caching, rich_tool_formats};
 use super::rate_sheet::{self, Card};
-use super::{ModelSpec, get_json, join_url, now};
+use super::{ModelSpec, now};
 
 pub(super) fn models(
     provider: &ProviderInfo,
@@ -83,53 +85,6 @@ pub fn default_model(
     })
 }
 
-fn served(
-    provider: &ProviderInfo,
-    entry: &HostedEntry,
-    secret: Option<&str>,
-    transport: &dyn HttpTransport,
-) -> Result<Vec<Json>, String> {
-    let url = entry
-        .models_url
-        .map(str::to_string)
-        .unwrap_or_else(|| join_url(&provider.api_base, "models"));
-    let payload = get_json(transport, provider, secret, &url)?;
-    payload
-        .get("data")
-        .and_then(Json::as_array)
-        .or_else(|| payload.as_array())
-        .map(<[Json]>::to_vec)
-        .ok_or_else(|| "models response has no data array".to_string())
-}
-
-/// Gemini's compatible list names models `models/<id>`; requests use `<id>`.
-fn find_served<'a>(served: &'a [Json], model: &str) -> Option<&'a Json> {
-    served.iter().find(|entry| {
-        entry
-            .get("id")
-            .and_then(Json::as_str)
-            .is_some_and(|id| id == model || id.strip_prefix("models/") == Some(model))
-    })
-}
-
-/// Hutch speaks chat completions to these providers. A list that names the
-/// routes a model is served on must include that route.
-fn chat_capable(model: &str, listed: &Json) -> Result<(), String> {
-    let Some(routes) = listed.get("supported_endpoints").and_then(Json::as_array) else {
-        return Ok(());
-    };
-    let chat = routes.iter().filter_map(Json::as_str).any(|route| {
-        route.contains("chat/completions") || route == "chat.completions" || route == "chat"
-    });
-    if chat {
-        Ok(())
-    } else {
-        Err(format!(
-            "model {model} is not served on chat completions, which is the route Hutch speaks"
-        ))
-    }
-}
-
 fn priced(
     entry: &HostedEntry,
     sheet: Option<&Json>,
@@ -152,6 +107,21 @@ fn priced(
     }
 }
 
+fn supported_parameters(card: &Card) -> Vec<String> {
+    let mut parameters = if card.tools {
+        vec!["tools".to_string()]
+    } else {
+        Vec::new()
+    };
+    if card.modalities.iter().any(|value| value == "image") {
+        parameters.push("vision".to_string());
+    }
+    if card.reasoning {
+        parameters.push("reasoning".to_string());
+    }
+    parameters
+}
+
 fn metadata(
     provider: &ProviderInfo,
     spec: &ModelSpec,
@@ -163,14 +133,7 @@ fn metadata(
     let size = |value: u64, label: &str| {
         u32::try_from(value).map_err(|_| format!("model {} {label} is too large", spec.id))
     };
-    let mut supported_parameters = if card.tools {
-        vec!["tools".to_string()]
-    } else {
-        Vec::new()
-    };
-    if card.modalities.iter().any(|value| value == "image") {
-        supported_parameters.push("vision".to_string());
-    }
+    let supported_parameters = supported_parameters(card);
     let tool_formats = rich_tool_formats(provider, &supported_parameters);
     let responses_api =
         crate::provider::capability::live_capability(listed, provider.kind, card.tools, fetched_at);
@@ -209,5 +172,10 @@ fn metadata(
         tool_formats,
         execution_modes,
         responses_api,
+        ..Default::default()
     })
 }
+
+#[cfg(test)]
+#[path = "directory_tests.rs"]
+mod tests;

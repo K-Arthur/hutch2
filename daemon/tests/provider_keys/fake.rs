@@ -58,6 +58,12 @@ impl HttpTransport for FakeNet {
         if request.url == self.models_url {
             return reply(200, &self.models_body);
         }
+        if request.url.contains(":generateContent") {
+            return reply(
+                200,
+                r#"{"responseId":"r1","modelVersion":"gemini-x","candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"OK"}]}}],"usageMetadata":{"promptTokenCount":12,"candidatesTokenCount":1}}"#,
+            );
+        }
         if request.url.ends_with("/chat/completions") || request.url.ends_with("/messages") {
             return reply(
                 200,

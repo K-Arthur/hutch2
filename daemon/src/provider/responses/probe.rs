@@ -123,6 +123,7 @@ mod tests {
                 method: AuthMethod::ApiKey,
                 credential_ref: "env:KEY".to_string(),
             },
+            ..Default::default()
         }
     }
 

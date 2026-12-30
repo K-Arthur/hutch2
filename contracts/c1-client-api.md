@@ -1,4 +1,4 @@
-# C1: Client API contract (v1.10)
+# C1: Client API contract (v1.23)
 
 Status: v1.4, additive amendment of the Phase 1 v1 pack. Machine shape: [c1-client-api.yaml](./c1-client-api.yaml).
 Owner: Lane A. Consumers: desktop client, mobile client, relay, test clients.
@@ -1110,9 +1110,42 @@ none of them.
   (`source: hutch:computer`, `reason: computer.session.state`); the panel
   opens from the run's event stream without polling.
 
+## v1.23 amendment (December 29, 2026)
+
+C1 moves to `1.23.0` additively for the model, media and search provider
+ecosystem. The provider catalog read model adds `GET /v1/providers` (optional
+`category`, `capability` and `group` filters plus counts), `GET
+/v1/providers/{id}` and `GET /v1/providers/{id}/models`; entries include
+protocol, auth routes, runtimes, model identities, `metadata_freshness`
+(`live|stale|pinned|unverified` — only `live` is verified live metadata),
+integration status, billing and route-level capabilities, so restricted,
+unverified, prohibited and third-party routes stay explicit. Account profiles
+add `GET /v1/providers/{id}/accounts`, `POST
+/v1/providers/{id}/accounts/select` and `DELETE
+/v1/providers/{id}/accounts/{account_id}`; only references and non-secret
+metadata are returned, never key values. Runtime selection adds `GET
+/v1/runtimes` and `POST /v1/runtimes/selection`, independent of model and
+authentication. `POST /v1/setup/provider/key` and `POST
+/v1/setup/subscriptions/{id}/key` accept optional `account_id` and `label` for
+account-scoped credentials.
+
+Media, speech and music providers add `GET /v1/media/providers` (category,
+capability and search filters), detail/key/check/endpoint/account routes,
+independent role selection (`POST /v1/media/selection`) and asynchronous
+generation jobs (`POST /v1/media/generation`, job list/detail/cancel with
+`Idempotency-Key`, durable states and validated artifact output). Search
+providers add configuration and key routes (`GET /v1/websearch`, `GET
+/v1/websearch/providers`, `PUT|POST /v1/websearch/config`, `POST|DELETE
+/v1/websearch/providers/{id}/key`; `credential_ref` must be the dedicated search
+slot). `POST /v1/media/generate` is accepted as an alias of `POST
+/v1/media/generation`. All additions use the existing bearer auth, Problem
+shapes, credential-store references (secrets never returned) and policy/spend
+enforcement; existing clients that ignore these routes and fields remain
+correct. Unknown capabilities are never advertised as supported.
+
 ## Change rules
 
-C1 is `/v1` from day one; the contract document is version `1.22.0`. The v1.1
+C1 is `/v1` from day one; the contract document is version `1.23.0`. The v1.1
 amendment added the `interrupted` state, the joined run-detail route and the
 daemon control routes. The v1.2 amendment is additive: optional `policy_reason`
 and `decision_id` on `Approval`, and the ratified `/v1/standing-rules` routes
@@ -1140,7 +1173,7 @@ adds the read-only session transcript export routes (`POST /v1/exports/transcrip
 agent routes and direct, routine and channel conversations; the v1.10 amendment
 adds group conversations, their participant routes, the hand-off route and
 agent delegation. The v1.11 amendment adds bot packages; the v1.12 amendment
-adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. Additive fields may land in `/v1`
+adds MCP server management; the v1.13 amendment adds managed skill installs; the v1.14 amendment adds the plugin adapter. The v1.23 amendment adds the model/media/search provider catalog, account, runtime, generation-job and search-config routes along with integration-matrix fields. Additive fields may land in `/v1`
 only when an old client can ignore them and remain correct; anything else takes
 `/v2` and a migration note. The approval
 field set is not additive-by-accident: dropping `command`, `summary_truncated`

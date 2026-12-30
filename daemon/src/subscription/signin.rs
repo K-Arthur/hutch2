@@ -262,6 +262,18 @@ fn persist(
         signed_out_reason: None,
     };
     store::save_record(app_data, &record).map_err(record_error)?;
+    let profile = crate::provider::auth::record_connected_account(
+        app_data,
+        super::config::PROVIDER_ID,
+        None,
+        Some("ChatGPT"),
+        crate::provider::auth::AuthKind::OAuth,
+        &super::config::credential_ref(),
+        claims.email.clone(),
+        Some(tokens.expires_at),
+    )
+    .map_err(|error| SetupError::unavailable("account_store_unavailable", error))?;
+    let _ = profile;
     Ok(record)
 }
 

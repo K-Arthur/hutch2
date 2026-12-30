@@ -100,6 +100,25 @@ fn get_state(state: &Arc<ChannelState>, stream: &mut TcpStream) -> Result<(), St
     Ok(())
 }
 
+type KeyFields<'a> = (
+    &'a str,
+    &'a str,
+    Option<&'a str>,
+    Option<&'a str>,
+    Option<&'a str>,
+);
+
+fn connect_key_fields(body: &Json) -> Result<KeyFields<'_>, setup::SetupError> {
+    setup::allow_fields(body, &["provider", "key", "model", "account_id", "label"])?;
+    Ok((
+        setup::required_text(body, "provider")?,
+        setup::required_text(body, "key")?,
+        setup::text(body, "model")?,
+        setup::text(body, "account_id")?,
+        setup::text(body, "label")?,
+    ))
+}
+
 fn connect_key(
     state: &Arc<ChannelState>,
     request: &http::Request,
@@ -109,19 +128,8 @@ fn connect_key(
         Ok(body) => body,
         Err(problem) => return reject(stream, 400, problem),
     };
-    if let Err(error) = setup::allow_fields(&body, &["provider", "key", "model"]) {
-        return fail(stream, error);
-    }
-    let provider = match setup::required_text(&body, "provider") {
-        Ok(value) => value,
-        Err(error) => return fail(stream, error),
-    };
-    let key = match setup::required_text(&body, "key") {
-        Ok(value) => value,
-        Err(error) => return fail(stream, error),
-    };
-    let model = match setup::text(&body, "model") {
-        Ok(value) => value,
+    let (provider, key, model, account_id, label) = match connect_key_fields(&body) {
+        Ok(fields) => fields,
         Err(error) => return fail(stream, error),
     };
     let profile = match catalog::hosted(provider) {
@@ -138,13 +146,15 @@ fn connect_key(
         }
     };
     let deps = Deps::system_for(&state.app_data);
-    match setup::provider::connect_setup_provider(
+    match setup::provider::connect_setup_provider_account(
         &state.app_data,
         &deps,
         profile,
         key,
         model,
         store,
+        account_id,
+        label,
     ) {
         Ok(outcome) => {
             respond(stream, 200, &outcome.to_json());

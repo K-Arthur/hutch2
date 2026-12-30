@@ -26,13 +26,16 @@ pub fn provider_record_to_json(record: &ProviderRecord) -> Json {
 }
 
 pub fn provider_info_json(provider: &ProviderInfo) -> Json {
-    Json::object(vec![
-        ("id", Json::string(&provider.id)),
-        ("kind", Json::string(provider.kind.as_str())),
-        ("display_name", Json::string(&provider.display_name)),
-        ("api_base", Json::string(&provider.api_base)),
+    let mut entries = vec![
+        ("id".to_string(), Json::string(&provider.id)),
+        ("kind".to_string(), Json::string(provider.kind.as_str())),
         (
-            "auth",
+            "display_name".to_string(),
+            Json::string(&provider.display_name),
+        ),
+        ("api_base".to_string(), Json::string(&provider.api_base)),
+        (
+            "auth".to_string(),
             Json::object(vec![
                 ("method", Json::string(provider.auth.method.as_str())),
                 (
@@ -41,57 +44,146 @@ pub fn provider_info_json(provider: &ProviderInfo) -> Json {
                 ),
             ]),
         ),
-    ])
+    ];
+    if let Some(protocol) = &provider.protocol {
+        entries.push(("protocol".to_string(), Json::string(protocol)));
+    }
+    if let Some(region) = &provider.region {
+        entries.push(("region".to_string(), Json::string(region)));
+    }
+    if !provider.runtimes.is_empty() {
+        entries.push((
+            "runtimes".to_string(),
+            Json::Array(provider.runtimes.iter().map(Json::string).collect()),
+        ));
+    }
+    if let Some(organization) = &provider.organization {
+        entries.push(("organization".to_string(), Json::string(organization)));
+    }
+    if let Some(project) = &provider.project {
+        entries.push(("project".to_string(), Json::string(project)));
+    }
+    if let Some(version) = &provider.api_version {
+        entries.push(("api_version".to_string(), Json::string(version)));
+    }
+    if !provider.headers.is_empty() {
+        entries.push((
+            "headers".to_string(),
+            Json::Object(
+                provider
+                    .headers
+                    .iter()
+                    .map(|(name, value)| (name.clone(), Json::string(value)))
+                    .collect(),
+            ),
+        ));
+    }
+    Json::Object(entries)
 }
 
 pub fn model_json(model: &ModelMetadata) -> Json {
-    Json::object(vec![
-        ("id", Json::string(&model.id)),
-        ("display_name", Json::string(&model.display_name)),
-        ("metadata_source", Json::string(&model.metadata_source)),
-        ("fetched_at", Json::from(model.fetched_at.clone())),
-        ("context_length", Json::from(model.context_length)),
-        ("max_output_tokens", Json::from(model.max_output_tokens)),
-        ("hard_limit_tokens", Json::from(model.hard_limit_tokens)),
+    let mut entries = base_model_entries(model);
+    push_model_parameter_entries(&mut entries, model);
+    push_model_extensions(&mut entries, model);
+    Json::Object(entries)
+}
+
+fn base_model_entries(model: &ModelMetadata) -> Vec<(String, Json)> {
+    vec![
+        ("id".to_string(), Json::string(&model.id)),
         (
-            "compaction_trigger_tokens",
+            "display_name".to_string(),
+            Json::string(&model.display_name),
+        ),
+        (
+            "metadata_source".to_string(),
+            Json::string(&model.metadata_source),
+        ),
+        (
+            "fetched_at".to_string(),
+            Json::from(model.fetched_at.clone()),
+        ),
+        (
+            "context_length".to_string(),
+            Json::from(model.context_length),
+        ),
+        (
+            "max_output_tokens".to_string(),
+            Json::from(model.max_output_tokens),
+        ),
+        (
+            "hard_limit_tokens".to_string(),
+            Json::from(model.hard_limit_tokens),
+        ),
+        (
+            "compaction_trigger_tokens".to_string(),
             Json::from(model.compaction_trigger_tokens),
         ),
-        ("output_cap_tokens", Json::from(model.output_cap_tokens)),
-        ("tier", Json::string(model.tier.as_str())),
-        ("pricing", pricing_json(&model.pricing)),
         (
-            "supported_parameters",
+            "output_cap_tokens".to_string(),
+            Json::from(model.output_cap_tokens),
+        ),
+        ("tier".to_string(), Json::string(model.tier.as_str())),
+        ("pricing".to_string(), pricing_json(&model.pricing)),
+    ]
+}
+
+fn push_model_parameter_entries(entries: &mut Vec<(String, Json)>, model: &ModelMetadata) {
+    entries.push((
+        "supported_parameters".to_string(),
+        Json::Array(
+            model
+                .supported_parameters
+                .iter()
+                .map(Json::string)
+                .collect(),
+        ),
+    ));
+    entries.push((
+        "modalities".to_string(),
+        Json::Array(model.modalities.iter().map(Json::string).collect()),
+    ));
+    entries.push(("caching".to_string(), caching_json(&model.caching)));
+    entries.push((
+        "tool_formats".to_string(),
+        Json::Array(model.tool_formats.iter().map(Json::string).collect()),
+    ));
+    entries.push((
+        "execution_modes".to_string(),
+        Json::Array(model.execution_modes.iter().map(Json::string).collect()),
+    ));
+    entries.push((
+        "responses_api".to_string(),
+        model
+            .responses_api
+            .as_ref()
+            .map(|api| api.to_json())
+            .unwrap_or(Json::Null),
+    ));
+}
+
+fn push_model_extensions(entries: &mut Vec<(String, Json)>, model: &ModelMetadata) {
+    if let Some(canonical) = &model.canonical_id {
+        entries.push(("canonical_id".to_string(), Json::string(canonical)));
+    }
+    if !model.aliases.is_empty() {
+        entries.push((
+            "aliases".to_string(),
+            Json::Array(model.aliases.iter().map(Json::string).collect()),
+        ));
+    }
+    if !model.route_capabilities.is_empty() {
+        entries.push((
+            "route_capabilities".to_string(),
             Json::Array(
                 model
-                    .supported_parameters
+                    .route_capabilities
                     .iter()
-                    .map(Json::string)
+                    .map(|route| route.to_json())
                     .collect(),
             ),
-        ),
-        (
-            "modalities",
-            Json::Array(model.modalities.iter().map(Json::string).collect()),
-        ),
-        ("caching", caching_json(&model.caching)),
-        (
-            "tool_formats",
-            Json::Array(model.tool_formats.iter().map(Json::string).collect()),
-        ),
-        (
-            "execution_modes",
-            Json::Array(model.execution_modes.iter().map(Json::string).collect()),
-        ),
-        (
-            "responses_api",
-            model
-                .responses_api
-                .as_ref()
-                .map(|api| api.to_json())
-                .unwrap_or(Json::Null),
-        ),
-    ])
+        ));
+    }
 }
 
 fn pricing_json(pricing: &Pricing) -> Json {

@@ -1,5 +1,5 @@
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::time::Duration;
 
 use super::http_url::Url;
@@ -46,6 +46,16 @@ pub trait HttpTransport: Send + Sync {
         Ok(response)
     }
 
+    /// Send a request and return its response headers too, so callers can
+    /// honor `Retry-After` and provider diagnostics. Default keeps transports
+    /// that only implement `send` working.
+    fn send_with_headers(
+        &self,
+        request: &HttpRequest,
+    ) -> Result<(HttpResponse, Vec<(String, String)>), String> {
+        self.send(request).map(|response| (response, Vec::new()))
+    }
+
     /// Send a binary body. Implementations that only support text reject
     /// non-UTF-8 bodies instead of corrupting them.
     fn send_bytes(&self, request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
@@ -76,6 +86,19 @@ pub trait HttpTransport: Send + Sync {
         let (response, headers) = self.send_bytes_with_headers(request)?;
         Ok((response.status, headers, response.body.into_bytes()))
     }
+
+    /// Fetch a binary response but refuse to buffer more than `max_bytes`.
+    fn fetch_bytes_limited(
+        &self,
+        request: &BinaryHttpRequest,
+        max_bytes: usize,
+    ) -> Result<RawHttpResponse, String> {
+        let (status, headers, bytes) = self.fetch_bytes(request)?;
+        if bytes.len() > max_bytes {
+            return Err("response_too_large".to_string());
+        }
+        Ok((status, headers, bytes))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -84,6 +107,7 @@ pub struct SystemHttp;
 impl HttpTransport for SystemHttp {
     fn send(&self, request: &HttpRequest) -> Result<HttpResponse, String> {
         let url = Url::parse(&request.url)?;
+        guard_url(&request.url, &url)?;
         if url.scheme == "https" {
             super::http_curl::curl_send(request)
         } else {
@@ -97,6 +121,7 @@ impl HttpTransport for SystemHttp {
         on_event: &mut dyn FnMut(Option<u16>, &[u8]),
     ) -> Result<HttpResponse, String> {
         let url = Url::parse(&request.url)?;
+        guard_url(&request.url, &url)?;
         if url.scheme == "https" {
             super::http_curl::curl_send_stream(request, on_event)
         } else {
@@ -104,7 +129,24 @@ impl HttpTransport for SystemHttp {
         }
     }
 
+    fn send_with_headers(
+        &self,
+        request: &HttpRequest,
+    ) -> Result<(HttpResponse, Vec<(String, String)>), String> {
+        let url = Url::parse(&request.url)?;
+        guard_url(&request.url, &url)?;
+        guard_binary(&request.url)?;
+        let binary = BinaryHttpRequest {
+            method: request.method.clone(),
+            url: request.url.clone(),
+            headers: request.headers.clone(),
+            body: request.body.clone().unwrap_or_default().into_bytes(),
+        };
+        super::http_headers::send(&binary)
+    }
+
     fn send_bytes(&self, request: &BinaryHttpRequest) -> Result<HttpResponse, String> {
+        guard_binary(&request.url)?;
         super::http_binary::send(request)
     }
 
@@ -112,21 +154,51 @@ impl HttpTransport for SystemHttp {
         &self,
         request: &BinaryHttpRequest,
     ) -> Result<(HttpResponse, Vec<(String, String)>), String> {
+        guard_binary(&request.url)?;
         super::http_headers::send(request)
     }
 
     fn fetch_bytes(&self, request: &BinaryHttpRequest) -> Result<RawHttpResponse, String> {
+        guard_binary(&request.url)?;
         super::http_headers::send_raw(request)
     }
+
+    fn fetch_bytes_limited(
+        &self,
+        request: &BinaryHttpRequest,
+        max_bytes: usize,
+    ) -> Result<RawHttpResponse, String> {
+        guard_binary(&request.url)?;
+        super::http_headers::send_raw_limited(request, max_bytes)
+    }
+}
+
+fn guard_binary(value: &str) -> Result<(), String> {
+    let url = Url::parse(value)?;
+    guard_url(value, &url)
+}
+
+fn guard_url(value: &str, url: &Url) -> Result<(), String> {
+    let policy = if url.scheme == "https" {
+        super::network::EndpointPolicy::PublicHttps
+    } else if url.scheme == "http" {
+        super::network::EndpointPolicy::LoopbackOnly
+    } else {
+        return Err(format!("unsupported URL scheme {}", url.scheme));
+    };
+    super::network::resolve_request_endpoint(value, policy).map(|_| ())
 }
 
 fn stdio_send(request: &HttpRequest, url: &Url) -> Result<HttpResponse, String> {
     let address = format!("{}:{}", url.host, url.port);
-    let socket = address
-        .to_socket_addrs()
-        .map_err(|error| format!("cannot resolve {address}: {error}"))?
-        .next()
-        .ok_or_else(|| format!("no address for {address}"))?;
+    let socket = super::network::resolve_request_endpoint(
+        &request.url,
+        super::network::EndpointPolicy::LoopbackOnly,
+    )?
+    .1
+    .into_iter()
+    .next()
+    .ok_or_else(|| format!("no address for {address}"))?;
     let mut stream = TcpStream::connect_timeout(&socket, Duration::from_secs(30))
         .map_err(|error| format!("cannot connect to {address}: {error}"))?;
     stream

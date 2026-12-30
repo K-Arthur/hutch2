@@ -1001,6 +1001,13 @@ help`) for every subcommand; `setup` manages keys before a channel is up.
   `test: true` chat probe), `DELETE /v1/setup/provider/key` (remove key/login and
   clear the connected marker), plus the `/v1/setup/subscriptions/*` routes.
   CLI equivalents: `hutch-daemon setup {connect-key,check-key,remove-key}`.
+- Provider catalog/account/runtime routes: `GET /v1/providers` (category and
+  capability filters, counts), `GET /v1/providers/{id}` and `/models` (model
+  identity, route capabilities, metadata freshness), `GET
+  /v1/providers/{id}/accounts`, `POST /v1/providers/{id}/accounts/select`,
+  `DELETE /v1/providers/{id}/accounts/{account_id}`, `GET /v1/runtimes` and
+  `POST /v1/runtimes/selection`. Key connect routes accept optional
+  `account_id`/`label`; account profiles store references only.
 - Missing credentials fail agent runs with `provider_auth_missing` and a
   terminal failed run record; the error names the provider and the setup
   command to run. There is no silent fallback to another provider.

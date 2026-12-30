@@ -122,7 +122,7 @@ def check_c1_approvals(document: dict) -> None:
 
 def check_c1_shapes(document: dict) -> None:
     """Validate the committed C1 component conformance records."""
-    for name in ("v1.3-c1.json", "v1.4-c1.json", "v1.8-c1.json", "v1.9-c1.json", "v1.10-c1.json", "v1.11-c1.json"):
+    for name in ("v1.3-c1.json", "v1.4-c1.json", "v1.8-c1.json", "v1.9-c1.json", "v1.10-c1.json", "v1.11-c1.json", "v1.23-c1.json"):
         entries = load_json(CONTRACTS / "conformance" / name)
         for number, entry in enumerate(entries, start=1):
             validator = c1_validator(document, entry["schema"])
@@ -135,12 +135,13 @@ def check_c4_records() -> None:
     """Validate the v1.4 C4 provider capability conformance records."""
     schema = load_json(CONTRACTS / "c4-provider-capability.json")
     validator = Draft202012Validator(schema)
-    entries = load_json(CONTRACTS / "conformance/v1.4-c4.json")
-    for number, entry in enumerate(entries, start=1):
-        errors = sorted(validator.iter_errors(entry), key=str)
-        if errors:
-            fail(f"v1.4-c4.json:{number}: {errors[0].message}")
-    print(f"OK conformance v1.4-c4.json: {len(entries)} C4 records")
+    for name in ("v1.3-c4.json", "v1.4-c4.json", "v1.14-c4.json"):
+        entries = load_json(CONTRACTS / "conformance" / name)
+        for number, entry in enumerate(entries, start=1):
+            errors = sorted(validator.iter_errors(entry), key=str)
+            if errors:
+                fail(f"{name}:{number}: {errors[0].message}")
+        print(f"OK conformance {name}: {len(entries)} C4 records")
 
 def color_tuple(value: str) -> tuple[int, int, int, float]:
     """Parse a hex or rgba colour into an rgba tuple."""

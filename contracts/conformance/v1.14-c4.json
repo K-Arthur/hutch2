@@ -1,0 +1,135 @@
+[
+  {
+    "contract_version": "1.4.0",
+    "provider": {
+      "id": "google",
+      "kind": "other",
+      "display_name": "Google Gemini",
+      "api_base": "https://generativelanguage.googleapis.com/v1beta",
+      "auth": {
+        "method": "api_key",
+        "credential_ref": "env:GEMINI_API_KEY"
+      },
+      "protocol": "gemini_native",
+      "region": null,
+      "runtimes": [
+        "hutch_direct"
+      ],
+      "organization": null,
+      "project": "project-123",
+      "api_version": "v1beta"
+    },
+    "fetched_at": "2026-12-29T00:00:00Z",
+    "models": [
+      {
+        "id": "gemini-2.5-pro",
+        "display_name": "Gemini 2.5 Pro",
+        "metadata_source": "live",
+        "fetched_at": "2026-12-29T00:00:00Z",
+        "context_length": 1048576,
+        "max_output_tokens": 65536,
+        "tier": "frontier",
+        "pricing": {
+          "currency": "USD",
+          "source": "provider_rate_sheet",
+          "fetched_at": "2026-12-29T00:00:00Z",
+          "prompt_per_token": 0.00000125,
+          "completion_per_token": 0.00001,
+          "cache_read_per_token": 0.00000031,
+          "endpoint": null,
+          "model_level": true
+        },
+        "supported_parameters": [
+          "tools",
+          "streaming",
+          "reasoning"
+        ],
+        "modalities": [
+          "text",
+          "image"
+        ],
+        "caching": {
+          "supported": false,
+          "modes": [],
+          "min_tokens": null,
+          "cache_read_priced": true
+        },
+        "tool_formats": [
+          "openai_functions"
+        ],
+        "execution_modes": [
+          "standard"
+        ],
+        "responses_api": null,
+        "canonical_id": "gemini-2.5-pro",
+        "aliases": [
+          "gemini-2.5-pro"
+        ],
+        "route_capabilities": [
+          {
+            "runtime": "hutch_direct",
+            "capabilities": {
+              "text_generation": true,
+              "streaming": true,
+              "tools": true,
+              "image_input": true
+            }
+          }
+        ]
+      }
+    ],
+    "routing": {
+      "order": [],
+      "only": [],
+      "ignore": [],
+      "sort": "price",
+      "max_price": {
+        "prompt": null,
+        "completion": null,
+        "request": null
+      },
+      "data_collection": "deny",
+      "require_parameters": true,
+      "allow_fallbacks": false
+    },
+    "fallbacks": [],
+    "variants": {
+      "floor": {
+        "enabled": false,
+        "shorthand": ":floor",
+        "use_for": "cheap watcher work",
+        "constraints": []
+      },
+      "nitro": {
+        "enabled": false,
+        "shorthand": ":nitro",
+        "use_for": "speed",
+        "constraints": []
+      },
+      "exacto": {
+        "enabled": false,
+        "shorthand": ":exacto",
+        "use_for": "tool calls",
+        "constraints": []
+      },
+      "free": {
+        "enabled": false,
+        "shorthand": ":free",
+        "use_for": "free models",
+        "constraints": []
+      }
+    },
+    "zdr": {
+      "enabled": false,
+      "scope": "inference_routing_only",
+      "excludes": [
+        "plugins",
+        "web_search"
+      ],
+      "enforcement": "per_request",
+      "provider_flag": null,
+      "note": "Zero Data Retention covers inference routing only; it never covers plugins or web search."
+    },
+    "bot_keys": []
+  }
+]

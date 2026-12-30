@@ -121,24 +121,9 @@ pub fn verify(
     Ok((key, models))
 }
 
-/// Stores a validated plan key and records the connection.
-pub fn keep(
-    app_data: &Path,
-    deps: &Deps,
-    provider: &PlanProvider,
-    key: &str,
-) -> Result<(), SetupError> {
-    deps.credentials
-        .plan_key_store(&credential_ref(provider), key)
-        .map_err(crate::setup::storage_error)?;
-    let record = Json::object(vec![
-        ("provider", Json::string(provider.id)),
-        ("method", Json::string("plan_key")),
-        ("key_ref", Json::string(credential_ref(provider))),
-        ("connected_at", Json::from(store::now())),
-    ]);
-    save_record(app_data, provider, &record)
-}
+#[path = "plan_key_keep.rs"]
+mod keep_ops;
+pub use keep_ops::{keep, keep_at};
 
 /// Checks the key against the plan, then keeps it. A key that fails is
 /// never stored, and an earlier working key stays in place.

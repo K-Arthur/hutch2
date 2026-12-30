@@ -8,6 +8,7 @@ mod feed;
 mod harness;
 mod local;
 mod provider_keys;
+mod providers;
 mod state_view;
 mod subscriptions;
 mod workspace;

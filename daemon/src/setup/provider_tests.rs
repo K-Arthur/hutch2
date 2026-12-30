@@ -293,3 +293,51 @@ fn local_failure_names_the_not_running_state() {
     assert_eq!(error.code, "local_not_running");
     assert!(error.message.contains("No Ollama server answered"));
 }
+
+#[test]
+fn account_scoped_connect_stores_the_slot_and_records_metadata_only() {
+    let dir = TempDir::new("hosted-account");
+    let store = Arc::new(Store::open(paths::transcript_path(&dir.0)).expect("open store"));
+    let credentials = Arc::new(FakeCredentials::new());
+    let transport = Arc::new(FakeHttp {
+        models_status: 200,
+        models_body: models_body(),
+    });
+    let profile = catalog::hosted("openrouter").expect("profile");
+    let key = "sk-account-secret-789";
+    let outcome = connect_hosted_account(
+        &dir.0,
+        store,
+        profile,
+        key,
+        Some("deepseek/test"),
+        transport,
+        Arc::clone(&credentials) as Arc<dyn CredentialStore>,
+        Some("work"),
+        Some("Work account"),
+    )
+    .expect("connected");
+    assert_eq!(
+        outcome.key_ref.as_deref(),
+        Some("keychain:hutch/openrouter/work")
+    );
+    assert_eq!(
+        credentials
+            .provider_key_resolve("keychain:hutch/openrouter/work")
+            .expect("stored"),
+        key
+    );
+    let accounts = std::fs::read_to_string(crate::provider::auth::accounts_path(&dir.0))
+        .expect("accounts metadata");
+    assert!(!accounts.contains(key));
+    assert!(accounts.contains("Work account"));
+    assert!(accounts.contains("\"selected\":true"));
+    assert_eq!(
+        crate::provider::auth::select_account(&dir.0, "openrouter", "work")
+            .expect("select")
+            .selected_for("openrouter")
+            .expect("selected")
+            .map(|profile| profile.id.as_str()),
+        Some("work")
+    );
+}

@@ -47,6 +47,7 @@ fn seed_provider(harness: &Harness, base: &str) {
             tier: Tier::Balanced,
         }],
         sort: None,
+        ..Default::default()
     };
     let credentials = SystemCredentials::file_store_with_master(harness.app_data(), TEST_VAULT_KEY)
         .expect("vault");
