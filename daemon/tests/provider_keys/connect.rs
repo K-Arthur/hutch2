@@ -102,16 +102,22 @@ fn a_model_with_no_live_price_is_refused_and_the_key_is_not_kept() {
 #[test]
 fn gemini_matches_its_prefixed_model_names() {
     let net = FakeNet::new(
-        "https://generativelanguage.googleapis.com/v1beta/openai/models",
-        r#"{"data":[{"id":"models/gemini-x"}]}"#,
+        "https://generativelanguage.googleapis.com/v1beta/models",
+        r#"{"models":[{"name":"models/gemini-x","displayName":"Gemini X","supportedGenerationMethods":["generateContent"]}]}"#,
         SHEET,
     );
     let connected = connect("google", None, "gemini-key", &net);
     let outcome = connected.result.expect("connected");
     assert_eq!(outcome.model.as_deref(), Some("gemini-x"));
-    let chat = net.sent_to("/v1beta/openai/chat/completions");
+    let listed = net.sent_to("/v1beta/models");
+    assert_eq!(header(&listed[0], "x-goog-api-key"), Some("gemini-key"));
+    let chat = net.sent_to("/v1beta/models/gemini-x:generateContent");
+    assert_eq!(chat.len(), 1);
+    assert_eq!(header(&chat[0], "x-goog-api-key"), Some("gemini-key"));
+    assert!(header(&chat[0], "authorization").is_none());
     let body = json::parse(chat[0].body.as_deref().expect("body")).expect("json");
-    assert_eq!(body.get("model").and_then(Json::as_str), Some("gemini-x"));
+    assert!(body.get("contents").and_then(Json::as_array).is_some());
+    assert!(body.get("generationConfig").is_some());
 }
 
 #[test]
