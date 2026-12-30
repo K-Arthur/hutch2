@@ -192,7 +192,7 @@ configured by the operator, not chosen by the model.
 - Config file: `<app-data>/websearch/config.json` (`schema_version` `1.0.0`),
   managed via `GET /v1/websearch`, `GET /v1/websearch/providers`,
   `PUT/POST /v1/websearch/config`, `POST/DELETE /v1/websearch/providers/{id}/key`.
-  Fields: `provider`, optional `credential_ref` (keychain/env), `max_results`,
+  Fields: `provider`, optional `credential_ref` (must be the provider's dedicated `keychain:<service>/<id>` search slot), `max_results`,
   `freshness` (`pd|pw|pm|py`), `depth` (`fast|balanced|deep`). Missing config
   defaults to `openrouter` so existing installations behave identically.
 - Providers:

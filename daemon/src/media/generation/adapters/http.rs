@@ -127,17 +127,21 @@ pub fn raw_request(
     };
     ctx.transport
         .fetch_bytes(&request)
-        .map_err(|error| GenError {
-            status: 502,
-            code: "provider_network_error".to_string(),
-            message: format!(
-                "{} request failed: {}",
-                ctx.provider.display_name,
-                redact(&error, &ctx.api_key)
-            ),
-            retryable: true,
-            retry_after_s: None,
-        })
+        .map_err(|error| network_error(ctx, &error))
+}
+
+fn network_error(ctx: &AdapterContext<'_>, error: &str) -> GenError {
+    GenError {
+        status: 502,
+        code: "provider_network_error".to_string(),
+        message: format!(
+            "{} request failed: {}",
+            ctx.provider.display_name,
+            redact(error, &ctx.api_key)
+        ),
+        retryable: true,
+        retry_after_s: None,
+    }
 }
 
 pub fn download(
@@ -145,20 +149,13 @@ pub fn download(
     url: &str,
     headers: Vec<(String, String)>,
 ) -> Result<Vec<u8>, GenError> {
-    let (status, response_headers, bytes) = raw_request(ctx, "GET", url, headers, Vec::new())?;
+    let (status, response_headers, bytes) = fetch_download(ctx, url, headers)?;
     if !(200..300).contains(&status) {
         return Err(map_status(
             status,
             ctx.provider.display_name,
             "download failed",
             &response_headers,
-        ));
-    }
-    if bytes.len() as u64 > ctx.max_download_bytes {
-        return Err(GenError::new(
-            413,
-            "generation_output_too_large",
-            format!("downloaded output exceeds {} bytes", ctx.max_download_bytes),
         ));
     }
     if bytes.is_empty() {
@@ -169,6 +166,30 @@ pub fn download(
         ));
     }
     Ok(bytes)
+}
+
+fn fetch_download(
+    ctx: &AdapterContext<'_>,
+    url: &str,
+    headers: Vec<(String, String)>,
+) -> Result<BytesReply, GenError> {
+    validate_url_for_provider(ctx, url)?;
+    let request = BinaryHttpRequest {
+        method: "GET".to_string(),
+        url: url.to_string(),
+        headers,
+        body: Vec::new(),
+    };
+    let max_bytes = usize::try_from(ctx.max_download_bytes).unwrap_or(usize::MAX);
+    match ctx.transport.fetch_bytes_limited(&request, max_bytes) {
+        Ok(reply) => Ok(reply),
+        Err(error) if error == "response_too_large" => Err(GenError::new(
+            413,
+            "generation_output_too_large",
+            format!("downloaded output exceeds {} bytes", ctx.max_download_bytes),
+        )),
+        Err(error) => Err(network_error(ctx, &error)),
+    }
 }
 
 fn validate_url_for_provider(ctx: &AdapterContext<'_>, url: &str) -> Result<(), GenError> {

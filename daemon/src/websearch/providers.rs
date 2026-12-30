@@ -175,17 +175,7 @@ impl SearchConfig {
 
     pub fn validate(&self, definition: &SearchProviderDef) -> Result<(), String> {
         if let Some(reference) = &self.credential_ref {
-            if !(reference.starts_with("keychain:") || reference.starts_with("env:")) {
-                return Err(
-                    "websearch credential_ref must be keychain:<service>/<provider> or env:<NAME>"
-                        .to_string(),
-                );
-            }
-            if reference.contains(['\r', '\n', '\0'])
-                || reference.split('/').any(|part| part.is_empty())
-            {
-                return Err("websearch credential_ref is malformed".to_string());
-            }
+            validate_credential_ref(definition, reference)?;
         }
         if let Some(freshness) = &self.freshness {
             validate_freshness(definition, freshness)?;
@@ -289,11 +279,28 @@ pub fn default_credential_ref(provider: &str) -> String {
     )
 }
 
+/// Search credentials may only use the provider's dedicated keychain slot so a
+/// search config can never point at another provider's stored model API key.
+pub fn validate_credential_ref(
+    definition: &SearchProviderDef,
+    reference: &str,
+) -> Result<(), String> {
+    if reference == default_credential_ref(definition.id) {
+        return Ok(());
+    }
+    Err(format!(
+        "websearch credential_ref for {} must be {}",
+        definition.id,
+        default_credential_ref(definition.id)
+    ))
+}
+
 /// Resolve only the reference string for one search provider.
 pub fn credential_ref_for(config: &SearchConfig, definition: &SearchProviderDef) -> String {
     config
         .credential_ref
         .clone()
+        .filter(|reference| reference == &default_credential_ref(definition.id))
         .unwrap_or_else(|| default_credential_ref(definition.id))
 }
 

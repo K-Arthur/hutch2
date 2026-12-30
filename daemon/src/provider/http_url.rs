@@ -14,9 +14,9 @@ impl Url {
             .split_once("://")
             .ok_or_else(|| format!("url {value} has no scheme"))?;
         let scheme = scheme.to_ascii_lowercase();
-        let (authority, path) = match rest.find('/') {
+        let (authority, raw_path) = match rest.find(['/', '?']) {
             Some(index) => (&rest[..index], &rest[index..]),
-            None => (rest, "/"),
+            None => (rest, ""),
         };
         let (host, port) = split_authority(authority, &scheme)?;
         if host.is_empty() {
@@ -26,10 +26,12 @@ impl Url {
             scheme,
             host,
             port,
-            path: if path.is_empty() {
+            path: if raw_path.is_empty() {
                 "/".to_string()
+            } else if raw_path.starts_with('?') {
+                format!("/{raw_path}")
             } else {
-                path.to_string()
+                raw_path.to_string()
             },
         })
     }
@@ -87,5 +89,8 @@ mod tests {
         let url = Url::parse("https://openrouter.ai").expect("url");
         assert_eq!(url.port, 443);
         assert_eq!(url.host_header(), "openrouter.ai");
+        let url = Url::parse("http://127.0.0.1:8080?x=1").expect("url");
+        assert_eq!(url.host_header(), "127.0.0.1:8080");
+        assert_eq!(url.path, "/?x=1");
     }
 }

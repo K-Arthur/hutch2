@@ -134,6 +134,15 @@ fn search_provider_config_validates_controls_and_unknown_providers() {
     };
     assert!(base(vec![("freshness", Json::string("pd"))]).is_ok());
     assert!(base(vec![("freshness", Json::string("forever"))]).is_err());
+    assert!(
+        base(vec![(
+            "credential_ref",
+            Json::string("keychain:hutch/openai")
+        )])
+        .is_err()
+    );
+    let slot = providers::default_credential_ref("brave");
+    assert!(base(vec![("credential_ref", Json::string(&slot))]).is_ok());
     assert!(base(vec![("depth", Json::string("deep"))]).is_err());
     assert!(
         SearchConfig::from_json(&Json::object(vec![

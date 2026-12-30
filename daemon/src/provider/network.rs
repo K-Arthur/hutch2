@@ -62,6 +62,11 @@ fn validate_endpoint(
                         .to_string(),
                 );
             }
+            if endpoint.scheme == "https"
+                && (is_loopback_host(&endpoint.host, host_literal) || loopback_name)
+            {
+                return Err("loopback custom endpoints must use http://".to_string());
+            }
         }
         EndpointPolicy::PublicHttps => {
             if endpoint.scheme != "https" {
@@ -250,6 +255,9 @@ fn is_blocked_v4(ip: Ipv4Addr) -> bool {
         || ip.is_broadcast()
         || ip.is_multicast()
         || ip.is_documentation()
+        || octets[0] == 0
+        || octets[0] >= 240
+        || (octets[0] == 192 && octets[1] == 88 && octets[2] == 99)
         || octets[0] == 100 && (64..128).contains(&octets[1])
         || octets[0] == 198 && matches!(octets[1], 18 | 19)
 }
@@ -266,6 +274,10 @@ fn is_blocked_v6(ip: Ipv6Addr) -> bool {
         || segments[0] & 0xffc0 == 0xfe80
         || segments[0] & 0xffc0 == 0xfec0
         || (segments[0] == 0x2001 && segments[1] == 0x0db8)
+        || (segments[0] == 0x0064 && segments[1] == 0xff9b)
+        || segments[0] == 0x2002
+        || (segments[0] == 0x2001 && segments[1] == 0)
+        || segments[..6] == [0, 0, 0, 0, 0, 0]
 }
 
 #[cfg(test)]

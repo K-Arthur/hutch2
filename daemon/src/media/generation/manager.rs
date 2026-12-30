@@ -86,6 +86,14 @@ fn to_route(error: GenError) -> RouteError {
     error.to_route()
 }
 
+fn idempotency_mismatch() -> RouteError {
+    (
+        409,
+        "idempotency_key_reused".to_string(),
+        "Idempotency-Key was reused with a different request body".to_string(),
+    )
+}
+
 impl MediaService {
     pub(crate) fn recover_generations(self: &Arc<Self>) {
         recover_generation_jobs(self);
@@ -111,7 +119,7 @@ impl MediaService {
             crate::sha256::sha256_hex(request_json.to_string().as_bytes())
         );
         if let Some(key) = &key
-            && let Some(existing) = self.existing_generation_idempotent(key)
+            && let Some(existing) = self.existing_generation_idempotent(key, &digest)?
         {
             return Ok(existing);
         }
@@ -126,63 +134,82 @@ impl MediaService {
     }
 
     fn enqueue_generation(&self, job: &JobRecord) -> Result<Option<Json>, RouteError> {
-        let mut entries = Vec::new();
-        {
-            let mut inner = lock(&self.generation.inner);
-            if inner.shutting_down {
-                return Err((
-                    503,
-                    "media_unavailable".to_string(),
-                    "media service is shutting down".to_string(),
-                ));
-            }
-            let active = inner
-                .jobs
-                .values()
-                .filter(|item| !item.is_terminal())
-                .count();
-            if active >= MAX_QUEUED {
-                return Err((
-                    429,
-                    "generation_queue_full".to_string(),
-                    "generation queue is full".to_string(),
-                ));
-            }
-            if let Some(key) = &job.idempotency_key
-                && let Some(existing_id) = inner.idempotency.get(key)
-                && let Some(existing) = inner.jobs.get(existing_id)
-            {
-                return Ok(Some(existing.snapshot()));
-            }
-            store::save_job(&self.app_data, job).map_err(to_route)?;
-            inner.jobs.insert(job.id.clone(), job.clone());
-            if let Some(key) = job.idempotency_key.clone() {
-                inner.idempotency.insert(key, job.id.clone());
-                entries = inner
-                    .idempotency
-                    .iter()
-                    .map(|(key, value)| (key.clone(), value.clone()))
-                    .collect();
-            }
+        let mut inner = lock(&self.generation.inner);
+        if inner.shutting_down {
+            return Err((
+                503,
+                "media_unavailable".to_string(),
+                "media service is shutting down".to_string(),
+            ));
         }
-        if !entries.is_empty() {
-            store::save_idempotency(&self.app_data, &entries).map_err(to_route)?;
+        let active = inner
+            .jobs
+            .values()
+            .filter(|item| !item.is_terminal())
+            .count();
+        if active >= MAX_QUEUED {
+            return Err((
+                429,
+                "generation_queue_full".to_string(),
+                "generation queue is full".to_string(),
+            ));
+        }
+        if let Some(key) = &job.idempotency_key
+            && let Some(existing_id) = inner.idempotency.get(key)
+            && let Some(existing) = inner.jobs.get(existing_id)
+        {
+            if existing.request_digest != job.request_digest {
+                return Err(idempotency_mismatch());
+            }
+            return Ok(Some(existing.snapshot()));
+        }
+        store::save_job(&self.app_data, job).map_err(to_route)?;
+        inner.jobs.insert(job.id.clone(), job.clone());
+        let mut entries = Vec::new();
+        if let Some(key) = job.idempotency_key.clone() {
+            inner.idempotency.insert(key, job.id.clone());
+            entries = inner
+                .idempotency
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect();
+        }
+        if !entries.is_empty()
+            && let Err(error) = store::save_idempotency(&self.app_data, &entries)
+        {
+            if let Some(key) = &job.idempotency_key {
+                inner.idempotency.remove(key);
+            }
+            inner.jobs.remove(&job.id);
+            let _ = std::fs::remove_file(store::job_path(&self.app_data, &job.id));
+            return Err(to_route(error));
         }
         Ok(None)
     }
 
-    fn existing_generation_idempotent(&self, key: &str) -> Option<Json> {
+    fn existing_generation_idempotent(
+        &self,
+        key: &str,
+        digest: &str,
+    ) -> Result<Option<Json>, RouteError> {
         let inner = lock(&self.generation.inner);
-        if let Some(job_id) = inner.idempotency.get(key)
-            && let Some(job) = inner.jobs.get(job_id)
-        {
-            return Some(job.snapshot());
+        let existing = inner
+            .idempotency
+            .get(key)
+            .and_then(|job_id| inner.jobs.get(job_id))
+            .or_else(|| {
+                inner
+                    .jobs
+                    .values()
+                    .find(|job| job.idempotency_key.as_deref() == Some(key))
+            });
+        let Some(job) = existing else {
+            return Ok(None);
+        };
+        if job.request_digest != digest {
+            return Err(idempotency_mismatch());
         }
-        inner
-            .jobs
-            .values()
-            .find(|job| job.idempotency_key.as_deref() == Some(key))
-            .map(JobRecord::snapshot)
+        Ok(Some(job.snapshot()))
     }
 
     pub(crate) fn generation_snapshot(&self, job_id: &str) -> Result<Json, RouteError> {

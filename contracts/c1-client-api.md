@@ -1050,8 +1050,10 @@ independent role selection (`POST /v1/media/selection`) and asynchronous
 generation jobs (`POST /v1/media/generation`, job list/detail/cancel with
 `Idempotency-Key`, durable states and validated artifact output). Search
 providers add configuration and key routes (`GET /v1/websearch`, `GET
-/v1/websearch/providers`, `PUT /v1/websearch/config`, `POST|DELETE
-/v1/websearch/providers/{id}/key`). All additions use the existing bearer auth,
+/v1/websearch/providers`, `PUT|POST /v1/websearch/config`, `POST|DELETE
+/v1/websearch/providers/{id}/key`; `credential_ref` must be the dedicated search
+slot). `POST /v1/media/generate` is accepted as an alias of `POST
+/v1/media/generation`. All additions use the existing bearer auth,
 Problem shapes, credential-store references (secrets never returned) and
 policy/spend enforcement; existing clients that ignore these routes and fields
 remain correct. Unknown capabilities are never advertised as supported.

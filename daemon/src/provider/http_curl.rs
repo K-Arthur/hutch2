@@ -120,11 +120,17 @@ fn curl_request_config(request: &HttpRequest) -> Result<String, String> {
     config.push_str("silent\nshow-error\nmax-time = \"120\"\n");
     config.push_str("proto = \"=https\"\nmax-redirs = \"0\"\n");
     if let Some(address) = addresses.first() {
+        let ip = address.ip();
+        let pinned = if ip.is_ipv6() {
+            format!("[{ip}]")
+        } else {
+            ip.to_string()
+        };
         config.push_str(&format!(
             "resolve = \"{}:{}:{}\"\n",
             curl_escape(&url.host),
             url.port,
-            address.ip()
+            pinned
         ));
     }
     config.push_str(&format!("url = \"{}\"\n", curl_escape(&request.url)));

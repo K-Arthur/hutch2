@@ -149,19 +149,16 @@ fn store_key(
             return Ok(());
         }
     };
-    let config = match providers::load_config(&state.app_data) {
-        Ok(config) => config,
-        Err(error) => {
-            routes::respond_problem(
-                stream,
-                502,
-                Problem::new("websearch_config_unavailable", error),
-            );
-            return Ok(());
+    let reference = match requested_ref {
+        Some(reference) => {
+            if let Err(error) = providers::validate_credential_ref(definition, &reference) {
+                routes::respond_problem(stream, 400, Problem::new("invalid_credential_ref", error));
+                return Ok(());
+            }
+            reference
         }
+        None => providers::default_credential_ref(definition.id),
     };
-    let reference =
-        requested_ref.unwrap_or_else(|| providers::credential_ref_for(&config, definition));
     if let Err(error) = credentials(state).provider_key_store(&reference, &secret) {
         routes::respond_problem(stream, 400, Problem::new("credential_store_failed", error));
         return Ok(());

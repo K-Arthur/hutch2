@@ -86,6 +86,19 @@ pub trait HttpTransport: Send + Sync {
         let (response, headers) = self.send_bytes_with_headers(request)?;
         Ok((response.status, headers, response.body.into_bytes()))
     }
+
+    /// Fetch a binary response but refuse to buffer more than `max_bytes`.
+    fn fetch_bytes_limited(
+        &self,
+        request: &BinaryHttpRequest,
+        max_bytes: usize,
+    ) -> Result<RawHttpResponse, String> {
+        let (status, headers, bytes) = self.fetch_bytes(request)?;
+        if bytes.len() > max_bytes {
+            return Err("response_too_large".to_string());
+        }
+        Ok((status, headers, bytes))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -148,6 +161,15 @@ impl HttpTransport for SystemHttp {
     fn fetch_bytes(&self, request: &BinaryHttpRequest) -> Result<RawHttpResponse, String> {
         guard_binary(&request.url)?;
         super::http_headers::send_raw(request)
+    }
+
+    fn fetch_bytes_limited(
+        &self,
+        request: &BinaryHttpRequest,
+        max_bytes: usize,
+    ) -> Result<RawHttpResponse, String> {
+        guard_binary(&request.url)?;
+        super::http_headers::send_raw_limited(request, max_bytes)
     }
 }
 

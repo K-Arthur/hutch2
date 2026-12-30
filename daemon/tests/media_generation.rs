@@ -58,6 +58,44 @@ fn comfyui_image_job_completes_with_validated_artifact_and_idempotency() {
 }
 
 #[test]
+fn idempotency_key_reuse_with_a_different_request_is_refused() {
+    let stub = ComfyStub::start(StubMode::Image(fake_png(32, 32)));
+    let harness = Harness::new("gen-idem-mismatch");
+    configure_comfy(&harness, &stub.endpoint());
+    let (status, first) = submit(&harness, workflow_json(), Some("idem-same"));
+    assert_eq!(status, 202, "{first}");
+    let first_id = first
+        .get("job_id")
+        .and_then(Json::as_str)
+        .expect("job id")
+        .to_string();
+    let terminal = wait_terminal(harness.port, &first_id);
+    assert_eq!(
+        terminal.get("state").and_then(Json::as_str),
+        Some("completed"),
+        "{terminal}"
+    );
+    let altered = workflow_json().replace("hutch", "hutch-other");
+    let (status, body) = submit(&harness, &altered, Some("idem-same"));
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(
+        body.get("code").and_then(Json::as_str),
+        Some("idempotency_key_reused"),
+        "{body}"
+    );
+    assert_eq!(
+        stub.requests
+            .lock()
+            .expect("requests")
+            .iter()
+            .filter(|line| line.as_str() == "POST /prompt")
+            .count(),
+        1,
+        "refused reuse must not submit a second billable render"
+    );
+}
+
+#[test]
 fn failed_output_validation_never_exposes_completed_artifact() {
     let stub = ComfyStub::start(StubMode::Image(b"<html>upstream error</html>".to_vec()));
     let harness = Harness::new("gen-invalid-output");

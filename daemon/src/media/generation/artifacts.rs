@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::json::Json;
 use crate::media::MediaService;
@@ -13,6 +14,7 @@ pub const MAX_VIDEO_SECONDS: f64 = 120.0;
 pub const MAX_AUDIO_SECONDS: f64 = 600.0;
 pub const MAX_IMAGE_SIDE: u32 = 8192;
 pub const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
+static ARTIFACT_TMP: AtomicU64 = AtomicU64::new(1);
 
 pub struct ArtifactMeta {
     pub mime: String,
@@ -357,13 +359,14 @@ pub fn store_artifact(
 }
 
 fn write_artifact_file(path: &Path, bytes: &[u8]) -> Result<(), GenError> {
-    let tmp = path.with_extension(format!("part-{}", std::process::id()));
+    let seq = ARTIFACT_TMP.fetch_add(1, Ordering::SeqCst);
+    let tmp = path.with_extension(format!("part-{}-{seq}", std::process::id()));
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o644);
+        options.mode(0o600);
     }
     let mut file = options.open(&tmp).map_err(|error| {
         GenError::new(

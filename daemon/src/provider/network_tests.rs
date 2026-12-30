@@ -22,6 +22,8 @@ fn custom_policy_allows_loopback_http_or_public_https_only() {
     assert!(validate_url("http://127.0.0.1:8080/v1", EndpointPolicy::Custom).is_ok());
     assert!(validate_url("https://api.example.com/v1", EndpointPolicy::Custom).is_ok());
     assert!(validate_url("http://api.example.com/v1", EndpointPolicy::Custom).is_err());
+    assert!(validate_url("https://127.0.0.1:8443/v1", EndpointPolicy::Custom).is_err());
+    assert!(validate_url("https://localhost:8443/v1", EndpointPolicy::Custom).is_err());
     assert!(validate_url("file:///etc/passwd", EndpointPolicy::Custom).is_err());
 }
 
@@ -40,6 +42,12 @@ fn private_link_local_metadata_and_mapped_addresses_are_blocked() {
         "fc00::1",
         "fe80::1",
         "::ffff:127.0.0.1",
+        "0.1.2.3",
+        "240.0.0.1",
+        "192.88.99.1",
+        "64:ff9b::7f00:1",
+        "2002:7f00:1::",
+        "2001::1",
     ] {
         let parsed: IpAddr = ip.parse().expect("ip");
         assert!(is_blocked_ip(parsed), "{ip}");
