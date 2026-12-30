@@ -22,7 +22,7 @@ pub(super) fn stdio_stream(
     on_event: &mut dyn FnMut(Option<u16>, &[u8]),
 ) -> Result<super::http::HttpResponse, String> {
     let address = format!("{}:{}", url.host, url.port);
-    let socket = super::network::resolve_endpoint(
+    let socket = super::network::resolve_request_endpoint(
         &request.url,
         super::network::EndpointPolicy::LoopbackOnly,
     )?

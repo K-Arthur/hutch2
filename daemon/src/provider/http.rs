@@ -169,7 +169,7 @@ fn guard_url(value: &str, url: &Url) -> Result<(), String> {
 
 fn stdio_send(request: &HttpRequest, url: &Url) -> Result<HttpResponse, String> {
     let address = format!("{}:{}", url.host, url.port);
-    let socket = super::network::resolve_endpoint(
+    let socket = super::network::resolve_request_endpoint(
         &request.url,
         super::network::EndpointPolicy::LoopbackOnly,
     )?

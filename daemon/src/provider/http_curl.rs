@@ -112,7 +112,7 @@ fn curl_config(request: &HttpRequest) -> Result<String, String> {
 
 fn curl_request_config(request: &HttpRequest) -> Result<String, String> {
     let url = super::http_url::Url::parse(&request.url)?;
-    let (_, addresses) = super::network::resolve_endpoint(
+    let (_, addresses) = super::network::resolve_request_endpoint(
         &request.url,
         super::network::EndpointPolicy::PublicHttps,
     )?;
